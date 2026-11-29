@@ -35,7 +35,6 @@ through that link.
 | 4 | (Owner, after seeing the design) Can mobile and desktop have the same Back? | **Yes.** "Always let the user go back to where she comes from, except for same-level or lower-level pages. Settings pages are lower than other pages, because entering settings feels like diving deep into the infrastructure" |
 | 5 | An item page opened from a settings page (a tag's Items tab): Back skips the settings page by the rule. Is that wanted? | **No: return to the tag page.** Exception: the page that opened this one directly |
 | 6 | Mobile: the `/settings` menu and the lists at the same level would make a list's Back skip the menu. Menu above the lists? | **Menu above the lists** |
-
 | 7 | (After the draft) The owner tried "Pantry → item → Tags list → Vendors list" in production and got Pantry. | Correct for today: without the gear the path passes Pantry, and the desktop sidebar Back goes to the last Pantry, Shopping or Cooking page. The draft's mobile row was impossible: mobile has no sidebar link from list to list |
 | 8 | Change 2 (mobile list Back skips same-level lists) and change 3 (cart Back keeps the Shopping URL and its sort)? | **Both wanted** |
 | 9 | Should the browser's own Back cut the app's history too? | **Yes** |
