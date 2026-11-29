@@ -1,6 +1,6 @@
 # Design: a settings link on item tabs, and one Back rule
 
-Date: 2026-11-30. Status: draft, waiting for the owner's review.
+Date: 2026-11-30. Status: approved by the owner (2026-11-30).
 Brainstorming log: `2026-11-30-brainstorming-settings-link-back-levels.md` (same folder).
 Branch: `feature/settings-link-back-levels`, from `develop` at `eb697c3e`. Web only. No
 server change, no Dexie change, no GraphQL change.
@@ -93,6 +93,30 @@ When Back goes to an entry, the history is cut right after that entry. So the pa
 user leaves, and everything after the target, is gone. Today `goBack` removes only the
 current page's entries, and `lastAppPage` removes nothing.
 
+### The browser's Back button cuts the history too
+
+Owner answer 7 (2026-11-30): yes.
+
+Without this, the browser's Back makes the tracker ADD the page it lands on.
+Milk → Tags list → browser Back gives `[/, milk, tags, milk]`, and the in-app Back on
+Milk then finds the Tags list just before it (a lower page, so the exception returns
+there): the loop again. Today's `goBack` has the same hole.
+
+- TanStack Router (`@tanstack/history` 1.154) stores an index in every browser history
+  entry's state, under `__TSR_index`. A push makes it one larger. The browser's Back
+  and Forward restore the entry's own index.
+- `useNavigationTracker` saves that index with each URL. The stored list becomes
+  `{ url, index }` entries (`app-navigation-history`; an old list of plain strings is
+  read as entries with no index).
+- When the new index is SMALLER than the last stored entry's index, the tracker does
+  not add a page. It cuts the list right after the newest entry whose index is the new
+  index or smaller, and sets that entry's URL to the URL now shown.
+- When the index is the same as the last entry's (a `replace`, a search change), the
+  tracker replaces the last entry, as today.
+- The browser's Forward makes the index larger, so the page is added, as for a link.
+- In-app Back (`router.history.push`) is a push. Its cut is the one in *The rule*.
+- `pageAfterSwitch` (household switch) still empties the list.
+
 ### Examples
 
 | Path the user took | Back from the last page goes to |
@@ -113,7 +137,7 @@ current page's entries, and `lastAppPage` removes nothing.
 | the household sidebar's Back (desktop) | `useBackToAppPage` → `lastAppPage` | the new rule, from the current page |
 | the mobile `/settings` page's Back | `useBackToAppPage` | the new rule |
 | the cart page's Back (`/shopping/$vendorId`) | its own `goBack` | the new rule |
-| the browser's own Back button | the browser history | unchanged |
+| the browser's own Back button | the browser history; the tracker adds the page | the browser history (unchanged); the tracker cuts the app's list (see above) |
 
 The unsaved-changes guards (the item layout and the detail layouts) stay as they are. They
 call the new `goBack` after the user confirms.
@@ -125,6 +149,9 @@ call the new `goBack` after the user confirms.
 - **The rule:** unit tests of the pure function on plain history arrays: every row of the
   *Examples* table, the same-page skip, the exception, the same-level skip, the fallback,
   the cut, and `…/new` never a target.
+- **The tracker:** a push adds; a replace replaces; a smaller `__TSR_index` cuts; an old
+  list of plain strings still reads; then Milk → Tags list → browser Back → in-app Back
+  goes to Pantry, not the Tags list.
 - **The level table:** one test with a row per route file under `src/routes/` (from the
   generated route tree). A route with no row fails the test, so a new page cannot be
   forgotten.
@@ -133,8 +160,17 @@ call the new `goBack` after the user confirms.
 - **E2E**, local and cloud: Pantry → item Tags tab → gear → a tag → Back → Back → the item
   tab → Back → Pantry, at a desktop width and at the mobile width. Axe scans of the item
   page with the icon, light and dark.
+- E2E also: the browser's Back (`page.goBack()`) from the Tags list, then the in-app Back
+  on the item, lands on Pantry.
 - Mutation checks: drop the exception; treat the same level as higher; stop cutting the
-  history (the loop comes back).
+  history (the loop comes back); the tracker adds on a smaller index.
+
+## Decisions after the first draft
+
+| # | Decision |
+|---|---|
+| 7 | The browser's Back cuts the app's history too (owner, 2026-11-30) |
+| 8 | Change 2 (a mobile list's Back skips same-level lists) and change 3 (the cart's Back keeps the Shopping URL with its sort) are wanted (owner, 2026-11-30) |
 
 ## Open points for the owner
 
