@@ -168,3 +168,24 @@ This replaces the section above and the title and amount rows of *As built (2026
 - **The "Buy" word and the unit are `aria-hidden`.** The field's own name, "Buy (pack)",
   already holds both, and it contains the visible word "Buy" (WCAG 2.5.3).
 - The `−` and `+` buttons stay. The owner did not ask to remove them.
+
+## Revision 2026-11-30: ticking adds one pack
+
+Owner request, 2026-11-30. Branch `feature/cart-tick-adds-one`, from `develop` at
+`eb697c3e`. This reverses owner decision Q2 of the brainstorming log and replaces
+*Ticking an item not in the cart* above.
+
+| Part | Before | Now |
+|---|---|---|
+| Tick a row not in the cart | opens the dialog in `add` mode with the suggested amount | adds 1 pack at once: ONE `addToCart(cartId, itemId, 1)`. The row shows the same pending state as an untick, and a failed add shows the same error toast (`showSaveError`). The row stays unticked |
+| Untick | `removeFromCart` at once | unchanged |
+| The dialog | `add` and `edit` modes | `edit` only. It opens only from the amount button of a row already in the cart |
+| The suggested amount | `suggestedCartAmount(item)`, `max(1, ceil(target − stock))` in packs | removed, with its tests. The owner chose to drop it |
+| The title | "Item in cart" or "Add to cart" | "Item in cart" only. `shopping.amountDialog.titleAdd` is removed from `en.json` and `tw.json` |
+| Focus when the dialog opens | the number field | the `+` (increase) button. Enter in the field still saves when the person moves into it |
+
+**Why.** Most cart rows are bought one pack at a time. A dialog on every tick costs two
+extra taps (Save, or Escape) for the common case. The amount button is still one tap away
+when the person wants more than 1. Focus on `+` fits the same idea: the next most common
+step is "one more", and the keyboard does not open on a phone until the person taps the
+field.
