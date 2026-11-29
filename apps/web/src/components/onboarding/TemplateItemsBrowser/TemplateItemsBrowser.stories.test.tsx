@@ -79,6 +79,21 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
       expect(screen.queryByText('豬五花')).not.toBeInTheDocument()
     })
 
+    it('user sees the list leave the language and its saved choice alone', async () => {
+      // Given the app language is TW, and no language choice is saved
+      // (changeLanguage saves one through the detector, so it is removed after)
+      await i18n.changeLanguage('tw')
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+
+      // When the browser is rendered and its effects have run
+      render(<AllItems />)
+      await act(async () => {})
+
+      // Then nothing was written: no saved choice, and the language is still TW
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+      expect(i18n.language).toBe('tw')
+    })
+
     it('renders the back button', () => {
       render(<AllItems />)
       expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
