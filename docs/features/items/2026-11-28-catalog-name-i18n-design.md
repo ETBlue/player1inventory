@@ -690,8 +690,11 @@ onboarding pages show. Onboarding stays local mode only (its own comment says so
   the item one also the two unit maps. `sanitiseCloudPayload` (`lib/exportData.ts:96`) uses
   the same mappers, so a cloud backup carries them too. `name` is still written, as the
   mirror, so an old bundle can read a new file.
-- **Import:** a row with `names` uses them. A row without (an old backup) gets
-  `namesFromLegacyName(name)` only. There is no template fill on import (decision D6). The
+- **Import:** a row with `names` uses them. A NEW row without (an old backup) gets
+  `namesFromLegacyName(name)` only. An existing row that an upsert updates with `name` only
+  keeps its stored other language (`namesWithLegacyName(stored, name)`; the server reads
+  the stored maps once per batch, see *As built: PR 2*). There is no template fill on
+  import (decision D6). The
   same in local mode and before a cloud send. The server applies its own "`name` only" rule
   as a second line, for a client that skipped it.
 - **The file `version` stays 1.** The new keys are optional, and the reader of both shapes
@@ -892,6 +895,111 @@ two-language data shape comes in PR 2 and PR 3.
 tests in **419** files, server **3048** in **95**, `scripts/spec` **80**. `pnpm test:e2e:all`, all four rows
 green: `local` 221 passed and 13 skipped (4m52s), `cloud` 251 passed and 8 skipped (4m49s),
 `cloud-neon` 40 passed (12m01s), `pwa` 77 passed (1m45s).
+
+## As built: PR 2 (server)
+
+Built on `feature/catalog-name-i18n-server`, from `develop` at `0d78841b` (PR 1 merged),
+2026-11-29. **Not merged, not deployed.** Plan: `2026-11-29-catalog-name-i18n-plan.md`,
+tasks S.1 to S.7.
+
+**What was built:**
+
+| Part | What |
+|---|---|
+| Prisma schema (S.1) | `names Json @default("{}")` on `Item`, `Tag`, `TagType`, `Vendor`, `Recipe`, `Shelf`; `packageUnitNames` and `measurementUnitNames` on `Item`. Each old `name` (and unit) column is now a mirror for old bundles. `ownedRowFake` stores a copy of each JSON value |
+| migration (S.2) | `20261130000000_add_catalog_names`: 8 JSONB columns `NOT NULL DEFAULT '{}'`, the sort `UPDATE`s (by script, with one trim of the 25 JS `trim()` characters), the template fill from frozen lists (printed on `develop` at `0d78841b`), and a guard that fails and names the table when a row with a name still has `{}`. In the `last` group of `migrationDeploys.ts`. `apps/server/prisma/CLAUDE.md` names the new shape |
+| `verify-migration.ts` (S.2) | `seedCatalogNames` (raw SQL, before the last deploy) and `assertCatalogNames` (after it). 7 early reads got a `select` (see below) |
+| the write rule (S.3) | `apps/server/src/lib/catalogNames.ts`: `namesForWrite` and `unitNamesForWrite`. They return the map AND its mirror, so a resolver writes both in one `data`. Refusals: `BAD_USER_INPUT` with `extensions.reason` `UNKNOWN_NAME_LANGUAGE` or `NAME_REQUIRED` |
+| GraphQL (S.4) | `LocalizedName` and `LocalizedNameInput` in `schema.graphql`; `names` on the 6 types, `packageUnitNames` / `measurementUnitNames` on `Item`; optional inputs only. `name` is unchanged, so no web document breaks. Five new type resolvers (`Item`, `Tag`, `TagType`, `Vendor`, `Shelf`) and one new field on `Recipe` answer the maps as pairs in `NAME_LANGUAGES` order |
+| 13 create/update writers (S.4) | the 12 the plan counted, plus `applyUnitSwitch` (see below) |
+| 12 imports (S.5) | `names` (and the two unit maps on `ItemInput`) on the 6 import inputs. No payload spreads `name` or `names` into Prisma any more |
+| E2E (S.6) | `e2e/tests/catalog-names-api.spec.ts`, 7 cloud tests, no browser (see `e2e/CLAUDE.md`) |
+
+**Decisions made while building** (all decided; recorded here so they are not re-opened):
+
+| Point | Rule |
+|---|---|
+| a unit's old-style value | `null` or `''` CLEARS the unit (`{}` and a `null` mirror). Only an absent key leaves it. Today's web clears a unit by sending `packageUnit: null` / `measurementUnit: null` on `updateItem` (`2d1e532c`) |
+| `null` for `names` or `name` | means "not sent". A row always has a name, so a blank `name` keeps the stored map |
+| a refused `names` in an import | an unknown code, or a map with no non-empty value, refuses the WHOLE batch with `BAD_USER_INPUT` before the first write. Nothing is written. This is the same as other broken-file refusals (for example a log with no location); only a reference that does not resolve is skipped |
+| an import upsert with `name` only | the existing row keeps its stored other language. The stored maps are read in ONE scoped `findMany` per batch, only for existing rows that send an old-style value. A NEW row gets the one-name map (`namesFromLegacyName`). *Import and export* above now says this |
+| `applyUnitSwitch` | a 13th writer. It shares `buildItemUpdateData` with `updateItem`, so it uses the same rule and reads the stored maps inside its transaction |
+| a missed lookup in the imports | five upserts read the stored map through `namesOfRow`, which throws instead of writing a row with no names (`c405e419`) |
+
+**Bug fixed:** clearing a unit never worked in cloud. The server read `packageUnit: null` as
+"not sent" and kept the old unit. This is the same bug class as issue #335. Since `2d1e532c`
+`null` clears it in `createItem`, `updateItem`, `applyUnitSwitch` and the item imports.
+
+**`verify-migration.ts`: the early calls.** The final Prisma client asks for `names` on every
+read of the 6 models. Of the 45 calls on them, **9** run before the last deploy, all in
+`assertLocationMigrationsBeforeDrop` and `assertDropUserScope`. 2 already had a `select`;
+the other 7 got one. No Prisma `create` on these models runs before the last deploy. (The
+plan said "lines 844–905, the seed and the counts, are early". That was wrong; see the plan.)
+
+**The `verify:migration` run** (main session, 2026-11-29, `TEST_*` databases only, with the
+owner's consent):
+
+| Run | Result |
+|---|---|
+| clean | exit 0, "Migration verified.", 356 `ok` lines, 0 failures |
+| mutation 1: the `"Item"` EN-from-TW fill deleted | exit 1: `FAIL: "牛奶" is sorted to tw and gets the template EN (read: {"tw":"牛奶"})` |
+| mutation 2: `('piece','個')` added to the `packageUnit` EN → TW list | exit 1: `FAIL: packageUnitNames: "piece" gets NO tw ... (read: {"en":"piece","tw":"個"})` |
+| mutation 3: the `"Vendor"` sort `UPDATE` deleted | exit 1, `P3018` in `migrate deploy`: `Vendor: 2 rows with a name have no names after the backfill` (the 2 fixture vendors that are not template names) |
+| clean again, after restoring by copy (`cmp` identical) | exit 0, 356 `ok` |
+
+After that, `e2e:db:migrate` applied the migration to the local E2E database, and
+`e2e:db:status` said up to date, 24 migrations.
+
+**What the user gets** once merged and deployed: nothing visible, except one fix: a unit can
+now be cleared in cloud. Existing rows get their `names`, and template rows their second
+name, ready for PR 3. Old web bundles keep working.
+
+**What the developer gets:** one write rule for every catalog writer
+(`lib/catalogNames.ts`), tested once; names in one JSON column per row with one shape; issue
+#450 can add a language with no migration; a second named migration shape (default plus
+backfill plus guard). **Cost:** a frozen list of name pairs in one migration; the mirror
+columns until the cleanup PR; 6 more GraphQL fields and 5 more type resolvers.
+
+**Known gaps:**
+
+- Two old-bundle renames of the SAME tag, tag type, vendor, recipe or shelf at the same
+  moment can lose one language. The read of the stored map and the write are not one locked
+  transaction for those five models. (`updateItem` and `applyUnitSwitch` read inside their
+  transaction.)
+- The other four nullable item fields still cannot be cleared in cloud (`null` is read as
+  "not sent"). Issue #457.
+- The stored-map read of an import upsert is proven on real SQL for tags only
+  (`catalog-names-api.spec.ts` test 7). The unit fakes ignore `select`, so they cannot
+  prove it for the other models.
+
+**Commits:**
+
+| Sha | Task | Subject |
+|---|---|---|
+| `7888acee` | S.1 | feat(server): add the names columns to the Prisma schema |
+| `2f29f974` | S.2 | feat(server): add the add_catalog_names migration |
+| `b5201542` | S.2 | test(server): verify add_catalog_names against real SQL |
+| `ff306e5a` | S.2 review | docs(server): correct the guard notes of the add_catalog_names shape |
+| `284e1daf` | S.3 | feat(server): add the shared write rule for catalog names |
+| `51c0f088` | S.4 | feat(server): write and answer catalog names in two languages |
+| `1ee4e4d0` | S.5 | feat(server): write catalog names in two languages from the imports |
+| `aab2e949` | S.6 | test(e2e): check catalog names in two languages against real SQL |
+| `2d1e532c` | review | fix(server): clear an item unit when the update sends it as null |
+| `c405e419` | review | refactor(server): make a missed name lookup in the imports throw |
+
+**Test counts**, measured 2026-11-29 on the branch with `pnpm test` after S.7: web **4612** tests in
+**419** files (unchanged since PR 1: PR 2 is server only), server **3239** in **98** (3048 in
+95 after PR 1), `scripts/spec` **80**.
+`pnpm test:e2e:all` on 2026-11-29: `local` 221 passed and 13 skipped (4m54s), `cloud` 257
+passed, 1 failed and 8 skipped (4m54s), `cloud-neon` 40 passed (12m05s), `pwa` 77 passed
+(1m45s). The one `cloud` failure was
+`item-list-state-restore.spec.ts` › *user can navigate to item detail and back with scroll
+position restored when filter panel is open* (`Expected: >= 2692, Received: 481` for the
+restored `scrollTop`). PR 2 changes no web code and not that spec. Run alone three times
+after the gate, at load average about 3.3, the spec file passed 4 of 4 each time. The load
+average was between 14 and 23 just before the gate started. So it is very likely a phantom
+failure from a loaded machine, but the error is a value assertion, not a timeout, so the
+error text alone does not prove that.
 
 ## Appendix A: the unit table (decision D20)
 

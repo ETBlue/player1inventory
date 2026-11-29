@@ -388,8 +388,13 @@ than trusting a number here — it said **four** when there were seven.
   already had a `select`, and the other 7 (`vendor-ghost`, `tt-a-late`, `tag-a-late`, the
   `Storage` tag types, every tag, `shelf-mix`, `shelf-b-own`) got one. No Prisma `create`
   on these models runs before the last deploy. `seedCatalogNames` writes its rows with raw
-  SQL before the deploy, and `assertCatalogNames` reads them after it. Not run on a
-  database when it was written; the main session runs it.
+  SQL before the deploy, and `assertCatalogNames` reads them after it. Run on the
+  `TEST_*` databases on 2026-11-29 (main session): exit 0, **356** `ok` lines. Three
+  mutation checks the same day, each exit 1: the `"Item"` EN-from-TW fill deleted
+  (`FAIL: "牛奶" is sorted to tw and gets the template EN`), `('piece','個')` added to the
+  EN → TW unit list (`FAIL: packageUnitNames: "piece" gets NO tw`), and the `"Vendor"`
+  sort deleted (`P3018`, the guard: `Vendor: 2 rows with a name have no names after the
+  backfill`).
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
