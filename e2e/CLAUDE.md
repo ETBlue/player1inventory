@@ -409,7 +409,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (40) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (46 on 2026-11-29) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 8 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -922,8 +922,9 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 45 files today, of 49 spec files** (`e2e/playwright.config.ts`,
-measured 2026-11-28 after the item relations Save task B.8 added `item-relations-save.spec.ts`;
+**The cloud list (`CLOUD_SPECS`) is 46 files today, of 50 spec files** (`e2e/playwright.config.ts`,
+measured 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
+45 of 49 on 2026-11-28 after the item relations Save task B.8 added `item-relations-save.spec.ts`;
 44 on 2026-11-27 after the "Active here" switch task W.6 added `item-stock-active.spec.ts`;
 40 on 2026-11-23, 40 after households H7b task M.5, 39 on 2026-11-21 after households H7
 task L.6; 38 after H6b task K.8, 37 on 2026-11-20
@@ -1469,7 +1470,8 @@ What the number has been, so you can see how fast it moves rather than reuse a f
 | 2026-11-20 | `feature/households-h6b`, after task K.8 (`household-ownership.spec.ts`, 9). `local` still collects 189 in 23 files | 204 (38 files) |
 | 2026-11-21 | `feature/households-h7a`, after task L.6 (`household-switch.spec.ts`, 6). `local` still collects 189 in 23 files | 210 (39 of 43 files) |
 | 2026-11-22 | `feature/households-h7b`, after task M.5 (`location-sort.spec.ts`, 7; 1 more in `settings/locations.spec.ts`, which runs in `local` only). `local` collects 190 in 23 files, `pwa` 73 in 2 | 218 (40 of 44 files) |
-| 2026-11-27 | `feature/item-stock-active-web`, after task W.6 (`item-stock-active.spec.ts`, 4). `local` collects 226 in 27 files, `pwa` 77 in 2 | **252** (44 of 48 files) |
+| 2026-11-27 | `feature/item-stock-active-web`, after task W.6 (`item-stock-active.spec.ts`, 4). `local` collects 226 in 27 files, `pwa` 77 in 2 | 252 (44 of 48 files) |
+| 2026-11-29 | `feature/catalog-name-i18n-server`, after task S.6 (`catalog-names-api.spec.ts`, 7, cloud only). `local` collects 234 in 28 files | **266** (46 of 50 files) |
 
 H5a added 9 tests and removed 1. All of them RUN only in `cloud`; the six in the two
 shared spec files are also collected (and skipped) in `local`, which went 184 → 189: 3 in `location-switcher.spec.ts` (task
@@ -1779,6 +1781,33 @@ this branch because the badges became focusable). The last task of PR B fixed th
 `routes/items/$id/tags.tsx` (`-mb-1` instead of `-my-1`) and removed the exclusion: with the
 old layout all 4 Tags tab scans in `local` failed on `target-size`; with the fix they and
 the 2 `pwa` scans pass.
+
+### `catalog-names-api.spec.ts` — catalog names in two languages on real SQL (2026-11-29)
+
+Added by catalog names PR 2 (server), task S.6 (plan
+`docs/features/items/2026-11-29-catalog-name-i18n-plan.md`). Cloud only, no browser, like
+`location-scoped-writes.spec.ts`: it is in `CLOUD_SPECS` and in the `local` project's
+`testIgnore`. Not in `NEON_SPECS`: no lock, race or socket. Every call goes through
+`makeGql`, because the web documents do not select `names` yet (PR 3). 7 tests:
+
+| Test | What it proves |
+|---|---|
+| 1 | `createItem` with `names`: the pairs come back in NAME_LANGUAGES order (`en`, `tw`), and `name` is the mirror |
+| 2 | `updateItem` with `name: '鮮奶'` only: the `tw` name changes, the `en` name stays |
+| 3 | `createItem` with `names: []` is refused (`NAME_REQUIRED`), and no item is written |
+| 4 | `bulkUpsertItems` with `names` and `packageUnitNames`: both maps and their mirrors are stored |
+| 5 | `createTag` with `name` only (`乳製品`): `names` is one `tw` pair |
+| 6 | `updateTag` with `names` only: the map is replaced, and the mirror `name` follows it |
+| 7 | `bulkUpsertTags` with `name` only on an existing tag: the other language stays |
+
+**Test 7 is the one only real SQL can prove.** The upsert reads the stored maps with
+`findMany({ select: { id, names } })` (`storedNamesOf` in `import.resolver.ts`), and
+`ownedRowFake` ignores `select`. Two mutation checks, both red (2026-11-29):
+
+| Mutation | Result |
+|---|---|
+| `Tag: tagResolvers.Tag` removed from `apps/server/src/resolvers/index.ts` | tests 5, 6, 7 red: `Expected Iterable, but did not find one for field "Tag.names".` |
+| the `tag` case of `storedNamesOf` answers `[]` instead of reading | test 7 red: the `tw` pair is missing from `names` |
 
 ### Location order is assigned differently in the two modes — keep the default first
 
