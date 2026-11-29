@@ -1,5 +1,27 @@
 scalar JSON
 
+"""
+One name of a catalog row in one language (catalog names in two languages,
+docs/features/items/2026-11-28-catalog-name-i18n-design.md). `lang` is a code
+of NAME_LANGUAGES in packages/types/src/catalogNames.ts (`en`, `tw`). A list
+of these comes back in NAME_LANGUAGES order, with no empty value.
+"""
+type LocalizedName {
+  lang: String!
+  value: String!
+}
+
+"""
+One name in one language, for a write. An unknown `lang` is refused with
+BAD_USER_INPUT, `extensions.reason` UNKNOWN_NAME_LANGUAGE. A blank `value` is
+dropped. A `names` list with no non-empty value is refused with reason
+NAME_REQUIRED (a unit list may be empty: it clears the unit).
+"""
+input LocalizedNameInput {
+  lang: String!
+  value: String!
+}
+
 type Query
 type Mutation
 

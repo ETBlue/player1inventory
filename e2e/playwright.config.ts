@@ -179,6 +179,8 @@ const CLOUD_SPECS = [
   // Save item tags, vendors and recipes with one Save, PR B (2026-11-28).
   // Runs in local too; its member test is cloud only.
   '**/item-relations-save.spec.ts',
+  // Catalog names in two languages, PR 2 task S.6 (2026-11-29). Cloud only.
+  '**/catalog-names-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -262,7 +264,9 @@ export default defineConfig({
       // personal location order and the four sorts (households H7b task
       // M.5): local mode has no second person, no "last updated" date and no
       // visits. Local mode's Name and Custom are tested in
-      // settings/locations.spec.ts.
+      // settings/locations.spec.ts. catalog-names-api.spec.ts calls the
+      // server's catalog name writes through GraphQL and opens no page
+      // (catalog names PR 2 task S.6); local mode has no server.
       testIgnore: [
         '**/settings/import-export-cloud.spec.ts',
         '**/pwa-offline.spec.ts',
@@ -285,6 +289,7 @@ export default defineConfig({
         '**/household-ownership.spec.ts',
         '**/household-switch.spec.ts',
         '**/location-sort.spec.ts',
+        '**/catalog-names-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

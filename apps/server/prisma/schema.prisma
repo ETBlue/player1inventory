@@ -35,7 +35,12 @@ enum TagColor {
 
 model TagType {
   id          String   @id @default(cuid())
+  // A mirror of mirrorName(names) for old web bundles (catalog names in two
+  // languages, PR 2). The cleanup PR removes it (decision D10).
   name        String
+  // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
+  // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
+  names       Json     @default("{}")
   color       TagColor
   householdId String
 
@@ -47,7 +52,12 @@ model TagType {
 
 model Tag {
   id          String  @id @default(cuid())
+  // A mirror of mirrorName(names) for old web bundles (catalog names in two
+  // languages, PR 2). The cleanup PR removes it (decision D10).
   name        String
+  // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
+  // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
+  names       Json    @default("{}")
   typeId      String
   householdId String
   parentId    String?
@@ -69,7 +79,12 @@ model Tag {
 
 model Vendor {
   id          String @id @default(cuid())
+  // A mirror of mirrorName(names) for old web bundles (catalog names in two
+  // languages, PR 2). The cleanup PR removes it (decision D10).
   name        String
+  // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
+  // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
+  names       Json   @default("{}")
   householdId String
 
   household Household    @relation(fields: [householdId], references: [id], onDelete: Cascade)
@@ -79,28 +94,38 @@ model Vendor {
 }
 
 model Item {
-  id                  String         @id @default(cuid())
-  name                String
+  id                   String         @id @default(cuid())
+  // A mirror of mirrorName(names) for old web bundles (catalog names in two
+  // languages, PR 2). The cleanup PR removes it (decision D10).
+  name                 String
+  // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
+  // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
+  names                Json           @default("{}")
   // Full URL to the Wikidata entity. Optional, non-indexed. Mirrors the local
   // Dexie `Item` (packages/types/src/index.ts) so the two data modes match.
-  wikidataUrl         String?
+  wikidataUrl          String?
   // Free-text note about the item. Optional, non-indexed.
-  note                String?
-  packageUnit         String?
-  measurementUnit     String?
-  amountPerPackage    Float?
-  targetUnit          TargetUnit
-  consumeAmount       Float          @default(1)
-  estimatedDueDays    Int?
-  expirationThreshold Int?
-  expirationMode      ExpirationMode @default(disabled)
+  note                 String?
+  // Mirrors of mirrorName(packageUnitNames) and mirrorName(measurementUnitNames)
+  // for old web bundles; NULL when the map is empty. The cleanup PR removes them.
+  packageUnit          String?
+  measurementUnit      String?
+  // One unit name per language, the same shape as `names`. '{}' for no unit.
+  packageUnitNames     Json           @default("{}")
+  measurementUnitNames Json           @default("{}")
+  amountPerPackage     Float?
+  targetUnit           TargetUnit
+  consumeAmount        Float          @default(1)
+  estimatedDueDays     Int?
+  expirationThreshold  Int?
+  expirationMode       ExpirationMode @default(disabled)
   // false for an item that is not used up (cups, slippers): the web shows its
   // count of pieces, not a percentage of the target. Every item written before
   // this column existed is consumable, so the default is true.
-  consumable          Boolean        @default(true)
-  householdId         String
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  consumable           Boolean        @default(true)
+  householdId          String
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 
   household     Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
   tags          ItemTag[]
@@ -136,7 +161,12 @@ model ItemVendor {
 
 model Recipe {
   id           String    @id @default(cuid())
+  // A mirror of mirrorName(names) for old web bundles (catalog names in two
+  // languages, PR 2). The cleanup PR removes it (decision D10).
   name         String
+  // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
+  // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
+  names        Json      @default("{}")
   lastCookedAt DateTime?
   householdId  String
 
@@ -250,7 +280,12 @@ model InventoryLog {
 
 model Shelf {
   id           String   @id @default(cuid())
+  // A mirror of mirrorName(names) for old web bundles (catalog names in two
+  // languages, PR 2). The cleanup PR removes it (decision D10).
   name         String
+  // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
+  // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
+  names        Json     @default("{}")
   type         String
   order        Int
   filterConfig Json?

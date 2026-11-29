@@ -484,6 +484,20 @@ working.
 #450 can add a language with no migration. **Cost:** a frozen copy of about 176 name pairs in
 one migration; three mirror columns until the cleanup PR; 6 more GraphQL fields.
 
+**As built (2026-11-29):** tasks S.1 to S.7 are done on this branch; not merged, not
+deployed. See *As built: PR 2* in the design for the full record. What differs from this
+plan:
+
+- 13 create/update writers, not 12: `applyUnitSwitch` shares `buildItemUpdateData` with
+  `updateItem` and uses the same rule.
+- A unit's old-style `null` or `''` clears the unit; only an absent key leaves it. This
+  also fixes an old bug: clearing a unit never worked in cloud (`2d1e532c`).
+- A refused `names` in an import refuses the whole batch (`BAD_USER_INPUT`); nothing is
+  written.
+- An import upsert with `name` only keeps the stored other language (one scoped read per
+  batch). S.5's "the stored map on upsert's `update`" is built this way.
+- The early calls in `verify-migration.ts` were not where S.2 said (corrected below).
+
 ### S.1 Prisma schema
 
 - `apps/server/prisma/schema.prisma`: `names Json @default("{}")` on `Item`, `Tag`, `TagType`,
@@ -527,7 +541,10 @@ one migration; three mirror columns until the cleanup PR; 6 more GraphQL fields.
     final Prisma client asks for `names` on every read of the 6 models, and writes its
     `@default` on every create. Go through the 45 calls (count in *Counts*) and mark which run
     BEFORE the last deploy. Each read there gets a `select`; each create there becomes raw
-    SQL. Lines 844–905 (the seed and the counts) are early; check every one.
+    SQL. *(Corrected 2026-11-29: this said "Lines 844–905 (the seed and the counts) are
+    early". That was wrong. The early calls are the **9** reads in
+    `assertLocationMigrationsBeforeDrop` and `assertDropUserScope`; 7 of them needed a
+    `select`. No Prisma `create` on these models runs before the last deploy.)*
   - `seedCatalogNames` (raw SQL, before the last deploy): items `Milk`, `牛奶`, `Kirkland 牛奶`,
     `Organic Milk`, `' milk '`, `牛奶　` (ending in U+3000, the full-width space), `Milk\t`
     (ending in a tab), and a name that is only `\t`; a vendor `IKEA` and `7-ELEVEN`; a tag `Snacks`; a recipe

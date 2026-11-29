@@ -847,3 +847,88 @@ describe('ownedRowFake returns copies, not the stored rows', () => {
     expect(fake.state.rows.find((r) => r.id === 'tag_a')?.name).toBe('Fruit')
   })
 })
+
+// Catalog names (PR 2, task S.1). `names` is a JSON column on the six catalog
+// models. Prisma turns a JSON value into text when it writes it, so the stored
+// value never shares an object with the caller: not with the object the caller
+// wrote, and not with the object it got back.
+describe('ownedRowFake keeps a JSON value as written and never shares it', () => {
+  interface NamedRow extends OwnedRow {
+    names?: Record<string, string>
+  }
+  function namedFake(rows: NamedRow[] = []) {
+    return createOwnedRowFake<NamedRow>({ model: 'item', rows })
+  }
+
+  it('create stores the map as written, and the returned map is a copy', async () => {
+    // Given an empty store
+    const fake = namedFake()
+
+    // When a row is created with a names map and the caller changes the answer
+    const row = await fake.client.create({ data: { id: 'item_a', userId: MINE, names: { en: 'Milk' } } })
+    if (row.names) row.names.en = 'Changed'
+
+    // Then a new read still gives the map as written
+    const again = await fake.client.findUnique({ where: { id: 'item_a' } })
+    expect(again?.names).toEqual({ en: 'Milk' })
+  })
+
+  it('create: changing the map the caller wrote does not change the store', async () => {
+    // Given a names map the caller keeps a reference to
+    const fake = namedFake()
+    const names: Record<string, string> = { en: 'Milk' }
+
+    // When the row is created and the caller then changes its own map
+    await fake.client.create({ data: { id: 'item_a', userId: MINE, names } })
+    names.en = 'Changed'
+
+    // Then the stored map is the one that was written
+    expect((await fake.client.findUnique({ where: { id: 'item_a' } }))?.names).toEqual({ en: 'Milk' })
+  })
+
+  it('createMany: changing the map the caller wrote does not change the store', async () => {
+    const fake = namedFake()
+    const names: Record<string, string> = { tw: '牛奶' }
+
+    await fake.client.createMany({ data: [{ id: 'item_a', userId: MINE, names }] })
+    names.tw = 'Changed'
+
+    expect((await fake.client.findUnique({ where: { id: 'item_a' } }))?.names).toEqual({ tw: '牛奶' })
+  })
+
+  it('update: changing the map the caller wrote does not change the store', async () => {
+    const fake = namedFake([{ id: 'item_a', userId: MINE, names: { en: 'Milk' } }])
+    const names: Record<string, string> = { en: 'Milk', tw: '牛奶' }
+
+    await fake.client.update({ where: { id: 'item_a' }, data: { names } })
+    names.tw = 'Changed'
+
+    expect((await fake.client.findUnique({ where: { id: 'item_a' } }))?.names).toEqual({
+      en: 'Milk',
+      tw: '牛奶',
+    })
+  })
+
+  it('upsert: changing the map the caller wrote does not change the store', async () => {
+    const fake = namedFake([{ id: 'item_a', userId: MINE, names: { en: 'Milk' } }])
+    const created: Record<string, string> = { en: 'Bread' }
+    const updated: Record<string, string> = { en: 'Milk', tw: '牛奶' }
+
+    // When one upsert takes the update branch and one the create branch
+    await fake.client.upsert({ where: { id: 'item_a' }, create: { userId: MINE }, update: { names: updated } })
+    await fake.client.upsert({
+      where: { id: 'item_b' },
+      create: { id: 'item_b', userId: MINE, names: created },
+      update: {},
+    })
+    updated.tw = 'Changed'
+    created.en = 'Changed'
+
+    // Then both stored maps are the ones that were written
+    expect((await fake.client.findUnique({ where: { id: 'item_a' } }))?.names).toEqual({
+      en: 'Milk',
+      tw: '牛奶',
+    })
+    expect((await fake.client.findUnique({ where: { id: 'item_b' } }))?.names).toEqual({ en: 'Bread' })
+  })
+})

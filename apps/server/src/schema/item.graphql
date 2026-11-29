@@ -1,6 +1,9 @@
 type Item {
   id: ID!
   name: String!
+  # Every name of the row, one per language, in NAME_LANGUAGES order.
+  # `name` is the mirror of this list for old web bundles.
+  names: [LocalizedName!]!
   # Full URL to the Wikidata entity. Optional; mirrors the local Dexie `Item`.
   wikidataUrl: String
   # Free-text note about the item. Optional.
@@ -9,6 +12,10 @@ type Item {
   vendorIds: [String!]
   packageUnit: String
   measurementUnit: String
+  # The two units in every language. `packageUnit` and `measurementUnit` are
+  # their mirrors (null when the list is empty).
+  packageUnitNames: [LocalizedName!]!
+  measurementUnitNames: [LocalizedName!]!
   amountPerPackage: Float
   targetUnit: String!
   consumeAmount: Float!
@@ -38,12 +45,20 @@ extend type Mutation {
 
 input CreateItemInput {
   name: String!
+  # Optional. When sent, it wins: `name` is ignored and written as the
+  # mirror. When only `name` is sent (an old bundle), the language of `name`
+  # is set and the other languages stay.
+  names: [LocalizedNameInput!]
   tagIds: [String!]
   vendorIds: [String!]
   targetUnit: String
   consumeAmount: Float
   packageUnit: String
   measurementUnit: String
+  # Optional, the same rule as `names`, for each unit. An empty list
+  # clears the unit.
+  packageUnitNames: [LocalizedNameInput!]
+  measurementUnitNames: [LocalizedNameInput!]
   amountPerPackage: Float
   estimatedDueDays: Int
   expirationThreshold: Int
@@ -56,12 +71,20 @@ input CreateItemInput {
 
 input UpdateItemInput {
   name: String
+  # Optional. When sent, it wins: `name` is ignored and written as the
+  # mirror. When only `name` is sent (an old bundle), the language of `name`
+  # is set and the other languages stay.
+  names: [LocalizedNameInput!]
   tagIds: [String!]
   vendorIds: [String!]
   targetUnit: String
   consumeAmount: Float
   packageUnit: String
   measurementUnit: String
+  # Optional, the same rule as `names`, for each unit. An empty list
+  # clears the unit.
+  packageUnitNames: [LocalizedNameInput!]
+  measurementUnitNames: [LocalizedNameInput!]
   amountPerPackage: Float
   estimatedDueDays: Int
   expirationThreshold: Int

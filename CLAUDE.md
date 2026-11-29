@@ -490,6 +490,34 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 >
 > **Deploying it needs two steps outside the code:** set `CLERK_WEBHOOK_SIGNING_SECRET` on the server, and add the endpoint in the Clerk dashboard with the events `user.created`, `user.updated` and `user.deleted`. Until the secret is set, the webhook answers 500. Until the endpoint is added, Clerk sends nothing. In both cases the safety net still creates every row on the user's next request.
 
+## Catalog names (cloud)
+
+> Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D27,
+> and *As built: PR 2*). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
+> **The server half is PR 2** (`feature/catalog-name-i18n-server`, 2026-11-29; not merged,
+> not deployed). The web still reads and writes `name` only until PR 3.
+
+| Part | What |
+|---|---|
+| where names live | one `names` JSON map per row (`{ en?, tw? }`) on `Item`, `Tag`, `TagType`, `Vendor`, `Recipe`, `Shelf`; `packageUnitNames` and `measurementUnitNames` on `Item`. GraphQL answers each map as a list of `LocalizedName` pairs, in `NAME_LANGUAGES` order |
+| the write rule | `apps/server/src/lib/catalogNames.ts`: `namesForWrite` and `unitNamesForWrite`. EVERY catalog writer (13 create/update writers, `applyUnitSwitch` included, and the 12 imports) runs its input through one of them and spreads the answer into the Prisma `data`. `names` given: an unknown code or an empty name map is `BAD_USER_INPUT` (`extensions.reason` `UNKNOWN_NAME_LANGUAGE` or `NAME_REQUIRED`). Only `name`: the stored map keeps its other language. For a unit, `null` or `''` clears it; only an absent key leaves it |
+| the mirror | the old `name`, `packageUnit` and `measurementUnit` columns stay, written as `mirrorName(map)`, for old web bundles. The new UI will not read them; a cleanup PR removes them. Never write a map without its mirror |
+| the migration | `20261130000000_add_catalog_names`: a constant default (`'{}'`) PLUS backfill `UPDATE`s PLUS a guard that fails and names the table when a row with a name still has `{}`. A named shape in `apps/server/prisma/CLAUDE.md` |
+| imports | a refused `names` refuses the whole batch; nothing is written. An upsert with `name` only reads the stored maps once per batch, so the other language stays |
+| E2E | `e2e/tests/catalog-names-api.spec.ts`, 7 cloud tests, no browser |
+
+**Counts after catalog names PR 2**, measured 2026-11-29 on `feature/catalog-name-i18n-server`.
+Count them again rather than quote them (the commands are in the H6b table above):
+
+| Count | Value |
+|---|---|
+| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged: no new mutation) |
+| `.graphql` schema files | **15** (unchanged; the new fields are in existing files) |
+| migration folders | **24** (21 after H7b; `add_item_consumable`, `add_item_stock_is_active` and `add_catalog_names` since) |
+| server bundle | **299.9 KiB**, 15 `.graphql` files copied |
+| tests | web **4612 / 419 files**, server **3239 / 98**, `scripts/spec` **80** |
+| cloud spec files | **46 of 50** in `e2e/tests/` |
+
 ## Live updates (cloud)
 
 > Design: `docs/global/permissions/2026-11-16-households-h3c-design.md`. Plans:
@@ -809,9 +837,11 @@ skips half the work. Nothing else in the gate checks `e2e/` formatting: `pnpm li
 `apps/server`'s build already carries a second pass for `scripts/`.
 
 **`pnpm test` runs both workspaces.** The root script is `pnpm -r test`, which recurses into
-every workspace package that defines a `test` script — today `apps/web` (**4403 tests**
-across 407 files) and `apps/server` (**3026** across 94). Measured 2026-11-27 on
-`feature/item-stock-active-web`, after task W.7 of the "Active here" switch (it said 3899 /
+every workspace package that defines a `test` script — today `apps/web` (**4612 tests**
+across 419 files) and `apps/server` (**3239** across 98). Measured 2026-11-29 on
+`feature/catalog-name-i18n-server`, after task S.7 of catalog names PR 2 (it said 4403 /
+407 and 3026 / 94 on 2026-11-27 on `feature/item-stock-active-web`, after task W.7 of the
+"Active here" switch, 3899 /
 378 and 2834 / 89 on 2026-11-22 on `feature/households-h7b`, after households H7b task
 M.6, 3840 / 373 and 2767 / 87
 on 2026-11-21 on `feature/households-h7a`, 3729 / 364 and 2689 / 85 on 2026-11-20 on
@@ -2125,9 +2155,11 @@ test runs against a hand-written stateful Prisma fake. Cloud **E2E** does hit re
 Postgres (`E2E_TEST_MODE=true` routes `prisma.ts` at the local E2E database, or at
 `TEST_DATABASE_URL`, a dedicated Neon branch, with `E2E_DATABASE=neon`; see `e2e/CLAUDE.md`,
 *The local E2E database*), but only for the spec files in `CLOUD_SPECS` in
-`e2e/playwright.config.ts` (the `cloud` project's `testMatch`) — that list is opt-in and covers **44 of the 48 spec files in
-`e2e/tests/`** (measured 2026-11-27, after the "Active here" switch task W.6 added
-`item-stock-active.spec.ts`; 40 of 44 on 2026-11-22, after households H7b task M.5 added
+`e2e/playwright.config.ts` (the `cloud` project's `testMatch`) — that list is opt-in and covers **46 of the 50 spec files in
+`e2e/tests/`** (measured 2026-11-29, after catalog names PR 2 task S.6 added
+`catalog-names-api.spec.ts`; 45 of 49 on 2026-11-28, after the item relations Save task B.8
+added `item-relations-save.spec.ts`; 44 of 48 on 2026-11-27, after the "Active here" switch
+task W.6 added `item-stock-active.spec.ts`; 40 of 44 on 2026-11-22, after households H7b task M.5 added
 `location-sort.spec.ts`; 39 of 43 on 2026-11-21, after households H7a task L.6 added
 `household-switch.spec.ts`; 38 of 42 on 2026-11-20, after households H6b task K.8 added
 `household-ownership.spec.ts`; 37 of 41 earlier that day, after households H6a task J.8 added
@@ -2148,7 +2180,7 @@ awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
 find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
 ```
 
-Measured 2026-11-27: **44** and **48** (40 and 44 on 2026-11-23). **The `awk` range changed on 2026-11-23** (E2E speed
+Measured 2026-11-29: **46** and **50** (44 and 48 on 2026-11-27, 40 and 44 on 2026-11-23). **The `awk` range changed on 2026-11-23** (E2E speed
 plan task S.8). The cloud list moved out of the `cloud` project into `const CLOUD_SPECS`, so
 the `cloud` and `cloud-neon` projects can share it. The command this block gave before,
 `awk "/name: 'cloud'/,/name: 'pwa'/" … | grep -c "spec\.ts'"`, prints 0 since then.

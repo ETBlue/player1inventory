@@ -7,6 +7,7 @@ import {
   requireLocationItems,
   requireLocationRole,
 } from '../lib/authz.js'
+import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { writeStock } from '../lib/itemStockWrite.js'
 import { notConsumableError, requireConsumableAttachments } from '../lib/consumable.js'
@@ -49,9 +50,11 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
     },
   },
   Mutation: {
-    createRecipe: async (_, { name, items }, ctx) => {
+    createRecipe: async (_, { name, names, items }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // Before the item reads: a refused `names` writes nothing.
+      const nameData = namesForWrite({ names, name })
       // Issue #273: every item the recipe names must be the household's.
       // Checked BEFORE the recipe is created, so a refused call writes nothing.
       await requireCatalogIds(ctx, householdId, 'item', (items ?? []).map((i) => i.itemId))
@@ -62,7 +65,7 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
         (items ?? []).map((i) => i.itemId),
         async () => new Set<string>(),
       )
-      const recipe = await prisma.recipe.create({ data: { name, householdId } })
+      const recipe = await prisma.recipe.create({ data: { ...nameData, householdId } })
       // `CATALOG` in `finally` (households H3c-2 task D.4): the recipe and
       // its ingredient rows are separate writes, so once the recipe is saved
       // other tabs must hear about it even if a later write fails.
@@ -77,7 +80,7 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
         await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       }
     },
-    updateRecipe: async (_, { id, name, items }, ctx) => {
+    updateRecipe: async (_, { id, name, names, items }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.recipe.findFirst({ where: { id, householdId } })
       if (!existing) throw new GraphQLError('Recipe not found', { extensions: { code: 'NOT_FOUND' } })
@@ -95,8 +98,9 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
             ).map((r) => r.itemId),
           ),
       )
-      const data: { name?: string } = {}
-      if (name != null) data.name = name
+      // `existing` is the scoped read above, so an old-style `name` keeps
+      // the other languages of its stored map.
+      const data = { ...namesForWrite({ names, name, stored: existing.names }) }
       await prisma.recipe.update({ where: { id }, data })
       // `CATALOG` in `finally`, for the same reason as `createRecipe`.
       try {
@@ -443,6 +447,9 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
     },
   },
   Recipe: {
+    // `names` is stored as a `Json` object and answered as a list of pairs
+    // (catalog names in two languages, lib/catalogNames.ts).
+    names: (recipe) => namePairsOf((recipe as unknown as { names: unknown }).names),
     lastCookedAt: (recipe) => {
       const d = (recipe as unknown as { lastCookedAt: Date | null }).lastCookedAt
       return d != null ? d.toISOString() : null

@@ -186,7 +186,7 @@ describe('Vendor resolvers', () => {
     // And the row is written into the caller's household, with no `userId`
     // (households H3a task 3.14 dropped the column)
     expect(mockPrisma.vendor.create).toHaveBeenCalledWith({
-      data: { name: 'Costco', householdId: 'hh_test' },
+      data: { name: 'Costco', names: { en: 'Costco' }, householdId: 'hh_test' },
     })
     // And a permanent cart is created/ensured for the new vendor, at the
     // location the caller NAMED. `createVendor(locationId:)` is `ID!` since
