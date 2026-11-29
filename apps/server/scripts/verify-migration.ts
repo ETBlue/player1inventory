@@ -35,8 +35,16 @@
 //      one enum, the nullable "User"."locationSort" and "Location"."dataUpdatedAt",
 //      ONE backfill of "dataUpdatedAt" from "ItemStock", and a new, empty
 //      "LocationPreference" table
-// Thirteen migrations, then. This count and the list in migrationDeploys.ts must agree.
-// (It said "Ten" until H7b task M.1, after H6 and H6b had added two more
+//  14. 20261125000000_add_item_consumable              (2026-11-25) — a NOT NULL
+//      "Item"."consumable" with DEFAULT true
+//  15. 20261126000000_add_item_stock_is_active         (2026-11-26) — a NOT NULL
+//      "ItemStock"."isActive" with DEFAULT true and ONE backfill UPDATE
+//  16. 20261130000000_add_catalog_names                (catalog names PR 2, task S.2) —
+//      "names" on the six catalog models and two unit maps on "Item", JSONB
+//      NOT NULL DEFAULT '{}', the sort and template fill UPDATEs, and a guard
+// Sixteen migrations, then. This count and the list in migrationDeploys.ts must agree.
+// (It said "Thirteen" until catalog names PR 2, after 14 and 15 had been
+// added without changing it. It said "Ten" until H7b task M.1, after H6 and H6b had added two more
 // without changing it. It said "Eight" until H3b task B.3, and "Nine" until H5b task G.1, while
 // the line above it already said "Eight" again.) The comment said "Four"
 // for a while after entry 5 was added, so check the array rather than trusting
@@ -1560,10 +1568,15 @@ async function assertDropUserScope(): Promise<void> {
     "user-a's 'Garage' from the old server is in user-a's household, with user-a as its only organizer",
   )
   // `select` for the same reason as the `item-a2` delete: no "consumable" yet.
+  // The vendor, tag type and tag reads too: "names" (add_catalog_names) is not
+  // there yet either, and the final client would ask for it (P2022).
   const lateItem = await prisma.item.findUnique({ where: { id: 'item-late' }, select: { householdId: true } })
-  const ghostVendor = await prisma.vendor.findUnique({ where: { id: 'vendor-ghost' } })
-  const lateType = await prisma.tagType.findUnique({ where: { id: 'tt-a-late' } })
-  const lateTag = await prisma.tag.findUnique({ where: { id: 'tag-a-late' } })
+  const ghostVendor = await prisma.vendor.findUnique({ where: { id: 'vendor-ghost' }, select: { householdId: true } })
+  const lateType = await prisma.tagType.findUnique({ where: { id: 'tt-a-late' }, select: { householdId: true } })
+  const lateTag = await prisma.tag.findUnique({
+    where: { id: 'tag-a-late' },
+    select: { householdId: true, typeId: true },
+  })
   assert(
     lateItem?.householdId === householdIdOf(LATE_USER) &&
       ghostVendor?.householdId === householdIdOf(GHOST_USER) &&
@@ -1582,7 +1595,11 @@ async function assertDropUserScope(): Promise<void> {
   // ── 3a. Tag.typeId (A1): one copy of the type per household ──
   const householdG = householdIdOf('user-g')
   const householdC = householdIdOf('user-c')
-  const storageTypes = await prisma.tagType.findMany({ where: { name: 'Storage' } })
+  // `select`: this runs before the last deploy, so "names" is not there yet.
+  const storageTypes = await prisma.tagType.findMany({
+    where: { name: 'Storage' },
+    select: { id: true, householdId: true, color: true },
+  })
   const copyA = storageTypes.filter((t) => t.householdId === householdA)
   const copyG = storageTypes.filter((t) => t.householdId === householdG)
   assert(
@@ -1593,7 +1610,9 @@ async function assertDropUserScope(): Promise<void> {
       storageTypes.every((t) => t.color === 'blue'),
     `tt-c ('Storage', blue) stays in user-c's household, and ONE copy with the same name and color is made in user-a's and in user-g's household: two tags of user-a use it, and they share one copy (read: ${storageTypes.map((t) => `${t.id}/${t.color}`).join(', ')})`,
   )
-  const tags = new Map((await prisma.tag.findMany()).map((t) => [t.id, t]))
+  const tags = new Map(
+    (await prisma.tag.findMany({ select: { id: true, typeId: true, parentId: true } })).map((t) => [t.id, t]),
+  )
   assert(
     tags.get('tag-a1')?.typeId === copyA[0]?.id &&
       tags.get('tag-a2')?.typeId === copyA[0]?.id &&
@@ -1631,7 +1650,11 @@ async function assertDropUserScope(): Promise<void> {
   )
 
   // ── 3d and 3e. The shelf arrays ──
-  const shelfMix = await prisma.shelf.findUnique({ where: { id: 'shelf-mix' } })
+  // `select`: this runs before the last deploy, so "names" is not there yet.
+  const shelfMix = await prisma.shelf.findUnique({
+    where: { id: 'shelf-mix' },
+    select: { itemIds: true, filterConfig: true },
+  })
   assert(
     JSON.stringify(shelfMix?.itemIds) === JSON.stringify(['item-a1', 'item-gone']),
     `shelf-mix loses item-b1 (another household), and keeps item-a1 and 'item-gone' (no row holds it), in their order (read: ${JSON.stringify(shelfMix?.itemIds)})`,
@@ -1650,7 +1673,10 @@ async function assertDropUserScope(): Promise<void> {
       Object.entries(expectedFilter).every(([k, v]) => JSON.stringify(readFilter[k]) === JSON.stringify(v)),
     `shelf-mix's filterConfig loses tag-g, vendor-d and recipe-e, and keeps its own ids, 'tag-gone' and the "note" key (read: ${JSON.stringify(readFilter)})`,
   )
-  const shelfB = await prisma.shelf.findUnique({ where: { id: 'shelf-b-own' } })
+  const shelfB = await prisma.shelf.findUnique({
+    where: { id: 'shelf-b-own' },
+    select: { itemIds: true, filterConfig: true },
+  })
   assert(
     JSON.stringify(shelfB?.itemIds) === JSON.stringify(['item-b1']) && shelfB?.filterConfig === null,
     "shelf-b-own, which names only its own household's item, is unchanged",
@@ -2117,6 +2143,7 @@ const OWNERSHIP_OFFERS_MIGRATION = '20261120100000_add_ownership_offers'
 const LOCATION_PREFERENCES_MIGRATION = '20261122000000_add_location_preferences'
 const ITEM_CONSUMABLE_MIGRATION = '20261125000000_add_item_consumable'
 const ITEM_STOCK_IS_ACTIVE_MIGRATION = '20261126000000_add_item_stock_is_active'
+const CATALOG_NAMES_MIGRATION = '20261130000000_add_catalog_names'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -3644,6 +3671,245 @@ async function assertItemStockIsActive(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" = ${IA_LOC}`
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// 20261130000000 — "names" on the six catalog models (catalog names PR 2)
+// ══════════════════════════════════════════════════════════════════════
+//
+// Design: docs/features/items/2026-11-28-catalog-name-i18n-design.md. Plan:
+// docs/features/items/2026-11-29-catalog-name-i18n-plan.md, task S.2. Written
+// on 2026-11-29 and NOT run yet when it was written: no subagent may reach a
+// database. The main session runs it with the owner's consent.
+//
+// The shape is "a constant default PLUS backfill UPDATEs PLUS a guard"
+// (apps/server/prisma/CLAUDE.md). So the checks are:
+//
+//   1. the eight columns are jsonb, NOT NULL, DEFAULT '{}', on the right
+//      tables, and "ItemStock" has none of them
+//   2. the sort: each name is under 'tw' when it holds a Han character, else
+//      under 'en', TRIMMED with the same 25 characters as JS trim(); a blank
+//      name keeps '{}'; the "name" mirror column is NOT changed
+//   3. the template fill: a whole template name gets the other language; a
+//      name that only CONTAINS one ("Organic Milk", "Kirkland 牛奶") gets
+//      nothing; recipes and shelves get nothing (no templates)
+//   4. the units: EN from TW with all 44 unit rows, TW from EN only for an EN
+//      name that one unit row uses, so "piece" and "bunch" get no 'tw'
+//   5. no other row of the fixture is left with '{}' (the guard's rule, read
+//      back). Names only: no older fixture row has a unit, so the units are
+//      checked on the seeded rows alone
+//
+// Mutation checks for the main session's run (plan, task S.2):
+//   - delete the EN-from-TW UPDATE of "Item": the 牛奶 check fails
+//   - add ('piece', '個') to the EN-to-TW unit lists: the piece check fails
+//   - delete the sort UPDATE of "Vendor": the migration's guard raises and
+//     names "Vendor"
+//
+// Every row this block writes has an id starting with "cn-", and the block
+// deletes them all at the end.
+
+// Items whose name is checked: [id, name as stored before the migration].
+const CN_ITEMS = [
+  ['cn-item-milk', 'Milk'],
+  ['cn-item-niunai', '牛奶'],
+  ['cn-item-kirkland', 'Kirkland 牛奶'],
+  ['cn-item-organic', 'Organic Milk'],
+  ['cn-item-spaced', ' milk '],
+  // Ends in U+3000, the full-width space a Zhuyin keyboard types.
+  ['cn-item-ideo-space', '牛奶\u3000'],
+  ['cn-item-tab-end', 'Milk\t'],
+  ['cn-item-tab', '\t'],
+] as const
+
+// Items whose units are checked: [id, unit]. The same value is written to
+// "packageUnit" AND "measurementUnit", so both columns are checked.
+const CN_UNIT_ITEMS = [
+  ['cn-unit-bottle', 'bottle'],
+  ['cn-unit-ml', 'ML'],
+  ['cn-unit-ke', '顆'],
+  ['cn-unit-piece', 'piece'],
+  ['cn-unit-bunch', 'bunch'],
+  ['cn-unit-empty', ''],
+  ['cn-unit-null', null],
+] as const
+
+// Runs in the pre-deploy phase. Raw SQL: the Prisma client knows "names",
+// which is not there yet, and Prisma would write its default into its own
+// INSERT (the rule in apps/server/prisma/CLAUDE.md).
+async function seedCatalogNames(): Promise<void> {
+  console.log('Seeding catalog rows for the add_catalog_names sort and fill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  const h = household.id
+  for (const [id, name] of CN_ITEMS) {
+    await prisma.$executeRaw`
+      INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt")
+      VALUES (${id}, ${name}, 'package', 1, 'disabled', ${h}, NOW(), NOW())
+    `
+  }
+  for (const [id, unit] of CN_UNIT_ITEMS) {
+    await prisma.$executeRaw`
+      INSERT INTO "Item" ("id","name","packageUnit","measurementUnit","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt")
+      VALUES (${id}, ${`Unit ${id}`}, ${unit}, ${unit}, 'package', 1, 'disabled', ${h}, NOW(), NOW())
+    `
+  }
+  await prisma.$executeRaw`
+    INSERT INTO "Vendor" ("id","name","householdId") VALUES
+      ('cn-vendor-ikea', 'IKEA', ${h}),
+      ('cn-vendor-711', '7-ELEVEN', ${h})
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "TagType" ("id","name","color","householdId") VALUES ('cn-tagtype', 'Kind of thing', 'red', ${h})
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Tag" ("id","name","typeId","householdId") VALUES ('cn-tag-snacks', 'Snacks', 'cn-tagtype', ${h})
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Recipe" ("id","name","householdId") VALUES ('cn-recipe-toast', 'Toast', ${h})
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Shelf" ("id","name","type","order","householdId","createdAt","updatedAt")
+    VALUES ('cn-shelf-top', 'Top', 'manual', 0, ${h}, NOW(), NOW())
+  `
+}
+
+// The same map, with no regard to key order. JSON from Postgres is a plain
+// object; `expected` lists every key it must have and no other.
+function sameNames(read: unknown, expected: Record<string, string>): boolean {
+  if (read === null || typeof read !== 'object' || Array.isArray(read)) return false
+  const got = read as Record<string, unknown>
+  const keys = Object.keys(expected)
+  return Object.keys(got).length === keys.length && keys.every((k) => got[k] === expected[k])
+}
+
+const CATALOG_NAME_COLUMNS = [
+  ['Item', 'names'],
+  ['Item', 'packageUnitNames'],
+  ['Item', 'measurementUnitNames'],
+  ['Tag', 'names'],
+  ['TagType', 'names'],
+  ['Vendor', 'names'],
+  ['Recipe', 'names'],
+  ['Shelf', 'names'],
+] as const
+
+async function assertCatalogNames(): Promise<void> {
+  console.log('add_catalog_names:')
+
+  // ── 1. The columns ──
+  for (const [table, column] of CATALOG_NAME_COLUMNS) {
+    const meta = await columnMetaOf(table, column)
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = ${table} AND column_name::text = ${column}
+    `
+    const columnDefault = defaults[0]?.column_default ?? null
+    assert(
+      meta?.dataType === 'jsonb' && meta.isNullable === 'NO',
+      `"${table}"."${column}" is a NOT NULL jsonb (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    assert(
+      columnDefault === "'{}'::jsonb",
+      `"${table}"."${column}" defaults to '{}' (read: ${columnDefault ?? 'no default'})`,
+    )
+  }
+  const stockColumns = await columnNamesOf('ItemStock')
+  const onStock = ['names', 'packageUnitNames', 'measurementUnitNames'].filter((c) => stockColumns.has(c))
+  assert(
+    onStock.length === 0,
+    `no names column is on "ItemStock" — names are catalog data, not per-location state${onStock.length ? ` (found: ${onStock.join(', ')})` : ''}`,
+  )
+
+  // ── 2 and 3. Item names: the sort, the trim and the fill ──
+  const items = await prisma.$queryRaw<
+    { id: string; name: string; names: unknown; packageUnitNames: unknown; measurementUnitNames: unknown }[]
+  >`
+    SELECT "id", "name", "names", "packageUnitNames", "measurementUnitNames" FROM "Item" WHERE "id" LIKE 'cn-%'
+  `
+  const item = (id: string) => items.find((r) => r.id === id)
+  const show = (v: unknown) => (v === undefined ? 'row missing' : JSON.stringify(v))
+  const expectedItemNames: [string, Record<string, string>, string][] = [
+    ['cn-item-milk', { en: 'Milk', tw: '牛奶' }, '"Milk" is sorted to en and gets the template TW'],
+    ['cn-item-niunai', { tw: '牛奶', en: 'Milk' }, '"牛奶" is sorted to tw and gets the template EN'],
+    ['cn-item-kirkland', { tw: 'Kirkland 牛奶' }, '"Kirkland 牛奶" holds a Han character, so it goes to tw, and gets no EN: only a WHOLE name matches'],
+    ['cn-item-organic', { en: 'Organic Milk' }, '"Organic Milk" gets no TW: only a WHOLE name matches'],
+    ['cn-item-spaced', { en: 'milk', tw: '牛奶' }, '" milk " is stored trimmed and matches "Milk" without case'],
+    ['cn-item-ideo-space', { tw: '牛奶', en: 'Milk' }, '"牛奶" + U+3000 is trimmed like JS trim(), so it matches, the same as the Dexie upgrade'],
+    ['cn-item-tab-end', { en: 'Milk', tw: '牛奶' }, '"Milk" + a tab is trimmed and matches'],
+    ['cn-item-tab', {}, 'a name that is only a tab keeps {}'],
+  ]
+  for (const [id, expected, what] of expectedItemNames) {
+    assert(sameNames(item(id)?.names, expected), `${what} (read: ${show(item(id)?.names)})`)
+  }
+  const mirrorsKept = CN_ITEMS.filter(([id, name]) => item(id)?.name !== name).map(([id]) => id)
+  assert(
+    mirrorsKept.length === 0,
+    `the "name" mirror column is not changed by the trim: every seeded name reads back exactly as written (changed: ${mirrorsKept.join(', ') || 'none'})`,
+  )
+
+  // ── 4. The units, in both columns ──
+  const expectedUnits: [string, Record<string, string>, string][] = [
+    ['cn-unit-bottle', { en: 'bottle', tw: '瓶' }, '"bottle" gets TW 瓶'],
+    ['cn-unit-ml', { en: 'ML', tw: '毫升' }, '"ML" keeps its own case and gets TW 毫升 (matched without case on "mL")'],
+    ['cn-unit-ke', { tw: '顆', en: 'piece' }, '"顆" gets EN "piece" from the 44-row TW-to-EN list'],
+    ['cn-unit-piece', { en: 'piece' }, '"piece" gets NO tw: 14 unit rows use it, so it is not in the EN-to-TW list'],
+    ['cn-unit-bunch', { en: 'bunch' }, '"bunch" gets NO tw: 2 unit rows use it'],
+    ['cn-unit-empty', {}, "an empty unit '' keeps {}"],
+    ['cn-unit-null', {}, 'a NULL unit keeps {}'],
+  ]
+  for (const [id, expected, what] of expectedUnits) {
+    const row = item(id)
+    assert(sameNames(row?.packageUnitNames, expected), `packageUnitNames: ${what} (read: ${show(row?.packageUnitNames)})`)
+    assert(
+      sameNames(row?.measurementUnitNames, expected),
+      `measurementUnitNames: ${what} (read: ${show(row?.measurementUnitNames)})`,
+    )
+  }
+
+  // ── The other five tables ──
+  const namesOf = async (table: string, id: string): Promise<unknown> => {
+    const rows = await prisma.$queryRawUnsafe<{ names: unknown }[]>(
+      `SELECT "names" FROM "${table}" WHERE "id" = $1`,
+      id,
+    )
+    return rows[0]?.names
+  }
+  const expectedOther: [string, string, Record<string, string>, string][] = [
+    ['Vendor', 'cn-vendor-ikea', { en: 'IKEA', tw: 'IKEA' }, '"IKEA" gets TW "IKEA": the fill also runs when the two template names are the same (D9)'],
+    ['Vendor', 'cn-vendor-711', { en: '7-ELEVEN', tw: '7-ELEVEN' }, '"7-ELEVEN" keeps its own EN and gets the template TW "7-ELEVEN" (matched without case on "7-Eleven")'],
+    ['Tag', 'cn-tag-snacks', { en: 'Snacks', tw: '零食' }, 'the tag "Snacks" gets TW 零食'],
+    ['TagType', 'cn-tagtype', { en: 'Kind of thing' }, 'a tag type that is not a template keeps EN only'],
+    ['Recipe', 'cn-recipe-toast', { en: 'Toast' }, 'the recipe "Toast" keeps EN only: there are no recipe templates'],
+    ['Shelf', 'cn-shelf-top', { en: 'Top' }, 'the shelf "Top" keeps EN only: there are no shelf templates'],
+  ]
+  for (const [table, id, expected, what] of expectedOther) {
+    const read = await namesOf(table, id)
+    assert(sameNames(read, expected), `${what} (read: ${show(read)})`)
+  }
+
+  // ── 5. No other fixture row is left with {} ──
+  // The fixture's own names are plain words with no blank character at either
+  // end, so btrim() with no list is enough here. The seeded "cn-" rows are
+  // checked one by one above, the blank ones included.
+  for (const table of ['Item', 'Tag', 'TagType', 'Vendor', 'Recipe', 'Shelf'] as const) {
+    const left = await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT "id" FROM "${table}" WHERE btrim("name") <> '' AND "names" = '{}'::jsonb AND "id" NOT LIKE 'cn-%'`,
+    )
+    const total = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM "${table}"`)
+    assert(
+      left.length === 0,
+      `every "${table}" row of the fixture with a name has a non-empty "names" (${total[0]?.n ?? '?'} rows; empty: ${left.map((r) => r.id).join(', ') || 'none'})`,
+    )
+  }
+  // Clean up, so no later block counts these rows. The tag before its type.
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'cn-%'`
+  await prisma.$executeRaw`DELETE FROM "Vendor" WHERE "id" LIKE 'cn-%'`
+  await prisma.$executeRaw`DELETE FROM "Tag" WHERE "id" LIKE 'cn-%'`
+  await prisma.$executeRaw`DELETE FROM "TagType" WHERE "id" LIKE 'cn-%'`
+  await prisma.$executeRaw`DELETE FROM "Recipe" WHERE "id" LIKE 'cn-%'`
+  await prisma.$executeRaw`DELETE FROM "Shelf" WHERE "id" LIKE 'cn-%'`
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -3726,6 +3992,12 @@ async function main(): Promise<void> {
     // checked by assertItemConsumable. Raw SQL only: see the function.
     await seedItemStockIsActiveBackfill()
 
+    // Catalog rows with known names and units, which add_catalog_names' sort
+    // and fill read (catalog names PR 2, task S.2). Raw SQL only: see the
+    // function. Before itemIdsBeforeConsumable, so its items are also checked
+    // by assertItemConsumable.
+    await seedCatalogNames()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
@@ -3770,6 +4042,9 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${ITEM_CONSUMABLE_MIGRATION}...`)
   await assertItemConsumable(itemIdsBeforeLastDeploy)
+
+  console.log(`Asserting, after ${CATALOG_NAMES_MIGRATION}...`)
+  await assertCatalogNames()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not
