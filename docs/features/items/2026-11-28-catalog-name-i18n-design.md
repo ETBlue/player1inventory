@@ -428,7 +428,10 @@ export interface TemplateItem {
 ## Display: one helper
 
 - **`useDisplayName()`** (web hook) returns `(row) => displayName(row.names, language)`, with
-  `language` from `useLanguage()`. A non-React caller (a sort, a log label) passes the language.
+  `language` read from i18next (`convertDetectedLanguage(i18n.language)` from
+  `useTranslation()`), not from `useLanguage()`. `useLanguage()` reads the stored language
+  once and changes the language on mount, so names would not follow a language change, and a
+  display hook would write the language (found in the review of PR 1 task T.2). A non-React caller (a sort, a log label) passes the language.
 - **Lists and cards show one name**: the app language, or the fallback. They never show the
   other language next to it.
 - The Name Display Convention does not change: item, tag and recipe names keep `capitalize`;
