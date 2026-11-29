@@ -407,6 +407,16 @@ describe.each(cases)('$create and $upsert', (c) => {
     expect(rowOf(c.model, c.id)?.name).toBe('Whole milk')
   })
 
+  it('upsert: a row with only a TW name keeps the other language, and the mirror is the TW name', async () => {
+    // Given the existing row has { en: Milk, tw: 牛奶 }, and an old backup
+    // sends only a TW name. The old bundle that imports it reads the mirror.
+    const result = await exec(mutation(c, c.upsert), { rows: [{ ...c.row(c.id), name: '鮮奶' }] })
+
+    expect(result.errors).toBeUndefined()
+    expect(rowOf(c.model, c.id)?.names).toEqual({ en: 'Milk', tw: '鮮奶' })
+    expect(rowOf(c.model, c.id)?.name).toBe('鮮奶')
+  })
+
   it('upsert: a row with names replaces the whole stored map', async () => {
     const result = await exec(mutation(c, c.upsert), {
       rows: [{ ...c.row(c.id), name: 'x', names: [{ lang: 'tw', value: '鮮奶' }] }],
@@ -533,6 +543,19 @@ describe('item units in the imports', () => {
     expect(row?.packageUnit).toBe('jar')
     expect(row?.measurementUnitNames).toEqual({ en: 'ml', tw: '毫升' })
     expect(row?.measurementUnit).toBe('ml')
+  })
+
+  it('bulkUpsertItems: an old-style TW unit keeps the other language, and the mirror is the TW unit', async () => {
+    // Given item-1 has packageUnit { en: bottle, tw: 瓶 }
+    const result = await exec(ITEM_UNITS.replace('FIELD', 'bulkUpsertItems'), {
+      rows: [{ ...itemRow('item-1'), name: '牛奶', packageUnit: '罐' }],
+    })
+
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row?.packageUnitNames).toEqual({ en: 'bottle', tw: '罐' })
+    expect(row?.packageUnit).toBe('罐')
+    expect(row?.name).toBe('牛奶')
   })
 
   it('bulkUpsertItems: a null or blank old-style unit clears the unit', async () => {

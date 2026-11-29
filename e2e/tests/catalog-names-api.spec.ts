@@ -12,7 +12,7 @@ import { makeGql } from '../utils/cloud'
 //   | Test | What it proves on real SQL |
 //   |------|----------------------------|
 //   | 1    | `createItem` with `names`: the map is stored as JSONB and read back as pairs, in NAME_LANGUAGES order; `name` is the mirror |
-//   | 2    | `updateItem` with `name` only: the language of `name` is set, the other language stays |
+//   | 2    | `updateItem` with `name` only: the language of `name` is set, the other language stays, and `name` is the value sent |
 //   | 3    | `createItem` with an empty `names` is refused (NAME_REQUIRED), and no item is written |
 //   | 4    | `bulkUpsertItems` with `names` and `packageUnitNames`: the maps are stored |
 //   | 5    | `createTag` with `name` only: `names` holds that one name, in its own language |
@@ -123,7 +123,9 @@ test('user keeps the other language when an item is renamed with name only', asy
   // When an old bundle renames it with `name` only, in Chinese
   await gql(UPDATE_ITEM, { id: createItem.id, input: { name: '鮮奶' } })
 
-  // Then only the `tw` name changed, and the English name stays
+  // Then only the `tw` name changed, and the English name stays. The mirror
+  // `name` is the name that was sent, because the old bundle reads it back
+  // (docs/features/items/2026-11-30-bug-name-mirror-turns-english.md)
   const { item } = await gql<{ item: NamedItem }>(GET_ITEM, {
     id: createItem.id,
   })
@@ -131,7 +133,7 @@ test('user keeps the other language when an item is renamed with name only', asy
     { lang: 'en', value: 'Milk' },
     { lang: 'tw', value: '鮮奶' },
   ])
-  expect(item.name).toBe('Milk')
+  expect(item.name).toBe('鮮奶')
 })
 
 test('user cannot create an item with an empty names list', async ({
