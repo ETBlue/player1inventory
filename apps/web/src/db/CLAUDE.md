@@ -183,7 +183,7 @@ same result as the cloud migration `20261130000000_add_catalog_names` for the sa
 |---|---|
 | the sort | `namesFromLegacyName(name)`: the trimmed name under `tw` when it holds a Han character, else under `en`. A blank name or unit gives `{}`. A unit map `{}` means "no unit" |
 | the template fill | `fillMissingName` with the lists of `catalogNameFill()` (`lib/catalogNameFill.ts`): a whole template name (trimmed, case-insensitive) gets the other language. Items, tags, tag types and vendors only; recipes and shelves get no fill |
-| units | `unitsTwToEn` (all 44), then `unitsEnToTw` (28). A language is set only when ONE pair matches, so `piece` (14 TW units) gets no TW name, and `顆` gets `en: 'piece'` |
+| units | one call with `unitsTwToEn` (all 44). `fillMissingName` tries both directions with the list it gets, and sets a language only when ONE pair matches, so `piece` (14 TW units) gets no TW name, and `顆` gets `en: 'piece'`. (A second call with `unitsEnToTw` (28) changed nothing and was removed in plan task W.3) |
 
 The old `name`, `packageUnit` and `measurementUnit` fields are not changed: they are mirrors.
 

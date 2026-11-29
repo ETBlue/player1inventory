@@ -271,7 +271,10 @@ db.version(23)
   with their own rules (D15, D26, the tag create dialog). PR 5 is one shared field used in six
   forms.
 - Between PR 3 and PR 4 the screens still show the mirror `name`. That is the same as today,
-  so no state in between is wrong. Between PR 4 and PR 5 the one name field edits the app
+  so no state in between is wrong. **This holds only with the mirror rule of `bebb9602`**
+  (see W.3, *As built*): a write that sends only the old `name` mirrors the value it sent.
+  With `mirrorName(map)` a TW user's save of 牛奶 on `{ en: 'Milk', tw: '牛奶' }` would show
+  "Milk". Between PR 4 and PR 5 the one name field edits the app
   language (design, *Release order*, step 4).
 
 ## Counts this plan uses
@@ -757,7 +760,9 @@ data boundary, so no screen can get a blank name from it.
   calls `fillMissingName` with `unitsTwToEn`, and that function tries BOTH directions with
   the list it gets. It sets a language only when ONE pair matches, so "piece" (14 pairs)
   gets no TW name with either list. The second call, with `unitsEnToTw`, changes nothing;
-  it is kept so the code reads the same lists as the migration. It is a negative control.
+  it was kept so the code reads the same lists as the migration. It is a negative control.
+  **Removed in W.3** (`fc509ea7`): the call was deleted and the comment now names the
+  one-match rule.
   The mutation that does go red is "drop the `unitsTwToEn` call": `顆` then gets no EN name.
 - The local fill gives the same result as the migration for the fixture rows. The one known
   difference is the Han test, already accepted in the design: the web uses
@@ -805,6 +810,19 @@ data boundary, so no screen can get a blank name from it.
   | "only `name`" on a row with no map | reads `{}` | reads `namesOrLegacy(names, name)` | an E2E seed written after v23 has no map; its old name must stay in the other language |
   | a create with no unit | `{}` and no mirror | the same: `{}` and no mirror key | (no difference) |
 
+- **The mirror rule (review fix, after `bebb9602` on the server, PR #460).** A write that
+  sends only the old `name` (not blank) mirrors the trimmed value it SENT, not
+  `mirrorName(map)`. The same for `packageUnit` / `measurementUnit` (not blank). A blank
+  `name` keeps the stored map and mirrors `mirrorName(map)`; a blank, `null` or `undefined`
+  unit clears it; a write with `names` mirrors `mirrorName(map)`. Without it, a TW user's
+  local save of 牛奶 on `{ en: 'Milk', tw: '牛奶' }` would write `name: 'Milk'` and
+  `packageUnit: 'bottle'`, and today's screens show the mirror. Bug doc:
+  `docs/features/items/2026-11-30-bug-name-mirror-turns-english.md` (on
+  `fix/catalog-name-mirror-language`, not on this branch). Every test before this fix
+  renamed in EN, so none could see it. New tests: a TW unchanged save and a TW rename on an
+  item with both languages (name and unit), a TW rename on each of the other 5 models, and
+  a blank name. The comment on `mirrorName` in `packages/types/src/catalogNames.ts` changes
+  on the fix branch only; it comes in with that branch.
 - `createVendor` keeps its positional first argument and now takes `string | LocalizedNames`.
   The other 5 creates take `NameInput`: `{ name, names? }` or `{ names, name? }`.
 - `seedDefaultData` writes through `createTagType` and `createTag` with `name`, so each row
@@ -820,7 +838,17 @@ data boundary, so no screen can get a blank name from it.
 - Mutation checks that went red: the plan's `updateTag` check (2 tests); `writeItemUpdate`
   writing the raw `updates` (6 item tests); "only `name`" ignoring the stored map in
   `namesForWrite` (8 tests, one family at least per model); the mirror taken from the LAST
-  language (6 create tests); a cleared unit writing `''` as its mirror (1 test).
+  language (6 create tests); a cleared unit writing `''` as its mirror (1 test). After the
+  review: the name mirror back to `mirrorName(map)` (4 tests, e.g. `expected 'Milk' to be
+  '牛奶'`); the unit mirror back to `mirrorName(map)` (3 tests, `expected 'bottle' to be
+  '瓶'`); no mirror key for an empty unit map (4 tests: 3 lib tests, now `toStrictEqual` or
+  `Object.keys`, and 1 operations test); `setItemRecipesBatch`'s remove branch without
+  `withNames` (1 new test with a recipe seed that has no map).
+- `catalogNameWrites.test.ts` uses `toStrictEqual`: `toEqual` ignores a key set to
+  `undefined`, so it cannot tell "mirror key present with `undefined`" (Dexie deletes the
+  stored key) from "no mirror key" (Dexie keeps the old value).
+- The old comment in `updateTag` ("Dexie update with undefined does not remove the key") was
+  false and is corrected: the clear-unit test shows `update` deletes such a key.
 
 ### W.4 GraphQL documents and cloud writers
 
