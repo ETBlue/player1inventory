@@ -141,7 +141,7 @@ describe('TagType resolvers', () => {
     // And the row is written into the caller's household, with no `userId`
     // (households H3a task 3.14 dropped the column)
     expect(mockPrisma.tagType.create).toHaveBeenCalledWith({
-      data: { name: 'Category', color: 'teal', householdId: 'hh_test' },
+      data: { name: 'Category', names: { en: 'Category' }, color: 'teal', householdId: 'hh_test' },
     })
   })
 
@@ -256,7 +256,13 @@ describe('Tag resolvers', () => {
     expect(tag.typeId).toBe('tt_1')
     // And the row is written into the caller's household, with no `userId`
     expect(mockPrisma.tag.create).toHaveBeenCalledWith({
-      data: { name: 'Dairy', typeId: 'tt_1', householdId: 'hh_test', parentId: null },
+      data: {
+        name: 'Dairy',
+        names: { en: 'Dairy' },
+        typeId: 'tt_1',
+        householdId: 'hh_test',
+        parentId: null,
+      },
     })
   })
 

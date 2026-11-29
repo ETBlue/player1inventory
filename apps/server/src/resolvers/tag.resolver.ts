@@ -4,6 +4,7 @@ import {
   requireCatalogRole,
   requireOwnRowOrUnclaimed,
 } from '../lib/authz.js'
+import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -34,7 +35,15 @@ import type { TagColor } from '@prisma/client'
 // written in that household. A call that is refused, finds nothing, or fails
 // sends nothing, because nothing changed.
 
-export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
+export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagType'> = {
+  // `names` is stored as a `Json` object and answered as a list of pairs
+  // (catalog names in two languages, lib/catalogNames.ts).
+  TagType: {
+    names: (row) => namePairsOf((row as unknown as { names: unknown }).names),
+  },
+  Tag: {
+    names: (row) => namePairsOf((row as unknown as { names: unknown }).names),
+  },
   Query: {
     tagTypes: async (_, __, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'member')
@@ -54,22 +63,27 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     },
   },
   Mutation: {
-    createTagType: async (_, { name, color }, ctx) => {
+    createTagType: async (_, { name, names, color }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       const created = await prisma.tagType.create({
-        data: { name, color: color as TagColor, householdId },
+        data: { ...namesForWrite({ names, name }), color: color as TagColor, householdId },
       })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as TagType
     },
-    updateTagType: async (_, { id, name, color }, ctx) => {
+    updateTagType: async (_, { id, name, names, color }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'tagType', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('TagType not found', { extensions: { code: 'NOT_FOUND' } })
       }
-      const data: Record<string, unknown> = {}
-      if (name !== undefined) data.name = name
+      // Only `name` (an old bundle) keeps the other languages, so it reads
+      // the stored map first. Scoped by household, like the check above.
+      const stored =
+        names == null && name != null
+          ? (await prisma.tagType.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
+          : undefined
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }) }
       if (color !== undefined) data.color = color as TagColor
       let saved: unknown
       try {
@@ -111,19 +125,22 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return true
     },
-    createTag: async (_, { name, typeId, parentId }, ctx) => {
+    createTag: async (_, { name, names, typeId, parentId }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // Before any read of the type or the parent: a refused `names` writes
+      // nothing and reads nothing more.
+      const nameData = namesForWrite({ names, name })
       await requireCatalogIds(ctx, householdId, 'tagType', [typeId])
       // `parentId: null` (or omitted) means a top-level tag, and is allowed.
       if (parentId != null) await requireCatalogIds(ctx, householdId, 'tag', [parentId])
       const created = await prisma.tag.create({
-        data: { name, typeId, householdId, parentId: parentId ?? null },
+        data: { ...nameData, typeId, householdId, parentId: parentId ?? null },
       })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as Tag
     },
-    updateTag: async (_, { id, name, typeId, parentId }, ctx) => {
+    updateTag: async (_, { id, name, names, typeId, parentId }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'tag', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('Tag not found', { extensions: { code: 'NOT_FOUND' } })
@@ -132,8 +149,13 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // left to Prisma to refuse, as before.
       if (typeId != null) await requireCatalogIds(ctx, householdId, 'tagType', [typeId])
       if (parentId != null) await requireCatalogIds(ctx, householdId, 'tag', [parentId])
-      const data: Record<string, unknown> = {}
-      if (name !== undefined) data.name = name
+      // Only `name` (an old bundle) keeps the other languages, so it reads
+      // the stored map first. Scoped by household, like the check above.
+      const stored =
+        names == null && name != null
+          ? (await prisma.tag.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
+          : undefined
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }) }
       if (typeId !== undefined) data.typeId = typeId
       // parentId: null means "unset parent"; undefined means "no change"
       if (parentId !== undefined) data.parentId = parentId ?? null

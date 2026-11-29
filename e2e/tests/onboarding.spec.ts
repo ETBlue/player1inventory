@@ -135,3 +135,60 @@ test('user can select template items and complete onboarding', async ({
   await onboarding.waitForPantryPage()
   await expect(page).toHaveURL('/')
 })
+
+test('user gets units and amounts from a template item', async ({ page }) => {
+  // Given the user is on the onboarding page and picks Traditional Chinese
+  // The language buttons (src/components/onboarding/OnboardingWelcome/OnboardingWelcome.tsx)
+  // use t('settings.language.languages.tw') = "Taiwanese Mandarin" in English.
+  const onboarding = new OnboardingPage(page)
+  await onboarding.navigateTo()
+  await onboarding.waitForWelcomeScreen()
+  await page.getByRole('button', { name: 'Taiwanese Mandarin' }).click()
+
+  // When the user chooses the template path and opens the items browser
+  // t('onboarding.welcome.chooseTemplate') = "從模版匯入常見品項..."
+  await page.getByRole('button', { name: '從模版匯入常見品項...' }).click()
+  // The overview button shows the item count and t('onboarding.templateOverview.items')
+  // = "個範例品項" (src/components/onboarding/TemplateOverview/TemplateOverview.tsx)
+  await page.getByRole('button', { name: /個範例品項/ }).click()
+
+  // And selects 牛奶 (the template row "milk": bottle, ml, 936 ml per bottle)
+  // TemplateItemRow checkboxes use aria-label "Add <item name>"
+  // (src/components/onboarding/TemplateItemsBrowser/TemplateItemRow.tsx)
+  await page.getByRole('checkbox', { name: 'Add 牛奶', exact: true }).check()
+
+  // And goes back and confirms
+  // t('onboarding.templateOverview.back') = "返回", .confirm = "確認"
+  await page.getByRole('button', { name: '返回', exact: true }).click()
+  await page.getByRole('button', { name: '確認', exact: true }).click()
+  await onboarding.waitForPantryPage()
+
+  // When the user opens the item's Info tab
+  const itemId = await page.evaluate(async () => {
+    return await new Promise<string>((resolve, reject) => {
+      const req = indexedDB.open('Player1Inventory')
+      req.onsuccess = () => {
+        const db = req.result
+        const tx = db.transaction('items', 'readonly')
+        const all = tx.objectStore('items').getAll()
+        tx.oncomplete = () => {
+          db.close()
+          const rows = all.result as { id: string; name: string }[]
+          const milk = rows.find((row) => row.name === '牛奶')
+          if (milk) resolve(milk.id)
+          else reject(new Error(`no 牛奶 among ${rows.length} items`))
+        }
+        tx.onerror = () => reject(tx.error)
+      }
+      req.onerror = () => reject(req.error)
+    })
+  })
+  await page.goto(`/items/${itemId}`)
+
+  // Then the units and the amount come from the template, in Chinese
+  // (src/components/item/ItemForm/ItemForm.tsx: #packageUnit, #measurementUnit,
+  // #amountPerPackage)
+  await expect(page.locator('#packageUnit')).toHaveValue('瓶')
+  await expect(page.locator('#measurementUnit')).toHaveValue('毫升')
+  await expect(page.locator('#amountPerPackage')).toHaveValue('936')
+})

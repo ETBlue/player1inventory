@@ -8,6 +8,7 @@ import {
   type LocationRole,
 } from '../lib/authz.js'
 import { cartIdFor, parseCartId } from '@p1i/types'
+import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -25,7 +26,12 @@ import type { Resolvers, Vendor } from '../generated/graphql.js'
 // `requireCatalogRole` returned. `createVendor` and `deleteVendor` also send
 // `CART`, because they make or delete carts (`createVendor` only when it
 // made one: not for a location viewer, since households H5).
-export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
+export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> = {
+  // `names` is stored as a `Json` object and answered as a list of pairs
+  // (catalog names in two languages, lib/catalogNames.ts).
+  Vendor: {
+    names: (row) => namePairsOf((row as unknown as { names: unknown }).names),
+  },
   Query: {
     vendors: async (_, __, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'member')
@@ -39,7 +45,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // vendor created while viewing the Garage gets its cart in the Garage.
     // When the household has NO location (an empty household is real since
     // F.7), the web sends none, and the vendor is written with no cart.
-    createVendor: async (_, { name, locationId }, ctx) => {
+    createVendor: async (_, { name, names, locationId }, ctx) => {
       requireAuth(ctx)
 
       // This mutation writes at two levels. The Vendor is a catalog row and
@@ -73,13 +79,15 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // its cart at a location of B. All three checks refuse with FORBIDDEN,
       // and all run before any write.
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // Before the location reads: a refused `names` writes nothing.
+      const nameData = namesForWrite({ names, name })
       let role: LocationRole | null = null
       if (locationId != null) {
         role = (await requireLocationRole(ctx, locationId, 'viewer')).role
         await requireLocationInHousehold(ctx, locationId, householdId)
       }
 
-      const vendor = await prisma.vendor.create({ data: { name, householdId } })
+      const vendor = await prisma.vendor.create({ data: { ...nameData, householdId } })
 
       // ONE cart, at the location the caller is looking at — the same half
       // local mode does (createVendor, apps/web/src/db/operations.ts). The
@@ -117,13 +125,18 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // throws FORBIDDEN for another household's vendor. No call site compares a
     // `userId` or a `householdId`. Before 2026-11-04 both writes below used
     // `where: { id }` alone — docs/global/bugs/2026-11-04-bug-unscoped-catalog-writes.md.
-    updateVendor: async (_, { id, name }, ctx) => {
+    updateVendor: async (_, { id, name, names }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'vendor', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('Vendor not found', { extensions: { code: 'NOT_FOUND' } })
       }
-      const data: Record<string, unknown> = {}
-      if (name !== undefined) data.name = name
+      // Only `name` (an old bundle) keeps the other languages, so it reads
+      // the stored map first. Scoped by household, like the check above.
+      const stored =
+        names == null && name != null
+          ? (await prisma.vendor.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
+          : undefined
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }) }
       let saved: unknown
       try {
         saved = await prisma.vendor.update({ where: { id }, data })

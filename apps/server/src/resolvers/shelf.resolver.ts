@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { notConsumableError } from '../lib/consumable.js'
+import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth, type Context } from '../context.js'
@@ -44,7 +45,12 @@ async function requireShelfIds(
   await requireCatalogIds(ctx, householdId, 'recipe', filterConfig?.recipeIds ?? [], allow)
 }
 
-export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
+export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
+  // `names` is stored as a `Json` object and answered as a list of pairs
+  // (catalog names in two languages, lib/catalogNames.ts).
+  Shelf: {
+    names: (row) => namePairsOf((row as unknown as { names: unknown }).names),
+  },
   Query: {
     shelves: async (_, __, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'member')
@@ -60,14 +66,16 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     },
   },
   Mutation: {
-    createShelf: async (_, { name, type, filterConfig, itemIds }, ctx) => {
+    createShelf: async (_, { name, names, type, filterConfig, itemIds }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // Before the id reads: a refused `names` writes nothing.
+      const nameData = namesForWrite({ names, name })
       await requireShelfIds(ctx, householdId, itemIds, filterConfig)
       const count = await prisma.shelf.count({ where: { householdId } })
       const created = await prisma.shelf.create({
         data: {
-          name,
+          ...nameData,
           type,
           order: count + 1,
           filterConfig: filterConfig ?? undefined,
@@ -78,14 +86,17 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as Shelf
     },
-    updateShelf: async (_, { id, name, type, order, filterConfig, itemIds }, ctx) => {
+    updateShelf: async (_, { id, name, names, type, order, filterConfig, itemIds }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.shelf.findFirst({ where: { id, householdId } })
       if (!existing) throw new GraphQLError('Shelf not found', { extensions: { code: 'NOT_FOUND' } })
       // Checked BEFORE the write, so a refused call changes nothing.
       await requireShelfIds(ctx, householdId, itemIds, filterConfig)
-      const data: Record<string, unknown> = {}
-      if (name != null) data.name = name
+      // `existing` is the scoped read above, so an old-style `name` keeps
+      // the other languages of its stored map.
+      const data: Record<string, unknown> = {
+        ...namesForWrite({ names, name, stored: existing.names }),
+      }
       if (type != null) data.type = type
       if (order != null) data.order = order
       if (filterConfig != null) data.filterConfig = filterConfig

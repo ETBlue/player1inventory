@@ -10,6 +10,8 @@ import {
   getAllTagTypes,
   getVendors,
 } from '@/db/operations'
+import i18n from '@/i18n'
+import { defined } from '@/test/narrow'
 import { useOnboardingSetup } from './useOnboardingSetup'
 
 function createWrapper() {
@@ -22,12 +24,14 @@ function createWrapper() {
 
 beforeEach(async () => {
   await db.items.clear()
+  await db.itemStocks.clear()
   await db.tagTypes.clear()
   await db.tags.clear()
   await db.vendors.clear()
 })
 
-afterEach(() => {
+afterEach(async () => {
+  await i18n.changeLanguage('en')
   localStorage.clear()
   vi.clearAllMocks()
 })
@@ -71,6 +75,45 @@ describe('useOnboardingSetup (local mode)', () => {
     const vendorNames = vendors.map((v) => v.name)
     expect(vendorNames).toContain('Costco')
     expect(vendorNames).toContain('PX Mart')
+  })
+
+  it('user gets TW names from the template data in a TW onboarding', async () => {
+    // Given the onboarding language is TW
+    await i18n.changeLanguage('tw')
+
+    // When the mutation is called
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      itemKeys: ['milk', 'pork-belly'],
+      vendorKeys: ['costco'],
+    })
+
+    // Then every row is written with its TW name
+    const items = await getAllItems()
+    expect(items.map((i) => i.name).sort()).toEqual(['牛奶', '豬五花'].sort())
+    const tagTypes = await getAllTagTypes()
+    expect(tagTypes.map((tt) => tt.name)).toContain('類別')
+    const tags = await getAllTags()
+    expect(tags.map((t) => t.name)).toContain('冷藏')
+    const vendors = await getVendors()
+    expect(vendors.map((v) => v.name)).toEqual(['好市多'])
+  })
+
+  it('user gets EN names from the template data in an EN onboarding', async () => {
+    // Given the onboarding language is EN
+    await i18n.changeLanguage('en')
+
+    // When the mutation is called
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+
+    // Then the item is written with its EN name
+    const items = await getAllItems()
+    expect(items.map((i) => i.name)).toEqual(['Milk'])
   })
 
   it('user can track progress with increasing percentages', async () => {
@@ -149,5 +192,90 @@ describe('useOnboardingSetup (local mode)', () => {
     )
     expect(riceTagNames).toContain('Room Temperature')
     expect(riceTagNames).toContain('Grains')
+  })
+})
+
+// ─── units and amounts (design decisions D15, D21, D25) ───────────────────────
+
+// Reads one created item by its shown name, with its stock row in the default
+// location.
+async function createdItem(name: string) {
+  const item = defined(
+    (await db.items.toArray()).find((i) => i.name === name),
+    `the item named ${name}`,
+  )
+  const stock = defined(
+    (await db.itemStocks.toArray()).find((s) => s.itemId === item.id),
+    `the stock row of ${name}`,
+  )
+  return { item, stock }
+}
+
+describe('useOnboardingSetup units and amounts', () => {
+  it('user gets the units, amounts and a one-package target in a TW onboarding', async () => {
+    // Given the onboarding language is TW
+    await i18n.changeLanguage('tw')
+
+    // When milk (counted in mL), tofu (by the box) and 75% alcohol
+    // (has mL, consumed by the bottle) are created
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      itemKeys: ['milk', 'tofu', 'alcohol-75'],
+      vendorKeys: [],
+    })
+
+    // Then milk has the TW unit names, its amounts, and a target of one
+    // bottle counted in mL
+    const milk = await createdItem('牛奶')
+    expect(milk.item.packageUnit).toBe('瓶')
+    expect(milk.item.measurementUnit).toBe('毫升')
+    expect(milk.item.amountPerPackage).toBe(936)
+    expect(milk.item.targetUnit).toBe('measurement')
+    expect(milk.item.consumeAmount).toBe(250)
+    expect(milk.stock.targetQuantity).toBe(936)
+    expect(milk.stock.isActive).toBe(true)
+
+    // Then tofu has a package unit only, and a target of one box
+    const tofu = await createdItem('豆腐')
+    expect(tofu.item.packageUnit).toBe('盒')
+    expect(tofu.item.measurementUnit).toBeUndefined()
+    expect(tofu.item.amountPerPackage).toBeUndefined()
+    expect(tofu.item.targetUnit).toBe('package')
+    expect(tofu.item.consumeAmount).toBe(1)
+    expect(tofu.stock.targetQuantity).toBe(1)
+
+    // Then 75% alcohol is counted by the bottle, a quarter at a time
+    const alcohol = await createdItem('75%酒精')
+    expect(alcohol.item.packageUnit).toBe('瓶')
+    expect(alcohol.item.measurementUnit).toBe('毫升')
+    expect(alcohol.item.amountPerPackage).toBe(500)
+    expect(alcohol.item.targetUnit).toBe('package')
+    expect(alcohol.item.consumeAmount).toBe(0.25)
+    expect(alcohol.stock.targetQuantity).toBe(1)
+
+    // And every stock row starts empty, with no refill threshold
+    for (const { stock } of [milk, tofu, alcohol]) {
+      expect(stock.refillThreshold).toBe(0)
+      expect(stock.packedQuantity).toBe(0)
+      expect(stock.unpackedQuantity).toBe(0)
+    }
+  })
+
+  it('user gets the EN unit names in an EN onboarding', async () => {
+    // Given the onboarding language is EN
+    await i18n.changeLanguage('en')
+
+    // When milk is created
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+
+    // Then its unit names are the EN ones
+    const milk = await createdItem('Milk')
+    expect(milk.item.packageUnit).toBe('bottle')
+    expect(milk.item.measurementUnit).toBe('mL')
   })
 })

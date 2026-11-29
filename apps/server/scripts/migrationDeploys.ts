@@ -69,6 +69,10 @@ export const MIGRATION_DEPLOYS = [
     // either. Its one backfill UPDATE reads "ItemStock"."targetQuantity", and
     // seedItemStockIsActiveBackfill in verify-migration.ts writes the rows it
     // needs before this deploy.
+    // add_catalog_names (catalog names PR 2, task S.2) has no seed step of
+    // its own either. Its sort, fill and guard read the six catalog tables,
+    // and seedCatalogNames in verify-migration.ts writes the rows they need
+    // before this deploy.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -81,6 +85,7 @@ export const MIGRATION_DEPLOYS = [
       '20261122000000_add_location_preferences',
       '20261125000000_add_item_consumable',
       '20261126000000_add_item_stock_is_active',
+      '20261130000000_add_catalog_names',
     ],
   },
 ] as const

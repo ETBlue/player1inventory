@@ -485,7 +485,11 @@ export function createOwnedRowFake<Row extends ScopedRow = OwnedRow>(
     for (const column of required) {
       if (typeof data[column] !== 'string') throw missingColumn(model, id, column)
     }
-    const row = { ...data, id } as unknown as Row
+    // A COPY of the payload, so a JSON column (`names`, `filterConfig`) does
+    // not share an object with the caller. Prisma turns a JSON value into
+    // text when it writes it, so a change the caller makes to its own object
+    // after the write never reaches the stored row.
+    const row = { ...structuredClone(data), id } as unknown as Row
     state.rows.push(row)
     return row
   }
@@ -509,7 +513,8 @@ export function createOwnedRowFake<Row extends ScopedRow = OwnedRow>(
     const target = row as unknown as Record<string, unknown>
     for (const [key, value] of Object.entries(data)) {
       if (value === undefined) continue
-      target[key] = value
+      // A copy, for the same reason as in `insert`.
+      target[key] = structuredClone(value)
     }
     return row
   }

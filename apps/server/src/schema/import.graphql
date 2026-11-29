@@ -1,5 +1,17 @@
 # Input types for bulk import mutations
 #
+# Catalog names in two languages (plan
+# docs/features/items/2026-11-29-catalog-name-i18n-plan.md, task S.5). The six
+# catalog inputs below carry an optional `names` list, and `ItemInput` also
+# `packageUnitNames` and `measurementUnitNames`. All optional, so an old
+# backup (and today's web documents) still import. The rule is the one of the
+# create and update mutations (lib/catalogNames.ts):
+#  - `names` sent: it is used, and `name` is ignored;
+#  - only `name` (an old backup): a new row gets the map of that one name; a
+#    replaced row keeps the stored map's other language;
+#  - a `names` with an unknown code, or with no non-empty value, refuses the
+#    WHOLE batch with BAD_USER_INPUT before anything is written.
+#
 # `ItemInput` is the global item CONFIGURATION only. The five per-location state
 # fields — targetQuantity, refillThreshold, packedQuantity, unpackedQuantity,
 # dueDate — are NOT here: cloud locations PR 5 dropped them from `Item`, and an
@@ -8,6 +20,7 @@
 input ItemInput {
   id: ID!
   name: String!
+  names: [LocalizedNameInput!]
   # Both optional, and both must be here or a cloud backup silently drops them
   # on restore (issue #335).
   wikidataUrl: String
@@ -16,6 +29,9 @@ input ItemInput {
   vendorIds: [String!]
   packageUnit: String
   measurementUnit: String
+  # An empty list clears the unit, like a blank `packageUnit`.
+  packageUnitNames: [LocalizedNameInput!]
+  measurementUnitNames: [LocalizedNameInput!]
   amountPerPackage: Float
   targetUnit: String!
   consumeAmount: Float!
@@ -32,6 +48,7 @@ input ItemInput {
 input TagInput {
   id: ID!
   name: String!
+  names: [LocalizedNameInput!]
   typeId: String!
   parentId: String
 }
@@ -39,17 +56,20 @@ input TagInput {
 input TagTypeInput {
   id: ID!
   name: String!
+  names: [LocalizedNameInput!]
   color: String!
 }
 
 input VendorInput {
   id: ID!
   name: String!
+  names: [LocalizedNameInput!]
 }
 
 input RecipeInput {
   id: ID!
   name: String!
+  names: [LocalizedNameInput!]
   items: [RecipeItemInput!]!
   lastCookedAt: String
 }
@@ -145,6 +165,7 @@ input ItemStockImportInput {
 input ShelfInput {
   id: ID!
   name: String!
+  names: [LocalizedNameInput!]
   type: String!
   order: Int!
   filterConfig: FilterConfigInput
