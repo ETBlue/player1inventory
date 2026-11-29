@@ -31,6 +31,8 @@ Once merged AND deployed (merged alone gives nothing):
 4. The browser's own Back button no longer makes a loop between an item and settings.
 5. A cart's Back returns to the Shopping list as the user left it (sort and direction).
    Before, it always opened `/shopping?sort=recent&dir=desc`.
+6. A location's people page (cloud) has the same Back as every other page. Today it is a
+   fixed link to the Locations list (owner answer 2026-11-30).
 
 ## What the developer gets
 
@@ -95,8 +97,9 @@ index routes as `/…/tags/` (comment in `lib/layoutRules.ts`), so without this
 
 ### Every Back caller today, and its fallback (keep each fallback)
 
-19 source files call `useAppNavigation(`, 2 call `useBackToAppPage(`, 1 has its own Back
-(the cart). Count with the commands in *Counts*.
+19 source files call `useAppNavigation(`, 2 call `useBackToAppPage(`, 2 have their own Back
+(the cart, the location page). Count with the commands in *Counts*. After the plan: 23
+source files call `useAppNavigation(` and none calls `useBackToAppPage(`.
 
 | Caller | Fallback today | After |
 |---|---|---|
@@ -110,7 +113,7 @@ index routes as `/…/tags/` (comment in `lib/layoutRules.ts`), so without this
 | `components/global/Sidebar/HouseholdSidebar.tsx` (desktop) | `useBackToAppPage` → `lastAppPage` → `/` | `useAppNavigation('/')` |
 | `routes/settings/index.tsx` (mobile menu) | `useBackToAppPage` → `/` | `useAppNavigation('/')` |
 | `routes/shopping/$vendorId.tsx` (cart) | none: always `navigate({ to: '/shopping', search: { sort: 'recent', dir: 'desc' } })` | `useAppNavigation('/shopping?sort=recent&dir=desc')` |
-| `routes/settings/household/locations/$id.tsx` | a plain `<Link to="/settings/household/locations">` | **unchanged** (not in the design's table; see *Known gaps*) |
+| `routes/settings/household/locations/$id.tsx` (cloud only; about line 300) | none: a plain `<Link to="/settings/household/locations">` | `useAppNavigation('/settings/household/locations')`, level 6 (owner answer 2026-11-30, design decision 10) |
 
 **The fallback stays per caller**, as the design asks ("keep today's per-page fallback"). The
 design's summary of it ("the section list for a detail page, `/settings` for a section
@@ -118,6 +121,28 @@ page, `/` for anything else") is not exactly today's: the detail Info tabs use `
 desktop sidebar uses `/`. The sidebar MUST keep `/`: on desktop `/settings` is a
 `<Navigate replace>` to `/settings/household`, so a `/settings` fallback from General would
 go nowhere.
+
+### Back buttons this plan does not change, and why
+
+Checked by reading the code (2026-11-30). Found with
+`git grep -nE "common.goBack|navigation.back|<ArrowLeft|ChevronLeft|t\(['\"][a-zA-Z.]*[bB]ack['\"]\)|aria-label=\"(Go )?[bB]ack\"" -- apps/web/src ':!*.test.*' ':!*.stories.*' ':!*.md'`.
+
+| Control | What it does | Why it stays |
+|---|---|---|
+| `components/pantry/RecipeDetailView.tsx` (~:328), `ShelfDetailView.tsx` (~:482), `VendorDetailView.tsx` (~:307): **Go back** | `navigate({ to: '/', search: { groupBy: 'recipe' / 'shelf' / 'vendor' } })` | a view inside the pantry page: the pathname stays `/`, so it is the same page and level 1. The tracker updates the `/` entry in place (R6). The rule would add nothing |
+| `components/onboarding/TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser`: **Back** (`onboarding.templateOverview.back`) | `onBack` → `handleNavigate(step)` → `setCurrentStep` in `routes/onboarding.tsx` | steps inside one page (`/onboarding`); no URL changes, and `/onboarding` has no level |
+| `components/global/Sidebar/UserSidebar.tsx`: **Back** (`navigation.back`) | `onBack` closes the user panel and shows the main sidebar again | no navigation at all |
+| `routes/settings/household/activity.tsx` (~:72), the no-access state: link **Back to the household** (`settings.household.activity.back`) | `<Link to="/settings/household">` | found by this check, not in the owner's list. A fixed link on an error screen to a sibling page at the same level (5). The rule would skip General (same level) and leave the page the user wanted. A plain link is right here |
+| `AlertDialogCancel` **Back** (`common.back`) in `routes/cooking.tsx` (~:910, ~:954) and `routes/shopping/$vendorId.tsx` (~:658, ~:706) | closes a confirm dialog | found by this check. No navigation |
+| `ChevronLeft` in `components/item/LocationPager` and `routes/cooking.tsx` (~:614) | the previous location page; expand or collapse a recipe | not a Back |
+
+The owner's list was right on all three. Two more were found (the Activity no-access link and
+the dialog Cancel buttons); neither should change.
+
+**Also found:** the three pantry group views and the mobile Shelves list Back
+(`routes/settings/household/shelves/index.tsx` ~:307) use a hard-coded English
+`aria-label="Go back"`, not `t('common.goBack')`. So in TW their accessible name stays
+English. Out of scope here; listed under *Known gaps*.
 
 ## The rules, exactly
 
@@ -226,6 +251,7 @@ grep -rlnE "'Go back'|name: 'Back'|page.goBack\(" e2e | sort
 | `hooks/useNavigationTracker.test.ts` | all 4 (string `useRouterState` stub) | strings | rewritten on a memory router | yes: a string stub cannot carry the index or the key |
 | `lib/sessionStorage.test.ts` | `returns empty array when array contains non-strings` | `[]` | entry objects are valid now; the test changes to "an array with an invalid item" | yes |
 | `lib/layoutRules.test.ts` | `describe('lastAppPage')` (4 tests) | — | deleted with the function | yes |
+| `routes/settings/household/locations/$id.cloud.test.tsx` (~:832, `user sees that they have no access`) and `index.cloud.test.tsx` (~:640, ~:680, the two "open the people page" tests) | they find `getByRole('link', { name: 'Back to locations' })` as a "page has rendered" mark | a link | a button with the same name | yes, owner answer 2026-11-30: Back follows the rule, so it is a button, like every other Back |
 
 ### Tests that pin today's Back and must STAY green (run them; do not edit)
 
@@ -480,9 +506,20 @@ Then the Verification Gate.
 
 ---
 
-### Task B.6 — the desktop sidebar and the mobile menu use the same Back
+### Task B.6 — the desktop sidebar, the mobile menu and the location page use the same Back
 
 Files:
+- Modify `routes/settings/household/locations/$id.tsx` (~:294–308): replace
+  `<Button asChild><Link to="/settings/household/locations">…</Link></Button>` with
+  `<Button variant="neutral-ghost" size="icon" className="lg:w-auto lg:px-3" onClick={goBack}
+  aria-label={t('settings.locations.people.back')}>` and the same icon and `lg:inline` text,
+  where `const { goBack } = useAppNavigation('/settings/household/locations')`. The page has
+  no unsaved-changes guard, so no guard is needed. The name "Back to locations" stays: only
+  the Locations list links to this page today, so the rule lands there. Leave the
+  navigation after `leaveLocation` (~:152, `navigate({ to: '/settings/household/locations' })`)
+  as it is: that is not a Back.
+- Modify the three tests in `locations/$id.cloud.test.tsx` and `locations/index.cloud.test.tsx`
+  that find the Back as a `link` (see *Tests that WILL change*): `button` instead.
 - Modify `components/global/Sidebar/HouseholdSidebar.tsx` and `routes/settings/index.tsx`:
   `const { goBack } = useAppNavigation('/')`. Update their comments (they say "last Pantry,
   Shopping or Cooking page").
@@ -498,15 +535,25 @@ New tests:
 - `routes/settings/index.test.tsx`: `user goes Back from the settings menu to the item page
   they came from` (renamed)
 - `Sidebar.test.tsx`: the two tests listed under *STAY green* stay as they are.
+- `locations/$id.cloud.test.tsx`:
+  - `user goes Back from a location page to the page they opened it from` (history `/`,
+    `/items/i1/stock`, `/settings/household/locations/<KITCHEN>` → `/items/i1/stock`. A
+    made-up opener on purpose: with the Locations list as the opener, a plain link to the
+    list passes too, so the test could not fail)
+  - `user who opened a location page from a link goes Back to the Locations list` (empty
+    history → `/settings/household/locations`)
 
-Mutation: in `HouseholdSidebar.tsx` call `goBack` of `useAppNavigation` with the old
+Mutations:
+- put the old `<Link to="/settings/household/locations">` back in `locations/$id.tsx` → red:
+  `user goes Back from a location page to the page they opened it from`.
+- in `HouseholdSidebar.tsx` call `goBack` of `useAppNavigation` with the old
 `lastAppPage` behaviour pasted back (or keep a copy of the old `useBackToAppPage`) → red:
 `user goes Back to the item page they came from`.
 
 Check: `git grep -n "useBackToAppPage\|lastAppPage" -- apps/web/src` prints only CLAUDE.md
 lines (fixed in B.10).
 
-Commit: `feat(navigation): the household sidebar and the settings menu use the same Back`.
+Commit: `feat(navigation): the household sidebar, the settings menu and the location page use the same Back`.
 
 Then the Verification Gate.
 
@@ -616,6 +663,11 @@ Tests in `settings-link-back.spec.ts`:
    — Milk Tags tab → Manage tags → `page.goBack()` → the item tab → **Go back** → `/`.
 4. `user goes Back from the Vendors list to the item, past the Tags list` — desktop:
    Manage tags → sidebar **Vendors** → sidebar **Back** → `/items/<id>/tags`.
+5. `user goes Back from a location page to the Locations list, then to Pantry` — cloud
+   only (`test.skip` outside cloud: in local mode the location page redirects to the list).
+   Desktop: Pantry → 🏠 sidebar link → sidebar **Locations** → the "Home" name link →
+   **Back to locations** → URL is the Locations list → sidebar **Back** → `/`.
+   This is the only real-SQL run of the new location Back.
 
 `shopping.spec.ts`: `user goes Back from a cart to the Shopping list with the sort they
 chose` — Shopping, sort by name (alpha), open the cart, **Go back**, URL has `sort=alpha`.
@@ -642,6 +694,9 @@ Mutations (each in `local`, one spec line at a time, file copied aside first):
 - `HouseholdSidebar.tsx` back to the old `useBackToAppPage` (from B.6's copy) → test 1 red
   (sidebar Back goes to `/?q=milk`, not the item).
 - `lib/backTarget.ts` same level counts as higher → test 4 red.
+- `locations/$id.tsx` with the old link → test 5 stays GREEN (the list is the opener, so
+  the link and the rule agree). Name it as a negative control; the unit test of B.6 is the
+  guard.
 Copy `test-results/` aside before any re-run.
 
 Commit: `test(navigation): E2E and a11y for the settings link and the Back rule`.
@@ -664,6 +719,8 @@ Docs (`docs(navigation): …` commit):
 - `apps/web/src/routes/CLAUDE.md` (about line 313, the cart Back): it keeps the Shopping URL.
 - `routes/settings/household/{tags,vendors,recipes}/CLAUDE.md`: the "smart history tracking"
   lines.
+- `routes/settings/household/locations/CLAUDE.md`: the people page's Back follows the rule
+  (a button, fallback the Locations list).
 - Root `CLAUDE.md`: no section describes Back today; add nothing unless the gate counts are
   updated (they are in *Verification Gate*: update the web test count from your own run).
 - `e2e/CLAUDE.md`: a short paragraph for `settings-link-back.spec.ts` (tests, the four
@@ -687,15 +744,17 @@ Then `git status` must be clean.
 
 ## Known gaps
 
-- **The location page's Back** (`settings/household/locations/$id.tsx`) stays a plain link to
-  the list. The design's table does not list it. Under the new rule it would give the same
-  answer in every path this plan knows, so it is left as is.
 - **A window resized across the desktop width** can leave `/settings` (the mobile menu) in
   the history on desktop. Back to it redirects to `/settings/household`. Not handled.
-- **The browser's Back to an entry the list no longer holds** (R5) keeps only older entries.
-  After an in-app Back from the Tags list to Milk, then the browser's Back to the Tags list,
-  the app's Back on the Tags list goes to Pantry, not to Milk. Milk is "forward" in browser
-  terms there. Accepted, not asked.
+- **ACCEPTED by the owner (2026-11-30, design decision 11): the browser's Back to an entry
+  the list no longer holds** (R5) keeps only older entries. After an in-app Back from the
+  Tags list to Milk, then the BROWSER's Back (it lands on the Tags list again, because the
+  in-app Back was a push), the app's Back on the Tags list goes to Pantry, not to Milk. In
+  browser terms Milk is "forward" there. The owner's message called this "the browser's
+  Forward"; right after an in-app Back the browser has no Forward entry (a push clears it),
+  so the step is the browser's Back.
+- **Hard-coded `aria-label="Go back"`** on the three pantry group views and the mobile
+  Shelves list Back (see *Back buttons this plan does not change*): English in TW too.
 - **A first load into an OLDER browser entry** (a browser Back that reloads the page instead
   of restoring it) is matched by key (R2), so it cuts. A first load whose key we never stored
   appends (R3). Not tested in E2E.
@@ -712,7 +771,7 @@ Then `git status` must be clean.
 | 5 | "today's per-page fallback: the section list for a detail page, `/settings` for a section page, `/` for anything else" | the detail Info tabs use `/`, the desktop sidebar uses `/` | each caller keeps its own fallback; the sidebar must keep `/` (a `/settings` fallback on desktop redirects to General: a Back that goes nowhere) |
 | 6 | "any `…/new`" page | no `/new` route exists | kept as a guard, tested on a made-up path |
 | 7 | (silent) what the history holds after Back goes to the fallback | keeping the entries can make the fallback page's opener the page just left: a loop | the fallback empties the history |
-| 8 | (silent) the location detail page's Back | it is a plain link to the list | unchanged; listed under *Known gaps* |
+| 8 | (silent) the location detail page's Back | it is a plain link to the list | follows the rule since owner answer 2026-11-30 (design decision 10), task B.6 |
 
 ## Other insights
 

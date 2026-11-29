@@ -39,6 +39,9 @@ through that link.
 | 7 | (After the draft) The owner tried "Pantry → item → Tags list → Vendors list" in production and got Pantry. | Correct for today: without the gear the path passes Pantry, and the desktop sidebar Back goes to the last Pantry, Shopping or Cooking page. The draft's mobile row was impossible: mobile has no sidebar link from list to list |
 | 8 | Change 2 (mobile list Back skips same-level lists) and change 3 (cart Back keeps the Shopping URL and its sort)? | **Both wanted** |
 | 9 | Should the browser's own Back cut the app's history too? | **Yes** |
+| 10 | (After the plan) The location page's Back is a plain link to the Locations list. Should it use the rule too? | **Yes**: level 6, fallback the Locations list |
+| 11 | (After the plan) After an in-app Back, the browser's Back, then the app's Back can skip the page the in-app Back returned to. Fix it or accept it? | **Accepted** |
+| 12 | (After the plan) Which Back buttons stay out of scope? | The pantry group views (same page `/`), the onboarding steps (one page), the user sidebar's Back (closes a panel). The plan's check also found the Activity no-access link and the dialog Cancel "Back" buttons; both stay |
 
 ## Decision
 

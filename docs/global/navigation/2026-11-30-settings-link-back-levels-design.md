@@ -137,6 +137,7 @@ there): the loop again. Today's `goBack` has the same hole.
 | the household sidebar's Back (desktop) | `useBackToAppPage` → `lastAppPage` | the new rule, from the current page |
 | the mobile `/settings` page's Back | `useBackToAppPage` | the new rule |
 | the cart page's Back (`/shopping/$vendorId`) | its own `goBack` | the new rule |
+| the location page's Back (`/settings/household/locations/$id`, cloud) | a plain link to the Locations list | the new rule, level 6, fallback the Locations list (decision 10) |
 | the browser's own Back button | the browser history; the tracker adds the page | the browser history (unchanged); the tracker cuts the app's list (see above) |
 
 The unsaved-changes guards (the item layout and the detail layouts) stay as they are. They
@@ -171,6 +172,8 @@ call the new `goBack` after the user confirms.
 |---|---|
 | 7 | The browser's Back cuts the app's history too (owner, 2026-11-30) |
 | 8 | Change 2 (a mobile list's Back skips same-level lists) and change 3 (the cart's Back keeps the Shopping URL with its sort) are wanted (owner, 2026-11-30) |
+| 10 | The location page's Back (`routes/settings/household/locations/$id.tsx`) uses the rule too: level 6, fallback the Locations list. It becomes a button with the same name, "Back to locations" (owner, 2026-11-30, after the plan) |
+| 11 | Accepted gap (owner, 2026-11-30): after an in-app Back (for example Tags list → Milk), the browser's Back lands on the Tags list again, because the in-app Back is a push. The list no longer holds that entry, so the app's Back there goes to Pantry, not to Milk. Milk is "forward" in browser terms |
 
 ## Open points for the owner
 
