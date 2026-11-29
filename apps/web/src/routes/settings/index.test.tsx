@@ -10,6 +10,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
+import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -102,12 +103,14 @@ describe('Settings page (/settings)', () => {
     it('user goes Back from the settings page to the last cart they saw', async () => {
       // Given the user saw a cart, then an item, then settings
       sessionStorage.clear()
-      saveNavigationHistory([
-        '/cooking',
-        '/shopping/v1?q=milk',
-        '/items/i1',
-        '/settings',
-      ])
+      saveNavigationHistory(
+        entriesFromUrls([
+          '/cooking',
+          '/shopping/v1?q=milk',
+          '/items/i1',
+          '/settings',
+        ]),
+      )
       mockScreen({ desktop: false })
       const router = renderSettings()
 

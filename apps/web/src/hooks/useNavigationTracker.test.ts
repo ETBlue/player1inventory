@@ -1,6 +1,7 @@
 // src/hooks/useNavigationTracker.test.ts
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { entriesFromUrls, type NavigationEntry } from '@/lib/navigationHistory'
 import { useNavigationTracker } from './useNavigationTracker'
 
 // `vi.mock` factories are hoisted above every import, so the mocks they hand
@@ -18,8 +19,8 @@ import { useNavigationTracker } from './useNavigationTracker'
 // test in this file, so the `searchStr` vs `search` rule its comment describes
 // is unproven here. That was already true before the stub was typed.
 const mocks = vi.hoisted(() => ({
-  loadNavigationHistory: vi.fn<() => string[]>(),
-  saveNavigationHistory: vi.fn<(history: string[]) => void>(),
+  loadNavigationHistory: vi.fn<() => NavigationEntry[]>(),
+  saveNavigationHistory: vi.fn<(history: NavigationEntry[]) => void>(),
   useRouterState: vi.fn<() => string>(),
 }))
 
@@ -52,41 +53,42 @@ describe('useNavigationTracker', () => {
     renderHook(() => useNavigationTracker())
 
     // Then saves full URL (not just pathname)
-    expect(mockSaveNavigationHistory).toHaveBeenCalledWith([
-      '/?q=milk&f_tag1=abc',
-    ])
+    expect(mockSaveNavigationHistory).toHaveBeenCalledWith(
+      entriesFromUrls(['/?q=milk&f_tag1=abc']),
+    )
   })
 
   it('updates last entry in place when same pathname but params change', () => {
     // Given history already has an entry for pantry
-    mockLoadNavigationHistory.mockReturnValue(['/?q=milk'])
+    mockLoadNavigationHistory.mockReturnValue(entriesFromUrls(['/?q=milk']))
     mockUseRouterState.mockReturnValue('/?q=cheese')
 
     // When tracker runs (params changed on same page)
     renderHook(() => useNavigationTracker())
 
     // Then updates the last entry instead of appending
-    expect(mockSaveNavigationHistory).toHaveBeenCalledWith(['/?q=cheese'])
+    expect(mockSaveNavigationHistory).toHaveBeenCalledWith(
+      entriesFromUrls(['/?q=cheese']),
+    )
   })
 
   it('appends new entry when navigating to a different page', () => {
     // Given history has pantry
-    mockLoadNavigationHistory.mockReturnValue(['/?q=milk'])
+    mockLoadNavigationHistory.mockReturnValue(entriesFromUrls(['/?q=milk']))
     mockUseRouterState.mockReturnValue('/items/123')
 
     // When tracker runs (navigated to item detail)
     renderHook(() => useNavigationTracker())
 
     // Then appends new entry
-    expect(mockSaveNavigationHistory).toHaveBeenCalledWith([
-      '/?q=milk',
-      '/items/123',
-    ])
+    expect(mockSaveNavigationHistory).toHaveBeenCalledWith(
+      entriesFromUrls(['/?q=milk', '/items/123']),
+    )
   })
 
   it('does not duplicate the last entry when URL is unchanged', () => {
     // Given history already has this exact URL
-    mockLoadNavigationHistory.mockReturnValue(['/?q=milk'])
+    mockLoadNavigationHistory.mockReturnValue(entriesFromUrls(['/?q=milk']))
     mockUseRouterState.mockReturnValue('/?q=milk')
 
     // When tracker runs (no navigation occurred)

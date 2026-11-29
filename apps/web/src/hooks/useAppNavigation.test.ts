@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { entriesFromUrls, type NavigationEntry } from '@/lib/navigationHistory'
 import { isSamePage, useAppNavigation } from './useAppNavigation'
 
 // The subset of the router `useAppNavigation` actually reads:
@@ -21,8 +22,8 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn<(opts: { to: string }) => void>(),
   historyPush: vi.fn<(url: string) => void>(),
   useRouter: vi.fn<() => RouterStub>(),
-  loadNavigationHistory: vi.fn<() => string[]>(),
-  saveNavigationHistory: vi.fn<(history: string[]) => void>(),
+  loadNavigationHistory: vi.fn<() => NavigationEntry[]>(),
+  saveNavigationHistory: vi.fn<(history: NavigationEntry[]) => void>(),
 }))
 
 vi.mock('@/lib/sessionStorage', () => ({
@@ -218,10 +219,12 @@ describe('useAppNavigation', () => {
 
   it('user can navigate back skipping /new pages in history', () => {
     // Given history has a /new page before the list page
-    mockLoadNavigationHistory.mockReturnValue([
-      '/settings/household/recipes',
-      '/settings/household/recipes/new',
-    ])
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls([
+        '/settings/household/recipes',
+        '/settings/household/recipes/new',
+      ]),
+    )
     mockUseRouter.mockReturnValue({
       history: { push: mockHistoryPush },
       state: { location: { pathname: '/settings/household/recipes/abc' } },
@@ -239,9 +242,9 @@ describe('useAppNavigation', () => {
 
   it('user can navigate back when only /new pages are in history', () => {
     // Given history only has a /new page
-    mockLoadNavigationHistory.mockReturnValue([
-      '/settings/household/recipes/new',
-    ])
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls(['/settings/household/recipes/new']),
+    )
     mockUseRouter.mockReturnValue({
       history: { push: mockHistoryPush },
       state: { location: { pathname: '/settings/household/recipes/abc' } },
@@ -296,10 +299,9 @@ describe('useAppNavigation', () => {
 
   it('user can navigate back to full URL including search params', () => {
     // Given history has a full URL with search params
-    mockLoadNavigationHistory.mockReturnValue([
-      '/?q=milk&f_tag1=abc',
-      '/items/123',
-    ])
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls(['/?q=milk&f_tag1=abc', '/items/123']),
+    )
     mockUseRouter.mockReturnValue({
       history: { push: mockHistoryPush },
       state: { location: { pathname: '/items/123' } },

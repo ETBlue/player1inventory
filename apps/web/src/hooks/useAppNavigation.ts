@@ -65,7 +65,7 @@ export function useAppNavigation(fallbackPath?: string) {
     // Filter out same-page navigation and "new" pages to find the previous different page
     let previousUrl: string | undefined
     for (let i = history.length - 1; i >= 0; i--) {
-      const entry = history[i]
+      const entry = history[i]?.url
       const entryPathname = getPathname(entry ?? '')
       if (
         entry &&
@@ -80,10 +80,10 @@ export function useAppNavigation(fallbackPath?: string) {
 
     if (previousUrl) {
       // Remove all same-page entries, current page, and "new" pages from history
-      const newHistory = history.filter((entry) => {
-        const entryPathname = getPathname(entry)
+      const newHistory = history.filter(({ url }) => {
+        const entryPathname = getPathname(url)
         return (
-          !isSamePage(entry, currentPathname) &&
+          !isSamePage(url, currentPathname) &&
           entryPathname !== currentPathname &&
           !entryPathname.endsWith('/new')
         )

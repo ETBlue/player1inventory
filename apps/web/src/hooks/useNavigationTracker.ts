@@ -1,11 +1,10 @@
 import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { entryFromUrl, MAX_HISTORY_SIZE } from '@/lib/navigationHistory'
 import {
   loadNavigationHistory,
   saveNavigationHistory,
 } from '@/lib/sessionStorage'
-
-const MAX_HISTORY_SIZE = 50
 
 /**
  * Global navigation tracker that records ALL page visits as full URLs (pathname + search).
@@ -25,7 +24,7 @@ export function useNavigationTracker() {
     if (!currentUrl.startsWith('/')) return
 
     const history = loadNavigationHistory()
-    const lastEntry = history[history.length - 1]
+    const lastEntry = history[history.length - 1]?.url
     const lastPathname = lastEntry?.split('?')[0]
     const currentPathname = currentUrl.split('?')[0]
 
@@ -36,10 +35,12 @@ export function useNavigationTracker() {
 
     if (lastPathname === currentPathname) {
       // Same page, params changed — update last entry in place
-      history[history.length - 1] = currentUrl
+      // No index and no key yet: the tracker reads TanStack's fields in plan
+      // task B.3.
+      history[history.length - 1] = entryFromUrl(currentUrl)
     } else {
       // Different page — append new entry
-      history.push(currentUrl)
+      history.push(entryFromUrl(currentUrl))
       if (history.length > MAX_HISTORY_SIZE) history.shift()
     }
 

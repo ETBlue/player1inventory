@@ -16,6 +16,8 @@ export function useBackToAppPage(): () => void {
   return useCallback(() => {
     // A full URL string, so the search string is kept. useAppNavigation's
     // goBack pushes its URL the same way.
-    router.history.push(lastAppPage(loadNavigationHistory()))
+    router.history.push(
+      lastAppPage(loadNavigationHistory().map((entry) => entry.url)),
+    )
   }, [router])
 }

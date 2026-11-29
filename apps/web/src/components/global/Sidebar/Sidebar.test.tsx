@@ -15,6 +15,7 @@ import {
   ActiveLocationProvider,
   activeLocationStorageKey,
 } from '@/hooks/useActiveLocation'
+import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { noopApolloClient } from '@/test/apolloStub'
 import { elementAt } from '@/test/narrow'
@@ -373,11 +374,13 @@ describe('Sidebar', () => {
 
   it('user goes Back to the last pantry page, with its search string', async () => {
     // Given the user came to settings from the pantry grouped by vendor
-    saveNavigationHistory([
-      '/?groupBy=vendor',
-      '/settings/household',
-      '/settings/household/tags',
-    ])
+    saveNavigationHistory(
+      entriesFromUrls([
+        '/?groupBy=vendor',
+        '/settings/household',
+        '/settings/household/tags',
+      ]),
+    )
     mockScreen({ desktop: true })
     const router = renderSidebar('/settings/household/tags')
     const nav = await findSidebar()
@@ -393,7 +396,9 @@ describe('Sidebar', () => {
 
   it('user goes Back to the pantry when the history holds only settings pages', async () => {
     // Given a history with no Pantry, Shopping or Cooking page in it
-    saveNavigationHistory(['/settings/household', '/settings/household/tags'])
+    saveNavigationHistory(
+      entriesFromUrls(['/settings/household', '/settings/household/tags']),
+    )
     mockScreen({ desktop: true })
     const router = renderSidebar('/settings/household/tags')
     const nav = await findSidebar()
