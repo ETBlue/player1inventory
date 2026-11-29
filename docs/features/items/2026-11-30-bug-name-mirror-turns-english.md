@@ -86,4 +86,4 @@ Rows saved between release #459 and this fix keep an EN mirror. **They are not r
 
 ## PR / commit
 
-*TBD*
+PR #460 (into `develop`). Fix `bebb9602`, docs `f881e3ed` and the next docs commit. Released with the rest of catalog names (owner decision 2026-11-30), not on its own.
