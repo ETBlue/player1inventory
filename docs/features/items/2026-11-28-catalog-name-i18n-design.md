@@ -1,8 +1,8 @@
 # Design: catalog names in two languages (English and Traditional Chinese)
 
 Date: 2026-11-28. Owner answers recorded 2026-11-29 (second round D1 to D14, third round
-D15 to D23). Brainstorming: `2026-11-28-brainstorming-catalog-name-i18n.md`. Plan: not
-written yet. Issues: #450 (more languages), #454 (recipes, shelves and vendor and recipe
+D15 to D23, fourth round D24 to D27). Brainstorming: `2026-11-28-brainstorming-catalog-name-i18n.md`.
+Plan: `2026-11-29-catalog-name-i18n-plan.md`. Issues: #450 (more languages), #454 (recipes, shelves and vendor and recipe
 links in the template), #455 (aliases).
 
 File names and line numbers are on `develop` at `0bc5b87a`.
@@ -665,7 +665,7 @@ onboarding pages show. Onboarding stays local mode only (its own comment says so
 | `amountPerPackage` | not set | from the template, when it has one |
 | `targetUnit` | always `'package'` | from the template |
 | `consumeAmount` | not passed; `createItem` gives the default 1 | from the template |
-| `targetQuantity` | `1` | `1` package: `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'` (proposal, see *Open points*) |
+| `targetQuantity` | `1` | `1` package: `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'` (decision D25) |
 | `refillThreshold`, `packedQuantity`, `unpackedQuantity` | `0` | the same |
 
 - **The comment on the `createItem` call must change.** Today it says there is no
@@ -675,7 +675,7 @@ onboarding pages show. Onboarding stays local mode only (its own comment says so
 - **Why `targetQuantity` must change with `targetUnit`.** `targetQuantity` is counted in the
   target unit (`lib/quantityUtils.ts` divides it by `amountPerPackage` for a measurement
   item). Today's `1` means one package. For rice tracked in grams, `1` would mean 1 g. So
-  the proposal keeps "one package" for every item.
+  decision D25 keeps "one package" for every item.
 - **The item list on the onboarding page grows from 20 to 84** (`TemplateItemsBrowser`).
   It already has a tag filter and a search box. Its search reads the shown name today, so
   it moves to `namesInclude` like every other search.
@@ -786,7 +786,9 @@ enough. Both come after PR B of the relations Save.
 
 The earlier draft ended with 14 open questions. The owner answered all of them. They are
 numbered D1 to D14 here so they do not mix with decisions 1 to 13 of the brainstorming log.
-D15 to D23 are the third round (2026-11-29), which also closed open points 1 and 2.
+D15 to D23 are the third round (2026-11-29), which also closed open points 1 and 2. D24 to
+D27 are the fourth round (2026-11-29): the owner approved the four open points that were left
+as written ("move on").
 
 | # | Question | Answer | Why |
 |---|---|---|---|
@@ -813,26 +815,15 @@ D15 to D23 are the third round (2026-11-29), which also closed open points 1 and
 | D21 | Does a template item store `targetUnit`? | **Yes**, on every item | the owner's data has items with a measurement unit that are consumed by the package (75% alcohol: 500 mL a bottle, consume 0.25 bottle) |
 | D22 | Which tags do new template items get? | They map onto the 23 template tags of today. **4 new template tags** where none fits (*Appendix B*). The owner's own tags are not copied | the template stays a small, general tag tree |
 | D23 | Who checks the TW labels of the new screens? | **The owner, on the UI, after the implementation** | a label reads differently on the screen than in a doc |
+| D24 | The tags of the new template items, and the 4 new template tags (*Appendix B*, *Appendix D*)? (open point 3) | **As written.** Pork floss, fish floss and seaweed crisp under **Prepared Food** (調理包與罐頭), castella under **Sweets**, and the preservation tag of each item as in *Appendix D* | the owner approved the mapping as proposed |
+| D25 | `targetQuantity` of an item made by onboarding? (open point 1) | **One package.** `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'` | `targetQuantity` is counted in the target unit, so `1` would mean 1 g for rice tracked in grams |
+| D26 | What counts as an "empty" consume amount in the apply dialog? (open point 2) | **The create defaults** (`consumeAmount: 1`, `targetUnit: 'package'`) count as empty. When the template consumes in the measurement unit and the item does not already have that unit, the consume row can be checked only while the unit group is checked, and checking it checks the unit group | every item has a consume amount, so "no value" never happens; without the link an item could get "consume 250 mL" with no measurement unit |
+| D27 | The EN names of the new items? (open point 4) | **Short, as in the drafts**, in title case ("King Oyster", not "King Oyster Mushroom") | the same style as today's template |
 
 ## Open points
 
-Open points 1 (search boxes) and 2 (the fold on the tag type dialog and the shelf page) of
-the second round are closed by D16 and D17. Point 3 (the unit list) is closed by D20, and
-point 5 (an issue for aliases) by D18 (#455). Point 4 (TW labels) is now D23. What is
-still open:
-
-1. **`targetQuantity` in onboarding.** This design proposes "one package" for every item:
-   `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'`. See
-   *Onboarding*. Please confirm, or give another rule.
-2. **What counts as an "empty" consume amount** in the apply dialog. This design treats the
-   create defaults (`consumeAmount: 1`, `targetUnit: 'package'`) as empty. See
-   *The apply dialog*.
-3. **The tags of the new template items, and the 4 new template tags**, are this design's
-   proposal (*Appendix B*, *Appendix D*). The owner approved the item drafts, not this
-   mapping. In particular: pork floss, fish floss and seaweed crisp under **Prepared Food**
-   (調理包與罐頭), castella under **Sweets**, and the preservation tag of each item.
-4. **The EN names of the new items** follow the owner's drafts in title case, the same as
-   today's template ("King Oyster", not "King Oyster Mushroom"). Say if any should be longer.
+None. The second round's points 1 to 5 are closed by D16, D17, D20, D23 and D18. The four
+points left after the third round are closed by D24 to D27 (fourth round, 2026-11-29).
 
 ## Appendix A: the unit table (decision D20)
 
@@ -942,7 +933,7 @@ owner asked: `pork-belly` stays 豬五花, `cooking-oil` stays 油. The other 18
 ## Appendix D: the 64 new template items
 
 Same columns as *Appendix C*. Names are the owner's approved drafts (EN in title case). The
-keys and the tags are this design's proposal (open point 3).
+keys and the tags were this design's proposal; the owner approved them (decision D24).
 
 | Key | EN | TW | Tags | Package | Measurement | Per package | Target | Consume |
 |---|---|---|---|---|---|---|---|---|
