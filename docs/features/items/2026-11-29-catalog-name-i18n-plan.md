@@ -701,6 +701,35 @@ data boundary, so no screen can get a blank name from it.
   `useTags` (the test that reads `names.tw` goes red).
 - Gate.
 
+**As built / corrections (W.1, commits `aecf3f69` and `6da9fdfd`):**
+
+- **`names` is OPTIONAL in the types** (`names?: LocalizedNames`), not required. Required gave
+  **1216 tsc errors in 151 files**, measured on 2026-11-30: 24 were in source files, the rest in
+  test and story fixtures. It becomes required in a later task, together with the fixtures.
+  Suggested: PR 4, with the D11 guard test.
+- `withNames` returns `T & { names: LocalizedNames }`. A names map with no name (`{}`, or only
+  unknown languages) counts as missing, and the map is built from `name` (`namesOrLegacy` in
+  `lib/catalogRows.ts`). The unit maps keep `{}`, because an empty unit map means "no unit".
+  Items use `withItemNames`, which also fills the two unit maps.
+- Reads routed through it: the 12 local reads in `db/operations.ts`, and the import's
+  existing-data reads (`fetchLocalExistingData`, and `fetchCloudExistingData` through the
+  `deserialize*` helpers). `exportData.ts:163-171` and the two `.get` calls in
+  `importData.ts` (`:2469`, `:2492`) still read Dexie directly; W.5 decides them.
+- The 3 tag lists in `useTags.ts` are memoised, so each keeps its identity while the Apollo
+  result is the same.
+- **W.3** must make the 6 local `create*` functions and `setItemRecipesBatch` return rows with
+  `names` (today they do not).
+- **W.4** must:
+  - remove the strip in `toUpdateItemInput` (`hooks/useItems.ts`), send the three maps as
+    pairs (`toNamePairs`), and change its pinning test in `useItems.test.ts`
+    ("does not send the three maps…");
+  - deserialize the cloud mutation results (createVendor, createRecipe, updateRecipe,
+    setItemRecipes, createTag, createTagType, createShelf, updateShelf, updateItem,
+    applyUnitSwitch);
+  - remove the casts in `NewVendorDialog.tsx:58` and `NewRecipeDialog.tsx:60`.
+- **W.5:** backup recipes already get `names` on a local import, because `importData.ts` runs
+  them through `deserializeRecipe`.
+
 ### W.2 Dexie v23
 
 - `apps/web/src/db/index.ts`: `db.version(23)` as in *Shared shapes*, the v22 stores restated
