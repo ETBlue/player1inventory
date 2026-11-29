@@ -153,7 +153,8 @@ languages, and record them in that issue.
 
 - **It stays, `NOT NULL`, as a mirror, until a later cleanup PR** (decision D10). Every
   writer (server resolvers, Dexie operations, the import) writes `name = mirrorName(names)`
-  in the same write as `names`.
+  in the same write as `names`. One exception, since 2026-11-30: a server write that sends
+  only the old `name` mirrors the value it sent (see *As built: PR 2*, *Correction*).
 - **Why it stays for now:** today's deployed web bundle selects `name` on six types, and
   sends `name` on every create and on the import inputs. Dropping it now is a breaking schema
   change (see *The old-bundle shim is removed* in the root `CLAUDE.md`). Old backup files
@@ -239,7 +240,7 @@ type Shelf   { …; names: [LocalizedName!]! }
   | The write sends | The server writes |
   |---|---|
   | `names` (the new web) | `names = normaliseNames(names)`, `name = mirrorName(names)`. The `name` it sent is ignored |
-  | `name` only (an old bundle, an old backup sent by an old bundle) | the stored `names` with the key `nameLanguageOf(name)` set to `name`; the other keys stay; then the mirror |
+  | `name` only (an old bundle, an old backup sent by an old bundle) | the stored `names` with the key `nameLanguageOf(name)` set to `name`; the other keys stay; the mirror is the `name` that was sent (since 2026-11-30; see *As built: PR 2*, *Correction*) |
   | neither (an update of other fields) | nothing about names |
   | `names` with no non-empty value | `BAD_USER_INPUT`. A row always has at least one name |
   | `names` with an unknown code | `BAD_USER_INPUT` |
@@ -929,6 +930,16 @@ tasks S.1 to S.7.
 **Bug fixed:** clearing a unit never worked in cloud. The server read `packageUnit: null` as
 "not sent" and kept the old unit. This is the same bug class as issue #335. Since `2d1e532c`
 `null` clears it in `createItem`, `updateItem`, `applyUnitSwitch` and the item imports.
+
+**Correction, 2026-11-30: the mirror of a write that sends only the old field.** PR 2
+wrote `mirrorName(map)` (EN first) in every case. That was wrong for a write that sends
+only `name`, `packageUnit` or `measurementUnit`. Today's deployed web sends only those
+fields and reads the mirror back. So a TW user who saved the Info tab of 牛奶
+(`{ en: 'Milk', tw: '牛奶' }`) saw "Milk", and the unit 瓶 turned into "bottle". Since the
+fix (branch `fix/catalog-name-mirror-language`), such a write mirrors the trimmed value
+that was SENT. The map still keeps the other language. A write with `names` still mirrors
+`mirrorName(map)` (decision D2), and a blank old name still keeps the stored map and its
+first name. Bug doc: `2026-11-30-bug-name-mirror-turns-english.md`.
 
 **`verify-migration.ts`: the early calls.** The final Prisma client asks for `names` on every
 read of the 6 models. Of the 45 calls on them, **9** run before the last deploy, all in

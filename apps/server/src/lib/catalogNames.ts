@@ -21,8 +21,18 @@ import { GraphQLError } from 'graphql'
 // | The write sends | The answer |
 // |---|---|
 // | `names` | an unknown `lang` is refused (`UNKNOWN_NAME_LANGUAGE`); then `normaliseNames(fromNamePairs(names))`; an empty map is refused for a name (`NAME_REQUIRED`) and allowed for a unit. `name` and `stored` are ignored |
-// | only `name` | `namesWithLegacyName(stored, name)`: the language of `name` is set, the other languages stay |
+// | only `name` | `namesWithLegacyName(stored, name)`: the language of `name` is set, the other languages stay. The mirror is the trimmed `name` that was sent (see below) |
 // | neither (`undefined` or `null` for both) | `undefined`, so a spread writes nothing about names |
+//
+// The mirror (the old `name`, `packageUnit` or `measurementUnit` column):
+// with `names` it is `mirrorName(map)`, the first name in NAME_LANGUAGES
+// order. With only the old field it is the trimmed value that was SENT, not
+// `mirrorName(map)`. A client that sends only the old field (today's web, an
+// old backup) reads the mirror back and shows it. So a TW user who saves 牛奶
+// on a row with { en: 'Milk', tw: '牛奶' } must get 牛奶 back, not Milk (bug
+// docs/features/items/2026-11-30-bug-name-mirror-turns-english.md). A blank
+// old name is not a rename: the stored map stays, and the mirror is
+// `mirrorName(map)`.
 //
 // One difference for a unit (`unitNamesForWrite`): the old value sent as
 // `null` or as a blank string CLEARS the unit (`{}` and `null`). Today's web
@@ -122,7 +132,8 @@ export function namesForWrite({ names, name, stored }: NamesInput): NameWrite | 
   }
   if (name != null) {
     const map = namesWithLegacyName(storedNames(stored), name)
-    return { names: map, name: mirrorName(map) }
+    // The value that was sent, so the client sees what it saved (see the header)
+    return { names: map, name: name.trim() || mirrorName(map) }
   }
   return undefined
 }
@@ -147,10 +158,18 @@ export function unitNamesForWrite<F extends UnitField>(
   { names, name, stored }: NamesInput,
 ): UnitWrite<F> | undefined {
   let map: LocalizedNames
-  if (names != null) map = mapFromPairs(names, `${field}Names`)
-  else if (name === undefined) return undefined
-  else if (name === null || name.trim() === '') map = {}
-  else map = namesWithLegacyName(storedNames(stored), name)
-  const mirror = mirrorName(map)
+  let mirror: string
+  if (names != null) {
+    map = mapFromPairs(names, `${field}Names`)
+    mirror = mirrorName(map)
+  } else if (name === undefined) return undefined
+  else if (name === null || name.trim() === '') {
+    map = {}
+    mirror = ''
+  } else {
+    map = namesWithLegacyName(storedNames(stored), name)
+    // The value that was sent, so the client sees what it saved (see the header)
+    mirror = name.trim()
+  }
   return { [`${field}Names`]: map, [field]: mirror === '' ? null : mirror } as UnitWrite<F>
 }

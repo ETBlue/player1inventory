@@ -379,14 +379,55 @@ describe.each(cases)('catalog names: $model', (c) => {
     // Given the row is { en: 'Milk', tw: '牛奶' }; the old bundle sends only a TW name
     const result = await exec(c.update, { id: c.id, name: '鮮奶' })
 
-    // Then only the TW name changes; the mirror stays the EN name
+    // Then only the TW name changes, and the mirror is the name that was sent.
+    // The old bundle reads the mirror back and shows it, so an EN mirror here
+    // would turn the TW user's name into English (bug doc
+    // docs/features/items/2026-11-30-bug-name-mirror-turns-english.md).
     expect(result.errors).toBeUndefined()
     expect(rowOf(c.model, c.id).names).toEqual({ en: 'Milk', tw: '鮮奶' })
-    expect(rowOf(c.model, c.id).name).toBe('Milk')
+    expect(rowOf(c.model, c.id).name).toBe('鮮奶')
+    expect(answer(result, c.updateField).name).toBe('鮮奶')
     expect(answer(result, c.updateField).names).toEqual([
       { lang: 'en', value: 'Milk' },
       { lang: 'tw', value: '鮮奶' },
     ])
+  })
+
+  it(`user in TW can save a ${c.model} without changing its name and still sees the TW name`, async () => {
+    // Given a template row: the map has both languages, and the mirror is the
+    // TW name, as the migration left it
+    rowOf(c.model, c.id).name = '牛奶'
+
+    // When today's web saves the row and sends the unchanged TW name
+    const result = await exec(c.update, { id: c.id, name: '牛奶' })
+
+    // Then the mirror is still the TW name, and the map is unchanged
+    expect(result.errors).toBeUndefined()
+    expect(rowOf(c.model, c.id).name).toBe('牛奶')
+    expect(rowOf(c.model, c.id).names).toEqual(BOTH)
+    expect(answer(result, c.updateField).name).toBe('牛奶')
+  })
+
+  it(`user in EN can save a ${c.model} without changing its name and still sees the EN name`, async () => {
+    // A negative control: the EN name is also the first name in
+    // NAME_LANGUAGES order, so the old rule gave the same answer.
+    const result = await exec(c.update, { id: c.id, name: ' Milk ' })
+
+    expect(result.errors).toBeUndefined()
+    expect(rowOf(c.model, c.id).name).toBe('Milk')
+    expect(rowOf(c.model, c.id).names).toEqual(BOTH)
+  })
+
+  it(`a blank name on a ${c.model} update keeps the stored map, with the mirror of the map`, async () => {
+    // Given the mirror is the TW name. A blank name is not a rename, so the
+    // map stays, and the mirror is the first name of the map (the rule from
+    // before the fix, kept on purpose).
+    rowOf(c.model, c.id).name = '牛奶'
+    const result = await exec(c.update, { id: c.id, name: '  ' })
+
+    expect(result.errors).toBeUndefined()
+    expect(rowOf(c.model, c.id).names).toEqual(BOTH)
+    expect(rowOf(c.model, c.id).name).toBe('Milk')
   })
 
   it(`user can rename a ${c.model} with names, and the mirror follows`, async () => {
@@ -578,9 +619,48 @@ describe('catalog names: the units of an item', () => {
     expect(result.errors).toBeUndefined()
     const row = rowOf('item', 'item-1')
     expect(row.packageUnitNames).toEqual({ en: 'bottle', tw: '罐' })
-    expect(row.packageUnit).toBe('bottle')
+    // And the mirror is the unit that was sent, not the EN unit
+    expect(row.packageUnit).toBe('罐')
     // And the other unit is not touched
     expect(row.measurementUnitNames).toEqual({ en: 'ml', tw: '毫升' })
+  })
+
+  it('user in TW can save an item without changing its units and still sees the TW units', async () => {
+    // Given a template item: both unit maps have two languages, and the
+    // mirrors are the TW units, as the migration left them
+    const item = rowOf('item', 'item-1')
+    item.name = '牛奶'
+    item.packageUnit = '瓶'
+    item.measurementUnit = '毫升'
+
+    // When today's Info tab saves the item: it always sends the name and both units
+    const result = await exec(
+      `mutation { updateItem(id: "item-1", input: { name: "牛奶", packageUnit: "瓶", measurementUnit: "毫升", note: "x" }) ${UNIT_FIELDS} }`,
+    )
+
+    // Then every mirror is still the TW value, and the maps are unchanged
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row.name).toBe('牛奶')
+    expect(row.packageUnit).toBe('瓶')
+    expect(row.measurementUnit).toBe('毫升')
+    expect(row.names).toEqual(BOTH)
+    expect(row.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(row.measurementUnitNames).toEqual({ en: 'ml', tw: '毫升' })
+    expect(result.data?.updateItem).toMatchObject({ packageUnit: '瓶', measurementUnit: '毫升' })
+  })
+
+  it('user in EN can save an item without changing its units and still sees the EN units', async () => {
+    // A negative control: the old rule gave the same answer for an EN unit
+    const result = await exec(
+      `mutation { updateItem(id: "item-1", input: { packageUnit: "bottle", measurementUnit: "ml" }) ${UNIT_FIELDS} }`,
+    )
+
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row.packageUnit).toBe('bottle')
+    expect(row.measurementUnit).toBe('ml')
+    expect(row.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
   })
 
   it('an empty unit map clears the unit and sets the mirror to null', async () => {
@@ -687,8 +767,8 @@ describe('catalog names: the units of an item', () => {
     expect(result.errors).toBeUndefined()
     const row = rowOf('item', 'item-1')
     expect(row.packageUnitNames).toEqual({ en: 'bottle', tw: '罐' })
-    expect(row.packageUnit).toBe('bottle')
+    expect(row.packageUnit).toBe('罐')
     expect(row.names).toEqual({ en: 'Milk', tw: '鮮奶' })
-    expect(row.name).toBe('Milk')
+    expect(row.name).toBe('鮮奶')
   })
 })
