@@ -103,13 +103,15 @@ describe('template data', () => {
 
   // Onboarding sets a measurement item's target to one package, which is
   // `amountPerPackage` in the measurement unit (decision D25). Without an
-  // amount there is no size of one package to use.
-  it('gives an amount per package to every item counted in the measurement unit', () => {
+  // amount there is no size of one package to use. An amount of 0 is as bad
+  // as none: ItemForm treats both as missing (`!amountPerPackage`), and
+  // onboarding's `?? 1` does not catch 0, so the target would be 0.
+  it('gives an amount per package above 0 to every item counted in the measurement unit', () => {
     const broken = templateItems
       .filter(
         (item) =>
           item.targetUnit === 'measurement' &&
-          item.amountPerPackage === undefined,
+          !((item.amountPerPackage ?? 0) > 0),
       )
       .map((item) => item.key)
     expect(broken).toEqual([])
