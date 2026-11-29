@@ -176,7 +176,6 @@ stock rows with target 0, 5 and 0.5 BEFORE the last deploy
 (`assertItemStockIsActive`). The two rules above still hold: every writer writes `isActive`
 itself, and an optional input never passes `null`.
 
-
 **A second named shape: a constant default PLUS backfill `UPDATE`s PLUS a guard.**
 `20261130000000_add_catalog_names` is the model (design
 `docs/features/items/2026-11-28-catalog-name-i18n-design.md`, plan task S.2 in
@@ -192,8 +191,8 @@ the six catalog models (and two unit maps to `"Item"`), then fills them, all in 
 
 How it differs from the `isActive` exception above: the backfill is SEVERAL statements, and
 the default (`'{}'`) is also the value a missed row would quietly keep. That is why this
-shape has a guard and the `isActive` one does not: there, nothing could count a missed
-row. Use this shape when a new column must be filled from other data AND its default would
+shape has a guard and the `isActive` one does not: there, one `UPDATE` with one exact
+condition is the whole backfill, so `verify-migration.ts` alone checks it. Use this shape when a new column must be filled from other data AND its default would
 hide a row the fill missed. Name the table and the count in the guard's message, so the
 Railway deploy log says which table failed. The rules it adds:
 
@@ -212,6 +211,11 @@ Railway deploy log says which table failed. The rules it adds:
   raw SQL** (`seedCatalogNames`), and reads them back after it (`assertCatalogNames`). The
   guard itself is proved by a mutation in the main session's run: delete one sort
   `UPDATE`, and the migration must fail and name the table.
+- **The guard sees only rows that NO statement filled.** The fill matches on the stored
+  `"name"`, not on `names`. So with the sort of `"Vendor"` deleted, a template vendor such
+  as `IKEA` still gets `{ tw: 'IKEA' }` from the fill, and the guard does not count it. The
+  guard raises because of the vendors that are not template names. A missed sort on a
+  template row is caught by `assertCatalogNames`, which expects both languages.
 
 ## Re-keying a primary key
 

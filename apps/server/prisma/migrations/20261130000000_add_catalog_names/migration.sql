@@ -81,8 +81,8 @@
 -- change cannot make anything fail.
 --
 -- The match is on the WHOLE name (D14), trimmed, with lower() on both sides.
--- lower() in Postgres and toLowerCase() in JavaScript agree for Latin and Han
--- text, and the lists hold no other script. Within each list no two rows share
+-- lower() in Postgres and toLowerCase() in JavaScript agree for the ASCII Latin
+-- and Han text in these lists, and the lists hold no other characters. Within each list no two rows share
 -- a lowercased name in the column it is matched on (catalogNameFill.test.ts
 -- checks this), because UPDATE ... FROM with two matching rows picks one of
 -- them at random. Each statement sets only a language that is still missing.
