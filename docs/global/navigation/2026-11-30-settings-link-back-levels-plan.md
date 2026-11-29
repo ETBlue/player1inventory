@@ -1,0 +1,725 @@
+# Plan: a settings link on item tabs, and one Back rule
+
+Date: 2026-11-30. Status: 🔲 Pending.
+Design: `2026-11-30-settings-link-back-levels-design.md` (same folder, approved by the owner).
+Brainstorming log: `2026-11-30-brainstorming-settings-link-back-levels.md` (decisions 1–9).
+Branch: `feature/settings-link-back-levels`, worktree
+`.worktrees/feature-settings-link-back-levels`, from `develop` at `eb697c3e`.
+Web only. No server change, no Dexie change, no GraphQL change.
+
+> **For the agent that runs this plan.** Use `superpowers:subagent-driven-development`.
+> One task per subagent, in order (each task needs the one before it). Every task is TDD:
+> write the failing test, see it fail, write the code, see it pass, run the mutation check,
+> run the Verification Gate, commit. Every brief must pass down the plain-English rule and
+> the report structure of root `CLAUDE.md` (*Pull Requests and Agent Reports*), and must ask
+> what this plan got wrong.
+
+## What the user gets
+
+Once merged AND deployed (merged alone gives nothing):
+
+1. On an item's **Tags**, **Vendors** and **Recipes** tabs, a gear icon in the top bar, left
+   of Save. It opens Settings › Tags, › Vendors or › Recipes (the list). It is hidden on
+   Info, Stock and Log. With an unsaved change, the "discard unsaved changes?" dialog shows
+   first.
+2. **One Back rule on every Back button, on mobile and desktop.** Back goes to the page the
+   user came from, but skips pages at the same level or lower. Settings is lower than every
+   other page. So: item Tags tab → gear → Tags list → a tag → Back → Back → the item tab →
+   Back → Pantry (with its search string).
+3. The desktop household sidebar's Back now returns to an item page too (before, only to
+   Pantry, Shopping or Cooking).
+4. The browser's own Back button no longer makes a loop between an item and settings.
+5. A cart's Back returns to the Shopping list as the user left it (sort and direction).
+   Before, it always opened `/shopping?sort=recent&dir=desc`.
+
+## What the developer gets
+
+| DX gain | Specifics |
+|---|---|
+| One rule instead of two | `backTarget(history, current, fallback)` in `apps/web/src/lib/backTarget.ts` replaces `useAppNavigation`'s "newest other page" loop and `lastAppPage` (`lib/layoutRules.ts`) |
+| Less code | `hooks/useBackToAppPage.ts`, `lastAppPage`, `APP_PAGE` and the `lastAppPage` tests are deleted. Two Back hooks become one |
+| Rules tested on plain arrays | `backTarget` and `recordVisit` are pure functions; their tests need no router |
+| A new route cannot be forgotten | `lib/backTarget.levels.test.ts` has a row per route full path; a new route file with no row fails `tsc` (the test pass of `pnpm build`) AND the test run |
+| A failure with a name | the tracker reads TanStack's own `__TSR_index` and `__TSR_key`, so a browser Back is told apart from a click |
+
+**Costs, said plainly:**
+
+- Every Back button now depends on one level table. A wrong level for a new page makes its
+  Back skip a page or stop too early. The route test catches a MISSING row, not a WRONG
+  level.
+- The tracker now depends on two fields of TanStack's private history state
+  (`__TSR_index`, `__TSR_key`). They are typed (`ParsedHistoryState` in
+  `@tanstack/history` 1.154.14) but carry a "TODO: Remove in v2" note for `key`. A TanStack
+  upgrade must re-check them; the tracker integration tests in task B.3 fail if they go.
+- The stored history grows from strings to objects. Old lists are still read.
+
+## Facts checked in the code (2026-11-30)
+
+### `@tanstack/history` 1.154.14 (read in `node_modules/.pnpm/@tanstack+history@1.154.14/…/dist/esm/index.js`)
+
+| Fact | Where |
+|---|---|
+| Every entry's state holds `__TSR_index`, `key` and `__TSR_key` (a random key, new on every push AND every replace) | `assignKeyAndIndex` |
+| `push` sets `__TSR_index` = current + 1; `replace` keeps the current index | `createHistory().push` / `.replace` |
+| The browser's Back / Forward / Go restore the entry's OWN state (index and key), and notify `BACK` / `FORWARD` / `GO` | `onPushPopEvent` |
+| **A first load with no state** (a new tab, a typed URL, Playwright's `page.goto`, a full redirect such as Clerk's) gets `__TSR_index: 0` and a new key | `createBrowserHistory`, the `replaceState` when `!win.history.state?.__TSR_key` |
+| **A reload keeps the entry's state**, so the same index and the same key | the browser keeps `history.state`; the code above does not run |
+| `router.state.location.state` carries these fields (`ParsedLocation.state: ParsedHistoryState`) | `@tanstack/router-core` 1.158.0, `router.js` `parseLocation` |
+| Memory history (tests) keeps one state per entry and supports `back()`, so a test can drive push / replace / back | `createMemoryHistory` |
+| `router.history.push(url)` always adds an entry, even for the URL already shown | `createHistory().push` (no same-URL check; the check in `commitLocation` applies to `navigate` only) |
+
+**What this means for the design's tracker rule.** The design says "a smaller index cuts".
+That is wrong in one common case: a first load restarts the index at 0. Every `page.goto`
+in E2E, every typed URL and every full redirect would cut the list to one entry. So the
+plan also stores the KEY, and uses "first location of this document" (see B.2). See *What
+the design got wrong*.
+
+### Route full paths (46, `FileRoutesByFullPath` in `apps/web/src/routeTree.gen.ts`)
+
+There is **no `…/new` route** today (`git ls-files | grep -i new.tsx` is empty). The rule
+"a path ending in `/new` is never a target" is kept as a guard and tested on a made-up path.
+
+| Level | Full paths (as in `FileRoutesByFullPath`) | Pattern on the normalised pathname |
+|---|---|---|
+| 1 | `/`, `/cooking`, `/shopping`, `/shopping/` | `^/$`, `^/cooking$`, `^/shopping$` |
+| 2 | `/shopping/$vendorId` | `^/shopping/[^/]+$` |
+| 3 | `/items/$id`, `/items/$id/`, `…/stock`, `…/tags`, `…/vendors`, `…/recipes`, `…/log`, `/items/$id/relation/`, `/items/$id/relation/$` (both redirect with `replace`) | `^/items/[^/]+(?:/.*)?$` |
+| 4 | `/settings/` | `^/settings$` |
+| 5 | `/settings/household/`, `…/members`, `…/activity`, and `…/{locations,recipes,shelves,tags,vendors}` with and without the trailing slash | `^/settings/household$`, `^/settings/household/[^/]+$` |
+| 6 | `…/locations/$id`, `…/recipes/$id` (+ `/`, `/items`), `…/shelves/$shelfId` (+ `/`, `/items`, `/filters`), `…/tags/$id` (+ `/`, `/items`), `…/vendors/$id` (+ `/`, `/items`) | `^/settings/household/[^/]+/[^/]+(?:/.*)?$` |
+| none | `/onboarding`, `/join/$token`, `/sign-in`, `/sign-up`, any path whose last segment is `new`, anything unknown | — |
+
+"Normalised" = the pathname with ONE trailing slash removed, except `/`. TanStack renders
+index routes as `/…/tags/` (comment in `lib/layoutRules.ts`), so without this
+`/settings/household/tags/` would have no level.
+
+### Every Back caller today, and its fallback (keep each fallback)
+
+19 source files call `useAppNavigation(`, 2 call `useBackToAppPage(`, 1 has its own Back
+(the cart). Count with the commands in *Counts*.
+
+| Caller | Fallback today | After |
+|---|---|---|
+| `components/shared/LayoutInnerPages/LayoutInnerPages.tsx` (default Back) | `/` | same, new rule |
+| `routes/items/$id.tsx` (layout, guarded) | `/` | same |
+| `routes/items/$id/index.tsx` (after save / delete) | `/` (no argument) | same |
+| `routes/settings/household/{tags,vendors,recipes}/$id.tsx` (layouts, guarded) | the section list | same |
+| `routes/settings/household/{tags,vendors,recipes}/$id/index.tsx` (after save) | `/` (no argument) | same (see *Other insights*) |
+| `routes/settings/household/shelves/$shelfId.tsx` and `$shelfId/index.tsx` | `/settings/household/shelves` | same |
+| `routes/settings/household/{index,members,activity}.tsx` and the 5 list `index.tsx` (mobile Back, `lg:hidden`) | `/settings` | same |
+| `components/global/Sidebar/HouseholdSidebar.tsx` (desktop) | `useBackToAppPage` → `lastAppPage` → `/` | `useAppNavigation('/')` |
+| `routes/settings/index.tsx` (mobile menu) | `useBackToAppPage` → `/` | `useAppNavigation('/')` |
+| `routes/shopping/$vendorId.tsx` (cart) | none: always `navigate({ to: '/shopping', search: { sort: 'recent', dir: 'desc' } })` | `useAppNavigation('/shopping?sort=recent&dir=desc')` |
+| `routes/settings/household/locations/$id.tsx` | a plain `<Link to="/settings/household/locations">` | **unchanged** (not in the design's table; see *Known gaps*) |
+
+**The fallback stays per caller**, as the design asks ("keep today's per-page fallback"). The
+design's summary of it ("the section list for a detail page, `/settings` for a section
+page, `/` for anything else") is not exactly today's: the detail Info tabs use `/`, and the
+desktop sidebar uses `/`. The sidebar MUST keep `/`: on desktop `/settings` is a
+`<Navigate replace>` to `/settings/household`, so a `/settings` fallback from General would
+go nowhere.
+
+## The rules, exactly
+
+### The stored history (`app-navigation-history`, sessionStorage)
+
+```ts
+// apps/web/src/lib/navigationHistory.ts
+export interface NavigationEntry {
+  url: string          // pathname + searchStr, as today
+  index: number | null // __TSR_index; null for an entry read from an old string list
+  key: string | null   // __TSR_key (or key); null for an old entry
+}
+```
+
+- `loadNavigationHistory(): NavigationEntry[]`. A stored array of strings is read as
+  `{ url, index: null, key: null }` each. A stored array of valid entry objects is read as
+  is. A mix of strings and entries is read too (each item mapped). Anything else gives `[]`,
+  as today.
+- `saveNavigationHistory(entries: NavigationEntry[])` writes objects. `useMyHouseholds`'
+  `saveNavigationHistory([])` is unchanged.
+- At most 50 entries (`MAX_HISTORY_SIZE`), as today.
+
+### `recordVisit(history, visit, { firstInDocument })` — what the tracker does
+
+`visit = { url, index, key }` from `router.state.location` (`pathname + searchStr`,
+`state.__TSR_index`, `state.__TSR_key ?? state.key`). Rules, first match wins:
+
+| # | When | Then | Why |
+|---|---|---|---|
+| R1 | `visit.key` is not null and the last entry has it | set its `url` (and `index`) | a re-render or a reload of the same entry |
+| R2 | `visit.key` is not null and an OLDER entry has it | cut the list right after it, set its `url` | the browser's Back / Go to an entry we still hold (design decision 7) |
+| R3 | `firstInDocument` | append | a new document entry: its index restarted at 0, so the index says nothing |
+| R4 | last entry's `index` equals `visit.index` | replace the last entry with the visit | a TanStack `replace`: `<Navigate replace>` on desktop `/settings`, the `relation/` redirects, `useUrlSearchAndFilters`' `router.history.replace` |
+| R5 | last entry's `index` is a number and `visit.index` is smaller | keep the entries whose `index` ≤ `visit.index` up to the newest one; if that one has the same index, set its url and key; else append the visit. No such entry: the list becomes `[visit]` | the browser's Back to an entry the list no longer holds (it was cut by an in-app Back) |
+| R6 | last entry's pathname equals the visit's | set the last entry's url, index and key | a push that changes only the search (today's rule); also the push of an in-app Back to the URL it just cut to |
+| R7 | otherwise | append (drop the oldest above 50) | a link, or the browser's Forward |
+
+`firstInDocument` is `true` for the first effect run of the tracker's mount (a `useRef`).
+The tracker is mounted once, in `routes/__root.tsx` (`useNavigationTracker()`, line 70).
+
+### `backTarget(history, current, fallback)` — what every Back does
+
+```ts
+// apps/web/src/lib/backTarget.ts
+export type PageLevel = 1 | 2 | 3 | 4 | 5 | 6
+export function pageLevel(pathname: string): PageLevel | null
+export function isSamePage(url1: string, url2: string): boolean  // moved from hooks/useAppNavigation.ts
+export function backTarget(
+  history: NavigationEntry[], current: string, fallback: string,
+): { to: string; history: NavigationEntry[] }
+```
+
+Smaller number = higher. `current` is `pathname + searchStr`.
+
+1. Ignore every entry with no level (onboarding, join, sign-in, sign-up, `…/new`, unknown).
+2. Drop the trailing entries that are the same page as `current` (`isSamePage`: the same
+   normalised pathname, or both under one `/items/<id>`, or both under one
+   `/settings/household/<section>/<id>` for all five sections; locations is new).
+3. The newest entry left is the **opener**. Opener higher than `current`: target. Opener
+   LOWER: target too (owner answer 5). Opener at the same level: skip it.
+4. Walk on, newest first: the first entry HIGHER than `current` is the target. Entries at
+   the same level or lower are skipped.
+5. A current page with no level counts as below level 6.
+6. Target at position `i`: `{ to: entry.url, history: history.slice(0, i + 1) }` (the cut).
+   No target: `{ to: fallback, history: [] }`.
+
+**Why the fallback empties the list.** Every entry left is at the same level or lower, and
+not the opener. Kept, the fallback page could find one of them as its own opener (the
+exception) and return to the page the user left: a loop. With `[]` the tracker starts again
+from the fallback page.
+
+`useAppNavigation(fallback).goBack()` = `loadNavigationHistory()` → `backTarget` →
+`saveNavigationHistory(result.history)` → `router.history.push(result.to)`. The fallback is
+pushed with `router.history.push` too (it was `navigate({ to })`), so a fallback with a
+search string works (the cart's).
+
+**The in-app Back does not re-add the page it left.** The push lands on the URL of the new
+last entry. R6 updates that entry's index and key in place; nothing is appended.
+
+## Counts (re-measure; do not quote)
+
+Measured 2026-11-30 at `afc3b9fd`.
+
+```bash
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels
+# source files that call useAppNavigation( (the hook itself excluded): 19
+git grep -lE "useAppNavigation\(" -- apps/web/src ':!*.test.*' ':!*.stories.*' ':!*.md' | grep -v hooks/useAppNavigation.ts | wc -l
+# source files that call useBackToAppPage(: 2 (HouseholdSidebar.tsx, routes/settings/index.tsx); 0 after B.6
+git grep -lE "useBackToAppPage\(" -- apps/web/src ':!*.test.*' ':!*.md' | grep -v hooks/useBackToAppPage.ts
+# test files that touch the history or the Back hooks: 26
+git grep -lE "app-navigation-history|saveNavigationHistory|loadNavigationHistory|useAppNavigation|lastAppPage|useNavigationTracker" -- 'apps/web/src/*.test.*' | wc -l
+# route full paths the level test must list: 46
+awk '/^export interface FileRoutesByFullPath/,/^}/' apps/web/src/routeTree.gen.ts | grep -c "^  '"
+# E2E specs that press a Back button
+grep -rlnE "'Go back'|name: 'Back'|page.goBack\(" e2e | sort
+```
+
+### Tests that pin today's Back and WILL change
+
+| File | Test | Today | After | Right to change? |
+|---|---|---|---|---|
+| `components/global/Sidebar/HouseholdSidebar.test.tsx` | `user goes Back to the last shopping cart, skipping newer non-app pages` (history `/cooking`, `/shopping/v1?q=milk`, `/items/i1`, shelves) | the cart | `/items/i1` | yes, owner answer 3. Rename to `user goes Back to the item page they came from` |
+| `routes/settings/index.test.tsx` | `user goes Back from the settings page to the last cart they saw` (same history, then `/settings`) | the cart | `/items/i1` | yes, owner answers 3 and 4. Rename to `user goes Back from the settings menu to the item page they came from` |
+| `hooks/useAppNavigation.test.ts` | the three fallback tests (`mockNavigate` called with `{ to }`) | `navigate` | `router.history.push(fallback)` | yes, the fallback now carries a search string |
+| `hooks/useAppNavigation.test.ts` | `isSamePage` block | imports from the hook | moves to `lib/backTarget.test.ts` | yes, the function moves |
+| `hooks/useNavigationTracker.test.ts` | all 4 (string `useRouterState` stub) | strings | rewritten on a memory router | yes: a string stub cannot carry the index or the key |
+| `lib/sessionStorage.test.ts` | `returns empty array when array contains non-strings` | `[]` | entry objects are valid now; the test changes to "an array with an invalid item" | yes |
+| `lib/layoutRules.test.ts` | `describe('lastAppPage')` (4 tests) | — | deleted with the function | yes |
+
+### Tests that pin today's Back and must STAY green (run them; do not edit)
+
+Each seeds a plain string list, which B.1 keeps readable. The new rule gives the same answer:
+
+| File | Tests |
+|---|---|
+| `components/global/Sidebar/Sidebar.test.tsx` | `user goes Back to the last pantry page, with its search string` (General is the same level, skipped), `user goes Back to the pantry when the history holds only settings pages` (fallback `/`) |
+| `routes/settings/household/index.test.tsx` | `user goes back from the household config page to the settings menu` |
+| `routes/items/$id.test.tsx` | lines 839, 878, 961 (`back button skips tab navigation and goes to previous app page`) |
+| `routes/settings/household/{tags,vendors,recipes}/$id.test.tsx`, `shelves/$shelfId/index.test.tsx`, `tags.test.tsx`, `unsavedDialogSave.cloud.test.tsx` | every test that seeds `app-navigation-history` |
+| `routes/items/$id.tabs.test.tsx`, `$id/saveStays*.test.tsx`, `saveTopBar.test.tsx`, `unsavedDialogSave.test.tsx` | seed `['/']` |
+| `hooks/useMyHouseholds.test.tsx` | the 4 history tests (read the raw string; nothing writes in them) |
+| `components/shared/LayoutInnerPages/LayoutInnerPages.test.tsx`, `routes/settings/household/{vendors,tags/index}.test.tsx`, `routes/__root.*.test.tsx` | mock the hooks; unchanged |
+
+### E2E specs that press Back (all must stay green)
+
+| Spec | What it does | Effect of the new rule |
+|---|---|---|
+| `settings-global-pages.spec.ts:340` | Cooking → 🏠 → General → sidebar Back → the Cooking URL | same (Cooking is the opener) |
+| `settings/tags.spec.ts:636` | list → tag → Items tab → Go back → list | same |
+| `settings/tags.spec.ts:883` | tag page → `page.goBack()` | the tracker now cuts (R2) |
+| `item-list-state-restore.spec.ts` (4 Backs) | pantry with search or sort → item → Go back → `/` | same |
+| `shopping.spec.ts:494` (`ShoppingPage.clickBack`, waits for `/\/shopping(\?|$)/`) | `/shopping` → cart → Go back | now the tracked Shopping URL. Check the URL still matches the pattern (it is `/shopping` after `page.goto('/shopping')`) |
+| `settings/recipes.spec.ts:448`, `settings/tags.spec.ts:258, 945` | Back after a save or delete | same (the list is the opener) |
+
+## Tasks
+
+Every task ends with the **Verification Gate**, run from the worktree root, each command on
+its own (no `cd` carried over):
+
+```bash
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm lint
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm build 2>&1 | tee /tmp/p1i-build.log
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels/apps/web && pnpm build-storybook
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm check
+grep 'TS6385' /tmp/p1i-build.log && echo "FAIL: deprecated imports found" || echo "OK: no deprecated imports"
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm test
+```
+
+Take a baseline of `pnpm test` (web and server counts) on the unmodified tree BEFORE task
+B.1, and compare each task's counts with the one before it, not with a number in a doc.
+
+Mutation checks: copy the green file aside first (`cp <file> /tmp/green-<name>`), break the
+line, run the named test, see it RED, copy back, see it green. Never `git checkout --` a
+file; never bare `git stash`. Report each mutation and its failure text.
+
+Commits: one per task, by path, scope `navigation` or `items`, ending with
+`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. After each commit check with
+`git show <sha> -- <file> | grep '<a line you added>'` (lint-staged can rewrite a staged
+file).
+
+---
+
+### Task B.1 — the stored history keeps entries, and still reads old string lists
+
+Files:
+- Create `apps/web/src/lib/navigationHistory.ts` (type `NavigationEntry`, `MAX_HISTORY_SIZE`
+  moved here from the tracker).
+- Modify `apps/web/src/lib/sessionStorage.ts` (`loadNavigationHistory`, `saveNavigationHistory`).
+- Modify `apps/web/src/lib/sessionStorage.test.ts`.
+- Modify the readers so behaviour does not change yet: `hooks/useAppNavigation.ts` (read
+  `entry.url`, save entries), `hooks/useNavigationTracker.ts` (store
+  `{ url, index: null, key: null }` for now), `hooks/useBackToAppPage.ts` and
+  `lib/layoutRules.ts` `lastAppPage` (map to urls). Their tests are type-updated only.
+
+Tests to write first (in `lib/sessionStorage.test.ts`):
+- `reads an old list of plain URLs as entries with no index and no key`
+- `saves and loads entries with their index and key`
+- `reads a list that mixes old strings and entries`
+- `returns empty array when an item is neither a string nor an entry` (replaces
+  `returns empty array when array contains non-strings`)
+
+Expected: the four fail before the change (type error or wrong shape), pass after. The
+whole web suite stays green otherwise (behaviour unchanged).
+
+Mutation: in `loadNavigationHistory` drop the string → entry mapping (return `[]` for a
+string item). Red: `reads an old list of plain URLs as entries with no index and no key`,
+and, measured, the route tests that seed string lists (for example
+`routes/items/$id.test.tsx` `back button skips tab navigation and goes to previous app
+page`). Say which went red.
+
+Commit: `refactor(navigation): store page history as entries, still read old string lists`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.2 — `recordVisit`, the pure tracker rule
+
+Files:
+- Modify `apps/web/src/lib/navigationHistory.ts`: add
+  `recordVisit(history, visit, { firstInDocument }): NavigationEntry[]` with rules R1–R7
+  above.
+- Create `apps/web/src/lib/navigationHistory.test.ts`.
+
+Tests (plain arrays, one per rule, plus the cases that matter):
+- `R1: the same key again only updates the url (a re-render or a reload)`
+- `R2: a key the list holds further back cuts the list after that entry (the browser's Back)`
+- `R2: the browser's Back from the Tags list to Milk leaves [Pantry, Milk]` (the design's loop case:
+  `[/, milk(1,k1), tags(2,k2)]` + visit `milk(1,k1)` → `[/, milk]`)
+- `R3: the first location of a new document is appended even with index 0` (the E2E
+  `page.goto` case: `[/ (0,a), item(1,b)]` + first visit `tags(0,c)` → three entries)
+- `R4: the same index replaces the last entry (a replace)` (desktop `/settings` → `/settings/household`)
+- `R5: a smaller index with an unknown key keeps the older entries and appends the visit`
+- `R5: a smaller index with no older entry leaves only the visit`
+- `R6: the same pathname with a new index updates the last entry in place`
+- `R6: the push of an in-app Back does not add the page again` (`[/, milk]` + visit
+  `milk(5, new key)` → `[/, milk(5)]`)
+- `R7: a new page is appended, and the list keeps the newest 50`
+- `old entries with no index never trigger R4 or R5`
+
+Mutations (each must turn at least the named test red):
+- remove R2 → `R2: the browser's Back from the Tags list to Milk leaves [Pantry, Milk]`
+- remove R3 → `R3: the first location of a new document is appended even with index 0`
+- R5 "set" instead of "append" (overwrite the older entry) → `R5: a smaller index with an
+  unknown key keeps the older entries and appends the visit`
+- the design's rule (remove R3, so a first load with index 0 falls to R5 and cuts) → red:
+  `R3: the first location of a new document is appended even with index 0`
+
+Commit: `feat(navigation): a pure rule for recording visits with TanStack's index and key`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.3 — the tracker uses the rule
+
+Files:
+- Modify `apps/web/src/hooks/useNavigationTracker.ts`: select `pathname + searchStr`,
+  `state.__TSR_index` and `state.__TSR_key ?? state.key` from `useRouterState` (return a
+  primitive or use `structuralSharing`, so the effect does not run on every render; the
+  effect depends on the url and the key). Keep the `startsWith('/')` guard. A `useRef`
+  gives `firstInDocument`.
+- Rewrite `apps/web/src/hooks/useNavigationTracker.test.ts` on a real router:
+  `createRouter({ routeTree: <small tree with /, /items/$id, /settings/household/tags>,
+  history: createMemoryHistory({ initialEntries: ['/'] }) })`, a root component that calls
+  `useNavigationTracker()`, `RouterProvider`. Drive it with `router.history.push`,
+  `.replace` and `.back()`, and read `sessionStorage`.
+
+Tests:
+- `user's push adds the page with its index and key`
+- `a replace replaces the last entry`
+- `user's browser Back cuts the list after the page it lands on`
+- `a search change on the same page updates the entry in place`
+- `an old list of plain URLs is kept and the new page is appended`
+
+Expected first run: red (the tracker still writes `index: null`).
+
+Mutations (run both; they prove the hook reads TanStack's real fields, which the pure
+test of B.2 cannot):
+- read the index from a field that does not exist (`state.index`, always `undefined`) →
+  red: `a replace replaces the last entry` (a replace has a new key, so only the index can
+  tell it from a push). The Back test may stay green here, because R2 matches by key: say so.
+- read the key from a field that does not exist → red: `user's browser Back cuts the list
+  after the page it lands on` OR `user's push adds the page with its index and key`
+  (whichever R1/R2 change hits first; R1 and R2 must ignore a `null` key, so with the bug
+  every visit falls to R4–R7). Report which went red.
+
+Commit: `feat(navigation): the tracker cuts the page history on the browser's Back`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.4 — page levels and `backTarget`
+
+Files:
+- Create `apps/web/src/lib/backTarget.ts`: `PageLevel`, `pageLevel`, `isSamePage` (moved
+  from `hooks/useAppNavigation.ts`, plus the trailing-slash normalising and the locations
+  section), `backTarget`.
+- Create `apps/web/src/lib/backTarget.test.ts`.
+- Create `apps/web/src/lib/backTarget.levels.test.ts`.
+- `hooks/useAppNavigation.ts` re-exports nothing; move the `isSamePage` tests from
+  `hooks/useAppNavigation.test.ts` into `lib/backTarget.test.ts` unchanged, plus new ones.
+
+`backTarget.test.ts`, every row of the design's *Examples* table, on entry arrays:
+- `user goes from the Tags list back to the item Tags tab, then to Pantry`
+- `user goes from a tag back to the Tags list, then the item, then Pantry`
+- `user goes from an item back to the cart it was opened from`
+- `user goes from the Vendors list back to the item, skipping the Tags list at the same level`
+- `user on mobile goes from the Tags list back to the settings menu, then to Shopping`
+- `user goes from an item opened on a tag's Items tab back to that tag (the opener exception)`
+- `user who opened a tag page from a link goes to the fallback`
+plus:
+- `all tabs of one item are one page`, `all tabs of one tag, vendor, recipe, shelf or location are one page`
+- `a list with and without the trailing slash is one page and one level`
+- `the cut keeps the entries up to the target`
+- `the fallback empties the history`
+- `a page ending in /new is never a target`
+- `onboarding, join, sign-in and sign-up are never a target`
+- `a page with no level goes to the newest page that has one`
+
+`backTarget.levels.test.ts`:
+- a typed table `const ROUTES: Record<keyof FileRoutesByFullPath, { sample: string; level:
+  PageLevel | null }>` (import the type from `@/routeTree.gen`). `tsc` fails when a route has
+  no row.
+- `every route full path has a row` — builds the router from `routeTree` and compares the
+  set of `router.flatRoutes.map((r) => r.fullPath)` (measure first: it should list the same
+  46 paths; if the property differs in 1.158, use the one that does and say so) with
+  `Object.keys(ROUTES)`.
+- `each route sample has its level` — `pageLevel(sample)` for every row.
+
+Mutations (each red):
+- drop the opener exception (lower opener skipped) → `user goes from an item opened on a
+  tag's Items tab back to that tag (the opener exception)`
+- treat the same level as higher → `user goes from the Vendors list back to the item,
+  skipping the Tags list at the same level`
+- return the whole history instead of the cut → `the cut keeps the entries up to the target`
+- remove the `/new` check → `a page ending in /new is never a target`
+- remove the trailing-slash normalising → `a list with and without the trailing slash is
+  one page and one level`
+- delete one row of `ROUTES` → `pnpm build` (test pass of `tsc`) fails with `TS2741`, and
+  `every route full path has a row` is red
+
+Commit: `feat(navigation): one table of page levels and one Back rule`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.5 — `useAppNavigation` uses `backTarget`
+
+Files:
+- Modify `apps/web/src/hooks/useAppNavigation.ts`: `goBack` = load → `backTarget(history,
+  pathname + searchStr, fallback ?? '/')` → save the cut → `router.history.push(to)`. Remove
+  the old loop and `navigate`.
+- Rewrite `apps/web/src/hooks/useAppNavigation.test.ts`: the mocked-router tests stay for
+  the fallback and the push (fallback now `historyPush`), plus an integration file
+  `apps/web/src/hooks/useAppNavigation.router.test.tsx` with a real memory router, the
+  tracker mounted at the root, and a button that calls `goBack`.
+
+Tests in the integration file:
+- `user who used the browser's Back from the Tags list and then the app's Back on the item lands on Pantry`
+  (push `/?q=milk`, push `/items/i1/tags`, push `/settings/household/tags/`, `back()`, click
+  Back → `/?q=milk`)
+- `user who goes Back twice from a tag lands on the item tab, not in a loop` (push `/`,
+  `/items/i1/tags`, `/settings/household/tags`, `/settings/household/tags/t1`; Back → list;
+  Back → `/items/i1/tags`; Back → `/`)
+- `user goes to the fallback with its search string when the history is empty`
+
+Mutations:
+- do not save the cut history → red: `user who goes Back twice from a tag lands on the item
+  tab, not in a loop` (the item's Back finds the list again)
+- tracker R2 removed again (copy of B.3's file) → red: `user who used the browser's Back…`
+
+Run every test named in *Tests that must STAY green*: all green, unchanged.
+
+Commit: `feat(navigation): every in-app Back uses the level rule and cuts the history`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.6 — the desktop sidebar and the mobile menu use the same Back
+
+Files:
+- Modify `components/global/Sidebar/HouseholdSidebar.tsx` and `routes/settings/index.tsx`:
+  `const { goBack } = useAppNavigation('/')`. Update their comments (they say "last Pantry,
+  Shopping or Cooking page").
+- Delete `hooks/useBackToAppPage.ts`, `lastAppPage` and `APP_PAGE` in `lib/layoutRules.ts`,
+  and `describe('lastAppPage')` in `lib/layoutRules.test.ts`.
+- Modify `components/global/Sidebar/HouseholdSidebar.test.tsx` and
+  `routes/settings/index.test.tsx` (the two rows of *Tests that WILL change*).
+
+New tests:
+- `HouseholdSidebar.test.tsx`: `user goes Back to the item page they came from` (renamed),
+  `user goes Back past a list opened from another list in the sidebar` (history `/`,
+  `/items/i1/tags`, `/settings/household/tags`, `/settings/household/vendors` → `/items/i1/tags`)
+- `routes/settings/index.test.tsx`: `user goes Back from the settings menu to the item page
+  they came from` (renamed)
+- `Sidebar.test.tsx`: the two tests listed under *STAY green* stay as they are.
+
+Mutation: in `HouseholdSidebar.tsx` call `goBack` of `useAppNavigation` with the old
+`lastAppPage` behaviour pasted back (or keep a copy of the old `useBackToAppPage`) → red:
+`user goes Back to the item page they came from`.
+
+Check: `git grep -n "useBackToAppPage\|lastAppPage" -- apps/web/src` prints only CLAUDE.md
+lines (fixed in B.10).
+
+Commit: `feat(navigation): the household sidebar and the settings menu use the same Back`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.7 — the cart's Back keeps the Shopping URL
+
+Files:
+- Modify `routes/shopping/$vendorId.tsx` (the Back at about line 476):
+  `const { goBack } = useAppNavigation('/shopping?sort=recent&dir=desc')`, `onClick={goBack}`.
+- Modify `routes/shopping/$vendorId.test.tsx`.
+
+Tests:
+- `user goes Back from a cart to the Shopping list with the sort they chose` (seed
+  `['/shopping?sort=alpha&dir=asc', '/shopping/v1']` → `/shopping?sort=alpha&dir=asc`)
+- `user who opened a cart from a link goes Back to Shopping sorted by recent` (empty history →
+  href `/shopping?sort=recent&dir=desc`)
+
+Mutation: put the old fixed `navigate({ to: '/shopping', search: { sort: 'recent', dir:
+'desc' } })` back → red: `user goes Back from a cart to the Shopping list with the sort they
+chose`.
+
+Commit: `feat(shopping): a cart's Back keeps the Shopping list's sort`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.8 — the gear icon on the item Tags, Vendors and Recipes tabs
+
+Files:
+- `apps/web/src/i18n/locales/en.json` and `tw.json`, under `items.detail`:
+  `"manage": { "tags": "Manage tags", "vendors": "Manage vendors", "recipes": "Manage recipes" }`;
+  TW `"管理標籤"`, `"管理供應商"`, `"管理食譜"` (the TW words of the tab names). The parity
+  test `i18n/locales/locales.test.ts` covers the keys.
+- `apps/web/src/routes/items/$id.tsx`: in `toolbarEnd`, BEFORE the Save slot `<div ref={setSaveSlot} className="contents" />`, render, only when `currentPath` is
+  `/items/${id}/tags`, `/vendors` or `/recipes`:
+  ```tsx
+  <Button asChild variant="neutral-ghost" size="icon">
+    <Link to="/settings/household/tags" aria-label={t('items.detail.manage.tags')}
+      onClick={(e) => handleTabClick(e, '/settings/household/tags')}>
+      <Settings aria-hidden="true" />
+    </Link>
+  </Button>
+  ```
+  (`Settings` from `lucide-react`). `handleTabClick` already stops the click and opens the
+  dialog when the tab is dirty; `confirmDiscard` then calls `navigate({ to: pendingNavigation })`,
+  and the dialog's Save does the same after a good save. So the icon needs no new guard
+  code. It is a LINK, not a button: it navigates, and middle-click opens a new tab. Its
+  accessible name is the `aria-label`.
+- Create `apps/web/src/routes/items/$id.manageLink.test.tsx`.
+- Stories: add a smoke assertion in `routes/items/$id/tags.stories.test.tsx`,
+  `vendors.stories.test.tsx`, `recipes.stories.test.tsx` (the link with its name and `href`)
+  and in `index.stories.test.tsx`, `stock.stories.test.tsx`, `log.stories.test.tsx` (no
+  such link). These stories already mount the real `routeTree`, so they render the top bar.
+  Add one story to `components/shared/LayoutInnerPages/LayoutInnerPages.stories.tsx`,
+  `WithIconLinkAndSave` (an icon link and a Save button in `toolbarEnd`, the item page's
+  layout), with its smoke test in `LayoutInnerPages.stories.test.tsx`.
+
+Tests in `$id.manageLink.test.tsx` (local mode, real router, as in `$id.tabs.test.tsx`):
+- `user sees Manage tags on the Tags tab, and it opens Settings › Tags`
+- `user sees Manage vendors on the Vendors tab, and it opens Settings › Vendors`
+- `user sees Manage recipes on the Recipes tab, and it opens Settings › Recipes`
+- `user sees no manage link on the Info, Stock and Log tabs`
+- `user with an unsaved tag press sees the discard dialog before Settings opens`
+- `user who discards goes to Settings › Tags, and Back from there returns to the Tags tab`
+- `user in TW sees 管理標籤` (one TW check)
+
+Mutations:
+- no `onClick` on the link → red: `user with an unsaved tag press sees the discard dialog…`
+- show the link on every tab → red: `user sees no manage link on the Info, Stock and Log tabs`
+- link to `/settings/household/vendors` on the Tags tab → red: `user sees Manage tags on the
+  Tags tab, and it opens Settings › Tags`
+
+Commit: `feat(items): a settings link on the item Tags, Vendors and Recipes tabs`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.9 — E2E and a11y
+
+Files:
+- Create `e2e/tests/settings-link-back.spec.ts`; add `'**/settings-link-back.spec.ts'` to
+  `CLOUD_SPECS` in `e2e/playwright.config.ts`. NOT in `NEON_SPECS` (no lock, race or
+  socket). Runs in `local` and `cloud`.
+- Add `clickManageLink(kind)` to `e2e/pages/ItemPage.ts` (aria-label "Manage tags" etc.,
+  `src/routes/items/$id.tsx`). `withSteps(this)` is already called there.
+- `e2e/tests/shopping.spec.ts`: one new test next to the Back test at about line 480.
+- `e2e/tests/a11y.spec.ts`: see below.
+
+Seed (both modes): one item "Milk" stocked at home, one tag type with tag "Dairy" (local:
+`seedLocalFixture` with `tagTypes`, `tags`, and the item's stock; cloud: `seedCloudFixture`;
+the fixture rules in `e2e/CLAUDE.md`, *Seeding a fixture that runs in both modes*). Cloud
+cleanup: `cleanupCloudData` in `beforeEach` only, guarded on `baseURL === CLOUD_WEB_URL`.
+
+Tests in `settings-link-back.spec.ts`:
+1. `user can fix a tag from the item Tags tab and come back with Back, on desktop` —
+   viewport 1280×800. Pantry with `?q=milk` → Milk → Tags tab → **Manage tags** → Tags list
+   → "Dairy" → **Go back** (`LayoutInnerPages`) → URL is the Tags list → sidebar **Back** →
+   URL is `/items/<id>/tags` → **Go back** → URL pathname `/` and the search box shows
+   "milk".
+2. `user can fix a tag from the item Tags tab and come back with Back, on mobile` —
+   viewport 390×844. The same path; the list's own **Go back** (`lg:hidden`) instead of the
+   sidebar.
+3. `user who uses the browser's Back from the Tags list and then the app's Back lands on Pantry`
+   — Milk Tags tab → Manage tags → `page.goBack()` → the item tab → **Go back** → `/`.
+4. `user goes Back from the Vendors list to the item, past the Tags list` — desktop:
+   Manage tags → sidebar **Vendors** → sidebar **Back** → `/items/<id>/tags`.
+
+`shopping.spec.ts`: `user goes Back from a cart to the Shopping list with the sort they
+chose` — Shopping, sort by name (alpha), open the cart, **Go back**, URL has `sort=alpha`.
+Also check that `ShoppingPage.clickBack`'s `waitForURL(/\/shopping(\?|$)/)` still matches
+the URL Back now lands on; if `page.goto('/shopping')` leaves `/shopping/`, widen the
+pattern and say so.
+
+`a11y.spec.ts` (runs in `local` and `pwa`; it does not run in `cloud`):
+- the six existing item Tags / Vendors / Recipes tab scans (light at about line 965, dark at
+  about line 1497): before `injectAxe`, assert the manage link is visible. Without that a
+  scan with no icon passes and proves nothing.
+- `test.describe('mobile viewport a11y')` (line 1630): add
+  `user can view the item tags tab with its settings link without accessibility violations on mobile`
+  and the same in dark mode (`localStorage.setItem('theme-preference', 'dark')` in an init
+  script, as the dark block does). Use `checkA11yAllowingKnownTagBadgeDefects` like the
+  desktop Tags scans.
+
+No cloud axe scan: the icon's markup is the same in both modes, and the cloud page differs
+only in data. Say this in the report.
+
+Mutations (each in `local`, one spec line at a time, file copied aside first):
+- `routes/items/$id.tsx` without the link → test 1 red (link not found).
+- `hooks/useNavigationTracker.ts` without R2 → test 3 red (Back lands on the Tags list).
+- `HouseholdSidebar.tsx` back to the old `useBackToAppPage` (from B.6's copy) → test 1 red
+  (sidebar Back goes to `/?q=milk`, not the item).
+- `lib/backTarget.ts` same level counts as higher → test 4 red.
+Copy `test-results/` aside before any re-run.
+
+Commit: `test(navigation): E2E and a11y for the settings link and the Back rule`.
+
+Then the Verification Gate.
+
+---
+
+### Task B.10 — docs, then the whole E2E gate
+
+Docs (`docs(navigation): …` commit):
+- `apps/web/src/components/CLAUDE.md`: the *Navigation* Back table (lines about 46–48) and
+  the `HouseholdSidebar` Back paragraph (about line 63) say `lastAppPage`; replace with the
+  level rule and a pointer to `lib/backTarget.ts`. Note the `LayoutInnerPages` line (73).
+- `apps/web/src/hooks/CLAUDE.md`: the `useAppNavigation()` line (106) — the new rule, the
+  cut, the fallback pushed as a full URL; delete the `useBackToAppPage()` line (107); the
+  `useNavigationTracker` behaviour (index and key, rules R1–R7, old string lists).
+- `apps/web/src/routes/settings/CLAUDE.md`: the `/settings` row ("`useBackToAppPage`").
+- `apps/web/src/routes/items/CLAUDE.md` (about line 362): the manage link and the new Back.
+- `apps/web/src/routes/CLAUDE.md` (about line 313, the cart Back): it keeps the Shopping URL.
+- `routes/settings/household/{tags,vendors,recipes}/CLAUDE.md`: the "smart history tracking"
+  lines.
+- Root `CLAUDE.md`: no section describes Back today; add nothing unless the gate counts are
+  updated (they are in *Verification Gate*: update the web test count from your own run).
+- `e2e/CLAUDE.md`: a short paragraph for `settings-link-back.spec.ts` (tests, the four
+  mutations) and the new `CLOUD_SPECS` count (re-measure).
+- The design doc: an *As built* section with every place this plan differs (see *What the
+  design got wrong*), and the owner answers to any question below.
+- `docs/INDEX.md`: the `settings-link-back-levels` row → ✅ Implemented (built, not deployed).
+
+Then, from the worktree root, with the four ports free for about 90 s (`e2e/CLAUDE.md`):
+
+```bash
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm --filter server e2e:db:status
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm test:e2e:all
+```
+
+Expected: all four rows green (`local`, `cloud`, `cloud-neon`, `pwa`). Record each row's
+passed / skipped counts and time, and the load average. Any failure is a hard stop: copy
+`e2e-results/test-results-<project>/` aside, then investigate. Do not push.
+
+Then `git status` must be clean.
+
+## Known gaps
+
+- **The location page's Back** (`settings/household/locations/$id.tsx`) stays a plain link to
+  the list. The design's table does not list it. Under the new rule it would give the same
+  answer in every path this plan knows, so it is left as is.
+- **A window resized across the desktop width** can leave `/settings` (the mobile menu) in
+  the history on desktop. Back to it redirects to `/settings/household`. Not handled.
+- **The browser's Back to an entry the list no longer holds** (R5) keeps only older entries.
+  After an in-app Back from the Tags list to Milk, then the browser's Back to the Tags list,
+  the app's Back on the Tags list goes to Pantry, not to Milk. Milk is "forward" in browser
+  terms there. Accepted, not asked.
+- **A first load into an OLDER browser entry** (a browser Back that reloads the page instead
+  of restoring it) is matched by key (R2), so it cuts. A first load whose key we never stored
+  appends (R3). Not tested in E2E.
+- **The route test catches a missing row, not a wrong level.**
+
+## What the design got wrong or left unclear
+
+| # | Design says | Found | Plan does |
+|---|---|---|---|
+| 1 | the tracker cuts "when the new index is SMALLER than the last stored entry's index", by index only | a first load (new tab, typed URL, full redirect, every E2E `page.goto`) restarts `__TSR_index` at 0, so the rule would cut the list to one entry on each of them | stores `__TSR_key` too; cuts by key first (R2); appends the first location of a document (R3); cuts by index only for an entry the list no longer holds (R5) |
+| 2 | at the cut, "sets that entry's URL to the URL now shown" | when the newest entry with a smaller index has a DIFFERENT index, overwriting it loses that page | R5 sets the URL only on an equal index, and appends otherwise |
+| 3 | level 4 is "the settings menu (mobile) and the user settings page (desktop)" | on desktop `/settings` is `<Navigate to="/settings/household" replace />`; the user settings are in the user sidebar panel, not a page | `/settings` is level 4 on both; on desktop the replace (R4) removes it from the history |
+| 4 | "an unknown page has a default level (see below)" | no default is given below; the body says pages outside the table are never a target | an unknown page has no level and is never a target; as the CURRENT page it counts as below level 6 |
+| 5 | "today's per-page fallback: the section list for a detail page, `/settings` for a section page, `/` for anything else" | the detail Info tabs use `/`, the desktop sidebar uses `/` | each caller keeps its own fallback; the sidebar must keep `/` (a `/settings` fallback on desktop redirects to General: a Back that goes nowhere) |
+| 6 | "any `…/new`" page | no `/new` route exists | kept as a guard, tested on a made-up path |
+| 7 | (silent) what the history holds after Back goes to the fallback | keeping the entries can make the fallback page's opener the page just left: a loop | the fallback empties the history |
+| 8 | (silent) the location detail page's Back | it is a plain link to the list | unchanged; listed under *Known gaps* |
+
+## Other insights
+
+- The detail Info tabs (`tags/$id/index.tsx`, `vendors/$id/index.tsx`,
+  `recipes/$id/index.tsx`) call `useAppNavigation()` with no fallback (`/`) after a save,
+  while their layouts use the section list. Kept as today. A one-line change later if the
+  owner wants the list there too.
+- `useUrlSearchAndFilters` changes the search with `router.history.replace`, so a search
+  change hits R4 (same index). Today's "same pathname updates in place" rule (R6) is still
+  needed for pushes that change only the search.
