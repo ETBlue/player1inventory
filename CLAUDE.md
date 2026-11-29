@@ -1679,6 +1679,11 @@ can test several PRs together on a local server first. Base every branch on
 `origin/develop` and rebase onto it. A release is a PR from `develop` to `main`, merged with
 "Create a merge commit", never with `--delete-branch`.
 
+**The whole flow, with a diagram and every command, is in
+`docs/global/ai-sop/2026-11-30-git-flow.md`.** The one rule to remember: **never merge
+`main` into `develop`.** Fast-forward `develop`, rebase it onto `main`, or re-create it
+from `main` (owner rule, 2026-11-30).
+
 History: from 2026-11-12 to 2026-11-23 the households phases (H3a to H7b) collected in
 `develop` and went to production together in release #403 (merge `16929909`). On 2026-11-24
 the owner deleted `develop`, then asked for it back the same day for batch testing. It was
@@ -1707,6 +1712,11 @@ First done on 2026-11-25, after #424 (the consumable items server change) went s
 `main` as a server-first release: `develop` moved from `a217ce37` to `ebdfb717`, with no
 conflicts and all 13 PR merges kept.
 
+**Or re-create `develop` from `main`**, when everything on `develop` is already in `main`
+(`git diff origin/main origin/develop` prints nothing) or the owner drops what is left:
+`git push --force-with-lease=develop:<old sha> origin origin/main:develop`. The owner must
+say yes each time, and no open PR may target `develop`.
+
 **When the web needs a server change first, put them in two releases.** For example, the web
 selects a new field or sends a new argument that today's server does not know. One release
 deploys both apps at about the same time, so the new web would talk to the old server for a
@@ -1727,11 +1737,11 @@ own.
 
 **Absorbing upstream changes: always rebase, never merge**
 
-When a feature branch needs to incorporate changes from `main`, use rebase:
+When a feature branch needs to incorporate newer work, rebase it onto `develop`:
 ```bash
-git rebase origin/main
+git rebase origin/develop
 ```
-Never use `git merge origin/main` on a feature branch. Rebase keeps history linear and avoids merge commits.
+Never use `git merge origin/develop` (or `origin/main`) on a feature branch. Rebase keeps history linear and avoids merge commits. (Until 2026-11-30 this said `origin/main`, from before `develop` existed.)
 
 **Alternative: Regular Branches**
 
@@ -1870,7 +1880,7 @@ git worktree add .worktrees/<feature-xxx> -b <branch-name>
 ```
 (The EnterWorktree tool runs `pnpm install` and `pnpm codegen` automatically via the WorktreeCreate hook, in addition to copying `.env` files)
 
-**Verify the base ref before trusting anything you test there.** Immediately after creating a worktree, run `git log --oneline -1` and confirm it matches the merge you expect. `EnterWorktree` resolves the base ref at creation time, and the `git fetch` that updated `origin/main` may have happened in a *different* worktree — on 2026-08-23 a new worktree landed on the previous release minutes after a newer PR had merged, and four Playwright runs silently exercised code that no longer existed. If it is behind: `git fetch origin main && git rebase origin/main` before doing any work. The risk is highest right after merging a PR, which is exactly when "my change isn't taking effect" gets misread as a code problem.
+**Verify the base ref before trusting anything you test there.** Immediately after creating a worktree, run `git log --oneline -1` and confirm it matches the merge you expect. `EnterWorktree` resolves the base ref at creation time, and the `git fetch` that updated `origin/main` may have happened in a *different* worktree — on 2026-08-23 a new worktree landed on the previous release minutes after a newer PR had merged, and four Playwright runs silently exercised code that no longer existed. If it is behind: `git fetch origin develop && git rebase origin/develop` before doing any work (it said `main` until 2026-11-30, from before `develop` existed). The risk is highest right after merging a PR, which is exactly when "my change isn't taking effect" gets misread as a code problem.
 
 **Copy both env files when creating a worktree manually.** `git worktree add` skips the `WorktreeCreate` hook, and so does `EnterWorktree path:` on an already-existing worktree (the hook only fires on creation):
 
