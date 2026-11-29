@@ -6,8 +6,8 @@
 // `db/operations.ts` (and the import's existing-data read) maps its rows
 // through these helpers, so a row a READ returns always has its maps. The
 // cloud reads get the same from the `deserialize*` helpers in
-// `lib/deserialization.ts`. The rows a local `create*` returns do not have
-// them yet: task W.3 makes the writers write them.
+// `lib/deserialization.ts`. The local writers write the maps themselves
+// (`lib/catalogNameWrites.ts`), so the rows they return have them too.
 //
 // A stored map wins over the old field: `name`, `packageUnit` and
 // `measurementUnit` are mirrors, written from the map.

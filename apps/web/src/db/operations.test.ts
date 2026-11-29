@@ -76,6 +76,7 @@ import {
   updateRecipeLastCookedAt,
   updateShelf,
   updateTag,
+  updateTagType,
   updateVendor,
   upsertItemStock,
 } from './operations'
@@ -3743,3 +3744,355 @@ function elementOf<T>(rows: T[], what: string): T {
   expect(rows, what).toHaveLength(1)
   return defined(rows[0], what)
 }
+
+// Catalog names plan, task W.3: every local writer writes the `names` map
+// and its mirror. The fixtures store a TW name and update with an EN one (or
+// the other way), so a writer that rebuilds the map from `name` alone loses
+// the stored language and fails.
+describe('local writers write the names map and its mirror', () => {
+  const now = new Date(0)
+
+  beforeEach(async () => {
+    await Promise.all([
+      db.items.clear(),
+      db.itemStocks.clear(),
+      db.tags.clear(),
+      db.tagTypes.clear(),
+      db.vendors.clear(),
+      db.recipes.clear(),
+      db.shelves.clear(),
+      db.shoppingCarts.clear(),
+    ])
+  })
+
+  const itemBase = {
+    tagIds: [],
+    targetUnit: 'package' as const,
+    targetQuantity: 1,
+    refillThreshold: 0,
+    packedQuantity: 0,
+    unpackedQuantity: 0,
+  }
+
+  describe('items', () => {
+    it('user can create an item with both names', async () => {
+      // When an item is created with a names map
+      const item = await createItem({
+        ...itemBase,
+        names: { tw: ' 牛奶 ', en: 'Milk' },
+      })
+      // Then the map is clean, and `name` is its mirror (EN first)
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '牛奶' })
+      expect(stored.name).toBe('Milk')
+      // And the create result carries the map too
+      expect(item.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    })
+
+    it('user can create an item with an old single name', async () => {
+      const item = await createItem({ ...itemBase, name: '牛奶' })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ tw: '牛奶' })
+      expect(stored.name).toBe('牛奶')
+    })
+
+    it('a new item writes its unit maps, with the units as mirrors', async () => {
+      const item = await createItem({
+        ...itemBase,
+        name: 'Milk',
+        packageUnit: '瓶',
+        measurementUnitNames: { en: 'ml', tw: '毫升' },
+      })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.packageUnitNames).toEqual({ tw: '瓶' })
+      expect(stored.packageUnit).toBe('瓶')
+      expect(stored.measurementUnitNames).toEqual({ en: 'ml', tw: '毫升' })
+      expect(stored.measurementUnit).toBe('ml')
+      expect(item.packageUnitNames).toEqual({ tw: '瓶' })
+    })
+
+    it('a new item with no unit gets empty unit maps and no mirror', async () => {
+      const item = await createItem({ ...itemBase, name: 'Milk' })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.packageUnitNames).toEqual({})
+      expect(stored.measurementUnitNames).toEqual({})
+      expect(Object.keys(stored)).not.toContain('packageUnit')
+      expect(Object.keys(stored)).not.toContain('measurementUnit')
+    })
+
+    it('user can rename an item in one language and keep the other', async () => {
+      // Given an item with a TW name only
+      const item = await createItem({ ...itemBase, name: '牛奶' })
+      // When an old one-field form saves an EN name
+      await updateItem(item.id, { name: 'Milk' })
+      // Then the TW name stays, and the mirror is the EN name
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '牛奶' })
+      expect(stored.name).toBe('Milk')
+    })
+
+    it('an item update with a names map replaces the map', async () => {
+      const item = await createItem({
+        ...itemBase,
+        names: { en: 'Milk', tw: '牛奶' },
+      })
+      await updateItem(item.id, { names: { tw: '鮮奶' } })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ tw: '鮮奶' })
+      expect(stored.name).toBe('鮮奶')
+    })
+
+    it('an item update refuses a names map with no name', async () => {
+      const item = await createItem({ ...itemBase, name: 'Milk' })
+      await expect(updateItem(item.id, { names: { en: ' ' } })).rejects.toThrow(
+        'A name needs at least one non-empty value.',
+      )
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ en: 'Milk' })
+    })
+
+    it('an item update with a unit keeps the unit in the other language', async () => {
+      const item = await createItem({
+        ...itemBase,
+        name: 'Milk',
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+      })
+      // When an old form saves the unit in EN
+      await updateItem(item.id, { packageUnit: 'carton' })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.packageUnitNames).toEqual({ en: 'carton', tw: '瓶' })
+      expect(stored.packageUnit).toBe('carton')
+    })
+
+    it('an item update that clears a unit empties its map and drops the mirror', async () => {
+      const item = await createItem({
+        ...itemBase,
+        name: 'Milk',
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+      })
+      // The item form sends the key with `undefined` to clear it. Its own
+      // payload type allows `undefined` (routes/items/$id/index.tsx); the
+      // writer's type does not, under `exactOptionalPropertyTypes`, so the
+      // test casts.
+      await updateItem(item.id, {
+        packageUnit: undefined,
+      } as unknown as Parameters<typeof updateItem>[1])
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.packageUnitNames).toEqual({})
+      expect(Object.keys(stored)).not.toContain('packageUnit')
+    })
+
+    it('an item update with no name or unit key leaves the maps alone', async () => {
+      const item = await createItem({
+        ...itemBase,
+        names: { en: 'Milk', tw: '牛奶' },
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+      })
+      await updateItem(item.id, { tagIds: ['t-1'] })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '牛奶' })
+      expect(stored.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+      expect(stored.packageUnit).toBe('bottle')
+    })
+
+    it('a rename of a seeded row with no map keeps its old name', async () => {
+      // Given an E2E-style seed: `name` only, no map
+      await db.items.add({
+        id: 'seed-1',
+        name: '牛奶',
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        createdAt: now,
+        updatedAt: now,
+      })
+      await updateItem('seed-1', { name: 'Milk' })
+      const stored = defined(await db.items.get('seed-1'), 'stored item')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    })
+
+    it('a unit switch keeps the unit in the other language', async () => {
+      const item = await createItem({
+        ...itemBase,
+        name: 'Milk',
+        measurementUnitNames: { en: 'ml', tw: '毫升' },
+      })
+      await applyUnitSwitchBatch({
+        itemId: item.id,
+        updates: { measurementUnit: 'L' },
+        stockConversions: [],
+        recipeUpdates: [],
+      })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.measurementUnitNames).toEqual({ en: 'L', tw: '毫升' })
+      expect(stored.measurementUnit).toBe('L')
+    })
+  })
+
+  describe('tags and tag types', () => {
+    it('user can create a tag type with both names, or with one', async () => {
+      const both = await createTagType({
+        names: { tw: '類別', en: 'Category' },
+      })
+      const one = await createTagType({ name: '類別' })
+      const storedBoth = defined(await db.tagTypes.get(both.id), 'both')
+      const storedOne = defined(await db.tagTypes.get(one.id), 'one')
+      expect(storedBoth.names).toEqual({ en: 'Category', tw: '類別' })
+      expect(storedBoth.name).toBe('Category')
+      expect(both.names).toEqual({ en: 'Category', tw: '類別' })
+      expect(storedOne.names).toEqual({ tw: '類別' })
+      expect(storedOne.name).toBe('類別')
+    })
+
+    it('user can rename a tag type in one language and keep the other', async () => {
+      const type = await createTagType({ name: '類別' })
+      await updateTagType(type.id, { name: 'Category' })
+      const stored = defined(await db.tagTypes.get(type.id), 'stored type')
+      expect(stored.names).toEqual({ en: 'Category', tw: '類別' })
+      expect(stored.name).toBe('Category')
+    })
+
+    it('user can create a tag with both names, or with one', async () => {
+      const both = await createTag({
+        names: { en: 'Dairy', tw: '乳製品' },
+        typeId: 'tt-1',
+      })
+      const one = await createTag({ name: 'Dairy', typeId: 'tt-1' })
+      const storedBoth = defined(await db.tags.get(both.id), 'both')
+      const storedOne = defined(await db.tags.get(one.id), 'one')
+      expect(storedBoth.names).toEqual({ en: 'Dairy', tw: '乳製品' })
+      expect(storedBoth.name).toBe('Dairy')
+      expect(both.names).toEqual({ en: 'Dairy', tw: '乳製品' })
+      expect(storedOne.names).toEqual({ en: 'Dairy' })
+      expect(storedOne.name).toBe('Dairy')
+    })
+
+    it('user can rename a tag in one language and keep the other', async () => {
+      // Given a tag with a TW name only
+      const tag = await createTag({ name: '乳製品', typeId: 'tt-1' })
+      // When an old form saves an EN name
+      await updateTag(tag.id, { name: 'Dairy' })
+      // Then the TW name stays
+      const stored = defined(await db.tags.get(tag.id), 'stored tag')
+      expect(stored.names).toEqual({ en: 'Dairy', tw: '乳製品' })
+      expect(stored.name).toBe('Dairy')
+    })
+
+    it('a tag rename that also removes the parent keeps the other language', async () => {
+      const tag = await createTag({
+        name: '乳製品',
+        typeId: 'tt-1',
+        parentId: 'p-1',
+      })
+      // The tag form sends `parentId: undefined` to remove the parent, with
+      // a cast for the same reason (routes/settings/household/tags/$id).
+      await updateTag(tag.id, {
+        name: 'Dairy',
+        parentId: undefined,
+      } as unknown as Parameters<typeof updateTag>[1])
+      const stored = defined(await db.tags.get(tag.id), 'stored tag')
+      expect(stored.names).toEqual({ en: 'Dairy', tw: '乳製品' })
+      expect(stored.name).toBe('Dairy')
+      expect(Object.keys(stored)).not.toContain('parentId')
+    })
+  })
+
+  describe('vendors', () => {
+    it('user can create a vendor with both names, or with one', async () => {
+      const both = await createVendor({ tw: '全聯', en: 'PX Mart' })
+      const one = await createVendor('全聯')
+      const storedBoth = defined(await db.vendors.get(both.id), 'both')
+      const storedOne = defined(await db.vendors.get(one.id), 'one')
+      expect(storedBoth.names).toEqual({ en: 'PX Mart', tw: '全聯' })
+      expect(storedBoth.name).toBe('PX Mart')
+      expect(both.names).toEqual({ en: 'PX Mart', tw: '全聯' })
+      expect(storedOne.names).toEqual({ tw: '全聯' })
+      expect(storedOne.name).toBe('全聯')
+    })
+
+    it('user can rename a vendor in one language and keep the other', async () => {
+      const vendor = await createVendor('全聯')
+      await updateVendor(vendor.id, { name: 'PX Mart' })
+      const stored = defined(await db.vendors.get(vendor.id), 'stored vendor')
+      expect(stored.names).toEqual({ en: 'PX Mart', tw: '全聯' })
+      expect(stored.name).toBe('PX Mart')
+    })
+  })
+
+  describe('recipes', () => {
+    it('user can create a recipe with both names, or with one', async () => {
+      const both = await createRecipe({ names: { en: 'Toast', tw: '吐司' } })
+      const one = await createRecipe({ name: '吐司' })
+      const storedBoth = defined(await db.recipes.get(both.id), 'both')
+      const storedOne = defined(await db.recipes.get(one.id), 'one')
+      expect(storedBoth.names).toEqual({ en: 'Toast', tw: '吐司' })
+      expect(storedBoth.name).toBe('Toast')
+      expect(both.names).toEqual({ en: 'Toast', tw: '吐司' })
+      expect(storedOne.names).toEqual({ tw: '吐司' })
+      expect(storedOne.name).toBe('吐司')
+    })
+
+    it('user can rename a recipe in one language and keep the other', async () => {
+      const recipe = await createRecipe({ name: '吐司' })
+      await updateRecipe(recipe.id, { name: 'Toast' })
+      const stored = defined(await db.recipes.get(recipe.id), 'stored recipe')
+      expect(stored.names).toEqual({ en: 'Toast', tw: '吐司' })
+      expect(stored.name).toBe('Toast')
+    })
+
+    it('setItemRecipesBatch returns the recipes with their name maps', async () => {
+      // Given a recipe seeded with `name` only (no map)
+      const item = await createItem({ ...itemBase, name: 'Bread' })
+      await db.recipes.add({
+        id: 'r-seed',
+        name: '吐司',
+        items: [],
+        createdAt: now,
+        updatedAt: now,
+      })
+      const changed = await setItemRecipesBatch(item.id, ['r-seed'])
+      expect(elementOf(changed, 'changed').names).toEqual({ tw: '吐司' })
+    })
+  })
+
+  describe('shelves', () => {
+    it('user can create a shelf with both names, or with one', async () => {
+      const shelfBase = { type: 'selection' as const, order: 0 }
+      const both = await createShelf({
+        ...shelfBase,
+        names: { en: 'Breakfast', tw: '早餐' },
+      })
+      const one = await createShelf({ ...shelfBase, name: '早餐' })
+      const storedBoth = defined(await db.shelves.get(both.id), 'both')
+      const storedOne = defined(await db.shelves.get(one.id), 'one')
+      expect(storedBoth.names).toEqual({ en: 'Breakfast', tw: '早餐' })
+      expect(storedBoth.name).toBe('Breakfast')
+      expect(both.names).toEqual({ en: 'Breakfast', tw: '早餐' })
+      expect(storedOne.names).toEqual({ tw: '早餐' })
+      expect(storedOne.name).toBe('早餐')
+    })
+
+    it('user can rename a shelf in one language and keep the other', async () => {
+      const shelf = await createShelf({
+        type: 'selection',
+        order: 0,
+        name: '早餐',
+      })
+      const updated = await updateShelf(shelf.id, { name: 'Breakfast' })
+      const stored = defined(await db.shelves.get(shelf.id), 'stored shelf')
+      expect(stored.names).toEqual({ en: 'Breakfast', tw: '早餐' })
+      expect(stored.name).toBe('Breakfast')
+      expect(updated.names).toEqual({ en: 'Breakfast', tw: '早餐' })
+    })
+  })
+
+  it('seedDefaultData writes a names map on every tag and tag type', async () => {
+    await seedDefaultData('tw')
+    const types = await db.tagTypes.toArray()
+    const tags = await db.tags.toArray()
+    expect(types.length).toBeGreaterThan(0)
+    for (const row of [...types, ...tags]) {
+      expect(row.names).toEqual({ tw: row.name })
+    }
+  })
+})

@@ -19,15 +19,13 @@ export interface Item {
   //
   // READS fill it: the local reads in db/operations.ts (`withNames`), the cloud
   // query hooks and the import's existing-data fetch (the `deserialize*`
-  // helpers in lib/deserialization.ts).
+  // helpers in lib/deserialization.ts). The local WRITERS write it, and their
+  // results carry it (apps/web/src/lib/catalogNameWrites.ts).
   //
-  // NOT YET filled (catalog names plan, PR 3):
-  // - cloud MUTATION results (createVendor, createRecipe, updateRecipe,
-  //   setItemRecipes, createTag, createTagType, createShelf, updateShelf,
-  //   updateItem, applyUnitSwitch) and the casts in NewVendorDialog and
-  //   NewRecipeDialog: task W.4;
-  // - the rows the 6 local `create*` functions and `setItemRecipesBatch`
-  //   return: task W.3.
+  // NOT YET filled (catalog names plan, PR 3): cloud MUTATION results
+  // (createVendor, createRecipe, updateRecipe, setItemRecipes, createTag,
+  // createTagType, createShelf, updateShelf, updateItem, applyUnitSwitch) and
+  // the casts in NewVendorDialog and NewRecipeDialog: task W.4.
   names?: LocalizedNames
   // Full URL to the Wikidata entity (e.g. https://www.wikidata.org/wiki/Q...);
   // future source for name internationalization. Optional, non-indexed.

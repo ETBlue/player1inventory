@@ -1,6 +1,17 @@
 // Every read of the 6 catalog models maps its rows through these, so a row
 // with no names map (written before Dexie v23, or an E2E seed) is read with a
 // map built from its old `name`. See lib/catalogRows.ts.
+//
+// Every WRITE of the 6 models goes through lib/catalogNameWrites.ts, so the
+// `names` map and its mirror `name` (and an item's unit maps and their
+// mirrors `packageUnit` / `measurementUnit`) are written together.
+import {
+  type NameInput,
+  namesForCreate,
+  namesForWrite,
+  UNIT_FIELDS,
+  unitForWrite,
+} from '@/lib/catalogNameWrites'
 import { withItemNames, withNames } from '@/lib/catalogRows'
 import {
   joinItemStock,
@@ -16,6 +27,7 @@ import type {
   InventoryLog,
   Item,
   ItemStock,
+  LocalizedNames,
   Location,
   PantryItem,
   Recipe,
@@ -270,6 +282,52 @@ export async function removeItemFromLocation(
   if (cartItemIds.length > 0) await db.cartItems.bulkDelete(cartItemIds)
 }
 
+// ── Catalog names on an update ──
+//
+// Rewrites the name keys of an update (`name`, `names`, and for an item the
+// two unit fields and their maps) into the map and its mirror, by the rule
+// in lib/catalogNameWrites.ts. Every other key is passed on as it is. The
+// stored row is read only when the rule needs it ("only `name`", or a unit
+// sent without its map). `readStored` must await only a Dexie promise, so
+// this is safe inside a transaction that names the row's table.
+async function withNameUpdate<T extends object>(
+  updates: T,
+  readStored: () => Promise<object | undefined>,
+  units: boolean = false,
+): Promise<Record<string, unknown>> {
+  const input = updates as Record<string, unknown>
+  const out: Record<string, unknown> = { ...input }
+  delete out.name
+  delete out.names
+  const nameOnly = input.names === undefined && input.name !== undefined
+  const unitWithoutMap =
+    units &&
+    UNIT_FIELDS.some(
+      (field) => input[`${field}Names`] === undefined && field in input,
+    )
+  const stored =
+    nameOnly || unitWithoutMap
+      ? ((await readStored()) as Record<string, unknown> | undefined)
+      : undefined
+  const names = namesForWrite(
+    {
+      names: input.names as LocalizedNames | undefined,
+      name: input.name as string | undefined,
+    },
+    stored as { names?: LocalizedNames; name?: string } | undefined,
+  )
+  if (names) Object.assign(out, names)
+  if (units) {
+    for (const field of UNIT_FIELDS) {
+      delete out[field]
+      delete out[`${field}Names`]
+      const unit = unitForWrite(field, input, stored)
+      if (unit) Object.assign(out, unit)
+    }
+  }
+  return out
+}
+
 // Item operations
 //
 // CreateItemInput accepts the global item fields (identity + stock
@@ -277,10 +335,19 @@ export async function removeItemFromLocation(
 // callers/tests pass one flat object, which we split into the global Item and
 // an ItemStock for `locationId` (default 'local'). `targetUnit`/`consumeAmount`
 // are required on an Item but optional here — they fall back to their defaults.
+// The name comes as `names` (new callers) or `name` (today's callers); see
+// lib/catalogNameWrites.ts.
 type CreateItemInput = Omit<
   Item,
-  'id' | 'createdAt' | 'updatedAt' | 'targetUnit' | 'consumeAmount'
+  | 'id'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'targetUnit'
+  | 'consumeAmount'
+  | 'name'
+  | 'names'
 > &
+  NameInput &
   Partial<Pick<Item, 'targetUnit' | 'consumeAmount'>> &
   Partial<StockFields>
 
@@ -307,14 +374,18 @@ export async function createItem(
 ): Promise<PantryItem> {
   const now = new Date()
   const {
-    name,
+    name: _name,
+    names: _names,
     tagIds,
     vendorIds,
     wikidataUrl,
     note,
-    // Global stock configuration
-    packageUnit,
-    measurementUnit,
+    // Global stock configuration. The two units are written below, from
+    // `input`, with their maps.
+    packageUnit: _packageUnit,
+    measurementUnit: _measurementUnit,
+    packageUnitNames: _packageUnitNames,
+    measurementUnitNames: _measurementUnitNames,
     amountPerPackage,
     targetUnit,
     consumeAmount,
@@ -332,15 +403,26 @@ export async function createItem(
   } = input
   void rest
 
+  // A unit not sent gives `{}` ("no unit") and no mirror, the same row as a
+  // unit sent blank. The mirror key is left out, never written `undefined`.
+  const units: Record<string, unknown> = {}
+  for (const field of UNIT_FIELDS) {
+    const unit = unitForWrite(field, input as Record<string, unknown>) ?? {
+      [`${field}Names`]: {},
+    }
+    for (const [key, value] of Object.entries(unit)) {
+      if (value !== undefined) units[key] = value
+    }
+  }
+
   const item: Item = {
     id: crypto.randomUUID(),
-    name,
+    ...namesForCreate(input),
     tagIds,
     ...(vendorIds !== undefined ? { vendorIds } : {}),
     ...(wikidataUrl !== undefined ? { wikidataUrl } : {}),
     ...(note !== undefined ? { note } : {}),
-    ...(packageUnit !== undefined ? { packageUnit } : {}),
-    ...(measurementUnit !== undefined ? { measurementUnit } : {}),
+    ...units,
     ...(amountPerPackage !== undefined ? { amountPerPackage } : {}),
     targetUnit: targetUnit ?? 'package',
     // Default 1 (designer ruling, 2026-08-24, reversing 6302ee97's 0): a new
@@ -488,7 +570,10 @@ async function writeItemUpdate(
   const stockKeys: ReadonlySet<string> = new Set(STOCK_FIELD_KEYS)
   const stockUpdate: Partial<StockFields> = {}
   const itemUpdate: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(updates)) {
+  // The name and unit keys become the maps and their mirrors. A cleared unit
+  // has its mirror set to `undefined`, which Dexie's `update` deletes.
+  const routed = await withNameUpdate(updates, () => db.items.get(id), true)
+  for (const [key, value] of Object.entries(routed)) {
     if (stockKeys.has(key)) {
       // biome-ignore lint/suspicious/noExplicitAny: routing dynamic keys to the stock partial
       ;(stockUpdate as any)[key] = value
@@ -720,12 +805,12 @@ export async function setItemRecipesBatch(
     for (const recipe of toRemove) {
       const items = recipe.items.filter((ri) => ri.itemId !== itemId)
       await db.recipes.update(recipe.id, { items, updatedAt: now })
-      changed.push({ ...recipe, items, updatedAt: now })
+      changed.push(withNames({ ...recipe, items, updatedAt: now }))
     }
     for (const recipe of toAdd) {
       const items = [...recipe.items, { itemId, defaultAmount }]
       await db.recipes.update(recipe.id, { items, updatedAt: now })
-      changed.push({ ...recipe, items, updatedAt: now })
+      changed.push(withNames({ ...recipe, items, updatedAt: now }))
     }
     return changed
   })
@@ -872,13 +957,12 @@ export async function getLastPurchaseDate(
 }
 
 // TagType operations
-export async function createTagType(input: {
-  name: string
-  color?: TagColor
-}): Promise<TagType> {
+export async function createTagType(
+  input: NameInput & { color?: TagColor },
+): Promise<TagType> {
   const tagType: TagType = {
     id: crypto.randomUUID(),
-    name: input.name,
+    ...namesForCreate(input),
     color: input.color || TagColor.blue,
   }
   await db.tagTypes.add(tagType)
@@ -893,7 +977,10 @@ export async function updateTagType(
   id: string,
   updates: Partial<Omit<TagType, 'id'>>,
 ): Promise<void> {
-  await db.tagTypes.update(id, updates)
+  await db.tagTypes.update(
+    id,
+    await withNameUpdate(updates, () => db.tagTypes.get(id)),
+  )
 }
 
 export async function deleteTagType(id: string): Promise<void> {
@@ -905,11 +992,13 @@ export async function deleteTagType(id: string): Promise<void> {
 }
 
 // Tag operations
-type CreateTagInput = Omit<Tag, 'id'>
+type CreateTagInput = Omit<Tag, 'id' | 'name' | 'names'> & NameInput
 
 export async function createTag(input: CreateTagInput): Promise<Tag> {
+  const { name: _name, names: _names, ...rest } = input
   const tag: Tag = {
-    ...input,
+    ...rest,
+    ...namesForCreate(input),
     id: crypto.randomUUID(),
   }
   await db.tags.add(tag)
@@ -926,8 +1015,11 @@ export async function getTagsByType(typeId: string): Promise<Tag[]> {
 
 export async function updateTag(
   id: string,
-  updates: Partial<Omit<Tag, 'id'>> & { parentId?: string | undefined },
+  tagUpdates: Partial<Omit<Tag, 'id'>> & { parentId?: string | undefined },
 ): Promise<void> {
+  const updates = (await withNameUpdate(tagUpdates, () =>
+    db.tags.get(id),
+  )) as Partial<Omit<Tag, 'id'>> & { parentId?: string | undefined }
   // If parentId is explicitly passed as undefined, delete the field from the record
   // (Dexie update with undefined does not remove the key; use modify to delete it)
   if ('parentId' in updates && updates.parentId === undefined) {
@@ -1234,13 +1326,18 @@ export async function getVendors(): Promise<Vendor[]> {
   return (await db.vendors.toArray()).map(withNames)
 }
 
+// `nameOrNames`: a names map (new callers) or one old `name` (today's callers).
 export async function createVendor(
-  name: string,
+  nameOrNames: string | LocalizedNames,
   locationId: string = DEFAULT_LOCATION_ID,
 ): Promise<Vendor> {
   const vendor: Vendor = {
     id: crypto.randomUUID(),
-    name,
+    ...namesForCreate(
+      typeof nameOrNames === 'string'
+        ? { name: nameOrNames }
+        : { names: nameOrNames },
+    ),
     createdAt: new Date(),
   }
   await db.vendors.add(vendor)
@@ -1256,7 +1353,10 @@ export async function updateVendor(
   id: string,
   updates: Partial<Omit<Vendor, 'id'>>,
 ): Promise<void> {
-  await db.vendors.update(id, updates)
+  await db.vendors.update(
+    id,
+    await withNameUpdate(updates, () => db.vendors.get(id)),
+  )
 }
 
 export async function deleteVendor(id: string): Promise<void> {
@@ -1294,14 +1394,13 @@ export async function getRecipe(id: string): Promise<Recipe | undefined> {
   return recipe && withNames(recipe)
 }
 
-export async function createRecipe(input: {
-  name: string
-  items?: RecipeItem[]
-}): Promise<Recipe> {
+export async function createRecipe(
+  input: NameInput & { items?: RecipeItem[] },
+): Promise<Recipe> {
   const now = new Date()
   const recipe: Recipe = {
     id: crypto.randomUUID(),
-    name: input.name,
+    ...namesForCreate(input),
     items: input.items ?? [],
     createdAt: now,
     updatedAt: now,
@@ -1331,7 +1430,8 @@ export async function updateRecipe(
         new Set(current?.items.map((ri) => ri.itemId) ?? []),
       )
     }
-    await db.recipes.update(id, { ...updates, updatedAt: new Date() })
+    const fields = await withNameUpdate(updates, () => db.recipes.get(id))
+    await db.recipes.update(id, { ...fields, updatedAt: new Date() })
   })
 }
 
@@ -1436,11 +1536,14 @@ export async function getShelf(id: string): Promise<Shelf | undefined> {
 }
 
 export async function createShelf(
-  data: Omit<Shelf, 'id' | 'createdAt' | 'updatedAt'>,
+  data: Omit<Shelf, 'id' | 'createdAt' | 'updatedAt' | 'name' | 'names'> &
+    NameInput,
 ): Promise<Shelf> {
   const now = new Date()
+  const { name: _name, names: _names, ...rest } = data
   const shelf: Shelf = {
-    ...data,
+    ...rest,
+    ...namesForCreate(data),
     id: crypto.randomUUID(),
     createdAt: now,
     updatedAt: now,
@@ -1453,7 +1556,8 @@ export async function updateShelf(
   id: string,
   data: Partial<Omit<Shelf, 'id' | 'createdAt'>>,
 ): Promise<Shelf> {
-  await db.shelves.update(id, { ...data, updatedAt: new Date() })
+  const fields = await withNameUpdate(data, () => db.shelves.get(id))
+  await db.shelves.update(id, { ...fields, updatedAt: new Date() })
   const updated = await db.shelves.get(id)
   if (!updated) throw new Error(`Shelf not found: ${id}`)
   return withNames(updated)
