@@ -15,9 +15,19 @@ export interface Item {
   // NAME_LANGUAGES order (`mirrorName`). New code reads `names`.
   name: string
   // The name in each language (design 2026-11-28, catalog names). Optional in
-  // the type only for now: old Dexie rows, E2E seeds and test fixtures have no
-  // map. Every web read fills it (`withNames` for Dexie, the `deserialize*`
-  // helpers for GraphQL), so a row a hook returns always has it.
+  // the type for now: old Dexie rows, E2E seeds and test fixtures have no map.
+  //
+  // READS fill it: the local reads in db/operations.ts (`withNames`), the cloud
+  // query hooks and the import's existing-data fetch (the `deserialize*`
+  // helpers in lib/deserialization.ts).
+  //
+  // NOT YET filled (catalog names plan, PR 3):
+  // - cloud MUTATION results (createVendor, createRecipe, updateRecipe,
+  //   setItemRecipes, createTag, createTagType, createShelf, updateShelf,
+  //   updateItem, applyUnitSwitch) and the casts in NewVendorDialog and
+  //   NewRecipeDialog: task W.4;
+  // - the rows the 6 local `create*` functions and `setItemRecipesBatch`
+  //   return: task W.3.
   names?: LocalizedNames
   // Full URL to the Wikidata entity (e.g. https://www.wikidata.org/wiki/Q...);
   // future source for name internationalization. Optional, non-indexed.
@@ -30,8 +40,8 @@ export interface Item {
   // Dual-unit tracking (global configuration). `packageUnit` and
   // `measurementUnit` are mirrors of the two maps below, for old web bundles
   // only (`mirrorName`; missing when the map is empty). New code reads the
-  // maps. The maps are optional for the same reason as `names`, and every web
-  // read fills them (`withItemNames`).
+  // maps. The maps are optional for the same reason as `names`, and they are
+  // filled in the same places (`withItemNames`, `deserializeItem`).
   packageUnit?: string
   measurementUnit?: string
   packageUnitNames?: LocalizedNames

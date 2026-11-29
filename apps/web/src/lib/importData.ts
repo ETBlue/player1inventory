@@ -83,7 +83,16 @@ import {
   isStockActive,
   parseCartId,
 } from '@/types'
-import { deserializeRecipe, parseWireDate } from './deserialization'
+import { withItemNames, withNames } from './catalogRows'
+import {
+  deserializeItem as deserializeCloudItem,
+  deserializeRecipe,
+  deserializeShelf,
+  deserializeTag,
+  deserializeTagType,
+  deserializeVendor,
+  parseWireDate,
+} from './deserialization'
 import type { ExportPayload } from './exportData'
 import { expectLocationLoss } from './seenLocations'
 
@@ -2066,16 +2075,18 @@ async function fetchLocalExistingData(): Promise<ExistingData> {
     db.shelves.toArray(),
   ])
 
+  // A row with no names map (an E2E seed, a row from before Dexie v23) gets
+  // one from its old `name`, the same as the reads in db/operations.ts.
   return {
-    items,
-    tags,
-    tagTypes,
-    vendors,
-    recipes,
+    items: items.map(withItemNames),
+    tags: tags.map(withNames),
+    tagTypes: tagTypes.map(withNames),
+    vendors: vendors.map(withNames),
+    recipes: recipes.map(withNames),
     inventoryLogs,
     shoppingCarts,
     cartItems,
-    shelves,
+    shelves: shelves.map(withNames),
   }
 }
 
@@ -2644,19 +2655,24 @@ async function fetchCloudExistingData(
     client.query<GetShelvesQuery>({ query: GetShelvesDocument, fetchPolicy }),
   ])
 
+  // The 6 catalog lists go through the `deserialize*` helpers, not a cast, so
+  // each row has a names MAP (GraphQL answers a list of pairs). The conflict
+  // check compares those names (catalog names plan, tasks W.1 and W.5).
+  const rows = (list: readonly unknown[] | undefined) =>
+    (list ?? []) as Record<string, unknown>[]
   return {
-    items: (itemsResult.data?.items ?? []) as unknown as Item[],
-    tags: (tagsResult.data?.tags ?? []) as unknown as Tag[],
-    tagTypes: (tagTypesResult.data?.tagTypes ?? []) as unknown as TagType[],
-    vendors: (vendorsResult.data?.vendors ?? []) as unknown as Vendor[],
-    recipes: (recipesResult.data?.recipes ?? []) as unknown as Recipe[],
+    items: rows(itemsResult.data?.items).map(deserializeCloudItem),
+    tags: rows(tagsResult.data?.tags).map(deserializeTag),
+    tagTypes: rows(tagTypesResult.data?.tagTypes).map(deserializeTagType),
+    vendors: rows(vendorsResult.data?.vendors).map(deserializeVendor),
+    recipes: rows(recipesResult.data?.recipes).map(deserializeRecipe),
     inventoryLogs: (inventoryLogsResult.data?.inventoryLogs ??
       []) as unknown as InventoryLog[],
     shoppingCarts: (shoppingCartsResult.data?.allCarts ??
       []) as unknown as ShoppingCart[],
     cartItems: (allCartItemsResult.data?.allCartItems ??
       []) as unknown as CartItem[],
-    shelves: (shelvesResult.data?.shelves ?? []) as unknown as Shelf[],
+    shelves: rows(shelvesResult.data?.shelves).map(deserializeShelf),
   }
 }
 

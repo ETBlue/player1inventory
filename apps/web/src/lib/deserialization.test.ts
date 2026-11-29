@@ -432,6 +432,44 @@ describe('catalog names from GraphQL', () => {
     ).toEqual({ tw: '乳製品' })
   })
 
+  it('keeps the pairs, not the old name, when both are there', () => {
+    // The old name is Chinese and the pairs have only `en`, so a merge of the
+    // two would add a `tw` key and fail here.
+    expect(
+      deserializeTag({
+        id: 't',
+        name: '乳製品',
+        names: [{ lang: 'en', value: 'X' }],
+        typeId: 'x',
+      }).names,
+    ).toEqual({ en: 'X' })
+  })
+
+  it('builds the name map from the old name when the pairs hold no name', () => {
+    expect(
+      deserializeVendor({ id: 'v', name: '全聯', names: [] }).names,
+    ).toEqual({ tw: '全聯' })
+    expect(
+      deserializeVendor({
+        id: 'v',
+        name: '全聯',
+        names: [{ lang: 'fr', value: 'x' }],
+      }).names,
+    ).toEqual({ tw: '全聯' })
+  })
+
+  it('keeps an empty unit pair list: an empty unit map means "no unit"', () => {
+    const item = deserializeItem({
+      id: '1',
+      name: 'Milk',
+      packageUnit: 'bottle',
+      packageUnitNames: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    expect(item.packageUnitNames).toEqual({})
+  })
+
   it('keeps a map that is already a map (a row from a backup file)', () => {
     // `importData.ts` runs backup rows through `deserializeRecipe`, and a
     // backup file stores the map, not pairs (design, *Import and export*).

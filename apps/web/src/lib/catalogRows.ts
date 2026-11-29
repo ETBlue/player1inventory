@@ -3,22 +3,42 @@
 //
 // A Dexie row written before Dexie v23, an E2E seed, or an old backup has a
 // `name` but no `names` map. Every local read of the 6 catalog models in
-// `db/operations.ts` maps its rows through these helpers, so a row that leaves
-// the data layer always has its maps, and no screen can show a blank name for
-// it. The cloud reads get the same guarantee from the `deserialize*` helpers in
-// `lib/deserialization.ts`.
+// `db/operations.ts` (and the import's existing-data read) maps its rows
+// through these helpers, so a row a READ returns always has its maps. The
+// cloud reads get the same from the `deserialize*` helpers in
+// `lib/deserialization.ts`. The rows a local `create*` returns do not have
+// them yet: task W.3 makes the writers write them.
 //
 // A stored map wins over the old field: `name`, `packageUnit` and
 // `measurementUnit` are mirrors, written from the map.
-import { type Item, type LocalizedNames, namesFromLegacyName } from '@/types'
+import {
+  type Item,
+  type LocalizedNames,
+  namesFromLegacyName,
+  normaliseNames,
+} from '@/types'
 
 type NamedRow = { name: string; names?: LocalizedNames }
 
-/** The row with `names` filled from `name` when it has no map. */
+/**
+ * The name map to use: the stored one when it holds at least one name, else
+ * one built from the old `name`. A map with no name (`{}`, or only unknown
+ * languages) cannot be shown, so it counts as missing. Only for `names`: an
+ * empty UNIT map is valid and means "no unit", so the unit maps do not use it.
+ */
+export function namesOrLegacy(
+  names: Record<string, unknown> | null | undefined,
+  name: string | null | undefined,
+): LocalizedNames {
+  const clean = normaliseNames(names)
+  return Object.keys(clean).length > 0 ? clean : namesFromLegacyName(name)
+}
+
+/** The row with `names` filled from `name` when it has no usable map. */
 export function withNames<T extends NamedRow>(
   row: T,
 ): T & { names: LocalizedNames } {
-  return { ...row, names: row.names ?? namesFromLegacyName(row.name) }
+  return { ...row, names: namesOrLegacy(row.names, row.name) }
 }
 
 /** `withNames`, plus the two unit maps of an item, filled the same way. */

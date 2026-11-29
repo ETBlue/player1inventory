@@ -1,3 +1,4 @@
+import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   fromNamePairs,
   type Item,
@@ -25,9 +26,10 @@ import {
 // | a map (a backup file row: `importData.ts` runs those through `deserializeRecipe`) | `normaliseNames` |
 // | nothing (a document that does not select `names` yet, until task W.4) | `namesFromLegacyName` of the old field |
 //
-// Every catalog deserializer below calls it, so a cloud row a hook returns
-// always has its maps, the same as a local row read through
-// `lib/catalogRows.ts`.
+// Every catalog deserializer below calls it, so a cloud row a QUERY hook
+// returns always has its maps, the same as a local row read through
+// `lib/catalogRows.ts`. Mutation results do not go through these yet
+// (task W.4).
 function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
   if (Array.isArray(value)) return fromNamePairs(value as NamePair[])
   if (value != null && typeof value === 'object') {
@@ -36,10 +38,18 @@ function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
   return namesFromLegacyName(typeof legacy === 'string' ? legacy : undefined)
 }
 
+// For `names` only: a map with no name counts as missing, the same rule as
+// `namesOrLegacy` in lib/catalogRows.ts. The unit maps call `namesFromWire`
+// directly, because an empty unit map is valid and means "no unit".
 function withWireNames(raw: Record<string, unknown>): {
   names: LocalizedNames
 } {
-  return { names: namesFromWire(raw.names, raw.name) }
+  return {
+    names: namesOrLegacy(
+      namesFromWire(raw.names, raw.name),
+      typeof raw.name === 'string' ? raw.name : undefined,
+    ),
+  }
 }
 
 // GraphQL returns createdAt/updatedAt as ISO strings; convert to Date.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Item, Tag } from '@/types'
+import type { Item, LocalizedNames, Tag } from '@/types'
 import { withItemNames, withNames } from './catalogRows'
 
 function item(overrides: Partial<Item> = {}): Item {
@@ -23,13 +23,26 @@ describe('withNames', () => {
 
   it('keeps a stored map, also when the old name says something else', () => {
     // A row written after PR 3 holds both. The map wins: `name` is a mirror.
+    // The old name is Chinese and the map has only `en`, so a merge of the
+    // two would add a `tw` key and fail here.
     const tag: Tag = {
       id: 't1',
-      name: 'Y',
-      names: { en: 'X', tw: '牛奶' },
+      name: '牛奶',
+      names: { en: 'X' },
       typeId: 'tt1',
     }
-    expect(withNames(tag).names).toEqual({ en: 'X', tw: '牛奶' })
+    expect(withNames(tag).names).toEqual({ en: 'X' })
+  })
+
+  it('builds the map from the old name when the stored map holds no name', () => {
+    const empty: Tag = { id: 't1', name: '牛奶', names: {}, typeId: 'tt1' }
+    expect(withNames(empty).names).toEqual({ tw: '牛奶' })
+    // Only an unknown language: nothing is left after `normaliseNames`
+    const unknown = {
+      ...empty,
+      names: { fr: 'lait' } as unknown as LocalizedNames,
+    }
+    expect(withNames(unknown).names).toEqual({ tw: '牛奶' })
   })
 
   it('gives an empty map for a row with a blank name', () => {
@@ -59,6 +72,13 @@ describe('withItemNames', () => {
     expect(out.names).toEqual({ en: 'Milk' })
     expect(out.packageUnitNames).toEqual({ tw: '瓶' })
     expect(out.measurementUnitNames).toEqual({ en: 'ml' })
+  })
+
+  it('keeps an empty stored unit map: an empty unit map means "no unit"', () => {
+    const out = withItemNames(
+      item({ packageUnit: 'bottle', packageUnitNames: {} }),
+    )
+    expect(out.packageUnitNames).toEqual({})
   })
 
   it('gives empty unit maps to an item with no units', () => {

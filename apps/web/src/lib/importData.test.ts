@@ -1,3 +1,4 @@
+import type { ApolloClient } from '@apollo/client'
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
@@ -12,6 +13,7 @@ import {
   checkImportIds,
   detectConflicts,
   type ExistingData,
+  fetchExistingData,
   fetchImportTargetLocations,
   hasConflicts,
   ImportRefusedError,
@@ -6687,5 +6689,75 @@ describe('the Active here switch in a backup file', () => {
     expect(
       toItemStockInput({ ...stockRow('b', 5), isActive: null }).isActive,
     ).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// fetchExistingData and catalog names (plan task W.1)
+// ---------------------------------------------------------------------------
+
+// The conflict check compares an incoming row with these rows, and W.5 makes
+// it compare every name in the `names` maps. A cloud row must therefore carry a
+// MAP, not the GraphQL list of pairs. The mocks carry pairs on purpose, the way
+// results will look after task W.4 selects `names`.
+describe('fetchExistingData gives every catalog row a names map', () => {
+  const pairs = [
+    { __typename: 'LocalizedName', lang: 'en', value: 'Milk' },
+    { __typename: 'LocalizedName', lang: 'tw', value: '牛奶' },
+  ]
+
+  it('turns the GraphQL pairs of cloud rows into maps', async () => {
+    const row = { id: 'x', name: 'Milk', names: pairs }
+    const client = {
+      query: vi.fn().mockResolvedValue({
+        data: {
+          items: [
+            {
+              ...row,
+              tagIds: [],
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          tags: [{ ...row, typeId: 't' }],
+          tagTypes: [{ ...row, color: 'blue' }],
+          vendors: [row],
+          recipes: [{ ...row, items: [] }],
+          inventoryLogs: [],
+          allCarts: [],
+          allCartItems: [],
+          shelves: [{ ...row, type: 'selection', order: 0 }],
+        },
+      }),
+    }
+
+    const existing = await fetchExistingData({
+      mode: 'cloud',
+      client: client as unknown as ApolloClient,
+    })
+
+    for (const rows of [
+      existing.items,
+      existing.tags,
+      existing.tagTypes,
+      existing.vendors,
+      existing.recipes,
+      existing.shelves,
+    ]) {
+      expect(rows[0]?.names?.tw).toBe('牛奶')
+    }
+  })
+
+  it('gives local rows with no map one built from the old name', async () => {
+    // Given a tag written straight to Dexie with no map (an E2E seed)
+    await db.tags.clear()
+    await db.tags.add({ id: 'tag-1', name: '乳製品', typeId: 'tt-1' })
+
+    // When the import reads what is already there
+    const existing = await fetchExistingData({ mode: 'local' })
+
+    // Then the tag has a map
+    expect(existing.tags[0]?.names).toEqual({ tw: '乳製品' })
+    await db.tags.clear()
   })
 })

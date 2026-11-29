@@ -549,7 +549,41 @@ describe('cloud tag reads give a names map, not GraphQL pairs', () => {
     expect(result.current.data?.[0]?.names).toEqual({ tw: '乳製品' })
   })
 
-  it('keeps the same list object while the Apollo result is the same', async () => {
+  it('useTagTypes keeps the same list object while the Apollo result is the same', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    const data = { tagTypes: [{ id: 'tt-1', name: 'Dairy', color: 'teal' }] }
+    mockUseGetTagTypesQuery.mockReturnValue({
+      data,
+      loading: false,
+      error: undefined,
+    })
+    const { result, rerender } = renderHook(() => useTagTypes(), {
+      wrapper: createWrapper(),
+    })
+    const first = result.current.data
+    rerender()
+    expect(result.current.data).toBe(first)
+  })
+
+  it('useTagsByType keeps the same list object while the Apollo result is the same', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    const data = {
+      tagsByType: [{ id: 'tag-1', name: 'Dairy', typeId: 'tt-1' }],
+    }
+    mockUseGetTagsByTypeQuery.mockReturnValue({
+      data,
+      loading: false,
+      error: undefined,
+    })
+    const { result, rerender } = renderHook(() => useTagsByType('tt-1'), {
+      wrapper: createWrapper(),
+    })
+    const first = result.current.data
+    rerender()
+    expect(result.current.data).toBe(first)
+  })
+
+  it('useTags keeps the same list object while the Apollo result is the same', async () => {
     // Before the map, the hook returned Apollo's own array, which keeps its
     // identity across renders. A new array on every render would re-run each
     // effect that lists the tags as a dependency.

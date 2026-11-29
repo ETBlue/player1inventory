@@ -3723,9 +3723,11 @@ describe('local reads fill the names map of a row that has none', () => {
 
   it('a stored map is read as it is, not rebuilt from the old name', async () => {
     // Given a tag whose map and mirror disagree (the map always wins)
+    // The old name is Chinese and the map has only `en`, so a merge of the
+    // two would add a `tw` key and fail here.
     await db.tags.put({
       id: 'tag-1',
-      name: 'Y',
+      name: '乳製品',
       names: { en: 'X' },
       typeId: 'tt-1',
     })
