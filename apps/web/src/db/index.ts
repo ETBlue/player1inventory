@@ -815,10 +815,11 @@ db.version(22)
 // - the template fill: a whole template name (trimmed, case-insensitive) gets
 //   the template's name in the other language (`fillMissingName`). Items,
 //   tags, tag types and vendors only: recipes and shelves have no template.
-//   Units: `unitsTwToEn` holds all 44 units. `fillMissingName` sets a language
-//   only when ONE pair matches, so "piece" (14 TW units) gets no TW name. The
-//   second call, with `unitsEnToTw`, is the list the migration uses for TW;
-//   it gives the same answer and is kept so both sides read the same lists.
+//   Units: one call with `unitsTwToEn`, which holds all 44 units.
+//   `fillMissingName` tries both directions with the list it gets, and sets a
+//   language only when exactly ONE pair matches. That rule, not the choice of
+//   list, is why "piece" (14 TW units) gets no TW name. A second call with
+//   `unitsEnToTw` would give the same answer, so there is none.
 // The old `name`, `packageUnit` and `measurementUnit` fields are not changed.
 // They stay as mirrors.
 //
@@ -878,10 +879,11 @@ db.version(23)
           if (row[mapField] !== undefined) continue
           const value = row[field]
           const unit = typeof value === 'string' ? value : ''
-          let names = namesFromLegacyName(unit)
-          names = fillMissingName(names, unit, fill.unitsTwToEn)
-          names = fillMissingName(names, unit, fill.unitsEnToTw)
-          row[mapField] = names
+          row[mapField] = fillMissingName(
+            namesFromLegacyName(unit),
+            unit,
+            fill.unitsTwToEn,
+          )
         }
       })
   })
