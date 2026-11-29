@@ -33,11 +33,43 @@ rename).
 
 ## Fix applied
 
-*TBD*
+Commit `bebb9602`, in `apps/server/src/lib/catalogNames.ts` only. When a write sends only
+the old field, the mirror is now the trimmed value that was SENT:
+
+| The write sends | The map | The mirror |
+|---|---|---|
+| only `name` (not blank) | `namesWithLegacyName(stored, name)`, unchanged: the other language stays | `name.trim()` (was `mirrorName(map)`) |
+| only `packageUnit` / `measurementUnit` (not blank) | the same, for the unit map | the trimmed unit (was `mirrorName(map)`) |
+| a blank `name` | the stored map, unchanged | `mirrorName(map)`, as before |
+| a `null` or blank unit | `{}` (the unit is cleared), as before | `null`, as before |
+| `names` (or a unit map) | as before | `mirrorName(map)`, as before (decision D2). No client sends `names` yet |
+
+Both helpers are the only path for every catalog write, so the fix covers the 13 create
+and update writers (`applyUnitSwitch` included) and the 12 imports. A create with only
+`name` already mirrored the sent value (the map holds only that name); a test confirms it
+still does. No web code changed: the web does not use `mirrorName` yet.
+
+The comment on `mirrorName` (`packages/types/src/catalogNames.ts`) now says the server
+uses it only for a whole map.
 
 ## Test added
 
-*TBD*
+Commit `bebb9602`. Server tests 3239 → 3269.
+
+| File | Tests |
+|---|---|
+| `apps/server/src/resolvers/catalog-names.resolver.test.ts` | changed: "user on an old bundle can rename a … and keep the other language" now expects `name` 鮮奶 (6 models), "… can change a unit …" expects 罐, the `applyUnitSwitch` test expects 罐 and 鮮奶. New, for each of the 6 models: "user in TW can save a … without changing its name and still sees the TW name" (the production scenario: mirror 牛奶, map `{ en, tw }`, the web sends 牛奶), "user in EN can save … and still sees the EN name" (a negative control), "a blank name … keeps the stored map, with the mirror of the map". New for units: "user in TW can save an item without changing its units and still sees the TW units" (the Info tab save: name, both units and a note), and an EN negative control |
+| `apps/server/src/resolvers/import-names.resolver.test.ts` | new: "upsert: a row with only a TW name keeps the other language, and the mirror is the TW name" (6 import pairs), "bulkUpsertItems: an old-style TW unit keeps the other language, and the mirror is the TW unit" |
+| `apps/server/src/lib/catalogNames.test.ts` | the two "keeps the stored other language" tests now expect the sent value; new: the trimmed sent name, the trimmed sent unit, and a blank name |
+| `e2e/tests/catalog-names-api.spec.ts` | test 2 now expects `name` 鮮奶 on real SQL |
+
+Mutation check: `mirrorName(map)` put back in both branches made **26** tests red, for
+example `expected 'Milk' to be '牛奶'` and `expected 'bottle' to be '罐'`. Only the unit
+branch put back made **6** red, including the TW units test with `expected 'bottle' to be
+'瓶'`. The two EN tests stay green under both, as negative controls should.
+
+`pnpm test:e2e --project=cloud e2e/tests/catalog-names-api.spec.ts` on 2026-11-30, on the
+local E2E database: 7 passed (6.4s).
 
 ## Rows already changed
 
