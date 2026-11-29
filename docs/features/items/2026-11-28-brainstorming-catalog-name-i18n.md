@@ -1,6 +1,7 @@
 # Brainstorming: catalog names in two languages (English and Traditional Chinese)
 
-Date: 2026-11-28 (questions asked on 2026-11-27 and 2026-11-28). Design:
+Date: 2026-11-28 (questions asked on 2026-11-27 and 2026-11-28; the design's open questions
+answered on 2026-11-29). Design:
 `2026-11-28-catalog-name-i18n-design.md`. Plan: not written yet.
 
 Branch: `feature/catalog-name-i18n`, from `develop` at `0bc5b87a`.
@@ -68,7 +69,9 @@ The design doc cites these numbers ("decision 7").
    name that matches a template name in either language gets the other language from the
    template.
 8. Onboarding writes both names from the templates.
-9. A typed name that matches a template name fills the other language.
+9. A typed name that matches a template name fills the other language. **Replaced on
+   2026-11-29 by decision D6** (see *Second round* below): no automatic fill; a suggestion
+   list and an apply dialog instead.
 10. Search and the "already exists" check look at all languages. Sorting uses the name
     shown.
 11. No machine translation in this version.
@@ -125,3 +128,105 @@ ends with the questions that are still open.
 - **The SQL migration cannot read `en.json` or `tw.json`.** The design proposes to copy the
   template name pairs into the migration as a fixed list, once. See *Where the template fill
   runs* in the design doc.
+
+## Second round: the design's open questions (owner, 2026-11-29)
+
+The design doc ended with 14 open questions. The owner answered all of them. The design
+numbers these answers D1 to D14, so they do not mix with decisions 1 to 13 above.
+
+| # | Question | Options | Owner answer |
+|---|---|---|---|
+| D1 | How do units get two names? | **A**: each item stores its units in two languages, plus a built-in unit table. **B**: a household list of units. **C**: only the built-in table | **A** |
+| D2 | What goes into the old `name` column? | **A**: the first non-empty name in `NAME_LANGUAGES` order. **B**: the first language written. **C**: the last name typed | **A**. The new UI never reads it. It exists only for old bundles, the deploy window and old backups |
+| D3 | How does "Other languages" look when folded? | **A**: closed, the summary shows the other value. **B**: closed, no value. **C**: no fold | **A**. "▸ Other languages · Milk". The fold appears only in edit forms (the item Info page; the tag, vendor and recipe edit forms). Lists and cards show the current language only |
+| D4 | The text equals the OTHER language's name. What does the list say? | **A**: the row with a muted hint ("牛奶 · Milk"). **B**: the row as today, no hint. **C**: a message "this name exists" | **B** |
+| D5 | Which name is required? | **A**: at least one language. **B**: the app-language field | **A, with a placeholder.** See *The placeholder change* below |
+| D6 | When does a template fill the other language in a form? | **A**: at once, while typing. **B**: only on save | **Neither. A new design**: see *The suggestion list* below |
+| D7 | May the template fill overwrite a typed name? | **A**: never. **B**: when the field holds an earlier template value | **No longer a question.** The apply dialog shows what would change, and the person chooses |
+| D8 | Keep a test that compares the migration's template list with the locale files? | **A**: compare once, then freeze the test. **B**: a test that fails on every template change | **No test.** The template names move out of `en.json` / `tw.json` into the template data, as a `names` map per row (`names: { en: 'Milk', tw: '牛奶' }`), the same shape as catalog rows. That PR checks once that every row keeps the same names, then deletes the old `template.*` keys. The migration's `VALUES` list is printed ONCE by a script reading the template, then committed |
+| D9 | A template with the same name in both languages (IKEA, 7-Eleven)? | **A**: store one name only. **B**: store it in both languages | **B**. No exceptions |
+| D10 | When is the old `name` column removed? | **A**: a later cleanup PR. **B**: in web PR 2. **C**: never | **A**. Do NOT reuse it as an alias. Aliases are a separate future feature |
+| D11 | A guard test against raw `.name` reads? | **A**: yes, with an allow-list. **B**: no, review only | **A**. The allow-list covers locations, households and people |
+| D12 | Sorting by name in a TW app? | **A**: the default `zh-TW` (stroke) order. **B**: Zhuyin order. **C**: by the English name | **B**: `Intl.Collator('zh-TW-u-co-zhuyin')`. The plan checks Safari and Chrome. A browser without it falls back to stroke order |
+| D13 | Log snapshots of a vendor or recipe name? | **A**: one string. **B**: the whole names map | **B** |
+| D14 | Should the migration match a name that only contains a template name? | **A**: whole names only. **B**: yes | **A**. Case-insensitive, trimmed |
+
+### The placeholder change (D5)
+
+- The owner first said: when an item has no name in the app language but has one in the
+  other, show the other name as the field's **default value**.
+- Then the owner changed it to a **placeholder**, because that value is not saved. A
+  default value would look like a saved name, and it is not one.
+- Final rule:
+  - the app-language field is EMPTY and shows the other name as its placeholder, in the
+    normal muted placeholder style, visibly different from a value;
+  - saving with the field empty stores nothing new for that language;
+  - the app-language name is required only when the row has no name in ANY language.
+
+### The suggestion list (D6, D7)
+
+The owner replaced the automatic template fill with a choice the person makes:
+
+1. While a person types in a name field, a list shows matching template entries. The match
+   is across all languages.
+2. Picking one opens a dialog. The person chooses what to apply.
+3. **In this work the dialog offers names and tags only**, because that is all the template
+   holds.
+4. If chosen tags do not exist in the household, a second dialog asks to confirm creating
+   them, with their tag type and parent as the template defines.
+5. Nothing is applied without the person's choice. So D7 (may the fill overwrite a typed
+   name?) no longer exists: the dialog shows what would change.
+
+**Follow-up, out of scope:** grow the template with units, consume amounts, vendors and
+recipes, and add those choices to the dialog. That is its own design, later.
+
+Which name fields get the list was left to the design. It chose: item, tag, tag type and
+vendor name fields, in edit forms and in the create and quick-create dialogs, because the
+templates hold those four kinds. Not recipe or shelf names (no templates), and not the
+search boxes (a second list would mix with the search results; an open point). The unit
+fields get suggestions from the built-in unit table, which set both languages directly.
+
+### Aliases (D10)
+
+Household nicknames are a separate future feature, with its own issue:
+
+- a separate field, for example `aliases: string[]`, with no language;
+- used ONLY for search;
+- shown nowhere: not in lists, not on cards, not in the suggestion list.
+
+### Where the template data lives (owner agreed)
+
+The template stays frontend data for now.
+
+| Reason | Detail |
+|---|---|
+| Onboarding runs before sign-in, in local mode and offline | a server table would not be reachable there |
+| No site-admin role exists | nobody could change a server template without a release anyway |
+| It is tiny | 64 rows |
+
+- If it grows a lot, the first step is a separate JSON file, loaded when needed and cached
+  by the service worker.
+- Move it to a database only when it must change without a release, when people who are not
+  developers maintain it, or when it reaches a few thousand rows.
+- The `names` map shape keeps that move a straight copy.
+
+### Decision (second round)
+
+Update the design with D1 to D14. The design's open-questions list becomes a *Decisions*
+table, with a short list of points that are still open.
+
+### Rationale (second round)
+
+- **No automatic fill (D6).** A write that changes a name the person did not touch is hard
+  to see and hard to undo. A suggestion and a dialog show the change first.
+- **A placeholder, not a value (D5).** The form must not show text that will not be saved
+  as if it were saved.
+- **Both languages even when equal (D9).** One rule with no exceptions is easier to build,
+  test and explain.
+- **The whole map in logs (D13).** A deleted vendor or recipe then follows the app language
+  like every other name.
+- **Zhuyin (D12).** It is the order TW users know. A fallback keeps the sort working where a
+  browser lacks it.
+- **No migration test (D8).** A migration is fixed once it ships, so a test that compares it
+  with later template data could only fail for no reason.
+- **Aliases apart (D10).** A nickname has no language, so it does not fit the name map.
