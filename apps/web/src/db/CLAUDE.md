@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **22**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **23**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -170,6 +170,38 @@ the two quantities.
 value, a stored `true` with target 0 and a stored `false` with target 5, so "derive where
 missing" differs from "derive everywhere") and a fresh database. `upgradeV21.test.ts` now
 checks `verno` is at least 21, not exactly 21.
+
+### v23 — catalog names in two languages
+
+Catalog names PR 3, task W.2 (`docs/features/items/2026-11-28-catalog-name-i18n-design.md`,
+plan `2026-11-29-catalog-name-i18n-plan.md`). Same stores as 22 (the maps are not indexed).
+The upgrade gives each row of `items`, `tags`, `tagTypes`, `vendors`, `recipes` and `shelves`
+a `names` map, and each item `packageUnitNames` and `measurementUnitNames`. It gives the
+same result as the cloud migration `20261130000000_add_catalog_names` for the same rows:
+
+| Step | What |
+|---|---|
+| the sort | `namesFromLegacyName(name)`: the trimmed name under `tw` when it holds a Han character, else under `en`. A blank name or unit gives `{}`. A unit map `{}` means "no unit" |
+| the template fill | `fillMissingName` with the lists of `catalogNameFill()` (`lib/catalogNameFill.ts`): a whole template name (trimmed, case-insensitive) gets the other language. Items, tags, tag types and vendors only; recipes and shelves get no fill |
+| units | `unitsTwToEn` (all 44), then `unitsEnToTw` (28). A language is set only when ONE pair matches, so `piece` (14 TW units) gets no TW name, and `顆` gets `en: 'piece'` |
+
+The old `name`, `packageUnit` and `measurementUnit` fields are not changed: they are mirrors.
+
+**Only when missing.** A row that already has `names` (or a unit map) keeps it, so the
+upgrade is idempotent. A stored `names: {}` is kept too; `withNames` reads it as missing.
+
+**Readers do not rely on the backfill.** `withNames` and `withItemNames` (`lib/catalogRows.ts`)
+build a missing map from the old field on every read, because E2E seeds and old backups
+still write rows with `name` only.
+
+**`on('populate')` needed no change.** A fresh database has no catalog rows at populate
+time. `upgradeV23.test.ts` checks a version-22 database whose rows tell a right fill from a
+wrong one: "Milk" as a tag, vendor, recipe and shelf name (a template ITEM name, so a wrong
+list or a fill on recipes and shelves would add a TW name), a row with `names: { en: 'X' }`
+and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh database.
+
+**No import cycle.** `index.ts` imports `lib/catalogNameFill.ts`, which imports
+`data/template.ts`, `data/units.ts` and `@/types` only. None of them imports `db/` or i18n.
 
 ## The Item/ItemStock join
 

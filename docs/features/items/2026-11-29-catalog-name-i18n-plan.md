@@ -747,6 +747,28 @@ data boundary, so no screen can get a blank name from it.
   use `unitsTwToEn` for both directions (the `piece` row gets a TW name).
 - Gate.
 
+**As built / corrections (W.2):**
+
+- Built as in *Shared shapes*. The fixture also has "Milk" as a tag, vendor, recipe and
+  shelf name, a row with `names: { en: 'X' }` and `name: 'Y'`, an item whose
+  `packageUnitNames` is already set, `MILK` and `牛奶` + U+3000 (trim and case, the same as
+  the migration).
+- **The mutation "use `unitsTwToEn` for both directions" cannot go red.** The shape already
+  calls `fillMissingName` with `unitsTwToEn`, and that function tries BOTH directions with
+  the list it gets. It sets a language only when ONE pair matches, so "piece" (14 pairs)
+  gets no TW name with either list. The second call, with `unitsEnToTw`, changes nothing;
+  it is kept so the code reads the same lists as the migration. It is a negative control.
+  The mutation that does go red is "drop the `unitsTwToEn` call": `顆` then gets no EN name.
+- The local fill gives the same result as the migration for the fixture rows. The one known
+  difference is the Han test, already accepted in the design: the web uses
+  `/\p{Script=Han}/u`, the migration three ranges.
+- **Two older tests compare a migrated item's keys with a fresh `createItem` row**
+  (`upgradeV16.test.ts`, *a fresh database ends up with the same shape*;
+  `upgradeV17.test.ts`, *a fresh database needs no backfill*). v23 adds three keys to the
+  migrated row, and `createItem` does not write them yet, so both went red. They now leave
+  out `names`, `packageUnitNames` and `measurementUnitNames` (`withoutV23Maps`). **W.3 must
+  remove that filter** once `createItem` writes the maps; both tests then check it.
+
 ### W.3 Local writers
 
 - `db/operations.ts`: the 12 writers (*Counts*) and `seedDefaultData`. A create takes
