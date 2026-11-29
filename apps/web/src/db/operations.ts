@@ -1020,8 +1020,12 @@ export async function updateTag(
   const updates = (await withNameUpdate(tagUpdates, () =>
     db.tags.get(id),
   )) as Partial<Omit<Tag, 'id'>> & { parentId?: string | undefined }
-  // If parentId is explicitly passed as undefined, delete the field from the record
-  // (Dexie update with undefined does not remove the key; use modify to delete it)
+  // If parentId is explicitly passed as undefined, delete the field from the
+  // record. The `modify` below does that. (An older comment said Dexie's
+  // `update` with `undefined` keeps the key. That is false: `update` deletes a
+  // key set to `undefined`, which `writeItemUpdate` relies on to clear a unit
+  // mirror, and the operations tests pin it. The `modify` path is kept as it
+  // is; it gives the same row.)
   if ('parentId' in updates && updates.parentId === undefined) {
     const { parentId: _removed, ...rest } = updates
     if (Object.keys(rest).length > 0) {

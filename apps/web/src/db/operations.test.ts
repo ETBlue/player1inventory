@@ -3831,6 +3831,51 @@ describe('local writers write the names map and its mirror', () => {
       expect(stored.name).toBe('Milk')
     })
 
+    // Bug docs/features/items/2026-11-30-bug-name-mirror-turns-english.md:
+    // a TW user's one-field save must keep the TW value in the mirror, which
+    // today's screens show. `mirrorName(map)` would give the EN value.
+    it('user sees their TW name again after an unchanged save on a row with both names', async () => {
+      // Given an item with both names and both unit names
+      const item = await createItem({
+        ...itemBase,
+        names: { en: 'Milk', tw: '牛奶' },
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+      })
+      // When a TW user saves the old one-field form without a change
+      await updateItem(item.id, { name: '牛奶', packageUnit: '瓶' })
+      // Then the mirrors are the TW values that were sent, and the maps stay
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.name).toBe('牛奶')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '牛奶' })
+      expect(stored.packageUnit).toBe('瓶')
+      expect(stored.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    })
+
+    it('user sees their TW rename again on a row with both names', async () => {
+      const item = await createItem({
+        ...itemBase,
+        names: { en: 'Milk', tw: '牛奶' },
+        measurementUnitNames: { en: 'ml', tw: '毫升' },
+      })
+      await updateItem(item.id, { name: ' 鮮奶 ', measurementUnit: '西西' })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.name).toBe('鮮奶')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '鮮奶' })
+      expect(stored.measurementUnit).toBe('西西')
+      expect(stored.measurementUnitNames).toEqual({ en: 'ml', tw: '西西' })
+    })
+
+    it('a blank name keeps the stored map and mirrors it', async () => {
+      const item = await createItem({
+        ...itemBase,
+        names: { en: 'Milk', tw: '牛奶' },
+      })
+      await updateItem(item.id, { name: '  ' })
+      const stored = defined(await db.items.get(item.id), 'stored item')
+      expect(stored.names).toEqual({ en: 'Milk', tw: '牛奶' })
+      expect(stored.name).toBe('Milk')
+    })
+
     it('an item update with a names map replaces the map', async () => {
       const item = await createItem({
         ...itemBase,
@@ -4084,6 +4129,57 @@ describe('local writers write the names map and its mirror', () => {
       expect(stored.name).toBe('Breakfast')
       expect(updated.names).toEqual({ en: 'Breakfast', tw: '早餐' })
     })
+  })
+
+  it('user sees their TW rename again on every other model with both names', async () => {
+    // Given one row of each model with both names
+    const type = await createTagType({ names: { en: 'Category', tw: '類別' } })
+    const tag = await createTag({
+      names: { en: 'Dairy', tw: '乳製品' },
+      typeId: type.id,
+    })
+    const vendor = await createVendor({ en: 'PX Mart', tw: '全聯' })
+    const recipe = await createRecipe({ names: { en: 'Toast', tw: '吐司' } })
+    const shelf = await createShelf({
+      type: 'selection',
+      order: 0,
+      names: { en: 'Breakfast', tw: '早餐' },
+    })
+    // When a TW user renames each one in TW with the one-field form
+    await updateTagType(type.id, { name: '分類' })
+    await updateTag(tag.id, { name: '奶類' })
+    await updateVendor(vendor.id, { name: '全聯福利中心' })
+    await updateRecipe(recipe.id, { name: '烤吐司' })
+    await updateShelf(shelf.id, { name: '早點' })
+    // Then each mirror is the TW name that was sent, and EN stays in the map
+    const rows = [
+      [await db.tagTypes.get(type.id), '分類', 'Category'],
+      [await db.tags.get(tag.id), '奶類', 'Dairy'],
+      [await db.vendors.get(vendor.id), '全聯福利中心', 'PX Mart'],
+      [await db.recipes.get(recipe.id), '烤吐司', 'Toast'],
+      [await db.shelves.get(shelf.id), '早點', 'Breakfast'],
+    ] as const
+    for (const [row, tw, en] of rows) {
+      const stored = defined(row, tw)
+      expect(stored.name).toBe(tw)
+      expect(stored.names).toEqual({ en, tw })
+    }
+  })
+
+  it('setItemRecipesBatch returns a recipe it removes the item from with its name map', async () => {
+    // Given an E2E-style recipe seed (no map) that holds the item
+    const item = await createItem({ ...itemBase, name: 'Bread' })
+    await db.recipes.add({
+      id: 'r-seed',
+      name: '吐司',
+      items: [{ itemId: item.id, defaultAmount: 1 }],
+      createdAt: now,
+      updatedAt: now,
+    })
+    // When the item's recipe list is saved empty
+    const changed = await setItemRecipesBatch(item.id, [])
+    // Then the removed recipe comes back with its map
+    expect(elementOf(changed, 'changed').names).toEqual({ tw: '吐司' })
   })
 
   it('seedDefaultData writes a names map on every tag and tag type', async () => {

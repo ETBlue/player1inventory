@@ -11,7 +11,15 @@
 // | only `name` | `namesWithLegacyName(stored, name)`: the language of `name` is set, the other languages stay. A blank `name` keeps the stored map |
 // | neither | nothing is written about names |
 //
-// The mirror (`name`, `packageUnit`, `measurementUnit`) is `mirrorName(map)`.
+// The mirror (`name`, `packageUnit`, `measurementUnit`), the same rule as the
+// server since bebb9602 (bug
+// docs/features/items/2026-11-30-bug-name-mirror-turns-english.md):
+// - with `names`: `mirrorName(map)`, the first name in NAME_LANGUAGES order;
+// - with only the old field, not blank: the trimmed value that was SENT.
+//   Today's screens send the old field and show the mirror, so a TW user who
+//   saves 牛奶 on { en: 'Milk', tw: '牛奶' } must get 牛奶 back, not Milk;
+// - a blank old name: the stored map stays, and its `mirrorName`;
+// - a unit sent blank (or `undefined`, `null`): cleared.
 // For a unit, an empty map means "no unit", and the mirror is then
 // `undefined`: Dexie deletes a key that an update sets to `undefined`, and a
 // create leaves it out.
@@ -72,7 +80,8 @@ export function namesForWrite(
       namesOrLegacy(stored?.names, stored?.name),
       input.name,
     )
-    return { names: map, name: mirrorName(map) }
+    // The value that was sent, so the screen shows what was saved (header)
+    return { names: map, name: input.name.trim() || mirrorName(map) }
   }
   return undefined
 }
@@ -95,16 +104,23 @@ export function unitForWrite(
 ): Record<string, LocalizedNames | string | undefined> | undefined {
   const mapField = `${field}Names`
   let map: LocalizedNames
+  let mirror: string
   if (input[mapField] !== undefined) {
     map = normaliseNames(input[mapField] as Record<string, unknown>)
+    mirror = mirrorName(map)
   } else if (!(field in input)) {
     return undefined
   } else {
     const value = input[field]
-    if (typeof value !== 'string' || value.trim() === '') map = {}
-    else map = namesWithLegacyName(storedUnit(field, stored), value)
+    if (typeof value !== 'string' || value.trim() === '') {
+      map = {}
+      mirror = ''
+    } else {
+      map = namesWithLegacyName(storedUnit(field, stored), value)
+      // The value that was sent, so the screen shows what was saved (header)
+      mirror = value.trim()
+    }
   }
-  const mirror = mirrorName(map)
   return { [mapField]: map, [field]: mirror === '' ? undefined : mirror }
 }
 
