@@ -18,12 +18,13 @@ import {
   lockHouseholdOrForbid,
 } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
+import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
 import { toGraphQL as locationToGraphQL } from './location.resolver.js'
 import { toGraphQL as itemStockToGraphQL } from './itemStock.resolver.js'
-import type { Cart, CartItem, InventoryLog, Item, ItemStock, Location, Recipe, Resolvers, Shelf, Tag, TagType, Vendor } from '../generated/graphql.js'
+import type { Cart, CartItem, InventoryLog, Item, ItemInput, ItemStock, Location, Recipe, Resolvers, Shelf, Tag, TagType, Vendor } from '../generated/graphql.js'
 import type { ExpirationMode, Prisma, Location as PrismaLocation, TagColor, TargetUnit } from '@prisma/client'
 
 // Map a Prisma item (with junction rows) to the GraphQL Item shape.
@@ -853,6 +854,154 @@ async function withCatalogEvent<T>(
   }
 }
 
+// ── Catalog names in two languages (plan
+// docs/features/items/2026-11-29-catalog-name-i18n-plan.md, task S.5) ──
+//
+// The six catalog imports write `names` (a `Json` MAP) and its mirror `name`
+// together, through the same helpers as the create and update mutations
+// (lib/catalogNames.ts). The trap: the mutations used to spread the payload
+// into Prisma (`...rest`, `data: batch as any`). A `names` list of pairs in
+// that spread would land in the `Json` column as a LIST. So every mutation
+// takes `name` and `names` (and an item's two units and their maps) OUT of the
+// payload row, and writes the helpers' answer instead.
+//
+// | The row sends | create | upsert's `update` |
+// |---|---|---|
+// | `names` | the clean map, `name` ignored | the same |
+// | only `name` (an old backup) | the map of that one name | the stored map with that one language set; the other languages stay |
+// | `names` with an unknown code or no non-empty value | the WHOLE batch is refused with BAD_USER_INPUT | the same |
+//
+// Why refuse the whole batch and not skip the row. This file SKIPS a row or
+// an edge only for a reference that does not resolve (a tag type, a parent,
+// an ingredient), because a partial backup legitimately names a row the
+// person has since deleted. A `names` value with an unknown code or no name
+// is not that: no file this app writes holds one, so it is a broken or
+// hand-edited file. That is the case this file refuses for the whole batch
+// (a log with no location, a cart id with no colon). The check runs before
+// the first write, so a refused batch writes nothing.
+//
+// The server never fills a name from the templates (decision D6).
+
+/** The six catalog models an import writes names for. */
+type NamedModel = 'item' | 'tag' | 'tagType' | 'vendor' | 'recipe' | 'shelf'
+
+/** The stored name maps of one row (`Json` values, read as-is). */
+type StoredNameMaps = { names: unknown; packageUnitNames?: unknown; measurementUnitNames?: unknown }
+
+/**
+ * True when an import row sends an old single value without its map, so
+ * upsert's `update` needs the stored map to keep the other languages.
+ */
+function needsStoredNames(row: {
+  names?: unknown
+  packageUnitNames?: unknown
+  packageUnit?: unknown
+  measurementUnitNames?: unknown
+  measurementUnit?: unknown
+}): boolean {
+  return (
+    row.names == null ||
+    (row.packageUnitNames == null && row.packageUnit != null) ||
+    (row.measurementUnitNames == null && row.measurementUnit != null)
+  )
+}
+
+/**
+ * The stored name maps of the rows an upsert will REPLACE, for the rows that
+ * need them (`needsStoredNames`). ONE read per batch, scoped by the target
+ * household, never one read per row. `ownIds` is the row-id guard's answer:
+ * only those rows exist, so only they can have a stored map.
+ */
+async function storedNamesOf(
+  model: NamedModel,
+  rows: readonly ({ id: string } & Parameters<typeof needsStoredNames>[0])[],
+  ownIds: ReadonlySet<string>,
+  householdId: string,
+): Promise<Map<string, StoredNameMaps>> {
+  const ids = [...new Set(rows.filter((r) => ownIds.has(r.id) && needsStoredNames(r)).map((r) => r.id))]
+  if (ids.length === 0) return new Map()
+  const where = { id: { in: ids }, householdId }
+  const select = { id: true, names: true } as const
+  let found: ({ id: string } & StoredNameMaps)[]
+  switch (model) {
+    case 'item':
+      found = await prisma.item.findMany({
+        where,
+        select: { ...select, packageUnitNames: true, measurementUnitNames: true },
+      })
+      break
+    case 'tag':
+      found = await prisma.tag.findMany({ where, select })
+      break
+    case 'tagType':
+      found = await prisma.tagType.findMany({ where, select })
+      break
+    case 'vendor':
+      found = await prisma.vendor.findMany({ where, select })
+      break
+    case 'recipe':
+      found = await prisma.recipe.findMany({ where, select })
+      break
+    case 'shelf':
+      found = await prisma.shelf.findMany({ where, select })
+      break
+  }
+  return new Map(found.map((r) => [r.id, r]))
+}
+
+/** The names of one upserted row: `create` for a new row, `update` for a replaced one. */
+type UpsertNames<W> = { create: W; update: W }
+
+/** `namesForWrite` for both halves of an upsert. Throws for a refused `names`. */
+function upsertNames(
+  row: { id: string; name: string; names?: ItemInput['names'] },
+  stored: Map<string, StoredNameMaps>,
+): UpsertNames<NameWrite> {
+  return {
+    create: namesForWrite({ names: row.names, name: row.name }),
+    update: namesForWrite({ names: row.names, name: row.name, stored: stored.get(row.id)?.names }),
+  }
+}
+
+/** The name and unit columns of an imported item. */
+type ItemNameWrite = NameWrite & {
+  packageUnitNames?: Prisma.InputJsonValue
+  packageUnit?: string | null
+  measurementUnitNames?: Prisma.InputJsonValue
+  measurementUnit?: string | null
+}
+
+/**
+ * The name and unit columns of an item import row. Throws for a refused
+ * `names`, `packageUnitNames` or `measurementUnitNames`.
+ *
+ * With `stored` (upsert's `update`): a unit the row does not mention
+ * (`undefined`) is left alone, as before this change. An explicit `null` unit
+ * clears it, as the old spread of `null` did; a blank one clears it too.
+ * Without `stored` (a create): a unit the row does not send is an empty map
+ * and no mirror.
+ */
+function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameWrite {
+  const unit = <F extends 'packageUnit' | 'measurementUnit'>(field: F) => {
+    const names = item[`${field}Names`]
+    const value = item[field]
+    // `null` means "clear" here, so it becomes the blank value the helper
+    // reads as "clear". `undefined` stays "not sent".
+    const write = unitNamesForWrite(field, {
+      names,
+      name: value === null ? '' : value,
+      stored: stored?.[`${field}Names`],
+    })
+    if (write === undefined && stored === undefined) return { [`${field}Names`]: {}, [field]: null }
+    return write ?? {}
+  }
+  return {
+    ...namesForWrite({ names: item.names, name: item.name, stored: stored?.names }),
+    ...unit('packageUnit'),
+    ...unit('measurementUnit'),
+  } as ItemNameWrite
+}
+
 // ── Households H3a, task 3.7: the catalog part only ──
 //
 // The six catalog models (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
@@ -920,10 +1069,20 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // returns the ids the caller ALREADY OWNS. A payload naming another
       // account's item id fails the whole mutation with nothing written.
       const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'item', items, householdId)
+      // Every row's names BEFORE the first write: a refused `names` refuses
+      // the whole batch and writes nothing.
+      const prepared = items.map((item) => ({ item, nameData: itemNamesForImport(item) }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Item[] = []
-        for (const item of items) {
-          const { id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable, ...rest } = item
+        for (const { item, nameData } of prepared) {
+          // The names and units are taken OUT of `rest`: they are written from
+          // `nameData`, never spread (see *Catalog names in two languages*).
+          const {
+            id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
+            name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
+            measurementUnit: _mu, measurementUnitNames: _mun,
+            ...rest
+          } = item
           // Skip the caller's OWN existing row. The per-row
           // `findUnique({ where: { id } })` this replaces was UNSCOPED, so a
           // stranger's row read as "already exists" and the caller's own item
@@ -943,6 +1102,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             data: {
               id,
               ...rest,
+              ...nameData,
               targetUnit: targetUnit as TargetUnit,
               expirationThreshold: expirationThreshold ?? undefined,
               // A backup written before this field existed has no
@@ -1047,9 +1207,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       if (tags.length === 0) return []
       const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'tag', tags, householdId)
       const ids = tags.map((t) => t.id)
+      // `name` and `names` are taken OUT of the spread and written from
+      // `namesForWrite`, before the first write (a refused `names` refuses
+      // the whole batch). See *Catalog names in two languages*.
       const docs = tags.map((tag): Record<string, unknown> & { id: string } => {
-        const { id, userId: _u, familyId: _f, ...rest } = tag as unknown as Record<string, unknown>
-        return { id: id as string, ...rest, householdId }
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tag as unknown as Record<string, unknown>
+        return { id: id as string, ...rest, ...namesForWrite({ names: tag.names, name: tag.name }), householdId }
       })
       // Filter out tags whose typeId references a TagType that doesn't exist
       // (orphaned tags from deleted TagTypes in the source data).
@@ -1116,9 +1279,16 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // silently dropped the caller's row.
       await requireOwnRowIdsOrUnclaimed(ctx, 'tagType', tagTypes, householdId)
       const ids = tagTypes.map((t) => t.id)
+      // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = tagTypes.map((tt) => {
-        const { id, userId: _u, familyId: _f, ...rest } = tt as unknown as Record<string, unknown>
-        return { id: id as string, ...rest, color: (rest as { color: string }).color as TagColor, householdId }
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tt as unknown as Record<string, unknown>
+        return {
+          id: id as string,
+          ...rest,
+          ...namesForWrite({ names: tt.names, name: tt.name }),
+          color: (rest as { color: string }).color as TagColor,
+          householdId,
+        }
       })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return withCatalogEvent(ctx, householdId, async (changed) => {
@@ -1140,9 +1310,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // caller's OWN rows.
       await requireOwnRowIdsOrUnclaimed(ctx, 'vendor', vendors, householdId)
       const ids = vendors.map((v) => v.id)
+      // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = vendors.map((v) => {
-        const { id, userId: _u, familyId: _f, ...rest } = v as unknown as Record<string, unknown>
-        return { id: id as string, ...rest, householdId }
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = v as unknown as Record<string, unknown>
+        return { id: id as string, ...rest, ...namesForWrite({ names: v.names, name: v.name }), householdId }
       })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return withCatalogEvent(ctx, householdId, async (changed) => {
@@ -1161,9 +1332,14 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       if (recipes.length === 0) return []
       // Same guard, same position and same reason as `bulkCreateItems` above.
       const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'recipe', recipes, householdId)
+      // Every row's names BEFORE the first write (see bulkCreateItems).
+      const prepared = recipes.map((recipe) => ({
+        recipe,
+        nameData: namesForWrite({ names: recipe.names, name: recipe.name }),
+      }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Recipe[] = []
-        for (const recipe of recipes) {
+        for (const { recipe, nameData } of prepared) {
           const { id, items, lastCookedAt } = recipe
           // Skip the caller's OWN existing row — same replacement and same
           // reason as `bulkCreateItems` above.
@@ -1171,7 +1347,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           await prisma.recipe.create({
             data: {
               id,
-              name: recipe.name,
+              ...nameData,
               householdId,
               lastCookedAt: lastCookedAt ? new Date(lastCookedAt) : undefined,
             },
@@ -1437,11 +1613,25 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Authorizes every id the payload names BEFORE the first write. Without
       // it an `upsert` on a bare `{ id }` with `userId` inside `update`
       // overwrote another account's item AND took ownership of it.
-      await requireOwnRowIdsOrUnclaimed(ctx, 'item', items, householdId)
+      const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'item', items, householdId)
+      // Every row's names BEFORE the first write, from one read of the stored
+      // maps. A refused `names` refuses the whole batch and writes nothing.
+      const stored = await storedNamesOf('item', items, ownIds, householdId)
+      const prepared = items.map((item) => ({
+        item,
+        nameData: { create: itemNamesForImport(item), update: itemNamesForImport(item, stored.get(item.id) ?? { names: {} }) },
+      }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Item[] = []
-        for (const item of items) {
-          const { id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable, ...rest } = item
+        for (const { item, nameData } of prepared) {
+          // The names and units are taken OUT of `rest`: they are written from
+          // `nameData`, never spread (see *Catalog names in two languages*).
+          const {
+            id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
+            name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
+            measurementUnit: _mu, measurementUnitNames: _mun,
+            ...rest
+          } = item
           const expirationMode = (rest as { expirationMode?: string }).expirationMode
           // CONFIGURATION only — same reason as `bulkCreateItems` above.
           // `wikidataUrl` and `note` (issue #335) ride in `...rest` here too.
@@ -1461,13 +1651,13 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           }
           await prisma.item.upsert({
             where: { id },
-            create: { id, ...data, householdId },
+            create: { id, ...data, ...nameData.create, householdId },
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
             // import may rewrite, and leaving the column out of `update` means a
             // future edit that drops the guard above cannot reassign a row by
             // accident.
-            update: data,
+            update: { ...data, ...nameData.update },
           })
           changed()
           // A replace that makes the item non-consumable deletes its recipe
@@ -1571,6 +1761,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
               select: { id: true },
             })
       const written = new Set<string>([...ownIds, ...ownParents.map((t) => t.id)])
+      // Every row's names BEFORE the first write, from one read of the stored
+      // maps (see *Catalog names in two languages*). All rows, also those the
+      // type filter below skips: a refused `names` refuses the whole batch.
+      const stored = await storedNamesOf('tag', tags, ownIds, householdId)
+      const nameData = new Map(tags.map((tag) => [tag, upsertNames(tag, stored)]))
       let remaining = tags.filter((t) => ownTypeIds.has(t.typeId))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         while (remaining.length > 0) {
@@ -1581,15 +1776,21 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           changed()
           await Promise.all(
             batch.map((tag) => {
-              const { id, userId: _u, familyId: _f, ...rest } = tag as unknown as Record<string, unknown>
+              const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tag as unknown as Record<string, unknown>
               const data = { ...rest }
+              const names = nameData.get(tag)
               // `householdId` is in `create` and NOT in `update` — the shape
               // `bulkUpsertLocations` uses. A row's owner is not something an
               // import may rewrite, and leaving the column out of `update` means a
               // future edit that drops the guard above cannot reassign a row by
               // accident.
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              return prisma.tag.upsert({ where: { id: id as string }, create: { id: id as string, ...data, householdId } as any, update: data as any })
+              return prisma.tag.upsert({
+                where: { id: id as string },
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                create: { id: id as string, ...data, ...names?.create, householdId } as any,
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                update: { ...data, ...names?.update } as any,
+              })
             }),
           )
           for (const t of batch) written.add(t.id)
@@ -1607,22 +1808,32 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
       if (tagTypes.length === 0) return []
-      await requireOwnRowIdsOrUnclaimed(ctx, 'tagType', tagTypes, householdId)
+      const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'tagType', tagTypes, householdId)
+      // Every row's names BEFORE the first write (see bulkUpsertTags).
+      const stored = await storedNamesOf('tagType', tagTypes, ownIds, householdId)
+      const nameData = new Map(tagTypes.map((tt) => [tt, upsertNames(tt, stored)]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes: they run in parallel, so when one fails others
         // may already be saved. The list is not empty (see the top).
         changed()
         await Promise.all(
           tagTypes.map((tt) => {
-            const { id, userId: _u, familyId: _f, ...rest } = tt as unknown as Record<string, unknown>
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tt as unknown as Record<string, unknown>
             const data = { ...rest, color: (rest as { color: string }).color as TagColor }
+            const names = nameData.get(tt)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
             // import may rewrite, and leaving the column out of `update` means a
             // future edit that drops the guard above cannot reassign a row by
             // accident.
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            return prisma.tagType.upsert({ where: { id: id as string }, create: { id: id as string, ...data, householdId } as any, update: data as any })
+            return prisma.tagType.upsert({
+              where: { id: id as string },
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              create: { id: id as string, ...data, ...names?.create, householdId } as any,
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              update: { ...data, ...names?.update } as any,
+            })
           }),
         )
         // SCOPED — same reason as `bulkCreateTags`' closing read.
@@ -1636,21 +1847,31 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
       if (vendors.length === 0) return []
-      await requireOwnRowIdsOrUnclaimed(ctx, 'vendor', vendors, householdId)
+      const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'vendor', vendors, householdId)
+      // Every row's names BEFORE the first write (see bulkUpsertTags).
+      const stored = await storedNamesOf('vendor', vendors, ownIds, householdId)
+      const nameData = new Map(vendors.map((v) => [v, upsertNames(v, stored)]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes, for the same reason as `bulkUpsertTagTypes`.
         changed()
         await Promise.all(
           vendors.map((v) => {
-            const { id, userId: _u, familyId: _f, ...rest } = v as unknown as Record<string, unknown>
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = v as unknown as Record<string, unknown>
             const data = { ...rest }
+            const names = nameData.get(v)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
             // import may rewrite, and leaving the column out of `update` means a
             // future edit that drops the guard above cannot reassign a row by
             // accident.
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            return prisma.vendor.upsert({ where: { id: id as string }, create: { id: id as string, ...data, householdId } as any, update: data as any })
+            return prisma.vendor.upsert({
+              where: { id: id as string },
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              create: { id: id as string, ...data, ...names?.create, householdId } as any,
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              update: { ...data, ...names?.update } as any,
+            })
           }),
         )
         // SCOPED — same reason as `bulkCreateTags`' closing read.
@@ -1665,21 +1886,23 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if (recipes.length === 0) return []
       // Same guard, same position and same reason as `bulkUpsertItems` above.
-      await requireOwnRowIdsOrUnclaimed(ctx, 'recipe', recipes, householdId)
+      const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'recipe', recipes, householdId)
+      // Every row's names BEFORE the first write (see bulkUpsertTags).
+      const stored = await storedNamesOf('recipe', recipes, ownIds, householdId)
+      const prepared = recipes.map((recipe) => ({ recipe, nameData: upsertNames(recipe, stored) }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Recipe[] = []
-        for (const recipe of recipes) {
+        for (const { recipe, nameData } of prepared) {
           const { id, items, lastCookedAt } = recipe
           const data = {
-            name: recipe.name,
             lastCookedAt: lastCookedAt ? new Date(lastCookedAt) : undefined,
           }
           await prisma.recipe.upsert({
             where: { id },
-            create: { id, ...data, householdId },
+            create: { id, ...data, ...nameData.create, householdId },
             // `householdId` is in `create` and NOT in `update` — same shape and same
             // reason as `bulkUpsertItems` above.
-            update: data,
+            update: { ...data, ...nameData.update },
           })
           changed()
           // SCOPED since plan task 8 (by `householdId` since households H3a task 3.7), where there was NO check at
@@ -1922,17 +2145,22 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // exists" and the caller's own shelf was silently dropped.
       const existingIds = ownIds
       const toCreate = shelves.filter((s) => !existingIds.has(s.id))
+      // Every row's names BEFORE the first write. All rows, also the ones
+      // skipped as existing: a refused `names` refuses the whole batch.
+      const nameData = new Map(shelves.map((shelf) => [shelf, namesForWrite({ names: shelf.names, name: shelf.name })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         if (toCreate.length > 0) {
           // Only the household's ids reach the row. See `householdShelfRefs`.
           const refsOf = await householdShelfRefs(householdId, toCreate)
           const { count } = await prisma.shelf.createMany({
             data: toCreate.map((shelf) => {
-              const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, ...rest } = shelf
+              const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, ...rest } = shelf
               const { itemIds, filterConfig } = refsOf(shelf)
               return {
                 id,
                 ...rest,
+                // `toCreate` is a subset of `shelves`, so the entry is there.
+                ...(nameData.get(shelf) as NameWrite),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 filterConfig: filterConfig ? (filterConfig as any) : undefined,
                 itemIds,
@@ -2119,7 +2347,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
       if (shelves.length === 0) return []
-      await requireOwnRowIdsOrUnclaimed(ctx, 'shelf', shelves, householdId)
+      const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'shelf', shelves, householdId)
+      // Every row's names BEFORE the first write (see bulkUpsertTags).
+      const stored = await storedNamesOf('shelf', shelves, ownIds, householdId)
+      const nameData = new Map(shelves.map((shelf) => [shelf, upsertNames(shelf, stored)]))
       // Only the household's ids reach the row. See `householdShelfRefs`.
       const refsOf = await householdShelfRefs(householdId, shelves)
       return withCatalogEvent(ctx, householdId, async (changed) => {
@@ -2127,8 +2358,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         changed()
         await Promise.all(
           shelves.map((shelf) => {
-            const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, ...rest } = shelf
+            const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, ...rest } = shelf
             const { itemIds, filterConfig } = refsOf(shelf)
+            const names = nameData.get(shelf) as UpsertNames<NameWrite>
             const data = {
               ...rest,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2142,7 +2374,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             // import may rewrite, and leaving the column out of `update` means a
             // future edit that drops the guard above cannot reassign a row by
             // accident.
-            return prisma.shelf.upsert({ where: { id }, create: { id, ...data, householdId }, update: data })
+            return prisma.shelf.upsert({
+              where: { id },
+              create: { id, ...data, ...names.create, householdId },
+              update: { ...data, ...names.update },
+            })
           }),
         )
         // SCOPED — same reason as `bulkCreateTags`' closing read.
