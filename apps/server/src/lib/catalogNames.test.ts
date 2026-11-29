@@ -272,11 +272,23 @@ describe('unitNamesForWrite', () => {
     })
 
     it('clears the unit for a blank value, because a unit is optional', () => {
-      // An old bundle clears a unit by sending ''. Keeping the stored map
-      // here would make the unit impossible to clear from that bundle.
+      // Keeping the stored map here would make a blank value impossible to
+      // tell from a real change of one language.
       expect(
         unitNamesForWrite('packageUnit', { name: '', stored: { en: 'bottle', tw: '瓶' } }),
       ).toEqual({ packageUnitNames: {}, packageUnit: null })
+    })
+  })
+
+  describe('the unit value sent as null', () => {
+    it('clears the unit, because today\'s web clears a unit by sending null', () => {
+      expect(
+        unitNamesForWrite('packageUnit', { name: null, stored: { en: 'bottle', tw: '瓶' } }),
+      ).toEqual({ packageUnitNames: {}, packageUnit: null })
+      expect(unitNamesForWrite('measurementUnit', { names: null, name: null })).toEqual({
+        measurementUnitNames: {},
+        measurementUnit: null,
+      })
     })
   })
 
@@ -284,7 +296,7 @@ describe('unitNamesForWrite', () => {
     it('returns undefined', () => {
       expect(unitNamesForWrite('packageUnit', {})).toBeUndefined()
       expect(
-        unitNamesForWrite('measurementUnit', { names: null, name: null, stored: { en: 'mL' } }),
+        unitNamesForWrite('measurementUnit', { names: null, stored: { en: 'mL' } }),
       ).toBeUndefined()
     })
   })

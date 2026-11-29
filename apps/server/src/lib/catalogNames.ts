@@ -24,11 +24,16 @@ import { GraphQLError } from 'graphql'
 // | only `name` | `namesWithLegacyName(stored, name)`: the language of `name` is set, the other languages stay |
 // | neither (`undefined` or `null` for both) | `undefined`, so a spread writes nothing about names |
 //
-// One difference for a unit with only the old value: a blank value CLEARS the
-// unit (`{}` and `null`). An old bundle clears a unit by sending `''`, and
-// `namesWithLegacyName` would keep the stored map, so the unit could never be
-// cleared from that bundle. A blank `name` keeps the stored map, because a
-// row always has a name.
+// One difference for a unit (`unitNamesForWrite`): the old value sent as
+// `null` or as a blank string CLEARS the unit (`{}` and `null`). Today's web
+// clears a unit by sending `packageUnit: null` / `measurementUnit: null` on
+// `updateItem` (apps/web/src/hooks/useItems.ts), and an import file holds
+// `null` for an item with no unit. A blank value clears too, because
+// `namesWithLegacyName` would keep the stored map. The create, the update
+// (`updateItem`, `applyUnitSwitch`) and the import paths all use this one
+// rule. On a create, "cleared" and "not sent" give the same row: `{}` and no
+// mirror. For a name, `null` means "not sent" and a blank `name` keeps the
+// stored map, because a row always has a name.
 
 /** `extensions.reason` when `names` holds a code outside NAME_LANGUAGES. */
 export const UNKNOWN_NAME_LANGUAGE = 'UNKNOWN_NAME_LANGUAGE'
@@ -41,7 +46,11 @@ type NamesField = 'names' | 'packageUnitNames' | 'measurementUnitNames'
 type NamesInput = {
   /** The new input. `null` and `undefined` both mean "not sent". */
   names?: readonly NamePair[] | null
-  /** The old single value. `null` and `undefined` both mean "not sent". */
+  /**
+   * The old single value. For a name, `null` and `undefined` both mean "not
+   * sent". For a unit, `null` means "clear" and only `undefined` means "not
+   * sent" (see the header).
+   */
   name?: string | null
   /**
    * The stored map of the row (a Prisma `Json` value), read only for "only
@@ -121,7 +130,9 @@ export function namesForWrite({ names, name, stored }: NamesInput): NameWrite | 
 /**
  * One unit of an item (`packageUnit` or `measurementUnit`) for a write. The
  * answer carries the map under `<field>Names` and the mirror under `<field>`,
- * with `null` when the map is empty.
+ * with `null` when the map is empty. With no `names`, an old value of `null`
+ * or `''` clears the unit; only an absent (`undefined`) old value writes
+ * nothing.
  *
  * ```ts
  * ...unitNamesForWrite('packageUnit', {
@@ -137,8 +148,9 @@ export function unitNamesForWrite<F extends UnitField>(
 ): UnitWrite<F> | undefined {
   let map: LocalizedNames
   if (names != null) map = mapFromPairs(names, `${field}Names`)
-  else if (name != null) map = name.trim() === '' ? {} : namesWithLegacyName(storedNames(stored), name)
-  else return undefined
+  else if (name === undefined) return undefined
+  else if (name === null || name.trim() === '') map = {}
+  else map = namesWithLegacyName(storedNames(stored), name)
   const mirror = mirrorName(map)
   return { [`${field}Names`]: map, [field]: mirror === '' ? null : mirror } as UnitWrite<F>
 }

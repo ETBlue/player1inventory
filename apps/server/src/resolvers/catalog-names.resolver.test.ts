@@ -556,6 +556,19 @@ describe('catalog names: the units of an item', () => {
     expect(result.data?.createItem).toMatchObject({ packageUnitNames: [], measurementUnitNames: [] })
   })
 
+  it('an item created with null units stores empty unit maps', async () => {
+    const result = await exec(
+      `mutation { createItem(input: { name: "Soy milk", packageUnit: null, measurementUnit: null }) ${UNIT_FIELDS} }`,
+    )
+
+    expect(result.errors).toBeUndefined()
+    const row = newRow('item', 'item-1')
+    expect(row.packageUnitNames).toEqual({})
+    expect(row.measurementUnitNames).toEqual({})
+    expect(row.packageUnit ?? null).toBeNull()
+    expect(row.measurementUnit ?? null).toBeNull()
+  })
+
   it('user on an old bundle can change a unit and keep its other language', async () => {
     // Given the package unit is { en: 'bottle', tw: '瓶' }
     const result = await exec(
@@ -582,7 +595,7 @@ describe('catalog names: the units of an item', () => {
     expect(result.data?.updateItem).toMatchObject({ packageUnit: null, packageUnitNames: [] })
   })
 
-  it('an old bundle clears a unit with an empty value', async () => {
+  it('a blank unit value clears the unit', async () => {
     const result = await exec(
       `mutation { updateItem(id: "item-1", input: { measurementUnit: "" }) ${UNIT_FIELDS} }`,
     )
@@ -591,6 +604,57 @@ describe('catalog names: the units of an item', () => {
     const row = rowOf('item', 'item-1')
     expect(row.measurementUnitNames).toEqual({})
     expect(row.measurementUnit).toBeNull()
+  })
+
+  it.each([
+    ['packageUnit', 'packageUnitNames', 'measurementUnitNames', { en: 'ml', tw: '毫升' }],
+    ['measurementUnit', 'measurementUnitNames', 'packageUnitNames', { en: 'bottle', tw: '瓶' }],
+  ] as const)('user can clear the %s of an item by sending null', async (field, namesField, otherField, other) => {
+    // Given the item has both units in two languages.
+    // When today's web clears one unit, it sends the old field as null.
+    const result = await exec(
+      `mutation { updateItem(id: "item-1", input: { ${field}: null }) ${UNIT_FIELDS} }`,
+    )
+
+    // Then that unit is cleared, and the other unit is not touched
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row[namesField]).toEqual({})
+    expect(row[field]).toBeNull()
+    expect(row[otherField]).toEqual(other)
+    expect(result.data?.updateItem).toMatchObject({ [field]: null, [namesField]: [] })
+  })
+
+  it('an update that does not send a unit leaves both units alone', async () => {
+    const result = await exec(
+      `mutation { updateItem(id: "item-1", input: { note: "x" }) ${UNIT_FIELDS} }`,
+    )
+
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(row.packageUnit).toBe('bottle')
+    expect(row.measurementUnitNames).toEqual({ en: 'ml', tw: '毫升' })
+    expect(row.measurementUnit).toBe('ml')
+  })
+
+  it('a unit switch that sends a null unit clears that unit', async () => {
+    const result = await exec(
+      `mutation {
+        applyUnitSwitch(input: {
+          itemId: "item-1"
+          updates: { measurementUnit: null }
+          stockConversions: []
+          recipeUpdates: []
+        }) { id }
+      }`,
+    )
+
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row.measurementUnitNames).toEqual({})
+    expect(row.measurementUnit).toBeNull()
+    expect(row.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
   })
 
   it('a unit map with an unknown language is refused, and nothing is written', async () => {

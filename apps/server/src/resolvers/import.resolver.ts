@@ -985,11 +985,11 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
   const unit = <F extends 'packageUnit' | 'measurementUnit'>(field: F) => {
     const names = item[`${field}Names`]
     const value = item[field]
-    // `null` means "clear" here, so it becomes the blank value the helper
-    // reads as "clear". `undefined` stays "not sent".
+    // `null` means "clear" and `undefined` means "not sent", the same rule
+    // as `updateItem` and `createItem` (lib/catalogNames.ts, header).
     const write = unitNamesForWrite(field, {
       names,
-      name: value === null ? '' : value,
+      name: value,
       stored: stored?.[`${field}Names`],
     })
     if (write === undefined && stored === undefined) return { [`${field}Names`]: {}, [field]: null }

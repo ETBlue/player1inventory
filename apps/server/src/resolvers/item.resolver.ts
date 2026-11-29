@@ -121,7 +121,9 @@ export function buildItemUpdateData(
     // Catalog names in two languages: each map and its mirror column are
     // written together (lib/catalogNames.ts). Neither the map nor the old
     // value sent: nothing is written. An old value alone keeps the other
-    // languages of `stored`; a blank old unit clears the unit.
+    // languages of `stored`. An old unit sent as `null` or `''` clears the
+    // unit: today's web clears a unit by sending `null`. The create and the
+    // import paths use the same rule (lib/catalogNames.ts, header).
     ...namesForWrite({ names: rest.names, name: rest.name, stored: stored?.names }),
     ...unitNamesForWrite('packageUnit', {
       names: rest.packageUnitNames,
@@ -216,7 +218,9 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       const { tagIds, vendorIds, expirationMode, targetUnit, ...rest } = input
 
       // The names first: a refused `names` writes nothing. After the role
-      // check, so a member learns nothing from the answer.
+      // check, so a member learns nothing from the answer. A unit sent as
+      // `null` and a unit not sent give the same row here: an empty map and
+      // no mirror (lib/catalogNames.ts, header).
       const nameData = {
         ...namesForWrite({ names: rest.names, name: rest.name }),
         ...(unitNamesForWrite('packageUnit', {
