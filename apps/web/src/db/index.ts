@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { catalogNameFill, fillMissingName } from '@/lib/catalogNameFill'
 import type {
   CartItem,
   InventoryLog,
@@ -12,7 +13,7 @@ import type {
   TagType,
   Vendor,
 } from '@/types'
-import { DEFAULT_LOCATION_ID } from '@/types'
+import { DEFAULT_LOCATION_ID, namesFromLegacyName } from '@/types'
 
 const db = new Dexie('Player1Inventory') as Dexie & {
   items: EntityTable<Item, 'id'>
@@ -801,6 +802,89 @@ db.version(22)
         }
       }),
   )
+
+// Version 23: catalog names in two languages (plan
+// docs/features/items/2026-11-29-catalog-name-i18n-plan.md, task W.2)
+//
+// Each row of the six catalog stores gets a `names` map, and each item gets
+// `packageUnitNames` and `measurementUnitNames`. It does the same as the cloud
+// migration `20261130000000_add_catalog_names`:
+// - the sort: the trimmed name goes under 'tw' when it holds a Han character,
+//   else under 'en' (`namesFromLegacyName`). A blank name or unit gives `{}`.
+//   For a unit, `{}` means "no unit".
+// - the template fill: a whole template name (trimmed, case-insensitive) gets
+//   the template's name in the other language (`fillMissingName`). Items,
+//   tags, tag types and vendors only: recipes and shelves have no template.
+//   Units: `unitsTwToEn` holds all 44 units. `fillMissingName` sets a language
+//   only when ONE pair matches, so "piece" (14 TW units) gets no TW name. The
+//   second call, with `unitsEnToTw`, is the list the migration uses for TW;
+//   it gives the same answer and is kept so both sides read the same lists.
+// The old `name`, `packageUnit` and `measurementUnit` fields are not changed.
+// They stay as mirrors.
+//
+// Idempotent: a row that already has a map (an E2E seed, a row written by
+// newer code) keeps it, so running the upgrade twice changes nothing. Same
+// stores as 22 (the maps are not indexed).
+//
+// The readers do not depend on this backfill: `withNames` and
+// `withItemNames` (`lib/catalogRows.ts`) build a missing map from the old
+// field on every read.
+//
+// A fresh database never runs this upgrade, and needs nothing from it: it
+// has no catalog rows at populate time. So `on('populate')` needs no change.
+db.version(23)
+  .stores({
+    items: 'id, name, createdAt, updatedAt',
+    itemStocks: 'id, itemId, locationId, [itemId+locationId], updatedAt',
+    tags: 'id, typeId, parentId, createdAt',
+    tagTypes: 'id, name',
+    inventoryLogs: 'id, itemId, locationId, occurredAt, createdAt',
+    shoppingCarts: 'id',
+    cartItems: 'id, cartId, itemId, &[cartId+itemId]',
+    vendors: 'id, name',
+    recipes: 'id, name, lastCookedAt',
+    shelves: 'id, name, type, order',
+    locations: 'id, order, name',
+  })
+  .upgrade(async (tx) => {
+    const fill = catalogNameFill()
+    const byTable = {
+      items: fill.items,
+      tags: fill.tags,
+      tagTypes: fill.tagTypes,
+      vendors: fill.vendors,
+      recipes: [],
+      shelves: [],
+    }
+    for (const [table, pairs] of Object.entries(byTable)) {
+      await tx
+        .table(table)
+        .toCollection()
+        .modify((row: Record<string, unknown>) => {
+          if (row.names !== undefined) return
+          const name = typeof row.name === 'string' ? row.name : ''
+          row.names = fillMissingName(namesFromLegacyName(name), name, pairs)
+        })
+    }
+    const unitFields = [
+      ['packageUnit', 'packageUnitNames'],
+      ['measurementUnit', 'measurementUnitNames'],
+    ] as const
+    await tx
+      .table('items')
+      .toCollection()
+      .modify((row: Record<string, unknown>) => {
+        for (const [field, mapField] of unitFields) {
+          if (row[mapField] !== undefined) continue
+          const value = row[field]
+          const unit = typeof value === 'string' ? value : ''
+          let names = namesFromLegacyName(unit)
+          names = fillMissingName(names, unit, fill.unitsTwToEn)
+          names = fillMissingName(names, unit, fill.unitsEnToTw)
+          row[mapField] = names
+        }
+      })
+  })
 
 // Fresh-DB seed: `on('populate')` fires exactly once, when the database is
 // first created at the latest version (brand-new users). The version upgrade
