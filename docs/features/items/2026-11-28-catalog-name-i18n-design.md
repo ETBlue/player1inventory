@@ -828,6 +828,69 @@ as written ("move on").
 None. The second round's points 1 to 5 are closed by D16, D17, D20, D23 and D18. The four
 points left after the third round are closed by D24 to D27 (fourth round, 2026-11-29).
 
+## As built: PR 1 (template)
+
+Built on `feature/catalog-name-i18n-template`, 2026-11-29. **Not merged, not deployed.**
+Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks T.1 to T.6.
+
+**What was built:**
+
+| Part | What |
+|---|---|
+| `packages/types/src/catalogNames.ts` | `LocalizedNames`, `NAME_LANGUAGES`, `nameLanguageOf`, `normaliseNames`, `displayName`, `mirrorName`, `namesFromLegacyName`, `namesWithLegacyName`, `namesInclude`, `namesEqual` and the name pair helpers (T.1) |
+| `apps/web/src/data/units.ts` | the 44 template units of *Appendix A*, each `{ key, names: { en, tw } }` (T.1) |
+| `apps/web/src/data/template.ts` | template names moved out of the locale files into `names: { en, tw }` (T.2); 4 new tags (27 in all) and 64 new items (84 in all), each with units, `amountPerPackage`, `targetUnit` and `consumeAmount` (T.3) |
+| onboarding | `useOnboardingSetup` writes each item's name, units and amounts in the app language, read from i18next; `targetQuantity` is one package (D25) (T.4) |
+| `apps/web/src/lib/catalogNameFill.ts` | the one-time fill index for PR 2 (the migration) and PR 3 (the Dexie upgrade): 6 lists, 204 rows (2 + 27 + 84 + 19 + 44 + 28), `fillMissingName`, and `catalogNameFillSql()`, printed by `apps/web/scripts/print-catalog-name-fill.ts` (T.5) |
+| E2E | `e2e/tests/onboarding.spec.ts`: *user gets units and amounts from a template item* (TW onboarding, 牛奶 gets 瓶, 毫升 and 936). Local only (issue #347) (T.6) |
+
+**What the user gets** once merged and deployed: onboarding offers 84 items in place of 20,
+and each new item arrives with its units, amount per package and consume amount, in the
+language the user chose. No existing data changes. Names are still one string per row; the
+two-language data shape comes in PR 2 and PR 3.
+
+**Review fixes** (each found by a review between tasks):
+
+- `namesInclude` gave `false` for an empty query. Today's searches use
+  `''.includes('')`, which is `true`, and three list pages search without checking for an
+  empty query first. An empty query now matches every row (`93400058`).
+- The two template browsers read the language from `useLanguage()`. That hook calls
+  `i18n.changeLanguage` on mount, which saves a language choice the user never made, and
+  the names did not follow the Storybook language toolbar. They now read i18next
+  (`1e3330d9`), and a test for each browser checks that no choice is saved (`d77e4a13`).
+- The template test accepted `amountPerPackage: 0` on a measurement item. Onboarding would
+  then write a target of 0. The test now requires an amount above 0 (`adbf3388`).
+- `fillMissingName` fills a language only when exactly ONE pair matches, so a stored
+  "piece" gets no TW name from either unit list (T.5).
+- The review of T.5 compared the planned migration with the planned Dexie upgrade on 2,464
+  inputs. They differed only on whitespace: SQL `btrim(x)` removes only the ASCII space,
+  JS `trim()` removes 25 characters. The plan's migration shape now uses one trim that
+  removes the same 25 characters, written as `U&''` escapes (not `E'\v'`, which Postgres
+  reads as the letter `v`); the sort stores the trimmed name; the plan says which unit list
+  goes in which statement. A new test checks that `catalogNameFillSql()` prints every row
+  of every list (`7a907c39`).
+
+**Commits:**
+
+| Sha | Task | Subject |
+|---|---|---|
+| `81c436f7` | T.1 | feat(types): add the catalog name helpers and the unit table |
+| `93400058` | T.1 review | fix(types): match every row for an empty query in namesInclude |
+| `6bc906d7` | T.2 | feat(items): move the template names into the template data |
+| `1e3330d9` | T.2 review | fix(onboarding): read the template name language from i18next |
+| `f85bbc87` | T.3 | feat(items): grow the template to 84 items with units and amounts |
+| `0f26211e` | T.3 review | docs(items): read the display language from i18next in the i18n design |
+| `d77e4a13` | T.3 review | test(onboarding): check the template browsers write no language |
+| `dbac7f99` | T.4 | feat(onboarding): write units and amounts from the template |
+| `adbf3388` | T.4 review | test(items): require an amount per package above 0 on measurement items |
+| `63431a48` | T.5 | feat(items): add the one-time fill index for the server and Dexie fills |
+| `7a907c39` | T.5 review | docs(items): fix the migration trim and the unit lists in the plan |
+| (T.6) | T.6 | the E2E test and these docs; see the branch log |
+
+**Test counts**, measured 2026-11-29 on the branch with `pnpm test` after T.6: web **4612**
+tests in **419** files, server **3048** in **95**, `scripts/spec` **80**. E2E: see the T.6
+report (`pnpm test:e2e:all`).
+
 ## Appendix A: the unit table (decision D20)
 
 44 rows. `Shared EN` marks a row whose EN name another row also uses: the one-time fill
