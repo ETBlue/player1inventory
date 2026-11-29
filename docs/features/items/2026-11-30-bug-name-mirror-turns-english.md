@@ -73,7 +73,16 @@ local E2E database: 7 passed (6.4s).
 
 ## Rows already changed
 
-*TBD* (rows saved between the release and the fix keep an EN mirror).
+Rows saved between release #459 and this fix keep an EN mirror. **They are not repaired.**
+
+- From the data alone such a row cannot be told apart from a row an EN user saved: both
+  are `names = { en: 'Milk', tw: '牛奶' }` with `name = 'Milk'`. `updatedAt` moves on any
+  save, a catalog edit writes no log row, and the server does not know a person's app
+  language.
+- Catalog names PR 4 makes every screen read `names` in the app language, so a wrong
+  mirror stops showing then.
+- Until then, an affected user can save the row once more after this fix is deployed:
+  the TW name they send becomes the mirror again.
 
 ## PR / commit
 
