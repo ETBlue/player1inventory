@@ -885,11 +885,13 @@ two-language data shape comes in PR 2 and PR 3.
 | `adbf3388` | T.4 review | test(items): require an amount per package above 0 on measurement items |
 | `63431a48` | T.5 | feat(items): add the one-time fill index for the server and Dexie fills |
 | `7a907c39` | T.5 review | docs(items): fix the migration trim and the unit lists in the plan |
-| (T.6) | T.6 | the E2E test and these docs; see the branch log |
+| `c6de388a` | T.6 | test(onboarding): check that a template item gets its units and amounts |
+| `4f9972b8` | T.6 | docs(items): record what PR 1 of catalog name i18n built |
 
 **Test counts**, measured 2026-11-29 on the branch with `pnpm test` after T.6: web **4612**
-tests in **419** files, server **3048** in **95**, `scripts/spec` **80**. E2E: see the T.6
-report (`pnpm test:e2e:all`).
+tests in **419** files, server **3048** in **95**, `scripts/spec` **80**. `pnpm test:e2e:all`, all four rows
+green: `local` 221 passed and 13 skipped (4m52s), `cloud` 251 passed and 8 skipped (4m49s),
+`cloud-neon` 40 passed (12m01s), `pwa` 77 passed (1m45s).
 
 ## Appendix A: the unit table (decision D20)
 
