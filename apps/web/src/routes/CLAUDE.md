@@ -700,7 +700,7 @@ type OnboardingStep =
 - `TemplateItemsBrowser` — tag filters, togglable search, select-all, `TemplateItemRow` list
 - `TemplateVendorsBrowser` — always-visible search, select-all, `TemplateVendorRow` list
 
-**Template data** (`src/data/template.ts`): 2 tag types, 23 tags, 20 TW pantry items, 19 vendors. Each row holds its own `names` map with both languages (`{ en, tw }`); the locale files hold no `template.*` keys since 2026-11-29. Onboarding writes `names[language]`, and both browsers search both languages with `namesInclude`. Deferred: "Import backup" option on welcome screen (documented in `template.ts` comment).
+**Template data** (`src/data/template.ts`): 2 tag types, 27 tags, 84 TW pantry items, 19 vendors (132 rows; 4 tags and 64 items added on 2026-11-29, decisions D19 and D22). Each row holds its own `names` map with both languages (`{ en, tw }`); the locale files hold no `template.*` keys since 2026-11-29. Every item also holds `packageUnit` and `measurementUnit` (keys of the unit table `src/data/units.ts`, typed `UnitKey`), `amountPerPackage`, `targetUnit` and `consumeAmount`. `tagKeys` is typed `TemplateTagKey`, so a typo fails `tsc`. `src/data/template.test.ts` checks the counts, unique keys and names, and every reference. Onboarding does not write the units yet (plan task T.4). Onboarding writes `names[language]`, and both browsers search both languages with `namesInclude`. Deferred: "Import backup" option on welcome screen (documented in `template.ts` comment).
 
 **Files:**
 - `src/routes/onboarding.tsx` — route + state machine
