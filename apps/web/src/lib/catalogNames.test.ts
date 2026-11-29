@@ -181,6 +181,13 @@ describe('namesInclude', () => {
     expect(namesInclude({}, 'milk')).toBe(false)
     expect(namesInclude(undefined, 'milk')).toBe(false)
   })
+
+  it('matches every row for an empty query, the same as String.includes', () => {
+    // Some list pages call it without checking for an empty query first.
+    expect(namesInclude(both, '')).toBe(true)
+    expect(namesInclude({}, '')).toBe(true)
+    expect(namesInclude(undefined, '')).toBe(true)
+  })
 })
 
 describe('namesEqual', () => {

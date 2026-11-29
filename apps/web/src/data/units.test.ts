@@ -33,6 +33,19 @@ describe('templateUnits', () => {
     expect(templateUnits).toHaveLength(44)
   })
 
+  it('has the right number of rows in each group', () => {
+    const counts: Record<string, number> = {}
+    for (const u of templateUnits) counts[u.group] = (counts[u.group] ?? 0) + 1
+    expect(counts).toEqual({
+      container: 11,
+      group: 5,
+      weight: 4,
+      volume: 4,
+      measure: 6,
+      piece: 14,
+    })
+  })
+
   it('has unique keys', () => {
     const keys = templateUnits.map((u) => u.key)
     expect(new Set(keys).size).toBe(keys.length)

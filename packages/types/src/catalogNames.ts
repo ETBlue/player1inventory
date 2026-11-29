@@ -106,9 +106,14 @@ export function namesWithLegacyName(
   return normaliseNames({ ...clean, [nameLanguageOf(trimmed)]: trimmed })
 }
 
-/** `true` when any name contains `query`, ignoring case. */
+/**
+ * `true` when any name contains `query`, ignoring case. An empty query matches
+ * every row, also a row with no name, the same as `''.includes('')`. Some list
+ * pages call this without checking for an empty query first.
+ */
 export function namesInclude(names: MaybeNames, query: string): boolean {
   const q = query.toLowerCase()
+  if (q === '') return true
   return valuesOf(names).some((value) => value.toLowerCase().includes(q))
 }
 
