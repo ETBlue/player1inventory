@@ -299,8 +299,12 @@ rows kept by hand.
 - Readers of `i18nKey` today (measured with `git grep -n "i18nKey" -- apps/web/src
   ':!apps/web/src/data/template.ts'`, 11 lines): `TemplateItemsBrowser.tsx` (5),
   `TemplateVendorsBrowser.tsx` (2), `useOnboardingSetup.ts` (4). Re-run the grep.
-  Each reads `row.names[language]` now, with `language` from `useLanguage()` in components
-  and from the onboarding language in the hook. Search in the two browsers uses
+  Each reads `row.names[language]` now. In components `language` is
+  `convertDetectedLanguage(i18n.language)` from `useTranslation()`; in the hook it is the
+  onboarding language, read from i18next the same way. (This said `useLanguage()` until the
+  review of T.2. That hook reads localStorage once and calls `i18n.changeLanguage` on mount,
+  so the names did not follow a later language change, and a list that only shows names
+  wrote the language.) Search in the two browsers uses
   `namesInclude(row.names, q)` (so "milk" finds 牛奶 in a TW onboarding).
 - Tests: update `useOnboardingSetup.test.ts` (a TW run writes 牛奶; an EN run writes Milk),
   the browser story tests, and add one browser test: in TW, typing "milk" lists 牛奶.
@@ -703,7 +707,10 @@ and a guard test that fails on a new raw `.name` read of a catalog row (D11). Ab
 ### D.1 The display helpers
 
 - `apps/web/src/hooks/useDisplayName.ts` (new): `useDisplayName()` returns
-  `(row: { names?: LocalizedNames }) => string` for the app language; `useUnitName()` the same
+  `(row: { names?: LocalizedNames }) => string` for the app language. It reads the language
+  from i18next (`convertDetectedLanguage(i18n.language)` from `useTranslation()`), not from
+  `useLanguage()`, so names follow a language change and a display hook writes nothing (T.2
+  review); `useUnitName()` the same
   for a unit map with `DEFAULT_PACKAGE_UNIT` as the i18n key `common.defaultPackageUnit`
   ("pack" / "包") when the map is empty.
 - `apps/web/src/lib/nameCollator.ts` (new): `nameCollator(language)` builds and caches one

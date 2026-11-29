@@ -5,7 +5,7 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { templateVendors } from '@/data/template'
-import { useLanguage } from '@/hooks/useLanguage'
+import { convertDetectedLanguage } from '@/lib/language'
 import { namesInclude } from '@/types'
 import { TemplateVendorRow } from './TemplateVendorRow'
 
@@ -28,8 +28,12 @@ export function TemplateVendorsBrowser({
   onSelectionChange,
   onBack,
 }: TemplateVendorsBrowserProps) {
-  const { t } = useTranslation()
-  const { language } = useLanguage()
+  const { t, i18n } = useTranslation()
+  // Read the language from i18next, the same source useOnboardingSetup uses.
+  // Not useLanguage(): that hook reads localStorage once and calls
+  // i18n.changeLanguage on mount, so the names would not follow a later
+  // language change, and a list that only shows names would write the language.
+  const language = convertDetectedLanguage(i18n.language ?? 'en')
 
   const [search, setSearch] = useState('')
 

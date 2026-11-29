@@ -11,7 +11,7 @@ import {
   templateTags,
   templateTagTypes,
 } from '@/data/template'
-import { useLanguage } from '@/hooks/useLanguage'
+import { convertDetectedLanguage } from '@/lib/language'
 import { buildDepthFirstTagList } from '@/lib/tagUtils'
 import {
   type Item,
@@ -60,8 +60,12 @@ export function TemplateItemsBrowser({
   onSelectionChange,
   onBack,
 }: TemplateItemsBrowserProps) {
-  const { t } = useTranslation()
-  const { language } = useLanguage()
+  const { t, i18n } = useTranslation()
+  // Read the language from i18next, the same source useOnboardingSetup uses.
+  // Not useLanguage(): that hook reads localStorage once and calls
+  // i18n.changeLanguage on mount, so the names would not follow a later
+  // language change, and a list that only shows names would write the language.
+  const language = convertDetectedLanguage(i18n.language ?? 'en')
 
   // Unified filter state: tagTypeId → selected tag ids
   const [filterState, setFilterState] = useState<Record<string, string[]>>({})

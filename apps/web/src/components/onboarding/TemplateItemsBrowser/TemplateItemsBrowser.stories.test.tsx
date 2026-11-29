@@ -1,17 +1,20 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
+import { defined } from '@/test/narrow'
 import * as stories from './TemplateItemsBrowser.stories'
 
 const { AllItems, WithSelections } = composeStories(stories)
 
 describe('TemplateItemsBrowser stories smoke tests', () => {
   afterEach(async () => {
-    localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+    // changeLanguage first: the language detector caches the language, so
+    // removing the key before it would write 'en' back.
     await i18n.changeLanguage('en')
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
 
   describe('AllItems', () => {
@@ -25,9 +28,45 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
       expect(screen.getByText('Pork Belly')).toBeInTheDocument()
     })
 
+    it('user sees item, tag and tag type names in TW after the language changes', async () => {
+      // Given the browser is shown in English
+      render(<AllItems />)
+      expect(screen.getByText('Milk')).toBeInTheDocument()
+
+      // When the app language changes to TW after the first render
+      await act(async () => {
+        await i18n.changeLanguage('tw')
+      })
+
+      // Then the item names follow the language
+      expect(screen.getByText('牛奶')).toBeInTheDocument()
+      expect(screen.queryByText('Milk')).not.toBeInTheDocument()
+
+      // And the tag badges of the milk row follow it too
+      // (the checkbox sits inside the row's card)
+      const milkCard = defined(
+        screen.getByRole('checkbox', { name: 'Add 牛奶' }).parentElement ??
+          undefined,
+        'the card of the milk row',
+      )
+      expect(within(milkCard).getByText('冷藏')).toBeInTheDocument()
+
+      // And the tag type names in the filter panel follow it too
+      await userEvent.click(screen.getByRole('button', { name: '篩選條件' }))
+      expect(
+        screen.getByRole('button', { name: /保存方式/ }),
+      ).toBeInTheDocument()
+
+      // And the tags inside a tag type dropdown follow it too
+      await userEvent.click(screen.getByRole('button', { name: /保存方式/ }))
+      expect(
+        within(await screen.findByRole('menu')).getByText(/冷藏/),
+      ).toBeInTheDocument()
+    })
+
     it('user can type "milk" in a TW onboarding and see 牛奶', async () => {
       // Given the app language is TW
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tw')
+      await i18n.changeLanguage('tw')
       render(<AllItems />)
       expect(await screen.findByText('豬五花')).toBeInTheDocument()
 

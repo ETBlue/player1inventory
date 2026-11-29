@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
@@ -10,8 +10,10 @@ const { AllVendors, WithSelections } = composeStories(stories)
 
 describe('TemplateVendorsBrowser stories smoke tests', () => {
   afterEach(async () => {
-    localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+    // changeLanguage first: the language detector caches the language, so
+    // removing the key before it would write 'en' back.
     await i18n.changeLanguage('en')
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
 
   describe('AllVendors', () => {
@@ -21,9 +23,24 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
       expect(screen.getByText('PX Mart')).toBeInTheDocument()
     })
 
+    it('user sees the vendor names in TW after the language changes', async () => {
+      // Given the browser is shown in English
+      render(<AllVendors />)
+      expect(screen.getByText('Costco')).toBeInTheDocument()
+
+      // When the app language changes to TW after the first render
+      await act(async () => {
+        await i18n.changeLanguage('tw')
+      })
+
+      // Then the vendor names follow the language
+      expect(screen.getByText('好市多')).toBeInTheDocument()
+      expect(screen.queryByText('Costco')).not.toBeInTheDocument()
+    })
+
     it('user can type "costco" in a TW onboarding and see 好市多', async () => {
       // Given the app language is TW
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tw')
+      await i18n.changeLanguage('tw')
       render(<AllVendors />)
       expect(await screen.findByText('全聯福利中心')).toBeInTheDocument()
 
