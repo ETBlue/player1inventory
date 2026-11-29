@@ -10,6 +10,7 @@ import {
   getAllTagTypes,
   getVendors,
 } from '@/db/operations'
+import i18n from '@/i18n'
 import { useOnboardingSetup } from './useOnboardingSetup'
 
 function createWrapper() {
@@ -27,7 +28,8 @@ beforeEach(async () => {
   await db.vendors.clear()
 })
 
-afterEach(() => {
+afterEach(async () => {
+  await i18n.changeLanguage('en')
   localStorage.clear()
   vi.clearAllMocks()
 })
@@ -71,6 +73,45 @@ describe('useOnboardingSetup (local mode)', () => {
     const vendorNames = vendors.map((v) => v.name)
     expect(vendorNames).toContain('Costco')
     expect(vendorNames).toContain('PX Mart')
+  })
+
+  it('user gets TW names from the template data in a TW onboarding', async () => {
+    // Given the onboarding language is TW
+    await i18n.changeLanguage('tw')
+
+    // When the mutation is called
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      itemKeys: ['milk', 'pork-belly'],
+      vendorKeys: ['costco'],
+    })
+
+    // Then every row is written with its TW name
+    const items = await getAllItems()
+    expect(items.map((i) => i.name).sort()).toEqual(['牛奶', '豬五花'].sort())
+    const tagTypes = await getAllTagTypes()
+    expect(tagTypes.map((tt) => tt.name)).toContain('類別')
+    const tags = await getAllTags()
+    expect(tags.map((t) => t.name)).toContain('冷藏')
+    const vendors = await getVendors()
+    expect(vendors.map((v) => v.name)).toEqual(['好市多'])
+  })
+
+  it('user gets EN names from the template data in an EN onboarding', async () => {
+    // Given the onboarding language is EN
+    await i18n.changeLanguage('en')
+
+    // When the mutation is called
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+
+    // Then the item is written with its EN name
+    const items = await getAllItems()
+    expect(items.map((i) => i.name)).toEqual(['Milk'])
   })
 
   it('user can track progress with increasing percentages', async () => {

@@ -700,7 +700,7 @@ type OnboardingStep =
 - `TemplateItemsBrowser` — tag filters, togglable search, select-all, `TemplateItemRow` list
 - `TemplateVendorsBrowser` — always-visible search, select-all, `TemplateVendorRow` list
 
-**Template data** (`src/data/template.ts`): 2 tag types, 23 tags, 20 TW pantry items, 19 vendors — all using i18n keys (`template.*`). Deferred: "Import backup" option on welcome screen (documented in `template.ts` comment).
+**Template data** (`src/data/template.ts`): 2 tag types, 23 tags, 20 TW pantry items, 19 vendors. Each row holds its own `names` map with both languages (`{ en, tw }`); the locale files hold no `template.*` keys since 2026-11-29. Onboarding writes `names[language]`, and both browsers search both languages with `namesInclude`. Deferred: "Import backup" option on welcome screen (documented in `template.ts` comment).
 
 **Files:**
 - `src/routes/onboarding.tsx` — route + state machine

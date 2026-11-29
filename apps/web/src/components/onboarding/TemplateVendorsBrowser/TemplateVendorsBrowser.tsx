@@ -5,6 +5,8 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { templateVendors } from '@/data/template'
+import { useLanguage } from '@/hooks/useLanguage'
+import { namesInclude } from '@/types'
 import { TemplateVendorRow } from './TemplateVendorRow'
 
 // ---------------------------------------------------------------------------
@@ -27,6 +29,7 @@ export function TemplateVendorsBrowser({
   onBack,
 }: TemplateVendorsBrowserProps) {
   const { t } = useTranslation()
+  const { language } = useLanguage()
 
   const [search, setSearch] = useState('')
 
@@ -34,12 +37,11 @@ export function TemplateVendorsBrowser({
   // Filtering
   // ---------------------------------------------------------------------------
   const visibleVendors = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = search.trim()
     if (!q) return templateVendors
-    return templateVendors.filter((vendor) =>
-      t(vendor.i18nKey).toLowerCase().includes(q),
-    )
-  }, [search, t])
+    // Both languages, so "costco" finds 好市多 in a TW onboarding.
+    return templateVendors.filter((vendor) => namesInclude(vendor.names, q))
+  }, [search])
 
   // ---------------------------------------------------------------------------
   // Selection handlers
@@ -160,7 +162,7 @@ export function TemplateVendorsBrowser({
       {/* Vendor list */}
       <div className="flex-1 mb-4 space-y-px">
         {visibleVendors.map((templateVendor) => {
-          const resolvedName = t(templateVendor.i18nKey)
+          const resolvedName = templateVendor.names[language]
           const isChecked = selectedKeys.has(templateVendor.key)
 
           return (

@@ -3,41 +3,45 @@
 // onboarding and navigates to '/'. Deferred because it adds complexity (file picker, conflict
 // dialog) to Phase B scope.
 
-import { TagColor } from '@/types'
+import { type LocalizedNames, TagColor } from '@/types'
 
 export interface TemplateTagType {
   key: string
-  i18nKey: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
   color: TagColor
 }
 
 export interface TemplateTag {
   key: string
-  i18nKey: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
   typeKey: string
   parentKey?: string
 }
 
 export interface TemplateItem {
   key: string
-  i18nKey: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
   tagKeys: string[]
 }
 
 export interface TemplateVendor {
   key: string
-  i18nKey: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
 }
 
 export const templateTagTypes: TemplateTagType[] = [
   {
     key: 'category',
-    i18nKey: 'template.tagTypes.category',
+    names: { en: 'Category', tw: '類別' },
     color: TagColor.pink,
   },
   {
     key: 'preservation',
-    i18nKey: 'template.tagTypes.preservation',
+    names: { en: 'Preservation', tw: '保存方式' },
     color: TagColor.cyan,
   },
 ]
@@ -46,75 +50,83 @@ export const templateTags: TemplateTag[] = [
   // Preservation (flat)
   {
     key: 'room-temperature',
-    i18nKey: 'template.tags.room-temperature',
+    names: { en: 'Room Temperature', tw: '常溫' },
     typeKey: 'preservation',
   },
   {
     key: 'refrigerated',
-    i18nKey: 'template.tags.refrigerated',
+    names: { en: 'Refrigerated', tw: '冷藏' },
     typeKey: 'preservation',
   },
-  { key: 'frozen', i18nKey: 'template.tags.frozen', typeKey: 'preservation' },
+  {
+    key: 'frozen',
+    names: { en: 'Frozen', tw: '冷凍' },
+    typeKey: 'preservation',
+  },
 
   // Category — top-level
   {
     key: 'food-and-dining',
-    i18nKey: 'template.tags.food-and-dining',
+    names: { en: 'Food & Dining', tw: '飲食' },
     typeKey: 'category',
   },
   {
     key: 'health-and-beauty',
-    i18nKey: 'template.tags.health-and-beauty',
+    names: { en: 'Health & Beauty', tw: '個人衛生與保健' },
     typeKey: 'category',
   },
-  { key: 'household', i18nKey: 'template.tags.household', typeKey: 'category' },
+  {
+    key: 'household',
+    names: { en: 'Household', tw: '家庭日用' },
+    typeKey: 'category',
+  },
 
   // Under food-and-dining
   {
     key: 'produce',
-    i18nKey: 'template.tags.produce',
+    names: { en: 'Produce', tw: '生鮮' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'grains',
-    i18nKey: 'template.tags.grains',
+    names: { en: 'Grains', tw: '穀物主食' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'seasonings',
-    i18nKey: 'template.tags.seasonings',
+    names: { en: 'Seasonings', tw: '調味料' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'drinks',
-    i18nKey: 'template.tags.drinks',
+    names: { en: 'Drinks', tw: '飲料' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'snacks',
-    i18nKey: 'template.tags.snacks',
+    names: { en: 'Snacks', tw: '零食' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'sweets',
-    i18nKey: 'template.tags.sweets',
+    names: { en: 'Sweets', tw: '甜點' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'prepared',
-    i18nKey: 'template.tags.prepared',
+    names: { en: 'Prepared Food', tw: '調理包與罐頭' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
   {
     key: 'cooked',
-    i18nKey: 'template.tags.cooked',
+    names: { en: 'Cooked Food', tw: '熟食' },
     typeKey: 'category',
     parentKey: 'food-and-dining',
   },
@@ -122,25 +134,25 @@ export const templateTags: TemplateTag[] = [
   // Under produce
   {
     key: 'meat',
-    i18nKey: 'template.tags.meat',
+    names: { en: 'Meat', tw: '肉類' },
     typeKey: 'category',
     parentKey: 'produce',
   },
   {
     key: 'vegetables',
-    i18nKey: 'template.tags.vegetables',
+    names: { en: 'Vegetables', tw: '蔬菜' },
     typeKey: 'category',
     parentKey: 'produce',
   },
   {
     key: 'fruits',
-    i18nKey: 'template.tags.fruits',
+    names: { en: 'Fruits', tw: '水果' },
     typeKey: 'category',
     parentKey: 'produce',
   },
   {
     key: 'mushrooms',
-    i18nKey: 'template.tags.mushrooms',
+    names: { en: 'Mushrooms', tw: '菇類' },
     typeKey: 'category',
     parentKey: 'produce',
   },
@@ -148,19 +160,19 @@ export const templateTags: TemplateTag[] = [
   // Under health-and-beauty
   {
     key: 'cleansing',
-    i18nKey: 'template.tags.cleansing',
+    names: { en: 'Cleansing', tw: '個人清潔' },
     typeKey: 'category',
     parentKey: 'health-and-beauty',
   },
   {
     key: 'personal-care',
-    i18nKey: 'template.tags.personal-care',
+    names: { en: 'Personal Care', tw: '個人保養' },
     typeKey: 'category',
     parentKey: 'health-and-beauty',
   },
   {
     key: 'oral-health',
-    i18nKey: 'template.tags.oral-health',
+    names: { en: 'Oral Health', tw: '口腔保健' },
     typeKey: 'category',
     parentKey: 'health-and-beauty',
   },
@@ -168,13 +180,13 @@ export const templateTags: TemplateTag[] = [
   // Under household
   {
     key: 'cleaning-and-sanitizing',
-    i18nKey: 'template.tags.cleaning-and-sanitizing',
+    names: { en: 'Cleaning & Sanitizing', tw: '環境清潔' },
     typeKey: 'category',
     parentKey: 'household',
   },
   {
     key: 'kitchen-supplies',
-    i18nKey: 'template.tags.kitchen-supplies',
+    names: { en: 'Kitchen Supplies', tw: '廚房用品' },
     typeKey: 'category',
     parentKey: 'household',
   },
@@ -183,124 +195,127 @@ export const templateTags: TemplateTag[] = [
 export const templateItems: TemplateItem[] = [
   {
     key: 'rice',
-    i18nKey: 'template.items.rice',
+    names: { en: 'Rice', tw: '米' },
     tagKeys: ['room-temperature', 'grains'],
   },
   {
     key: 'eggs',
-    i18nKey: 'template.items.eggs',
+    names: { en: 'Eggs', tw: '雞蛋' },
     tagKeys: ['refrigerated', 'produce'],
   },
   {
     key: 'milk',
-    i18nKey: 'template.items.milk',
+    names: { en: 'Milk', tw: '牛奶' },
     tagKeys: ['refrigerated', 'drinks'],
   },
   {
     key: 'chicken-breast',
-    i18nKey: 'template.items.chicken-breast',
+    names: { en: 'Chicken Breast', tw: '雞胸肉' },
     tagKeys: ['frozen', 'meat'],
   },
   {
     key: 'pork-belly',
-    i18nKey: 'template.items.pork-belly',
+    names: { en: 'Pork Belly', tw: '豬五花' },
     tagKeys: ['frozen', 'meat'],
   },
   {
     key: 'tofu',
-    i18nKey: 'template.items.tofu',
+    names: { en: 'Tofu', tw: '豆腐' },
     tagKeys: ['refrigerated', 'produce'],
   },
   {
     key: 'spinach',
-    i18nKey: 'template.items.spinach',
+    names: { en: 'Spinach', tw: '菠菜' },
     tagKeys: ['refrigerated', 'vegetables'],
   },
   {
     key: 'tomato',
-    i18nKey: 'template.items.tomato',
+    names: { en: 'Tomato', tw: '番茄' },
     tagKeys: ['room-temperature', 'vegetables'],
   },
   {
     key: 'potato',
-    i18nKey: 'template.items.potato',
+    names: { en: 'Potato', tw: '馬鈴薯' },
     tagKeys: ['room-temperature', 'vegetables'],
   },
   {
     key: 'carrot',
-    i18nKey: 'template.items.carrot',
+    names: { en: 'Carrot', tw: '紅蘿蔔' },
     tagKeys: ['refrigerated', 'vegetables'],
   },
   {
     key: 'apple',
-    i18nKey: 'template.items.apple',
+    names: { en: 'Apple', tw: '蘋果' },
     tagKeys: ['room-temperature', 'fruits'],
   },
   {
     key: 'instant-noodles',
-    i18nKey: 'template.items.instant-noodles',
+    names: { en: 'Instant Noodles', tw: '泡麵' },
     tagKeys: ['room-temperature', 'grains'],
   },
   {
     key: 'soy-sauce',
-    i18nKey: 'template.items.soy-sauce',
+    names: { en: 'Soy Sauce', tw: '醬油' },
     tagKeys: ['room-temperature', 'seasonings'],
   },
   {
     key: 'cooking-oil',
-    i18nKey: 'template.items.cooking-oil',
+    names: { en: 'Cooking Oil', tw: '油' },
     tagKeys: ['room-temperature', 'seasonings'],
   },
   {
     key: 'salt',
-    i18nKey: 'template.items.salt',
+    names: { en: 'Salt', tw: '鹽' },
     tagKeys: ['room-temperature', 'seasonings'],
   },
   {
     key: 'bottled-water',
-    i18nKey: 'template.items.bottled-water',
+    names: { en: 'Bottled Water', tw: '瓶裝水' },
     tagKeys: ['room-temperature', 'drinks'],
   },
   {
     key: 'toothpaste',
-    i18nKey: 'template.items.toothpaste',
+    names: { en: 'Toothpaste', tw: '牙膏' },
     tagKeys: ['room-temperature', 'oral-health'],
   },
   {
     key: 'shampoo',
-    i18nKey: 'template.items.shampoo',
+    names: { en: 'Shampoo', tw: '洗髮精' },
     tagKeys: ['room-temperature', 'cleansing'],
   },
   {
     key: 'dish-soap',
-    i18nKey: 'template.items.dish-soap',
+    names: { en: 'Dish Soap', tw: '洗碗精' },
     tagKeys: ['room-temperature', 'cleaning-and-sanitizing'],
   },
   {
     key: 'toilet-paper',
-    i18nKey: 'template.items.toilet-paper',
+    names: { en: 'Toilet Paper', tw: '衛生紙' },
     tagKeys: ['room-temperature', 'kitchen-supplies'],
   },
 ]
 
 export const templateVendors: TemplateVendor[] = [
-  { key: 'costco', i18nKey: 'template.vendors.costco' },
-  { key: 'px-mart', i18nKey: 'template.vendors.px-mart' },
-  { key: 'simple-mart', i18nKey: 'template.vendors.simple-mart' },
-  { key: 'rt-mart', i18nKey: 'template.vendors.rt-mart' },
-  { key: 'carrefour', i18nKey: 'template.vendors.carrefour' },
-  { key: 'i-mei', i18nKey: 'template.vendors.i-mei' },
-  { key: 'lopia', i18nKey: 'template.vendors.lopia' },
-  { key: 'city-super', i18nKey: 'template.vendors.city-super' },
-  { key: 'mia-cbon', i18nKey: 'template.vendors.mia-cbon' },
-  { key: 'jasons', i18nKey: 'template.vendors.jasons' },
-  { key: 'poya', i18nKey: 'template.vendors.poya' },
-  { key: 'nitori', i18nKey: 'template.vendors.nitori' },
-  { key: 'ikea', i18nKey: 'template.vendors.ikea' },
-  { key: 'cosmed', i18nKey: 'template.vendors.cosmed' },
-  { key: 'watsons', i18nKey: 'template.vendors.watsons' },
-  { key: 'family-mart', i18nKey: 'template.vendors.family-mart' },
-  { key: '7-eleven', i18nKey: 'template.vendors.7-eleven' },
-  { key: 'momo', i18nKey: 'template.vendors.momo' },
-  { key: 'pchome', i18nKey: 'template.vendors.pchome' },
+  { key: 'costco', names: { en: 'Costco', tw: '好市多' } },
+  { key: 'px-mart', names: { en: 'PX Mart', tw: '全聯福利中心' } },
+  { key: 'simple-mart', names: { en: 'Simple Mart', tw: '美廉社' } },
+  { key: 'rt-mart', names: { en: 'RT-Mart', tw: '大潤發' } },
+  { key: 'carrefour', names: { en: 'Carrefour', tw: '家樂福' } },
+  { key: 'i-mei', names: { en: 'I-Mei Food', tw: '義美食品' } },
+  { key: 'lopia', names: { en: 'Lopia', tw: 'Lopia' } },
+  { key: 'city-super', names: { en: 'City Super', tw: 'City Super' } },
+  { key: 'mia-cbon', names: { en: "Mia C'bon", tw: "Mia C'bon" } },
+  {
+    key: 'jasons',
+    names: { en: 'Jasons Market Place', tw: 'Jasons Market Place' },
+  },
+  { key: 'poya', names: { en: 'Poya', tw: '寶雅' } },
+  { key: 'nitori', names: { en: 'Nitori', tw: '宜得利' } },
+  { key: 'ikea', names: { en: 'IKEA', tw: 'IKEA' } },
+  { key: 'cosmed', names: { en: 'Cosmed', tw: '康是美' } },
+  { key: 'watsons', names: { en: 'Watsons', tw: '屈臣氏' } },
+  { key: 'family-mart', names: { en: 'FamilyMart', tw: '全家便利商店' } },
+  { key: '7-eleven', names: { en: '7-Eleven', tw: '7-ELEVEN' } },
+  { key: 'momo', names: { en: 'Momo', tw: 'Momo 商城' } },
+  { key: 'pchome', names: { en: 'PChome', tw: 'PChome 線上購物' } },
 ]

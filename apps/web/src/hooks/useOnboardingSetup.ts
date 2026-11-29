@@ -12,6 +12,7 @@ import {
   createTagType,
   createVendor,
 } from '@/db/operations'
+import { convertDetectedLanguage } from '@/lib/language'
 import type { TagColor } from '@/types'
 
 interface OnboardingSetupInput {
@@ -29,8 +30,10 @@ interface OnboardingSetupInput {
  * 3. Selected items with resolved tag IDs
  * 4. Selected vendors
  *
- * Uses i18next.t() (not useTranslation hook) for display names since
- * this runs inside an async mutationFn.
+ * Names come from the template data (`row.names`), in the onboarding
+ * language: the language i18next shows when the mutation runs. The welcome
+ * step sets it. This runs inside an async mutationFn, so it reads i18next
+ * directly, not a React hook.
  *
  * Local-mode only: this hook is always used before the user has set up
  * cloud mode, so it writes directly to Dexie via db operations.
@@ -44,6 +47,7 @@ export function useOnboardingSetup() {
       vendorKeys,
       onProgress,
     }: OnboardingSetupInput) => {
+      const language = convertDetectedLanguage(i18next.language ?? 'en')
       const selectedItems = templateItems.filter((item) =>
         itemKeys.includes(item.key),
       )
@@ -65,7 +69,7 @@ export function useOnboardingSetup() {
       // Step 1: Create tag types — track key → id for use in tags
       const tagTypeIdByKey = new Map<string, string>()
       for (const tt of templateTagTypes) {
-        const name = i18next.t(tt.i18nKey)
+        const name = tt.names[language]
         const created = await createTagType({
           name,
           color: tt.color as TagColor,
@@ -88,7 +92,7 @@ export function useOnboardingSetup() {
 
       while (pending.length > 0) {
         for (const tag of pending) {
-          const name = i18next.t(tag.i18nKey)
+          const name = tag.names[language]
           const typeId = tagTypeIdByKey.get(tag.typeKey)
           if (!typeId) continue
 
@@ -120,7 +124,7 @@ export function useOnboardingSetup() {
 
       // Step 3: Create selected items with resolved tag IDs
       for (const templateItem of selectedItems) {
-        const name = i18next.t(templateItem.i18nKey)
+        const name = templateItem.names[language]
         const tagIds = templateItem.tagKeys
           .map((key) => tagIdByKey.get(key))
           .filter((id): id is string => id !== undefined)
@@ -143,7 +147,7 @@ export function useOnboardingSetup() {
 
       // Step 4: Create selected vendors
       for (const templateVendor of selectedVendors) {
-        const name = i18next.t(templateVendor.i18nKey)
+        const name = templateVendor.names[language]
         await createVendor(name)
         createdCount++
         reportProgress()

@@ -11,8 +11,15 @@ import {
   templateTags,
   templateTagTypes,
 } from '@/data/template'
+import { useLanguage } from '@/hooks/useLanguage'
 import { buildDepthFirstTagList } from '@/lib/tagUtils'
-import type { Item, Tag, TagColor, TagType } from '@/types'
+import {
+  type Item,
+  namesInclude,
+  type Tag,
+  type TagColor,
+  type TagType,
+} from '@/types'
 import { TemplateItemRow } from './TemplateItemRow'
 
 // ---------------------------------------------------------------------------
@@ -54,6 +61,7 @@ export function TemplateItemsBrowser({
   onBack,
 }: TemplateItemsBrowserProps) {
   const { t } = useTranslation()
+  const { language } = useLanguage()
 
   // Unified filter state: tagTypeId → selected tag ids
   const [filterState, setFilterState] = useState<Record<string, string[]>>({})
@@ -69,22 +77,25 @@ export function TemplateItemsBrowser({
   const mockTagTypes: TagType[] = useMemo(
     () =>
       templateTagTypes.map((tt) =>
-        buildMockTagType(tt.key, t(tt.i18nKey), tt.color),
+        buildMockTagType(tt.key, tt.names[language], tt.color),
       ),
-    [t],
+    [language],
   )
 
   const mockTagMap = useMemo(
     () =>
       new Map<string, Tag>(
-        templateTags.map((tag) => [tag.key, buildMockTag(tag, t(tag.i18nKey))]),
+        templateTags.map((tag) => [
+          tag.key,
+          buildMockTag(tag, tag.names[language]),
+        ]),
       ),
-    [t],
+    [language],
   )
 
   const mockTags: Tag[] = useMemo(
-    () => templateTags.map((tag) => buildMockTag(tag, t(tag.i18nKey))),
-    [t],
+    () => templateTags.map((tag) => buildMockTag(tag, tag.names[language])),
+    [language],
   )
 
   const mockTagsWithDepth = useMemo(
@@ -116,13 +127,11 @@ export function TemplateItemsBrowser({
   // Filtering
   // ---------------------------------------------------------------------------
   const visibleItems = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = search.trim()
 
     return templateItems.filter((item) => {
-      if (q) {
-        const name = t(item.i18nKey).toLowerCase()
-        if (!name.includes(q)) return false
-      }
+      // Both languages, so "milk" finds 牛奶 in a TW onboarding.
+      if (q && !namesInclude(item.names, q)) return false
 
       for (const [tagTypeId, selectedTagIds] of Object.entries(filterState)) {
         if (selectedTagIds.length === 0) continue
@@ -144,7 +153,7 @@ export function TemplateItemsBrowser({
 
       return true
     })
-  }, [search, filterState, t])
+  }, [search, filterState])
 
   // ---------------------------------------------------------------------------
   // Selection handlers
@@ -322,7 +331,7 @@ export function TemplateItemsBrowser({
       {/* Item list */}
       <div className="flex-1 space-y-px mb-4">
         {visibleItems.map((templateItem) => {
-          const resolvedName = t(templateItem.i18nKey)
+          const resolvedName = templateItem.names[language]
           const tags = templateItem.tagKeys
             .map((key) => mockTagMap.get(key))
             .filter((tag): tag is Tag => tag !== undefined)
