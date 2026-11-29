@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
+import { namePairsOf, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -56,6 +57,45 @@ function strOr(v: string | null | undefined): string | undefined {
   return v ?? undefined
 }
 
+/** The three stored name maps of an item, read for an old-style write. */
+export type StoredItemNames = {
+  names: unknown
+  packageUnitNames: unknown
+  measurementUnitNames: unknown
+}
+
+/**
+ * True when the input sends an old single value (`name`, `packageUnit`,
+ * `measurementUnit`) without its map. Only then does the write need the
+ * stored map, to keep the other languages (lib/catalogNames.ts).
+ */
+export function needsStoredItemNames(input: UpdateItemInput): boolean {
+  return (
+    (input.names == null && input.name != null) ||
+    (input.packageUnitNames == null && input.packageUnit != null) ||
+    (input.measurementUnitNames == null && input.measurementUnit != null)
+  )
+}
+
+/**
+ * The stored name maps of one item of the household, or `null` when the
+ * input does not need them. Read through `db`, so a caller inside a
+ * transaction reads through its `tx`. Scoped by household, like every other
+ * item read.
+ */
+export async function readStoredItemNames(
+  db: Prisma.TransactionClient,
+  id: string,
+  householdId: string,
+  input: UpdateItemInput,
+): Promise<StoredItemNames | null> {
+  if (!needsStoredItemNames(input)) return null
+  return db.item.findFirst({
+    where: { id, householdId },
+    select: { names: true, packageUnitNames: true, measurementUnitNames: true },
+  })
+}
+
 /**
  * Build the `prisma.item.update` data for an `UpdateItemInput`.
  *
@@ -72,14 +112,29 @@ function strOr(v: string | null | undefined): string | undefined {
  * way to reach an `ItemStock` column from here — stock is written by
  * `upsertItemStock` / `writeStock`, which name their location.
  */
-export function buildItemUpdateData(input: UpdateItemInput): Prisma.ItemUpdateInput {
+export function buildItemUpdateData(
+  input: UpdateItemInput,
+  stored: StoredItemNames | null = null,
+): Prisma.ItemUpdateInput {
   const { expirationMode, targetUnit, ...rest } = input
   return {
-    ...(rest.name !== undefined && rest.name !== null ? { name: rest.name } : {}),
+    // Catalog names in two languages: each map and its mirror column are
+    // written together (lib/catalogNames.ts). Neither the map nor the old
+    // value sent: nothing is written. An old value alone keeps the other
+    // languages of `stored`; a blank old unit clears the unit.
+    ...namesForWrite({ names: rest.names, name: rest.name, stored: stored?.names }),
+    ...unitNamesForWrite('packageUnit', {
+      names: rest.packageUnitNames,
+      name: rest.packageUnit,
+      stored: stored?.packageUnitNames,
+    }),
+    ...unitNamesForWrite('measurementUnit', {
+      names: rest.measurementUnitNames,
+      name: rest.measurementUnit,
+      stored: stored?.measurementUnitNames,
+    }),
     ...(targetUnit !== undefined && targetUnit !== null ? { targetUnit: toTargetUnit(targetUnit) } : {}),
     ...(rest.consumeAmount !== undefined ? { consumeAmount: numOr(rest.consumeAmount) } : {}),
-    ...(rest.packageUnit !== undefined ? { packageUnit: strOr(rest.packageUnit) } : {}),
-    ...(rest.measurementUnit !== undefined ? { measurementUnit: strOr(rest.measurementUnit) } : {}),
     ...(rest.amountPerPackage !== undefined ? { amountPerPackage: numOr(rest.amountPerPackage) } : {}),
     ...(rest.estimatedDueDays !== undefined ? { estimatedDueDays: numOr(rest.estimatedDueDays) } : {}),
     ...(rest.expirationThreshold !== undefined ? { expirationThreshold: numOr(rest.expirationThreshold) } : {}),
@@ -97,7 +152,17 @@ export function buildItemUpdateData(input: UpdateItemInput): Prisma.ItemUpdateIn
   }
 }
 
-export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
+export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
+  // The three name maps are stored as `Json` objects and answered as lists
+  // of pairs (catalog names in two languages).
+  Item: {
+    names: (item) => namePairsOf((item as unknown as { names: unknown }).names),
+    packageUnitNames: (item) =>
+      namePairsOf((item as unknown as { packageUnitNames: unknown }).packageUnitNames),
+    measurementUnitNames: (item) =>
+      namePairsOf((item as unknown as { measurementUnitNames: unknown }).measurementUnitNames),
+  },
+
   // ── Household scope (households H3a, task 3.7) ──
   //
   // Every read needs household role `member` and every write `manager`
@@ -150,6 +215,20 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const { tagIds, vendorIds, expirationMode, targetUnit, ...rest } = input
 
+      // The names first: a refused `names` writes nothing. After the role
+      // check, so a member learns nothing from the answer.
+      const nameData = {
+        ...namesForWrite({ names: rest.names, name: rest.name }),
+        ...(unitNamesForWrite('packageUnit', {
+          names: rest.packageUnitNames,
+          name: rest.packageUnit,
+        }) ?? { packageUnitNames: {} }),
+        ...(unitNamesForWrite('measurementUnit', {
+          names: rest.measurementUnitNames,
+          name: rest.measurementUnit,
+        }) ?? { measurementUnitNames: {} }),
+      }
+
       // Issue #273: every tag and vendor the new item points at must be the
       // household's. Checked BEFORE the item is created, so a refused call
       // writes nothing.
@@ -176,9 +255,8 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
           // ItemForm's `consumeAmount > 0` error. An explicit 0 from a client
           // still survives `??` and still means "no step size".
           consumeAmount: numOr(rest.consumeAmount) ?? 1,
-          name: rest.name,
-          packageUnit: strOr(rest.packageUnit),
-          measurementUnit: strOr(rest.measurementUnit),
+          // `names` and `name`, and each unit map with its mirror.
+          ...nameData,
           amountPerPackage: numOr(rest.amountPerPackage),
           estimatedDueDays: numOr(rest.estimatedDueDays),
           expirationThreshold: numOr(rest.expirationThreshold),
@@ -269,7 +347,10 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       let committed = false
       try {
         await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-          await tx.item.update({ where: { id }, data: buildItemUpdateData(input) })
+          // An old-style name or unit needs the stored maps, read in this
+          // transaction (lib/catalogNames.ts). The map in `input` wins.
+          const stored = await readStoredItemNames(tx, id, householdId, input)
+          await tx.item.update({ where: { id }, data: buildItemUpdateData(input, stored) })
           if (input.consumable === false) {
             await tx.recipeItem.deleteMany({ where: { itemId: id } })
           }

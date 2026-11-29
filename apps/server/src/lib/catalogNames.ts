@@ -6,6 +6,7 @@ import {
   type NamePair,
   namesWithLegacyName,
   normaliseNames,
+  toNamePairs,
 } from '@p1i/types'
 import { GraphQLError } from 'graphql'
 
@@ -65,6 +66,16 @@ export type UnitWrite<F extends UnitField> = { [K in `${F}Names`]: LocalizedName
 export function storedNames(json: unknown): LocalizedNames {
   if (json === null || typeof json !== 'object' || Array.isArray(json)) return {}
   return normaliseNames(json as Record<string, unknown>)
+}
+
+/**
+ * A stored `Json` map as the GraphQL list of pairs, in NAME_LANGUAGES order.
+ * The `names` field resolvers of the six catalog types (and `Item`'s two
+ * unit fields) use it. Without a field resolver GraphQL would get the stored
+ * object where a list is expected, and the query would fail.
+ */
+export function namePairsOf(json: unknown): NamePair[] {
+  return toNamePairs(storedNames(json))
 }
 
 /** The clean map of a `names` input, after refusing unknown codes. */

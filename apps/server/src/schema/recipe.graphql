@@ -80,6 +80,9 @@ type ConsumeRecipesResult {
 type Recipe {
   id: ID!
   name: String!
+  # Every name of the row, one per language, in NAME_LANGUAGES order.
+  # `name` is the mirror of this list for old web bundles.
+  names: [LocalizedName!]!
   items: [RecipeItem!]!
   lastCookedAt: String
 }
@@ -90,8 +93,8 @@ extend type Query {
 }
 
 extend type Mutation {
-  createRecipe(name: String!, items: [RecipeItemInput!]): Recipe!
-  updateRecipe(id: ID!, name: String, items: [RecipeItemInput!]): Recipe!
+  createRecipe(name: String!, names: [LocalizedNameInput!], items: [RecipeItemInput!]): Recipe!
+  updateRecipe(id: ID!, name: String, names: [LocalizedNameInput!], items: [RecipeItemInput!]): Recipe!
   updateRecipeLastCookedAt(id: ID!): Recipe!
   deleteRecipe(id: ID!): Boolean!
 

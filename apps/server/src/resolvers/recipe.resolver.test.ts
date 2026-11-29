@@ -227,7 +227,7 @@ describe('Recipe resolvers', () => {
     // And the row is written into the caller's household, with no `userId`
     // (households H3a task 3.14 dropped the column)
     expect(mockPrisma.recipe.create).toHaveBeenCalledWith({
-      data: { name: 'Pancakes', householdId: 'hh_test' },
+      data: { name: 'Pancakes', names: { en: 'Pancakes' }, householdId: 'hh_test' },
     })
     expect(created.id).toBe('recipe_1')
     expect(created.items).toHaveLength(0)

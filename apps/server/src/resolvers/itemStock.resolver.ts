@@ -14,7 +14,11 @@ import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { nonConsumableItemIds, notConsumableError } from '../lib/consumable.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
-import { buildItemUpdateData, toGraphQL as itemToGraphQL } from './item.resolver.js'
+import {
+  buildItemUpdateData,
+  readStoredItemNames,
+  toGraphQL as itemToGraphQL,
+} from './item.resolver.js'
 import type { Item, ItemStock, Resolvers } from '../generated/graphql.js'
 import type { Prisma, ItemStock as PrismaItemStock } from '@prisma/client'
 import type { ChangeKind } from '../lib/liveEvents.js'
@@ -456,7 +460,10 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         // `buildItemUpdateData` cannot emit them, so the deletes were removed
         // with the fields. Per-location state is `stockConversions`' to write,
         // and only `writeStock` below writes it.
-        const itemData = buildItemUpdateData(updates)
+        // An old-style name or unit keeps the other languages of the stored
+        // maps, read here in the transaction (lib/catalogNames.ts).
+        const stored = await readStoredItemNames(tx, itemId, householdId, updates)
+        const itemData = buildItemUpdateData(updates, stored)
         if (Object.keys(itemData).length > 0) {
           await tx.item.update({ where: { id: itemId }, data: itemData })
           catalogChanged = true

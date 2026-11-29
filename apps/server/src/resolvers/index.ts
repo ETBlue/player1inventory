@@ -52,6 +52,14 @@ const resolversObject: Resolvers = {
     ...inviteResolvers.Mutation,
     ...ownershipResolvers.Mutation,
   }),
+  // `names` as a list of pairs (catalog names in two languages). These are
+  // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps
+  // only `Mutation`) does not touch them.
+  Item: itemResolvers.Item,
+  TagType: tagResolvers.TagType,
+  Tag: tagResolvers.Tag,
+  Vendor: vendorResolvers.Vendor,
+  Shelf: shelfResolvers.Shelf,
   Recipe: recipeResolvers.Recipe,
   InventoryLog: inventoryLogResolvers.InventoryLog,
   Cart: cartResolvers.Cart,
