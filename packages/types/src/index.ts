@@ -345,3 +345,7 @@ export * from './locationRoles'
 // The inventory log kinds and the stock count rule shared by the web and the
 // server (design 2026-11-25, inventory log layout).
 export * from './inventoryLog'
+
+// The catalog name languages and the name helpers shared by the web and the
+// server (design 2026-11-28, catalog names in two languages).
+export * from './catalogNames'
