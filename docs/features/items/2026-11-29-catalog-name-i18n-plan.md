@@ -372,6 +372,32 @@ rows kept by hand.
   `includes` instead of equality (the `Organic Milk` case).
 - Gate.
 
+**As built (T.5).** The command the plan suggested does not work: `tsx` is not a
+dependency of `apps/web` (`pnpm --filter web exec tsx …` fails with `Command "tsx" not
+found`). `apps/server` has it, so run the script with the server's `tsx` and the web's
+tsconfig (for the `@/` alias), from the repo root:
+
+```bash
+pnpm --silent --filter server exec tsx --tsconfig ../web/tsconfig.app.json \
+  ../web/scripts/print-catalog-name-fill.ts
+```
+
+The paths are relative to `apps/server`, because `pnpm --filter server exec` runs there.
+`--silent` keeps pnpm's own lines out of the output. Measured 2026-11-29: exit 0, 6 lists,
+204 rows (2 + 27 + 84 + 19 + 44 + 28). Each list starts with a comment line
+(`-- items (84 rows, columns en, tw)`), then `(VALUES` and one `('en', 'tw')` row per line.
+The migration adds `AS v(en, tw)` after each list.
+
+Two changes from the shapes above:
+
+- `fillMissingName` fills a language only when exactly ONE pair matches. So a stored
+  "piece" gets no TW name even when a caller passes `unitsTwToEn` (14 matches). With this
+  rule the Dexie v23 upgrade's two calls give the same result as the migration's two
+  direction-bound statements.
+- The test "no two rows share a lowercased `en`" does not hold for `unitsTwToEn`: its `en`
+  repeats on purpose ("piece" 14 times, "bunch" twice). That list is matched on `tw` only,
+  so the test checks only `tw` there. The other five lists are checked on both columns.
+
 ### T.6 E2E, docs, gate
 
 - `e2e/tests/onboarding.spec.ts` (local only; it must not join `CLOUD_SPECS`, issue #347):
