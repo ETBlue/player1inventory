@@ -1,0 +1,42 @@
+# Brainstorming: a settings link on item tabs, and one Back rule
+
+Date: 2026-11-30. Owner: ETBlue.
+
+## The request
+
+User story: "As a user I want to be able to edit tags, vendors and recipes from the item
+tabs, so that I don't need to click around when there is something to fix."
+
+Possible solution from the owner: in the item Tags, Vendors and Recipes tabs, add a link
+to the settings pages. Back must return to the item tab when the user entered settings
+through that link.
+
+## What was found in the code first
+
+- On the item Tags, Vendors and Recipes tabs a badge click already selects or unselects the
+  row (a draft, saved with Save). So a link cannot be the badge itself.
+- The settings DETAIL pages (one tag, vendor, recipe, shelf) use `useAppNavigation`'s
+  `goBack`: the newest history entry that is not the same page. So they already return to
+  the page before.
+- The settings LIST pages have a Back in their toolbar on mobile only (`goBack`). On
+  desktop the household sidebar's Back uses `useBackToAppPage`, which goes to the last
+  Pantry, Shopping or Cooking page (`lastAppPage`, households plan decision P9). It skips
+  an item page, so on desktop it would not return to the item tab.
+- `lastAppPage` does not prune the history. If it returned to an item page, the item
+  page's own Back would go to the settings page again: a loop.
+
+## Questions and answers
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | What kind of link: an edit mode, an icon on each badge, or one link per tab? | One link per tab. The owner then proposed: a **settings icon in the top bar**, going to the settings pages |
+| 2 | What does the icon do on the Info, Stock and Log tabs? | **Hide it** |
+| 3 | Desktop sidebar Back after the icon: may an item page count as a place to return to? | **Yes, item pages count too**, for every way into settings |
+| 4 | (Owner, after seeing the design) Can mobile and desktop have the same Back? | **Yes.** "Always let the user go back to where she comes from, except for same-level or lower-level pages. Settings pages are lower than other pages, because entering settings feels like diving deep into the infrastructure" |
+| 5 | An item page opened from a settings page (a tag's Items tab): Back skips the settings page by the rule. Is that wanted? | **No: return to the tag page.** Exception: the page that opened this one directly |
+| 6 | Mobile: the `/settings` menu and the lists at the same level would make a list's Back skip the menu. Menu above the lists? | **Menu above the lists** |
+
+## Decision
+
+See the design doc beside this log:
+`2026-11-30-settings-link-back-levels-design.md`.
