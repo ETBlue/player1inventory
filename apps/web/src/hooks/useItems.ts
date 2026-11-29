@@ -178,7 +178,21 @@ function toCreateItemInput(input: ItemMutationInput): CreateItemInput {
 export function toUpdateItemInput(
   updates: Partial<Item> & Partial<StockFields>,
 ): UpdateItemInput {
-  const { id: _id, createdAt: _c, updatedAt: _u, dueDate, ...rest } = updates
+  const {
+    id: _id,
+    createdAt: _c,
+    updatedAt: _u,
+    dueDate,
+    // Catalog names (plan task W.1). A row read through `deserializeItem`
+    // carries these three as MAPS, and the GraphQL input wants pairs, so a map
+    // here would fail validation. They are left out until task W.4 sends them
+    // as pairs (`toNamePairs`); today `name`, `packageUnit` and
+    // `measurementUnit` still carry the change, as before.
+    names: _names,
+    packageUnitNames: _packageUnitNames,
+    measurementUnitNames: _measurementUnitNames,
+    ...rest
+  } = updates
   return {
     // Non-clearable fields (name, tagIds, quantities, etc.) pass through unchanged.
     // Guard assignments below MUST come after ...rest — they coerce optional fields that

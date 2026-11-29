@@ -325,6 +325,29 @@ describe('toUpdateItemInput', () => {
 
 // ─── the "Active here" switch in the two stock input builders ─────────────────
 
+describe('toUpdateItemInput and the catalog name maps (plan task W.1)', () => {
+  it('does not send the three maps that a read row now carries', () => {
+    // Given an update built from a row read through `deserializeItem`, which
+    // fills `names`, `packageUnitNames` and `measurementUnitNames` as maps
+    const updates: ItemUpdate = {
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      packageUnitNames: { en: 'bottle' },
+      measurementUnitNames: {},
+    }
+
+    // When it is turned into the GraphQL input
+    const input = toUpdateItemInput(updates)
+
+    // Then no map reaches the wire: GraphQL takes pairs there, and a map would
+    // fail validation. Task W.4 sends them as pairs (`toNamePairs`).
+    expect(Object.keys(input)).not.toContain('names')
+    expect(Object.keys(input)).not.toContain('packageUnitNames')
+    expect(Object.keys(input)).not.toContain('measurementUnitNames')
+    expect(input.name).toBe('Milk')
+  })
+})
+
 describe('toStockInput and the "Active here" switch', () => {
   it('sends isActive false, and keeps the target the person set', () => {
     // Given a save that turns the item off here and keeps target 5

@@ -3617,3 +3617,127 @@ describe('setItemRecipesBatch', () => {
     expect(await itemsOf(joining.id)).toEqual([])
   })
 })
+
+// Catalog names plan task W.1: the read boundary. A row with no `names` map
+// (written before Dexie v23, or by an E2E seed) is read with a map built from
+// its old `name`. Each row here is written straight to Dexie, with no map, and
+// each name is Chinese, so a map built the wrong way (or not at all) fails.
+describe('local reads fill the names map of a row that has none', () => {
+  const now = new Date(0)
+
+  beforeEach(async () => {
+    await Promise.all([
+      db.items.clear(),
+      db.itemStocks.clear(),
+      db.tags.clear(),
+      db.tagTypes.clear(),
+      db.vendors.clear(),
+      db.recipes.clear(),
+      db.shelves.clear(),
+    ])
+    await db.items.add({
+      id: 'item-1',
+      name: '牛奶',
+      packageUnit: '瓶',
+      measurementUnit: 'ml',
+      tagIds: [],
+      targetUnit: 'package',
+      consumeAmount: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.itemStocks.add({
+      id: 'stock-1',
+      itemId: 'item-1',
+      locationId: DEFAULT_LOCATION_ID,
+      targetQuantity: 1,
+      refillThreshold: 0,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.tagTypes.add({ id: 'tt-1', name: '類別', color: TagColor.blue })
+    await db.tags.add({ id: 'tag-1', name: '乳製品', typeId: 'tt-1' })
+    await db.vendors.add({ id: 'v-1', name: '全聯', createdAt: now })
+    await db.recipes.add({
+      id: 'r-1',
+      name: '吐司',
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.shelves.add({
+      id: 's-1',
+      name: '早餐',
+      type: 'selection',
+      order: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  })
+
+  it('an old item is read with its name and unit maps', async () => {
+    const one = defined(await getItem('item-1'), 'getItem')
+    const all = elementOf(await getAllItems(), 'getAllItems')
+    const stocked = elementOf(await getStockedItems(), 'getStockedItems')
+    for (const read of [one, all, stocked]) {
+      expect(read.names).toEqual({ tw: '牛奶' })
+      expect(read.packageUnitNames).toEqual({ tw: '瓶' })
+      expect(read.measurementUnitNames).toEqual({ en: 'ml' })
+    }
+  })
+
+  it('old tags and tag types are read with their name maps', async () => {
+    expect(elementOf(await getAllTagTypes(), 'getAllTagTypes').names).toEqual({
+      tw: '類別',
+    })
+    expect(elementOf(await getAllTags(), 'getAllTags').names).toEqual({
+      tw: '乳製品',
+    })
+    expect(
+      elementOf(await getTagsByType('tt-1'), 'getTagsByType').names,
+    ).toEqual({ tw: '乳製品' })
+  })
+
+  it('old vendors, recipes and shelves are read with their name maps', async () => {
+    expect(elementOf(await getVendors(), 'getVendors').names).toEqual({
+      tw: '全聯',
+    })
+    expect(elementOf(await getRecipes(), 'getRecipes').names).toEqual({
+      tw: '吐司',
+    })
+    expect(defined(await getRecipe('r-1'), 'getRecipe').names).toEqual({
+      tw: '吐司',
+    })
+    expect(elementOf(await listShelves(), 'listShelves').names).toEqual({
+      tw: '早餐',
+    })
+    expect(defined(await getShelf('s-1'), 'getShelf').names).toEqual({
+      tw: '早餐',
+    })
+    expect((await updateShelf('s-1', { order: 1 })).names).toEqual({
+      tw: '早餐',
+    })
+  })
+
+  it('a stored map is read as it is, not rebuilt from the old name', async () => {
+    // Given a tag whose map and mirror disagree (the map always wins)
+    await db.tags.put({
+      id: 'tag-1',
+      name: 'Y',
+      names: { en: 'X' },
+      typeId: 'tt-1',
+    })
+    // Then every tag read gives the stored map
+    expect(elementOf(await getAllTags(), 'getAllTags').names).toEqual({
+      en: 'X',
+    })
+  })
+})
+
+// The only row of a one-row list, failing with a readable message otherwise.
+function elementOf<T>(rows: T[], what: string): T {
+  expect(rows, what).toHaveLength(1)
+  return defined(rows[0], what)
+}

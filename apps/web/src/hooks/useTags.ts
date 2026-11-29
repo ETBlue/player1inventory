@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { db } from '@/db'
 import {
   createTag,
@@ -28,6 +29,7 @@ import {
   useUpdateTagMutation,
   useUpdateTagTypeMutation,
 } from '@/generated/graphql'
+import { deserializeTag, deserializeTagType } from '@/lib/deserialization'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { Tag, TagColor, TagType } from '@/types'
 import { useDataMode } from './useDataMode'
@@ -51,9 +53,20 @@ export function useTagTypes() {
     fetchPolicy: 'cache-and-network',
   })
 
+  // Turn the GraphQL names pairs into a map (`deserialize*` in
+  // lib/deserialization.ts). Memoised, so the list keeps its identity while
+  // the Apollo result is the same, the way Apollo's own array did.
+  const cloudData = useMemo(
+    () =>
+      cloud.data?.tagTypes.map((row) =>
+        deserializeTagType(row as Record<string, unknown>),
+      ),
+    [cloud.data],
+  )
+
   if (isCloud) {
     return {
-      data: cloud.data?.tagTypes as TagType[] | undefined,
+      data: cloudData,
       // `&& !cloud.data` — with `cache-and-network` Apollo keeps
       // `loading: true` over cached data. Reporting that as loading puts a
       // spinner in front of a list the user can already read. See `useItems`.
@@ -226,9 +239,20 @@ export function useTags() {
     fetchPolicy: 'cache-and-network',
   })
 
+  // Turn the GraphQL names pairs into a map (`deserialize*` in
+  // lib/deserialization.ts). Memoised, so the list keeps its identity while
+  // the Apollo result is the same, the way Apollo's own array did.
+  const cloudData = useMemo(
+    () =>
+      cloud.data?.tags.map((row) =>
+        deserializeTag(row as Record<string, unknown>),
+      ),
+    [cloud.data],
+  )
+
   if (isCloud) {
     return {
-      data: cloud.data?.tags as Tag[] | undefined,
+      data: cloudData,
       // `&& !cloud.data` — with `cache-and-network` Apollo keeps
       // `loading: true` over cached data. Reporting that as loading puts a
       // spinner in front of a list the user can already read. See `useItems`.
@@ -281,9 +305,20 @@ export function useTagsByType(typeId: string) {
     fetchPolicy: 'cache-and-network',
   })
 
+  // Turn the GraphQL names pairs into a map (`deserialize*` in
+  // lib/deserialization.ts). Memoised, so the list keeps its identity while
+  // the Apollo result is the same, the way Apollo's own array did.
+  const cloudData = useMemo(
+    () =>
+      cloud.data?.tagsByType.map((row) =>
+        deserializeTag(row as Record<string, unknown>),
+      ),
+    [cloud.data],
+  )
+
   if (isCloud) {
     return {
-      data: cloud.data?.tagsByType as Tag[] | undefined,
+      data: cloudData,
       // `&& !cloud.data` — with `cache-and-network` Apollo keeps
       // `loading: true` over cached data. Reporting that as loading puts a
       // spinner in front of a list the user can already read. See `useItems`.

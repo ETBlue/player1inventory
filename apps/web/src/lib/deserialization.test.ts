@@ -6,6 +6,8 @@ import {
   deserializeLocation,
   deserializeRecipe,
   deserializeShelf,
+  deserializeTag,
+  deserializeTagType,
   deserializeVendor,
 } from './deserialization'
 
@@ -361,5 +363,81 @@ describe('deserializeItemStock', () => {
       deserializeItemStock({ ...row, targetQuantity: 0, isActive: true })
         .isActive,
     ).toBe(true)
+  })
+})
+
+// Catalog names plan task W.1. GraphQL answers each names map as a list of
+// `{ lang, value }` pairs; the web keeps a map. Until the documents select
+// `names` (task W.4) a result has no pairs at all, so the map is built from the
+// old `name`, the same as a Dexie row with no map (`lib/catalogRows.ts`).
+describe('catalog names from GraphQL', () => {
+  const pairs = [
+    { __typename: 'LocalizedName', lang: 'en', value: 'Milk' },
+    { __typename: 'LocalizedName', lang: 'tw', value: '牛奶' },
+  ]
+  const both = { en: 'Milk', tw: '牛奶' }
+
+  it('turns the pairs into a map for every catalog type', () => {
+    const base = { id: '1', name: 'Milk', names: pairs }
+    expect(
+      deserializeItem({
+        ...base,
+        tagIds: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }).names,
+    ).toEqual(both)
+    expect(deserializeVendor(base).names).toEqual(both)
+    expect(deserializeRecipe({ ...base, items: [] }).names).toEqual(both)
+    expect(deserializeShelf({ ...base, type: 'selection' }).names).toEqual(both)
+    expect(deserializeTag({ ...base, typeId: 't' }).names).toEqual(both)
+    expect(deserializeTagType({ ...base, color: 'blue' }).names).toEqual(both)
+  })
+
+  it('turns the two unit pair lists of an item into maps', () => {
+    const item = deserializeItem({
+      id: '1',
+      name: 'Milk',
+      names: pairs,
+      packageUnit: 'bottle',
+      packageUnitNames: [
+        { lang: 'en', value: 'bottle' },
+        { lang: 'tw', value: '瓶' },
+      ],
+      measurementUnit: null,
+      measurementUnitNames: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    expect(item.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(item.measurementUnitNames).toEqual({})
+  })
+
+  it('builds the maps from the old fields when the result has no pairs', () => {
+    const item = deserializeItem({
+      id: '1',
+      name: '牛奶',
+      packageUnit: '瓶',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    expect(item.names).toEqual({ tw: '牛奶' })
+    expect(item.packageUnitNames).toEqual({ tw: '瓶' })
+    expect(item.measurementUnitNames).toEqual({})
+    expect(deserializeVendor({ id: 'v', name: '全聯' }).names).toEqual({
+      tw: '全聯',
+    })
+    expect(
+      deserializeTag({ id: 't', name: '乳製品', typeId: 'x' }).names,
+    ).toEqual({ tw: '乳製品' })
+  })
+
+  it('keeps a map that is already a map (a row from a backup file)', () => {
+    // `importData.ts` runs backup rows through `deserializeRecipe`, and a
+    // backup file stores the map, not pairs (design, *Import and export*).
+    expect(
+      deserializeRecipe({ id: 'r', name: 'Toast', names: both, items: [] })
+        .names,
+    ).toEqual(both)
   })
 })

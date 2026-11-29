@@ -1,3 +1,7 @@
+// Every read of the 6 catalog models maps its rows through these, so a row
+// with no names map (written before Dexie v23, or an E2E seed) is read with a
+// map built from its old `name`. See lib/catalogRows.ts.
+import { withItemNames, withNames } from '@/lib/catalogRows'
 import {
   joinItemStock,
   pickStockFields,
@@ -380,7 +384,7 @@ export async function getItem(
   const item = await db.items.get(id)
   if (!item) return undefined
   const stock = await getItemStock(id, locationId)
-  return joinItemStock(item, stock, locationId)
+  return joinItemStock(withItemNames(item), stock, locationId)
 }
 
 export async function getAllItems(
@@ -390,7 +394,7 @@ export async function getAllItems(
   const stocks = await getItemStocksByLocation(locationId)
   const stockByItem = new Map(stocks.map((s) => [s.itemId, s]))
   return items.map((item) =>
-    joinItemStock(item, stockByItem.get(item.id), locationId),
+    joinItemStock(withItemNames(item), stockByItem.get(item.id), locationId),
   )
 }
 
@@ -405,7 +409,8 @@ export async function getStockedItems(
   const result: PantryItem[] = []
   for (let i = 0; i < stocks.length; i++) {
     const item = items[i]
-    if (item) result.push(joinItemStock(item, stocks[i], locationId))
+    if (item)
+      result.push(joinItemStock(withItemNames(item), stocks[i], locationId))
   }
   return result
 }
@@ -881,7 +886,7 @@ export async function createTagType(input: {
 }
 
 export async function getAllTagTypes(): Promise<TagType[]> {
-  return db.tagTypes.toArray()
+  return (await db.tagTypes.toArray()).map(withNames)
 }
 
 export async function updateTagType(
@@ -912,11 +917,11 @@ export async function createTag(input: CreateTagInput): Promise<Tag> {
 }
 
 export async function getAllTags(): Promise<Tag[]> {
-  return db.tags.toArray()
+  return (await db.tags.toArray()).map(withNames)
 }
 
 export async function getTagsByType(typeId: string): Promise<Tag[]> {
-  return db.tags.where('typeId').equals(typeId).toArray()
+  return (await db.tags.where('typeId').equals(typeId).toArray()).map(withNames)
 }
 
 export async function updateTag(
@@ -1226,7 +1231,7 @@ export async function migrateTagColorTints(): Promise<void> {
 
 // Vendor operations
 export async function getVendors(): Promise<Vendor[]> {
-  return db.vendors.toArray()
+  return (await db.vendors.toArray()).map(withNames)
 }
 
 export async function createVendor(
@@ -1281,11 +1286,12 @@ export async function deleteVendor(id: string): Promise<void> {
 // Recipe operations
 
 export async function getRecipes(): Promise<Recipe[]> {
-  return db.recipes.toArray()
+  return (await db.recipes.toArray()).map(withNames)
 }
 
 export async function getRecipe(id: string): Promise<Recipe | undefined> {
-  return db.recipes.get(id)
+  const recipe = await db.recipes.get(id)
+  return recipe && withNames(recipe)
 }
 
 export async function createRecipe(input: {
@@ -1421,11 +1427,12 @@ export async function getItemCountByRecipe(recipeId: string): Promise<number> {
 // Shelf operations
 
 export async function listShelves(): Promise<Shelf[]> {
-  return db.shelves.orderBy('order').toArray()
+  return (await db.shelves.orderBy('order').toArray()).map(withNames)
 }
 
 export async function getShelf(id: string): Promise<Shelf | undefined> {
-  return db.shelves.get(id)
+  const shelf = await db.shelves.get(id)
+  return shelf && withNames(shelf)
 }
 
 export async function createShelf(
@@ -1449,7 +1456,7 @@ export async function updateShelf(
   await db.shelves.update(id, { ...data, updatedAt: new Date() })
   const updated = await db.shelves.get(id)
   if (!updated) throw new Error(`Shelf not found: ${id}`)
-  return updated
+  return withNames(updated)
 }
 
 export async function deleteShelf(id: string): Promise<void> {
