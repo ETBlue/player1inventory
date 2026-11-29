@@ -1,12 +1,72 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it } from 'vitest'
+import i18n from '@/i18n'
+import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
 import * as stories from './TemplateVendorsBrowser.stories'
 
 const { AllVendors, WithSelections } = composeStories(stories)
 
 describe('TemplateVendorsBrowser stories smoke tests', () => {
+  afterEach(async () => {
+    // changeLanguage first: the language detector caches the language, so
+    // removing the key before it would write 'en' back.
+    await i18n.changeLanguage('en')
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+  })
+
   describe('AllVendors', () => {
+    it('user sees the template vendor names in English', () => {
+      render(<AllVendors />)
+      expect(screen.getByText('Costco')).toBeInTheDocument()
+      expect(screen.getByText('PX Mart')).toBeInTheDocument()
+    })
+
+    it('user sees the vendor names in TW after the language changes', async () => {
+      // Given the browser is shown in English
+      render(<AllVendors />)
+      expect(screen.getByText('Costco')).toBeInTheDocument()
+
+      // When the app language changes to TW after the first render
+      await act(async () => {
+        await i18n.changeLanguage('tw')
+      })
+
+      // Then the vendor names follow the language
+      expect(screen.getByText('好市多')).toBeInTheDocument()
+      expect(screen.queryByText('Costco')).not.toBeInTheDocument()
+    })
+
+    it('user can type "costco" in a TW onboarding and see 好市多', async () => {
+      // Given the app language is TW
+      await i18n.changeLanguage('tw')
+      render(<AllVendors />)
+      expect(await screen.findByText('全聯福利中心')).toBeInTheDocument()
+
+      // When the user searches for the English name
+      await userEvent.type(screen.getByRole('textbox'), 'costco')
+
+      // Then the TW row is listed, and other rows are not
+      expect(screen.getByText('好市多')).toBeInTheDocument()
+      expect(screen.queryByText('全聯福利中心')).not.toBeInTheDocument()
+    })
+
+    it('user sees the list leave the language and its saved choice alone', async () => {
+      // Given the app language is TW, and no language choice is saved
+      // (changeLanguage saves one through the detector, so it is removed after)
+      await i18n.changeLanguage('tw')
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+
+      // When the browser is rendered and its effects have run
+      render(<AllVendors />)
+      await act(async () => {})
+
+      // Then nothing was written: no saved choice, and the language is still TW
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+      expect(i18n.language).toBe('tw')
+    })
+
     it('renders the back button', () => {
       render(<AllVendors />)
       expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()

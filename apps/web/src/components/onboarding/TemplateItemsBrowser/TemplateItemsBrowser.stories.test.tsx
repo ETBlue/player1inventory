@@ -1,13 +1,99 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import i18n from '@/i18n'
+import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
+import { defined } from '@/test/narrow'
 import * as stories from './TemplateItemsBrowser.stories'
 
 const { AllItems, WithSelections } = composeStories(stories)
 
 describe('TemplateItemsBrowser stories smoke tests', () => {
+  afterEach(async () => {
+    // changeLanguage first: the language detector caches the language, so
+    // removing the key before it would write 'en' back.
+    await i18n.changeLanguage('en')
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+  })
+
   describe('AllItems', () => {
+    it('user sees the template item names in English', () => {
+      // Given the app language is English (the test default)
+      // When the items browser is rendered
+      render(<AllItems />)
+
+      // Then the names come from the template data
+      expect(screen.getByText('Milk')).toBeInTheDocument()
+      expect(screen.getByText('Pork Belly')).toBeInTheDocument()
+    })
+
+    it('user sees item, tag and tag type names in TW after the language changes', async () => {
+      // Given the browser is shown in English
+      render(<AllItems />)
+      expect(screen.getByText('Milk')).toBeInTheDocument()
+
+      // When the app language changes to TW after the first render
+      await act(async () => {
+        await i18n.changeLanguage('tw')
+      })
+
+      // Then the item names follow the language
+      expect(screen.getByText('牛奶')).toBeInTheDocument()
+      expect(screen.queryByText('Milk')).not.toBeInTheDocument()
+
+      // And the tag badges of the milk row follow it too
+      // (the checkbox sits inside the row's card)
+      const milkCard = defined(
+        screen.getByRole('checkbox', { name: 'Add 牛奶' }).parentElement ??
+          undefined,
+        'the card of the milk row',
+      )
+      expect(within(milkCard).getByText('冷藏')).toBeInTheDocument()
+
+      // And the tag type names in the filter panel follow it too
+      await userEvent.click(screen.getByRole('button', { name: '篩選條件' }))
+      expect(
+        screen.getByRole('button', { name: /保存方式/ }),
+      ).toBeInTheDocument()
+
+      // And the tags inside a tag type dropdown follow it too
+      await userEvent.click(screen.getByRole('button', { name: /保存方式/ }))
+      expect(
+        within(await screen.findByRole('menu')).getByText(/冷藏/),
+      ).toBeInTheDocument()
+    })
+
+    it('user can type "milk" in a TW onboarding and see 牛奶', async () => {
+      // Given the app language is TW
+      await i18n.changeLanguage('tw')
+      render(<AllItems />)
+      expect(await screen.findByText('豬五花')).toBeInTheDocument()
+
+      // When the user searches for the English name
+      await userEvent.click(screen.getByRole('button', { name: '搜尋' }))
+      await userEvent.type(screen.getByRole('textbox'), 'milk')
+
+      // Then the TW row is listed, and other rows are not
+      expect(screen.getByText('牛奶')).toBeInTheDocument()
+      expect(screen.queryByText('豬五花')).not.toBeInTheDocument()
+    })
+
+    it('user sees the list leave the language and its saved choice alone', async () => {
+      // Given the app language is TW, and no language choice is saved
+      // (changeLanguage saves one through the detector, so it is removed after)
+      await i18n.changeLanguage('tw')
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+
+      // When the browser is rendered and its effects have run
+      render(<AllItems />)
+      await act(async () => {})
+
+      // Then nothing was written: no saved choice, and the language is still TW
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+      expect(i18n.language).toBe('tw')
+    })
+
     it('renders the back button', () => {
       render(<AllItems />)
       expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()

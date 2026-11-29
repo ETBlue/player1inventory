@@ -6,13 +6,27 @@ import {
   templateTagTypes,
   templateVendors,
 } from '@/data/template'
+import { templateUnits, type UnitKey } from '@/data/units'
 import {
   createItem,
   createTag,
   createTagType,
   createVendor,
 } from '@/db/operations'
+import { convertDetectedLanguage, type Language } from '@/lib/language'
 import type { TagColor } from '@/types'
+
+// The unit table by key, so a template item's unit key gives its names.
+const unitNamesByKey = new Map<UnitKey, Record<Language, string>>(
+  templateUnits.map((unit) => [unit.key, unit.names]),
+)
+
+function unitName(
+  key: UnitKey | undefined,
+  language: Language,
+): string | undefined {
+  return key === undefined ? undefined : unitNamesByKey.get(key)?.[language]
+}
 
 interface OnboardingSetupInput {
   itemKeys: string[]
@@ -29,8 +43,10 @@ interface OnboardingSetupInput {
  * 3. Selected items with resolved tag IDs
  * 4. Selected vendors
  *
- * Uses i18next.t() (not useTranslation hook) for display names since
- * this runs inside an async mutationFn.
+ * Names come from the template data (`row.names`), in the onboarding
+ * language: the language i18next shows when the mutation runs. The welcome
+ * step sets it. This runs inside an async mutationFn, so it reads i18next
+ * directly, not a React hook.
  *
  * Local-mode only: this hook is always used before the user has set up
  * cloud mode, so it writes directly to Dexie via db operations.
@@ -44,6 +60,7 @@ export function useOnboardingSetup() {
       vendorKeys,
       onProgress,
     }: OnboardingSetupInput) => {
+      const language = convertDetectedLanguage(i18next.language ?? 'en')
       const selectedItems = templateItems.filter((item) =>
         itemKeys.includes(item.key),
       )
@@ -65,7 +82,7 @@ export function useOnboardingSetup() {
       // Step 1: Create tag types — track key → id for use in tags
       const tagTypeIdByKey = new Map<string, string>()
       for (const tt of templateTagTypes) {
-        const name = i18next.t(tt.i18nKey)
+        const name = tt.names[language]
         const created = await createTagType({
           name,
           color: tt.color as TagColor,
@@ -88,7 +105,7 @@ export function useOnboardingSetup() {
 
       while (pending.length > 0) {
         for (const tag of pending) {
-          const name = i18next.t(tag.i18nKey)
+          const name = tag.names[language]
           const typeId = tagTypeIdByKey.get(tag.typeKey)
           if (!typeId) continue
 
@@ -120,19 +137,35 @@ export function useOnboardingSetup() {
 
       // Step 3: Create selected items with resolved tag IDs
       for (const templateItem of selectedItems) {
-        const name = i18next.t(templateItem.i18nKey)
+        const name = templateItem.names[language]
         const tagIds = templateItem.tagKeys
           .map((key) => tagIdByKey.get(key))
           .filter((id): id is string => id !== undefined)
 
-        // No `consumeAmount` here on purpose: `createItem` owns the default
-        // (1), so passing a literal would fork it into a second place to keep
-        // in sync. Same reason no other create caller passes one.
+        // Units, amounts and the consume step come from the template item
+        // (design decisions D15, D21). A unit is stored as its name in the
+        // onboarding language, read from the unit table by its key.
+        // `targetQuantity` is one package, counted in `targetUnit` (D25): `1`
+        // for 'package', `amountPerPackage` for 'measurement' (milk: 936 mL).
+        // template.test.ts checks every measurement item has an amount, so the
+        // `?? 1` is only there for the type.
+        const packageUnit = unitName(templateItem.packageUnit, language)
+        const measurementUnit = unitName(templateItem.measurementUnit, language)
+        const targetQuantity =
+          templateItem.targetUnit === 'measurement'
+            ? (templateItem.amountPerPackage ?? 1)
+            : 1
         await createItem({
           name,
           tagIds,
-          targetUnit: 'package',
-          targetQuantity: 1,
+          ...(packageUnit !== undefined ? { packageUnit } : {}),
+          ...(measurementUnit !== undefined ? { measurementUnit } : {}),
+          ...(templateItem.amountPerPackage !== undefined
+            ? { amountPerPackage: templateItem.amountPerPackage }
+            : {}),
+          targetUnit: templateItem.targetUnit,
+          consumeAmount: templateItem.consumeAmount,
+          targetQuantity,
           refillThreshold: 0,
           packedQuantity: 0,
           unpackedQuantity: 0,
@@ -143,7 +176,7 @@ export function useOnboardingSetup() {
 
       // Step 4: Create selected vendors
       for (const templateVendor of selectedVendors) {
-        const name = i18next.t(templateVendor.i18nKey)
+        const name = templateVendor.names[language]
         await createVendor(name)
         createdCount++
         reportProgress()
