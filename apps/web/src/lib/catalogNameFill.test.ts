@@ -165,6 +165,27 @@ describe('catalogNameFillSql', () => {
     }
   })
 
+  // One block per list: the comment line, then `(VALUES`, then one row per
+  // line. A list that loses a row in print (for example its last one) has
+  // fewer rows than its header says and than the list holds.
+  it('prints every row of every list, as many as the header says', () => {
+    const blocks = sql.split('\n\n')
+    expect(blocks).toHaveLength(6)
+    const row = /^ {2}\('(?:[^']|'')*', '(?:[^']|'')*'\),?$/
+    let total = 0
+    for (const [list, pairs] of Object.entries(fill)) {
+      const block = blocks.find((text) => text.startsWith(`-- ${list} (`))
+      expect(block, list).toBeDefined()
+      const lines = (block ?? '').split('\n')
+      const header = /^-- \w+ \((\d+) rows/.exec(lines[0] ?? '')
+      const rows = lines.filter((line) => row.test(line))
+      expect(Number(header?.[1]), list).toBe(pairs.length)
+      expect(rows, list).toHaveLength(pairs.length)
+      total += rows.length
+    }
+    expect(total).toBe(204)
+  })
+
   it('prints each pair as a quoted (en, tw) row', () => {
     expect(sql).toContain("  ('Milk', '牛奶')")
   })

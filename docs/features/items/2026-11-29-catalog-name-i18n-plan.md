@@ -130,6 +130,34 @@ same index.
 
 ### The migration (task S.2)
 
+`<trim>(x)` below stands for ONE trim expression, written the same way in every place
+(the sort's `WHERE`, the sort's stored value, the fill's match and the guard). It removes
+the same characters as JS `String.prototype.trim()`, so the migration and the Dexie v23
+upgrade (W.2) give the same result:
+
+```sql
+btrim(x, U&'\0020\0009\000A\000B\000C\000D\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF')
+```
+
+- Plain `btrim(x)` removes only the ASCII space. JS `trim()` also removes tab, newline,
+  NBSP (U+00A0), U+3000 (the full-width space, easy to type with a Zhuyin IME) and more.
+  A review of T.5 ran both fills on 2,464 inputs: they differed only on such names. For
+  example `牛奶　` (U+3000) gave `{ tw: '牛奶　' }` with no EN in the migration, and
+  `{ tw: '牛奶', en: 'Milk' }` in Dexie. `Milk\t` and a name that is only `\t` differed
+  the same way.
+- The list is the ECMAScript *WhiteSpace* and *LineTerminator* sets (ES2024, sections
+  12.2 and 12.3): TAB, VT, FF, ZWNBSP (U+FEFF), every `Zs` character (U+0020, U+00A0,
+  U+1680, U+2000–U+200A, U+202F, U+205F, U+3000), and LF, CR, LS (U+2028), PS (U+2029).
+  25 characters. Checked with Node: exactly these 25 code points give `"" === c.trim()`.
+- **Write every character as a `U&'\XXXX'` escape, not as `E' \t\n\v\f\r'`.** Postgres
+  escape strings know `\b \f \n \r \t` but NOT `\v`: an unknown escape is the letter
+  itself, so `E'\v'` is `'v'`, and the trim would cut a leading or trailing `v` from a
+  name (`vinegar` → `inegar`). `U&'…'` needs `standard_conforming_strings = on`, the
+  Postgres default since 9.1.
+- Do not use a regular expression `\s` instead. Postgres `\s` is not the same set as JS
+  `trim()`.
+- The SQL comment says why this trim exists and names the ECMAScript sets.
+
 ```sql
 -- 1. columns (constant default, so no row is left NULL)
 ALTER TABLE "Item" ADD COLUMN "names" JSONB NOT NULL DEFAULT '{}',
@@ -140,33 +168,63 @@ ALTER TABLE "Tag" ADD COLUMN "names" JSONB NOT NULL DEFAULT '{}';
 
 -- 2. the sort (decision 7). The same ranges as nameLanguageOf; see the comment on the rare blocks
 UPDATE "Item" SET "names" = jsonb_build_object(
-  CASE WHEN "name" ~ '[㐀-䶿一-鿿豈-﫿]' THEN 'tw' ELSE 'en' END, "name")
-WHERE btrim("name") <> '';
+  CASE WHEN "name" ~ '[㐀-䶿一-鿿豈-﫿]' THEN 'tw' ELSE 'en' END, <trim>("name"))
+WHERE <trim>("name") <> '';
 UPDATE "Item" SET "packageUnitNames" = jsonb_build_object(
-  CASE WHEN "packageUnit" ~ '[㐀-䶿一-鿿豈-﫿]' THEN 'tw' ELSE 'en' END, "packageUnit")
-WHERE "packageUnit" IS NOT NULL AND btrim("packageUnit") <> '';
+  CASE WHEN "packageUnit" ~ '[㐀-䶿一-鿿豈-﫿]' THEN 'tw' ELSE 'en' END, <trim>("packageUnit"))
+WHERE "packageUnit" IS NOT NULL AND <trim>("packageUnit") <> '';
 -- … "measurementUnit"; the other five tables like "Item"."names"
 
 -- 3. the template fill, two statements per list: fill EN from TW, then TW from EN
 UPDATE "Item" AS t SET "names" = t."names" || jsonb_build_object('en', v.en)
-FROM (VALUES ('Milk', '牛奶'), … ) AS v(en, tw)
-WHERE NOT (t."names" ? 'en') AND lower(btrim(t."name")) = lower(v.tw);
+FROM
+-- items (84 rows, columns en, tw)
+(VALUES ('Milk', '牛奶'), … ) AS v(en, tw)
+WHERE NOT (t."names" ? 'en') AND lower(<trim>(t."name")) = lower(v.tw);
 UPDATE "Item" AS t SET "names" = t."names" || jsonb_build_object('tw', v.tw)
-FROM (VALUES …) AS v(en, tw)
-WHERE NOT (t."names" ? 'tw') AND lower(btrim(t."name")) = lower(v.en);
--- … "Tag", "TagType", "Vendor"; both unit columns with unitsTwToEn / unitsEnToTw
+FROM
+-- items (84 rows, columns en, tw)
+(VALUES …) AS v(en, tw)
+WHERE NOT (t."names" ? 'tw') AND lower(<trim>(t."name")) = lower(v.en);
+-- … "Tag", "TagType", "Vendor"
+
+-- the unit columns: EN from TW with unitsTwToEn (matched on v.tw), TW from EN with
+-- unitsEnToTw (matched on v.en). Never unitsTwToEn for TW from EN: "piece" is 14 rows of
+-- it, and Postgres would pick one of 14 TW names at random.
+UPDATE "Item" AS t SET "packageUnitNames" = t."packageUnitNames" || jsonb_build_object('en', v.en)
+FROM
+-- unitsTwToEn (44 rows, columns en, tw)
+(VALUES …) AS v(en, tw)
+WHERE NOT (t."packageUnitNames" ? 'en') AND lower(<trim>(t."packageUnit")) = lower(v.tw);
+UPDATE "Item" AS t SET "packageUnitNames" = t."packageUnitNames" || jsonb_build_object('tw', v.tw)
+FROM
+-- unitsEnToTw (28 rows, columns en, tw)
+(VALUES …) AS v(en, tw)
+WHERE NOT (t."packageUnitNames" ? 'tw') AND lower(<trim>(t."packageUnit")) = lower(v.en);
+-- … the same two for "measurementUnit" / "measurementUnitNames"
 
 -- 4. the guard
 DO $$ DECLARE n integer; BEGIN
-  SELECT count(*) INTO n FROM "Item" WHERE btrim("name") <> '' AND "names" = '{}';
+  SELECT count(*) INTO n FROM "Item" WHERE <trim>("name") <> '' AND "names" = '{}';
   IF n > 0 THEN RAISE EXCEPTION 'Item: % rows with a name have no names after the backfill', n; END IF;
   -- … one block per table, and one for each unit column
 END $$;
 ```
 
-- `btrim` on the sort condition: a blank `name` is left at `'{}'` instead of becoming
+- `<trim>` on the sort condition: a blank `name` is left at `'{}'` instead of becoming
   `{"en": ""}`, which `normaliseNames` would never write. The guard skips those rows too.
-- The sort stores the name as it is (not trimmed), the same value the mirror holds.
+- **The sort stores the TRIMMED name** in `names`, the same as `namesFromLegacyName` in
+  W.2. The `name` mirror column is not changed: it keeps the name as it is.
+- **Which unit list goes in which statement:** EN from TW on a unit column uses
+  `unitsTwToEn`, matched on `lower(<trim>(t."packageUnit")) = lower(v.tw)` (and the same
+  for `measurementUnit`). TW from EN uses `unitsEnToTw`, matched on `v.en`.
+- **How the printed lists are pasted.** The T.5 command prints each list as a comment line
+  (`-- items (84 rows, columns en, tw)`), then `(VALUES`, the rows and `)`. Each list is used
+  by two statements, so paste it twice: after `FROM`, then `AS v(en, tw)`. The comment line
+  can sit right after `FROM`, so `FROM` + the paste + `AS v(en, tw)` is valid SQL. (Another
+  way: define each list once in a temporary table or a `WITH`; a `WITH` covers one
+  statement only, so a temporary table is the one that saves the second paste. Pasting
+  twice is simpler to read and to compare with the printed output.)
 - `lower()` in Postgres and `toLowerCase()` in JS agree for Latin and Han text; the fill pairs
   hold no other script. Say so in the SQL comment.
 - The `?` operator is plain SQL here; no Prisma `$queryRaw` placeholder is involved.
@@ -450,6 +508,15 @@ one migration; three mirror columns until the cleanup PR; 6 more GraphQL fields.
   name once, D7); why the guard exists here (the `'{}'` default can hide a backfill that
   missed rows); the two regular expressions and the rare Han blocks where they differ; that
   the lists are frozen and no test compares them with the template (D8).
+- Four rules from the review of T.5 (details in *The migration (task S.2)* above):
+  - one trim, `<trim>`, everywhere: the sort's `WHERE`, the sort's stored value, the fill's
+    match and the guard. It removes the 25 characters JS `trim()` removes, each written as a
+    `U&'\XXXX'` escape (never `E'\v'`, which Postgres reads as `v`; never a regexp `\s`);
+  - the sort stores the TRIMMED name in `names`; the `name` mirror stays as it is;
+  - unit columns: EN from TW uses `unitsTwToEn` matched on `v.tw`; TW from EN uses
+    `unitsEnToTw` matched on `v.en`; never `unitsTwToEn` for TW from EN;
+  - each name list is pasted twice (after `FROM`, then `AS v(en, tw)`), or defined once in a
+    temporary table.
 - `apps/server/prisma/CLAUDE.md`: a new named shape, "a constant default PLUS backfill
   `UPDATE`s PLUS a guard", with this migration as the model, next to the `isActive` exception
   (the design asks for this).
@@ -462,11 +529,13 @@ one migration; three mirror columns until the cleanup PR; 6 more GraphQL fields.
     BEFORE the last deploy. Each read there gets a `select`; each create there becomes raw
     SQL. Lines 844–905 (the seed and the counts) are early; check every one.
   - `seedCatalogNames` (raw SQL, before the last deploy): items `Milk`, `牛奶`, `Kirkland 牛奶`,
-    `Organic Milk`, `' milk '`; a vendor `IKEA` and `7-ELEVEN`; a tag `Snacks`; a recipe
+    `Organic Milk`, `' milk '`, `牛奶　` (ending in U+3000, the full-width space), `Milk\t`
+    (ending in a tab), and a name that is only `\t`; a vendor `IKEA` and `7-ELEVEN`; a tag `Snacks`; a recipe
     `Toast`; a shelf `Top`; an item with `packageUnit` `bottle`, `ML`, `顆`, `piece`,
     `bunch`, `''` and `NULL`.
   - `assertCatalogNames` (after it): `Milk` → `{ en: Milk, tw: 牛奶 }`; `牛奶` →
-    `{ tw: 牛奶, en: Milk }`; `Kirkland 牛奶` → `{ tw }` only; `Organic Milk` → `{ en }` only;
+    `{ tw: 牛奶, en: Milk }`; `牛奶　` → `{ tw: 牛奶, en: Milk }` (trimmed, so the same as
+    the Dexie fill); `Milk\t` → `{ en: Milk, tw: 牛奶 }`; `\t` → `{}`; `Kirkland 牛奶` → `{ tw }` only; `Organic Milk` → `{ en }` only;
     `IKEA` → both `IKEA`; `7-ELEVEN` → `en: 7-ELEVEN` and the template's TW; `Toast` and `Top`
     → `{ en }` only (no recipe or shelf templates); units `bottle` → `{ en, tw: 瓶 }`, `ML` →
     `{ en: ML, tw: 毫升 }`, `顆` → `{ tw: 顆, en: piece }`, `piece` and `bunch` → no `tw`;
