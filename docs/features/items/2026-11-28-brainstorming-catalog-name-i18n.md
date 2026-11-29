@@ -1,7 +1,7 @@
 # Brainstorming: catalog names in two languages (English and Traditional Chinese)
 
 Date: 2026-11-28 (questions asked on 2026-11-27 and 2026-11-28; the design's open questions
-answered on 2026-11-29). Design:
+answered on 2026-11-29, in a second and a third round). Design:
 `2026-11-28-catalog-name-i18n-design.md`. Plan: not written yet.
 
 Branch: `feature/catalog-name-i18n`, from `develop` at `0bc5b87a`.
@@ -230,3 +230,73 @@ table, with a short list of points that are still open.
 - **No migration test (D8).** A migration is fixed once it ships, so a test that compares it
   with later template data could only fail for no reason.
 - **Aliases apart (D10).** A nickname has no language, so it does not fit the name map.
+
+## Third round: units, amounts and a larger template (owner, 2026-11-29)
+
+The design numbers these answers D15 to D23.
+
+### Questions and answers
+
+| # | Question | Owner answer |
+|---|---|---|
+| D15 | Should the apply dialog offer more than names and tags? | **Yes: the units and the consume amount.** The units are one group: package unit, measurement unit and amount per package. The consume amount comes with its `targetUnit`. Each row is checked when the item's field is empty, and unchecked when it already has a different value, the same as names. Items only. Vendors, recipes and shelves stay out: issue #454 |
+| D16 | Template suggestions in search boxes? (open point 1) | **No.** The owner agreed with the design |
+| D17 | The "Other languages" fold on the tag type edit dialog and the shelf page? (open point 2) | **Yes**, the owner agreed |
+| D18 | Aliases? | **Issue #455**: search only, shown nowhere, not the old `name` column |
+| D19 | What should the template hold? | **The owner asked to base it on their own dev data.** The main session drafted about 64 new items from it, with units and amounts, and the owner approved the drafts. With the 20 of today that is 84 items |
+| D20 | Which units go in the built-in table? | **All common TW units.** Keep an EN word where English has one. The owner: "mapping all of them to piece in EN is ok" for the other TW measure words. 串 and 把 are both "bunch" |
+| D21 | Does a template item store `targetUnit`? | **Yes.** The owner's data has items with a measurement unit that are still consumed by the package (75% alcohol: 500 mL a bottle, consume 0.25 bottle) |
+| D22 | Which tags do new template items get? | Map each one onto the 23 template tags of today. List the new template tags this needs. Do not copy the owner's own tags |
+| D23 | The TW labels of the new screens? | The owner checks them on the UI after the implementation |
+
+### How the template draft was made
+
+- **The main session read the owner's dev data, read-only**, to see which items, units and
+  amounts a real household uses. Nothing was written to any database.
+- **Left out on purpose:** brand names (for example C-1000, Centrum, Pocari Sweat,
+  Mentholatum, Yuskin, ESL) and test rows. A template must be general, and a brand name
+  belongs to one shop.
+- Only the draft tables (item, units, amount, consume) were carried into the design. No
+  other household data is copied into the docs.
+
+### Decision (third round)
+
+- The apply dialog offers names, tags, the unit group and the consume amount (D15).
+- The template grows to 84 items and 27 tags (D19, D22), and each item states its units,
+  amount per package, `targetUnit` and consume amount (D21).
+- A built-in table of 44 units, shown in both unit fields, with 14 TW measure words as EN
+  "piece" and 2 as EN "bunch" (D20).
+- The one-time fill (migration and Dexie upgrade) fills TW → EN for every unit, and EN → TW
+  only for an EN name that belongs to one unit. "piece" and "bunch" never fill a TW name.
+- Open points 1, 2, 3 and 5 of the second round are closed. The design keeps a short list
+  of new open points (onboarding's `targetQuantity`, what "empty" means for the consume
+  amount, the proposed tags, the EN names).
+
+### Rationale (third round)
+
+- **Units and amounts in the dialog (D15).** Most of the work of setting up an item is its
+  units and its consume amount, not its name. The template now knows them.
+- **The units as one group.** The amount per package is counted in the measurement unit.
+  Applying one of the three without the others could make a wrong item.
+- **"piece" for measure words (D20).** English has no word for most TW measure words (顆,
+  條, 根 …). One plain word is better than a made-up one. The cost is that "piece" cannot
+  tell which TW word to fill, so the fill does not guess, and the suggestion list shows
+  "piece · 顆" so the person can choose.
+- **`targetUnit` on every item (D21).** It cannot always be worked out from the units, as
+  the 75% alcohol row shows. A stated value cannot be guessed wrong.
+- **The owner's data as the source (D19).** These are items a real household in Taiwan
+  buys, with real pack sizes. Brand names were removed so the template stays general.
+- **Map onto the template's own tags (D22).** The template keeps a small, general tag tree.
+  A household's own tags are personal.
+
+### What the design chose where the answers left room
+
+- **Units in a template item are keys into the unit table** (`packageUnit: 'bottle'`), not
+  names maps. Each unit's two names live in one place; a typo in a key fails `tsc`; the 16
+  rows that share an EN name need a key to tell them apart anyway.
+- **Four new template tags:** Bakery (麵包糕點), Supplements (保健食品), Medical Supplies
+  (醫療用品) and Household Supplies (生活用品). Fruits and Mushrooms already existed.
+- **Item keys** are the EN name in kebab case (`king-oyster`, `alcohol-75`).
+- **Two TW names of today's items differ from the draft:** pork belly stays 豬五花 (draft
+  五花肉), cooking oil stays 油 (draft 食用油). The template keeps today's names.
+

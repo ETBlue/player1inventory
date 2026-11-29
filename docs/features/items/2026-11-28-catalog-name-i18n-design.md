@@ -1,8 +1,9 @@
 # Design: catalog names in two languages (English and Traditional Chinese)
 
-Date: 2026-11-28. Owner answers recorded 2026-11-29. Brainstorming:
-`2026-11-28-brainstorming-catalog-name-i18n.md`. Plan: not written yet. Issue for more
-languages: #450.
+Date: 2026-11-28. Owner answers recorded 2026-11-29 (second round D1 to D14, third round
+D15 to D23). Brainstorming: `2026-11-28-brainstorming-catalog-name-i18n.md`. Plan: not
+written yet. Issues: #450 (more languages), #454 (recipes, shelves and vendor and recipe
+links in the template), #455 (aliases).
 
 File names and line numbers are on `develop` at `0bc5b87a`.
 
@@ -17,13 +18,18 @@ File names and line numbers are on `develop` at `0bc5b87a`.
 2. **Relations.**
    - It waits for PR B of the relations Save (`feature/item-relations-save-web`). Both
      change the item Tags, Vendors and Recipes tabs (decision 13 of the brainstorming log).
-   - A small web PR first moves the template names out of the locale files into the
-     template data (decision D8). It changes nothing a person sees.
+   - A web PR first moves the template names out of the locale files into the template
+     data (decision D8). It also adds the built-in unit table and grows the template from
+     20 to 84 items, each with units, amount per package, target unit and consume amount
+     (decisions D19 to D22). Its only visible change is in local onboarding.
    - Then server first, then web, in two releases (decision 12). The server PR adds columns
      and optional GraphQL fields only, so today's web keeps working against it.
    - Issue #450 (six more languages) builds on this. It must need no migration.
    - A later cleanup PR removes the old `name` column (decision D10).
-   - Household nicknames (aliases) are a separate future feature (decision D10).
+   - Household nicknames (aliases) are a separate future feature: issue #455 (decisions
+     D10, D18).
+   - Recipes, shelves, and vendor and recipe links in the template are issue #454
+     (decision D15).
    - It blocks nothing else.
 3. **What the user gets** once both releases are merged AND deployed:
    - A switch of the app language also switches every catalog name that has a name in that
@@ -41,7 +47,12 @@ File names and line numbers are on `develop` at `0bc5b87a`.
      name as a grey placeholder.
    - While a person types a name, a list suggests matching template entries (for example
      "Milk / 牛奶"). Picking one opens a dialog where the person chooses which names and
-     tags to apply. Nothing is applied without that choice.
+     tags to apply. For an item it also offers the units (package unit, measurement unit,
+     amount per package) and the consume amount. Nothing is applied without that choice.
+   - While a person types a unit, a list suggests units from a built-in table of 44
+     common units, shown in both languages ("bottle · 瓶").
+   - Onboarding offers 84 template items instead of 20, and each one is created with its
+     units, amount per package and consume amount already set.
    - Search finds a row by any of its names. Typing "milk" in a TW app finds 牛奶.
    - Sorting by name in a TW app uses Zhuyin (ㄅㄆㄇ) order where the browser supports it.
    - The cart and cooking log rows of a deleted vendor or recipe show its name in the app
@@ -67,8 +78,10 @@ File names and line numbers are on `develop` at `0bc5b87a`.
      today*), and most catalog ones must move to the helper. Each of the 6 GraphQL types gets
      one more field to select. The old `name` column stays as a mirror until the cleanup PR,
      so there are two places that hold a name until then. The SQL migration holds a fixed
-     copy of the template names. Every edit form gets a bigger name field. Two new dialogs
-     (apply a template, confirm new tags) and one suggestion list are new UI to test.
+     copy of the template names and the unit names (about 176 pairs). Every edit form gets
+     a bigger name field. Two new dialogs (apply a template, confirm new tags) and two
+     suggestion lists (names, units) are new UI to test. The template grows from 64 rows
+     to 132, plus a unit table of 44 rows, all kept by hand.
 
 ## Today
 
@@ -163,14 +176,37 @@ means two values per item:
   as `name`, and go in the same cleanup PR.
 - `ItemForm` (the item Info page) shows each unit field with the same **Other languages**
   fold.
-- **A small built-in table of common units** (in the web, for example pack/包, bottle/瓶,
-  box/盒, bag/袋, can/罐, piece/個, g/公克, kg/公斤, ml/毫升, L/公升). While a person types
-  in a unit field, it shows matching units as suggestions, matched in both languages.
-  Picking one sets the unit in both languages at once. It needs no apply dialog: a unit has
-  nothing but its names, and the pick is the person's own choice. The exact list is a plan
-  task, written with the owner.
+- **A built-in table of common units** (decision D20), `templateUnits` in
+  `apps/web/src/data/units.ts` (new, in the template PR). It holds **all common TW units,
+  44 rows**. The full list is in *Appendix A*. Each row has a `key`, a `names` map and a
+  group.
+  - Where English has a real word, the row keeps it (瓶 bottle, 片 slice, 錠 tablet).
+  - Every other TW measure word maps to EN **"piece"**: 14 rows (個, 顆, 粒, 根, 支, 條,
+    塊, 隻, 尾, 朵, 球, 枚, 段, 艘). The owner said this is OK.
+  - 串 and 把 both map to EN **"bunch"**. The same rules as "piece" apply to them.
+  - So 16 rows share an EN name with another row. Their keys tell them apart
+    (`piece-ke` is 顆, `bunch-ba` is 把).
+- **One table for both unit fields.** Its suggestions show in the package unit field AND
+  in the measurement unit field. The owner uses 個 and 顆 in both.
+- **The suggestion list.** While a person types in a unit field, it shows matching units,
+  matched in both languages (`namesInclude`). Each row shows both names, the app language
+  first: "bottle · 瓶" in an EN app, "瓶 · bottle" in a TW app. For the shared rows this is
+  what tells them apart: typing "piece" in an EN app lists 14 rows, "piece · 顆",
+  "piece · 個", and so on.
+- **A pick sets the unit in both languages at once**, from the table row. It needs no
+  apply dialog: a unit has nothing but its names, and the pick is the person's own choice.
+- **The one-time fill never fills TW from a shared EN name** (decision D20). The
+  migration and the Dexie v23 upgrade fill the second unit name from the table:
+  - TW → EN always fills. A stored 顆 gets "piece"; a stored 把 gets "bunch".
+  - EN → TW fills only when the EN name belongs to ONE row. A stored "bottle" gets 瓶. A
+    stored "piece" or "bunch" gets no TW name, because there is no single right answer.
+  - Matching is the same as for names: whole names only, case-insensitive, trimmed
+    (decision D14). So "ML" matches "mL".
+  - 28 of the 44 rows have an EN name of their own. The script that prints the frozen list
+    counts this from the table (see *The migration*).
 - `DEFAULT_PACKAGE_UNIT = 'pack'` is shown when an item has no unit. It becomes an i18n key
-  for display, so a TW user sees 包, not "pack". The stored value does not change.
+  for display, so a TW user sees 包, not "pack". The stored value does not change. "pack"
+  / 包 is also a row of the table.
 
 ## The GraphQL change (server PR)
 
@@ -234,7 +270,14 @@ template fill. A plan task adds this second shape to that file.
    '[㐀-䶿一-鿿豈-﫿]' THEN 'tw' ELSE 'en' END, "name")`. The same for the two unit columns,
    only where the unit is not `NULL` and not `''`.
 3. **The template fill (decision 7):** one `UPDATE … FROM (VALUES …)` per model kind
-   (`TagType`, `Tag`, `Item`, `Vendor`), with the template pairs as a fixed list.
+   (`TagType`, `Tag`, `Item`, `Vendor`), with the template pairs as a fixed list. It fills
+   NAMES only. It never writes an item's units, amount per package, target unit or consume
+   amount from the template.
+   - **The unit fill** (decision D20) is two more `UPDATE … FROM (VALUES …)` on each of
+     `"packageUnitNames"` and `"measurementUnitNames"`. The TW → EN list has all 44 unit
+     pairs. The EN → TW list has only the 28 pairs whose EN name is used by one row; the
+     script leaves out the 14 "piece" rows and the 2 "bunch" rows. So a stored "piece"
+     keeps `{ en: 'piece' }` only.
    - **Whole names only** (decision D14): `lower(trim("name"))` must equal a template name
      in either language. "Organic Milk" does not match "Milk".
    - It sets only the language that is still missing.
@@ -252,7 +295,9 @@ template fill. A plan task adds this second shape to that file.
 more rare blocks; a name using only those would go to `en` in SQL and `tw` in JS. That is
 accepted and written in the SQL comment. `verify-migration.ts` seeds rows BEFORE the last
 deploy (`Milk`, `牛奶`, `Kirkland 牛奶`, `IKEA`, `7-ELEVEN`, `Organic Milk`, an empty unit, a
-`NULL` unit) and reads them back after it.
+`NULL` unit, and the units `bottle`, `ML`, `顆`, `piece` and `bunch`) and reads them back
+after it. `piece` and `bunch` must come back with no `tw` key; `顆` must come back with
+`en: 'piece'`.
 
 **It is additive.** The server that runs before the migration ignores the new columns. A
 server that runs after it writes them.
@@ -263,7 +308,7 @@ The templates live in the web (`template.ts`). A SQL migration cannot read them.
 
 | Option | Where | Good | Bad |
 |---|---|---|---|
-| **1. A fixed list inside the SQL migration** (chosen) | the migration file | runs once, for every household, at deploy time, with no role and no tab open; real SQL; checked by `verify-migration.ts` | a copy of 64 pairs, frozen on the day it was written. A later template change does not reach it, and does not need to: the suggestion list offers the new names to people who type them |
+| **1. A fixed list inside the SQL migration** (chosen) | the migration file | runs once, for every household, at deploy time, with no role and no tab open; real SQL; checked by `verify-migration.ts` | a copy of about 176 pairs (132 template rows and 44 units), frozen on the day it was written. A later template change does not reach it, and does not need to: the suggestion list offers the new names to people who type them |
 | 2. The web fills on load | each tab, after the web release | reads the live template data | needs a `manager` (a `member` cannot write); two tabs at once; many writes and `CATALOG` events; a household nobody opens is never filled |
 | 3. Fill at display time only | `displayName` looks up a template when a language is missing | no writes | search, export and the form would not see the name; every display pays a lookup |
 | 4. Move the template data into `@p1i/types` | shared code | one copy for web and server | the SQL migration still cannot import it; a big move for one migration |
@@ -271,13 +316,16 @@ The templates live in the web (`template.ts`). A SQL migration cannot read them.
 **Chosen: option 1 for the server, and the Dexie upgrade for local mode.**
 
 - **The frozen list (decision D8).** A short script reads the template data (the `names` map
-  of each row, after the template PR) and prints the `VALUES` list. It runs ONCE, when the
+  of each row, after the template PR) and the unit table, and prints the `VALUES` lists. For
+  the EN → TW unit list it counts each EN unit name (case-insensitive) and leaves out every
+  name used by more than one row. It runs ONCE, when the
   migration is written. Its output is pasted into the migration and committed. The plan
   records the command. A migration never changes after it ships, so there is **no test**
   that compares the migration with the template, and a later template change cannot make
   anything fail.
 - **Local mode:** the Dexie v23 upgrade does the same sort and the same whole-name fill, with
-  the same rules (decisions D9, D14). It runs in the web, so it imports the template data
+  the same rules (decisions D9, D14, and D20 for units). It runs in the web, so it imports
+  the template data and the unit table
   directly. It does not need `i18next`, which may not be ready when the database opens,
   because the names are now in the template data itself.
 - **After the release there is no automatic fill** (decision D6). A new name gets a second
@@ -290,21 +338,57 @@ The templates live in the web (`template.ts`). A SQL migration cannot read them.
 Each row gets a `names` map, the same shape as a catalog row:
 
 ```ts
+// apps/web/src/data/units.ts (new)
+export const templateUnits = [
+  { key: 'bottle', group: 'container', names: { en: 'bottle', tw: '瓶' } },
+  { key: 'piece-ke', group: 'piece', names: { en: 'piece', tw: '顆' } },
+  // … 44 rows, see Appendix A
+] as const satisfies readonly TemplateUnit[]
+export type UnitKey = (typeof templateUnits)[number]['key']
+
+// apps/web/src/data/template.ts
 export interface TemplateItem {
   key: string
   names: LocalizedNames          // { en: 'Milk', tw: '牛奶' }
   tagKeys: string[]
+  packageUnit?: UnitKey          // 'bottle'
+  measurementUnit?: UnitKey      // 'ml'
+  amountPerPackage?: number      // 936, in the measurement unit
+  targetUnit: 'package' | 'measurement'
+  consumeAmount: number          // in targetUnit
 }
 ```
 
 - `i18nKey` goes away on all four kinds (`TemplateTagType`, `TemplateTag`, `TemplateItem`,
   `TemplateVendor`).
-- **One-time move.** The PR that moves them checks once, in that PR, that every row keeps
-  the same EN and TW names as before. Then it deletes the `template.*` keys from `en.json`
-  and `tw.json`. No test stays behind to compare them.
-- Onboarding reads the names from the template data (see *Onboarding*).
-- Nothing a person sees changes. This PR needs no deploy order, because it touches no
-  GraphQL document.
+- **Units are references to the unit table, not names maps.** A template item says `packageUnit: 'bottle'`. Code that
+  needs the names (the apply dialog, onboarding) reads them from `templateUnits`.
+  - Each unit's two names live in one place, so 84 items cannot hold 84 slightly different
+    copies of "bottle / 瓶".
+  - `UnitKey` is a union of the 44 keys, so a typo in a template item fails `tsc`.
+  - The 16 rows that share an EN name need a key anyway to tell them apart. A names map
+    `{ en: 'piece', tw: '顆' }` would work too, but it repeats the pair in every item.
+  - The migration script, the Dexie upgrade and the unit suggestions all read the same
+    table.
+- **`targetUnit` is stored on every template item** (decision D21). Usually it follows from
+  the units: an item with a measurement unit is consumed in that unit. But the owner's data
+  has items that are not: 75% alcohol is 500 mL a bottle, consumed 0.25 bottle at a time.
+  So the template states it, and never guesses it.
+- **The template grows to 84 items** (decision D19): the 20 of today and 64 new ones, drawn
+  from the owner's own data. Brand names and test rows were left out on purpose. The full
+  list is in *Appendix C* and *Appendix D*.
+- **Four new template tags** (decision D22), so 27 in all. New items map onto the 23
+  existing tags where one fits. See *Appendix B*.
+- **One-time move.** The PR that moves them checks once, in that PR, that every one of the
+  64 rows of today keeps the same EN and TW names as before. Then it deletes the
+  `template.*` keys from `en.json` and `tw.json`. No test stays behind to compare them.
+  - Two of today's items have a TW name that differs from the owner's draft table: pork
+    belly stays 豬五花 (draft: 五花肉) and cooking oil stays 油 (draft: 食用油). The move
+    keeps today's names, as the owner asked.
+- Onboarding reads the names, units and amounts from the template data (see *Onboarding*).
+- **What a person sees change:** only local onboarding. It lists 84 items, and the items
+  it creates have units and a consume amount. Nothing else changes. This PR needs no deploy
+  order, because it touches no GraphQL document.
 - It comes first, so the migration script of the server PR and the Dexie upgrade read the
   final shape.
 
@@ -314,7 +398,7 @@ export interface TemplateItem {
 |---|---|
 | Onboarding runs before sign-in, in local mode and offline | a server table would not be reachable there |
 | No site-admin role exists | nobody could edit a server-side template without a release anyway |
-| It is tiny | 64 rows |
+| It is small | 132 rows and 44 units after decision D19 (64 rows before) |
 
 - **If it grows a lot**, the first step is a separate JSON file, loaded when needed and
   cached by the service worker. It is still frontend data.
@@ -329,7 +413,10 @@ export interface TemplateItem {
 - **The upgrade:** for each row of `items`, `tags`, `tagTypes`, `vendors`, `recipes`,
   `shelves`: when `names` is missing, `names = namesFromLegacyName(name)`, then the
   whole-name template fill (the same rules as the migration). The same sort for the two unit
-  fields on `items`. Idempotent: a row that has `names` is left alone.
+  fields on `items`, then the unit fill from `templateUnits`: TW → EN always, EN → TW only
+  for an EN name of one row (never "piece" or "bunch"). Like the migration, it never writes
+  units, amounts, target unit or consume amount from a template item. Idempotent: a row that
+  has `names` is left alone.
 - **`on('populate')` needs nothing**: a fresh database has no rows, and onboarding writes
   `names`.
 - **`operations.ts`:** every create and update of the 6 models writes `names` and the
@@ -432,6 +519,8 @@ Name
     `RecipeInfoForm`);
   - the tag type edit dialog (`EditTagTypeDialog` with `TagTypeInfoForm`);
   - the shelf page (`settings/household/shelves/$shelfId.tsx`).
+  - The owner confirmed the last two (decision D17). Without a fold there, the second name
+    of a tag type or a shelf could not be typed.
 - **Create dialogs show only the app-language field**, with no fold: `NewItemDialog`,
   `AddNameDialog`, `NewVendorDialog`, `NewRecipeDialog`, `AddShelfDialog`, and the "New tag"
   from the item Tags tab. A person who wants the other name opens the edit form, or picks a
@@ -487,13 +576,13 @@ person sees suggestions and chooses what to apply.
 
 | Field | Suggestion list | Why |
 |---|---|---|
-| item name: `NewItemDialog`, the item Info page | yes | the templates hold 20 items; this is where most names are typed |
-| tag name: the tag edit page, `AddNameDialog` for tags, "New tag" from the item Tags tab | yes | the templates hold 23 tags |
+| item name: `NewItemDialog`, the item Info page | yes | the templates hold 84 items (decision D19); this is where most names are typed |
+| tag name: the tag edit page, `AddNameDialog` for tags, "New tag" from the item Tags tab | yes | the templates hold 27 tags (decision D22) |
 | tag type name: `EditTagTypeDialog`, the create dialog for tag types | yes | the templates hold 2 tag types |
 | vendor name: the vendor edit page, `NewVendorDialog` | yes | the templates hold 19 vendors |
-| recipe and shelf names | no | the templates hold no recipes or shelves |
-| unit fields on the item Info page | yes, from the built-in unit table | picking a unit sets both languages directly, with no dialog (see *Units*) |
-| the pantry search box and its **Create** row (`useItemSearchTail`), the cooking search | no | a search box is for finding rows; a second list there would mix with the search results. Open point 1 |
+| recipe and shelf names | no | the templates hold no recipes or shelves (issue #454) |
+| both unit fields on the item Info page | yes, from the built-in unit table | picking a unit sets both languages directly, with no dialog (see *Units*) |
+| the pantry search box and its **Create** row (`useItemSearchTail`), the cooking search | no (decision D16) | a search box is for finding rows; a second list there would mix with the search results. The owner agreed |
 
 ### The apply dialog
 
@@ -504,14 +593,40 @@ that choice.
 |---|---|---|
 | the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value |
 | the tags (item templates only) | each template tag, with its name in the app language; a tag the item already has is shown as "already added" | checked |
+| **the units** (item templates only, decision D15): package unit, measurement unit and amount per package, as ONE group with one checkbox | three lines, each with the current value (or "empty") and the template value, for example "Package unit: empty → 瓶 · bottle", "Measurement unit: empty → 毫升 · mL", "Amount per package: empty → 936" | checked when each of the three fields is empty or already has the template value; unchecked when any of them already has a different value |
+| **the consume amount** (item templates only, decision D15), with its `targetUnit` | the current value and the template value with its unit, for example "Consume amount: 1 package → 250 mL" | checked when the item still has the create defaults (`consumeAmount: 1`, `targetUnit: 'package'`) or already has the template value; unchecked when it has a different value |
 
-- **In this work the dialog offers names and tags only**, because that is all the template
-  holds. Tag, tag type and vendor templates offer names only.
+- **The rule for every row is the same as for names:** checked when the item's field is
+  empty, unchecked when it already has a different value. A row whose current value already
+  equals the template value is shown as "already set" and changes nothing.
+- **Why the units are one group.** The three fields depend on each other. The amount per
+  package is counted in the measurement unit, so 936 with 公克 instead of 毫升 would be
+  wrong. Applying one without the others could make a wrong item.
+- **What "empty" means for the consume amount.** Every item has a consume amount (the
+  default is 1, `targetUnit: 'package'`). So the dialog treats the create defaults as
+  "empty". A person who set exactly 1 package on purpose sees the row checked, and can
+  uncheck it.
+- **The consume row depends on the unit group when the template consumes in the
+  measurement unit** (`targetUnit: 'measurement'`). If the item does not already have the
+  template's measurement unit, the consume row can only be checked while the unit group is
+  checked. Checking the consume row checks the unit group too. Otherwise the item could get
+  "consume 250 mL" with no measurement unit, which `ItemForm` does not allow today.
+- **A picked unit is written in both languages**, from `templateUnits` (the same as a pick
+  from the unit suggestion list).
+- **Units and consume amount apply only to items.** Tag, tag type and vendor templates
+  offer names only.
+- **Not in this work:** vendors, recipes and shelves in the template, and their choices in
+  the dialog. That is issue #454.
 - **A typed name is never overwritten silently.** The name row shows the typed value and
   the template value side by side, so the person decides. (The old question "may the fill
   overwrite a typed name?" no longer exists.)
 - **Apply** writes the choices into the form. In a create dialog they are part of the
   create. In an edit form they become unsaved changes, saved with **Save** as usual.
+  - `NewItemDialog` has no unit or consume fields today. When the person applies them
+    there, the dialog keeps them and passes them to the create.
+  - On the item Info page, a changed `targetUnit` is the same change as the person moving
+    the "track in" switch by hand, with the same checks and the same stock conversion on
+    save. The plan checks this path (see *Risks*).
 - **Cancel** changes nothing.
 
 ### Tags that do not exist yet
@@ -529,8 +644,9 @@ that choice.
 
 ### Follow-up, out of scope
 
-Grow the template with units, consume amounts, vendors and recipes, and add those choices to
-the apply dialog. That is its own design, later.
+Units and consume amounts are now IN this work (decision D15). Still out: recipes and
+shelves in the template, and links from template items to template vendors and recipes,
+with their choices in the apply dialog. That is issue #454.
 
 ## Onboarding (decision 8)
 
@@ -538,6 +654,31 @@ the apply dialog. That is its own design, later.
 for each tag type, tag, item and vendor. A name that is the same in both languages (IKEA) is
 stored in both languages (decision D9). The chosen language still decides what the
 onboarding pages show. Onboarding stays local mode only (its own comment says so).
+
+**Items now also get their units and amounts from the template** (decision D15).
+
+| Field | Today (`useOnboardingSetup.ts`, step 3) | After |
+|---|---|---|
+| `name` | `i18next.t(templateItem.i18nKey)` | template PR: `names[language]`; web PR 1: `names` (both) and the mirror `name` |
+| `tagIds` | from `tagKeys` | the same |
+| `packageUnit`, `measurementUnit` | not set | template PR: the unit's name in the app language, from `templateUnits`; web PR 1: `packageUnitNames` / `measurementUnitNames` (both languages) and the mirror strings |
+| `amountPerPackage` | not set | from the template, when it has one |
+| `targetUnit` | always `'package'` | from the template |
+| `consumeAmount` | not passed; `createItem` gives the default 1 | from the template |
+| `targetQuantity` | `1` | `1` package: `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'` (proposal, see *Open points*) |
+| `refillThreshold`, `packedQuantity`, `unpackedQuantity` | `0` | the same |
+
+- **The comment on the `createItem` call must change.** Today it says there is no
+  `consumeAmount` on purpose, because `createItem` owns the default (1). That reason no
+  longer holds: the value now comes from the template item, not from a second copy of the
+  default.
+- **Why `targetQuantity` must change with `targetUnit`.** `targetQuantity` is counted in the
+  target unit (`lib/quantityUtils.ts` divides it by `amountPerPackage` for a measurement
+  item). Today's `1` means one package. For rice tracked in grams, `1` would mean 1 g. So
+  the proposal keeps "one package" for every item.
+- **The item list on the onboarding page grows from 20 to 84** (`TemplateItemsBrowser`).
+  It already has a tag filter and a search box. Its search reads the shown name today, so
+  it moves to `namesInclude` like every other search.
 
 ## Import and export
 
@@ -575,7 +716,7 @@ onboarding pages show. Onboarding stays local mode only (its own comment says so
 ## Aliases: a separate future feature
 
 Household nicknames for a row ("the good milk", "阿嬤的醬油") are NOT part of this work
-(decision D10). They need their own issue.
+(decision D10). They are issue #455 (decision D18).
 
 - A separate field, for example `aliases: string[]`, with no language.
 - Used ONLY for search.
@@ -592,9 +733,11 @@ server event.
 ## Release order
 
 1. **Template PR** (`feature/catalog-name-i18n-template`, web only): the `names` map on
-   every template row, onboarding reads it, the `template.*` locale keys deleted, the
-   one-time check that every row keeps the same names. No deploy order. Merge into
-   `develop`.
+   every template row, the `template.*` locale keys deleted, the one-time check that every
+   row of today keeps the same names. It also grows the template: the unit table
+   (`data/units.ts`, 44 rows), 4 new template tags, 64 new template items, and units,
+   amount per package, `targetUnit` and consume amount on all 84 items. Onboarding reads
+   all of it. No deploy order. Merge into `develop`.
 2. **Server PR** (`feature/catalog-name-i18n-server`): the migration (with the frozen
    `VALUES` list printed once from the template data), `@p1i/types` helpers, GraphQL fields
    and inputs, resolvers (6 models and the 22 import mutations where they write a name),
@@ -605,9 +748,9 @@ server event.
    sort, exact match, import and export, onboarding names, the log snapshot maps. The forms
    still have one field, which writes the app language.
 5. **Web PR 2** (`feature/catalog-name-i18n-form`): `LocalizedNameField` in every edit form
-   (with the placeholder and the required rule), the two unit fields, the unit table and its
-   suggestions, the template suggestion list, the apply dialog and the "create these tags"
-   dialog, `DEFAULT_PACKAGE_UNIT` translated, E2E specs (a cloud spec that switches the
+   (with the placeholder and the required rule), the two unit fields and their suggestions
+   from the unit table, the template suggestion list, the apply dialog (names, tags, the
+   unit group and the consume amount) and the "create these tags" dialog, `DEFAULT_PACKAGE_UNIT` translated, E2E specs (a cloud spec that switches the
    language and checks a card and a search; a local one for the onboarding, the upgrade and
    a template suggestion applied).
 6. **Later, a cleanup PR** removes `name`, `packageUnit` and `measurementUnit` (decision
@@ -634,11 +777,16 @@ enough. Both come after PR B of the relations Save.
 | A bigger edit form | two more fields per name, and per unit | the fold keeps the other language closed; create dialogs have one field |
 | No machine translation | decision 11 | the templates and the unit table give the common names. A separate decision later |
 | No E2E in this doc | docs only | the plan adds the specs named in *Release order* |
+| An EN unit name shared by several TW units never gets a TW name by itself | "piece" belongs to 14 TW units and "bunch" to 2, so the fill has no single right answer (decision D20) | the unit suggestion list shows "piece · 顆", so the person picks the right one in the edit form |
+| Applying a template's `targetUnit` in the item Info page converts stock | it is the same change as moving the "track in" switch by hand | the plan tests that path with stock at more than one location |
+| The template amounts come from one household | 936 mL milk, 300 g chicken breast and so on are the owner's own packs | the apply dialog shows every value before it is applied, and the person can uncheck the group |
+| The template is kept by hand | 132 rows and 44 units, with unit keys, tag keys and amounts | `UnitKey` and the tag keys are checked by `tsc` or by a test of the template data; amounts are not checked |
 
 ## Decisions (owner answers, 2026-11-29)
 
 The earlier draft ended with 14 open questions. The owner answered all of them. They are
 numbered D1 to D14 here so they do not mix with decisions 1 to 13 of the brainstorming log.
+D15 to D23 are the third round (2026-11-29), which also closed open points 1 and 2.
 
 | # | Question | Answer | Why |
 |---|---|---|---|
@@ -656,16 +804,215 @@ numbered D1 to D14 here so they do not mix with decisions 1 to 13 of the brainst
 | D12 | Sorting by name in a TW app? | **B.** Zhuyin order (`Intl.Collator('zh-TW-u-co-zhuyin')`), falling back to the default `zh-TW` (stroke) order where a browser lacks it. The plan checks Safari and Chrome | Zhuyin is the order TW users know from dictionaries and phone keyboards |
 | D13 | Log snapshots of a vendor or recipe name? | **B.** Store the whole names map | a deleted vendor or recipe then also follows the app language |
 | D14 | Should the migration match a name that only CONTAINS a template name? | **A.** Whole names only (case-insensitive, trimmed) | "Organic Milk" is not "Milk"; a partial match would write wrong names |
+| D15 | What else does the apply dialog offer for an item template? | The **units** (package unit, measurement unit, amount per package, as one group) and the **consume amount** with its `targetUnit`. Each row is checked when the item's field is empty, unchecked when it already has a different value. Items only. Vendors, recipes and shelves stay out: issue #454 | the template now holds these values, and they are most of the work of setting up an item |
+| D16 | Template suggestions in search boxes? (open point 1) | **No.** Not in the pantry search box, its **Create** row or the cooking search | a second list would mix with the search results |
+| D17 | The "Other languages" fold on the tag type edit dialog and the shelf page? (open point 2) | **Yes**, on `EditTagTypeDialog` and on the shelf page too | without it the second name of a tag type or shelf cannot be typed |
+| D18 | Aliases? | **Issue #455.** Search only, shown nowhere, not the old `name` column | the same as D10, now with an issue |
+| D19 | How big is the template? | **84 items** (20 of today and 64 new), drawn from the owner's own data. Brand names and test rows left out on purpose | a template of real pantry items saves typing for most new items |
+| D20 | Which units are in the built-in table? | **All common TW units, 44 rows.** Keep a real EN word where English has one; every other TW measure word is EN **"piece"** (串 and 把 are both "bunch"). EN suggestions show "piece · 顆". The one-time fill never fills TW from a shared EN name; TW → EN still fills. One table for both unit fields | the owner: "mapping all of them to piece in EN is ok". The owner uses 個 and 顆 in both fields |
+| D21 | Does a template item store `targetUnit`? | **Yes**, on every item | the owner's data has items with a measurement unit that are consumed by the package (75% alcohol: 500 mL a bottle, consume 0.25 bottle) |
+| D22 | Which tags do new template items get? | They map onto the 23 template tags of today. **4 new template tags** where none fits (*Appendix B*). The owner's own tags are not copied | the template stays a small, general tag tree |
+| D23 | Who checks the TW labels of the new screens? | **The owner, on the UI, after the implementation** | a label reads differently on the screen than in a doc |
 
 ## Open points
 
-1. **Suggestions in search boxes.** The pantry search box can create an item from its
-   **Create** row (`useItemSearchTail`). This design gives it no template suggestions
-   (see *Which name fields get it*). Should it get them later?
-2. **Tag type and shelf edit forms.** The owner named the item Info page and the tag,
-   vendor and recipe edit forms for the fold. This design also puts the fold in the tag type
-   edit dialog and the shelf page, because decision 4 gives those names two languages too,
-   and without a fold the second name cannot be typed. Please confirm.
-3. **The unit table's list** is still to be written with the owner (a plan task).
-4. **The TW labels** of the new i18n keys are drafts.
-5. **An issue for aliases** must be filed (decision D10).
+Open points 1 (search boxes) and 2 (the fold on the tag type dialog and the shelf page) of
+the second round are closed by D16 and D17. Point 3 (the unit list) is closed by D20, and
+point 5 (an issue for aliases) by D18 (#455). Point 4 (TW labels) is now D23. What is
+still open:
+
+1. **`targetQuantity` in onboarding.** This design proposes "one package" for every item:
+   `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'`. See
+   *Onboarding*. Please confirm, or give another rule.
+2. **What counts as an "empty" consume amount** in the apply dialog. This design treats the
+   create defaults (`consumeAmount: 1`, `targetUnit: 'package'`) as empty. See
+   *The apply dialog*.
+3. **The tags of the new template items, and the 4 new template tags**, are this design's
+   proposal (*Appendix B*, *Appendix D*). The owner approved the item drafts, not this
+   mapping. In particular: pork floss, fish floss and seaweed crisp under **Prepared Food**
+   (調理包與罐頭), castella under **Sweets**, and the preservation tag of each item.
+4. **The EN names of the new items** follow the owner's drafts in title case, the same as
+   today's template ("King Oyster", not "King Oyster Mushroom"). Say if any should be longer.
+
+## Appendix A: the unit table (decision D20)
+
+44 rows. `Shared EN` marks a row whose EN name another row also uses: the one-time fill
+never fills its TW name from EN. The keys are proposals.
+
+| Group | Key | EN | TW | Shared EN |
+|---|---|---|---|---|
+| container | `pack` | pack | 包 | |
+| container | `bag` | bag | 袋 | |
+| container | `bottle` | bottle | 瓶 | |
+| container | `can` | can | 罐 | |
+| container | `box` | box | 盒 | |
+| container | `case` | case | 箱 | |
+| container | `tub` | tub | 桶 | |
+| container | `cup` | cup | 杯 | |
+| container | `bowl` | bowl | 碗 | |
+| container | `tray` | tray | 盤 | |
+| container | `basket` | basket | 籃 | |
+| group | `bunch-chuan` | bunch | 串 | yes |
+| group | `bunch-ba` | bunch | 把 | yes |
+| group | `set` | set | 組 | |
+| group | `dozen` | dozen | 打 | |
+| group | `roll` | roll | 捲 | |
+| weight | `g` | g | 公克 | |
+| weight | `kg` | kg | 公斤 | |
+| weight | `catty` | catty (600 g) | 台斤 | |
+| weight | `tael` | tael (37.5 g) | 兩 | |
+| volume | `ml` | mL | 毫升 | |
+| volume | `l` | L | 公升 | |
+| volume | `tsp` | tsp | 茶匙 | |
+| volume | `tbsp` | tbsp | 湯匙 | |
+| measure word | `slice` | slice | 片 | |
+| measure word | `sheet` | sheet | 張 | |
+| measure word | `tablet` | tablet | 錠 | |
+| measure word | `capsule` | capsule | 膠囊 | |
+| measure word | `clove` | clove | 瓣 | |
+| measure word | `serving` | serving | 份 | |
+| piece | `piece-ge` | piece | 個 | yes |
+| piece | `piece-ke` | piece | 顆 | yes |
+| piece | `piece-li` | piece | 粒 | yes |
+| piece | `piece-gen` | piece | 根 | yes |
+| piece | `piece-zhi-stick` | piece | 支 | yes |
+| piece | `piece-tiao` | piece | 條 | yes |
+| piece | `piece-kuai` | piece | 塊 | yes |
+| piece | `piece-zhi-animal` | piece | 隻 | yes |
+| piece | `piece-wei` | piece | 尾 | yes |
+| piece | `piece-duo` | piece | 朵 | yes |
+| piece | `piece-qiu` | piece | 球 | yes |
+| piece | `piece-mei` | piece | 枚 | yes |
+| piece | `piece-duan` | piece | 段 | yes |
+| piece | `piece-sou` | piece | 艘 | yes |
+
+- The "piece" keys use the pinyin of the TW word. 支 and 隻 are both *zhī*, so their keys
+  add `stick` and `animal`.
+- The weights in brackets ("catty (600 g)") are part of the EN name shown, so an EN user
+  knows the size. The plan may move them to a separate note field instead.
+- 16 rows are shared (14 "piece", 2 "bunch"). 28 rows have an EN name of their own.
+
+## Appendix B: template tags (decision D22)
+
+The 23 template tags of today stay as they are (`template.ts`, names from `en.json` and
+`tw.json`). Two of them already cover new items: **Fruits** (水果) and **Mushrooms** (菇類),
+both under Produce. Four new tags:
+
+| Key | EN | TW | Tag type | Parent | Used by |
+|---|---|---|---|---|---|
+| `bakery` | Bakery | 麵包糕點 | category | `food-and-dining` | bread, buns, bagel, donut, frozen waffles |
+| `supplements` | Supplements | 保健食品 | category | `health-and-beauty` | the 7 vitamins and supplements |
+| `medical-supplies` | Medical Supplies | 醫療用品 | category | `health-and-beauty` | face masks |
+| `household-supplies` | Household Supplies | 生活用品 | category | `household` | AAA batteries |
+
+So the template holds 27 tags. The TW names are drafts (decision D23).
+
+## Appendix C: the 20 template items of today, with units
+
+Columns: package unit, measurement unit and amount per package; then `targetUnit` and the
+consume amount in that unit. "–" means none. Unit keys are from *Appendix A*. Names are
+today's names from `en.json` / `tw.json`; tags are today's `tagKeys`.
+
+| Key | EN | TW | Tags | Package | Measurement | Per package | Target | Consume |
+|---|---|---|---|---|---|---|---|---|
+| `rice` | Rice | 米 | room-temperature, grains | `bag` 袋 | `g` 公克 | 3000 | measurement | 300 |
+| `eggs` | Eggs | 雞蛋 | refrigerated, produce | `box` 盒 | `piece-ke` 顆 | 10 | measurement | 2 |
+| `milk` | Milk | 牛奶 | refrigerated, drinks | `bottle` 瓶 | `ml` 毫升 | 936 | measurement | 250 |
+| `chicken-breast` | Chicken Breast | 雞胸肉 | frozen, meat | `pack` 包 | `g` 公克 | 300 | measurement | 150 |
+| `pork-belly` | Pork Belly | 豬五花 (draft: 五花肉) | frozen, meat | `pack` 包 | `g` 公克 | 300 | measurement | 300 |
+| `tofu` | Tofu | 豆腐 | refrigerated, produce | `box` 盒 | – | – | package | 1 |
+| `spinach` | Spinach | 菠菜 | refrigerated, vegetables | `bunch-ba` 把 | – | – | package | 1 |
+| `tomato` | Tomato | 番茄 | room-temperature, vegetables | `piece-ke` 顆 | – | – | package | 2 |
+| `potato` | Potato | 馬鈴薯 | room-temperature, vegetables | `piece-ke` 顆 | – | – | package | 1 |
+| `carrot` | Carrot | 紅蘿蔔 | refrigerated, vegetables | `piece-tiao` 條 | – | – | package | 0.5 |
+| `apple` | Apple | 蘋果 | room-temperature, fruits | `piece-ke` 顆 | – | – | package | 1 |
+| `instant-noodles` | Instant Noodles | 泡麵 | room-temperature, grains | `pack` 包 | – | – | package | 1 |
+| `soy-sauce` | Soy Sauce | 醬油 | room-temperature, seasonings | `bottle` 瓶 | `ml` 毫升 | 500 | measurement | 15 |
+| `cooking-oil` | Cooking Oil | 油 (draft: 食用油) | room-temperature, seasonings | `bottle` 瓶 | `ml` 毫升 | 1000 | measurement | 15 |
+| `salt` | Salt | 鹽 | room-temperature, seasonings | `pack` 包 | `g` 公克 | 1000 | measurement | 5 |
+| `bottled-water` | Bottled Water | 瓶裝水 | room-temperature, drinks | `bottle` 瓶 | – | – | package | 1 |
+| `toothpaste` | Toothpaste | 牙膏 | room-temperature, oral-health | `piece-tiao` 條 | – | – | package | 0.1 |
+| `shampoo` | Shampoo | 洗髮精 | room-temperature, cleansing | `bottle` 瓶 | – | – | package | 0.1 |
+| `dish-soap` | Dish Soap | 洗碗精 | room-temperature, cleaning-and-sanitizing | `bottle` 瓶 | – | – | package | 0.1 |
+| `toilet-paper` | Toilet Paper | 衛生紙 | room-temperature, kitchen-supplies | `bag` 袋 | `roll` 捲 | 12 | measurement | 1 |
+
+**Two TW names differ from the owner's draft.** The template keeps today's names, as the
+owner asked: `pork-belly` stays 豬五花, `cooking-oil` stays 油. The other 18 match.
+
+## Appendix D: the 64 new template items
+
+Same columns as *Appendix C*. Names are the owner's approved drafts (EN in title case). The
+keys and the tags are this design's proposal (open point 3).
+
+| Key | EN | TW | Tags | Package | Measurement | Per package | Target | Consume |
+|---|---|---|---|---|---|---|---|---|
+| `onion` | Onion | 洋蔥 | room-temperature, vegetables | `piece-ke` 顆 | – | – | package | 0.5 |
+| `garlic` | Garlic | 蒜頭 | room-temperature, vegetables | `piece-ke` 顆 | `clove` 瓣 | 10 | measurement | 2 |
+| `cabbage` | Cabbage | 高麗菜 | refrigerated, vegetables | `piece-ke` 顆 | – | – | package | 0.25 |
+| `daikon` | Daikon | 白蘿蔔 | refrigerated, vegetables | `piece-tiao` 條 | – | – | package | 0.5 |
+| `sweet-potato` | Sweet Potato | 地瓜 | room-temperature, vegetables | `piece-tiao` 條 | – | – | package | 1 |
+| `eggplant` | Eggplant | 茄子 | refrigerated, vegetables | `piece-tiao` 條 | – | – | package | 1 |
+| `zucchini` | Zucchini | 櫛瓜 | refrigerated, vegetables | `piece-tiao` 條 | – | – | package | 0.5 |
+| `green-pepper` | Green Pepper | 青椒 | refrigerated, vegetables | `piece-ke` 顆 | – | – | package | 1 |
+| `sweet-pepper` | Sweet Pepper | 甜椒 | refrigerated, vegetables | `piece-ke` 顆 | – | – | package | 0.5 |
+| `cherry-tomato` | Cherry Tomato | 小番茄 | refrigerated, vegetables | `box` 盒 | – | – | package | 0.25 |
+| `baby-corn` | Baby Corn | 玉米筍 | refrigerated, vegetables | `pack` 包 | – | – | package | 0.5 |
+| `mung-bean-sprouts` | Mung Bean Sprouts | 綠豆芽 | refrigerated, vegetables | `pack` 包 | – | – | package | 0.5 |
+| `leafy-greens` | Leafy Greens | 青菜 | refrigerated, vegetables | `bunch-ba` 把 | – | – | package | 1 |
+| `edamame` | Edamame | 毛豆 | frozen, vegetables | `pack` 包 | – | – | package | 0.2 |
+| `king-oyster` | King Oyster | 杏鮑菇 | refrigerated, mushrooms | `pack` 包 | – | – | package | 0.25 |
+| `enoki` | Enoki | 金針菇 | refrigerated, mushrooms | `pack` 包 | – | – | package | 0.5 |
+| `shiitake` | Shiitake | 香菇 | refrigerated, mushrooms | `box` 盒 | – | – | package | 0.25 |
+| `shimeji` | Shimeji | 鴻喜菇 | refrigerated, mushrooms | `pack` 包 | – | – | package | 0.5 |
+| `wood-ear` | Wood Ear | 木耳 | refrigerated, mushrooms | `box` 盒 | `serving` 份 | 10 | measurement | 2 |
+| `banana` | Banana | 香蕉 | room-temperature, fruits | `bunch-chuan` 串 | `piece-gen` 根 | 6 | measurement | 1 |
+| `guava` | Guava | 芭樂 | refrigerated, fruits | `piece-ke` 顆 | – | – | package | 0.5 |
+| `pineapple` | Pineapple | 鳳梨 | room-temperature, fruits | `piece-ke` 顆 | – | – | package | 0.2 |
+| `watermelon` | Watermelon | 西瓜 | room-temperature, fruits | `piece-ke` 顆 | – | – | package | 0.2 |
+| `jujube` | Jujube | 棗子 | refrigerated, fruits | `pack` 包 | `piece-ke` 顆 | 5 | measurement | 1 |
+| `soy-milk` | Soy Milk | 豆漿 | refrigerated, drinks | `bottle` 瓶 | `ml` 毫升 | 2000 | measurement | 200 |
+| `chicken-thigh` | Chicken Thigh | 雞腿肉 | frozen, meat | `slice` 片 | – | – | package | 1 |
+| `sliced-bread` | Sliced Bread | 吐司 | room-temperature, bakery | `piece-tiao` 條 | `slice` 片 | 10 | measurement | 2 |
+| `bagel` | Bagel | 貝果 | room-temperature, bakery | `piece-ge` 個 | – | – | package | 1 |
+| `pineapple-bun` | Pineapple Bun | 菠蘿麵包 | room-temperature, bakery | `piece-ge` 個 | – | – | package | 1 |
+| `red-bean-bun` | Red Bean Bun | 紅豆麵包 | room-temperature, bakery | `piece-ge` 個 | – | – | package | 1 |
+| `scallion-bun` | Scallion Bun | 蔥花麵包 | room-temperature, bakery | `piece-ge` 個 | – | – | package | 1 |
+| `donut` | Donut | 甜甜圈 | room-temperature, bakery | `piece-ge` 個 | – | – | package | 1 |
+| `castella` | Castella | 蜂蜜蛋糕 | room-temperature, sweets | `box` 盒 | – | – | package | 0.25 |
+| `frozen-waffles` | Frozen Waffles | 冷凍鬆餅 | frozen, bakery | `box` 盒 | `slice` 片 | 4 | measurement | 1 |
+| `frozen-udon` | Frozen Udon | 冷凍烏龍麵 | frozen, grains | `pack` 包 | `piece-kuai` 塊 | 3 | measurement | 1 |
+| `instant-rice` | Instant Rice | 即食飯 | room-temperature, grains | `bowl` 碗 | – | – | package | 1 |
+| `oats` | Oats | 燕麥片 | room-temperature, grains | `pack` 包 | `g` 公克 | 1000 | measurement | 40 |
+| `almonds` | Almonds | 杏仁果 | room-temperature, snacks | `pack` 包 | – | – | package | 0.1 |
+| `cashews` | Cashews | 腰果 | room-temperature, snacks | `pack` 包 | – | – | package | 0.1 |
+| `macadamia` | Macadamia | 夏威夷豆 | room-temperature, snacks | `pack` 包 | – | – | package | 0.1 |
+| `pork-floss` | Pork Floss | 肉鬆 | room-temperature, prepared | `can` 罐 | – | – | package | 0.1 |
+| `fish-floss` | Fish Floss | 魚鬆 | room-temperature, prepared | `can` 罐 | – | – | package | 0.1 |
+| `seaweed-crisp` | Seaweed Crisp | 海苔酥 | room-temperature, prepared | `can` 罐 | – | – | package | 0.1 |
+| `strawberry-jam` | Strawberry Jam | 草莓果醬 | refrigerated, sweets | `bottle` 瓶 | – | – | package | 0.05 |
+| `olive-oil` | Olive Oil | 橄欖油 | room-temperature, seasonings | `bottle` 瓶 | `ml` 毫升 | 500 | measurement | 15 |
+| `sweet-chili-sauce` | Sweet Chili Sauce | 甜辣醬 | room-temperature, seasonings | `bottle` 瓶 | – | – | package | 0.1 |
+| `curry-sauce` | Curry Sauce | 咖哩醬 | room-temperature, seasonings | `pack` 包 | – | – | package | 1 |
+| `herbal-jelly-tea` | Herbal Jelly Tea | 仙草茶 | refrigerated, drinks | `bottle` 瓶 | `ml` 毫升 | 946 | measurement | 200 |
+| `sports-drink` | Sports Drink | 運動飲料 | room-temperature, drinks | `bottle` 瓶 | – | – | package | 0.25 |
+| `vitamin-c` | Vitamin C | 維他命C | room-temperature, supplements | `bottle` 瓶 | `tablet` 錠 | 100 | measurement | 1 |
+| `vitamin-d3` | Vitamin D3 | 維他命D3 | room-temperature, supplements | `bottle` 瓶 | `capsule` 膠囊 | 120 | measurement | 1 |
+| `b-complex` | B Complex | 維他命B群 | room-temperature, supplements | `bottle` 瓶 | `capsule` 膠囊 | 60 | measurement | 1 |
+| `fish-oil` | Fish Oil | 魚油 | room-temperature, supplements | `bottle` 瓶 | `capsule` 膠囊 | 120 | measurement | 1 |
+| `probiotics` | Probiotics | 益生菌 | room-temperature, supplements | `bottle` 瓶 | `capsule` 膠囊 | 60 | measurement | 1 |
+| `multivitamin` | Multivitamin | 綜合維他命 | room-temperature, supplements | `bottle` 瓶 | `tablet` 錠 | 100 | measurement | 1 |
+| `zinc` | Zinc | 鋅 | room-temperature, supplements | `bottle` 瓶 | `tablet` 錠 | 120 | measurement | 1 |
+| `alcohol-75` | 75% Alcohol | 75%酒精 | room-temperature, cleaning-and-sanitizing | `bottle` 瓶 | `ml` 毫升 | 500 | **package** | 0.25 |
+| `aaa-batteries` | AAA Batteries | 4號電池 | room-temperature, household-supplies | `pack` 包 | `piece-ke` 顆 | 4 | measurement | 1 |
+| `face-masks` | Face Masks | 口罩 | room-temperature, medical-supplies | `box` 盒 | `slice` 片 | 50 | measurement | 1 |
+| `zipper-bags` | Zipper Bags | 夾鏈袋 | room-temperature, kitchen-supplies | `box` 盒 | `piece-ge` 個 | 25 | measurement | 1 |
+| `floss-picks` | Floss Picks | 牙線棒 | room-temperature, oral-health | `pack` 包 | `piece-zhi-stick` 支 | 50 | measurement | 1 |
+| `body-wash` | Body Wash | 沐浴乳 | room-temperature, cleansing | `bottle` 瓶 | – | – | package | 0.1 |
+| `face-wash` | Face Wash | 洗面乳 | room-temperature, cleansing | `piece-tiao` 條 | – | – | package | 0.1 |
+| `lotion` | Lotion | 乳液 | room-temperature, personal-care | `bottle` 瓶 | – | – | package | 0.1 |
+
+- `alcohol-75` is the one item with a measurement unit that is consumed by the package
+  (decision D21).
+- Every row's names are whole names, so the one-time fill and the suggestion list match
+  them the same way as the 20 of today. No two template items share a name in either
+  language.
