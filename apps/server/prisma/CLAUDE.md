@@ -176,6 +176,43 @@ stock rows with target 0, 5 and 0.5 BEFORE the last deploy
 (`assertItemStockIsActive`). The two rules above still hold: every writer writes `isActive`
 itself, and an optional input never passes `null`.
 
+
+**A second named shape: a constant default PLUS backfill `UPDATE`s PLUS a guard.**
+`20261130000000_add_catalog_names` is the model (design
+`docs/features/items/2026-11-28-catalog-name-i18n-design.md`, plan task S.2 in
+`2026-11-29-catalog-name-i18n-plan.md`). It adds `"names" JSONB NOT NULL DEFAULT '{}'` to
+the six catalog models (and two unit maps to `"Item"`), then fills them, all in one file:
+
+| Step | What | Why |
+|---|---|---|
+| 1. `ADD COLUMN … NOT NULL DEFAULT '{}'` | Postgres fills every row with `'{}'` | no row can be left `NULL` |
+| 2. the sort `UPDATE`s | copy each `name` into `names`, under `tw` or `en` | the new web reads `names`; every row with a name must have it on the first request after the deploy |
+| 3. the fill `UPDATE … FROM (VALUES …)` | a template name gets its other language, once | a frozen list printed from the web's template data, pasted into the SQL |
+| 4. a `DO $$ … RAISE EXCEPTION` guard | fails when a row with a name still has `'{}'` | the `'{}'` default looks the same as "no name", so it can hide a sort `UPDATE` that missed rows |
+
+How it differs from the `isActive` exception above: the backfill is SEVERAL statements, and
+the default (`'{}'`) is also the value a missed row would quietly keep. That is why this
+shape has a guard and the `isActive` one does not: there, nothing could count a missed
+row. Use this shape when a new column must be filled from other data AND its default would
+hide a row the fill missed. Name the table and the count in the guard's message, so the
+Railway deploy log says which table failed. The rules it adds:
+
+- **One trim expression, written the same way everywhere.** This migration trims with
+  `btrim(x, U&'\0020\0009…\FEFF')`, the 25 characters JS `trim()` removes, so the SQL and
+  the Dexie upgrade in the web give the same result. Write each character as a `U&'\XXXX'`
+  escape. Never `E'\v'`: Postgres escape strings do not know `\v`, so it is the letter `v`.
+  Never a regular expression `\s`: it is not the same set.
+- **Write non-ASCII ranges in a regular expression as `\uXXXX` escapes**, not as the
+  characters. Unicode normalisation (NFC) turns U+F900 into U+8C48, so a file an editor
+  normalises would change the range.
+- **A frozen list is pasted as printed**, and the SQL comment names the command and the
+  commit it was printed on. No test compares it with its source later: a migration never
+  changes after it ships.
+- **`verify-migration.ts` seeds the rows the fill must handle BEFORE the last deploy, with
+  raw SQL** (`seedCatalogNames`), and reads them back after it (`assertCatalogNames`). The
+  guard itself is proved by a mutation in the main session's run: delete one sort
+  `UPDATE`, and the migration must fail and name the table.
+
 ## Re-keying a primary key
 
 `20260917000000_rekey_cart_to_location_vendor` rewrote `Cart.id` from the bare vendor id to
@@ -337,6 +374,18 @@ than trusting a number here — it said **four** when there were seven.
   2026-11-27 (304 `ok` lines). Mutation check the same day: with the backfill `UPDATE`
   deleted, it failed with "a stock row with target 0 before the migration reads isActive =
   false (read: true)".
+  **Sixteen** entries since catalog names PR 2, task S.2 (2026-11-29,
+  `20261130000000_add_catalog_names`, in the `last` group too: eight JSONB columns with
+  `DEFAULT '{}'`, the sort and fill `UPDATE`s and a guard). So the fourth `migrate deploy`
+  now applies eight migrations. It hit the same trap a third time, and wider: the final
+  client asks for `names` on EVERY read of `Item`, `Tag`, `TagType`, `Vendor`, `Recipe` and
+  `Shelf`. Of the 45 calls on those six models in `verify-migration.ts`, **9** run before
+  the last deploy (in `assertLocationMigrationsBeforeDrop` and `assertDropUserScope`): 2
+  already had a `select`, and the other 7 (`vendor-ghost`, `tt-a-late`, `tag-a-late`, the
+  `Storage` tag types, every tag, `shelf-mix`, `shelf-b-own`) got one. No Prisma `create`
+  on these models runs before the last deploy. `seedCatalogNames` writes its rows with raw
+  SQL before the deploy, and `assertCatalogNames` reads them after it. Not run on a
+  database when it was written; the main session runs it.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
@@ -358,7 +407,7 @@ than trusting a number here — it said **four** when there were seven.
   old server could write between the two deploys (`seedBetweenDeploys`).
   **Count the array rather than trusting this line.** It said **four** until 2026-10-08:
   ```bash
-  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 15 since add_item_stock_is_active (14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
+  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 16 since add_catalog_names (15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
   ```
   (The command was `grep -c "^  '2026" apps/server/scripts/verify-migration.ts` until G.1. It
   prints 0 now.)
