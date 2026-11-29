@@ -101,6 +101,20 @@ describe('template data', () => {
     expect(broken).toEqual([])
   })
 
+  // Onboarding sets a measurement item's target to one package, which is
+  // `amountPerPackage` in the measurement unit (decision D25). Without an
+  // amount there is no size of one package to use.
+  it('gives an amount per package to every item counted in the measurement unit', () => {
+    const broken = templateItems
+      .filter(
+        (item) =>
+          item.targetUnit === 'measurement' &&
+          item.amountPerPackage === undefined,
+      )
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
   it('gives a consume amount above 0 to every item', () => {
     const broken = templateItems
       .filter((item) => !(item.consumeAmount > 0))

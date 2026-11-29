@@ -6,14 +6,27 @@ import {
   templateTagTypes,
   templateVendors,
 } from '@/data/template'
+import { templateUnits, type UnitKey } from '@/data/units'
 import {
   createItem,
   createTag,
   createTagType,
   createVendor,
 } from '@/db/operations'
-import { convertDetectedLanguage } from '@/lib/language'
+import { convertDetectedLanguage, type Language } from '@/lib/language'
 import type { TagColor } from '@/types'
+
+// The unit table by key, so a template item's unit key gives its names.
+const unitNamesByKey = new Map<UnitKey, Record<Language, string>>(
+  templateUnits.map((unit) => [unit.key, unit.names]),
+)
+
+function unitName(
+  key: UnitKey | undefined,
+  language: Language,
+): string | undefined {
+  return key === undefined ? undefined : unitNamesByKey.get(key)?.[language]
+}
 
 interface OnboardingSetupInput {
   itemKeys: string[]
@@ -129,14 +142,30 @@ export function useOnboardingSetup() {
           .map((key) => tagIdByKey.get(key))
           .filter((id): id is string => id !== undefined)
 
-        // No `consumeAmount` here on purpose: `createItem` owns the default
-        // (1), so passing a literal would fork it into a second place to keep
-        // in sync. Same reason no other create caller passes one.
+        // Units, amounts and the consume step come from the template item
+        // (design decisions D15, D21). A unit is stored as its name in the
+        // onboarding language, read from the unit table by its key.
+        // `targetQuantity` is one package, counted in `targetUnit` (D25): `1`
+        // for 'package', `amountPerPackage` for 'measurement' (milk: 936 mL).
+        // template.test.ts checks every measurement item has an amount, so the
+        // `?? 1` is only there for the type.
+        const packageUnit = unitName(templateItem.packageUnit, language)
+        const measurementUnit = unitName(templateItem.measurementUnit, language)
+        const targetQuantity =
+          templateItem.targetUnit === 'measurement'
+            ? (templateItem.amountPerPackage ?? 1)
+            : 1
         await createItem({
           name,
           tagIds,
-          targetUnit: 'package',
-          targetQuantity: 1,
+          ...(packageUnit !== undefined ? { packageUnit } : {}),
+          ...(measurementUnit !== undefined ? { measurementUnit } : {}),
+          ...(templateItem.amountPerPackage !== undefined
+            ? { amountPerPackage: templateItem.amountPerPackage }
+            : {}),
+          targetUnit: templateItem.targetUnit,
+          consumeAmount: templateItem.consumeAmount,
+          targetQuantity,
           refillThreshold: 0,
           packedQuantity: 0,
           unpackedQuantity: 0,
