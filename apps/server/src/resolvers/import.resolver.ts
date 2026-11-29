@@ -949,6 +949,18 @@ async function storedNamesOf(
   return new Map(found.map((r) => [r.id, r]))
 }
 
+/**
+ * The names computed for `row` before the writes. Throws when the row has
+ * none, so a missed lookup fails loudly instead of writing a row with no
+ * names. Every name map is built from the same rows it is read with, so this
+ * never throws today.
+ */
+function namesOfRow<K, V>(nameData: Map<K, V>, row: K): V {
+  const names = nameData.get(row)
+  if (names === undefined) throw new Error('Import: no names were computed for a row')
+  return names
+}
+
 /** The names of one upserted row: `create` for a new row, `update` for a replaced one. */
 type UpsertNames<W> = { create: W; update: W }
 
@@ -1778,7 +1790,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             batch.map((tag) => {
               const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tag as unknown as Record<string, unknown>
               const data = { ...rest }
-              const names = nameData.get(tag)
+              const names = namesOfRow(nameData, tag)
               // `householdId` is in `create` and NOT in `update` — the shape
               // `bulkUpsertLocations` uses. A row's owner is not something an
               // import may rewrite, and leaving the column out of `update` means a
@@ -1787,9 +1799,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
               return prisma.tag.upsert({
                 where: { id: id as string },
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                create: { id: id as string, ...data, ...names?.create, householdId } as any,
+                create: { id: id as string, ...data, ...names.create, householdId } as any,
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                update: { ...data, ...names?.update } as any,
+                update: { ...data, ...names.update } as any,
               })
             }),
           )
@@ -1820,7 +1832,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           tagTypes.map((tt) => {
             const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tt as unknown as Record<string, unknown>
             const data = { ...rest, color: (rest as { color: string }).color as TagColor }
-            const names = nameData.get(tt)
+            const names = namesOfRow(nameData, tt)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
             // import may rewrite, and leaving the column out of `update` means a
@@ -1830,9 +1842,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             return prisma.tagType.upsert({
               where: { id: id as string },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              create: { id: id as string, ...data, ...names?.create, householdId } as any,
+              create: { id: id as string, ...data, ...names.create, householdId } as any,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              update: { ...data, ...names?.update } as any,
+              update: { ...data, ...names.update } as any,
             })
           }),
         )
@@ -1858,7 +1870,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           vendors.map((v) => {
             const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = v as unknown as Record<string, unknown>
             const data = { ...rest }
-            const names = nameData.get(v)
+            const names = namesOfRow(nameData, v)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
             // import may rewrite, and leaving the column out of `update` means a
@@ -1868,9 +1880,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             return prisma.vendor.upsert({
               where: { id: id as string },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              create: { id: id as string, ...data, ...names?.create, householdId } as any,
+              create: { id: id as string, ...data, ...names.create, householdId } as any,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              update: { ...data, ...names?.update } as any,
+              update: { ...data, ...names.update } as any,
             })
           }),
         )
@@ -2159,8 +2171,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
               return {
                 id,
                 ...rest,
-                // `toCreate` is a subset of `shelves`, so the entry is there.
-                ...(nameData.get(shelf) as NameWrite),
+                ...namesOfRow(nameData, shelf),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 filterConfig: filterConfig ? (filterConfig as any) : undefined,
                 itemIds,
@@ -2360,7 +2371,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           shelves.map((shelf) => {
             const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, ...rest } = shelf
             const { itemIds, filterConfig } = refsOf(shelf)
-            const names = nameData.get(shelf) as UpsertNames<NameWrite>
+            const names = namesOfRow(nameData, shelf)
             const data = {
               ...rest,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any

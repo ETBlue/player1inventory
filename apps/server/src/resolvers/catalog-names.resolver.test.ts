@@ -481,7 +481,7 @@ describe('catalog names: a read', () => {
     ])
   })
 
-  it('a row written before the names column reads as one pair from nothing', async () => {
+  it('a row with no stored map reads as an empty list', async () => {
     // Given a row with no stored map at all (an E2E seed, or a fake row)
     rowOf('vendor', 'ven-1').names = undefined
     const result = await exec('{ vendors { names { lang value } } }')
