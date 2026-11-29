@@ -41,6 +41,7 @@ through that link.
 | 10 | (After the plan) The location page's Back is a plain link to the Locations list. Should it use the rule too? | **Yes**: level 6, fallback the Locations list |
 | 11 | (After the plan) After an in-app Back, the browser's Back, then the app's Back can skip the page the in-app Back returned to. Fix it or accept it? | **Accepted** |
 | 12 | (After the plan) Which Back buttons stay out of scope? | The pantry group views (same page `/`), the onboarding steps (one page), the user sidebar's Back (closes a panel). The plan's check also found the Activity no-access link and the dialog Cancel "Back" buttons; both stay |
+| 13 | (After the plan) "Add the back behavior to design guide please" | **A design guide page**, *Patterns › Back Navigation*, for designers: levels, rule, history cut, examples, the Backs outside the rule. A static page; a live demo is not worth its cost |
 
 ## Decision
 

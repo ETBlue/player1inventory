@@ -43,6 +43,7 @@ Once merged AND deployed (merged alone gives nothing):
 | Rules tested on plain arrays | `backTarget` and `recordVisit` are pure functions; their tests need no router |
 | A new route cannot be forgotten | `lib/backTarget.levels.test.ts` has a row per route full path; a new route file with no row fails `tsc` (the test pass of `pnpm build`) AND the test run |
 | A failure with a name | the tracker reads TanStack's own `__TSR_index` and `__TSR_key`, so a browser Back is told apart from a click |
+| Designers can read the rule | a design guide page, *Patterns › Back Navigation* (task B.10, design decision 13) |
 
 **Costs, said plainly:**
 
@@ -54,6 +55,8 @@ Once merged AND deployed (merged alone gives nothing):
   `@tanstack/history` 1.154.14) but carry a "TODO: Remove in v2" note for `key`. A TanStack
   upgrade must re-check them; the tracker integration tests in task B.3 fail if they go.
 - The stored history grows from strings to objects. Old lists are still read.
+- The design guide page is a second copy of the rule in words. Nothing tests that it
+  matches the code.
 
 ## Facts checked in the code (2026-11-30)
 
@@ -551,7 +554,7 @@ Mutations:
 `user goes Back to the item page they came from`.
 
 Check: `git grep -n "useBackToAppPage\|lastAppPage" -- apps/web/src` prints only CLAUDE.md
-lines (fixed in B.10).
+lines (fixed in B.11).
 
 Commit: `feat(navigation): the household sidebar, the settings menu and the location page use the same Back`.
 
@@ -705,7 +708,93 @@ Then the Verification Gate.
 
 ---
 
-### Task B.10 — docs, then the whole E2E gate
+### Task B.10 — a design guide page about Back
+
+Owner request 2026-11-30, design decision 13. The design guide is `apps/design` (Astro +
+Starlight, MDX), deployed to `design.player1inventory.etblue.tw` by Cloudflare Pages with
+`pnpm design:build`. Its content plan, `docs/global/design-system/2026-04-14-design-guide-content.md`,
+already lists `patterns/navigation.mdx` and `patterns/object-detail.mdx` (with "Back
+behavior") as future pages. Both are not written yet.
+
+Files:
+- Create `apps/design/src/content/docs/patterns/back-navigation.mdx`, title "Back
+  Navigation". A page of its own, so it can be written now; `navigation.mdx` and
+  `object-detail.mdx` link to it when they are written.
+- Modify `apps/design/astro.config.mjs`: add `{ label: 'Back Navigation', slug:
+  'patterns/back-navigation' }` to the Patterns `items` (after Empty States).
+- Modify `docs/global/design-system/2026-04-14-design-guide-content.md`: add the page to
+  Phase 4 and to *Progress → Written*; under `patterns/object-detail.mdx` say its Back
+  part is on the new page.
+
+Audience: a designer, not a developer. Plain English, short sentences. No function names,
+no file paths, no `__TSR_index`, no regular expressions. Page names as a person sees them
+("Pantry", "an item page, any tab", "Settings › Tags"). Write the sections in this order:
+
+1. **The idea in one sentence.** "Back returns to where you came from, but skips pages at
+   the same level as this one or lower. Settings is lower than every other page."
+2. **Page levels.** The six levels as a table (level, pages, one example). Level 1 is the
+   top. Then one line: sign-in, sign-up, joining a household and onboarding have no level
+   and are never a Back target.
+3. **The rule**, as numbered steps:
+   1. All tabs of one item (or one tag, vendor, recipe, shelf or location) count as one
+      page, so Back never stops on another tab of the same thing.
+   2. The page you came from (the opener): if it is higher OR lower than this page, go
+      there. "Lower" is the exception: an item opened from a tag's Items tab returns to that
+      tag.
+   3. If the opener is at the same level (for example Tags list, then Vendors list), skip it.
+   4. Keep going back: skip every page at the same level or lower; stop at the first higher
+      page.
+   5. Nothing found: go to the page's fixed fallback (the list for a single tag, the
+      settings menu for a mobile settings page, Pantry otherwise; Shopping sorted by
+      recent for a cart).
+4. **Back forgets the way it came.** After Back, the pages after the target are forgotten,
+   so the next Back cannot return to the page you just left. The same happens with the
+   browser's or the phone's own Back button. A short example: item → Tags list → phone
+   Back → item → app Back → Pantry (not the Tags list).
+5. **Examples.** The design's *Examples* table, in designer words, plus the location page
+   row ("Locations list → a location → Back → the Locations list").
+6. **Mobile and desktop.** The same rule on both. On desktop the household sidebar's Back
+   is the Back of the settings lists; on mobile each list has its own Back in its top bar.
+7. **Backs that do not follow this rule, and why.** The table from *Back buttons this plan
+   does not change* above, in designer words: pantry group views (a view inside Pantry),
+   onboarding steps (steps inside one page), the user sidebar's Back (closes a panel), the
+   Activity "Back to the household" link on its no-access screen, and the "Back" button of
+   confirm dialogs (closes the dialog).
+8. **When you design a new page.** Pick its level. A new level, or a page that should break
+   the rule, is a design decision to bring to the owner first.
+
+**A live demo island is not worth it; a static table is enough.** I agree with the
+coordinator. Reasons:
+- The rule is short, and the examples table already shows each case.
+- A demo would import the web app's history code into the design guide and need its own
+  tests, so it costs more than the page.
+- The site has only token and component demos today; no page demos behaviour.
+The cost of a static page: it can drift from the code. B.11 adds one line to
+`apps/web/src/hooks/CLAUDE.md` and to `lib/backTarget.ts`'s header comment: "A change to
+the levels or the rule must also change `apps/design/src/content/docs/patterns/back-navigation.mdx`".
+Nothing tests this; say so in the report.
+
+Proof that it builds (`apps/design` has no `test` script, so `pnpm test` does not cover it):
+
+```bash
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels && pnpm design:build
+ls /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels/apps/design/dist/patterns/back-navigation/index.html
+grep -c 'Back Navigation' /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-settings-link-back-levels/apps/design/dist/patterns/back-navigation/index.html
+```
+
+Expected: the build exits 0, the file exists, and the count is at least 2 (the title and the
+sidebar link). Mutation: remove the sidebar entry from `astro.config.mjs` and build again;
+the page still builds but `grep -c 'Back Navigation' apps/design/dist/index.html` drops by
+1 (the sidebar link on the home page is gone). Report both counts. Optionally look at it
+with `pnpm design:preview`.
+
+Then the Verification Gate (it does not touch `apps/design`, but it must stay green).
+
+Commit: `docs(design): a design guide page about Back navigation`.
+
+---
+
+### Task B.11 — docs, then the whole E2E gate
 
 Docs (`docs(navigation): …` commit):
 - `apps/web/src/components/CLAUDE.md`: the *Navigation* Back table (lines about 46–48) and
@@ -721,6 +810,9 @@ Docs (`docs(navigation): …` commit):
   lines.
 - `routes/settings/household/locations/CLAUDE.md`: the people page's Back follows the rule
   (a button, fallback the Locations list).
+- `apps/web/src/hooks/CLAUDE.md` (the `useAppNavigation` line) and the header comment of
+  `apps/web/src/lib/backTarget.ts`: "A change to the levels or the rule must also change
+  `apps/design/src/content/docs/patterns/back-navigation.mdx`" (task B.10).
 - Root `CLAUDE.md`: no section describes Back today; add nothing unless the gate counts are
   updated (they are in *Verification Gate*: update the web test count from your own run).
 - `e2e/CLAUDE.md`: a short paragraph for `settings-link-back.spec.ts` (tests, the four

@@ -174,6 +174,7 @@ call the new `goBack` after the user confirms.
 | 8 | Change 2 (a mobile list's Back skips same-level lists) and change 3 (the cart's Back keeps the Shopping URL with its sort) are wanted (owner, 2026-11-30) |
 | 10 | The location page's Back (`routes/settings/household/locations/$id.tsx`) uses the rule too: level 6, fallback the Locations list. It becomes a button with the same name, "Back to locations" (owner, 2026-11-30, after the plan) |
 | 11 | Accepted gap (owner, 2026-11-30): after an in-app Back (for example Tags list → Milk), the browser's Back lands on the Tags list again, because the in-app Back is a push. The list no longer holds that entry, so the app's Back there goes to Pantry, not to Milk. Milk is "forward" in browser terms |
+| 13 | The design guide gets a page about Back, *Patterns › Back Navigation* (`apps/design/src/content/docs/patterns/back-navigation.mdx`), written for designers: the page levels, the rule, the history cut (in-app Back and the browser's Back), the examples, and the Backs that do not follow the rule. A static page, no live demo (owner, 2026-11-30; plan task B.10) |
 
 ## Open points for the owner
 
