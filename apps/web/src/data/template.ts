@@ -318,7 +318,7 @@ export const templateItems: TemplateItem[] = [
     tagKeys: ['room-temperature', 'vegetables'],
     packageUnit: 'piece-ke',
     targetUnit: 'package',
-    consumeAmount: 2,
+    consumeAmount: 1,
   },
   {
     key: 'potato',

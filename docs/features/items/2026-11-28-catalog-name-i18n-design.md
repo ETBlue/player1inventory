@@ -981,7 +981,7 @@ today's names from `en.json` / `tw.json`; tags are today's `tagKeys`.
 | `pork-belly` | Pork Belly | 豬五花 (draft: 五花肉) | frozen, meat | `pack` 包 | `g` 公克 | 300 | measurement | 300 |
 | `tofu` | Tofu | 豆腐 | refrigerated, produce | `box` 盒 | – | – | package | 1 |
 | `spinach` | Spinach | 菠菜 | refrigerated, vegetables | `bunch-ba` 把 | – | – | package | 1 |
-| `tomato` | Tomato | 番茄 | room-temperature, vegetables | `piece-ke` 顆 | – | – | package | 2 |
+| `tomato` | Tomato | 番茄 | room-temperature, vegetables | `piece-ke` 顆 | – | – | package | 1 |
 | `potato` | Potato | 馬鈴薯 | room-temperature, vegetables | `piece-ke` 顆 | – | – | package | 1 |
 | `carrot` | Carrot | 紅蘿蔔 | refrigerated, vegetables | `piece-tiao` 條 | – | – | package | 0.5 |
 | `apple` | Apple | 蘋果 | room-temperature, fruits | `piece-ke` 顆 | – | – | package | 1 |
