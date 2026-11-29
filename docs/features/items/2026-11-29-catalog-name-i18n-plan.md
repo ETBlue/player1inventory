@@ -783,6 +783,45 @@ data boundary, so no screen can get a blank name from it.
   language" test).
 - Gate.
 
+**As built / corrections (W.3, commits `fc509ea7` and `1798ba87`):**
+
+- **W.2 and W.3 must ship in the same release.** Dexie v23 runs once per database. A row
+  written by the old writers between the two releases would have no map, and only the
+  readers (`withNames`) would cover it. Both are on this branch, so PR 3 ships them together.
+- The rule is in a new file, `apps/web/src/lib/catalogNameWrites.ts` (`namesForWrite`,
+  `namesForCreate`, `unitForWrite`), the local twin of the server's
+  `apps/server/src/lib/catalogNames.ts`. `db/operations.ts` calls it from one helper,
+  `withNameUpdate`, for the 6 updates; the 6 creates call `namesForCreate`. `updateItem` and
+  `applyUnitSwitchBatch` both get it through `writeItemUpdate`.
+- The same as the server: `names` wins over `name`; an empty name map is refused (a plain
+  `Error`, "A name needs at least one non-empty value."); an empty UNIT map is allowed and
+  means "no unit"; a blank `name` keeps the stored map.
+- Where local differs from the server, on purpose:
+
+  | Case | Server | Local | Why |
+  |---|---|---|---|
+  | clear a unit | `null` or `''` | the key present with `undefined`, `null` or a blank value | the item form sets `packageUnit: undefined` (key present) to clear; Dexie deletes a key set to `undefined` |
+  | the mirror of an empty unit map | `null` | the key is missing | the local "no unit" |
+  | "only `name`" on a row with no map | reads `{}` | reads `namesOrLegacy(names, name)` | an E2E seed written after v23 has no map; its old name must stay in the other language |
+  | a create with no unit | `{}` and no mirror | the same: `{}` and no mirror key | (no difference) |
+
+- `createVendor` keeps its positional first argument and now takes `string | LocalizedNames`.
+  The other 5 creates take `NameInput`: `{ name, names? }` or `{ names, name? }`.
+- `seedDefaultData` writes through `createTagType` and `createTag` with `name`, so each row
+  gets a map in ONE language (the chosen one). It does not write both languages: the mirror
+  is EN first, so a TW seed would then show English on every screen that still reads `name`
+  (all of them until PR 4). It is used only by tests and manual seeding.
+- The 6 create results and `setItemRecipesBatch` now return rows with their maps.
+  `upgradeV16.test.ts` and `upgradeV17.test.ts` compare all keys again; `withoutV23Maps` is
+  gone.
+- The second unit fill call in the v23 upgrade (`unitsEnToTw`) is deleted. It never changed
+  the result (see *As built / corrections (W.2)*). The comment now says the `piece` rule
+  comes from `fillMissingName`'s one-match rule. The store list and version are the same.
+- Mutation checks that went red: the plan's `updateTag` check (2 tests); `writeItemUpdate`
+  writing the raw `updates` (6 item tests); "only `name`" ignoring the stored map in
+  `namesForWrite` (8 tests, one family at least per model); the mirror taken from the LAST
+  language (6 create tests); a cleared unit writing `''` as its mirror (1 test).
+
 ### W.4 GraphQL documents and cloud writers
 
 - `apps/web/src/apollo/operations/*.graphql`: select `names { lang value }` wherever `name` of
