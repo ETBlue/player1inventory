@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
-import type { ComponentPropsWithoutRef } from 'react'
+import type { ComponentPropsWithoutRef, Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -33,6 +33,9 @@ export interface QuantityStepperProps {
   // Spread onto the Input LAST — the caller owns value/onChange/onBlur/
   // aria-label/id/step/className.
   inputProps?: ComponentPropsWithoutRef<typeof Input>
+  // A ref to the `+` button, so a dialog can focus it when it opens
+  // (`CartAmountDialog`).
+  increaseButtonRef?: Ref<HTMLButtonElement>
 }
 
 export function QuantityStepper({
@@ -46,6 +49,7 @@ export function QuantityStepper({
   readOnly = false,
   size = 'sm',
   inputProps,
+  increaseButtonRef,
 }: QuantityStepperProps) {
   function bump(delta: number) {
     const stepped = value + delta
@@ -89,6 +93,7 @@ export function QuantityStepper({
         {...inputProps}
       />
       <Button
+        ref={increaseButtonRef}
         type="button"
         variant="neutral-outline"
         size={buttonSize}

@@ -59,11 +59,7 @@ import {
   filterItemsByConsumable,
   filterItemsByRecipes,
 } from '@/lib/filterUtils'
-import {
-  isInactiveHere,
-  isStockedHere,
-  suggestedCartAmount,
-} from '@/lib/quantityUtils'
+import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import {
@@ -144,11 +140,11 @@ function VendorCart() {
   const [showCheckoutDialog, setShowCheckoutDialog] = useState(false)
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
   const [isCheckoutRefetching, setIsCheckoutRefetching] = useState(false)
-  // The open `CartAmountDialog`, or null. `initialAmount` is read once, when
-  // it opens, so a live update to the row does not reset what the user typed.
+  // The open `CartAmountDialog`, or null. It opens only for a row already in
+  // the cart. `initialAmount` is read once, when it opens, so a live update to
+  // the row does not reset what the user typed.
   const [amountDialog, setAmountDialog] = useState<{
     itemId: string
-    mode: 'add' | 'edit'
     initialAmount: number
   } | null>(null)
 
@@ -400,31 +396,25 @@ function VendorCart() {
         onError: failed,
       })
     } else if (cart) {
-      // Ticking does not add at once: it asks how many first. Cancel adds
-      // nothing, so the row stays unticked.
-      setAmountDialog({
-        itemId: item.id,
-        mode: 'add',
-        initialAmount: suggestedCartAmount(item),
-      })
+      // Ticking adds ONE pack at once, with no dialog (owner request
+      // 2026-11-30). The amount button opens the dialog for any other amount.
+      setPendingItemIds((prev) => new Set(prev).add(item.id))
+      addToCart.mutate(
+        { cartId: cart.id, itemId: item.id, quantity: 1 },
+        { onSuccess: clearPending, onError: failed },
+      )
     }
   }
 
   // ONE request per Save, whatever the amount. It rejects on a failure, so
-  // the dialog stays open and shows the error itself.
+  // the dialog stays open and shows the error itself. When the row was
+  // removed elsewhere while the dialog was open, there is nothing to update,
+  // and the dialog just closes.
   async function handleSaveAmount(amount: number) {
     if (!amountDialog) return
     const ci = cartItemMap.get(amountDialog.itemId)
-    if (amountDialog.mode === 'edit' && ci) {
+    if (ci) {
       await updateCartItem.mutateAsync({ cartItemId: ci.id, quantity: amount })
-    } else if (cart) {
-      // Also when the row was added elsewhere while the dialog was open:
-      // `addToCart` then adds this amount to it (an upsert with increment).
-      await addToCart.mutateAsync({
-        cartId: cart.id,
-        itemId: amountDialog.itemId,
-        quantity: amount,
-      })
     }
     setAmountDialog(null)
   }
@@ -460,7 +450,6 @@ function VendorCart() {
             if (!ci) return
             setAmountDialog({
               itemId: item.id,
-              mode: 'edit',
               initialAmount: ci.quantity,
             })
           }}
@@ -630,9 +619,8 @@ function VendorCart() {
 
       {amountDialogItem && amountDialog && (
         <CartAmountDialog
-          key={`${amountDialog.itemId}:${amountDialog.mode}`}
+          key={amountDialog.itemId}
           item={amountDialogItem}
-          mode={amountDialog.mode}
           initialAmount={amountDialog.initialAmount}
           onClose={() => setAmountDialog(null)}
           onSubmit={handleSaveAmount}

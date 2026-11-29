@@ -138,14 +138,10 @@ describe('Vendor cart page', () => {
     await waitFor(() => expect(checkbox).not.toBeDisabled())
     await userEvent.click(checkbox)
 
-    // Then the amount dialog asks first, with the packs missing to reach
-    // the target (4 − 1 = 3); Save adds them
-    const dialog = await amountDialog()
-    expect(amountField(dialog)).toHaveValue(3)
-    await userEvent.click(saveButton(dialog))
-
-    // Then the cart count updates (item is in cart)
-    expect(await findCartCount('3 packs')).toBeInTheDocument()
+    // Then 1 pack is in the cart at once, with no amount dialog
+    // (owner request 2026-11-30)
+    expect(await findCartCount('1 pack')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('user can checkout from the vendor cart', async () => {
@@ -351,12 +347,11 @@ describe('Vendor cart page', () => {
     const checkbox = await screen.findByRole('checkbox', { name: /test item/i })
     await waitFor(() => expect(checkbox).not.toBeDisabled())
 
-    // When user clicks the checkbox, and saves the suggested amount
+    // When user clicks the checkbox
     await userEvent.click(checkbox)
-    await userEvent.click(saveButton(await amountDialog()))
 
     // Then the cart count updates — addToCart was called (not silently dropped)
-    expect(await findCartCount('2 packs')).toBeInTheDocument()
+    expect(await findCartCount('1 pack')).toBeInTheDocument()
   })
 
   it('item checkbox is disabled while cart is not yet available', async () => {
@@ -975,8 +970,9 @@ describe('Vendor cart page', () => {
       expect(saveButton(dialog)).toBeDisabled()
     })
 
-    it('user can tick an item into the cart with the suggested amount, in one add', async () => {
-      // Given Milk not in the cart
+    it('user can tick an item into the cart, and it adds exactly 1 pack with no dialog', async () => {
+      // Given Milk not in the cart. Its target is 4 and 1 pack is here, so a
+      // suggestion of the missing packs would be 3, not 1
       const vendor = await createVendor('Costco')
       await makeMilk(vendor.id)
       renderVendorCart(vendor.id)
@@ -987,48 +983,49 @@ describe('Vendor cart page', () => {
       // When the user ticks it
       await userEvent.click(checkbox)
 
-      // Then nothing is added yet, and the dialog suggests 3 (target 4,
-      // 1 in stock), with Save on
-      const dialog = await amountDialog()
-      expect(await db.cartItems.count()).toBe(0)
-      expect(amountField(dialog)).toHaveValue(3)
-      expect(saveButton(dialog)).toBeEnabled()
-
-      // When the user saves
-      await userEvent.click(saveButton(dialog))
-
-      // Then ONE add writes 3 packs, and the row is ticked
+      // Then ONE add writes 1 pack, the row is ticked, and no dialog opened
       await waitFor(() =>
         expect(
           screen.getByRole('checkbox', { name: 'Remove Milk' }),
         ).toBeChecked(),
       )
+      expect(screen.queryByRole('dialog')).toBeNull()
       expect(add).toHaveBeenCalledTimes(1)
-      expect((await db.cartItems.toArray()).map((r) => r.quantity)).toEqual([3])
+      expect((await db.cartItems.toArray()).map((r) => r.quantity)).toEqual([1])
+      expect(
+        screen.getByRole('button', { name: 'Edit amount of Milk: 1 pack' }),
+      ).toBeInTheDocument()
     })
 
-    it('user can cancel ticking an item, and nothing is added', async () => {
-      // Given Milk not in the cart
+    it('user sees the + button focused when the amount dialog opens, and Enter in the field still saves', async () => {
+      // Given Milk in the cart with 1 pack
       const vendor = await createVendor('Costco')
-      await makeMilk(vendor.id)
+      const item = await makeMilk(vendor.id)
+      await addToCart(cartIdFor(DEFAULT_LOCATION_ID, vendor.id), item.id, 1)
       renderVendorCart(vendor.id)
-      const checkbox = await screen.findByRole('checkbox', { name: 'Add Milk' })
-      await waitFor(() => expect(checkbox).toBeEnabled())
+      const amount = await screen.findByRole('button', {
+        name: 'Edit amount of Milk: 1 pack',
+      })
+      await waitFor(() => expect(amount).toBeEnabled())
 
-      // When the user ticks it and presses Cancel
-      await userEvent.click(checkbox)
+      // When the user opens the amount dialog
+      await userEvent.click(amount)
+
+      // Then the + button has the focus, not the number field
       const dialog = await amountDialog()
-      await userEvent.click(
-        within(dialog).getByRole('button', { name: 'Cancel' }),
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole('button', { name: 'Increase amount' }),
+        ).toHaveFocus(),
       )
 
-      // Then the dialog closes, the row stays unticked, and the cart is empty
+      // When the user moves into the field, types 6 and presses Enter
+      await userEvent.clear(amountField(dialog))
+      await userEvent.type(amountField(dialog), '6{Enter}')
+
+      // Then the dialog saves 6 and closes
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-      expect(
-        screen.getByRole('checkbox', { name: 'Add Milk' }),
-      ).not.toBeChecked()
-      await new Promise((resolve) => setTimeout(resolve, 50))
-      expect(await db.cartItems.count()).toBe(0)
+      expect((await db.cartItems.toArray()).map((r) => r.quantity)).toEqual([6])
     })
 
     it('user can set an amount to 0, and the row stays in the cart after checkout', async () => {
@@ -1150,27 +1147,17 @@ describe('Vendor cart page', () => {
         new Error('disk full'),
       )
 
-      // When the user checks the item and saves the amount
+      // When the user checks the item (it adds 1 pack at once)
       await userEvent.click(checkbox)
-      const dialog = await amountDialog()
-      await userEvent.click(saveButton(dialog))
 
-      // Then a message says so INSIDE the dialog, which stays open with the
-      // number kept, and nothing is in the cart
-      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-        SAVE_FAILED,
-      )
-      await rejections.settle()
-      expect(rejections.list).toEqual([])
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(amountField(dialog)).toHaveValue(3)
+      // Then a message says so, no dialog opens, nothing is in the cart, and
+      // the row is unticked and usable again
+      await expectMessageAndNoRejection()
+      expect(screen.queryByRole('dialog')).toBeNull()
       expect(await db.cartItems.count()).toBe(0)
-
-      // And when the user cancels, the row is unchanged and usable again
-      await userEvent.click(
-        within(dialog).getByRole('button', { name: 'Cancel' }),
+      await waitFor(() =>
+        expect(screen.getByRole('checkbox', { name: /milk/i })).toBeEnabled(),
       )
-      expect(screen.getByRole('checkbox', { name: /milk/i })).toBeEnabled()
       expect(screen.getByRole('checkbox', { name: /milk/i })).not.toBeChecked()
     })
 

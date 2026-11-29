@@ -24,7 +24,8 @@ import {
 
 // The cart amount dialog in CLOUD mode
 // (docs/features/shopping/2026-11-25-cart-amount-dialog-design.md): each
-// Save sends exactly one mutation, with the amount in the field.
+// Save sends exactly one mutation, with the amount in the field, and a tick
+// sends exactly one add of 1 pack (revision 2026-11-30).
 vi.mock('@/generated/graphql', async (importOriginal) => {
   const { stubGeneratedHooks } = await import('@/test/cloudServerStub')
   return stubGeneratedHooks(await importOriginal())
@@ -122,39 +123,21 @@ describe('Cart page - the cart amount dialog in cloud mode', () => {
     ])
   })
 
-  it('user can tick an item and the server gets one add with the suggested amount', async () => {
+  it('user can tick an item and the server gets one add with 1 pack, with no dialog', async () => {
     const user = userEvent.setup()
-    // Given Milk not in the cart (target 4, 1 in stock)
+    // Given Milk not in the cart (target 4, 1 in stock, so 3 packs are
+    // missing: an add of the missing packs would send 3, not 1)
     renderCart()
 
-    // When the user ticks it and saves the suggested amount
+    // When the user ticks it
     await user.click(await screen.findByRole('checkbox', { name: 'Add Milk' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(
-      within(dialog).getByRole('spinbutton', { name: /^Buy/ }),
-    ).toHaveValue(3)
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    // Then ONE add with 3 was sent
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(cloudServer.calls.useAddToCartMutation).toEqual([
-      { cartId: CART_ID, itemId: 'item-milk', quantity: 3 },
-    ])
-  })
-
-  it('user can cancel ticking an item, and nothing is sent', async () => {
-    const user = userEvent.setup()
-    // Given Milk not in the cart
-    renderCart()
-
-    // When the user ticks it and presses Cancel
-    await user.click(await screen.findByRole('checkbox', { name: 'Add Milk' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-
-    // Then nothing was sent, and Milk is still unticked
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(cloudServer.calls.useAddToCartMutation).toBeUndefined()
-    expect(screen.getByRole('checkbox', { name: 'Add Milk' })).not.toBeChecked()
+    // Then ONE add with 1 pack was sent, and no dialog opened
+    await waitFor(() =>
+      expect(cloudServer.calls.useAddToCartMutation).toEqual([
+        { cartId: CART_ID, itemId: 'item-milk', quantity: 1 },
+      ]),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

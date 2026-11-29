@@ -6,7 +6,6 @@ import * as stories from './CartAmountDialog.stories'
 
 const {
   EditAmount,
-  AddSuggested,
   AmountZero,
   MeasurementItem,
   NonConsumableItem,
@@ -25,14 +24,6 @@ describe('CartAmountDialog stories smoke tests', () => {
       screen.getByRole('spinbutton', { name: 'Buy (gallon)' }),
     ).toHaveValue(3)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  })
-
-  it('AddSuggested is titled Add to cart, with Save on from the start', () => {
-    render(<AddSuggested />)
-    expect(
-      screen.getByRole('heading', { name: 'Add to cart' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
   it('AmountZero shows the buy-next-time note', () => {
@@ -58,6 +49,10 @@ describe('CartAmountDialog stories smoke tests', () => {
 
   it('SaveFails shows the error after Save', async () => {
     render(<SaveFails />)
+    // Save is off until the amount changes
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Increase amount' }),
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not save the change. Please try again.',

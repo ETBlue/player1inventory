@@ -26,7 +26,6 @@ function setup(props: Partial<Parameters<typeof CartAmountDialog>[0]> = {}) {
   render(
     <CartAmountDialog
       item={milk}
-      mode="edit"
       initialAmount={2}
       onSubmit={onSubmit}
       onClose={onClose}
@@ -41,19 +40,12 @@ function setup(props: Partial<Parameters<typeof CartAmountDialog>[0]> = {}) {
 const ZERO_NOTE = /Amount 0 keeps the item in the cart/
 
 describe('CartAmountDialog', () => {
-  it('user sees "Item in cart" as the title when the item is in the cart', () => {
-    setup({ mode: 'edit' })
+  it('user sees "Item in cart" as the title', () => {
+    setup()
     expect(
       screen.getByRole('heading', { name: 'Item in cart' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Milk' })).toBeNull()
-  })
-
-  it('user sees "Add to cart" as the title when the item is not in the cart yet', () => {
-    setup({ mode: 'add', initialAmount: 3 })
-    expect(
-      screen.getByRole('heading', { name: 'Add to cart' }),
-    ).toBeInTheDocument()
   })
 
   it('user sees the item name and its quantity in the body, like on the card', () => {
@@ -188,8 +180,8 @@ describe('CartAmountDialog', () => {
   })
 
   describe('Save is off', () => {
-    it('when editing and the amount did not change', async () => {
-      const { user, save } = setup({ mode: 'edit', initialAmount: 2 })
+    it('when the amount did not change', async () => {
+      const { user, save } = setup({ initialAmount: 2 })
       expect(save).toBeDisabled()
       await user.click(screen.getByRole('button', { name: 'Increase amount' }))
       expect(save).toBeEnabled()
@@ -197,22 +189,17 @@ describe('CartAmountDialog', () => {
       expect(save).toBeDisabled()
     })
 
-    it('not when adding, even at the suggested amount', () => {
-      const { save } = setup({ mode: 'add', initialAmount: 3 })
-      expect(save).toBeEnabled()
-    })
-
     it('when the field is empty', async () => {
-      const { user, field, save } = setup({ mode: 'add', initialAmount: 3 })
+      const { user, field, save } = setup()
+      // A changed amount turns Save on, so the empty field is what turns it off
+      await user.click(screen.getByRole('button', { name: 'Increase amount' }))
+      expect(save).toBeEnabled()
       await user.clear(field)
       expect(save).toBeDisabled()
     })
 
     it('when the field is not a whole number', async () => {
-      const { user, field, save, onSubmit } = setup({
-        mode: 'add',
-        initialAmount: 3,
-      })
+      const { user, field, save, onSubmit } = setup()
       await user.clear(field)
       await user.type(field, '1.5')
       expect(save).toBeDisabled()
@@ -221,7 +208,7 @@ describe('CartAmountDialog', () => {
     })
 
     it('when the field is negative', async () => {
-      const { user, field, save } = setup({ mode: 'add', initialAmount: 3 })
+      const { user, field, save } = setup()
       await user.clear(field)
       await user.type(field, '-2')
       expect(save).toBeDisabled()
@@ -230,13 +217,12 @@ describe('CartAmountDialog', () => {
     it('while a save runs, with a spinner, and Cancel off too', async () => {
       let release: () => void = () => {}
       const { user, save } = setup({
-        mode: 'add',
-        initialAmount: 3,
         onSubmit: () =>
           new Promise<void>((resolve) => {
             release = resolve
           }),
       })
+      await user.click(screen.getByRole('button', { name: 'Increase amount' }))
       await user.click(save)
       expect(save).toBeDisabled()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
@@ -263,21 +249,48 @@ describe('CartAmountDialog', () => {
   })
 
   it('user can cancel, and nothing is submitted', async () => {
-    const { user, onSubmit, onClose } = setup({ mode: 'add', initialAmount: 3 })
+    const { user, onSubmit, onClose } = setup()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('user can close with Escape, and nothing is submitted', async () => {
-    const { user, onSubmit, onClose } = setup({ mode: 'add', initialAmount: 3 })
+    const { user, onSubmit, onClose } = setup()
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('puts the focus in the amount field', () => {
+  it('user sees the focus on the + button when the dialog opens, not on the field', async () => {
     const { field } = setup()
-    expect(field).toHaveFocus()
+    // Owner request 2026-11-30: the next most common step is "one more", and
+    // a focused field would open the keyboard on a phone
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Increase amount' }),
+      ).toHaveFocus(),
+    )
+    expect(field).not.toHaveFocus()
+  })
+
+  it('user can press + right after the dialog opens, then Enter in the field saves', async () => {
+    const { user, field, onSubmit } = setup()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Increase amount' }),
+      ).toHaveFocus(),
+    )
+
+    // When the user presses Enter on the focused + button, it steps up once
+    await user.keyboard('{Enter}')
+    expect(field).toHaveValue(3)
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // And when the user moves into the field and presses Enter, it saves
+    await user.click(field)
+    await user.keyboard('{Enter}')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit).toHaveBeenCalledWith(3)
   })
 })

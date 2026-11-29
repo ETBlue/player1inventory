@@ -132,24 +132,18 @@ describe('Cart page - a failed cloud save', () => {
     cloudServer.failing.add('useAddToCartMutation')
     renderCart()
 
-    // When the user checks Milk and saves the suggested amount (target 4,
-    // 1 in stock: 3)
+    // When the user checks Milk (it adds 1 pack at once)
     await user.click(await screen.findByRole('checkbox', { name: /milk/i }))
-    const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    // Then ONE write was sent, the message shows in the dialog, which stays
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      SAVE_FAILED,
-    )
-    await rejections.settle()
-    expect(rejections.list).toEqual([])
+    // Then ONE write with 1 pack was sent, a message shows, and no dialog
+    // opened
+    await expectSaveFailedAndNoRejection()
     expect(cloudServer.calls.useAddToCartMutation).toEqual([
-      { cartId: CART_ID, itemId: 'item-milk', quantity: 3 },
+      { cartId: CART_ID, itemId: 'item-milk', quantity: 1 },
     ])
+    expect(screen.queryByRole('dialog')).toBeNull()
 
-    // And after Cancel, Milk is unchecked and can be pressed again
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    // And Milk is unchecked and can be pressed again
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /milk/i })).toBeEnabled(),
     )
