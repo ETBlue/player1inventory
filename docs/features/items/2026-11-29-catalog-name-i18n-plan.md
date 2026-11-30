@@ -879,7 +879,7 @@ data boundary, so no screen can get a blank name from it.
   wins), so locally the rename itself would be lost.
 - **So a hook sends a map ONLY when the caller passes a new one on purpose.** New file
   `apps/web/src/lib/catalogNameInput.ts`: `withoutNameMaps`, `withNewNames`, `namesVar`,
-  `itemNameMapVars`, `namePairsOf`.
+  `itemNameMapVars` (the pairs come from `toNamePairs`).
 
   | Hook | Sends `names` (and the unit maps) | Never from |
   |---|---|---|
@@ -918,6 +918,19 @@ data boundary, so no screen can get a blank name from it.
   `refetchPending.cloud.test.tsx`, `useApplyShelfFilterPicks.cloud.test.tsx`, three
   `routes/items/$id/*.cloud.test.tsx` files and `routes/shopping/index.cloud.test.tsx`).
   Apollo warnings in the whole web suite: 152 before, 58 after, none about a map.
+- **Review fixes (W.4).** Local tests now pin the drop in the five other update hooks and in
+  `useApplyUnitSwitch` (`hooks/catalogNameWrites.local.test.tsx`: a TW rename built from a
+  spread of a stored `{ en, tw }` row keeps the EN name and mirrors the TW name). `itemNameMapVars`
+  is now used by `toCreateItemInput` and `toUpdateItemInput`; the copy `namePairsOf` is gone. The
+  results of `useUpdateItem` and `useApplyUnitSwitch` carry an epoch `createdAt` (their documents
+  select none); a comment at each return says so.
+- **Until W.5, a cloud import drops a backup's maps.** The `to*Input` mappers in
+  `lib/importData.ts` are allow-lists, and they forward `name` only. The server then applies the
+  "only `name`" rule, so an existing row keeps its other language, and a new row gets one
+  language.
+- **`useCreateVendor` with a map mirrors the EN name first** (`mirrorName`), the same as every
+  write with `names`. Every screen shows the mirror until PR 4, so **PR 5 (the first caller that
+  passes a map) must not ship before PR 4.**
   `useItemStockWrites.cloud.test.tsx`'s mock server merged an input key set to `undefined` over
   the stored row; it now drops such keys, as the JSON wire does.
 
