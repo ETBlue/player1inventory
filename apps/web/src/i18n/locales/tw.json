@@ -81,6 +81,7 @@
       "titleEdit": "購物車中的品項",
       "buy": "購買",
       "amountLabel": "購買（{{unit}}）",
+      "amountAnnounce": "購買（{{unit}}）：{{amount}}",
       "decrease": "減少數量",
       "increase": "增加數量",
       "zeroNote": "數量為 0 時，品項會留在購物車，這次不買，下次再買。"

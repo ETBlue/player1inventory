@@ -58,6 +58,9 @@ export function CartAmountDialog({
   const [text, setText] = useState(String(initialAmount))
   const [isPending, setIsPending] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  // What the live region says after a + or − press. Empty until then, so
+  // opening the dialog announces nothing extra.
+  const [stepAnnouncement, setStepAnnouncement] = useState('')
   const zeroNoteId = useId()
   const increaseRef = useRef<HTMLButtonElement>(null)
 
@@ -129,7 +132,15 @@ export function CartAmountDialog({
               </span>
               <QuantityStepper
                 value={amount ?? 0}
-                onStep={(next) => setText(String(next))}
+                onStep={(next) => {
+                  setText(String(next))
+                  setStepAnnouncement(
+                    t('shopping.amountDialog.amountAnnounce', {
+                      unit: packageUnit,
+                      amount: next,
+                    }),
+                  )
+                }}
                 step={1}
                 decreaseLabel={t('shopping.amountDialog.decrease')}
                 increaseLabel={t('shopping.amountDialog.increase')}
@@ -163,6 +174,15 @@ export function CartAmountDialog({
                 {packageUnit}
               </span>
             </div>
+            {/* The focus is on + when the dialog opens, not on the field, so
+                a screen reader does not read the field's new value after a
+                press. This polite live region says it (review 2026-11-30).
+                A live region, not `aria-describedby` on the button: screen
+                readers do not reliably read a description again when it
+                changes. Visually hidden: the field already shows the number. */}
+            <output aria-live="polite" className="sr-only">
+              {stepAnnouncement}
+            </output>
             {amount === 0 && (
               <p id={zeroNoteId} className="mt-2 text-sm text-foreground-muted">
                 {t('shopping.amountDialog.zeroNote')}

@@ -274,6 +274,25 @@ describe('CartAmountDialog', () => {
     expect(field).not.toHaveFocus()
   })
 
+  it('user of a screen reader hears the new amount after pressing + or −', async () => {
+    const { user } = setup()
+    // The field is not focused, so its new value is not read out. A polite
+    // live region says it instead. Empty at first, so opening the dialog
+    // announces nothing extra
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent(/^$/)
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(status).toHaveClass('sr-only')
+
+    // When the user presses +, it says the new amount with the unit
+    await user.click(screen.getByRole('button', { name: 'Increase amount' }))
+    expect(status).toHaveTextContent('Buy (bottle): 3')
+
+    // And again after −
+    await user.click(screen.getByRole('button', { name: 'Decrease amount' }))
+    expect(status).toHaveTextContent('Buy (bottle): 2')
+  })
+
   it('user can press + right after the dialog opens, then Enter in the field saves', async () => {
     const { user, field, onSubmit } = setup()
     await waitFor(() =>
