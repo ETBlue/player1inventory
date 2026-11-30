@@ -72,8 +72,9 @@ export interface LocationSortState {
   /** Saves a new sort. The lists re-sort at once. */
   setSort: (sort: LocationSortValue) => void
   /**
-   * `sortLocations` with this sort and the app language (`zh-TW` names for
-   * `tw`). Returns a new array.
+   * `sortLocations` with this sort and the app language. Names sort through
+   * `compareNames` (`lib/nameCollator.ts`): Zhuyin order for `tw` where the
+   * browser supports it, and numbers by value. Returns a new array.
    */
   sorted: <T extends SortableLocation>(locations: readonly T[]) => T[]
 }

@@ -66,10 +66,9 @@ import { useCreateVendor, useUpdateVendor } from './useVendors'
 // The rule these tests pin (lib/catalogNameInput.ts): a hook sends `names`
 // (and the item unit maps) ONLY when the caller passes a new map on purpose
 // (`newNames` on an update, `names` on a create input). A map that comes in
-// with a spread of a stored row is never sent. Until catalog names PR 4 every
-// screen shows the mirror `name`, and the server mirrors `mirrorName(map)` (EN
-// first) for a write with `names`, so a stored map sent with a TW name edit
-// would turn 牛奶 into "Milk" (bug
+// with a spread of a stored row is never sent. The server mirrors
+// `mirrorName(map)` (EN first) for a write with `names`, so a stored map sent
+// with a TW name edit would lose the edit and turn the mirror into "Milk" (bug
 // docs/features/items/2026-11-30-bug-name-mirror-turns-english.md).
 vi.mock('@/generated/graphql', async (importOriginal) => await importOriginal())
 vi.mock(

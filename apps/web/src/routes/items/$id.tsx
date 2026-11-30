@@ -22,6 +22,7 @@ import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { Button } from '@/components/ui/button'
 import { useItem } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { ItemLayoutProvider, useItemLayout } from '@/hooks/useItemLayout'
 
 const tabClassName =
@@ -33,6 +34,7 @@ export const Route = createFileRoute('/items/$id')({
 
 function ItemLayoutInner() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const navigate = useNavigate()
   const router = useRouter()
@@ -189,7 +191,7 @@ function ItemLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={item.name}
+        title={displayName(item)}
         onBack={handleBackClick}
         // Row 1 ends with the current tab's Save (owner decision 2026-11-25).
         // The Info and Stock tabs portal their Save into this element

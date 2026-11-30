@@ -412,9 +412,10 @@ test('user importing a cloud backup into local mode gets exactly one default loc
 })
 
 // Catalog names plan, task W.5: a backup file stores each name as a MAP. A
-// round trip keeps both names of an item, and its TW mirror, which is what
-// every screen shows until catalog names PR 4.
-test('user can export and re-import an item with both names, and still sees its TW name', async ({
+// round trip keeps both names of an item, and its TW mirror. Since catalog
+// names PR 4 task D.3 the screen shows the name in the app language, not the
+// mirror: this test runs in an EN app, so the card shows "Milk".
+test('user can export and re-import an item with both names, and sees its name in the app language', async ({
   page,
 }) => {
   const settings = new SettingsPage(page)
@@ -495,7 +496,7 @@ test('user can export and re-import an item with both names, and still sees its 
   expect(row?.name).toBe('牛奶')
   expect(row?.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
 
-  // And the pantry still shows the TW name
+  // And the pantry shows the EN name in this EN app, not the TW mirror
   await pantry.navigateTo()
-  await expect(pantry.getItemCard('牛奶')).toBeVisible()
+  await expect(pantry.getItemCard('Milk')).toBeVisible()
 })

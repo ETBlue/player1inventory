@@ -10,6 +10,7 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useItems, useStockedItems } from '@/hooks'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useVendors } from '@/hooks/useVendors'
 import {
   getGroupPackTotals,
@@ -22,6 +23,7 @@ import type { PantryItem, Vendor } from '@/types'
 
 export function VendorGroupView() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const navigate = useNavigate()
   const { data: vendors = [], isLoading: vendorsLoading } = useVendors()
   const { data: items = [], isLoading: itemsLoading } = useStockedItems()
@@ -75,7 +77,7 @@ export function VendorGroupView() {
     return (
       <GroupCard
         key={vendor.id}
-        name={vendor.name}
+        name={displayName(vendor)}
         nameClassName="normal-case"
         icon={<Store className="h-4 w-4 text-foreground-muted" />}
         itemCount={getItemCount(vendor.id)}

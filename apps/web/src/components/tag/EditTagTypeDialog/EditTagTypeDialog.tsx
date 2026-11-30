@@ -9,11 +9,13 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type { NameSave } from '@/lib/nameField'
 import type { TagColor, TagType } from '@/types'
 
 interface EditTagTypeDialogProps {
   tagType: TagType | null
-  onSave: (data: { name: string; color: TagColor }) => void
+  /** `names` is the whole map; the form edited the app language only */
+  onSave: (data: NameSave & { color: TagColor }) => void
   onClose: () => void
   isPending?: boolean
 }

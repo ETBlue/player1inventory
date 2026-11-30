@@ -210,8 +210,9 @@ items, which also fills the two unit maps), in `lib/catalogRows.ts`. The 12 `get
 reads in `operations.ts` call it, and so do the import's existing-data read and the local
 export. A row with no `names`, or with a map that holds no name (`{}`, only unknown
 languages), gets `namesFromLegacyName(name)`. A unit map `{}` is kept: it means "no unit".
-`names` is still OPTIONAL in the types (`packages/types/src/index.ts`); it becomes required
-in PR 4.
+`names` is still OPTIONAL in the types (`packages/types/src/index.ts`). The plan made it
+required in PR 4; PR 4 left it optional, because every display helper reads
+`namesOrLegacy(row.names, row.name)` and many test fixtures have `name` only.
 
 **Every write of the 6 models goes through `lib/catalogNameWrites.ts`**, the local twin of
 the server's `apps/server/src/lib/catalogNames.ts`. The 6 creates call `namesForCreate`; the
@@ -220,9 +221,10 @@ the server's `apps/server/src/lib/catalogNames.ts`. The 6 creates call `namesFor
 takes `{ name }` (today's callers) or `{ names }` (`NameInput`); `createVendor` also takes a
 plain string. The 6 creates and `setItemRecipesBatch` return rows with their maps.
 
-**The local mirror rule.** The old `name`, `packageUnit` and `measurementUnit` are mirrors,
-and every screen still reads them until catalog names PR 4. So the mirror must be the value
-the screen should show:
+**The local mirror rule.** The old `name`, `packageUnit` and `measurementUnit` are mirrors.
+Since catalog names PR 4 no screen of this bundle reads them (`useDisplayName`,
+`useUnitName`), but an old bundle and an old backup reader still do. So the mirror must be
+the value such a screen should show:
 
 | The write sends | The map | The mirror |
 |---|---|---|

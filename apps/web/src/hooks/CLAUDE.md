@@ -103,8 +103,9 @@ Catalog names PR 3, tasks W.1 and W.4 (design
 `docs/features/items/2026-11-28-catalog-name-i18n-design.md`, plan
 `2026-11-29-catalog-name-i18n-plan.md`). Every row of `Item`, `Tag`, `TagType`, `Vendor`,
 `Recipe` and `Shelf` that a hook returns carries a `names` map (`{ en?, tw? }`), and items
-also carry `packageUnitNames` and `measurementUnitNames`, in both modes. The screens still
-show the old `name`, `packageUnit` and `measurementUnit` (the mirrors) until PR 4.
+also carry `packageUnitNames` and `measurementUnitNames`, in both modes. Since PR 4 the
+screens show these maps in the app language (*Showing, searching and sorting names* below);
+the old `name`, `packageUnit` and `measurementUnit` are mirrors for old bundles.
 
 **Reads: one shape in both modes.** Local rows go through `withNames` / `withItemNames`
 (`lib/catalogRows.ts`; see `src/db/CLAUDE.md`). Cloud rows go through the deserializers in
@@ -144,19 +145,40 @@ So the hooks send a map ONLY when the caller passes a new one on purpose:
 | `useUpdateItem` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` | `updates`, both modes |
 | `useUpdateTag`, `useUpdateTagType`, `useUpdateVendor`, `useUpdateRecipe` | `newNames: LocalizedNames` | `updates`, both modes |
 | `useUpdateShelfMutation` | `newNames: LocalizedNames` | `data`, both modes |
-| `useApplyUnitSwitch` | never in PR 3 (PR 5 task F.4 adds a field) | `updates`, both modes |
+| `useApplyUnitSwitch` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` (since PR 4 task D.5; the plan had it in PR 5 task F.4) | `updates`, both modes |
 | the 6 create hooks | the `names` (and item unit maps) of the create input; `useCreateVendor` when called with a map, with `name: mirrorName(map)` | (a create input is built for a new row) |
 
 The helpers are in `lib/catalogNameInput.ts`: `withoutNameMaps` (the drop), `withNewNames`
 (the local update: drop, then add `newNames`), `namesVar` and `itemNameMapVars` (the GraphQL
-variables, through `toNamePairs`). No caller passes `newNames` yet, so every save in PR 3
-sends the old fields only, as before. The update types leave the maps out, but a spread is
+variables, through `toNamePairs`). Since PR 4 task D.5 the edit forms pass the whole edited
+map in `newNames`: the item Info tab (through `useUpdateItem` or `useApplyUnitSwitch`), and
+the tag, tag type, vendor, recipe and shelf pages. A create still sends the typed `name`
+only; the new row's language comes from the text. The update types leave the maps out, but a spread is
 not type-checked, so the run-time drop is what protects it. Pinned in
 `hooks/catalogNameWrites.local.test.tsx` (each update hook) and `useItems.test.ts` ("never
 sends a map that came in with the update").
 
-**`useCreateVendor` with a map mirrors the EN name first.** So PR 5, the first caller that
-passes a map, must not ship before PR 4.
+**`useCreateVendor` with a map mirrors the EN name first.** No caller passes a map yet. Since
+PR 4 no screen shows the mirror, so this only matters to an old bundle.
+
+**Showing, searching and sorting names** (catalog names PR 4, tasks D.1 to D.5). Never read
+`row.name`, `item.packageUnit` or `item.measurementUnit` for a screen. The guard
+`lib/catalogNameReads.guard.test.ts` (decision D11) counts every such read in app code and
+fails on one that is not in its `HELPER_FILES` or `NOT_CATALOG` list. It is a source-text
+check: its header lists what it cannot see.
+
+| Need | Use |
+|---|---|
+| the name to show | `useDisplayName()` (`hooks/useDisplayName.ts`) returns `(row) => string`: the name in the app language, else the other one. A row with no map uses its old `name` |
+| the app language | `useAppLanguage()`, same file. It reads i18next and writes nothing |
+| a unit to show | `useUnitName()`: `unit(names, legacy?)` (`''` when none), `packageUnit(item)` (the translated default "pack" / 包 when none), `defaultPackageUnit`. A MISSING unit map uses the old value; an EMPTY map means "no unit". It does not look up the unit table, so an item stored as `{ en: 'pack' }` shows "pack" in a TW app |
+| search by every name, exact match | `rowNameIncludes(row, query)`, `rowNameEquals(row, text)` (`lib/catalogNameRows.ts`). Never a private `toLowerCase()` |
+| sort by the shown name | `sortRowsByName(rows, language)` / `compareRowsByName(a, b, language)`: `compareNames` (`lib/nameCollator.ts`: `en`, or Zhuyin `zh-TW-u-co-zhuyin` in TW; `sensitivity: 'base'`, `numeric: true`), THEN the id. The collator gives 0 for "Milk" and "milk", so without the id the order follows the input |
+| a lib function that builds a display name | pass the language in: `deriveFilterAxes(…, language)`, `detectConflicts(…, language)`, `sortItems(…, language)`, `sortTagsByName`, `sortTagsByTypeAndName`, `buildDepthFirstTagList`. The argument is REQUIRED, so `tsc` finds a caller that forgets it |
+| a name field in a form | `lib/nameField.ts`: `nameFieldText` (the app-language name, `''` when missing), `nameFieldPlaceholder` (the other name), `withNameFieldText`, `sameNames` (the dirty check), `hasAnyName` (required only when no language has a name, D5), `nameSave` (`{ name, names }` for the hooks' `newNames`) |
+
+A row found by its other-language name shows its shown name with no highlight on the
+cooking page (decision D4: no hint).
 
 **Unsaved-changes Save:**
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).
@@ -362,7 +384,7 @@ passes a map, must not ship before PR 4.
   | a setting changed, `planRewritesMore(plan)` is false | ONE `updateItem` with the settings and the stock fields (cloud: `updateItem`, then `upsertItemStock`) |
   | a setting changed, the plan rewrites more (Consumable off, or a consume amount change that moves recipe amounts) | `applyUnitSwitch` (the settings, EVERY location of the plan, the active one included, and `recipeUpdatesFor(plan, recipes, itemId)`), then `updateItem` with the stock fields only. Not one transaction. A failed first write sends no second write. After a failed second write the item and every location are already in the new state, so nothing is left in mixed units, and a retry is safe |
 
-  `settingsToItemUpdates` turns an empty package unit into `packageUnit: undefined` with the key present (a clear). Tests: `useQuickUpdateSave.test.tsx` (local, real Dexie) and `useQuickUpdateSave.cloud.test.tsx` (the write order and variables, a member, the role still loading, a failed `applyUnitSwitch`). **The four pantry view tests mock `@/hooks/useItems`, not the `@/hooks` barrel**: the views save through this hook, which imports `./useItems` directly, so a barrel mock does not reach it.
+  `settingsToItemUpdates(updates, language)` turns an empty package unit into `packageUnit: undefined` with the key present (a clear). Since catalog names PR 4 a changed package unit is a map: it returns `{ updates, newNames }`, and the hook passes `newNames: { packageUnitNames }` to `updateItem` or `applyUnitSwitch`, with `packageUnit` as the unit shown in the app language (the Info tab's `buildInfoUpdates` rule). The plan gets `language` too, so recipe names are shown names. Tests: `useQuickUpdateSave.test.tsx` (local, real Dexie) and `useQuickUpdateSave.cloud.test.tsx` (the write order and variables, a member, the role still loading, a failed `applyUnitSwitch`). **The four pantry view tests mock `@/hooks/useItems`, not the `@/hooks` barrel**: the views save through this hook, which imports `./useItems` directly, so a barrel mock does not reach it.
 - `useInventoryLogCountByItem(itemId, locationId?)` / `useCartItemCountByItem(itemId, locationId?)` (`src/hooks/useItems.ts`) - Per-item counts of the two families `removeItemFromLocation` cascades. Passing `locationId` scopes each count to exactly the rows a removal from that location would delete; omitting it counts every location. The location is part of the query key, so the two scopes never share a cache entry. The Stock tab's remove confirmation uses the scoped form — an item-global count would over-report what is being deleted. **Both hooks are dual-mode since PR 3c**, so the confirmation line is no longer local-only. How each mode decides "in this location": local logs with an absent `locationId` read as the default location and local cart entries match on the parsed cart id; cloud logs filter on `InventoryLog.locationId` (NOT NULL since PR 3a) and cloud cart entries on the relation filter `cart: { locationId }`. `inventoryLogCountByItem` requires a location in cloud, so that branch is skipped when the caller omits one — only the local item-global count can answer without one.
 - `useItemStocks(itemId)` (`src/hooks/useItemStocks.ts`) - Raw `ItemStock` row reads: every location's stock for one item. **Dual-mode** (PR 2): it backs the Stock tab's all-locations pager, and its cloud branch reads `ItemStocksForItem` — the **same document and variables `useItem` issues** for its own per-location row, so Apollo serves both from one request rather than the pager costing a second. The joined stock that pages consume still comes via `useItems`/`useItem`; this exposes the underlying rows.
   - **`useItemStock(itemId, locationId?)` and `useItemStocksForLocation(locationId?)` were deleted on 2026-10-07.** Both were Dexie-only with no caller anywhere — no component, no test, no story — and `hooks/index.ts` does `export * from './useItemStocks'`, so both sat on the public barrel surface while reading Dexie in cloud mode too. The `operations.ts` functions they called (`getItemStock`, `getItemStocksByLocation`) were **kept**: both still have production callers inside `operations.ts` itself.

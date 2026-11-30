@@ -103,8 +103,8 @@ export function TemplateItemsBrowser({
   )
 
   const mockTagsWithDepth = useMemo(
-    () => buildDepthFirstTagList(mockTags),
-    [mockTags],
+    () => buildDepthFirstTagList(mockTags, language),
+    [mockTags, language],
   )
 
   // Minimal Item-shaped objects so ItemFilters can compute tag counts against

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/card'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useDataMode } from '@/hooks/useDataMode'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useImportTargetLocations } from '@/hooks/useImportTargetLocations'
 import type { ExportPayload } from '@/lib/exportData'
@@ -105,6 +106,7 @@ const NOTHING_SKIPPED: ImportSkipped = { locationNames: [], rowCount: 0 }
 
 export function ImportCard() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const { mode } = useDataMode()
   const client = useApolloClient()
   const queryClient = useQueryClient()
@@ -174,7 +176,7 @@ export function ImportCard() {
       const existing = await fetchExistingData(
         mode === 'cloud' ? { mode: 'cloud', client } : { mode: 'local' },
       )
-      const summary = detectConflicts(payload, existing)
+      const summary = detectConflicts(payload, existing, language)
 
       if (hasConflicts(summary)) {
         setImportStatus({ phase: 'conflict', conflicts: summary, payload })

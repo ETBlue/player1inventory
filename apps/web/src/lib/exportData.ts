@@ -106,8 +106,8 @@ function fileItemNameMaps(raw: Record<string, unknown>) {
  * the strip therefore needs no edit when a selection set changes.
  *
  * The catalog names are the one exception to "the same mapper both ways". The
- * mappers build a GraphQL INPUT, with names as pairs and only when sending
- * them keeps the mirror (lib/catalogNameBackup.ts). The file always holds the
+ * mappers build a GraphQL INPUT, with names as pairs whenever the row has
+ * a map (lib/catalogNameBackup.ts). The file always holds the
  * whole MAP of each of the six catalog models (`names`, and an item's two
  * unit maps), so a cloud file looks like a local one. The file `version`
  * stays 1: an old file without maps is still read (`namesFromLegacyName`).

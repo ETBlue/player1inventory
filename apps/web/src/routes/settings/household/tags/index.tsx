@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/dialog'
 import { migrateTagColorsToTypes, migrateTagColorTints } from '@/db/operations'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import {
@@ -58,6 +59,7 @@ import {
   useUpdateTag,
   useUpdateTagType,
 } from '@/hooks/useTags'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import { showSaveError } from '@/lib/saveError'
 import { sortTagsByName } from '@/lib/tagSortUtils'
 import { type Tag, TagColor, type TagType } from '@/types/index'
@@ -107,6 +109,7 @@ function DraggableTagBadge({
   onDelete?: (() => void | Promise<void>) | undefined
 }) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { data: itemCount = 0 } = useItemCountByTag(tag.id)
 
   // TODO: Limit drag-and-drop to same-parent groups in a future iteration.
@@ -190,17 +193,17 @@ function DraggableTagBadge({
           buttonVariant="neutral-outline"
           buttonSize="icon-xs"
           buttonAriaLabel={t('settings.tags.tag.deleteAriaLabel', {
-            name: tag.name,
+            name: displayName(tag),
           })}
           buttonClassName={`h-5 rounded-full rounded-tl-none rounded-bl-none -ml-px ${TAG_COLOR_BORDER[tagType.color ?? TagColor.blue]} ${TAG_COLOR_TEXT[tagType.color ?? TagColor.blue]}`}
           dialogTitle={t('settings.tags.tag.deleteTitle')}
           dialogDescription={
             itemCount > 0
               ? t('settings.tags.tag.deleteWithItems', {
-                  name: tag.name,
+                  name: displayName(tag),
                   count: itemCount,
                 })
-              : t('settings.tags.tag.deleteNoItems', { name: tag.name })
+              : t('settings.tags.tag.deleteNoItems', { name: displayName(tag) })
           }
           onDelete={onDelete}
         />
@@ -232,6 +235,7 @@ function DroppableTagTypeCard({
   onDeleteTag?: (tagId: string) => void | Promise<void>
 }) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { setNodeRef } = useDroppable({
     id: tagType.id,
   })
@@ -247,7 +251,7 @@ function DroppableTagTypeCard({
         <div className="flex items-center gap-1">
           <CardTitle className="capitalize flex items-center gap-2">
             <Tags className="h-4 w-4 text-foreground-muted" />
-            <h2>{tagType.name}</h2>
+            <h2>{displayName(tagType)}</h2>
           </CardTitle>
           <div className="flex-1" />
           {onEdit && (
@@ -266,16 +270,16 @@ function DroppableTagTypeCard({
               trigger={<Trash2 />}
               buttonVariant="destructive-ghost"
               buttonSize="icon"
-              buttonAriaLabel={`Delete ${tagType.name}`}
+              buttonAriaLabel={`Delete ${displayName(tagType)}`}
               dialogTitle={t('settings.tags.tagType.deleteTitle')}
               dialogDescription={
                 tagCount > 0
                   ? t('settings.tags.tagType.deleteWithTags', {
-                      name: tagType.name,
+                      name: displayName(tagType),
                       count: tagCount,
                     })
                   : t('settings.tags.tagType.deleteNoTags', {
-                      name: tagType.name,
+                      name: displayName(tagType),
                     })
               }
               onDelete={onDelete}
@@ -322,6 +326,8 @@ function DroppableTagTypeCard({
 
 export function TagSettings() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { goBack } = useAppNavigation('/settings')
   const { data: tagTypes = [] } = useTagTypes()
   const { data: tags = [], isLoading } = useTags()
@@ -429,8 +435,8 @@ export function TagSettings() {
     if (newType) {
       toast(
         t('settings.tags.toast.moveSuccess', {
-          name: tag.name,
-          newType: newType.name,
+          name: displayName(tag),
+          newType: displayName(newType),
         }),
         {
           duration: 5000,
@@ -496,42 +502,38 @@ export function TagSettings() {
           {/* Also on an empty page: a member has no New Tag Type button, so
               the note is the only thing that says why */}
           {showReadOnlyNote && <ReadOnlyNote />}
-          {[...tagTypes]
-            .sort((a, b) =>
-              a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+          {sortRowsByName(tagTypes, language).map((tagType) => {
+            const typeTags = tags.filter((tag) => tag.typeId === tagType.id)
+            // Use depth-annotated tags for rendering, preserving depth-first order
+            // (parent before children). Top-level tags are sorted by name; child tags
+            // follow their parent in depth-first traversal.
+            const typeTagsWithDepth = tagsWithDepth.filter(
+              (tag) => tag.typeId === tagType.id,
             )
-            .map((tagType) => {
-              const typeTags = tags.filter((tag) => tag.typeId === tagType.id)
-              // Use depth-annotated tags for rendering, preserving depth-first order
-              // (parent before children). Top-level tags are sorted by name; child tags
-              // follow their parent in depth-first traversal.
-              const typeTagsWithDepth = tagsWithDepth.filter(
-                (tag) => tag.typeId === tagType.id,
-              )
-              const sortedTypeTags =
-                typeTagsWithDepth.length > 0
-                  ? typeTagsWithDepth
-                  : sortTagsByName(typeTags).map((tag) => ({
-                      ...tag,
-                      depth: 0,
-                    }))
-              return (
-                <DroppableTagTypeCard
-                  key={tagType.id}
-                  tagType={tagType}
-                  sortedTypeTags={sortedTypeTags}
-                  tagCount={typeTags.length}
-                  {...(canEditCatalog && {
-                    onEdit: () => setEditTagType(tagType),
-                    onDelete: async () => {
-                      await deleteTagType.mutateAsync(tagType.id)
-                    },
-                    onAddTag: () => setAddTagDialog(tagType.id),
-                    onDeleteTag: handleDeleteTag,
-                  })}
-                />
-              )
-            })}
+            const sortedTypeTags =
+              typeTagsWithDepth.length > 0
+                ? typeTagsWithDepth
+                : sortTagsByName(typeTags, language).map((tag) => ({
+                    ...tag,
+                    depth: 0,
+                  }))
+            return (
+              <DroppableTagTypeCard
+                key={tagType.id}
+                tagType={tagType}
+                sortedTypeTags={sortedTypeTags}
+                tagCount={typeTags.length}
+                {...(canEditCatalog && {
+                  onEdit: () => setEditTagType(tagType),
+                  onDelete: async () => {
+                    await deleteTagType.mutateAsync(tagType.id)
+                  },
+                  onAddTag: () => setAddTagDialog(tagType.id),
+                  onDeleteTag: handleDeleteTag,
+                })}
+              />
+            )
+          })}
         </div>
       </div>
       {/* New Tag Type Dialog */}
@@ -543,12 +545,18 @@ export function TagSettings() {
           <DialogMain>
             <TagTypeInfoForm
               onSave={(data) => {
-                createTagType.mutate(data, {
-                  onSuccess: () => setNewTagTypeDialog(false),
-                  // The dialog stays open with the name. Before, a failed
-                  // save showed nothing.
-                  onError: (err) => showSaveError(err),
-                })
+                // A new tag type gets its language from the typed text, like
+                // every create (catalog names task D.5 keeps creates as they
+                // were): `name` only, no map
+                createTagType.mutate(
+                  { name: data.name, color: data.color },
+                  {
+                    onSuccess: () => setNewTagTypeDialog(false),
+                    // The dialog stays open with the name. Before, a failed
+                    // save showed nothing.
+                    onError: (err) => showSaveError(err),
+                  },
+                )
               }}
               isPending={createTagType.isPending}
             />
@@ -608,7 +616,8 @@ export function TagSettings() {
         tagType={editTagType}
         onSave={(data) =>
           updateTagType.mutate(
-            { id: editTagType?.id ?? '', updates: data },
+            // The whole names map: the form edited one language of it
+            { id: editTagType?.id ?? '', updates: data, newNames: data.names },
             // Before, a failed save showed nothing
             { onError: (err) => showSaveError(err) },
           )

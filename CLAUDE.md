@@ -361,7 +361,7 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | `reorderLocations` (T78) | writes the CALLER's own order: one `LocationPreference` upsert per id, in one transaction. Any household role (it was `manager`). A repeated id is `BAD_USER_INPUT`; an id outside the caller's own settings list (`householdLocations` for an owner or manager, `locations` for a member) is `FORBIDDEN`, the same answer as an unknown id; a list that is not the full set is `BAD_USER_INPUT`. It moved from `publishes` to `publishesNothing`: only this person sees the change |
 > | 2 fields (T82) | `Location.dataUpdatedAt` (ISO, shared) and `Location.lastVisitedAt` (ISO, the caller's own) |
 > | 1 query, 2 mutations (T74, T80) | `myLocationSort` (`custom` when the column is `null`, `DEFAULT_LOCATION_SORT`); `setLocationSort(sort)`; `markLocationVisited(locationId)` (`viewer` on a location of the household the caller acts in; writes `lastVisitedAt`, or nothing and answers `false` under 60 seconds, `VISIT_INTERVAL_MS`). All three publish nothing |
-> | web (T81, task M.4) | `sortLocations` (`lib/locationSort.ts`): names by `localeCompare` in the app language with `sensitivity: 'base'`, dates newest first with `null` last, ties by name then id. `useLocationSort()`: cloud reads `myLocationSort` and writes `setLocationSort`; local mode offers **Name** and **Custom** only, saved in `localStorage['location-sort']` (O54-B). **Sort by** (`LocationSortSelect`) on Settings › Locations; drag handles for every household role (`usePermissions().canReorderLocations`), only with **Custom**; the switcher uses the same sort (O53-A). `ActiveLocationProvider` sends `markLocationVisited` once per change of the active location, cloud only (O55-A). In cloud both lists set `order` from the row's place in the list the server sent. See `apps/web/src/routes/settings/household/locations/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md` |
+> | web (T81, task M.4) | `sortLocations` (`lib/locationSort.ts`): names by `compareNames` (`lib/nameCollator.ts`, since catalog names task D.1: Zhuyin order in TW, `sensitivity: 'base'`, numbers by value; it was `localeCompare` in the app language until then), dates newest first with `null` last, ties by name then id. `useLocationSort()`: cloud reads `myLocationSort` and writes `setLocationSort`; local mode offers **Name** and **Custom** only, saved in `localStorage['location-sort']` (O54-B). **Sort by** (`LocationSortSelect`) on Settings › Locations; drag handles for every household role (`usePermissions().canReorderLocations`), only with **Custom**; the switcher uses the same sort (O53-A). `ActiveLocationProvider` sends `markLocationVisited` once per change of the active location, cloud only (O55-A). In cloud both lists set `order` from the row's place in the list the server sent. See `apps/web/src/routes/settings/household/locations/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md` |
 > | not live (O58-A) | "Last updated" does not move while a page is open: the location lists refetch only on `LOCATION`. They show new dates when they mount again |
 > | export | a cloud export writes the caller's own order as each location's `order`, because `GetLocations` answers it |
 > | E2E (task M.5) | `location-sort.spec.ts`, 7 cloud tests (own order with two people, last updated, last visited, by name, the same sort in a second browser, two axe scans), and 1 local test in `settings/locations.spec.ts`. `cleanup-endpoint.spec.ts` seeds a preference row. See `e2e/CLAUDE.md` |
@@ -501,13 +501,15 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | PR 1, template | merged into `develop` (#456, merge `0d78841b`) and deployed in release #459 |
 > | PR 2, server | merged (#458) and **deployed** in release #459 (merge `eb697c3e`) |
 > | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`); **not released**. Until it is, a TW user's save of only `name` in production mirrors the EN name |
-> | PR 3, web data | built on `feature/catalog-name-i18n-web-data`; not merged. Its documents select `names`, so it needs PR 2's server, which is live |
-> | PR 4 to PR 6 (display, form, suggestions) | not started |
+> | PR 3, web data | merged into `develop` (#464, merge `dc4cdd2f`); not released. Its documents select `names`, so it needs PR 2's server, which is live |
+> | PR 4, web display | built on `feature/catalog-name-i18n-web-display` (tasks D.1 to D.6); not merged. Owner decision: PR 3 and PR 4 ship in the SAME release, with #460 |
+> | PR 5 and PR 6 (form, suggestions) | not started |
 >
-> Since PR 3 the web reads and writes the maps in both modes, but every screen still SHOWS the
-> mirror `name` until PR 4. See `apps/web/src/db/CLAUDE.md` (Dexie v23, the local writers,
-> `withNames`, the local mirror rule) and `apps/web/src/hooks/CLAUDE.md`, *Catalog names*
-> (the deserializers, `newNames`, "never send a stored map").
+> Since PR 3 the web reads and writes the maps in both modes. Since PR 4 every screen SHOWS
+> them in the app language, search matches every name, and a TW app sorts names in Zhuyin
+> order. See `apps/web/src/db/CLAUDE.md` (Dexie v23, the local writers, `withNames`, the
+> local mirror rule) and `apps/web/src/hooks/CLAUDE.md`, *Catalog names* (the deserializers,
+> `newNames`, "never send a stored map", and *Showing, searching and sorting names*).
 
 | Part | What |
 |---|---|
@@ -518,6 +520,8 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 | imports | a refused `names` refuses the whole batch; nothing is written. An upsert with `name` only reads the stored maps once per batch, so the other language stays |
 | E2E | `e2e/tests/catalog-names-api.spec.ts`, 7 cloud tests, no browser |
 | web (PR 3) | Dexie v23 fills the maps once; local reads go through `withNames`, local writes through `lib/catalogNameWrites.ts`; every GraphQL document selects `names { lang value }` and the unit maps; the write hooks send a map only from `newNames`; onboarding writes both template languages; a backup file stores the MAP in both modes; log rows store `vendorNames` / `recipes[].names` |
+| web (PR 4) | every screen shows `useDisplayName()` / `useUnitName()`; search and exact match read every name (`lib/catalogNameRows.ts`); sorts use `compareNames` (`lib/nameCollator.ts`: Zhuyin in TW, numbers by value), then the id; each edit form's one name field edits the app-language name and saves the whole map in `newNames`; a cloud restore sends every row's map. The guard `lib/catalogNameReads.guard.test.ts` fails on a new raw `.name` / unit read (decision D11) |
+| E2E (PR 4) | `e2e/tests/catalog-names.spec.ts`: the name follows the app language, search by the other name, a one-language name, and (local only) a Dexie v22 database opened at v23 |
 
 **Counts after catalog names PR 3**, measured 2026-11-30 on `feature/catalog-name-i18n-web-data`
 after task W.7. Count them again rather than quote them (the commands are in the H6b table
@@ -535,6 +539,11 @@ above):
 
 (After PR 2, on 2026-11-29: web 4612 / 419, server 3239 / 98, server bundle 299.9 KiB; the
 rest the same.)
+
+**Counts after catalog names PR 4**, measured 2026-11-30 on `feature/catalog-name-i18n-web-display`
+after task D.6 (rebased onto `develop` at `fb1f6859`, which held web 4819 / 431): web
+**4945 / 445 files**, server **3269 / 98**, `scripts/spec` **80**, server bundle **300.0 KiB**,
+cloud spec files **48 of 52**, Dexie version **23** (unchanged; PR 4 has no migration).
 
 ## Live updates (cloud)
 
@@ -714,6 +723,8 @@ src/
 
 Entity names are displayed in title case using Tailwind's `capitalize` class (`text-transform: capitalize`). This is purely visual — stored values are unchanged, so search and comparison logic is unaffected.
 
+**Which name shows** (catalog names PR 4): an item, tag, tag type, vendor, recipe or shelf shows `useDisplayName()(row)`, the name in the app language, else the other one; a unit shows `useUnitName()`. Never `row.name`: that is the mirror, kept for old bundles. See `apps/web/src/hooks/CLAUDE.md`, *Catalog names*.
+
 **Applies to:** item names, tag names, recipe names — in list cards, detail page headers, name input fields, and tag type dropdowns.
 
 **Vendor, location and household names are excluded** — all three are user-specified and may use intentional casing (e.g. "iHerb", "7-Eleven", "my Garage", "the Lin home"). Their displays render names as stored. Vendor badges (in `ItemCard` and the item vendors tab) explicitly add `normal-case` to override the Badge component's built-in `capitalize`. Location names carry no `capitalize` anywhere — `LocationSwitcher` (both variants and its dropdown) and `LocationList` (row label and drag overlay) all render them as stored. Household names (cloud only, since households H3a task 3.13) carry none either: `HouseholdLabel` (the sidebar 🏠 link, the household sidebar heading, the mobile settings accordion trigger) and `HouseholdNameCard` render them as stored. The household page title is "General" since 2026-11-23, not the name. Three tests check that no ancestor has `capitalize` (`Sidebar.cloud.test.tsx`: the 🏠 link; `routes/settings/household/index.cloud.test.tsx`: the sidebar heading and, since 2026-11-23, the name card's text for a manager instead of the page title).
@@ -855,10 +866,12 @@ skips half the work. Nothing else in the gate checks `e2e/` formatting: `pnpm li
 `apps/server`'s build already carries a second pass for `scripts/`.
 
 **`pnpm test` runs both workspaces.** The root script is `pnpm -r test`, which recurses into
-every workspace package that defines a `test` script — today `apps/web` (**4956 tests**
-across 439 files) and `apps/server` (**3269** across 98). Measured 2026-11-30 on
-`feature/quick-edit-stock-settings`, after task Q.10 of the quick edit stock settings plan (it
-said 4819 / 431 and 3269 / 98 earlier that day on
+every workspace package that defines a `test` script — today `apps/web` (**5107 tests**
+across 453 files) and `apps/server` (**3269** across 98). Measured 2026-12-01 on
+`feature/catalog-name-i18n-web-display`, after catalog names PR 4 was rebased onto `develop`
+at `41b81232` (it said 4956 / 439 and 3269 / 98 on 2026-11-30 on
+`feature/quick-edit-stock-settings`, after task Q.10 of the quick edit stock settings plan,
+4819 / 431 and 3269 / 98 earlier that day on
 `feature/settings-link-back-levels`, after task B.11 of the settings link and Back plan, 4748 / 426 and 3269 / 98 earlier that day on `feature/catalog-name-i18n-web-data`, after
 task W.7 of catalog names PR 3, 4612 /
 419 and 3239 / 98 on 2026-11-29 on `feature/catalog-name-i18n-server`, after task S.7 of

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useItem } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   useCreateRecipe,
@@ -17,6 +18,7 @@ import {
 } from '@/hooks/useRecipes'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { isConsumable } from '@/types'
@@ -27,6 +29,8 @@ export const Route = createFileRoute('/items/$id/recipes')({
 
 function RecipesTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const { data: recipesData } = useRecipes()
@@ -125,9 +129,7 @@ function RecipesTab() {
 
   if (!item) return null
 
-  const sortedRecipes = [...recipes].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  )
+  const sortedRecipes = sortRowsByName(recipes, language)
 
   return (
     <div className="p-4 space-y-6 max-w-2xl mx-auto">
@@ -166,7 +168,7 @@ function RecipesTab() {
                   : undefined
               }
             >
-              {recipe.name}
+              {displayName(recipe)}
               {isAssigned && <X className="ml-1 h-3 w-3" />}
             </Badge>
           )

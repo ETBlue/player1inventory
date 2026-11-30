@@ -12,6 +12,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -20,6 +21,7 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { isInactive } from '@/lib/quantityUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
 import type { PantryItem, Recipe } from '@/types'
@@ -30,6 +32,8 @@ interface VendorDetailViewProps {
 
 export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = vendorId === 'unsorted'
 
@@ -85,6 +89,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       purchaseDates ?? new Map(),
       sortBy,
       sortDirection,
+      language,
     )
   }, [
     inScopeItems,
@@ -93,15 +98,14 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     purchaseDates,
     sortBy,
     sortDirection,
+    language,
   ])
 
   const trimmedSearch = search.trim()
 
   const displayedItems = useMemo(() => {
     if (!trimmedSearch) return sortedItems
-    return sortedItems.filter((item) =>
-      item.name.toLowerCase().includes(trimmedSearch.toLowerCase()),
-    )
+    return sortedItems.filter((item) => rowNameIncludes(item, trimmedSearch))
   }, [sortedItems, trimmedSearch])
 
   // Sourced from `inScopeItems`, the PRE-search location-scoped list, because
@@ -206,7 +210,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       {t('items.searchTail.inVendors', {
         vendors: vendors
           .filter((v) => (item.vendorIds ?? []).includes(v.id))
-          .map((v) => v.name)
+          .map((v) => displayName(v))
           .join(', '),
       })}
     </span>
@@ -239,11 +243,14 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
         purchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(!isUnsorted && vendor
       ? {
           groupAction: {
-            label: t('items.searchTail.applyVendor', { vendor: vendor.name }),
+            label: t('items.searchTail.applyVendor', {
+              vendor: displayName(vendor),
+            }),
             onAction: handleApplyVendor,
             icon: <ArrowUpFromLine />,
           },
@@ -263,7 +270,11 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const title = isUnsorted ? 'No vendor' : (vendor?.name ?? 'Vendor')
+  const title = isUnsorted
+    ? 'No vendor'
+    : vendor
+      ? displayName(vendor)
+      : 'Vendor'
 
   const renderItemCard = (item: PantryItem) => (
     <ItemCard

@@ -18,8 +18,9 @@
 //   unless the old field is sent too and is one of the map's names: then that
 //   value (local only, for onboarding; see `mirrorWithMap`);
 // - with only the old field, not blank: the trimmed value that was SENT.
-//   Today's screens send the old field and show the mirror, so a TW user who
-//   saves 牛奶 on { en: 'Milk', tw: '牛奶' } must get 牛奶 back, not Milk;
+//   A create and an old bundle send the old field only, and an old bundle
+//   shows the mirror, so a TW user who saves 牛奶 on { en: 'Milk', tw: '牛奶' }
+//   must get 牛奶 back, not Milk;
 // - a blank old name: the stored map stays, and its `mirrorName`;
 // - a unit sent blank (or `undefined`, `null`): cleared.
 // For a unit, an empty map means "no unit", and the mirror is then

@@ -27,20 +27,33 @@ import {
   useUpdateItem,
 } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
+import type { ItemNameMaps } from '@/lib/catalogNameInput'
+import { rowNames, rowUnitNames } from '@/lib/catalogNameRows'
 import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import {
   planItemSettingsChange,
   recipeUpdatesFor,
   switchedToUnitOf,
 } from '@/lib/itemSettingsChange'
+import type { Language } from '@/lib/language'
 import { showSaveError } from '@/lib/saveError'
 import type { Item, PantryItem, StockConfigFields, StockFields } from '@/types'
-import { isConsumable, isStockActive } from '@/types'
+import {
+  isConsumable,
+  isStockActive,
+  displayName as nameIn,
+  normaliseNames,
+} from '@/types'
 
 export const Route = createFileRoute('/items/$id/')({
   component: ItemInfoTab,
@@ -54,11 +67,11 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
       ? (item.dueDate.toISOString().split('T')[0] ?? '')
       : '',
     estimatedDueDays: item.estimatedDueDays ?? '',
-    name: item.name,
+    names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
     note: item.note ?? '',
-    packageUnit: item.packageUnit ?? '',
-    measurementUnit: item.measurementUnit ?? '',
+    packageUnitNames: rowUnitNames(item, 'packageUnit'),
+    measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
     targetUnit: item.targetUnit,
     targetQuantity: item.targetQuantity,
@@ -119,9 +132,23 @@ type ItemInfoUpdatePayload = Omit<
 // Build the Info-tab update payload: the item's identity plus its GLOBAL stock
 // configuration. Per-location state (quantities, targets, this location's due
 // date) is persisted separately by the Stock tab and is intentionally absent.
-function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
+//
+// The name and the two units are sent twice (catalog names, plan task D.5):
+// the three MAPS go in `newNames` (`infoNameMaps`), and the old single fields
+// carry the name and units as shown in `language`. With a map the server
+// ignores the old field; a local write uses it as the mirror.
+function buildInfoUpdates(
+  values: ItemFormValues,
+  language: Language,
+): ItemInfoUpdatePayload {
+  const maps = infoNameMaps(values)
+  const packageUnit = nameIn(maps.packageUnitNames, language)
+  const measurementUnit = nameIn(maps.measurementUnitNames, language)
   const updates: ItemInfoUpdatePayload = {
-    name: values.name,
+    name: nameIn(maps.names, language),
+    // `undefined` (the key present) clears the unit, as for the fields below
+    packageUnit: packageUnit ? packageUnit : undefined,
+    measurementUnit: measurementUnit ? measurementUnit : undefined,
     targetUnit: values.targetUnit,
     consumeAmount: values.consumeAmount,
     expirationMode: values.expirationMode,
@@ -138,10 +165,6 @@ function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
     ? values.wikidataUrl.trim()
     : undefined
   updates.note = values.note.trim() ? values.note : undefined
-  updates.packageUnit = values.packageUnit ? values.packageUnit : undefined
-  updates.measurementUnit = values.measurementUnit
-    ? values.measurementUnit
-    : undefined
   updates.amountPerPackage = values.amountPerPackage
     ? Number(values.amountPerPackage)
     : undefined
@@ -158,6 +181,17 @@ function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
   return updates
 }
 
+// The three maps of the form, trimmed, for the write hooks' `newNames`. Each
+// holds every language: the form changed only the app language, so the
+// other language is sent back as it was.
+function infoNameMaps(values: ItemFormValues): Required<ItemNameMaps> {
+  return {
+    names: normaliseNames(values.names),
+    packageUnitNames: normaliseNames(values.packageUnitNames),
+    measurementUnitNames: normaliseNames(values.measurementUnitNames),
+  }
+}
+
 // Everything the confirm dialog previews, captured at submit time so what it
 // shows is exactly what it will write: the first write invalidates the stock
 // queries, and a preview recomputed from those must not shift under the user.
@@ -168,6 +202,9 @@ type PendingSave = ItemSettingsPlan & {
 
 function ItemInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
+  const { unit: unitName, defaultPackageUnit } = useUnitName()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const updateItem = useUpdateItem()
@@ -227,7 +264,8 @@ function ItemInfoTab() {
     // the cast is needed because exactOptionalPropertyTypes disallows undefined on Partial<Item>.
     await updateItem.mutateAsync({
       id,
-      updates: buildInfoUpdates(values) as Partial<Item>,
+      updates: buildInfoUpdates(values, language) as Partial<Item>,
+      newNames: infoNameMaps(values),
     })
   }
 
@@ -283,6 +321,7 @@ function ItemInfoTab() {
         recipes: allRecipes,
         stocks,
         locations,
+        language,
       })
     // The dialog also opens when only the recipe warning has something to
     // say: an item with no stock to convert must still warn before it leaves
@@ -339,7 +378,8 @@ function ItemInfoTab() {
     try {
       await applyUnitSwitch.mutateAsync({
         itemId: id,
-        updates: buildInfoUpdates(pending.values) as Partial<Item>,
+        updates: buildInfoUpdates(pending.values, language) as Partial<Item>,
+        newNames: infoNameMaps(pending.values),
         stockConversions: pending.conversions.map((conversion) => ({
           locationId: conversion.locationId,
           quantities: conversion.after as Partial<StockFields>,
@@ -374,8 +414,9 @@ function ItemInfoTab() {
   const hasConversions = (pending?.conversions.length ?? 0) > 0
   const switchedToUnit = switchedToUnitOf({
     targetUnit: pending?.values.targetUnit ?? 'package',
-    measurementUnit: pending?.values.measurementUnit,
-    packageUnit: pending?.values.packageUnit,
+    shownMeasurementUnit: unitName(pending?.values.measurementUnitNames ?? {}),
+    shownPackageUnit: unitName(pending?.values.packageUnitNames ?? {}),
+    defaultPackageUnit,
   })
 
   return (
@@ -459,7 +500,7 @@ function ItemInfoTab() {
             buttonClassName="w-full max-w-2xl mt-4"
             dialogTitle={t('items.detail.deleteDialog.title')}
             dialogDescription={t('items.detail.deleteDialog.description', {
-              name: item.name,
+              name: displayName(item),
             })}
             onDelete={handleDelete}
           />

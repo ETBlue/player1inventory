@@ -171,7 +171,15 @@ describe('Quick edit stock settings, cloud', APP_TEST_TIMEOUT, () => {
     )
     // And `updateItem` carried only the package unit
     expect(cloudServer.calls.useUpdateItemMutation).toEqual([
-      { id: 'item-flour', input: { packageUnit: 'bag' } },
+      {
+        id: 'item-flour',
+        // The map is sent on purpose, with the unit as the old field too
+        // (catalog names, D.5)
+        input: {
+          packageUnit: 'bag',
+          packageUnitNames: [{ lang: 'en', value: 'bag' }],
+        },
+      },
     ])
     // And the stock went to the active location with the typed numbers
     expect(cloudServer.calls.useUpsertItemStockMutation).toEqual([

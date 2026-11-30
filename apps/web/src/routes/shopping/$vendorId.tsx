@@ -47,6 +47,11 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -55,6 +60,7 @@ import { isCartChangedError } from '@/hooks/useShoppingCart'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   filterItems,
@@ -65,7 +71,6 @@ import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import {
-  DEFAULT_PACKAGE_UNIT,
   isBeingBought,
   type PantryItem,
   PURCHASE_LOG_KEY,
@@ -88,6 +93,10 @@ function VendorCartRoute() {
 
 function VendorCart() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  // A cart row's unit in the app language; with none, "pack" / 包
+  const { packageUnit: packageUnitOf } = useUnitName()
+  const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -213,7 +222,7 @@ function VendorCart() {
   )
 
   const searchedItems = vendorScopedItems.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
+    rowNameIncludes(item, search),
   )
 
   // The ids this page ALREADY renders — already location-scoped. An item
@@ -240,6 +249,7 @@ function VendorCart() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   const pendingItems = sortItems(
@@ -249,6 +259,7 @@ function VendorCart() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   // Bucket 2's action on a real vendor cart. The no-vendor cart gets a NOTE
@@ -272,7 +283,7 @@ function VendorCart() {
       {t('items.searchTail.inVendors', {
         vendors: vendors
           .filter((v) => (item.vendorIds ?? []).includes(v.id))
-          .map((v) => v.name)
+          .map((v) => displayName(v))
           .join(', '),
       })}
     </span>
@@ -332,11 +343,14 @@ function VendorCart() {
         allPurchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(cartVendorId !== null && vendor
       ? {
           groupAction: {
-            label: t('items.searchTail.applyVendor', { vendor: vendor.name }),
+            label: t('items.searchTail.applyVendor', {
+              vendor: displayName(vendor),
+            }),
             onAction: handleApplyVendor,
             icon: <ArrowUpFromLine />,
           },
@@ -463,7 +477,7 @@ function VendorCart() {
           isPending={pendingItemIds.has(item.id)}
           {...(ci ? { controlAmount: ci.quantity } : {})}
           onCheckboxToggle={() => handleToggleCart(item)}
-          amountUnit={item.packageUnit || DEFAULT_PACKAGE_UNIT}
+          amountUnit={packageUnitOf(item)}
           onAmountEdit={() => {
             if (!ci) return
             setAmountDialog({
@@ -498,7 +512,7 @@ function VendorCart() {
               vendor ? 'normal-case flex-1 truncate' : 'flex-1 truncate'
             }
           >
-            {vendor?.name ?? t('shopping.noVendor')}
+            {vendor ? displayName(vendor) : t('shopping.noVendor')}
           </span>
           <span
             aria-live="polite"
@@ -716,12 +730,12 @@ function VendorCart() {
                   // tab builds the label in the reader's language, with the
                   // vendor's CURRENT name while it still exists.
                   // Catalog names (plan task W.6): `vendorName` is the name
-                  // this page shows (the mirror `name`, until PR 4), and
+                  // this page shows (`displayName`, catalog names D.3), and
                   // `vendorNames` the whole map, which a deleted vendor's
                   // log row shows in the reader's language.
                   const logParams: PurchaseLogParams = {
                     vendorId: cartVendorId,
-                    vendorName: vendor?.name ?? null,
+                    vendorName: vendor ? displayName(vendor) : null,
                     vendorNames: vendor
                       ? namesOrLegacy(vendor.names, vendor.name)
                       : null,

@@ -1236,6 +1236,14 @@ export function useUpdateItem() {
 //
 // Until PR 3c this hook THREW in cloud, because PR 1 shipped
 // `itemStock.graphql` without the mutation the design (§2) requires.
+/**
+ * A unit switch. `newNames` holds the name and unit maps the caller passes
+ * on purpose, the same field as `useUpdateItem`'s (since catalog names task
+ * D.5: the item Info page saves its name and units through this path when
+ * the tracked unit changes). A map inside `updates` is still dropped.
+ */
+export type UnitSwitchVars = UnitSwitchBatchInput & { newNames?: ItemNameMaps }
+
 export function useApplyUnitSwitch() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
@@ -1244,12 +1252,12 @@ export function useApplyUnitSwitch() {
   const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
 
   const localMutation = useMutation({
-    mutationFn: (input: UnitSwitchBatchInput) =>
+    mutationFn: ({ newNames, ...input }: UnitSwitchVars) =>
       applyUnitSwitchBatch({
         ...input,
-        // No name map from `updates` (see `toUpdateItemInput`): a new unit
-        // map arrives with catalog names PR 5 (plan task F.4)
-        updates: withoutNameMaps(input.updates),
+        // No name map from `updates` (see `toUpdateItemInput`); only the
+        // maps the caller passed in `newNames`
+        updates: { ...withoutNameMaps(input.updates), ...newNames },
         locationId: input.locationId ?? activeLocationId,
       }),
     // One pass over every family the transaction touched. Listed in full rather
@@ -1276,7 +1284,7 @@ export function useApplyUnitSwitch() {
     })
 
   if (mode === 'cloud') {
-    const runCloudSwitch = async (input: UnitSwitchBatchInput) => {
+    const runCloudSwitch = async ({ newNames, ...input }: UnitSwitchVars) => {
       // Resolved at CALL time — see `useCloudLocationId`. It is the PANTRY's
       // location, used only to name the `PantryData` refetch below; the
       // conversions carry their own location ids, which came from the loaded
@@ -1288,7 +1296,7 @@ export function useApplyUnitSwitch() {
             itemId: input.itemId,
             // Configuration only. The five per-location state keys are the
             // conversions' to write, and the server ignores them here anyway.
-            updates: toConfigInput(input.updates),
+            updates: toConfigInput(input.updates, newNames),
             stockConversions: input.stockConversions.map((conversion) => ({
               locationId: conversion.locationId,
               quantities: toStockInput(conversion.quantities),
@@ -1324,7 +1332,7 @@ export function useApplyUnitSwitch() {
 
     return {
       mutate: (
-        input: UnitSwitchBatchInput,
+        input: UnitSwitchVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
         runCloudSwitch(input).then(

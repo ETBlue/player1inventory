@@ -8,8 +8,10 @@ import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
 import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
 import { VendorFilterDropdown } from '@/components/vendor/VendorFilterDropdown'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import { type ConsumableFilter, calculateTagCount } from '@/lib/filterUtils'
 import { cn } from '@/lib/utils'
 import type { Item, Recipe, Tag, TagType, Vendor } from '@/types'
@@ -107,13 +109,13 @@ function ItemFiltersRenderer({
   consumable,
 }: ItemFiltersRenderProps) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
 
-  // Filter to only tag types that have tags, then sort alphabetically
-  const tagTypesWithTags = tagTypes
-    .filter((tagType) => tags.some((tag) => tag.typeId === tagType.id))
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-    )
+  // Filter to only tag types that have tags, then sort by shown name
+  const tagTypesWithTags = sortRowsByName(
+    tagTypes.filter((tagType) => tags.some((tag) => tag.typeId === tagType.id)),
+    language,
+  )
 
   const showVendors = !hideVendorFilter && vendors.length > 0
   const showRecipes = !hideRecipeFilter && recipes.length > 0

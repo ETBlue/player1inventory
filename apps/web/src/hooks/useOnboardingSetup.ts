@@ -38,11 +38,11 @@ function unitFields(
 
 /**
  * The names of a template row: both languages (decision D9, also when they
- * are the same, like IKEA), and the name in the onboarding language. Until
- * catalog names PR 4 every screen shows the mirror `name`, and the local
- * writers keep the sent `name` as the mirror when it is one of the map's
- * names (`mirrorWithMap` in lib/catalogNameWrites.ts). So a TW user sees
- * 牛奶, not Milk.
+ * are the same, like IKEA), and the name in the onboarding language. The
+ * local writers keep the sent `name` as the mirror when it is one of the
+ * map's names (`mirrorWithMap` in lib/catalogNameWrites.ts). Since catalog
+ * names PR 4 the screens show the map in the app language, not the mirror;
+ * the mirror is still what an old bundle or an old backup reader sees.
  */
 function templateNames(
   names: Record<Language, string>,

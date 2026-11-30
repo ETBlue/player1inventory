@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { useShelfLayout } from '@/hooks/useShelfLayout'
@@ -16,6 +17,14 @@ import {
   useShelfQuery,
   useUpdateShelfMutation,
 } from '@/hooks/useShelves'
+import { rowNames } from '@/lib/catalogNameRows'
+import {
+  hasAnyName,
+  nameFieldPlaceholder,
+  nameFieldText,
+  nameSave,
+  withNameFieldText,
+} from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
@@ -24,6 +33,8 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
 
 function ShelfInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { shelfId } = Route.useParams()
   const { data: shelf, isLoading } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
@@ -44,18 +55,22 @@ function ShelfInfoTab() {
   useEffect(() => {
     if (!shelf || initializedRef.current) return
     initializedRef.current = true
-    setName(shelf.name)
-  }, [shelf])
+    setName(nameFieldText(rowNames(shelf), language))
+  }, [shelf, language])
 
-  // nameError — required field validation
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  // The field edits the name in the app language only (catalog names, plan
+  // task D.5); the other language is kept (`lib/nameField.ts`)
+  const stored = shelf ? rowNames(shelf) : {}
+  const edited = withNameFieldText(stored, language, name)
+
+  // nameError — required only when no language has a name (decision D5)
+  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
 
   // isDirty — compare current state vs saved shelf data
   const isDirty = useMemo(() => {
     if (!shelf) return false
-    if (name.trim() !== shelf.name) return true
-    return false
-  }, [name, shelf])
+    return name.trim() !== nameFieldText(rowNames(shelf), language)
+  }, [name, shelf, language])
 
   // Notify parent layout of dirty state
   useEffect(() => {
@@ -71,11 +86,13 @@ function ShelfInfoTab() {
   // pressed (design 2026-11-25).
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
+    const saved = nameSave(edited, language)
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
       const base = shelf.filterConfig ?? {}
       data = {
-        name: name.trim(),
+        // The hook sends `saved.names` from `newNames` only
+        ...saved,
         filterConfig: {
           ...(base.tagIds && base.tagIds.length > 0
             ? { tagIds: base.tagIds }
@@ -89,10 +106,14 @@ function ShelfInfoTab() {
         },
       }
     } else {
-      data = { name: name.trim() }
+      data = saved
     }
     try {
-      await updateShelf.mutateAsync({ id: shelf.id, data })
+      await updateShelf.mutateAsync({
+        id: shelf.id,
+        data,
+        newNames: saved.names,
+      })
     } catch (err) {
       // Before, a failed save showed nothing. The page stays, so the user
       // can try again.
@@ -127,6 +148,7 @@ function ShelfInfoTab() {
         <Label>Name</Label>
         <Input
           value={name}
+          placeholder={nameFieldPlaceholder(edited, language)}
           onChange={(e) => setName(e.target.value)}
           readOnly={!canEditCatalog}
           className="capitalize"
@@ -152,7 +174,7 @@ function ShelfInfoTab() {
           <DeleteButton
             trigger="Delete shelf"
             buttonClassName="mt-2 w-full"
-            dialogTitle={`Delete "${shelf.name}"?`}
+            dialogTitle={`Delete "${displayName(shelf)}"?`}
             dialogDescription="Items will move to Unsorted."
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {

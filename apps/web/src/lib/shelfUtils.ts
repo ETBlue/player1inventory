@@ -1,3 +1,5 @@
+import { type NamedRow, shownName } from '@/lib/catalogNameRows'
+import type { Language } from '@/lib/language'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { FilterConfig, Item, Tag, TagType } from '@/types'
 
@@ -154,15 +156,22 @@ export function isFilterConfigSatisfiable(
  * directly, in both directions, across several items (all-met, tag-unmet, vendor-unmet,
  * descendant-met) — not just the all-met case, which an always-`metBy` implementation
  * would also satisfy without actually mirroring anything.
+ *
+ * `language` is the app language. The dialog shows tag type, tag, vendor and
+ * recipe names in it (catalog names, plan task D.3), and the tag options are
+ * sorted by those names (task D.4). This file cannot call a hook, so the
+ * caller passes `useAppLanguage()`.
  */
 export function deriveFilterAxes(
   item: Item,
   filterConfig: FilterConfig,
   tags: Tag[],
   tagTypes: TagType[],
-  vendors: { id: string; name: string }[],
-  recipes: { id: string; name: string; items: { itemId: string }[] }[],
+  vendors: Array<{ id: string } & NamedRow>,
+  recipes: Array<{ id: string; items: { itemId: string }[] } & NamedRow>,
+  language: Language,
 ): FilterAxis[] {
+  const nameOf = (row: NamedRow) => shownName(row, language)
   const { tagIds = [], vendorIds = [], recipeIds = [] } = filterConfig
   const safeTagIds = tagIds ?? []
   const safeVendorIds = vendorIds ?? []
@@ -180,7 +189,8 @@ export function deriveFilterAxes(
     ])
   }
   // The whole tag tree, built once, and only when there is a tag axis.
-  const tree = tagIdsByType.size > 0 ? buildDepthFirstTagList(tags) : []
+  const tree =
+    tagIdsByType.size > 0 ? buildDepthFirstTagList(tags, language) : []
   for (const [typeId, typeTagIds] of tagIdsByType) {
     const metBy = typeTagIds.find((id) =>
       getTagAndDescendantIds(id, tags).some((expanded) =>
@@ -190,8 +200,8 @@ export function deriveFilterAxes(
     axes.push({
       key: typeId,
       kind: 'tag',
-      typeName: tagTypes.find((tt) => tt.id === typeId)?.name ?? '',
-      options: tagAxisOptions(typeTagIds, tags, tree),
+      typeName: nameOf(tagTypes.find((tt) => tt.id === typeId) ?? {}),
+      options: tagAxisOptions(typeTagIds, tags, tree, nameOf),
       ...(metBy ? { metBy } : {}),
     })
   }
@@ -208,7 +218,7 @@ export function deriveFilterAxes(
       kind: 'vendor',
       options: safeVendorIds.flatMap((id) => {
         const vendor = vendors.find((v) => v.id === id)
-        return vendor ? [{ id, name: vendor.name, depth: 0 }] : []
+        return vendor ? [{ id, name: nameOf(vendor), depth: 0 }] : []
       }),
       ...(metBy ? { metBy } : {}),
     })
@@ -225,7 +235,7 @@ export function deriveFilterAxes(
       kind: 'recipe',
       options: safeRecipeIds.flatMap((id) => {
         const recipe = recipes.find((r) => r.id === id)
-        return recipe ? [{ id, name: recipe.name, depth: 0 }] : []
+        return recipe ? [{ id, name: nameOf(recipe), depth: 0 }] : []
       }),
       ...(metBy ? { metBy } : {}),
     })
@@ -245,7 +255,7 @@ export function deriveFilterAxes(
  * A named tag that is also a descendant of another named tag of the same axis is listed
  * once, under its ancestor, not again as its own top entry.
  *
- * `tree` is `buildDepthFirstTagList(tags)`: every tag, parent before children, with its
+ * `tree` is `buildDepthFirstTagList(tags, language)`: every tag, parent before children, with its
  * depth from the top of the tree. A subtree is the named tag's row plus the rows after it
  * that are deeper than it.
  */
@@ -253,6 +263,7 @@ function tagAxisOptions(
   namedIds: string[],
   tags: Tag[],
   tree: Array<Tag & { depth: number }>,
+  nameOf: (row: NamedRow) => string,
 ): FilterAxisOption[] {
   const roots = namedIds.filter(
     (id) =>
@@ -269,16 +280,16 @@ function tagAxisOptions(
       // Not reachable from the top of the tree (a broken parent chain). Offer the
       // named tag alone, as before this feature.
       const tag = tags.find((t) => t.id === rootId)
-      if (tag) options.push({ id: tag.id, name: tag.name, depth: 0 })
+      if (tag) options.push({ id: tag.id, name: nameOf(tag), depth: 0 })
       continue
     }
-    options.push({ id: rootRow.id, name: rootRow.name, depth: 0 })
+    options.push({ id: rootRow.id, name: nameOf(rootRow), depth: 0 })
     for (let i = start + 1; i < tree.length; i++) {
       const row = tree[i]
       if (!row || row.depth <= rootRow.depth) break
       options.push({
         id: row.id,
-        name: row.name,
+        name: nameOf(row),
         depth: row.depth - rootRow.depth,
       })
     }

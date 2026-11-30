@@ -76,6 +76,7 @@ describe('TagTypeInfoForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
     expect(onSave).toHaveBeenCalledWith({
       name: 'Ingredient',
+      names: { en: 'Ingredient' },
       color: TagColor.blue,
     })
   })

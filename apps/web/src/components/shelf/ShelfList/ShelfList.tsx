@@ -1,5 +1,6 @@
 import { ShelvingUnit, SlidersVertical, SquareMousePointer } from 'lucide-react'
 import { GroupCard } from '@/components/shared/GroupCard'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Shelf } from '@/types'
 
 // Shelf type is legible at a glance from the card icon, using the same pairing
@@ -37,6 +38,7 @@ export function ShelfList({
   getActiveCount,
   getPackTotals,
 }: ShelfListProps) {
+  const displayName = useDisplayName()
   if (shelves.length === 0) return null
 
   return (
@@ -46,7 +48,7 @@ export function ShelfList({
         return (
           <GroupCard
             key={shelf.id}
-            name={shelf.name}
+            name={displayName(shelf)}
             icon={<ShelfTypeIcon type={shelf.type} />}
             itemCount={getItemCount(shelf.id)}
             {...(summary !== undefined ? { filterSummary: summary } : {})}

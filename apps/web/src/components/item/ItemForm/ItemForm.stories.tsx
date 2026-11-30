@@ -28,10 +28,10 @@ const editValues: ItemFormValues = {
   unpackedQuantity: 0,
   dueDate: '',
   estimatedDueDays: '',
-  name: 'Whole Milk',
+  names: { en: 'Whole Milk', tw: '全脂牛奶' },
   wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
   note: 'Prefer organic; check expiry on the cap.',
-  packageUnit: 'carton',
+  packageUnitNames: { en: 'carton', tw: '盒' },
   targetQuantity: 4,
   refillThreshold: 2,
   isActive: true,
@@ -39,17 +39,17 @@ const editValues: ItemFormValues = {
   expirationMode: 'days from purchase',
   expirationThreshold: 3,
   targetUnit: 'package',
-  measurementUnit: '',
+  measurementUnitNames: {},
   amountPerPackage: '',
   consumable: true,
 }
 
 const measurementValues: ItemFormValues = {
   ...editValues,
-  name: 'Olive Oil',
-  packageUnit: 'bottle',
+  names: { en: 'Olive Oil', tw: '橄欖油' },
+  packageUnitNames: { en: 'bottle', tw: '瓶' },
   targetUnit: 'measurement',
-  measurementUnit: 'ml',
+  measurementUnitNames: { en: 'ml', tw: '毫升' },
   amountPerPackage: 750,
   targetQuantity: 1500,
   refillThreshold: 250,
@@ -135,9 +135,9 @@ export const EditValidationError: Story = {
     initialValues: {
       ...editValues,
       targetUnit: 'measurement',
-      measurementUnit: '',
+      measurementUnitNames: {},
       amountPerPackage: '',
-      name: 'Soy Milk',
+      names: { en: 'Soy Milk' },
     },
     sections: ['stock', 'info'],
     onDirtyChange,
@@ -148,7 +148,7 @@ export const CreateModeEmptyError: Story = {
   name: 'Create Mode (multiple errors visible)',
   args: {
     initialValues: {
-      name: '',
+      names: {},
     },
   },
 }
@@ -203,7 +203,7 @@ function SaveInTopBarDemo() {
     <div>
       <Toolbar>
         <h1 className="text-base font-regular truncate flex-1 capitalize">
-          {editValues.name}
+          {editValues.names.en}
         </h1>
         <div ref={setSlot} className="contents" />
       </Toolbar>

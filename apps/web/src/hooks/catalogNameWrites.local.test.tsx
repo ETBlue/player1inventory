@@ -163,4 +163,28 @@ describe('local unit switch built from a spread of the stored row', () => {
     expect(row?.packageUnit).toBe('罐')
     expect(row?.packageUnitNames).toEqual({ en: 'bottle', tw: '罐' })
   })
+
+  it('user in TW can rename the item with a Latin name in the same unit switch', async () => {
+    // Given an item with both names
+    const stored = await createItem(
+      { names: BOTH, name: '牛奶', packageUnit: '瓶', tagIds: [] },
+      DEFAULT_LOCATION_ID,
+    )
+    const { result } = renderHook(() => useApplyUnitSwitch(), { wrapper })
+
+    // When the Info tab sends a Latin TW name in `newNames` with the switch.
+    // With only `name`, the local rule would read "Fresh Milk" as English and
+    // replace the EN name, so this test needs `newNames` to reach the write.
+    await result.current.mutateAsync({
+      itemId: stored.id,
+      updates: { ...stored, name: 'Fresh Milk', packageUnit: '罐' },
+      stockConversions: [],
+      recipeUpdates: [],
+      newNames: { names: { en: 'Milk', tw: 'Fresh Milk' } },
+    })
+
+    // Then only the TW name changed
+    const row = await db.items.get(stored.id)
+    expect(row?.names).toEqual({ en: 'Milk', tw: 'Fresh Milk' })
+  })
 })

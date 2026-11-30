@@ -3,10 +3,20 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import { rowNames } from '@/lib/catalogNameRows'
+import {
+  hasAnyName,
+  type NameSave,
+  nameFieldPlaceholder,
+  nameFieldText,
+  nameSave,
+  withNameFieldText,
+} from '@/lib/nameField'
 import type { Vendor } from '@/types'
 
 interface VendorInfoFormProps {
@@ -15,7 +25,7 @@ interface VendorInfoFormProps {
    * May return a promise. When it rejects, the save failed: the form stays
    * dirty and the caller has shown the message.
    */
-  onSave: (data: { name: string }) => void | Promise<void>
+  onSave: (data: NameSave) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -49,10 +59,16 @@ export function VendorInfoForm({
   readOnly = false,
 }: VendorInfoFormProps) {
   const { t } = useTranslation()
-  const [name, setName] = useState(vendor.name)
+  const language = useAppLanguage()
+  // The field edits the name in the app language only (catalog names, plan
+  // task D.5); the other language is kept (`lib/nameField.ts`)
+  const stored = rowNames(vendor)
+  const [name, setName] = useState(() => nameFieldText(stored, language))
+  const edited = withNameFieldText(stored, language, name)
 
-  const isDirty = name !== vendor.name
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  const isDirty = name.trim() !== nameFieldText(stored, language)
+  // Required only when no language has a name (decision D5)
+  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -66,7 +82,7 @@ export function VendorInfoForm({
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
     try {
-      await onSave({ name: name.trim() })
+      await onSave(nameSave(edited, language))
       return true
     } catch {
       return false
@@ -90,6 +106,7 @@ export function VendorInfoForm({
         <Input
           id="vendor-name"
           value={name}
+          placeholder={nameFieldPlaceholder(edited, language)}
           autoFocus={!readOnly}
           readOnly={readOnly}
           onChange={(e) => setName(e.target.value)}

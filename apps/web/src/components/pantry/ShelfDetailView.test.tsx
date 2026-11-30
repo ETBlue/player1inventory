@@ -26,6 +26,7 @@ import {
   createVendor,
 } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
+import i18n from '@/i18n'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { renderWithRouter } from '@/test/utils'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
@@ -709,6 +710,53 @@ describe('ShelfDetailView filter shelf picker', () => {
     expect(
       screen.queryByRole('button', { name: /add to shelf/i }),
     ).not.toBeInTheDocument()
+  })
+
+  // Catalog names, plan task D.4 (from the D.3 review). The view passes
+  // `useDisplayName()`'s function to `deriveFilterAxes`. With `r.name` there
+  // (the mirror, EN here), every other test stays green.
+  it('user in a TW app sees the TW tag type and tag names in the picks dialog', async () => {
+    // Given a TW app, a filter shelf keyed on one tag, and an item without it.
+    // Every row has both names, so its mirror `name` is EN.
+    await i18n.changeLanguage('tw')
+    try {
+      const categoryType = await createTagType({
+        name: 'Category',
+        names: { en: 'Category', tw: '類別' },
+        color: TagColor.blue,
+      })
+      const snackTag = await createTag({
+        typeId: categoryType.id,
+        name: 'Snacks',
+        names: { en: 'Snacks', tw: '零食' },
+      })
+      const shelf = await createShelf({
+        name: 'Snack Shelf',
+        type: 'filter',
+        order: 0,
+        filterConfig: { tagIds: [snackTag.id] },
+      })
+      await createItem({
+        name: 'Pretzels',
+        names: { en: 'Pretzels', tw: '蝴蝶餅' },
+        tagIds: [],
+        ...itemDefaults,
+      })
+      const user = userEvent.setup()
+      await renderSearching(shelf.id, 'pretzels')
+
+      // When the user presses Add to shelf on the item
+      await user.click(await screen.findByRole('button', { name: /蝴蝶餅/ }))
+
+      // Then the dialog names the tag type and the tag in TW
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByRole('radio', { name: '零食' })).toBeChecked()
+      expect(dialog).toHaveTextContent('類別')
+      expect(dialog).not.toHaveTextContent('Snacks')
+      expect(dialog).not.toHaveTextContent('Category')
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })
 

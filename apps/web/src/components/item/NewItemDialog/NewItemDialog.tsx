@@ -15,7 +15,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
+import {
+  compareRowsByName,
+  rowNameEquals,
+  rowNameIncludes,
+} from '@/lib/catalogNameRows'
 import { cn } from '@/lib/utils'
 import type { PantryItem } from '@/types'
 
@@ -43,6 +49,8 @@ export function NewItemDialog({
   onSuccess,
 }: NewItemDialogProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   // Mode-agnostic since PR 2 Task 9b. The dialog used to be create-only in
   // cloud, on two premises that are both false now: cloud items DO carry a
@@ -77,18 +85,18 @@ export function NewItemDialog({
   // every accessible item so the user can browse the catalog.
   const matches = useMemo(() => {
     const filtered = lower
-      ? allItems.filter((i) => i.name.toLowerCase().includes(lower))
+      ? allItems.filter((i) => rowNameIncludes(i, lower))
       : allItems
     return [...filtered].sort((a, b) => {
       const aStocked = !!a.stockId
       const bStocked = !!b.stockId
       if (aStocked !== bStocked) return aStocked ? 1 : -1
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      return compareRowsByName(a, b, language)
     })
-  }, [allItems, lower])
+  }, [allItems, lower, language])
 
   const exactMatchItem = useMemo(
-    () => allItems.find((i) => i.name.toLowerCase() === lower),
+    () => allItems.find((i) => rowNameEquals(i, lower)),
     [allItems, lower],
   )
   const hasExactMatch = !!exactMatchItem
@@ -225,7 +233,7 @@ export function NewItemDialog({
       // A failed save: say so and keep the dialog open.
       setSaveError(
         t('items.detail.locationPager.addFailed', {
-          name: item.name,
+          name: displayName(item),
           location: activeLocation?.name ?? '',
         }),
       )
@@ -396,7 +404,7 @@ export function NewItemDialog({
                     }}
                     onClick={() => handleSelectOption(opt)}
                   >
-                    <span className="truncate">{opt.item.name}</span>
+                    <span className="truncate">{displayName(opt.item)}</span>
                     {stocked && (
                       <span className="flex items-center gap-1 text-xs normal-case shrink-0">
                         <Check className="h-3 w-3" />
@@ -415,7 +423,7 @@ export function NewItemDialog({
             {alreadyStockedExactMatch && (
               <p className="text-sm text-foreground-muted">
                 {t('items.addDialog.alreadyStockedHere', {
-                  name: alreadyStockedExactMatch.name,
+                  name: displayName(alreadyStockedExactMatch),
                   location: activeLocation?.name ?? '',
                 })}
               </p>

@@ -20,6 +20,7 @@ import {
   getRecipes,
   upsertItemStock,
 } from '@/db/operations'
+import i18n from '@/i18n'
 import type {
   QuickUpdateSettingsAccess,
   QuickUpdateStockValues,
@@ -186,7 +187,10 @@ describe('useQuickUpdateSave — local mode', () => {
     const { result } = await renderWithPlan(item)
 
     // When the user changes the package unit to "bag" and the packed amount
-    const local = { ...storedStockSettings(item), packageUnit: 'bag' }
+    const local = {
+      ...storedStockSettings(item),
+      packageUnitNames: { en: 'bag' },
+    }
     const plan = planOf(result.current.quick.settingsAccess)(local)
     await act(() =>
       result.current.quick.save(
@@ -433,5 +437,80 @@ describe('useQuickUpdateSave — local mode', () => {
       defaultOptions: { queries: { retry: false } },
     })
     await renderWithPlan(item)
+  })
+})
+
+// The app language reaches the save (catalog names, D.4 and D.5): the plan
+// names a recipe in it, and a cleared TW package unit keeps the EN one.
+describe('useQuickUpdateSave — local mode, TW app (catalog names)', () => {
+  beforeEach(async () => {
+    held.recipes = false
+    held.stocks = false
+    held.failRecipes = false
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.recipes.clear()
+    await db.inventoryLogs.clear()
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    await i18n.changeLanguage('tw')
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user sees the recipe name in TW in the plan, and clearing the TW unit keeps the EN one', async () => {
+    // Given Milk in bags (EN) / 袋 (TW), used 3 at a time in a recipe whose
+    // mirror name is EN
+    const item = await createItem({
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      tagIds: [],
+      packageUnit: 'bag',
+      packageUnitNames: { en: 'bag', tw: '袋' },
+      targetUnit: 'package',
+      consumeAmount: 1,
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+    })
+    await createRecipe({
+      name: 'Latte',
+      names: { en: 'Latte', tw: '拿鐵' },
+      items: [{ itemId: item.id, defaultAmount: 3 }],
+    })
+    const { result } = await renderWithPlan(item)
+
+    // When the user clears the TW unit and changes the consume amount
+    const local = {
+      ...storedStockSettings(item),
+      packageUnitNames: { en: 'bag' },
+      consumeAmount: 2,
+    }
+    const plan = planOf(result.current.quick.settingsAccess)(local)
+
+    // Then the plan names the recipe in TW
+    expect(plan.adjustments.map((a) => a.recipeName)).toEqual(['拿鐵'])
+
+    // When the user saves
+    await act(() =>
+      result.current.quick.save(
+        {
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          targetQuantity: 2,
+          refillThreshold: 1,
+          isActive: true,
+        },
+        { updates: changedStockSettings(item, local), plan },
+      ),
+    )
+    await settle()
+
+    // Then only the EN unit is stored
+    expect((await getItem(item.id))?.packageUnitNames).toEqual({ en: 'bag' })
   })
 })

@@ -355,8 +355,8 @@ describe('Use (Cooking) Page — cloud mode', () => {
   })
 
   // Catalog names (plan task W.6): the log keeps the recipe's whole names
-  // map, and `name` is the name the screen SHOWED (the mirror), not
-  // `mirrorName(map)`. A TW user's recipe is `{ en, tw }` with the TW mirror.
+  // map, and `name` is the name the screen SHOWED: the name in the app
+  // language (task D.3), here "Pasta" in an EN app, not the TW mirror.
   it('user cooking a recipe with two names logs the shown name and the whole map', async () => {
     // Given a recipe stored as { en: 'Pasta', tw: '義大利麵' }, mirror 義大利麵
     mockUseGetRecipesQuery.mockReturnValue({
@@ -377,8 +377,8 @@ describe('Use (Cooking) Page — cloud mode', () => {
     renderPage()
     const user = userEvent.setup()
 
-    // When the user checks the recipe (shown as 義大利麵) and confirms Done
-    await user.click(await screen.findByLabelText('義大利麵'))
+    // When the user checks the recipe (shown as Pasta) and confirms Done
+    await user.click(await screen.findByLabelText('Pasta'))
     await user.click(screen.getByRole('button', { name: /done/i }))
     await user.click(await screen.findByRole('button', { name: /confirm/i }))
 
@@ -389,7 +389,7 @@ describe('Use (Cooking) Page — cloud mode', () => {
       recipes: [
         {
           id: CLOUD_RECIPE.id,
-          name: '義大利麵',
+          name: 'Pasta',
           names: { en: 'Pasta', tw: '義大利麵' },
         },
       ],

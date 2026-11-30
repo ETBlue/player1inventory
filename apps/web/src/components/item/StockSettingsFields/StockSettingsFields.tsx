@@ -29,6 +29,10 @@ export interface StockSettingsFieldsProps {
   consumableDisabled?: boolean | undefined
   consumableNote?: string | undefined
   packageUnit: string
+  // The field's placeholder. `ItemForm` passes the item's unit in the OTHER
+  // language when the app language has none (catalog names, plan task D.5).
+  // Without it: the translated example placeholder.
+  packageUnitPlaceholder?: string | undefined
   onPackageUnitChange: (value: string) => void
   // The consume amount as a NUMBER: the value the buttons step from. The
   // input's text (`consumeAmountInputProps.value`) can be a draft such as
@@ -63,6 +67,7 @@ export function StockSettingsFields({
   consumableDisabled = false,
   consumableNote,
   packageUnit,
+  packageUnitPlaceholder,
   onPackageUnitChange,
   consumeAmount,
   consumeAmountStep,
@@ -113,7 +118,9 @@ export function StockSettingsFields({
           id={ids.packageUnit}
           readOnly={readOnly}
           value={packageUnit}
-          placeholder={t('items.form.packageUnit.placeholder')}
+          placeholder={
+            packageUnitPlaceholder ?? t('items.form.packageUnit.placeholder')
+          }
           onChange={(e) => onPackageUnitChange(e.target.value)}
         />
       </div>

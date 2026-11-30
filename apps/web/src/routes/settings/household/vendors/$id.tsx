@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useVendorLayout, VendorLayoutProvider } from '@/hooks/useVendorLayout'
 import { useVendors } from '@/hooks/useVendors'
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/settings/household/vendors/$id')({
 
 function VendorDetailLayoutInner() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const navigate = useNavigate()
   const router = useRouter()
@@ -77,7 +79,7 @@ function VendorDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={vendor.name}
+        title={displayName(vendor)}
         icon={<Store className="h-4 w-4 text-foreground-muted" />}
         onBack={handleBackClick}
         toolbarEnd={

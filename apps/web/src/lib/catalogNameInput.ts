@@ -2,9 +2,11 @@
 // send a names map ONLY when the caller passes a NEW map on purpose, in the
 // hook's own `newNames` field. A map that arrives inside `updates` is dropped.
 //
-// Why. Until catalog names PR 4 every screen shows the mirror (`name`,
-// `packageUnit`, `measurementUnit`). The write rule (server
-// `apps/server/src/lib/catalogNames.ts`, local `lib/catalogNameWrites.ts`) is:
+// Why. Since catalog names PR 4 the screens show the maps, but an update
+// built from a stored row must still not change the other language. The
+// mirror (`name`, `packageUnit`, `measurementUnit`) is what an old bundle
+// reads. The write rule (server `apps/server/src/lib/catalogNames.ts`, local
+// `lib/catalogNameWrites.ts`) is:
 //
 // | The write sends | The mirror |
 // |---|---|
@@ -13,10 +15,11 @@
 //
 // A row read from the server or from Dexie carries its stored map. If an
 // update built from such a row (a spread of a `PantryItem`, for example) sent
-// that map together with a `name` edit, `names` would win: a TW user who
-// saves 牛奶 on { en: 'Milk', tw: '牛奶' } would get the mirror "Milk" again
-// (bug docs/features/items/2026-11-30-bug-name-mirror-turns-english.md), and
-// a rename would be lost. So the hooks never read a map from `updates`.
+// that map together with a `name` edit, `names` would win: the rename would be
+// lost, and the mirror would be the EN name (bug
+// docs/features/items/2026-11-30-bug-name-mirror-turns-english.md). So the
+// hooks never read a map from `updates`. The edit forms (since catalog names
+// PR 4 task D.5) pass the whole edited map in `newNames`.
 import { type LocalizedNames, type NamePair, toNamePairs } from '@/types'
 
 /** The three name maps a catalog row can carry. */

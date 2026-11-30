@@ -159,7 +159,7 @@ Four things to keep in mind when editing these:
 
 **`pantry.quickUpdate.settings.*` keys** (the quick edit dialog's Stock settings section and its confirm; added 2026-11-30, plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`). **6 keys**: `toggle` ("Stock settings"), `consumableOnInfoTab`, `confirmTitle`, `confirmCloud`, `confirmLocal`, `apply`. Plus 2 in `items.form.consumeAmount.*`: `decrease` / `increase` ("Decrease consume amount" / "Increase consume amount"), the stepper buttons on both surfaces.
 
-- **The EN confirm texts name the field by its label** (owner answer 2026-11-30): "Consumable, package unit and Amount per Consume are shared by every location …". They said "consume amount" before.
+- **The EN confirm texts name the field by its label** (owner answer 2026-11-30): "Consumable, Package Unit and Amount per Consume are shared by every location …". They said "consume amount" before, and "package unit" in lower case until 2026-12-01 (owner answer).
 - **The two button names must not contain "amount per consume"**, in either language: tests find the field with `ByLabelText(/amount per consume/i)`, and a matching button gives "Found multiple elements". The TW names (減少消耗量 / 增加消耗量) avoid 每次消耗量 for the same reason.
 - `toggle` is its own key, not `items.form.stockSettingsHeading` ("Stock Settings"), because that heading is title case on purpose.
 - **The TW values are drafts**, except the confirm texts, which the owner kept as they are on 2026-11-30. No test asserts a TW string.
@@ -192,8 +192,9 @@ its CURRENT name; a deleted one shows the stored snapshot.
 
 **The names snapshot (catalog names, plan task W.6).** `vendorNames` and `recipes[].names`
 hold the whole names map of the vendor or recipe. `vendorName` and `recipes[].name` stay,
-for old bundles, and hold the name the screen SHOWED when the row was written (the mirror
-`name`, until PR 4), not `mirrorName(map)`. A deleted vendor or recipe shows
+for old bundles, and hold the name the screen SHOWED when the row was written: since
+catalog names task D.3 that is `displayName(row)`, the name in the app language (the mirror
+`name` before), not `mirrorName(map)`. A deleted vendor or recipe shows
 `displayName(namesOrLegacy(map, name), language)`: the map in the reader's language, or the
 stored name when the row has no usable map (an old row). The server stores `logParams` as
 given (GraphQL `JSON`), so it needed no change.

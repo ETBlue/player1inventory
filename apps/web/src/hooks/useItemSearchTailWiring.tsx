@@ -7,6 +7,7 @@ import {
   type ItemSearchTailAction,
   type ItemSearchTailProps,
 } from '@/components/item/ItemSearchTail'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { showSaveError } from '@/lib/saveError'
 import type { PantryItem } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -67,6 +68,7 @@ export function useItemSearchTailWiring({
   groupNote,
 }: UseItemSearchTailWiringOptions): ItemSearchTailWiring {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { activeLocation } = useActiveLocation()
   const addItemToLocation = useAddItemToLocation()
   // Every bucket-2 action (Apply vendor, Add to recipe, Add to shelf) writes
@@ -161,7 +163,7 @@ export function useItemSearchTailWiring({
             },
             (item) =>
               t('items.detail.locationPager.addFailed', {
-                name: item.name,
+                name: displayName(item),
                 location: activeLocation?.name ?? '',
               }),
           ),

@@ -80,6 +80,7 @@ import type {
 import {
   cartIdFor,
   DEFAULT_LOCATION_ID,
+  displayName,
   isConsumable,
   isStockActive,
   namesEqual,
@@ -103,6 +104,7 @@ import {
   parseWireDate,
 } from './deserialization'
 import type { ExportPayload } from './exportData'
+import type { Language } from './language'
 import { expectLocationLoss } from './seenLocations'
 
 export type ImportStrategy = 'skip' | 'replace' | 'clear'
@@ -1666,6 +1668,7 @@ function matchesExistingName(
 function detectNamedConflicts(
   incoming: NamedEntity[],
   existing: NamedEntity[],
+  language: Language,
 ): ConflictEntry[] {
   const existingById = new Map(existing.map((e) => [e.id, e]))
   const existingNames = existing.map(namesOfEntity)
@@ -1683,7 +1686,11 @@ function detectNamedConflicts(
     }
 
     if (matchReasons.length > 0) {
-      conflicts.push({ id: entry.id, name: entry.name, matchReasons })
+      conflicts.push({
+        id: entry.id,
+        name: displayName(namesOfEntity(entry), language),
+        matchReasons,
+      })
     }
   }
 
@@ -1697,6 +1704,7 @@ function detectNamedConflicts(
 function detectNamedTagConflicts(
   incoming: Tag[],
   existing: Tag[],
+  language: Language,
 ): ConflictEntry[] {
   const existingById = new Map(existing.map((e) => [e.id, e]))
   const existingNames = existing.map(namesOfEntity)
@@ -1726,7 +1734,11 @@ function detectNamedTagConflicts(
     }
 
     if (matchReasons.length > 0) {
-      conflicts.push({ id: entry.id, name: entry.name, matchReasons })
+      conflicts.push({
+        id: entry.id,
+        name: displayName(namesOfEntity(entry), language),
+        matchReasons,
+      })
     }
   }
 
@@ -1754,24 +1766,41 @@ function detectIdOnlyConflicts(
   return conflicts
 }
 
+/**
+ * The rows of the file that conflict with stored rows. `language` is the app
+ * language: each `ConflictEntry.name` is the file row's name in it
+ * (`displayName`, catalog names task D.3), because `ConflictDialog` shows it.
+ */
 export function detectConflicts(
   payload: ExportPayload,
   existing: ExistingData,
+  language: Language,
 ): ConflictSummary {
   return {
-    items: detectNamedConflicts(payload.items as NamedEntity[], existing.items),
-    tags: detectNamedTagConflicts(payload.tags as Tag[], existing.tags),
+    items: detectNamedConflicts(
+      payload.items as NamedEntity[],
+      existing.items,
+      language,
+    ),
+    tags: detectNamedTagConflicts(
+      payload.tags as Tag[],
+      existing.tags,
+      language,
+    ),
     tagTypes: detectNamedConflicts(
       payload.tagTypes as NamedEntity[],
       existing.tagTypes,
+      language,
     ),
     vendors: detectNamedConflicts(
       payload.vendors as NamedEntity[],
       existing.vendors,
+      language,
     ),
     recipes: detectNamedConflicts(
       payload.recipes as NamedEntity[],
       existing.recipes,
+      language,
     ),
     inventoryLogs: detectIdOnlyConflicts(
       payload.inventoryLogs as IdOnlyEntity[],
@@ -2439,7 +2468,9 @@ export async function importLocalData(
   }
 
   const existing = await fetchLocalExistingData()
-  const conflicts = detectConflicts(payload, existing)
+  // Only the ids of the conflicts are read here, never the names, so the
+  // language does not matter.
+  const conflicts = detectConflicts(payload, existing, 'en')
 
   if (strategy === 'skip') {
     const { toCreate } = partitionPayload(payload, conflicts, 'skip')
@@ -3676,7 +3707,8 @@ export async function importCloudData(
 
     // `skip` and `replace` delete nothing.
     const existing = await fetchCloudExistingData(client)
-    const conflicts = detectConflicts(payload, existing)
+    // Only the ids of the conflicts are read here, never the names.
+    const conflicts = detectConflicts(payload, existing, 'en')
 
     if (strategy === 'skip') {
       const { toCreate } = partitionPayload(payload, conflicts, 'skip')

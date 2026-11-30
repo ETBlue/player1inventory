@@ -948,12 +948,12 @@ for (const strategy of ['Skip conflicts', 'Replace matches'] as const) {
   })
 }
 
-// Catalog names plan, task W.5. A cloud backup stores each name as a MAP,
-// and a cloud import sends the map only when it keeps the row's mirror
-// (`nameImportFields` in apps/web/src/lib/catalogNameBackup.ts). Until
-// catalog names PR 4 every screen shows the mirror, and the server mirrors
-// the EN name first for a write with `names`.
-test('user can export and re-import cloud items with both names, and a TW name stays TW', async ({
+// Catalog names plan, tasks W.5 and D.5. A cloud backup stores each name as
+// a MAP, and since task D.5 a cloud import sends every map the file holds
+// (`nameImportFields` in apps/web/src/lib/catalogNameBackup.ts), also for a
+// row whose mirror is TW. The server mirrors the EN name first for a write
+// with `names`; the screens read `names`, not the mirror.
+test('user can export and re-import cloud items with both names, also an item whose mirror is TW', async ({
   page,
   request,
 }) => {
@@ -1059,11 +1059,14 @@ test('user can export and re-import cloud items with both names, and a TW name s
       { lang: 'tw', value: '盒' },
     ],
   })
-  // The TW item still shows 牛奶. It was sent with `name` only, so into this
-  // new household it comes back in TW only: the EN name of the file is not
-  // restored (a known gap until catalog names PR 4; see the plan, W.5)
+  // The item whose mirror was TW comes back with BOTH names too. Until task
+  // D.5 it was sent with `name` only and came back as { tw: '牛奶' }. Its
+  // mirror is now the EN name (the server's rule for a write with `names`)
   expect(byId.get(milk.createItem.id)).toMatchObject({
-    name: '牛奶',
-    names: [{ lang: 'tw', value: '牛奶' }],
+    name: 'Milk',
+    names: [
+      { lang: 'en', value: 'Milk' },
+      { lang: 'tw', value: '牛奶' },
+    ],
   })
 })

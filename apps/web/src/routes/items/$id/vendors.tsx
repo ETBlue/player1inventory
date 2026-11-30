@@ -9,10 +9,12 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useItem, useUpdateItem, useVendors } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
 import { useCreateVendor } from '@/hooks/useVendors'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
@@ -23,6 +25,8 @@ export const Route = createFileRoute('/items/$id/vendors')({
 
 function VendorsTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const { data: vendors } = useVendors()
@@ -111,9 +115,7 @@ function VendorsTab() {
 
   if (!item) return null
 
-  const sortedVendors = [...(vendors ?? [])].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  )
+  const sortedVendors = sortRowsByName(vendors ?? [], language)
 
   return (
     <div className="p-4 space-y-6 max-w-2xl mx-auto">
@@ -145,7 +147,7 @@ function VendorsTab() {
                   : undefined
               }
             >
-              {vendor.name}
+              {displayName(vendor)}
               {isAssigned && <X className="ml-1 h-3 w-3" />}
             </Badge>
           )

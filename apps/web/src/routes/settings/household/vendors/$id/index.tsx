@@ -4,6 +4,7 @@ import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { VendorInfoForm } from '@/components/vendor/VendorInfoForm'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useVendorLayout } from '@/hooks/useVendorLayout'
 import {
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/settings/household/vendors/$id/')({
 
 function VendorInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: vendors = [] } = useVendors()
   const vendor = vendors.find((v) => v.id === id)
@@ -63,7 +65,12 @@ function VendorInfoTab() {
           vendor={vendor}
           onSave={(data) =>
             updateVendor
-              .mutateAsync({ id: vendor.id, updates: data })
+              // The whole names map: the form edited one language of it
+              .mutateAsync({
+                id: vendor.id,
+                updates: data,
+                newNames: data.names,
+              })
               // A failed save shows a toast and keeps the page, so the
               // person can try again. The error is passed on so the form
               // knows the save failed; the form catches it.
@@ -92,10 +99,12 @@ function VendorInfoTab() {
               dialogDescription={
                 affectedItemCount > 0
                   ? t('settings.vendors.deleteWithItems', {
-                      name: vendor.name,
+                      name: displayName(vendor),
                       count: affectedItemCount,
                     })
-                  : t('settings.vendors.deleteNoItems', { name: vendor.name })
+                  : t('settings.vendors.deleteNoItems', {
+                      name: displayName(vendor),
+                    })
               }
               onDelete={handleDelete}
             />

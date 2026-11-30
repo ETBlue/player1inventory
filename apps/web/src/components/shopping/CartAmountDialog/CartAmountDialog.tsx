@@ -12,8 +12,8 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useUnitName } from '@/hooks/useDisplayName'
 import type { PantryItem } from '@/types'
-import { DEFAULT_PACKAGE_UNIT } from '@/types'
 
 interface CartAmountDialogProps {
   // The joined row of the ACTIVE location, so the stock row shows the
@@ -65,7 +65,9 @@ export function CartAmountDialog({
   const increaseRef = useRef<HTMLButtonElement>(null)
 
   const amount = parseAmount(text)
-  const packageUnit = item.packageUnit || DEFAULT_PACKAGE_UNIT
+  // In the app language; the translated default ("pack" / 包) when none
+  const { packageUnit: packageUnitOf } = useUnitName()
+  const packageUnit = packageUnitOf(item)
 
   const isUnchanged = amount === initialAmount
   const saveDisabled = amount === null || isUnchanged || isPending

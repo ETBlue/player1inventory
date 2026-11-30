@@ -341,10 +341,9 @@ describe('toUpdateItemInput and the catalog name maps (plan task W.4)', () => {
     // When it is turned into the GraphQL input with no `newNames`
     const input = toUpdateItemInput(updates)
 
-    // Then no map is sent. With `names` the server would mirror the EN name,
-    // and every screen still shows the mirror (catalog names PR 4 changes
-    // that): 牛奶 would become "Milk". With only `name` the server keeps the
-    // stored EN name and mirrors 牛奶.
+    // Then no map is sent. With `names` the stored map would win over the
+    // edit, and the mirror an old bundle shows would be "Milk". With only
+    // `name` the server keeps the stored EN name and mirrors 牛奶.
     expect(Object.keys(input)).not.toContain('names')
     expect(Object.keys(input)).not.toContain('packageUnitNames')
     expect(Object.keys(input)).not.toContain('measurementUnitNames')

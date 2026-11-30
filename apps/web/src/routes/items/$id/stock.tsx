@@ -23,10 +23,12 @@ import {
   useUpdateItem,
 } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
+import { rowNames, rowUnitNames } from '@/lib/catalogNameRows'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { showSaveError } from '@/lib/saveError'
 import type { ItemStock, Location, PantryItem, StockFields } from '@/types'
@@ -44,11 +46,11 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
       ? (item.dueDate.toISOString().split('T')[0] ?? '')
       : '',
     estimatedDueDays: item.estimatedDueDays ?? '',
-    name: item.name,
+    names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
     note: item.note ?? '',
-    packageUnit: item.packageUnit ?? '',
-    measurementUnit: item.measurementUnit ?? '',
+    packageUnitNames: rowUnitNames(item, 'packageUnit'),
+    measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
     targetUnit: item.targetUnit,
     targetQuantity: item.targetQuantity,
@@ -286,6 +288,7 @@ function RemoveFromLocationButton({
 // form, because those hooks were local-only and two of them threw.
 function StockTab({ itemId }: { itemId: string }) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { data: item } = useItem(itemId)
   const { data: locations } = useLocations()
   const { data: stocks } = useItemStocks(itemId)
@@ -374,7 +377,7 @@ function StockTab({ itemId }: { itemId: string }) {
           hasGraphQLErrorCode(err, 'FORBIDDEN')
             ? 'items.detail.locationPager.removeForbidden'
             : 'items.detail.locationPager.removeFailed',
-          { name: item.name, location: viewed.name },
+          { name: displayName(item), location: viewed.name },
         ),
       )
     }
@@ -423,7 +426,7 @@ function StockTab({ itemId }: { itemId: string }) {
               <div className="max-w-2xl mx-auto">
                 <RemoveFromLocationButton
                   itemId={itemId}
-                  itemName={item.name}
+                  itemName={displayName(item)}
                   location={viewed}
                   onRemove={handleRemove}
                 />
@@ -436,7 +439,7 @@ function StockTab({ itemId }: { itemId: string }) {
               title={t('items.detail.locationPager.notStockedTitle')}
               description={t(
                 'items.detail.locationPager.notStockedDescription',
-                { name: item.name, location: viewed.name },
+                { name: displayName(item), location: viewed.name },
               )}
             />
             <div className="flex flex-col items-center gap-2">
@@ -459,7 +462,7 @@ function StockTab({ itemId }: { itemId: string }) {
                   className="text-sm text-status-error-foreground"
                 >
                   {t('items.detail.locationPager.addFailed', {
-                    name: item.name,
+                    name: displayName(item),
                     location: viewed.name,
                   })}
                 </p>

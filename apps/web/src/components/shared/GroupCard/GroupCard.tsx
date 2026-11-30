@@ -8,8 +8,8 @@ import {
   CardMetadata,
   CardTitle,
 } from '@/components/ui/card'
+import { useUnitName } from '@/hooks/useDisplayName'
 import { getStockStatus } from '@/lib/quantityUtils'
-import { DEFAULT_PACKAGE_UNIT } from '@/types'
 
 interface GroupCardProps {
   name: string
@@ -40,6 +40,7 @@ export function GroupCard({
   totalRefillInPacks = 0,
   nameClassName = 'capitalize',
 }: GroupCardProps) {
+  const { defaultPackageUnit } = useUnitName()
   const displayActiveCount = activeCount ?? itemCount
   // The group is grey ("inactive") only when NO item of it is active here.
   // A group of active items with no target (target 0) keeps its status
@@ -79,9 +80,10 @@ export function GroupCard({
               span, not a separate `opacity-75` pill — the pill failed WCAG AA
               contrast (see
               docs/global/bugs/2026-08-29-bug-unit-badge-contrast.md). Group
-              totals are genuinely pack-counted, so the unit is the explicit
-              DEFAULT_PACKAGE_UNIT rather than any item's own unit. */}
-          <CardMetadata>{`${displayPacked} / ${displayTarget} ${DEFAULT_PACKAGE_UNIT}`}</CardMetadata>
+              totals are genuinely pack-counted, so the unit is the default
+              package unit, translated ("pack" / 包), rather than any item's
+              own unit. */}
+          <CardMetadata>{`${displayPacked} / ${displayTarget} ${defaultPackageUnit}`}</CardMetadata>
         </div>
         {/* Row 2: progress bar */}
         <ItemProgressBar

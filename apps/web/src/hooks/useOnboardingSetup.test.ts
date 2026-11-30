@@ -292,8 +292,8 @@ describe('useOnboardingSetup units and amounts', () => {
       vendorKeys: ['ikea'],
     })
 
-    // Then the item holds both names, and its mirror (what every screen
-    // shows until catalog names PR 4) is the TW name. Read the stored row,
+    // Then the item holds both names, and its mirror (what an old bundle
+    // shows) is the TW name. Read the stored row,
     // not through the read boundary.
     const [item] = await db.items.toArray()
     const milk = defined(item, 'the milk item')

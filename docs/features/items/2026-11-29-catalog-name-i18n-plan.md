@@ -1134,6 +1134,33 @@ and a guard test that fails on a new raw `.name` read of a catalog row (D11). Ab
   still works.
 - Gate.
 
+**As built / corrections (D.1):**
+
+- `hooks/useDisplayName.ts` holds three hooks. None of them writes the language; they read
+  `i18n.language` through `useTranslation()`.
+  - `useAppLanguage()`: the app language (`Language`), for a sort or a label outside a hook.
+  - `useDisplayName()`: `(row: { names?, name? }) => string`. `names` is still OPTIONAL in
+    the types (W.1), so it reads `namesOrLegacy(row.names, row.name)`: a missing or empty
+    map falls back to the old `name`. A test fixture with only `name` keeps working.
+  - `useUnitName()` returns an object, not one function, because a package unit and a
+    measurement unit need different answers when the item has none:
+    `unit(names, legacy?)` (`''` when none), `packageUnit(item)` (the translated
+    `common.defaultPackageUnit`, "pack" / 包, when none) and `defaultPackageUnit` (for
+    `GroupCard`'s totals). A MISSING unit map falls back to the old value; an EMPTY one means
+    "no unit" (the same rule as `withItemNames`).
+- `useUnitName` does NOT look up the unit table. So an item with `packageUnit: 'pack'` and
+  NO maps shows "pack" in a TW app, not 包. D.5's first test ("an item with
+  `packageUnit: 'pack'` and no maps shows 包") needs a table lookup, or a different fixture
+  (an EMPTY unit, which shows the translated default). D.5 decides.
+- `lib/nameCollator.ts`: `nameCollator(language)` (cached), `compareNames(a, b, language)`,
+  and `buildNameCollator(language, Collator?)`, which exists only so a test can act as a
+  browser without Zhuyin. Node 22.17.1 gives `collation: 'zhuyin'`. In a tw app, numbers sort
+  first, then Chinese names, then Latin names.
+- `lib/locationSort.ts` uses `compareNames`. So location names in a TW app now sort in Zhuyin
+  order (they sorted by stroke count), and numbers in names sort by value in both languages.
+  The old test "sorts tw names with zh-TW, by stroke count" used 木 and 書, which give the
+  same order in both; it now uses 牛 and 米, which do not.
+
 ### D.2 The guard test (D11)
 
 Write it first, so it lists the work of D.3 and D.4.
@@ -1158,6 +1185,33 @@ Write it first, so it lists the work of D.3 and D.4.
   and names the file and line.
 - Gate.
 
+**As built / corrections (D.2):**
+
+- `apps/web/src/lib/catalogNameReads.guard.test.ts`. It walks `apps/web/src` like
+  `pageHeightRule.test.ts` (no tests, stories, `generated/`, `routeTree.gen.ts`) and ALSO
+  skips `test/` (test helpers such as `cloudFixtures.ts`, not app code).
+- It reads CODE only. A small scanner blanks comments and the text inside quote and template
+  strings, but keeps the `${…}` parts of a template string. So an i18n key like
+  `'settings.household.name.label'` is not a read, and `` `Remove ${item.name}` `` is. A plain
+  `git grep '\.name\b'` also counts those keys and comments, so its numbers differ.
+- It counts READS, not lines (`a.name.localeCompare(b.name)` is 2), in two kinds: `name`
+  and `unit` (`.packageUnit`, `.measurementUnit`). Not `.names`, not a spread `...name`.
+- Three lists: `HELPER_FILES` (5 files, every read allowed: `useDisplayName.ts`,
+  `catalogRows.ts`, `catalogNameWrites.ts`, `catalogNameBackup.ts`, `deserialization.ts`);
+  `NOT_CATALOG` (per file, with a reason: households, locations, error names, write hooks
+  and local writers that pass on the mirror, the two log snapshot maps); `NOT_MOVED_YET`
+  (per file, with the task that moves it). `operations.ts` is in `NOT_CATALOG` with a count,
+  not in `HELPER_FILES`, so a new display read there still fails.
+- The count must be EQUAL, not "at most": a file with fewer reads than its entries fails too
+  ("Lower the entry"). So D.3 to D.5 must lower the list in the same commit that moves a read.
+- Measured at `40baff05`: 336 reads outside the helper files, in 94 files. 109 are in
+  `NOT_CATALOG`; 227 (in 62 files) are in `NOT_MOVED_YET`. With `NOT_MOVED_YET` ignored the
+  guard fails with 68 file-and-kind lines.
+- **Correction:** `NOT_MOVED_YET` cannot be empty after D.4. Its unit reads and form field
+  reads are D.5 work, so D.5 empties and deletes it. Each entry names its tasks.
+- Two reads stay on purpose: `lib/importData.ts` (the names in the import conflict list) is in
+  `NOT_MOVED_YET` for D.3, and `ConflictDialog.tsx` reads the `ConflictEntry.name` it builds.
+
 ### D.3 Names on every screen
 
 - Go through the 279 lines (*Counts*) file by file. A catalog row's name for DISPLAY becomes
@@ -1174,6 +1228,34 @@ Write it first, so it lists the work of D.3 and D.4.
 - Mutation check per family: put `item.name` back in `ItemCard` (the TW item-card test).
 - Gate after each family; commit per family.
 
+**As built / corrections (D.3):**
+
+- Five commits, one per area: cards, badges, filter menus and pantry views (`89fbf015`);
+  settings (`a964a8dc`); the item page (`f93ed8c5`); shopping and cooking (`4fa80d83`); the
+  two lib builders (`9ce79f29`). Each lowers its own `NOT_MOVED_YET` entries.
+- The work list was the guard, not "279 lines". After D.3 `NOT_MOVED_YET` holds no entry
+  tagged D.3: 39 entries, 78 name reads and 38 unit reads, all D.4 or D.5 (it was 62
+  entries and 227 reads).
+- A component gets `const displayName = useDisplayName()` at its top, before any early
+  return, and calls `displayName(row)` where it read `row.name`. `data-testid`s that hold a
+  name (`tag-badge-…`, `vendor-badge-…`, `recipe-badge-…`) use the shown name too.
+- **The two lib builders.** `deriveFilterAxes` (`lib/shelfUtils.ts`) takes a REQUIRED
+  `nameOf` function as its last argument; `ShelfDetailView` passes `useDisplayName()`'s
+  function. `detectConflicts` (`lib/importData.ts`) takes a REQUIRED `language`;
+  `ImportCard` passes `useAppLanguage()`, and the two import paths that read only the
+  ids of the conflicts pass `'en'`. `ConflictEntry.name` and `FilterAxisOption.name` stay
+  plain strings, so the dialogs' own reads stay in `NOT_CATALOG`.
+- **The log snapshots changed meaning.** `vendorName` (checkout) and `recipes[].name`
+  (cooking) are "the name the screen showed" (W.6). So they now hold the name in the app
+  language, not the mirror. Two W.6 tests expected the TW mirror in an EN app; they now
+  expect the EN name (`$vendorId.checkout.test.tsx`, `cooking.cloud.test.tsx`).
+- Tests: one file per area, `catalogNames.display.test.tsx` (in `components/`,
+  `components/pantry/`, `routes/settings/household/`, `routes/items/$id/`, `routes/`),
+  plus tests in `ItemCard.test.tsx`, `NewItemDialog.test.tsx`, `shelfUtils.test.ts` and
+  `importData.test.ts`. Every fixture's mirror differs from the name the test expects, so
+  a screen that shows the mirror fails. The fallback tests (a name in one language) are
+  negative controls for the mirror mutation: the mirror IS that one name.
+
 ### D.4 Search, exact match, sort
 
 - The search sites of the design's *Search* table → `namesInclude`; the exact-match sites →
@@ -1186,6 +1268,33 @@ Write it first, so it lists the work of D.3 and D.4.
 - Mutation checks: `namesInclude` reads only the shown name (the "milk finds 牛奶" test);
   `NewItemDialog` compares with the shown name only (the Create test).
 - Gate.
+
+**As built / corrections (D.4):**
+
+- One helper file, `lib/catalogNameRows.ts` (in the guard's `HELPER_FILES`):
+  `rowNameIncludes`, `rowNameEquals`, `shownName`, `compareRowsByName` and `sortRowsByName`.
+  Each reads `namesOrLegacy(row.names, row.name)`, so a fixture with only `name` works.
+  `compareRowsByName` compares the shown names with `compareNames`, THEN the ids: the
+  collator gives 0 for "Milk" and "milk", so without the id the order follows the input.
+- `sortItems`, `sortTagsByName`, `sortTagsByTypeAndName` and `buildDepthFirstTagList` take
+  the app language as a REQUIRED argument, so `tsc` lists every caller. `useTagsWithDepth`
+  passes `useAppLanguage()`.
+- **`deriveFilterAxes` takes the language, not a name function** (D.3 gave it `nameOf`). It
+  needs the language for the tag tree order too, and one argument cannot disagree with
+  itself. `ShelfDetailView` passes `useAppLanguage()`.
+- Every search and exact-match site of the design table moved, plus the sorts it names.
+  `NOT_MOVED_YET` holds only D.5 entries now (16 entries); it was 39 after D.3.
+- **The cooking highlight** (carry note from D.3): a recipe or item found by its
+  other-language name shows its shown name with NO mark. That follows decision D4 (no hint),
+  and a mark can only cover text that is on screen. Tested with a control that shows the
+  mark when the text is in the shown name.
+- Tests: `routes/catalogNames.search.test.tsx` (16), `lib/catalogNameRows.test.ts` (6), two in
+  `NewItemDialog.test.tsx`, two in `sortUtils.test.ts`, and the two D.3 review call-site tests
+  (`ShelfDetailView.test.tsx`, `ImportCard/index.test.tsx`). Each search fixture stores the TW
+  name as the mirror, so a page that reads the mirror fails, and so does one that reads only
+  the shown (TW) name.
+- A tie by id cannot be shown on a local-mode screen: Dexie returns rows in id order, so the
+  input is already in tie-break order. The tie is tested on the helper and on `sortItems`.
 
 ### D.5 Units and the one name field
 
@@ -1222,6 +1331,48 @@ Write it first, so it lists the work of D.3 and D.4.
   Mutation: put back the "mirror equals name" condition → all three red.
 - Gate.
 
+**As built / corrections (D.5):**
+
+- **Units.** Every shown unit goes through `useUnitName()`: the item card
+  (`ItemStockSummary`), `QuickUpdateDialog`, `CartAmountDialog`, the cart row's amount
+  button, `GroupCard` (`defaultPackageUnit`), the item Log tab and the unit switch dialog.
+  `logUnitOf` / `logAmountsOf` take the shown units from the caller (`ShownUnits`:
+  `packageLabel`, `measurementLabel`). `getStockPreview` gets the shown package unit from
+  both callers; its own `DEFAULT_PACKAGE_UNIT` fallback is left for tests only. A new
+  helper, `rowUnitNames(row, field)` (`lib/catalogNameRows.ts`), reads a unit map with the
+  `withItemNames` rule (missing map: from the old field; empty map: no unit).
+- **The first test fixture was changed** (carry note from D.1): "`packageUnit: 'pack'` and
+  no maps shows 包" needs a unit-table lookup the design does not ask for. The tests use
+  an EMPTY unit map (shows 包 / "pack") and maps with both languages instead. Known gap: a
+  web bundle from before PR 3 sends `packageUnit` only, so the server stores
+  `{ en: 'pack' }`, and that item shows "pack" in a TW app.
+- **The one name field.** `lib/nameField.ts` holds the rule: `nameFieldText`,
+  `nameFieldPlaceholder`, `withNameFieldText` (raw text, so a space can be typed),
+  `sameNames`, `hasAnyName`, `nameSave`. `ItemForm` holds the name and both units as
+  MAPS (`names`, `packageUnitNames`, `measurementUnitNames` replace `name`, `packageUnit`,
+  `measurementUnit` in `ItemFormValues`). `TagInfoForm`, `TagTypeInfoForm`,
+  `VendorInfoForm`, `RecipeInfoForm` and the shelf page keep their text state and give
+  `onSave` a `NameSave` (`{ name, names }`); the pages pass `names` as the hooks'
+  `newNames`. Required only when no language has a name (D5); the empty field shows the
+  other language as its placeholder.
+- **`useApplyUnitSwitch` takes `newNames` now** (the plan had it in PR 5 task F.4). The
+  Info tab saves through it when the tracked unit changes, so without it a rename made in
+  the same save would be sent as `name` only. The server already applies maps there.
+- **Creates are unchanged** (not what the plan said). The plan's "each edit form and create
+  dialog" would change about 15 create paths (dialogs, search Create, the item tabs' New
+  buttons). They still send the typed `name`, and the new row's language comes from the
+  text (`namesFromLegacyName`). The reads of the typed name in `tags/index.tsx` and
+  `shelves/index.tsx` are in the guard's `NOT_CATALOG` with that reason. To decide with
+  PR 5's `LocalizedNameField` (`fold={false}`).
+- **The guard's `NOT_MOVED_YET` is empty and deleted.**
+- **The cloud restore sends every map** (`nameImportFields`, `unitImportFields`). The
+  three W.5 gaps are closed. The cloud E2E test that pinned the gap now expects both
+  names and the EN mirror; it has not run in Playwright yet.
+- **A test trap.** The local "only `name`" rule sets the language of the TEXT. So a test
+  that types a Han name into the TW field passes even when a page forgets `newNames`. The
+  route tests type a Latin name into the TW field; then a missing `newNames` replaces the
+  EN name and the test fails.
+
 ### D.6 E2E, browser check, docs, gate
 
 - New `e2e/tests/catalog-names.spec.ts`, in `local` and in `CLOUD_SPECS` (not `NEON_SPECS`):
@@ -1245,6 +1396,61 @@ Write it first, so it lists the work of D.3 and D.4.
   (search matches all languages); `e2e/CLAUDE.md` (the new spec); cloud spec count. Design doc
   *As built: PR 4*. `docs/INDEX.md`.
 - Gate, then `pnpm test:e2e:all`.
+
+**As built / corrections (D.6):**
+
+- **Review fixes of D.5, each proved by its mutation.** S1: two `newNames` call sites had no
+  test. `routes/settings/household/catalogNames.form.test.tsx` gained *user renames a tag
+  type in TW and the EN name stays* (the tags page's edit dialog), and
+  `hooks/catalogNameWrites.local.test.tsx` *user in TW can rename the item with a Latin name
+  in the same unit switch*. Removing `newNames: data.names` from the tags page, or
+  `...newNames` from the local `useApplyUnitSwitch`, turns its test red. S2: `ItemForm`
+  passed an empty unit as `undefined`, so `UnitInline`'s English fallback "(pack)" showed
+  in a TW app beside five fields. It now passes the translated default
+  (`packageUnitLabel`, `measurementUnitLabel`); the old form turns the new TW test red.
+- The five "not offered Create" tests in `routes/catalogNames.search.test.tsx` now wait for
+  the search row's clear button before they check that Create is absent. With
+  `rowNameEquals` answering `false`, all five go red.
+- **Rebase** onto `develop` at `fb1f6859` (#465, #466). Three conflicts, all the same import
+  line in `routes/shopping/$vendorId.tsx` (#466's `useAppNavigation` beside this branch's
+  `useDisplayName`); both kept. The Back plan's tests stayed green.
+- **`e2e/tests/catalog-names.spec.ts`**, 4 tests (see `e2e/CLAUDE.md`). `FixtureItem` gained
+  an optional `names` (both seeders). **Correction:** the plan's test 2 ("TW app, search
+  milk") cannot fail in cloud, because the server's mirror of `{ en: 'Milk', tw: '牛奶' }`
+  is "Milk". The spec searches 牛奶 in an EN app instead. Test 4 (a Dexie v22 database built
+  with native IndexedDB) works; Dexie accepts it.
+- **Browser check (D12):** Chromium 145 and WebKit 26.0 through Playwright both give
+  `collation: 'zhuyin'` and the same order. Real Safari (macOS, iOS) is a manual owner check.
+  Details in the design's *As built: PR 4*.
+- Docs: root `CLAUDE.md` (status, *Name Display Convention*), `apps/web/src/hooks/CLAUDE.md`
+  (*Showing, searching and sorting names*), `apps/web/src/routes/CLAUDE.md` (the search
+  snippet), `apps/web/src/db/CLAUDE.md`, `e2e/CLAUDE.md`, the design (*As built: PR 4*, and
+  the log snapshot names are not mirrors), six stale code comments.
+- **Not done, against the plan:** `names` stays optional in the types (see the design's
+  Known gaps).
+- **Gate**, 2026-11-30: `pnpm lint`, `pnpm build` (no `TS6385`), `build-storybook`,
+  `pnpm check` all exit 0. `pnpm test`: web 4945 in 445 files (4819 in 431 on `develop` at
+  `fb1f6859`), server 3269 in 98, `scripts/spec` 80 (one web test failed once under load and
+  passed alone and in a second whole run). `pnpm test:e2e:all`: `local` 233 passed / 14
+  skipped, `cloud` 266 passed / 10 skipped / 1 failed, `cloud-neon` 41 passed, `pwa` 79
+  passed. The cloud failure, `item-list-state-restore.spec.ts:470` (scroll restored with the
+  filter panel open: `scrollTop` 0 where at least 2692 was expected), passed 4 of 4 when its
+  file ran alone. Its 40 items are named Item 01 … Item 40 (zero-padded), so their name order is
+  the same with the old and the new collator.
+- **Rebased onto `develop` at `41b81232`** on 2026-12-01, after #467 (quick edit stock
+  settings) and #468 (`compareTies` in `sortUtils.ts`). Conflicts in `QuickUpdateDialog.tsx`,
+  `ItemForm.tsx`, `routes/items/$id/index.tsx`, `sortUtils.ts` and its test,
+  `playwright.config.ts` and three CLAUDE.md files. Then three commits brought #467 and #468
+  under the PR 4 rules: `compareTies` calls `compareRowsByName` (shown name in the app
+  language, then id); the quick edit Package Unit field edits the app-language name of the
+  unit map and the save sends `newNames`; `planItemSettingsChange` takes `language`;
+  `switchedToUnitOf` takes the shown units and the translated default.
+- **Gate after the rebase**, 2026-12-01: `pnpm lint`, `pnpm build` (no `TS6385`),
+  `build-storybook`, `pnpm check` all exit 0. `pnpm test`: web 5107 in 453 files, server
+  3269 in 98, `scripts/spec` 80, all passed. `pnpm test:e2e:all`: `local` 242 passed / 16
+  skipped, `cloud` 278 passed / 10 skipped, `cloud-neon` 41 passed, `pwa` 79 passed. All
+  green; the `item-list-state-restore.spec.ts` failure of the first gate did not repeat
+  (#468 fixed a scroll jump on that page).
 
 ---
 

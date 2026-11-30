@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Item, Recipe } from '@/types'
 
 interface RecipeFilterDropdownProps {
@@ -30,6 +31,7 @@ export function RecipeFilterDropdown({
   showManageLink = true,
 }: RecipeFilterDropdownProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
 
   return (
     <DropdownMenu modal={false}>
@@ -62,7 +64,7 @@ export function RecipeFilterDropdown({
               onSelect={(e) => e.preventDefault()}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="capitalize">{recipe.name}</span>
+                <span className="capitalize">{displayName(recipe)}</span>
                 {count !== undefined && (
                   <span className="text-foreground-muted text-xs ml-2">
                     ({count})

@@ -1756,3 +1756,97 @@ describe('canCopyInto', () => {
     expect(canCopyInto('member', 'clear')).toBe(false)
   })
 })
+
+describe('usePostLoginMigration — the copy carries both names (catalog names D.5)', () => {
+  it('user who onboarded in TW copies both names of each row to cloud', async () => {
+    // Given a TW onboarding's local data: the template row has both names,
+    // and its mirror is TW (the onboarding language)
+    vi.mocked(getAllItems).mockResolvedValue([])
+    mockCloudLocations([{ id: CLOUD_HOME_ID, name: 'My Home', order: 0 }])
+    localStorage.setItem('data-mode', 'cloud')
+    localStorage.setItem(activeLocationStorageKey('cloud'), CLOUD_HOME_ID)
+    localStorage.setItem(MIGRATION_STRATEGY_KEY, 'skip')
+    mockFetchLocalPayload.mockResolvedValue({
+      ...emptyPayload,
+      items: [
+        {
+          id: 'item-milk',
+          name: '牛奶',
+          names: { en: 'Milk', tw: '牛奶' },
+          packageUnit: '瓶',
+          packageUnitNames: { en: 'bottle', tw: '瓶' },
+          tagIds: [],
+          targetUnit: 'package',
+          targetQuantity: 1,
+          refillThreshold: 0,
+          packedQuantity: 0,
+          unpackedQuantity: 0,
+          consumeAmount: 1,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    })
+    // The REAL import, against the Apollo client the hook uses
+    const actual =
+      await vi.importActual<typeof import('@/lib/importData')>(
+        '@/lib/importData',
+      )
+    mockImportCloudData.mockImplementation(actual.importCloudData)
+    stableApolloClient.mutate.mockResolvedValue({ data: {} })
+    stableApolloClient.query.mockResolvedValue({
+      data: {
+        items: [],
+        locations: [],
+        tags: [],
+        tagTypes: [],
+        vendors: [],
+        recipes: [],
+        inventoryLogs: [],
+        shoppingCarts: [],
+        allCartItems: [],
+        shelves: [],
+        importCheck: {
+          anotherHousehold: false,
+          blockedLocationIds: [],
+          renameBlockedLocationIds: [],
+          missingLocationIds: [],
+          missingItemIds: [],
+          blockedRows: {
+            inventoryLogs: [],
+            itemStocks: [],
+            carts: [],
+            cartItems: [],
+          },
+        },
+      },
+    })
+
+    // When the copy after sign-in runs
+    const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
+      wrapper,
+    })
+    await pressCopyHere(result)
+    await waitFor(() => expect(result.current.state).toBe('done'))
+
+    // Then the items batch carries the milk row with BOTH names. Until D.5
+    // a row with a TW mirror was sent with `name` only.
+    const items = stableApolloClient.mutate.mock.calls.flatMap(
+      (c) =>
+        ((c[0] as { variables?: { items?: unknown[] } }).variables?.items ??
+          []) as Array<Record<string, unknown>>,
+    )
+    const milk = items.find((row) => row.id === 'item-milk')
+    expect(milk).toMatchObject({
+      name: '牛奶',
+      names: [
+        { lang: 'en', value: 'Milk' },
+        { lang: 'tw', value: '牛奶' },
+      ],
+      packageUnitNames: [
+        { lang: 'en', value: 'bottle' },
+        { lang: 'tw', value: '瓶' },
+      ],
+    })
+  })
+})
