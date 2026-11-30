@@ -632,6 +632,15 @@ chose`.
 
 Commit: `feat(shopping): a cart's Back keeps the Shopping list's sort`.
 
+As built (B.7, 2026-11-30):
+- Only the toolbar Back changed. The navigations after checkout and after abandon (~:667,
+  ~:728, `navigate({ to: '/shopping', search: { sort: 'recent', dir: 'desc' }, replace: true })`)
+  are not a Back and stay as they are.
+- The fallback test `user who opened a cart from a link goes Back to Shopping sorted by recent`
+  is green against the OLD code too (the old fixed URL is the fallback). It is pinned by its own
+  mutation instead: the fallback `'/shopping'` with no search → red, `Expected:
+  "/shopping?sort=recent&dir=desc"`, `Received: "/shopping"`.
+
 Then the Verification Gate.
 
 ---
