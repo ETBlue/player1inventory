@@ -2662,13 +2662,22 @@ The high-level problem, feature or need. One or two short sentences.
 | app coder (also an AI agent) | … | … |
 
 ## 2. Positioning
-| | |
-|---|---|
-| Upper-level design / plan | <links to the design doc and plan> |
-| Done before this PR | <tasks or PRs already merged / deployed> |
-| This PR | <tasks it covers> |
-| Left after this PR | <tasks or PRs still to come> |
-| Order rules | <what must merge or deploy first; what this blocks> |
+Design: <link>. Plan: <link>. This PR is <n> of <total>.
+
+Done before this PR:
+- PR 1 (#456) template — merged, deployed (release #459)
+- PR 2 (#458) server — merged, deployed (release #459)
+
+This PR:
+- PR 3 web data: tasks W.1–W.7
+
+After this PR:
+- PR 4 web display
+- PR 5 form
+- PR 6 suggestions
+
+Order rules:
+- <what must merge or deploy first; what this PR blocks>
 
 ## 3. Before and after
 | Where | Before this PR | After this PR (merged AND deployed) |
@@ -2700,6 +2709,12 @@ The high-level problem, feature or need. One or two short sentences.
   description or an extra note.
 - Use the shortest sentence that keeps the facts.
 - Keep exact names, numbers, error texts and warnings.
+
+**Positioning lists EVERY PR of the feature**, in three bullet lists: *Done before this
+PR*, *This PR*, *After this PR*. A big feature has 5 to 10 PRs, so the reader sees the
+rough share that is done. Each bullet: the PR's number in the plan, its GitHub number when
+it has one, a few words, and its state (merged, deployed, open, not started). A one-PR
+change says "This PR is 1 of 1" and leaves the other two lists out.
 
 **Stakeholders.** List everyone the result affects, one user story each, in three columns:
 *As a* | *I want* | *So that I can*. Common stakeholders in this repo: user, household owner,
