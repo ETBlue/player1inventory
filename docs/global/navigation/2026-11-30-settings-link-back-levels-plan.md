@@ -930,6 +930,16 @@ Then `git status` must be clean.
   in E2E. Whether this app is ever kept in the cache is unknown: TanStack adds a
   `beforeunload` listener, and cloud mode keeps a WebSocket open; both can stop a browser
   from caching a page.
+- **The mobile `/settings` menu's Back can go to a list** (B.6 review). This happens when that
+  list is the menu's direct opener. The opener rule (owner answer 5) makes a lower opener the
+  target. A list does not link to the menu, so the user reaches this only through the browser's
+  Back then Forward, or a typed URL. Same kind as design decision 14: kept until user feedback.
+- **A tablet that crosses the `lg` breakpoint** (B.6 review). A history made on the mobile
+  layout can hold `/settings` (level 4). After a resize to desktop, the household sidebar's Back
+  can land on `/settings`, which redirects to General, so the user needs a second Back. No
+  loop, from reading the code (not measured): the redirect is a replace (R4), so General
+  takes the place of the `/settings` entry. See also the first gap
+  above, about a window resized across the desktop width.
 - **The skip link `#main-content`** (B.3 review, from reading the code; not measured). It is
   a native hash navigation, not a TanStack push. The new browser entry has no TanStack
   state, so `parseHref` gives it `__TSR_index: 0` and a NEW random key on every parse. So
