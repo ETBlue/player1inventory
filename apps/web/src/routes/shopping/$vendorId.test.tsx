@@ -14,7 +14,10 @@ import {
   createLocation,
   createVendor,
 } from '@/db/operations'
+import { entriesFromUrls } from '@/lib/navigationHistory'
+import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT } from '@/test/appLoad'
 import { defined } from '@/test/narrow'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
@@ -86,6 +89,7 @@ describe('Vendor cart page', () => {
         <RouterProvider router={router} />
       </QueryClientProvider>,
     )
+    return router
   }
 
   // The toolbar's "N packs" count. The progress text of a card can also
@@ -109,6 +113,46 @@ describe('Vendor cart page', () => {
 
     // Then the vendor name is shown in the toolbar
     expect(await screen.findByText('Costco')).toBeInTheDocument()
+  })
+
+  it('user goes Back from a cart to the Shopping list with the sort they chose', async () => {
+    // Given the user sorted the Shopping list by name, then opened a cart
+    const vendor = await createVendor('Costco')
+    saveNavigationHistory(
+      entriesFromUrls([
+        '/shopping?sort=alpha&dir=asc',
+        `/shopping/${vendor.id}`,
+      ]),
+    )
+    const router = renderVendorCart(vendor.id)
+
+    // When the user presses Back on the cart
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Go back' }, APP_LOAD_WAIT),
+    )
+
+    // Then the Shopping list opens with the sort they chose, not the default
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/shopping')
+    })
+    expect(router.state.location.searchStr).toBe('?sort=alpha&dir=asc')
+  })
+
+  it('user who opened a cart from a link goes Back to Shopping sorted by recent', async () => {
+    // Given the user opened a cart straight from a link, so the history holds
+    // no other page
+    const vendor = await createVendor('Costco')
+    const router = renderVendorCart(vendor.id)
+
+    // When the user presses Back on the cart
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Go back' }, APP_LOAD_WAIT),
+    )
+
+    // Then the Shopping list opens with the default sort (the fallback)
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/shopping?sort=recent&dir=desc')
+    })
   })
 
   it('user can see cart items for the correct vendor', async () => {
