@@ -281,6 +281,7 @@ function TagsTab() {
         submitLabel={t('items.tags.newTag.submitLabel')}
         name={newTagName}
         placeholder={t('items.tags.newTag.placeholder')}
+        inputClassName="capitalize"
         isPending={createTag.isPending}
         onNameChange={setNewTagName}
         onAdd={handleAddTag}
@@ -291,6 +292,7 @@ function TagsTab() {
         title={t('items.tags.newTagType.dialogTitle')}
         submitLabel={t('common.add')}
         name={newTagTypeName}
+        inputClassName="capitalize"
         isPending={createTagType.isPending}
         onNameChange={setNewTagTypeName}
         onAdd={async () => {

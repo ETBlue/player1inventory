@@ -18,6 +18,12 @@ interface AddNameDialogProps {
   submitLabel: string
   name: string
   placeholder?: string
+  /**
+   * Classes for the name input. Tag, tag type and recipe dialogs pass
+   * `capitalize`. Vendor and location dialogs pass nothing: those names keep
+   * the casing the person typed (Name Display Convention, root CLAUDE.md).
+   */
+  inputClassName?: string
   isPending?: boolean
   onNameChange: (name: string) => void
   onAdd: () => void
@@ -30,6 +36,7 @@ export function AddNameDialog({
   submitLabel,
   name,
   placeholder,
+  inputClassName,
   isPending,
   onNameChange,
   onAdd,
@@ -59,7 +66,7 @@ export function AddNameDialog({
             fold={false}
             autoFocus
             placeholder={placeholder}
-            inputClassName="capitalize"
+            inputClassName={inputClassName}
             onKeyDown={(e) =>
               e.key === 'Enter' && !nameError && !isPending && onAdd()
             }
