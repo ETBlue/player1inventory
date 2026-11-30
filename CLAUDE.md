@@ -2656,10 +2656,10 @@ empty heading reads as "nothing went wrong" when it means "nothing was written".
 ## 1. Goals
 The high-level problem, feature or need. One or two short sentences.
 
-| Stakeholder | User story |
-|---|---|
-| household owner | As a household owner, I want <what they want>, so that I can <their need>. |
-| app coder (also an AI agent) | As an app coder, I want …, so that I can … |
+| As a | I want | So that I can |
+|---|---|---|
+| household owner | <what they want> | <their need> |
+| app coder (also an AI agent) | … | … |
 
 ## 2. Positioning
 | | |
@@ -2671,8 +2671,11 @@ The high-level problem, feature or need. One or two short sentences.
 | Order rules | <what must merge or deploy first; what this blocks> |
 
 ## 3. Before and after
-| Stakeholder | Before this PR | After this PR (merged AND deployed) |
+| Where | Before this PR | After this PR (merged AND deployed) |
 |---|---|---|
+| <an app page, e.g. Pantry › quick edit dialog> | … | … |
+| <a repo doc, e.g. root `CLAUDE.md`> | … | … |
+| <a developer interface, e.g. the terminal, VS Code, CI> | … | … |
 
 ## 4. Implementation
 ### Problems and solutions
@@ -2695,23 +2698,33 @@ The high-level problem, feature or need. One or two short sentences.
 - Use the shortest sentence that keeps the facts.
 - Keep exact names, numbers, error texts and warnings.
 
-**Stakeholders.** List everyone the result affects. Common ones in this repo: user,
-household owner, household manager, household member, location organizer, location
-participant, location viewer, product owner, app coder (a person or an AI agent), app
-maintainer, site administrator. Name only the ones this PR touches. Each gets one user
-story: "As a …, I want …, so that I can …".
+**Stakeholders.** List everyone the result affects, one user story each, in three columns:
+*As a* | *I want* | *So that I can*. Common stakeholders in this repo: user, household owner,
+household manager, household member, location organizer, location participant, location
+viewer, product owner, app coder (a person or an AI agent), app maintainer, site
+administrator. Name only the ones this PR touches.
 
-**Before and after is the honest test.** It has one row per stakeholder in *Goals*.
+**Before and after is grouped by WHERE the change happens**, not by stakeholder. One row
+per place:
 
-- If a PR gives a user nothing yet (groundwork, a column nothing reads, a fake only tests
-  see), the user's "after" cell says exactly that: "No change yet; it unblocks X". Never
-  invent a benefit.
-- The developer rows (app coder, app maintainer) are required. A PR with nothing
-  user-visible is often the one with the biggest developer gain. Name it: less to
-  remember, fewer ways to get it wrong, faster feedback, less code (with counts), a
-  failure that now has a name, an honest doc.
-- If a change COSTS the developer something (one more list to keep in sync, a slower
-  gate), put it in the "after" cell too, and say why it was worth it.
+| Kind of place | Examples |
+|---|---|
+| a page or dialog in the app UI | Pantry, item Info tab, quick edit dialog, Settings › Tags |
+| a doc in the repo | root `CLAUDE.md`, a design doc, the design guide site |
+| a developer interface | the terminal (`pnpm test`, E2E gate), VS Code (types, `tsc`), CI, Storybook |
+| a data store or API | Dexie, the GraphQL schema, a backup file |
+
+**Before and after is the honest test.**
+
+- If a PR changes nothing in the app UI yet (groundwork, a column nothing reads, a fake only
+  tests see), say so in one row: "App UI: no change yet; it unblocks X". Never invent a
+  benefit.
+- Developer places are required when they change. A PR with nothing user-visible is often
+  the one with the biggest developer gain. Name it: less to remember, fewer ways to get it
+  wrong, faster feedback, less code (with counts), a failure that now has a name, an honest
+  doc.
+- If a change COSTS the developer something (one more list to keep in sync, a slower gate),
+  put it in the "after" cell too, and say why it was worth it.
 - "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
   nothing. *Positioning* says which has happened.
 
@@ -2730,7 +2743,7 @@ verified these tests fail without the behaviour" are different claims; only the 
 one means anything.
 
 **Design docs and plans** still carry *What the user gets* and *What the developer gets*.
-They may use the same stakeholder table and before/after table instead.
+They may use the same user story table and before/after table instead.
 
 History: until 2026-11-30 the first section was a four-part *Summary* (where it sits,
 relations, UX, DX), followed by *Solutions*, *Bugs found and fixed*, *Traps*, *Other
