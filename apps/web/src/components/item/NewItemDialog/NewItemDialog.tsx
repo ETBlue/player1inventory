@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { cn } from '@/lib/utils'
 import type { PantryItem } from '@/types'
@@ -43,6 +44,7 @@ export function NewItemDialog({
   onSuccess,
 }: NewItemDialogProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const navigate = useNavigate()
   // Mode-agnostic since PR 2 Task 9b. The dialog used to be create-only in
   // cloud, on two premises that are both false now: cloud items DO carry a
@@ -225,7 +227,7 @@ export function NewItemDialog({
       // A failed save: say so and keep the dialog open.
       setSaveError(
         t('items.detail.locationPager.addFailed', {
-          name: item.name,
+          name: displayName(item),
           location: activeLocation?.name ?? '',
         }),
       )
@@ -396,7 +398,7 @@ export function NewItemDialog({
                     }}
                     onClick={() => handleSelectOption(opt)}
                   >
-                    <span className="truncate">{opt.item.name}</span>
+                    <span className="truncate">{displayName(opt.item)}</span>
                     {stocked && (
                       <span className="flex items-center gap-1 text-xs normal-case shrink-0">
                         <Check className="h-3 w-3" />
@@ -415,7 +417,7 @@ export function NewItemDialog({
             {alreadyStockedExactMatch && (
               <p className="text-sm text-foreground-muted">
                 {t('items.addDialog.alreadyStockedHere', {
-                  name: alreadyStockedExactMatch.name,
+                  name: displayName(alreadyStockedExactMatch),
                   location: activeLocation?.name ?? '',
                 })}
               </p>

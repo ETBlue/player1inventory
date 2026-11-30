@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemCountByTag } from '@/hooks/useTags'
 import { cn } from '@/lib/utils'
 import type { Tag, TagType } from '@/types'
@@ -23,6 +24,7 @@ export function TagBadge({
   count,
   isLoading,
 }: TagBadgeProps) {
+  const displayName = useDisplayName()
   // Pass empty string when count is provided externally to skip the DB query
   // (useItemCountByTag has enabled: !!tagId, so '' disables the query).
   const { data: dbItemCount = 0 } = useItemCountByTag(
@@ -41,7 +43,7 @@ export function TagBadge({
       onClick={onClick}
       aria-busy={isLoading}
     >
-      {tag.name}
+      {displayName(tag)}
       {isLoading ? (
         <Loader2 className="ml-1 h-3 w-3 animate-spin [transform-box:fill-box]" />
       ) : (

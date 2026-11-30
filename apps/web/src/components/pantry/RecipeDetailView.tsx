@@ -12,6 +12,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
 import { useItems, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
@@ -31,6 +32,7 @@ interface RecipeDetailViewProps {
 
 export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const navigate = useNavigate()
   const isUnsorted = recipeId === 'unsorted'
 
@@ -219,7 +221,9 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const renderRecipesNote = (item: PantryItem) => (
     <span className="capitalize">
       {t('items.searchTail.inRecipes', {
-        recipes: (recipeMap.get(item.id) ?? []).map((r) => r.name).join(', '),
+        recipes: (recipeMap.get(item.id) ?? [])
+          .map((r) => displayName(r))
+          .join(', '),
       })}
     </span>
   )
@@ -276,7 +280,11 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const title = isUnsorted ? 'Not added to recipe' : (recipe?.name ?? 'Recipe')
+  const title = isUnsorted
+    ? 'Not added to recipe'
+    : recipe
+      ? displayName(recipe)
+      : 'Recipe'
 
   const vendorMap = new Map(
     allItems.map((item) => [

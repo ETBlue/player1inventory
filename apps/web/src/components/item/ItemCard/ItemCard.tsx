@@ -15,6 +15,7 @@ import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { computeExpiryDate, inferExpirationMode } from '@/lib/expiration'
 import {
   getCurrentQuantity,
@@ -124,6 +125,9 @@ export function ItemCard({
   showStock = true,
   highlightedName,
 }: ItemCardProps) {
+  const displayName = useDisplayName()
+  // The item's name in the app language (catalog names, D.3).
+  const itemName = displayName(item)
   const estimatedDueDate = computeExpiryDate(
     item,
     lastPurchaseDate ?? undefined,
@@ -186,7 +190,7 @@ export function ItemCard({
           <Loader2
             className="h-4 w-4 animate-spin [transform-box:fill-box] absolute -ml-10"
             aria-label={
-              isChecked ? `Removing ${item.name}` : `Adding ${item.name}`
+              isChecked ? `Removing ${itemName}` : `Adding ${itemName}`
             }
           />
         ) : (
@@ -195,7 +199,7 @@ export function ItemCard({
             onCheckedChange={() => onCheckboxToggle()}
             disabled={disabled}
             aria-describedby={controlsDescribedBy}
-            aria-label={isChecked ? `Remove ${item.name}` : `Add ${item.name}`}
+            aria-label={isChecked ? `Remove ${itemName}` : `Add ${itemName}`}
             className="absolute -ml-10"
           />
         ))}
@@ -210,7 +214,7 @@ export function ItemCard({
           }}
           // The button shows only the number. The name keeps the unit, and the
           // visible number is inside the name (WCAG 2.5.3).
-          aria-label={`Edit amount of ${item.name}: ${controlAmount ?? 0} ${amountUnit ?? ''}`.trimEnd()}
+          aria-label={`Edit amount of ${itemName}: ${controlAmount ?? 0} ${amountUnit ?? ''}`.trimEnd()}
           aria-describedby={controlsDescribedBy}
           disabled={disabled || isPending}
         >
@@ -228,7 +232,7 @@ export function ItemCard({
               setPendingDirection(-1)
               onAmountChange?.(-1)
             }}
-            aria-label={`Decrease quantity of ${item.name}`}
+            aria-label={`Decrease quantity of ${itemName}`}
             aria-describedby={controlsDescribedBy}
             disabled={
               disabled || isPending || (controlAmount ?? 0) <= minControlAmount
@@ -252,7 +256,7 @@ export function ItemCard({
               setPendingDirection(1)
               onAmountChange?.(1)
             }}
-            aria-label={`Increase quantity of ${item.name}`}
+            aria-label={`Increase quantity of ${itemName}`}
             aria-describedby={controlsDescribedBy}
             disabled={disabled || isPending}
           >
@@ -264,7 +268,7 @@ export function ItemCard({
           </Button>
           {/* Screen reader announcement for quantity changes */}
           <span className="sr-only" aria-live="polite" aria-atomic="true">
-            {item.name}: {controlAmount}
+            {itemName}: {controlAmount}
           </span>
         </div>
       )}
@@ -294,7 +298,7 @@ export function ItemCard({
               e.preventDefault()
               onQuickUpdate()
             }}
-            aria-label={`Update quantity of ${item.name}`}
+            aria-label={`Update quantity of ${itemName}`}
             disabled={isPending}
             icon={
               isPending ? (
@@ -407,7 +411,7 @@ export function ItemCard({
               return (
                 <Badge
                   key={tag.id}
-                  data-testid={`tag-badge-${tag.name}`}
+                  data-testid={`tag-badge-${displayName(tag)}`}
                   variant={tagVariant}
                   className={`text-xs ${onTagClick ? 'cursor-pointer' : ''}`}
                   {...(onTagClick
@@ -431,7 +435,7 @@ export function ItemCard({
                     }
                   }}
                 >
-                  {tag.name}
+                  {displayName(tag)}
                 </Badge>
               )
             })}
@@ -445,7 +449,7 @@ export function ItemCard({
               return (
                 <Badge
                   key={vendor.id}
-                  data-testid={`vendor-badge-${vendor.name}`}
+                  data-testid={`vendor-badge-${displayName(vendor)}`}
                   variant={isVendorActive ? 'neutral' : 'neutral-outline'}
                   className={`gap-1 text-xs normal-case ${onVendorClick ? 'cursor-pointer' : ''}`}
                   {...(onVendorClick
@@ -470,7 +474,7 @@ export function ItemCard({
                   }}
                 >
                   <Store className="h-3 w-3" />
-                  {vendor.name}
+                  {displayName(vendor)}
                 </Badge>
               )
             })}
@@ -484,7 +488,7 @@ export function ItemCard({
               return (
                 <Badge
                   key={recipe.id}
-                  data-testid={`recipe-badge-${recipe.name}`}
+                  data-testid={`recipe-badge-${displayName(recipe)}`}
                   variant={isRecipeActive ? 'neutral' : 'neutral-outline'}
                   className={`gap-1 text-xs ${onRecipeClick ? 'cursor-pointer' : ''}`}
                   {...(onRecipeClick
@@ -509,7 +513,7 @@ export function ItemCard({
                   }}
                 >
                   <ChefHat className="h-3 w-3" />
-                  {recipe.name}
+                  {displayName(recipe)}
                 </Badge>
               )
             })}

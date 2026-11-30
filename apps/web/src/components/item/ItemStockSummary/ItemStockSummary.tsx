@@ -2,6 +2,7 @@ import type React from 'react'
 import { ItemCountBar } from '@/components/item/ItemCountBar'
 import { ItemProgressBar } from '@/components/item/ItemProgressBar'
 import { CardTitle } from '@/components/ui/card'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import {
   getCurrentQuantity,
   getPieceCounts,
@@ -18,7 +19,7 @@ export interface ItemStockSummaryProps {
   // false: only the name. No quantity text, no bar, no "Inactive" word.
   // `ItemCard` passes false on the Settings assignment tabs.
   showStock?: boolean
-  // Shown in place of `item.name`, for example the name with the search
+  // Shown in place of the item's name, for example the name with the search
   // match marked.
   name?: React.ReactNode
   // `h3` in `ItemCard`, where each card is a heading in the list. `span`
@@ -42,6 +43,7 @@ export function ItemStockSummary({
   name,
   nameAs = 'h3',
 }: ItemStockSummaryProps) {
+  const displayName = useDisplayName()
   const currentQuantity = getCurrentQuantity(item)
   // Convert packed quantity to measurement units for display when tracking in measurement
   const displayPacked =
@@ -81,7 +83,7 @@ export function ItemStockSummary({
       <CardTitle className="flex gap-1 items-baseline justify-between mb-1">
         <NameTag className="truncate capitalize">
           {showsInactive && <span className="sr-only">Inactive </span>}
-          {name ?? item.name}
+          {name ?? displayName(item)}
         </NameTag>
         <div className="flex-1" />
         {showStock && (

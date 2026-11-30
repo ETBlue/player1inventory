@@ -36,6 +36,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import {
   changedStockSettings,
   consumeAmountStep,
@@ -110,6 +111,7 @@ export function QuickUpdateDialog({
   settingsAccess,
 }: QuickUpdateDialogProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const [localPacked, setLocalPacked] = useState(item.packedQuantity)
   const [localUnpacked, setLocalUnpacked] = useState(item.unpackedQuantity)
   const [localTarget, setLocalTarget] = useState(item.targetQuantity)
@@ -499,7 +501,7 @@ export function QuickUpdateDialog({
           <DialogHeader>
             <DialogTitle>
               {t('pantry.quickUpdate.title')}{' '}
-              <span className="capitalize">{item.name}</span>
+              <span className="capitalize">{displayName(item)}</span>
             </DialogTitle>
           </DialogHeader>
 

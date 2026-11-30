@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { addItemToLocation, createItem, getItemStock } from '@/db/operations'
 import { ActiveLocationProvider } from '@/hooks/useActiveLocation'
+import i18n from '@/i18n'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import type { Item, PantryItem } from '@/types'
 import { DEFAULT_LOCATION_ID } from '@/types'
@@ -450,5 +451,42 @@ describe('NewItemDialog', () => {
       await rejections.settle()
       expect(rejections.list).toEqual([])
     })
+  })
+})
+
+describe('NewItemDialog - catalog names in the app language (D.3)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    locationsGate.hang = false
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user sees the TW name of an item in the list and in the "already here" note', async () => {
+    // Given a TW app and an item with both names, stocked here (mirror EN)
+    await i18n.changeLanguage('tw')
+    await createItem({
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      tagIds: [],
+    })
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+
+    // When the list opens with no query
+    const option = await screen.findByRole('option', { name: /牛奶/ })
+
+    // Then the option shows the TW name, not the mirror
+    expect(option).not.toHaveTextContent('Milk')
+
+    // When the user types the item's name exactly, the "already here" note
+    // names the item in TW
+    await user.type(screen.getByRole('combobox'), 'Milk')
+    expect(
+      await screen.findByText(/牛奶/, { selector: 'p' }),
+    ).toBeInTheDocument()
   })
 })

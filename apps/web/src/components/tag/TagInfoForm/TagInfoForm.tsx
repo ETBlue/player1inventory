@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
@@ -73,6 +74,7 @@ export function TagInfoForm({
   readOnly = false,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
 
   const [name, setName] = useState(tag.name)
   const [typeId, setTypeId] = useState(tag.typeId)
@@ -176,7 +178,7 @@ export function TagInfoForm({
                   value={type.id}
                   className="capitalize"
                 >
-                  {type.name}
+                  {displayName(type)}
                 </SelectItem>
               ))}
           </SelectContent>
@@ -204,7 +206,7 @@ export function TagInfoForm({
                 className="capitalize"
                 style={{ marginLeft: `${option.depth}rem` }}
               >
-                {option.name}
+                {displayName(option)}
               </SelectItem>
             ))}
           </SelectContent>

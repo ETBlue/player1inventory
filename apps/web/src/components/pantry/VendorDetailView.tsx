@@ -12,6 +12,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -30,6 +31,7 @@ interface VendorDetailViewProps {
 
 export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const navigate = useNavigate()
   const isUnsorted = vendorId === 'unsorted'
 
@@ -206,7 +208,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       {t('items.searchTail.inVendors', {
         vendors: vendors
           .filter((v) => (item.vendorIds ?? []).includes(v.id))
-          .map((v) => v.name)
+          .map((v) => displayName(v))
           .join(', '),
       })}
     </span>
@@ -243,7 +245,9 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     ...(!isUnsorted && vendor
       ? {
           groupAction: {
-            label: t('items.searchTail.applyVendor', { vendor: vendor.name }),
+            label: t('items.searchTail.applyVendor', {
+              vendor: displayName(vendor),
+            }),
             onAction: handleApplyVendor,
             icon: <ArrowUpFromLine />,
           },
@@ -263,7 +267,11 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const title = isUnsorted ? 'No vendor' : (vendor?.name ?? 'Vendor')
+  const title = isUnsorted
+    ? 'No vendor'
+    : vendor
+      ? displayName(vendor)
+      : 'Vendor'
 
   const renderItemCard = (item: PantryItem) => (
     <ItemCard

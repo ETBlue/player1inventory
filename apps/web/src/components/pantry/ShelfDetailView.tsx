@@ -17,6 +17,7 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useApplyShelfFilterPicks } from '@/hooks/useApplyShelfFilterPicks'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -53,6 +54,7 @@ interface ShelfDetailViewProps {
 
 export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -433,7 +435,11 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const shelfName = isUnsorted ? 'Unsorted' : (shelf?.name ?? 'Shelf')
+  const shelfName = isUnsorted
+    ? 'Unsorted'
+    : shelf
+      ? displayName(shelf)
+      : 'Shelf'
 
   const vendorMap = new Map(
     allItems.map((item) => [
@@ -652,7 +658,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         <ShelfFilterPicksDialog
           open
           onOpenChange={(v) => !v && setPicksItem(null)}
-          itemName={livePicksItem.name}
+          itemName={displayName(livePicksItem)}
           shelfName={shelfName}
           axes={axesFor(livePicksItem)}
           onConfirm={(picks) => applyFilterPicks(livePicksItem, picks)}

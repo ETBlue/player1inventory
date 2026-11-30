@@ -194,42 +194,24 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
  * D.5 ends with this list empty, and deletes it.
  */
 const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
-  'components/item/ItemCard/ItemCard.tsx': { name: 15, task: 'D.3' },
   'components/item/ItemFilters/ItemFilters.tsx': { name: 2, task: 'D.4' },
   'components/item/ItemForm/ItemForm.tsx': { name: 3, unit: 6, task: 'D.5' },
-  'components/item/ItemSearchTail/ItemSearchTail.tsx': { name: 1, task: 'D.3' },
   'components/item/ItemStockSummary/ItemStockSummary.tsx': {
-    name: 1,
     unit: 6,
-    task: 'D.3, D.5',
+    task: 'D.5',
   },
-  'components/item/NewItemDialog/NewItemDialog.tsx': {
-    name: 7,
-    task: 'D.3, D.4',
-  },
+  'components/item/NewItemDialog/NewItemDialog.tsx': { name: 4, task: 'D.4' },
   'components/item/QuickUpdateDialog/QuickUpdateDialog.tsx': {
-    name: 1,
     unit: 9,
-    task: 'D.3, D.5',
-  },
-  'components/onboarding/TemplateItemsBrowser/TemplateItemRow.tsx': {
-    name: 1,
-    task: 'D.3',
+    task: 'D.5',
   },
   'components/pantry/PantryListView.tsx': { name: 1, task: 'D.4' },
-  'components/pantry/RecipeDetailView.tsx': { name: 3, task: 'D.3, D.4' },
-  'components/pantry/RecipeGroupView.tsx': { name: 1, task: 'D.3' },
-  'components/pantry/ShelfDetailView.tsx': { name: 3, task: 'D.3, D.4' },
-  'components/pantry/VendorDetailView.tsx': { name: 4, task: 'D.3, D.4' },
-  'components/pantry/VendorGroupView.tsx': { name: 1, task: 'D.3' },
+  'components/pantry/RecipeDetailView.tsx': { name: 1, task: 'D.4' },
+  'components/pantry/ShelfDetailView.tsx': { name: 1, task: 'D.4' },
+  'components/pantry/VendorDetailView.tsx': { name: 1, task: 'D.4' },
   'components/recipe/CookingControlBar/CookingControlBar.tsx': {
     name: 1,
     task: 'D.4',
-  },
-  'components/recipe/RecipeCard/RecipeCard.tsx': { name: 4, task: 'D.3' },
-  'components/recipe/RecipeFilterDropdown/RecipeFilterDropdown.tsx': {
-    name: 1,
-    task: 'D.3',
   },
   'components/recipe/RecipeInfoForm/RecipeInfoForm.tsx': {
     name: 2,
@@ -239,35 +221,23 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     name: 2,
     task: 'D.4',
   },
-  'components/shelf/ShelfList/ShelfList.tsx': { name: 1, task: 'D.3' },
   'components/shopping/CartAmountDialog/CartAmountDialog.tsx': {
     unit: 1,
     task: 'D.5',
   },
-  'components/tag/TagBadge/TagBadge.tsx': { name: 1, task: 'D.3' },
   'components/tag/TagInfoForm/TagInfoForm.tsx': {
-    name: 6,
-    task: 'D.3, D.4, D.5',
-  },
-  'components/tag/TagTypeDropdown/TagTypeDropdown.tsx': {
-    name: 2,
-    task: 'D.3',
+    name: 4,
+    task: 'D.4, D.5',
   },
   'components/tag/TagTypeInfoForm/TagTypeInfoForm.tsx': {
     name: 2,
     task: 'D.5',
-  },
-  'components/vendor/VendorCard/VendorCard.tsx': { name: 4, task: 'D.3' },
-  'components/vendor/VendorFilterDropdown/VendorFilterDropdown.tsx': {
-    name: 1,
-    task: 'D.3',
   },
   'components/vendor/VendorInfoForm/VendorInfoForm.tsx': {
     name: 2,
     task: 'D.5',
   },
   'hooks/useItemSearchTail.ts': { name: 4, task: 'D.4' },
-  'hooks/useItemSearchTailWiring.tsx': { name: 1, task: 'D.3' },
   'lib/importData.ts': {
     name: 2,
     task: 'D.3 (the names in the import conflict list)',
