@@ -1330,9 +1330,11 @@ export async function getVendors(): Promise<Vendor[]> {
   return (await db.vendors.toArray()).map(withNames)
 }
 
-// `nameOrNames`: a names map (new callers) or one old `name` (today's callers).
+// `nameOrNames`: a names map (new callers), one old `name` (today's callers),
+// or both as a `NameInput` (onboarding: both template names, and the name in
+// the onboarding language as the mirror).
 export async function createVendor(
-  nameOrNames: string | LocalizedNames,
+  nameOrNames: string | LocalizedNames | NameInput,
   locationId: string = DEFAULT_LOCATION_ID,
 ): Promise<Vendor> {
   const vendor: Vendor = {
@@ -1340,7 +1342,9 @@ export async function createVendor(
     ...namesForCreate(
       typeof nameOrNames === 'string'
         ? { name: nameOrNames }
-        : { names: nameOrNames },
+        : 'names' in nameOrNames || 'name' in nameOrNames
+          ? (nameOrNames as NameInput)
+          : { names: nameOrNames as LocalizedNames },
     ),
     createdAt: new Date(),
   }

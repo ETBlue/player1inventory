@@ -278,4 +278,70 @@ describe('useOnboardingSetup units and amounts', () => {
     expect(milk.item.packageUnit).toBe('bottle')
     expect(milk.item.measurementUnit).toBe('mL')
   })
+  it('user sees TW names after a TW onboarding, while both languages are stored', async () => {
+    // Given the onboarding language is TW
+    await i18n.changeLanguage('tw')
+
+    // When the mutation is called
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      itemKeys: ['milk'],
+      vendorKeys: ['ikea'],
+    })
+
+    // Then the item holds both names, and its mirror (what every screen
+    // shows until catalog names PR 4) is the TW name. Read the stored row,
+    // not through the read boundary.
+    const [item] = await db.items.toArray()
+    const milk = defined(item, 'the milk item')
+    expect(milk.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    expect(milk.name).toBe('牛奶')
+    // And both units hold both languages, with the TW mirror
+    expect(milk.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(milk.packageUnit).toBe('瓶')
+    expect(milk.measurementUnitNames).toEqual({ en: 'mL', tw: '毫升' })
+    expect(milk.measurementUnit).toBe('毫升')
+
+    // And a vendor with the same name in both languages is stored in both (D9)
+    const [vendor] = await db.vendors.toArray()
+    expect(defined(vendor, 'the vendor').names).toEqual({
+      en: 'IKEA',
+      tw: 'IKEA',
+    })
+
+    // And tag types and tags hold both languages, with the TW mirror
+    const tagTypes = await db.tagTypes.toArray()
+    const category = defined(
+      tagTypes.find((tt) => tt.name === '類別'),
+      'the 類別 tag type',
+    )
+    expect(category.names).toEqual({ en: 'Category', tw: '類別' })
+    const tags = await db.tags.toArray()
+    const cold = defined(
+      tags.find((t) => t.name === '冷藏'),
+      'the 冷藏 tag',
+    )
+    expect(cold.names?.en).toBeDefined()
+    expect(cold.names?.tw).toBe('冷藏')
+  })
+
+  it('user sees EN names after an EN onboarding, while both languages are stored', async () => {
+    // Given the onboarding language is EN
+    await i18n.changeLanguage('en')
+
+    // When the mutation is called
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+
+    // Then the stored item holds both names, with the EN mirror
+    const [item] = await db.items.toArray()
+    const milk = defined(item, 'the milk item')
+    expect(milk.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    expect(milk.name).toBe('Milk')
+    expect(milk.packageUnit).toBe('bottle')
+  })
 })

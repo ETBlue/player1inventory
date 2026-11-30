@@ -121,3 +121,41 @@ describe('unitForWrite', () => {
     })
   })
 })
+
+// Catalog names plan, task W.5: onboarding sends both names AND the name in
+// the onboarding language. The mirror is then that name, so the TW user sees
+// 牛奶 while every screen still shows the mirror.
+describe('a write with a map and the old field', () => {
+  it('mirrors the sent name when it is one of the map names', () => {
+    expect(
+      namesForCreate({ names: { en: 'Milk', tw: '牛奶' }, name: ' 牛奶 ' }),
+    ).toStrictEqual({ names: { en: 'Milk', tw: '牛奶' }, name: '牛奶' })
+  })
+
+  it('mirrors the map when the sent name is not one of its names', () => {
+    expect(
+      namesForCreate({ names: { en: 'Milk', tw: '牛奶' }, name: 'Soy Milk' }),
+    ).toStrictEqual({ names: { en: 'Milk', tw: '牛奶' }, name: 'Milk' })
+  })
+
+  it('mirrors the sent unit when it is one of the unit map names', () => {
+    expect(
+      unitForWrite('packageUnit', {
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+        packageUnit: '瓶',
+      }),
+    ).toStrictEqual({
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+      packageUnit: '瓶',
+    })
+    expect(
+      unitForWrite('packageUnit', {
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+        packageUnit: 'can',
+      }),
+    ).toStrictEqual({
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+      packageUnit: 'bottle',
+    })
+  })
+})

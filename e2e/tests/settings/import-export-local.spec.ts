@@ -410,3 +410,92 @@ test('user importing a cloud backup into local mode gets exactly one default loc
     rows.filter((r) => r.isDefault === true).map((r) => [r.id, r.name]),
   ).toEqual([['local', destinationDefaultLocationName(baseURL)]])
 })
+
+// Catalog names plan, task W.5: a backup file stores each name as a MAP. A
+// round trip keeps both names of an item, and its TW mirror, which is what
+// every screen shows until catalog names PR 4.
+test('user can export and re-import an item with both names, and still sees its TW name', async ({
+  page,
+}) => {
+  const settings = new SettingsPage(page)
+  const pantry = new PantryPage(page)
+  const itemId = 'cccccccc-0000-0000-0000-000000000001'
+
+  // Given: a TW user's item with both names, the mirror in TW
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tagTypes: [],
+    tags: [],
+    vendors: [],
+    items: [
+      {
+        id: itemId,
+        name: '牛奶',
+        names: { en: 'Milk', tw: '牛奶' },
+        packageUnit: '瓶',
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+        tagIds: [],
+        targetUnit: 'package',
+        targetQuantity: 1,
+        refillThreshold: 0,
+        packedQuantity: 1,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+        createdAt: '2026-11-30T00:00:00.000Z',
+        updatedAt: '2026-11-30T00:00:00.000Z',
+      },
+    ],
+    recipes: [],
+    inventoryLogs: [],
+    shoppingCarts: [],
+    cartItems: [],
+  }
+  const seedFile = path.join(os.tmpdir(), 'p1i-catalog-names-seed.json')
+  fs.writeFileSync(seedFile, JSON.stringify(payload))
+  await settings.navigateTo()
+  await settings.triggerImport(seedFile)
+  await settings.waitForImportDone('local')
+
+  // When: the data is exported through the UI
+  await settings.navigateTo()
+  const download = await settings.triggerExport()
+  const downloadPath = await download.path()
+  if (!downloadPath) throw new Error('Download path is null')
+
+  // Then: the file holds the map (not a list of pairs) and the TW mirror
+  const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as {
+    items: Array<Record<string, unknown>>
+  }
+  const fileItem = file.items.find((i) => i.id === itemId)
+  expect(fileItem?.names).toEqual({ en: 'Milk', tw: '牛奶' })
+  expect(fileItem?.name).toBe('牛奶')
+  expect(fileItem?.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+
+  // When: the database is deleted and the exported file is imported
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.deleteDatabase('Player1Inventory')
+      req.onsuccess = () => resolve()
+      req.onerror = () => reject(req.error)
+      req.onblocked = () => resolve()
+    })
+  })
+  await settings.navigateTo()
+  // The deleted database is empty, so no row conflicts with the file
+  expect(await readRows(page, 'items')).toEqual([])
+  await settings.triggerImport(downloadPath)
+  await settings.waitForImportDone('local')
+
+  // Then: the stored row keeps both names, read back through `names`
+  const rows = await readRows(page, 'items')
+  const row = rows.find((r) => r.id === itemId)
+  expect(row?.names).toEqual({ en: 'Milk', tw: '牛奶' })
+  expect(row?.name).toBe('牛奶')
+  expect(row?.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+
+  // And the pantry still shows the TW name
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('牛奶')).toBeVisible()
+})

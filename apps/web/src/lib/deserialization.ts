@@ -30,7 +30,7 @@ import {
 // returns always has its maps, the same as a local row read through
 // `lib/catalogRows.ts`. Since task W.4 the cloud write hooks run their
 // mutation results through them too.
-function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
+export function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
   if (Array.isArray(value)) return fromNamePairs(value as NamePair[])
   if (value != null && typeof value === 'object') {
     return normaliseNames(value as Record<string, unknown>)
@@ -41,7 +41,7 @@ function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
 // For `names` only: a map with no name counts as missing, the same rule as
 // `namesOrLegacy` in lib/catalogRows.ts. The unit maps call `namesFromWire`
 // directly, because an empty unit map is valid and means "no unit".
-function withWireNames(raw: Record<string, unknown>): {
+export function withWireNames(raw: Record<string, unknown>): {
   names: LocalizedNames
 } {
   return {

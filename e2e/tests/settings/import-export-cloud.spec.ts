@@ -947,3 +947,123 @@ for (const strategy of ['Skip conflicts', 'Replace matches'] as const) {
     expect(logs.filter((log) => log.locationId === attic.id)).toEqual([])
   })
 }
+
+// Catalog names plan, task W.5. A cloud backup stores each name as a MAP,
+// and a cloud import sends the map only when it keeps the row's mirror
+// (`nameImportFields` in apps/web/src/lib/catalogNameBackup.ts). Until
+// catalog names PR 4 every screen shows the mirror, and the server mirrors
+// the EN name first for a write with `names`.
+test('user can export and re-import cloud items with both names, and a TW name stays TW', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000)
+  const settings = new SettingsPage(page)
+  const gql = makeGql(request)
+  type Pair = { lang: string; value: string }
+  type NamedItem = {
+    id: string
+    name: string
+    names: Pair[]
+    packageUnit: string | null
+    packageUnitNames: Pair[]
+  }
+  const fields =
+    'id name names { lang value } packageUnit packageUnitNames { lang value }'
+  const createItem = `mutation ($input: CreateItemInput!) {
+    createItem(input: $input) { ${fields} }
+  }`
+
+  // Given an item with both names and an EN mirror
+  const eggs = await gql<{ createItem: NamedItem }>(createItem, {
+    input: {
+      name: 'Eggs',
+      names: [
+        { lang: 'en', value: 'Eggs' },
+        { lang: 'tw', value: '雞蛋' },
+      ],
+      packageUnit: 'box',
+      packageUnitNames: [
+        { lang: 'en', value: 'box' },
+        { lang: 'tw', value: '盒' },
+      ],
+    },
+  })
+  // And a TW user's item: both names, then saved as 牛奶 with `name` only, so
+  // the server keeps the map and mirrors 牛奶
+  const milk = await gql<{ createItem: NamedItem }>(createItem, {
+    input: {
+      name: 'Milk',
+      names: [
+        { lang: 'en', value: 'Milk' },
+        { lang: 'tw', value: '牛奶' },
+      ],
+    },
+  })
+  await gql(
+    `mutation ($id: ID!, $input: UpdateItemInput!) {
+      updateItem(id: $id, input: $input) { id }
+    }`,
+    { id: milk.createItem.id, input: { name: '牛奶' } },
+  )
+
+  // When the data is exported through the UI
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await settings.navigateTo()
+  const download = await settings.triggerExport()
+  const downloadPath = await download.path()
+  if (!downloadPath) throw new Error('Download path is null')
+
+  // Then the file holds MAPS, not lists of pairs, and each row's own mirror
+  const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as {
+    items: Array<Record<string, unknown>>
+  }
+  const fileItem = (id: string) => file.items.find((i) => i.id === id)
+  expect(fileItem(eggs.createItem.id)?.names).toEqual({
+    en: 'Eggs',
+    tw: '雞蛋',
+  })
+  expect(fileItem(eggs.createItem.id)?.packageUnitNames).toEqual({
+    en: 'box',
+    tw: '盒',
+  })
+  expect(fileItem(milk.createItem.id)?.names).toEqual({
+    en: 'Milk',
+    tw: '牛奶',
+  })
+  expect(fileItem(milk.createItem.id)?.name).toBe('牛奶')
+
+  // When all cloud data is cleared and the file is imported
+  await cleanupCloudData(request)
+  await forgetDeletedHousehold(page)
+  await settings.navigateTo()
+  await settings.triggerImport(downloadPath)
+  await settings.waitForImportDone('cloud')
+
+  // Then the items are read back through `names`
+  const { items } = await gql<{ items: NamedItem[] }>(
+    `query { items { ${fields} } }`,
+  )
+  const byId = new Map(items.map((i) => [i.id, i]))
+  // The EN-mirrored item keeps both names and both unit names
+  expect(byId.get(eggs.createItem.id)).toMatchObject({
+    name: 'Eggs',
+    names: [
+      { lang: 'en', value: 'Eggs' },
+      { lang: 'tw', value: '雞蛋' },
+    ],
+    packageUnit: 'box',
+    packageUnitNames: [
+      { lang: 'en', value: 'box' },
+      { lang: 'tw', value: '盒' },
+    ],
+  })
+  // The TW item still shows 牛奶. It was sent with `name` only, so into this
+  // new household it comes back in TW only: the EN name of the file is not
+  // restored (a known gap until catalog names PR 4; see the plan, W.5)
+  expect(byId.get(milk.createItem.id)).toMatchObject({
+    name: '牛奶',
+    names: [{ lang: 'tw', value: '牛奶' }],
+  })
+})

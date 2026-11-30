@@ -7,14 +7,16 @@
 //
 // | The write sends | The answer |
 // |---|---|
-// | `names` | `normaliseNames(names)`. An empty map is refused for a name (an `Error`) and allowed for a unit. `name` and the stored map are ignored |
+// | `names` | `normaliseNames(names)`. An empty map is refused for a name (an `Error`) and allowed for a unit. The stored map is ignored. `name` only picks the mirror (below) |
 // | only `name` | `namesWithLegacyName(stored, name)`: the language of `name` is set, the other languages stay. A blank `name` keeps the stored map |
 // | neither | nothing is written about names |
 //
 // The mirror (`name`, `packageUnit`, `measurementUnit`), the same rule as the
 // server since bebb9602 (bug
 // docs/features/items/2026-11-30-bug-name-mirror-turns-english.md):
-// - with `names`: `mirrorName(map)`, the first name in NAME_LANGUAGES order;
+// - with `names`: `mirrorName(map)`, the first name in NAME_LANGUAGES order,
+//   unless the old field is sent too and is one of the map's names: then that
+//   value (local only, for onboarding; see `mirrorWithMap`);
 // - with only the old field, not blank: the trimmed value that was SENT.
 //   Today's screens send the old field and show the mirror, so a TW user who
 //   saves 牛奶 on { en: 'Milk', tw: '牛奶' } must get 牛奶 back, not Milk;
@@ -33,6 +35,9 @@
 //   with no map yet (an E2E seed written after Dexie v23) still keeps its old
 //   name in the other language. Every server row has a map since the migration.
 // - A refusal is a plain `Error`, not a `GraphQLError`.
+// - A write with a map AND the old field mirrors the old field when it is one
+//   of the map's names. The server ignores the old field then (see
+//   `mirrorWithMap`).
 import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   type LocalizedNames,
@@ -71,9 +76,8 @@ export function namesForWrite(
 ): NameWrite | undefined {
   if (input.names !== undefined) {
     const map = normaliseNames(input.names)
-    const mirror = mirrorName(map)
-    if (mirror === '') throw new Error(NAME_REQUIRED_MESSAGE)
-    return { names: map, name: mirror }
+    if (mirrorName(map) === '') throw new Error(NAME_REQUIRED_MESSAGE)
+    return { names: map, name: mirrorWithMap(map, input.name) }
   }
   if (input.name !== undefined) {
     const map = namesWithLegacyName(
@@ -84,6 +88,20 @@ export function namesForWrite(
     return { names: map, name: input.name.trim() || mirrorName(map) }
   }
   return undefined
+}
+
+/**
+ * The mirror of a write that sends a map: the old field that was sent too,
+ * when it is one of the map's names (trimmed), else `mirrorName(map)`.
+ * Onboarding writes both template languages and the name in the onboarding
+ * language, so a TW user sees 牛奶, not Milk, while every screen still shows
+ * the mirror (catalog names plan, task W.5). The server has no such case: it
+ * ignores `name` when `names` is sent.
+ */
+function mirrorWithMap(map: LocalizedNames, sent: string | undefined): string {
+  const value = (sent ?? '').trim()
+  if (value !== '' && Object.values(map).includes(value)) return value
+  return mirrorName(map)
 }
 
 /** The names of a new row. A row always has a name, so this never skips. */
@@ -107,7 +125,8 @@ export function unitForWrite(
   let mirror: string
   if (input[mapField] !== undefined) {
     map = normaliseNames(input[mapField] as Record<string, unknown>)
-    mirror = mirrorName(map)
+    const sent = input[field]
+    mirror = mirrorWithMap(map, typeof sent === 'string' ? sent : undefined)
   } else if (!(field in input)) {
     return undefined
   } else {
