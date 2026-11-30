@@ -1049,6 +1049,16 @@ data boundary, so no screen can get a blank name from it.
   or recipe that still exists shows its current name (the mirror), as before.
 - `logLabelOf` takes the reader's `language` as a fifth argument; `routes/items/$id/log.tsx`
   passes it.
+- **One small change for old rows.** An old row (no map) of a deleted vendor or recipe now
+  shows its stored name TRIMMED: the name goes through `namesFromLegacyName`, which trims
+  it. Before W.6 it was shown as stored. A name that is only spaces still shows as no name.
+- Review fixes: a page test in `$id/log.test.tsx` (a TW app shows a deleted vendor as
+  `在 老市場 購買`) pins that the page passes the app language; the story `NamesSnapshot` in
+  `$id/log.stories.tsx` (with its smoke test) shows a names snapshot; a no-vendor checkout test
+  pins `vendorNames: null`. Mutations that went red: the page passing `"en"` (the page test);
+  `vendorNames: {}` for the no-vendor cart (the new checkout test,
+  `- "vendorNames": null / + "vendorNames": {}`); the stored name read before the map (the
+  story smoke test).
 - Tests: `inventoryLogDisplay.test.ts` (*the label of a log row, with a names snapshot*, 6
   tests), `$vendorId.checkout.test.tsx` (the map, and a TW vendor with two names),
   `cooking.cloud.test.tsx` (the map, and a TW recipe with two names), `cooking.test.tsx` (the
