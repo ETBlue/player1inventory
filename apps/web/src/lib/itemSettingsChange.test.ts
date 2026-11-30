@@ -4,6 +4,7 @@ import {
   type ItemSettingsNext,
   planItemSettingsChange,
   recipeUpdatesFor,
+  storedStockSettings,
 } from './itemSettingsChange'
 
 const ITEM_ID = 'item-rice'
@@ -238,6 +239,16 @@ describe('planItemSettingsChange', () => {
   })
 })
 
+describe('storedStockSettings', () => {
+  it('shows a missing consumable as on and a missing package unit as empty', () => {
+    expect(storedStockSettings({ consumeAmount: 2 })).toEqual({
+      consumable: true,
+      packageUnit: '',
+      consumeAmount: 2,
+    })
+  })
+})
+
 describe('changedStockSettings', () => {
   // An item with no package unit stored.
   const stored = { consumable: true, consumeAmount: 1 }
@@ -254,13 +265,14 @@ describe('changedStockSettings', () => {
     ).toEqual({})
   })
 
-  it('treats 1.0 typed over 1 as no change', () => {
+  it('treats a stored item with no consumable field as consumable', () => {
+    // Old Dexie rows and backups have no `consumable` field: missing means
+    // consumable (`isConsumable`), so a switch left on is no change
     expect(
-      changedStockSettings(stored, {
-        consumable: true,
-        packageUnit: '',
-        consumeAmount: Number('1.0'),
-      }),
+      changedStockSettings(
+        { consumeAmount: 1 },
+        { consumable: true, packageUnit: '', consumeAmount: 1 },
+      ),
     ).toEqual({})
   })
 
