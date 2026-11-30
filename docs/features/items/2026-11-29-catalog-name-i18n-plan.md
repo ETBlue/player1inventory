@@ -1134,6 +1134,33 @@ and a guard test that fails on a new raw `.name` read of a catalog row (D11). Ab
   still works.
 - Gate.
 
+**As built / corrections (D.1):**
+
+- `hooks/useDisplayName.ts` holds three hooks. None of them writes the language; they read
+  `i18n.language` through `useTranslation()`.
+  - `useAppLanguage()`: the app language (`Language`), for a sort or a label outside a hook.
+  - `useDisplayName()`: `(row: { names?, name? }) => string`. `names` is still OPTIONAL in
+    the types (W.1), so it reads `namesOrLegacy(row.names, row.name)`: a missing or empty
+    map falls back to the old `name`. A test fixture with only `name` keeps working.
+  - `useUnitName()` returns an object, not one function, because a package unit and a
+    measurement unit need different answers when the item has none:
+    `unit(names, legacy?)` (`''` when none), `packageUnit(item)` (the translated
+    `common.defaultPackageUnit`, "pack" / 包, when none) and `defaultPackageUnit` (for
+    `GroupCard`'s totals). A MISSING unit map falls back to the old value; an EMPTY one means
+    "no unit" (the same rule as `withItemNames`).
+- `useUnitName` does NOT look up the unit table. So an item with `packageUnit: 'pack'` and
+  NO maps shows "pack" in a TW app, not 包. D.5's first test ("an item with
+  `packageUnit: 'pack'` and no maps shows 包") needs a table lookup, or a different fixture
+  (an EMPTY unit, which shows the translated default). D.5 decides.
+- `lib/nameCollator.ts`: `nameCollator(language)` (cached), `compareNames(a, b, language)`,
+  and `buildNameCollator(language, Collator?)`, which exists only so a test can act as a
+  browser without Zhuyin. Node 22.17.1 gives `collation: 'zhuyin'`. In a tw app, numbers sort
+  first, then Chinese names, then Latin names.
+- `lib/locationSort.ts` uses `compareNames`. So location names in a TW app now sort in Zhuyin
+  order (they sorted by stroke count), and numbers in names sort by value in both languages.
+  The old test "sorts tw names with zh-TW, by stroke count" used 木 and 書, which give the
+  same order in both; it now uses 牛 and 米, which do not.
+
 ### D.2 The guard test (D11)
 
 Write it first, so it lists the work of D.3 and D.4.
