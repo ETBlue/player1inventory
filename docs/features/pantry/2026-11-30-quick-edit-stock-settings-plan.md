@@ -489,6 +489,19 @@ Pure refactor plus unit tests. No behaviour change.
   `$id.test.tsx` go red.
 - Commit: `refactor(items): share the settings change summary`.
 
+**As built (Q.2):**
+
+- The location cell has **no `capitalize`**. This plan said to keep it, and that was wrong.
+  The root `CLAUDE.md`, *Name Display Convention*, says location names carry no `capitalize`
+  anywhere, because a name like "my Garage" is stored with its casing on purpose. The defect
+  was older than the move: the Info tab's dialog had it too. The recipe cell keeps
+  `capitalize`. The `UnitSwitch` story uses the location "my Garage", and a smoke test checks
+  that its cell's class does not match `/capitalize/`.
+- `ItemSettingsChangeTables` takes `plan` only. The tables use nothing else.
+- The smoke tests check more than "a line of text and a table header". Each one also reads one
+  full table row, in order, so a table with no rows, a swapped before and after, or a lost
+  non-consumable sentence turns them red.
+
 ### Q.3 `StockSettingsFields`
 
 - New `apps/web/src/components/item/StockSettingsFields/` (`StockSettingsFields.tsx`,
