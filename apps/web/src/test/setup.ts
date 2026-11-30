@@ -21,6 +21,12 @@ vi.mock('virtual:pwa-register', () => ({
 // throws "setItem is not a function".
 beforeEach(() => {
   localStorage.setItem('e2e-skip-onboarding', 'true')
+  // Every Back reads the page history (`app-navigation-history`), and the
+  // tracker in `__root.tsx` writes it on every page a test renders. jsdom
+  // keeps sessionStorage between the tests of one file, so without this one
+  // test's pages would be another test's history. A test that needs a
+  // history seeds it after this runs (its own `beforeEach` or its body).
+  sessionStorage.removeItem('app-navigation-history')
 })
 
 // Mock useApolloClient so tests don't require an ApolloProvider.
