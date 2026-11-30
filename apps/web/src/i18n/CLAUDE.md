@@ -159,7 +159,7 @@ Four things to keep in mind when editing these:
 
 **`pantry.quickUpdate.settings.*` keys** (the quick edit dialog's Stock settings section and its confirm; added 2026-11-30, plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`). **6 keys**: `toggle` ("Stock settings"), `consumableOnInfoTab`, `confirmTitle`, `confirmCloud`, `confirmLocal`, `apply`. Plus 2 in `items.form.consumeAmount.*`: `decrease` / `increase` ("Decrease consume amount" / "Increase consume amount"), the stepper buttons on both surfaces.
 
-- **The EN confirm texts name the field by its label** (owner answer 2026-11-30): "Consumable, package unit and Amount per Consume are shared by every location …". They said "consume amount" before.
+- **The EN confirm texts name the field by its label** (owner answer 2026-11-30): "Consumable, Package Unit and Amount per Consume are shared by every location …". They said "consume amount" before, and "package unit" in lower case until 2026-12-01 (owner answer).
 - **The two button names must not contain "amount per consume"**, in either language: tests find the field with `ByLabelText(/amount per consume/i)`, and a matching button gives "Found multiple elements". The TW names (減少消耗量 / 增加消耗量) avoid 每次消耗量 for the same reason.
 - `toggle` is its own key, not `items.form.stockSettingsHeading` ("Stock Settings"), because that heading is title case on purpose.
 - **The TW values are drafts**, except the confirm texts, which the owner kept as they are on 2026-11-30. No test asserts a TW string.
