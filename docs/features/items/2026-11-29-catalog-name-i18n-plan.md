@@ -1269,6 +1269,33 @@ Write it first, so it lists the work of D.3 and D.4.
   `NewItemDialog` compares with the shown name only (the Create test).
 - Gate.
 
+**As built / corrections (D.4):**
+
+- One helper file, `lib/catalogNameRows.ts` (in the guard's `HELPER_FILES`):
+  `rowNameIncludes`, `rowNameEquals`, `shownName`, `compareRowsByName` and `sortRowsByName`.
+  Each reads `namesOrLegacy(row.names, row.name)`, so a fixture with only `name` works.
+  `compareRowsByName` compares the shown names with `compareNames`, THEN the ids: the
+  collator gives 0 for "Milk" and "milk", so without the id the order follows the input.
+- `sortItems`, `sortTagsByName`, `sortTagsByTypeAndName` and `buildDepthFirstTagList` take
+  the app language as a REQUIRED argument, so `tsc` lists every caller. `useTagsWithDepth`
+  passes `useAppLanguage()`.
+- **`deriveFilterAxes` takes the language, not a name function** (D.3 gave it `nameOf`). It
+  needs the language for the tag tree order too, and one argument cannot disagree with
+  itself. `ShelfDetailView` passes `useAppLanguage()`.
+- Every search and exact-match site of the design table moved, plus the sorts it names.
+  `NOT_MOVED_YET` holds only D.5 entries now (16 entries); it was 39 after D.3.
+- **The cooking highlight** (carry note from D.3): a recipe or item found by its
+  other-language name shows its shown name with NO mark. That follows decision D4 (no hint),
+  and a mark can only cover text that is on screen. Tested with a control that shows the
+  mark when the text is in the shown name.
+- Tests: `routes/catalogNames.search.test.tsx` (16), `lib/catalogNameRows.test.ts` (6), two in
+  `NewItemDialog.test.tsx`, two in `sortUtils.test.ts`, and the two D.3 review call-site tests
+  (`ShelfDetailView.test.tsx`, `ImportCard/index.test.tsx`). Each search fixture stores the TW
+  name as the mirror, so a page that reads the mirror fails, and so does one that reads only
+  the shown (TW) name.
+- A tie by id cannot be shown on a local-mode screen: Dexie returns rows in id order, so the
+  input is already in tie-break order. The tie is tested on the helper and on `sortItems`.
+
 ### D.5 Units and the one name field
 
 - Units: the 10 `DEFAULT_PACKAGE_UNIT` use sites in 8 files (*Counts*; the design named 3)
