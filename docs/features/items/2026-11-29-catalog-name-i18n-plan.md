@@ -1437,6 +1437,20 @@ Write it first, so it lists the work of D.3 and D.4.
   filter panel open: `scrollTop` 0 where at least 2692 was expected), passed 4 of 4 when its
   file ran alone. Its 40 items are named Item 01 … Item 40 (zero-padded), so their name order is
   the same with the old and the new collator.
+- **Rebased onto `develop` at `41b81232`** on 2026-12-01, after #467 (quick edit stock
+  settings) and #468 (`compareTies` in `sortUtils.ts`). Conflicts in `QuickUpdateDialog.tsx`,
+  `ItemForm.tsx`, `routes/items/$id/index.tsx`, `sortUtils.ts` and its test,
+  `playwright.config.ts` and three CLAUDE.md files. Then three commits brought #467 and #468
+  under the PR 4 rules: `compareTies` calls `compareRowsByName` (shown name in the app
+  language, then id); the quick edit Package Unit field edits the app-language name of the
+  unit map and the save sends `newNames`; `planItemSettingsChange` takes `language`;
+  `switchedToUnitOf` takes the shown units and the translated default.
+- **Gate after the rebase**, 2026-12-01: `pnpm lint`, `pnpm build` (no `TS6385`),
+  `build-storybook`, `pnpm check` all exit 0. `pnpm test`: web 5107 in 453 files, server
+  3269 in 98, `scripts/spec` 80, all passed. `pnpm test:e2e:all`: `local` 242 passed / 16
+  skipped, `cloud` 278 passed / 10 skipped, `cloud-neon` 41 passed, `pwa` 79 passed. All
+  green; the `item-list-state-restore.spec.ts` failure of the first gate did not repeat
+  (#468 fixed a scroll jump on that page).
 
 ---
 

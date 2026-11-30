@@ -866,10 +866,12 @@ skips half the work. Nothing else in the gate checks `e2e/` formatting: `pnpm li
 `apps/server`'s build already carries a second pass for `scripts/`.
 
 **`pnpm test` runs both workspaces.** The root script is `pnpm -r test`, which recurses into
-every workspace package that defines a `test` script — today `apps/web` (**4956 tests**
-across 439 files) and `apps/server` (**3269** across 98). Measured 2026-11-30 on
-`feature/quick-edit-stock-settings`, after task Q.10 of the quick edit stock settings plan (it
-said 4819 / 431 and 3269 / 98 earlier that day on
+every workspace package that defines a `test` script — today `apps/web` (**5107 tests**
+across 453 files) and `apps/server` (**3269** across 98). Measured 2026-12-01 on
+`feature/catalog-name-i18n-web-display`, after catalog names PR 4 was rebased onto `develop`
+at `41b81232` (it said 4956 / 439 and 3269 / 98 on 2026-11-30 on
+`feature/quick-edit-stock-settings`, after task Q.10 of the quick edit stock settings plan,
+4819 / 431 and 3269 / 98 earlier that day on
 `feature/settings-link-back-levels`, after task B.11 of the settings link and Back plan, 4748 / 426 and 3269 / 98 earlier that day on `feature/catalog-name-i18n-web-data`, after
 task W.7 of catalog names PR 3, 4612 /
 419 and 3239 / 98 on 2026-11-29 on `feature/catalog-name-i18n-server`, after task S.7 of
