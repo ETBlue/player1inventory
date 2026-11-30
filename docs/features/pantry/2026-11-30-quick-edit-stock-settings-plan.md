@@ -529,6 +529,23 @@ Pure refactor plus unit tests. No behaviour change.
   the package unit `Input`: the read-only test goes red.
 - Commit: `refactor(items): share the three stock settings fields`.
 
+**As built (Q.3):**
+
+- **No `size` prop yet.** In Q.3 the consume amount is still a plain `Input`, so `size` would
+  do nothing. Q.4 adds it together with the stepper that uses it.
+- The Consumable hint id comes from the component's own `useId()`, not from `ItemForm`'s
+  `formId`. No test or E2E reads that id; the switch still names the hint in
+  `aria-describedby`.
+- `consumableNote` shows only while `consumableDisabled` is true, and is then added to the
+  switch's `aria-describedby` after the hint. `consumableDisabled` turns off the switch only;
+  Package Unit and Amount per Consume stay editable.
+- One extra test beyond the plan's five: `user can change each field, and each change reaches
+  the caller` (the three callbacks), plus a negative control (`shows no note when the switch
+  is not blocked`).
+- The stories mount the real component under a small stateful owner of the three values, so
+  the fields can be used in Storybook.
+- `ItemForm.test.tsx` (71 tests) and every Info tab test pass with no edit to a test file.
+
 ### Q.4 The consume amount stepper (Info tab, owner decision P2)
 
 Behaviour change on the Info tab. Decision 1b has the rules.
