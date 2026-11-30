@@ -882,6 +882,11 @@ Then `git status` must be clean.
   of restoring it) is matched by key (R2), so it cuts. A first load whose key we never stored
   appends (R3). Not tested in E2E.
 - **The route test catches a missing row, not a wrong level.**
+- **A not-found URL under a known prefix gets that prefix's level** (B.4 review). The level
+  patterns match by shape, not by route. So `/settings/household/nope` is level 5,
+  `/settings/household/nope/x` is level 6, and `/shopping/anything` is level 2. Such a URL
+  shows the not-found page, and Back treats it as a page at that level. Only a path that no
+  pattern matches (for example `/nope`, `/settingsx`) has no level.
 - **Indexes from two documents are compared as if they were one** (B.2 review finding 5;
   next to decision 11). R6 sets an entry's index to the new document's index (for example
   0 → 3 after a search change). A later R5 in that document can then stop at an entry of
