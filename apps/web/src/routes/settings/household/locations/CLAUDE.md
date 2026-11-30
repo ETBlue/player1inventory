@@ -34,8 +34,10 @@ role). What each row shows and allows:
 | the name is a link to the people page, `/settings/household/locations/$id`, named "Open {name}" (`settings.locations.open`) | cloud: a household `owner` or `manager` on every row, "No access" rows too (owner decision O24-A); anyone else only where they hold a role. Local: never (no people page, decision T41) | `usePermissions().canOpenLocationPage`, passed as `LocationList`'s `canOpen` (households H5c task H.6) |
 
 **The page sorts the rows itself** (households H7b, decision T81): `useLocationSort().sorted`
-calls `sortLocations` (`lib/locationSort.ts`) with the person's sort and the app language
-(`zh-TW` names for `tw`). The switcher uses the same hook (owner decision O53-A). In cloud,
+calls `sortLocations` (`lib/locationSort.ts`) with the person's sort and the app language.
+Names sort through `compareNames` (`lib/nameCollator.ts`, catalog names task D.1): Zhuyin
+order for `tw` where the browser supports it (stroke count otherwise), and numbers by value
+in both languages. The switcher uses the same hook (owner decision O53-A). In cloud,
 each list's `order` is the row's place in the list the server sent, not the cached field
 (`useLocations`, `useHouseholdLocations`): both lists share one `Location` entity, and
 their positions differ when the settings list holds "No access" rows.
