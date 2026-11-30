@@ -110,6 +110,24 @@ export class PantryPage {
     const trigger = this.getQuickUpdateSettingsToggle()
     await trigger.click()
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    // Wait until the section's open animation (`animate-accordion-down`,
+    // 0.2s, src/index.css) and the dialog's own open animation have ended.
+    // While the section grows, its `overflow-hidden` shows only part of the
+    // fields. An axe scan in that time can fail `target-size` on "Decrease
+    // consume amount": measured with the animation frozen at 116 to 120 ms,
+    // only the top 5px of the stepper row shows, and the input is painted
+    // over the button's right edge. Under a high load average the page's
+    // animation clock moves only once per frame, so this window can last
+    // long. `toBeVisible` does not wait for it: a clipped field still has a
+    // bounding box.
+    await this.getQuickUpdateDialog().evaluate((dialog) =>
+      Promise.all(
+        dialog
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ),
+    )
   }
 
   getQuickUpdateSettingsToggle(): Locator {

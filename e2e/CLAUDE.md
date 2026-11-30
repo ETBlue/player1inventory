@@ -1840,6 +1840,19 @@ The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
 `getSettingsConfirmDialog` and `applySettingsChange`. `confirmText(baseURL)` holds the full
 EN confirm sentence of each mode.
 
+**Trap: an axe scan during the section's open animation fails `target-size`.** The
+"Stock settings" section is a Radix Accordion with `overflow-hidden` and a 0.2 s
+`animate-accordion-down`. With the animation frozen at 116 to 120 ms, only the top 5 px of
+the consume amount stepper shows, and axe reports
+`target-size: button[aria-label="Decrease consume amount"]` (only Decrease: the input is
+painted over its right edge, so its visible area is smaller than Increase's). `toBeVisible`
+does not wait for this: a clipped field still has a bounding box. Under a high load average
+the page's animation clock moves only once per frame, so the scan can land in that window.
+It failed both `local` desktop scans in a gate at load 96. So `openQuickUpdateSettings`
+waits until every finite animation in the dialog has finished (`getAnimations` +
+`finished`), not for a fixed time. Do the same before scanning any accordion that opens
+with an animation.
+
 Mutation checks (task Q.9, each red in the project named):
 
 | Mutation | Red |
