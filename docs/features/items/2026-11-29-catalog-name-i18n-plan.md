@@ -1185,6 +1185,33 @@ Write it first, so it lists the work of D.3 and D.4.
   and names the file and line.
 - Gate.
 
+**As built / corrections (D.2):**
+
+- `apps/web/src/lib/catalogNameReads.guard.test.ts`. It walks `apps/web/src` like
+  `pageHeightRule.test.ts` (no tests, stories, `generated/`, `routeTree.gen.ts`) and ALSO
+  skips `test/` (test helpers such as `cloudFixtures.ts`, not app code).
+- It reads CODE only. A small scanner blanks comments and the text inside quote and template
+  strings, but keeps the `${…}` parts of a template string. So an i18n key like
+  `'settings.household.name.label'` is not a read, and `` `Remove ${item.name}` `` is. A plain
+  `git grep '\.name\b'` also counts those keys and comments, so its numbers differ.
+- It counts READS, not lines (`a.name.localeCompare(b.name)` is 2), in two kinds: `name`
+  and `unit` (`.packageUnit`, `.measurementUnit`). Not `.names`, not a spread `...name`.
+- Three lists: `HELPER_FILES` (5 files, every read allowed: `useDisplayName.ts`,
+  `catalogRows.ts`, `catalogNameWrites.ts`, `catalogNameBackup.ts`, `deserialization.ts`);
+  `NOT_CATALOG` (per file, with a reason: households, locations, error names, write hooks
+  and local writers that pass on the mirror, the two log snapshot maps); `NOT_MOVED_YET`
+  (per file, with the task that moves it). `operations.ts` is in `NOT_CATALOG` with a count,
+  not in `HELPER_FILES`, so a new display read there still fails.
+- The count must be EQUAL, not "at most": a file with fewer reads than its entries fails too
+  ("Lower the entry"). So D.3 to D.5 must lower the list in the same commit that moves a read.
+- Measured at `40baff05`: 336 reads outside the helper files, in 94 files. 109 are in
+  `NOT_CATALOG`; 227 (in 62 files) are in `NOT_MOVED_YET`. With `NOT_MOVED_YET` ignored the
+  guard fails with 68 file-and-kind lines.
+- **Correction:** `NOT_MOVED_YET` cannot be empty after D.4. Its unit reads and form field
+  reads are D.5 work, so D.5 empties and deletes it. Each entry names its tasks.
+- Two reads stay on purpose: `lib/importData.ts` (the names in the import conflict list) is in
+  `NOT_MOVED_YET` for D.3, and `ConflictDialog.tsx` reads the `ConflictEntry.name` it builds.
+
 ### D.3 Names on every screen
 
 - Go through the 279 lines (*Counts*) file by file. A catalog row's name for DISPLAY becomes
