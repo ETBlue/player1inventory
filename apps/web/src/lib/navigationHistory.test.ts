@@ -234,7 +234,65 @@ describe('recordVisit', () => {
     expect(result[0]).toEqual(e('/items/i1', 1, 'k1'))
   })
 
-  it('old entries with no index never trigger R4 or R5', () => {
+  it('R6 runs before R5: an in-app Back to a page from an older document keeps its opener', () => {
+    // Given Pantry, Milk and the Tags list from a first document. A new
+    // document opened a tag (index 0), and an in-app Back cut the list back
+    // to the Tags list (index 2 of the first document)
+    const history = [
+      e('/', 0, 'a'),
+      e('/items/milk/tags', 1, 'b'),
+      e('/settings/household/tags', 2, 'c'),
+    ]
+
+    // When the in-app Back pushes the Tags URL in the new document (index 1)
+    const result = recordVisit(
+      history,
+      e('/settings/household/tags', 1, 'e'),
+      notFirst,
+    )
+
+    // Then the Tags entry is updated in place, and Milk is still its opener
+    expect(result).toEqual([
+      e('/', 0, 'a'),
+      e('/items/milk/tags', 1, 'b'),
+      e('/settings/household/tags', 1, 'e'),
+    ])
+  })
+
+  it('R5 keeps old entries with no index, because they are older than every entry with one', () => {
+    // Given an old entry with no index, then Milk at index 3
+    const history = [e('/', null, null), e('/items/milk', 3, 'e')]
+
+    // When the browser goes Back to index 2, with a key the list does not hold
+    const result = recordVisit(
+      history,
+      e('/settings/household/tags', 2, 'c'),
+      notFirst,
+    )
+
+    // Then the old entry stays, and the visit comes after it
+    expect(result).toEqual([
+      e('/', null, null),
+      e('/settings/household/tags', 2, 'c'),
+    ])
+  })
+
+  it('R5 keeps old entries with no index also for a visit at index 0', () => {
+    // Given an old entry with no index, then Milk at index 3
+    const history = [e('/', null, null), e('/items/milk', 3, 'e')]
+
+    // When the browser goes Back to index 0, with a key the list does not hold
+    const result = recordVisit(history, e('/cooking', 0, 'c'), notFirst)
+
+    // Then the old entry still stays. (JavaScript reads `null < 0` as false,
+    // so this needs its own check for a `null` index.)
+    expect(result).toEqual([e('/', null, null), e('/cooking', 0, 'c')])
+  })
+
+  it('a last entry with no index never triggers R4 or R5: the visit is appended', () => {
+    // A negative control: removing the `last.index !== null` check leaves
+    // this green, because JavaScript gives the same answer (see the comment
+    // in recordVisit). It pins the behaviour, not that check.
     // Given an old list read from plain strings: no index, no key
     const history = [e('/', null, null), e('/items/i1', null, null)]
 
@@ -253,7 +311,7 @@ describe('recordVisit', () => {
     ])
   })
 
-  it('a null key never matches an old entry with a null key', () => {
+  it('a visit with no key and no index never matches an old entry, and does not cut the list', () => {
     // Given an old entry with no key, and a newer one
     const history = [e('/', null, null), e('/items/i1', 1, 'b')]
 
