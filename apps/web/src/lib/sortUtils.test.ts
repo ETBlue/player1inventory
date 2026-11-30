@@ -534,6 +534,60 @@ describe('sortItems - equal items', () => {
   })
 })
 
+// The tie-break of equal items reads the SHOWN name in the app language,
+// with its collator, like the name sort (catalog names, D.4).
+describe('sortItems - equal items in a TW app', () => {
+  // The EN mirror and code point order both put Milk (牛奶) first. Zhuyin puts
+  // 米 (ㄇ) before 牛奶 (ㄋ).
+  const milk = makePantryItem({
+    id: 'a-milk',
+    name: 'Milk',
+    names: { en: 'Milk', tw: '牛奶' },
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const rice = makePantryItem({
+    id: 'b-rice',
+    name: 'Rice',
+    names: { en: 'Rice', tw: '米' },
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+
+  for (const sortBy of ['expiring', 'purchased', 'stock'] as const) {
+    it(`orders equal items by the TW name in Zhuyin order (${sortBy})`, () => {
+      for (const input of [
+        [milk, rice],
+        [rice, milk],
+      ]) {
+        const sorted = sortItems(
+          input,
+          new Map(),
+          new Map(),
+          new Map(),
+          sortBy,
+          'asc',
+          'tw',
+        )
+        expect(sorted.map((i) => i.id)).toEqual(['b-rice', 'a-milk'])
+      }
+    })
+  }
+
+  it('orders the same equal items by the EN name in an EN app', () => {
+    const sorted = sortItems(
+      [rice, milk],
+      new Map(),
+      new Map(),
+      new Map(),
+      'expiring',
+      'asc',
+      'en',
+    )
+    expect(sorted.map((i) => i.id)).toEqual(['a-milk', 'b-rice'])
+  })
+})
+
 describe('sortItems by name in the app language (catalog names D.4)', () => {
   const row = (id: string, en: string, tw: string) =>
     makePantryItem({

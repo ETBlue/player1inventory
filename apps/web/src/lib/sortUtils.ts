@@ -20,11 +20,7 @@ export type SortDirection = 'asc' | 'desc'
  * position with them (a list restored to the bottom jumped to the top).
  * Bug: docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md
  */
-function compareTies(
-  a: PantryItem,
-  b: PantryItem,
-  language: Language,
-): number {
+function compareTies(a: PantryItem, b: PantryItem, language: Language): number {
   return compareRowsByName(a, b, language)
 }
 
