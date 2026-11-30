@@ -2004,6 +2004,29 @@ describe('QuickUpdateDialog — confirm', () => {
     ).toEqual(['soup', '3', '3.3'])
   })
 
+  it('user is back on Update after closing the confirm with Cancel or Escape', async () => {
+    // Given the confirm open after a setting change
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }), settingsSubmitSpy())
+    await changePackageUnit(user)
+    await user.click(updateButton())
+
+    // When the user presses Cancel
+    await user.click(
+      within(confirmDialog()).getByRole('button', { name: 'Cancel' }),
+    )
+
+    // Then focus goes back to Update in the quick edit dialog, not to the
+    // page body (the confirm has no trigger for Radix to return to)
+    await waitFor(() => expect(updateButton()).toHaveFocus())
+
+    // And the same after Escape
+    await user.click(updateButton())
+    expect(confirmDialog()).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(updateButton()).toHaveFocus())
+  })
+
   it('user sees a gap between the confirm sentence and the change lines', async () => {
     // Given a change whose plan rewrites recipes (Consumable off, in a recipe)
     const user = userEvent.setup()

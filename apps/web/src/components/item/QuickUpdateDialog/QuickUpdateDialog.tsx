@@ -1,5 +1,5 @@
 import { Package, PackageOpen } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ItemSettingsChangeLines,
@@ -150,6 +150,10 @@ export function QuickUpdateDialog({
   const [saveFailed, setSaveFailed] = useState(false)
   // The confirm "Change settings for all locations?", open while not null.
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
+  // Update opened the confirm, so focus goes back to it when the confirm
+  // closes. The confirm has no Radix trigger, so without this the focus
+  // would land on the page body, outside the quick edit dialog.
+  const updateButtonRef = useRef<HTMLButtonElement>(null)
 
   // Seed the values when the dialog OPENS (false → true), never when the item
   // changes while it is open: a live update from another tab must not reset
@@ -928,6 +932,7 @@ export function QuickUpdateDialog({
               {t('common.cancel')}
             </Button>
             <Button
+              ref={updateButtonRef}
               isLoading={isPending}
               disabled={isPending || isUntouched || settingsBlocked}
               onClick={handleSubmit}
@@ -951,6 +956,13 @@ export function QuickUpdateDialog({
         <AlertDialogContent
           onEscapeKeyDown={(e) => {
             if (isPending) e.preventDefault()
+          }}
+          onCloseAutoFocus={(e) => {
+            // After a successful save the parent closes both dialogs, and
+            // Update is gone: then Radix's own close focus runs.
+            if (!updateButtonRef.current?.isConnected) return
+            e.preventDefault()
+            updateButtonRef.current.focus()
           }}
         >
           <AlertDialogHeader>
