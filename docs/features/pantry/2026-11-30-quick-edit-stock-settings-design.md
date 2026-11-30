@@ -1,6 +1,8 @@
 # Design: stock settings in the quick edit dialog
 
-Date: 2026-11-30. Status: approved by the owner (2026-11-30).
+Date: 2026-11-30. Status: approved by the owner (2026-11-30). Corrected the same day after the
+plan review (owner decisions P1 and P2, and four corrections; see *Owner decisions on the plan*
+at the end). Plan: `2026-11-30-quick-edit-stock-settings-plan.md`.
 Brainstorming log: `2026-11-30-brainstorming-quick-edit-stock-settings.md` (same folder).
 Branch: `feature/quick-edit-stock-settings`, from `develop` at `f2b571f3`. Web only. No
 server, GraphQL or Dexie change.
@@ -22,6 +24,10 @@ item, go to the Info tab, change it, and come back.
   settings apply to every location of the household (local mode: to every location).
 - A household member who may change the stock but not the catalog sees the three settings
   read-only.
+- **Amount per Consume has `−` and `+` buttons with a step of 0.1, in the dialog AND on the
+  Info tab** (owner decision P2). Typing a number still works.
+- An item tracked in a measurement unit cannot be made non-consumable in the dialog; a line
+  says to use the Info tab (owner decision P1).
 
 ## What the developer gets
 
@@ -34,8 +40,9 @@ item, go to the Info tab, change it, and come back.
 
 | Topic | Decision |
 |---|---|
-| Fields | Consumable (switch), Package unit (text, with today's suggestions if `ItemForm` has them), Consume amount (`QuantityStepper`). Same labels, hints and validation as the Info tab |
-| Place | a folded section below "Expires on", above Cancel and Save. Its trigger reads "Stock settings" and shows open or closed (`aria-expanded`) |
+| Fields | Consumable (switch), Package unit (text; `ItemForm` has no suggestions, so none), Consume amount (a typed number inside a `QuantityStepper`, step 0.1, owner decision P2; the Info tab gets the same control). Same labels, hints and validation as the Info tab |
+| Place | a folded section at the bottom of the dialog body, after the Refill row, above Cancel and Update. Its trigger reads "Stock settings" and shows open or closed (`aria-expanded`). (Corrected: this said "below Expires on", but "Expires on" is the third row, above the progress bar) |
+| Measurement items | the Consumable switch is off for a consumable item tracked in a measurement unit, with a line that says to use the Info tab (owner decision P1). Turning it off on the Info tab also turns "Track in measurement" off, which the dialog does not do. So the write stays three fields |
 | Open or closed | **always closed** when the dialog opens. Nothing is remembered (owner answer 4) |
 | Live effects | Consumable off: the Opened row and "Expires on" are hidden, their values kept. Package unit: the Packed row's unit label and its `aria-label` use the new unit. Consume amount: no other field changes |
 | Read-only | in cloud, when `usePermissions()` says the caller may not edit the catalog: the three fields are read-only (like the catalog pages for a member), and the section can still be opened |
@@ -51,11 +58,23 @@ item, go to the Info tab, change it, and come back.
      in this household. The change applies to all of them." Local: "… shared by every
      location. The change applies to all of them."
    - Buttons: **Cancel** (back to the quick edit dialog, every value kept) and **Apply**.
-4. Apply: write the item settings (`updateItem` with only the changed fields), then the
-   stock (the existing write). Both use today's hooks.
-5. A failed write: the dialogs stay open with every value kept and today's "not saved"
-   message. Save again writes both again; both writes are safe to repeat.
-6. A member (read-only settings) never sees the confirm dialog, because they cannot
+4. Apply: write the changed settings and the stock with today's hooks. (Corrected: a bare
+   `updateItem` is not enough.) The dialog uses the Info tab's own rule for what else the
+   change rewrites, moved into a shared module: when Consumable goes off, every location's
+   stock is rounded up and the item leaves its recipes; when the consume amount changes,
+   recipe amounts follow. Then the write is `applyUnitSwitch` and then the stock write, and the
+   confirm lists those changes the same way the Info tab's dialog does. Otherwise it is one
+   `updateItem` call with the settings and the stock. See the plan, decisions 5 and 6.
+5. A failed write: the confirm closes, and the quick edit dialog stays open with every value
+   kept and today's "not saved" message. (Corrected: this said "the dialogs stay open". After a
+   failed SECOND write the settings are already saved, so a confirm that stays open would ask
+   about a change that is no longer pending.) Update again compares with the stored values
+   again, so it writes only what is still not saved; both writes are safe to repeat.
+6. While the item's recipes or stock rows have not loaded, Update is off for a settings change
+   (a stock-only change still saves). When a read failed, the section says so
+   (`items.detail.readsFailed`). (Added: the design did not say. This is the Info tab's rule
+   since `docs/features/items/2026-11-26-bug-save-before-recipes-load.md`.)
+7. A member (read-only settings) never sees the confirm dialog, because they cannot
    change a setting.
 
 The confirm shows every time a setting changed, also when the household has one
@@ -63,9 +82,11 @@ location: the rule is about the data, not the number of locations.
 
 ## Shared fields
 
-The Info tab renders these three fields inside `ItemForm`. The plan decides whether to
-move them into a small shared component used by both, or to reuse `ItemForm` parts.
-Whatever it picks, one test suite covers the fields' rules once.
+The Info tab renders these three fields inside `ItemForm`. **Decided in the plan:** a small
+shared component, `StockSettingsFields`, used by `ItemForm` and by the dialog, with one test
+suite for the fields' rules. Reusing `ItemForm` inside the dialog would give two forms and two
+Save buttons. The consume amount stepper (owner decision P2) lives in this component, so both
+surfaces get it.
 
 ## Tests
 
@@ -80,3 +101,26 @@ Whatever it picks, one test suite covers the fields' rules once.
 - Axe scans: the dialog with the section open, and the confirm dialog, light and dark.
 - Mutation checks: open by default; the confirm skipped; the settings written when
   unchanged; the member's fields editable.
+- Added with P1 and P2: the measurement lock (a test, and the mutation that removes the lock);
+  the consume amount stepper on both surfaces (0.1 per press, no float noise, `−` stops above
+  0, read only, typed values kept), and E2E that steps it on the Info tab and in the dialog.
+
+## Owner decisions on the plan (2026-11-30)
+
+| # | Question | Answer |
+|---|---|---|
+| P1 | Consumable off for an item tracked in a measurement unit, in the dialog | **Blocked in the dialog.** The switch is off for such an item, with a line that says to use the Info tab. The write stays three fields |
+| P2 | Consume amount: number field or stepper | **Both, on BOTH surfaces:** a typed number inside a `−` / `+` stepper, step **0.1**, on the Info tab and in the quick edit dialog |
+
+How P2 is built (plan, decision 1b): a press adds or takes 0.1 and rounds the sum to the
+decimals of the value or of 0.1, whichever is more, so `0.2 + 0.1` is `0.3`, not
+`0.30000000000000004`, and a typed `0.25` is not lost. `−` stops before the value would drop
+below `0.01`, the Info tab's lowest value today. The stepper buttons are named "Decrease
+consume amount" / "Increase consume amount", so the many tests that find the field by
+"Amount per Consume" still find one element. A step of 0.1 breaks no current rule. One open
+question remains (plan, *Owner questions*): the step for an item tracked in grams or ml.
+
+Corrections made the same day, from the plan review: the section sits after Refill; Apply uses
+the Info tab's rule and write, not a bare `updateItem`; a failed write closes the confirm; and
+Update waits for the recipes and stock rows.
+

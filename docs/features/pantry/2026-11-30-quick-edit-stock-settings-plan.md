@@ -4,6 +4,13 @@ Date: 2026-11-30. Design: `2026-11-30-quick-edit-stock-settings-design.md` (appr
 Brainstorming log: `2026-11-30-brainstorming-quick-edit-stock-settings.md`. Both are in this
 folder.
 
+**Owner decisions on this plan (2026-11-30), already built into the tasks below:**
+
+| # | Question | Answer |
+|---|---|---|
+| P1 | Consumable off for an item tracked in a measurement unit, in the dialog | **Blocked in the dialog.** The switch is off for such an item, with a line that says to use the Info tab. The write stays three fields (decision 3) |
+| P2 | Amount per Consume: number field or stepper | **Both, on BOTH surfaces:** a typed number field inside a `−` / `+` stepper with a step of **0.1**, on the Info tab AND in the quick edit dialog (decision 1b). This changes the Info tab too |
+
 Branch: `feature/quick-edit-stock-settings`, from `origin/develop` at `f2b571f3`. One PR into
 `develop`. Web only: no server, GraphQL, Prisma or Dexie change. No migration. No deploy order
 to choose: the web uses only mutations the deployed server already has (`updateItem`,
@@ -32,6 +39,8 @@ Once merged into `develop` AND released to `main`:
   button). It is closed each time the dialog opens. One press opens it.
 - In it: **Consumable**, **Package Unit** and **Amount per Consume**, with the same labels,
   hints and checks as the item's Info tab.
+- **Amount per Consume gets `−` and `+` buttons, on the Info tab too.** Each press moves it by
+  0.1. Typing a number still works, as today.
 - The dialog reacts at once: Consumable off shows the one **Amount** row, the squares and no
   "Expires on"; a new package unit shows in the Packed / Amount label.
 - One **Update** button, as today. When a setting changed, a second dialog first says that the
@@ -41,7 +50,7 @@ Once merged into `develop` AND released to `main`:
 - A household `member` who may change the stock here sees the three settings read only, with
   the line "Only a household owner or manager can change this."
 - An item tracked in a measurement unit cannot be made non-consumable here. The switch is off
-  and a line says to use the Info tab (see *Solutions*, decision 3).
+  and a line says to use the Info tab (owner decision P1, *Solutions* decision 3).
 
 ## What the developer gets
 
@@ -61,10 +70,11 @@ Costs, said plainly:
 - **Two writes in one case.** When the change needs the unit switch path (Consumable off,
   or a consume amount change that moves recipe amounts), Update sends `applyUnitSwitch` and then
   the stock write. Not one transaction. See *Saving* below for why that is safe.
-- **The Info tab is refactored** (tasks Q.1 and Q.2). The existing Info tab tests are the
+- **The Info tab is refactored** (tasks Q.1 to Q.3), and **its Amount per Consume changes**
+  (task Q.4, owner decision P2). The existing Info tab tests are the
   guard; the refactor must leave every one of them green with no change to the test files.
 - **A behaviour change:** the dialog seeds its values only when it opens, no longer when the
-  item changes while it is open (task Q.5). A live update from another tab no longer resets
+  item changes while it is open (task Q.6). A live update from another tab no longer resets
   what the person is typing. This is needed for a failed second write (see *Saving*).
 
 ## Solutions
@@ -91,11 +101,38 @@ ids it uses today, because E2E reads `#packageUnit` (`e2e/tests/onboarding.spec.
 `#consumeAmount` (`e2e/pages/ItemPage.ts:360`, `e2e/tests/a11y.spec.ts:1920`). The dialog passes
 `quickUpdateConsumable`, `quickUpdatePackageUnit`, `quickUpdateConsumeAmount`.
 
-**Amount per Consume is a number field, not a `QuantityStepper`.** The design table says
-`QuantityStepper`, and also says "same labels, hints and validation as the Info tab". Those two
-cannot both hold: the Info tab has a plain number field, and the consume amount has no natural
-step for `+` and `−` (it IS the step of the other fields). One shared field must have one form,
-so the plan keeps the Info tab's form. See *What the design got wrong*, item 1.
+### 1b. Amount per Consume: a stepper with a typed number, step 0.1, on both surfaces
+
+Owner decision P2. `StockSettingsFields` renders Amount per Consume as a `QuantityStepper`
+(`step={0.1}`) whose `<input>` is the typed number field. So the Info tab and the dialog show
+the same control. The Info tab uses `size="default"` (like its Stock tab steppers), the dialog
+`size="sm"` (like its own).
+
+The rules, checked against the code on 2026-11-30:
+
+| Rule | Today | With the stepper |
+|---|---|---|
+| typed value | any number, `step="0.01"`, `min={0.01}` on the input, `consumeAmount <= 0` shows `validation.positiveNumber` | unchanged. The input keeps `id`, `step="0.01"`, `min`, `required`, `numericInputProps` (the typed-text drafts). Typing `0.25` stays `0.25` |
+| `+` / `−` | none | `value ± 0.1`, then `stepConsumeAmount` (below) |
+| lowest value | `> 0` (the validation) | `−` is disabled when `value − 0.1` would be below `0.01`, the input's `min`. So `−` never makes an invalid value. `+` from a stored `0` ("no step size") gives `0.1` |
+| float noise | — | `0.1 + 0.2` is `0.30000000000000004` in JavaScript. `stepConsumeAmount(value, delta)` rounds the sum to `max(decimalPlaces(value), decimalPlaces(0.1))` places, with `decimalPlaces` from `@p1i/types`. So `0.2 + 0.1` is `0.3`, `0.25 + 0.1` is `0.35`, `0.125 + 0.1` is `0.225`: no noise, and no digit of a typed value is lost |
+| why not `roundToStep(n, 0.1)` | — | it rounds to ONE decimal, so `0.25 + 0.1` would become `0.4` and a typed `0.25` would be lost on the first press. `stepConsumeAmount` is the safe choice |
+
+**`QuantityStepper` needs one new optional prop, `min`.** Today `−` is disabled only at
+`value === 0`, and every result is clamped at 0. With `min` given, `−` is also disabled when
+`value − step < min`. Without `min` nothing changes for the 9 existing call sites (4 in `ItemForm`, 4 in
+`QuickUpdateDialog`, 1 in `CartAmountDialog`; the 12 `QuantityStepper.test.tsx` tests are the
+guard).
+
+**Does a step of 0.1 break a current rule?** Checked:
+
+| Rule | Conflict? |
+|---|---|
+| a package-tracked item's consume amount | no whole-number rule exists. The Info tab accepts `0.01` and up today, and the cooking page and the Unpacked / Refill steppers already step by a fractional consume amount with `roundToStep` |
+| a non-consumable item | its Target and Refill step by 1 whatever the consume amount (`QuickUpdateDialog.tsx`, `ItemForm.tsx`). The consume amount is not used for its stock. No conflict |
+| recipe amounts | a changed consume amount snaps every recipe's `defaultAmount` (`calcNewDefault`), and the converted amounts dialog warns first. A press does not save, so only the final value counts, the same as typing it today. **But** `calcNewDefault` already has float noise for a typed `1.1`: `Math.round(3 / 1.1) * 1.1` is `3.3000000000000003`. With 0.1 steps such values become common. **Safe choice:** round the result with `roundToStep(result, newConsumeAmount)` (task Q.4). That changes the Info tab's stored recipe amount from `3.3000000000000003` to `3.3` |
+| an item tracked in grams or ml (consume amounts like 50 or 100) | not a rule conflict, but `+` / `−` by 0.1 is of little use there; typing still works. Owner question 1 |
+| `getByLabelText(/amount per consume/i)` in about 30 web tests | **a trap, not a rule.** `getByLabelText` also matches an `aria-label`. Stepper buttons named "Increase amount per consume" would make every one of those queries throw "Found multiple elements". So the buttons are named `items.form.consumeAmount.decrease` / `.increase`: "Decrease consume amount" / "Increase consume amount", which the regex does not match |
 
 There are no package unit suggestions anywhere today (`ItemForm` has a plain `Input`), so the
 dialog has none either.
@@ -131,7 +168,7 @@ conversion of the dialog's own numbers.
 `targetUnit` is `measurement`**, with the line `pantry.quickUpdate.settings.consumableOnInfoTab`.
 Turning a non-consumable item back ON is allowed (it is a plain write, and such an item is
 always in packages after the Info tab's switch). So the write keeps the three fields only, as
-the brief asked, and the two branches merge cleanly. This is owner question 1.
+the brief asked, and the two branches merge cleanly. **Owner decision P1, 2026-11-30.**
 
 ### 4. Live effects of Consumable off, in the dialog
 
@@ -265,6 +302,12 @@ values are drafts for the owner to review.
 | `pantry.quickUpdate.settings.confirmCloud` | Consumable, package unit and consume amount are shared by every location in this household. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由這個家庭的所有據點共用，這個變更會套用到所有據點。 |
 | `pantry.quickUpdate.settings.confirmLocal` | Consumable, package unit and consume amount are shared by every location. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。 |
 | `pantry.quickUpdate.settings.apply` | Apply | 套用 |
+| `items.form.consumeAmount.decrease` | Decrease consume amount | 減少消耗量 |
+| `items.form.consumeAmount.increase` | Increase consume amount | 增加消耗量 |
+
+The two button names must not contain "amount per consume" (decision 1b, the
+`getByLabelText` trap). The TW names avoid 每次消耗量 for the same reason, in case a test
+queries the TW label.
 
 Reused, not copied: `items.form.consumable.*`, `items.form.packageUnit.*`,
 `items.form.consumeAmount.*`, `validation.positiveNumber`, `settings.catalogReadOnlyItem`,
@@ -300,9 +343,30 @@ grows by about 25.
 | `components/pantry/{PantryListView,ShelfDetailView,VendorDetailView,RecipeDetailView}.tsx` | `onSubmit` calls `useQuickUpdateSave().save`; the four copies of the save code go |
 | `components/pantry/*.test.tsx`, `routes/locationViewer.test.tsx` | only if a file mocks `@/hooks` with a factory: the factory must then supply `useQuickUpdateSave`. Check with `git grep -n "vi.mock('@/hooks'" -- apps/web/src` |
 | `components/pantry/quickUpdateActive.cloud.test.tsx`, `components/pantry/saveFailed.cloud.test.tsx` | the dialog now reads `ItemStocksForItem`; the stub must answer `useItemStocksForItemQuery` (check whether `cloudServerStub` already does). The asserted variables do not change |
-| `components/item/ItemForm/ItemForm.tsx` | uses `StockSettingsFields`. `ItemForm.test.tsx` must pass with NO change (it is the guard for Q.3) |
+| `components/item/ItemForm/ItemForm.tsx` | uses `StockSettingsFields`, so the Info tab's Amount per Consume becomes a stepper (owner decision P2). `ItemForm.test.tsx` must pass with NO change to its existing tests (it is the guard for Q.3); Q.4 ADDS stepper tests |
+| `components/item/QuantityStepper/` | new optional `min` prop. Its 12 tests must pass with no change |
 | `routes/items/$id/index.tsx` | uses the moved planner and `ItemSettingsChangeSummary`. `$id.test.tsx`, `$id/index.cloud.test.tsx`, `$id/saveWaitsForReads.test.tsx`, `$id/unsavedDialogSave*.test.tsx` and `$id/index.stories.test.tsx` must pass with NO change |
 | `e2e/pages/PantryPage.ts` | new methods; the old ones do not change. No existing spec changes: a stock-only Update opens no confirm |
+
+**The Info tab's Amount per Consume, everywhere it is read or typed into.** All of these must
+keep working with NO change. They work because the `<input>` keeps `id="consumeAmount"`, its
+`<Label htmlFor>` and `numericInputProps`, and because the button names do not match
+`/amount per consume/i` (decision 1b). Re-find them with
+`git grep -n -i "amount per consume\|#consumeAmount\|getConsumeAmountInput\|fillConsumeAmount" -- apps/web/src e2e`:
+
+| File | What it does with the field |
+|---|---|
+| `components/item/ItemForm/ItemForm.test.tsx` | `getByLabelText(/amount per consume/i)`: types `0` and expects the error (line 308), reads `1` (337), reads `'0'` (760), checks it is absent on the stock section (527), checks `#consumeAmount` is `readOnly` not disabled (the id list near line 1420) |
+| `routes/items/$id.test.tsx` | `findByLabelText(/amount per consume/i)` in about 25 tests (lines 1253 to 2607): types a new value, the recipe adjust and unit switch dialogs, the stored `0` |
+| `routes/items/$id/saveFailed.cloud.test.tsx` | types `3` and reads it back (181, 192) |
+| `routes/items/$id/saveStays.cloud.test.tsx` | the same (145, 157) |
+| `routes/items/$id/unsavedDialogSave.cloud.test.tsx` | changes the amount per consume, then leaves (around 188) |
+| `routes/items/$id/index.stories.tsx` and its smoke test | render the Info tab |
+| `components/item/ItemForm/ItemForm.stories.tsx` and its smoke test | render the info section |
+| `e2e/pages/ItemPage.ts` | `getConsumeAmountInput()` is `#consumeAmount`; `fillConsumeAmount()` fills it |
+| `e2e/tests/item-management.spec.ts` | `getConsumeAmountInput()` has value `'1'` (line 72) |
+| `e2e/tests/a11y.spec.ts` | fills `#consumeAmount` with `1` (line 1920); the Info tab axe scans now include the two buttons |
+| `e2e/tests/onboarding.spec.ts` | reads `#packageUnit` (line 191); the id stays |
 
 ## The Verification Gate (end of every task)
 
@@ -379,9 +443,11 @@ Pure refactor plus unit tests. No behaviour change.
   `index.ts`). Props: `ids: { consumable, packageUnit, consumeAmount }`, `consumable`,
   `onConsumableChange`, `consumableDisabled?` with `consumableNote?` (for decision 3),
   `packageUnit`, `onPackageUnitChange`, `consumeAmountInputProps` (value, onChange, onBlur),
-  `consumeAmountUnit`, `consumeAmountError`, `readOnly`. It renders exactly the three `<div>` blocks that follow the
-  "Stock Settings" heading in `ItemForm.tsx` (Consumable, Package Unit, Amount per Consume),
-  and nothing else.
+  `consumeAmountUnit`, `consumeAmountError`, `readOnly`, `size: 'sm' | 'default'`. It renders
+  exactly the three `<div>` blocks that follow the "Stock Settings" heading in `ItemForm.tsx`
+  (Consumable, Package Unit, Amount per Consume), and nothing else. In this task Amount per
+  Consume is still the plain number field; Q.4 makes it a stepper. Two steps, so a failure in
+  the Info tab tests points at one change.
 - `ItemForm` uses it with its own ids and its `numericInputProps`. The "Stock Settings"
   heading stays in `ItemForm`.
 - New `StockSettingsFields.test.tsx` (the one suite for the rules):
@@ -398,7 +464,55 @@ Pure refactor plus unit tests. No behaviour change.
   the package unit `Input`: the read-only test goes red.
 - Commit: `refactor(items): share the three stock settings fields`.
 
-### Q.4 `useQuickUpdateSave`
+### Q.4 The consume amount stepper (Info tab, owner decision P2)
+
+Behaviour change on the Info tab. Decision 1b has the rules.
+
+- `components/item/QuantityStepper/QuantityStepper.tsx`: optional `min?: number`. With `min`,
+  `−` is also disabled when `value - step < min`. No other change.
+- `lib/itemSettingsChange.ts`: `CONSUME_AMOUNT_STEP = 0.1`, `CONSUME_AMOUNT_MIN = 0.01`, and
+  `stepConsumeAmount(value, delta)` (rounds to `max(decimalPlaces(value),
+  decimalPlaces(CONSUME_AMOUNT_STEP))` places). And the noise fix in `calcNewDefault`:
+  `roundToStep(nearest, newConsumeAmount)` (and the same in
+  `calcRecipeDefaultAfterUnitSwitch`).
+- `StockSettingsFields`: Amount per Consume is `QuantityStepper` with `step={0.1}`,
+  `round={(n) => stepConsumeAmount(…)}` (or the stepped value passed through it), `min={0.01}`,
+  `decreaseLabel` / `increaseLabel` from `items.form.consumeAmount.decrease` / `.increase`,
+  `readOnly`, `size`, and `inputProps` = the caller's `consumeAmountInputProps` plus `id`,
+  `step="0.01"`, `min={0.01}`, `required`, `error`. A new prop `onConsumeAmountStep(next)`.
+  `ItemForm` passes `setConsumeAmount` (a moved value drops the draft by itself, see
+  `numericInputProps`) and `size="default"`.
+- `en.json` and `tw.json`: the two keys in *i18n keys*.
+- Tests:
+  - `QuantityStepper.test.tsx`: `user cannot step below min`, and `user sees − on at min + step`
+    (the control).
+  - `itemSettingsChange.test.ts`: `stepConsumeAmount` gives `0.3` for `0.2 + 0.1`, `0.35` for
+    `0.25 + 0.1`, `0.225` for `0.125 + 0.1`, `0.1` for `0 + 0.1`, and `0.2` for `0.3 - 0.1`;
+    `calcNewDefault(3, 1.1)` is exactly `3.3` (measured in Node: without the fix it is
+    `3.3000000000000003`).
+  - `StockSettingsFields.test.tsx`: `user can step the consume amount by 0.1`,
+    `user can still type a consume amount with more decimals`, `user cannot step the consume
+    amount to 0`, `user cannot step the consume amount when read only`, and `user finds one
+    field by the label Amount per Consume` (`getByLabelText(/amount per consume/i)` finds
+    exactly one element, the input).
+  - `ItemForm.test.tsx` (new tests only): `user can step the consume amount on the Info tab and
+    save it` (the submitted value is `1.1` from `1`), `user sees the consume amount step buttons
+    the same size as the Stock tab steppers` (`sizeClasses`).
+  - `routes/items/$id.test.tsx` (new test only): `user can step the consume amount and sees the
+    recipe amounts adjusted without float noise` (a recipe with `defaultAmount: 3`, consume
+    amount `1` → `1.1`; the dialog shows `3.3` and the saved recipe holds exactly `3.3`).
+- Story: `ItemForm.stories.tsx` gets nothing new (the info stories now show the buttons);
+  `StockSettingsFields` stories show them. The Info tab smoke tests must still pass.
+- Guard: every row of *The Info tab's Amount per Consume* above passes with no change.
+- Mutations (each must go red): (1) plain `value + delta` with no rounding: the `0.3` test goes
+  red; (2) `roundToStep(n, 0.1)` instead of `stepConsumeAmount`: the `0.35` test goes red;
+  (3) name the buttons "Increase amount per consume": the "one field by the label" test AND
+  `ItemForm.test.tsx` line 308's test go red ("Found multiple elements"); (4) drop `min`: the
+  "cannot step to 0" test goes red; (5) drop the `calcNewDefault` rounding: the `3.3` tests go
+  red.
+- Commit: `feat(items): step the consume amount by 0.1`.
+
+### Q.5 `useQuickUpdateSave`
 
 - New `apps/web/src/hooks/useQuickUpdateSave.ts`, exported from `@/hooks`:
   `useQuickUpdateSave(item: PantryItem | null)` returns `{ settingsAccess, save }`.
@@ -432,12 +546,12 @@ Pure refactor plus unit tests. No behaviour change.
   (3) make `plan` non-null before the reads: the plan-null test goes red.
 - Commit: `feat(pantry): add the quick update save hook`.
 
-### Q.5 The section, the fields and the live effects
+### Q.6 The section, the fields and the live effects
 
 - `QuickUpdateDialog.tsx`:
   - new REQUIRED prop `settingsAccess: QuickUpdateSettingsAccess`;
   - `onSubmit(stock, settings?)`: the second argument only when `changedStockSettings` is not
-    empty. In this task Update calls it directly; Q.6 puts the confirm in between;
+    empty. In this task Update calls it directly; Q.7 puts the confirm in between;
   - local state for the three settings, seeded when the dialog OPENS (an `isOpen` false → true
     transition, and on mount), never on a later item change (see *What the developer gets*,
     costs);
@@ -468,7 +582,13 @@ Pure refactor plus unit tests. No behaviour change.
   - `user sees Update stay off when a setting is typed back to its stored value`
   - `user sees only the changed setting handed over`
   - `user sees a member's fields read only, with the note, and can still open the section`
-  - `user cannot turn Consumable off on a measurement item here, and sees why`
+  - `user cannot turn Consumable off on a measurement item here, and sees why` (owner decision
+    P1), with two controls in the same describe: `user can turn Consumable off on a package
+    item here` and `user can turn Consumable on again for a non-consumable item here`
+  - `user can step the consume amount by 0.1 in the dialog, and only it is handed over`
+    (owner decision P2; `0.2` → `0.3` exactly, `settings.updates` is `{ consumeAmount: 0.3 }`)
+  - `user sees Update off again after stepping the consume amount up and back down` (the
+    typed-back rule holds for the stepper too: `0.2` → `0.3` → `0.2` is no change)
   - `user sees Update off while a setting changed and the recipes are not read yet`, and on for a
     stock-only change in the same state
   - `user keeps typed values when the item changes while the dialog is open`
@@ -479,10 +599,15 @@ Pure refactor plus unit tests. No behaviour change.
   (2) always hand over all three settings: the "no settings handed over" and "only the changed
   setting" tests go red; (3) compare with "touched" instead of the stored value: the typed-back
   test goes red; (4) ignore `canEdit`: the member test goes red; (5) seed on every item change
-  again: the "keeps typed values" test goes red.
+  again: the "keeps typed values" test goes red; (6) remove the measurement lock (let the switch
+  turn off for a measurement item): the P1 test goes red, and the two controls stay green;
+  (7) step with plain `value + delta`: the "up and back down" test goes red (`0.2 + 0.1` is
+  `0.30000000000000004`, and minus `0.1` is `0.20000000000000004`, not `0.2`; measured in Node.
+  Do not use `1` → `1.1` → `1` for this: in JavaScript `1.1 - 0.1` is exactly `1`, so that
+  fixture cannot tell the two apart).
 - Commit: `feat(pantry): show the stock settings in the quick edit dialog`.
 
-### Q.6 The confirm
+### Q.7 The confirm
 
 - In `QuickUpdateDialog`, Update with a changed setting opens an `AlertDialog` on top:
   - title `pantry.quickUpdate.settings.confirmTitle`;
@@ -513,7 +638,7 @@ Pure refactor plus unit tests. No behaviour change.
   wording test goes red.
 - Commit: `feat(pantry): confirm a stock settings change for all locations`.
 
-### Q.7 The pantry, end to end in tests
+### Q.8 The pantry, end to end in tests
 
 - Local, `components/pantry/quickEditSettings.test.tsx` through the real route tree and Dexie:
   - `user can change the package unit from the pantry and see it on the card`
@@ -528,7 +653,7 @@ Pure refactor plus unit tests. No behaviour change.
 - Mutation: revert one view to the old inline save (no `settings`): its test goes red.
 - Commit: `test(pantry): cover the quick edit settings through the pantry`.
 
-### Q.8 E2E, local and cloud, with axe scans
+### Q.9 E2E, local and cloud, with axe scans
 
 - `e2e/pages/PantryPage.ts`: `openQuickUpdateSettings()`, `getQuickUpdatePackageUnitInput()`,
   `getQuickUpdateConsumableSwitch()`, `getQuickUpdateConsumeAmountInput()`,
@@ -554,21 +679,36 @@ Pure refactor plus unit tests. No behaviour change.
   5. `the quick edit dialog with the settings open passes axe, light and dark`
      (`checkDialogA11y`), at desktop and at 390×844.
   6. `the settings confirm passes axe, light and dark`.
+  7. `user can step the consume amount by 0.1 on the Info tab and in the quick edit dialog`
+     (owner decision P2): seed the item with a consume amount of `0.2`; on the Info tab press `+`
+     once, Save, reload, `#consumeAmount` reads `0.3` (without the rounding it would read
+     `0.30000000000000004`); then in the quick edit dialog press `−` once, Update, Apply,
+     reload, the Info tab reads `0.2`. Both projects. A value read back after a reload, so the stored value has no
+     float noise.
+  8. cloud only, `user cannot turn Consumable off for an item tracked in grams here`: the switch
+     is disabled and the Info tab line shows (owner decision P1). A cheap check that the lock
+     reaches the real page.
 - Run while working: `pnpm test:e2e --project=local e2e/tests/quick-edit-stock-settings.spec.ts`
   and the same with `--project=cloud` (one project at a time). Check the selection with
   `--list`. Never `--grep`.
 - Mutations (each must go red, in the project named): (1) the hook writes nothing for the
   settings: test 1 red in both; (2) leave the other locations out of `stockConversions`: test 3
-  red in both; (3) `canEdit: true` always: test 4 red in cloud.
+  red in both; (3) `canEdit: true` always: test 4 red in cloud; (4) plain `value + delta` in
+  `stepConsumeAmount`: test 7 red in both (`0.30000000000000004` is stored and shown).
 - Commit: `test(e2e): cover stock settings in the quick edit dialog`.
 
-### Q.9 Docs and the whole E2E gate
+### Q.10 Docs and the whole E2E gate
 
 - `apps/web/src/components/CLAUDE.md`: the `QuickUpdateDialog` paragraph (the section, the
   required `settingsAccess`, seeding only on open, the confirm, decisions 3, 4 and 6), new
   entries for `StockSettingsFields` and `ItemSettingsChangeSummary`, and `ItemForm`'s use of
   the first.
 - `apps/web/src/hooks/CLAUDE.md`: `useQuickUpdateSave`.
+- `apps/web/src/components/CLAUDE.md` also: `QuantityStepper`'s new `min` prop, and the Info
+  tab's Amount per Consume stepper (step 0.1, `stepConsumeAmount`, the button names that must
+  not match `/amount per consume/i`).
+- `apps/web/src/routes/items/CLAUDE.md` also: *Stock Settings* on the Info tab now has the
+  stepper; the `calcNewDefault` rounding.
 - `apps/web/src/routes/items/CLAUDE.md`: the Info tab's dialog now reads
   `lib/itemSettingsChange.ts` and `ItemSettingsChangeSummary`; the quick edit dialog is a second
   door onto the three settings.
@@ -598,14 +738,17 @@ Pure refactor plus unit tests. No behaviour change.
   display to `packageUnitNames`, the dialog must follow in that PR or after it.
 - **The steps keep the stored consume amount until Save** (design: "Consume amount: no other
   field changes"). The Info tab with both sections would use the new one at once.
+- **The 0.1 step is slow for a big consume amount** (50 g, 100 ml). Owner question 1.
+- **The `calcNewDefault` noise fix changes stored recipe amounts** on the next consume amount
+  change (`2.2000000000000002` becomes `2.2`). Old rows that already hold noise stay until then.
 - **Live update while the confirm is open** is not shown: the plan is kept from the moment the
   confirm opened, on purpose.
 
 ## What the design got wrong or left unclear
 
 1. **"Consume amount (`QuantityStepper`)" and "same labels, hints and validation as the Info
-   tab" cannot both hold.** The Info tab has a plain number field. The plan keeps the number
-   field, so one shared component serves both (decision 1). Owner question 2.
+   tab".** The first version of this plan said these could not both hold. **Superseded by owner
+   decision P2:** both surfaces get a stepper with a typed number, step 0.1 (decision 1b).
 2. **"A failed write: the dialogs stay open".** After a failed SECOND write the settings are
    already saved, so a confirm that stays open would ask about a change that is no longer
    pending. The plan closes the confirm and shows today's message in the quick edit dialog,
@@ -619,8 +762,7 @@ Pure refactor plus unit tests. No behaviour change.
    so the two surfaces would disagree. The plan uses the Info tab's own rule and write
    (decisions 5 and 6).
 5. **Consumable off on a measurement item** also turns "Track in measurement" off on the Info
-   tab. The design did not cover it. The plan blocks it in the dialog (decision 3). Owner
-   question 1.
+   tab. The design did not cover it. **Owner decision P1:** blocked in the dialog (decision 3).
 6. **"A folded section below Expires on, above Cancel and Save".** "Expires on" is the third
    row, above the progress bar, Active here, Target and Refill. The plan reads the design's
    *What the user gets* ("at the bottom of the quick edit dialog") and puts the section after
@@ -629,13 +771,15 @@ Pure refactor plus unit tests. No behaviour change.
    Update off for a settings change until both are read, the Info tab's 2026-11-26 rule
    (decision 5).
 
+The design, the brainstorming log and this plan were corrected for items 1, 2, 5, 6 and 7 on
+2026-11-30 (owner decisions P1 and P2).
+
 ## Owner questions
 
-1. **Consumable off for a measurement item in the dialog.** (A, recommended) Block it here and
-   point to the Info tab: the write stays three fields, and the case is rare. (B) Allow it: the
-   dialog also converts its own numbers and the consume amount, and the write carries
-   `targetUnit` as a fourth field. B adds about one task and touches the same unit rules as the
-   Info tab.
-2. **Amount per Consume: number field or stepper?** (A, recommended) A number field, the same as
-   the Info tab, so one shared component. (B) A `QuantityStepper` here only, with a step to be
-   chosen (0.1? 1?), and the shared component takes two forms.
+P1 and P2 are answered (top of this file). One question is left; the tasks follow the
+recommended answer:
+
+1. **The 0.1 step for an item tracked in grams or ml.** Its consume amount is often 50 or 100,
+   so `+` / `−` by 0.1 is of little use there (typing still works). (A, recommended) Keep 0.1
+   for every item, as decided: one rule, and nothing breaks. (B) Step by 1 when the item is
+   tracked in a measurement unit, 0.1 otherwise. B is one more line and one more test in Q.4.

@@ -32,7 +32,26 @@ frequently used in reality."
 | 7 | (Design review) Roles: read-only for a member; local mode has no roles | **Yes** |
 | 8 | (Design review) Everywhere the quick edit dialog opens, local and cloud | **Yes** |
 | 9 | (Design review) Tests, stories, E2E round trip, axe scans | **Yes** |
+| 10 | (Plan review, P1) Consumable off for an item tracked in a measurement unit, in the dialog? On the Info tab it also turns "Track in measurement" off, which needs a fourth field and a unit conversion | **Block it in the dialog.** The switch is off for such an item, with a line saying to use the Info tab. The write stays three fields |
+| 11 | (Plan review, P2) Consume amount: a number field like the Info tab, or a `+` / `−` stepper? | **Both, on BOTH the Info tab and the quick edit dialog, with a step of 0.1** |
 
 ## Decision
 
-See `2026-11-30-quick-edit-stock-settings-design.md` beside this log.
+See `2026-11-30-quick-edit-stock-settings-design.md` beside this log, and its section *Owner
+decisions on the plan*.
+
+## Plan review corrections (2026-11-30)
+
+The plan (`2026-11-30-quick-edit-stock-settings-plan.md`) found four places where the design
+was wrong or silent. The owner accepted the fixes with answers 10 and 11:
+
+- The section goes after the Refill row, at the bottom of the dialog body, not "below Expires
+  on" (that row is above the progress bar).
+- Apply uses the Info tab's own rule for what else a settings change rewrites (stock at every
+  location, recipes), not a bare `updateItem`.
+- A failed write closes the confirm and keeps every value in the quick edit dialog.
+- Update waits for the recipes and stock rows before a settings change can be saved.
+
+Answer 11 replaces the plan's first proposal (a number field only). A step of 0.1 breaks no
+current rule; the plan rounds each step so no float noise is stored, and rounds the recipe
+amounts that follow a new consume amount for the same reason.
