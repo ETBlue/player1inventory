@@ -432,6 +432,11 @@
       "saved": "已儲存",
       "readsFailed": "無法載入這個品項的食譜或庫存，所以無法儲存。請重新載入頁面再試一次。",
       "tabsLabel": "品項分頁",
+      "manage": {
+        "tags": "管理標籤",
+        "vendors": "管理供應商",
+        "recipes": "管理食譜"
+      },
       "tabs": {
         "info": "基本資訊",
         "stock": "庫存",

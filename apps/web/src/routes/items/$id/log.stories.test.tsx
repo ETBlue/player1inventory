@@ -71,4 +71,13 @@ describe('Item log stories smoke tests', () => {
     expect(await screen.findByText('Bought at Old Market')).toBeInTheDocument()
     expect(screen.getByText('Used in Pizza')).toBeInTheDocument()
   })
+
+  it('WithPurchaseLogs shows no manage link in the top bar', async () => {
+    render(<WithPurchaseLogs />)
+    // Present first: the log rows have rendered
+    expect(await screen.findByText('Bought at Costco')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /^manage /i }),
+    ).not.toBeInTheDocument()
+  })
 })
