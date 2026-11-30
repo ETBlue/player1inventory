@@ -240,7 +240,7 @@ describe('detectConflicts', () => {
       inventoryLogs: [makeInventoryLog('log-1')],
     })
 
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then each entity type reports one ID conflict
     expect(summary.items).toHaveLength(1)
@@ -275,7 +275,7 @@ describe('detectConflicts', () => {
       vendors: [makeVendor('vendor-new', 'Costco')],
     })
 
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then name conflicts are detected
     expect(summary.items).toHaveLength(1)
@@ -298,7 +298,7 @@ describe('detectConflicts', () => {
       items: [makeItem('item-1', 'Milk')],
     })
 
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then both id and name reasons are reported
     expect(summary.items).toHaveLength(1)
@@ -319,7 +319,7 @@ describe('detectConflicts', () => {
       ],
     })
 
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then the reparented tag is reported as a conflict
     expect(summary.tags).toHaveLength(1)
@@ -351,7 +351,7 @@ describe('detectConflicts', () => {
       ],
     })
 
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then no conflict is detected (different id and name)
     expect(summary.tags).toHaveLength(0)
@@ -370,7 +370,7 @@ describe('detectConflicts', () => {
       vendors: [makeVendor('vendor-99', 'Trader Joes')],
     })
 
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then no conflicts are found
     expect(hasConflicts(summary)).toBe(false)
@@ -423,7 +423,7 @@ describe('partitionPayload', () => {
 
   it('user can partition payload for skip strategy', () => {
     // Given a payload with one conflicting and one new item
-    const conflicts = detectConflicts(payload, existing)
+    const conflicts = detectConflicts(payload, existing, 'en')
 
     // When partitioning with skip strategy
     const { toCreate, toUpsert } = partitionPayload(payload, conflicts, 'skip')
@@ -437,7 +437,7 @@ describe('partitionPayload', () => {
 
   it('user can partition payload for replace strategy', () => {
     // Given a payload with one conflicting and one new item
-    const conflicts = detectConflicts(payload, existing)
+    const conflicts = detectConflicts(payload, existing, 'en')
 
     // When partitioning with replace strategy
     const { toCreate, toUpsert } = partitionPayload(
@@ -456,7 +456,7 @@ describe('partitionPayload', () => {
 
   it('user can partition payload for clear strategy', () => {
     // Given a payload with one conflicting and one new item
-    const conflicts = detectConflicts(payload, existing)
+    const conflicts = detectConflicts(payload, existing, 'en')
 
     // When partitioning with clear strategy
     const { toCreate, toUpsert } = partitionPayload(payload, conflicts, 'clear')
@@ -495,7 +495,7 @@ describe('partitionPayload', () => {
     // When partitioning it for the clear strategy
     const { toCreate } = partitionPayload(
       payload,
-      detectConflicts(payload, existing),
+      detectConflicts(payload, existing, 'en'),
       'clear',
     )
 
@@ -512,7 +512,7 @@ describe('partitionPayload', () => {
     // When partitioning it for the skip strategy
     const { toCreate, toUpsert } = partitionPayload(
       payload,
-      detectConflicts(payload, existing),
+      detectConflicts(payload, existing, 'en'),
       'skip',
     )
 
@@ -534,7 +534,7 @@ describe('partitionPayload', () => {
     // When partitioning it for the replace strategy
     const { toCreate, toUpsert } = partitionPayload(
       payload,
-      detectConflicts(payload, existing),
+      detectConflicts(payload, existing, 'en'),
       'replace',
     )
 
@@ -4887,7 +4887,7 @@ describe('partitionPayload — cart items by pair (H3b task B.8)', () => {
     // When partitioning for `replace`
     const { toCreate, toUpsert } = partitionPayload(
       payload,
-      detectConflicts(payload, existing),
+      detectConflicts(payload, existing, 'en'),
       'replace',
     )
 
@@ -4906,7 +4906,7 @@ describe('partitionPayload — cart items by pair (H3b task B.8)', () => {
     // When partitioning for `skip`
     const { toCreate } = partitionPayload(
       payload,
-      detectConflicts(payload, existing),
+      detectConflicts(payload, existing, 'en'),
       'skip',
     )
 
@@ -6899,7 +6899,7 @@ describe('import — catalog name maps', () => {
 
     // When a file holds another item named 牛奶 only (no map)
     const payload = emptyPayload({ items: [makeItem('item-new', ' 牛奶 ')] })
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then it is a name conflict
     expect(summary.items).toHaveLength(1)
@@ -6919,11 +6919,47 @@ describe('import — catalog name maps', () => {
         },
       ],
     })
-    const summary = detectConflicts(payload, existing)
+    const summary = detectConflicts(payload, existing, 'en')
 
     // Then it is a name conflict (case is ignored)
     expect(summary.tags).toHaveLength(1)
     expect(rowAt(summary.tags).matchReasons).toEqual(['name'])
+  })
+
+  // Catalog names task D.3: ConflictDialog shows `ConflictEntry.name`, so it
+  // is the file row's name in the app language, not its mirror.
+  it('user sees a conflicting row by its name in the app language', () => {
+    // Given a stored tag 乳製品 and a file tag with both names, mirror EN
+    const existing = emptyExisting({ tags: [makeTag('tag-old', '乳製品')] })
+    const payload = emptyPayload({
+      tags: [
+        {
+          ...makeTag('tag-new', 'Dairy'),
+          names: { en: 'Dairy', tw: '乳製品' },
+        },
+      ],
+    })
+
+    // Then a TW app names it 乳製品 and an EN app names it Dairy
+    expect(rowAt(detectConflicts(payload, existing, 'tw').tags).name).toBe(
+      '乳製品',
+    )
+    expect(rowAt(detectConflicts(payload, existing, 'en').tags).name).toBe(
+      'Dairy',
+    )
+  })
+
+  it('user sees a conflicting row with one name in both languages', () => {
+    // Given a file item with an EN name only, conflicting by id
+    const existing = emptyExisting({ items: [makeItem('item-1', 'Milk')] })
+    const payload = emptyPayload({
+      items: [{ ...makeItem('item-1', 'Milk'), names: { en: 'Milk' } }],
+    })
+
+    // Then a TW app still names it Milk
+    expect(rowAt(detectConflicts(payload, existing, 'tw').items).name).toBe(
+      'Milk',
+    )
   })
 
   it('user sees 牛奶 after a cloud restore: the import sends a map only when it keeps the mirror', async () => {

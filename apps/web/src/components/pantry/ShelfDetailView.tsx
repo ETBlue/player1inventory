@@ -238,7 +238,15 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
 
   const axesFor = (item: PantryItem) =>
     filterConfig
-      ? deriveFilterAxes(item, filterConfig, tags, tagTypes, vendors, recipes)
+      ? deriveFilterAxes(
+          item,
+          filterConfig,
+          tags,
+          tagTypes,
+          vendors,
+          recipes,
+          displayName,
+        )
       : []
 
   // The dialog's item, re-read from `allItems` rather than the frozen

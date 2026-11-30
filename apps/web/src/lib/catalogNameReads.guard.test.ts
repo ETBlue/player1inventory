@@ -238,12 +238,7 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     task: 'D.5',
   },
   'hooks/useItemSearchTail.ts': { name: 4, task: 'D.4' },
-  'lib/importData.ts': {
-    name: 2,
-    task: 'D.3 (the names in the import conflict list)',
-  },
   'lib/inventoryLogDisplay.ts': { unit: 3, task: 'D.5' },
-  'lib/shelfUtils.ts': { name: 6, task: 'D.3' },
   'lib/sortUtils.ts': { name: 2, task: 'D.4' },
   'lib/tagSortUtils.ts': { name: 8, task: 'D.4' },
   'routes/cooking.tsx': { name: 5, task: 'D.4' },
