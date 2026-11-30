@@ -5,13 +5,19 @@ import {
   type Page,
   test,
 } from '@playwright/test'
+import { checkA11y, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL, LOCAL_WEB_URL } from '../constants'
+import { AXE_OPTIONS } from '../helpers/axe'
 import { seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
+import { readRows } from '../helpers/locationSeed'
+import { readStockAt } from '../helpers/stockReadback'
+import { ItemPage } from '../pages/ItemPage'
 import { PantryPage } from '../pages/PantryPage'
 import { SettingsPage } from '../pages/SettingsPage'
+import { makeGql } from '../utils/cloud'
 
 // Catalog names in two languages, PR 4 (web display), task D.6 of
 // docs/features/items/2026-11-29-catalog-name-i18n-plan.md.
@@ -29,6 +35,18 @@ import { SettingsPage } from '../pages/SettingsPage'
 //   `names[appLanguage]` with no fallback would show an empty heading.
 // - Test 4: the item row has no `names` at all, only `name: '牛奶'`. Only the
 //   Dexie v23 upgrade (the template fill) gives it the EN name "Milk".
+//
+// The form tests (catalog names PR 5, task F.5) read every write back from
+// the BACKEND (IndexedDB in local, GraphQL in cloud): a field shows typed or
+// picked text before anything is saved.
+// - Test 5: Tofu has an EN name only. Only a save that sends the fold's TW
+//   name gives it one, and the TW app then shows 豆腐.
+// - Tests 6 and 7: a pick sets BOTH names of the unit. A pick that set only
+//   the app language would store `{ en: 'bottle' }`, and the field would
+//   still read "bottle".
+// - Test 8: the pick is saved through the unit switch (`applyUnitSwitch`),
+//   a different write from a plain save. Flour is stocked at two locations
+//   with different numbers, so both conversions are checked.
 
 const HOME = 'HOME'
 const MILK = 'aaaaaaaa-c47a-0000-0000-000000000001'
@@ -306,4 +324,336 @@ test('user keeps their names after the update', async ({ page, baseURL }) => {
   )
   expect(stored.version).toBeGreaterThanOrEqual(230)
   expect(stored.names).toEqual({ tw: '牛奶', en: 'Milk' })
+})
+
+// ─── The form (catalog names PR 5, task F.5) ─────────────────────────────────
+
+const OFFICE = 'OFFICE'
+const TOFU = 'aaaaaaaa-c47a-0000-0000-000000000011'
+const JAM = 'aaaaaaaa-c47a-0000-0000-000000000012'
+const FLOUR = 'aaaaaaaa-c47a-0000-0000-000000000013'
+
+const FORM_FIXTURE: Fixture = {
+  locations: [
+    // Keep the default location first (e2e/CLAUDE.md, "Location order is
+    // assigned differently in the two modes")
+    { key: HOME, name: 'My Home', isDefault: true },
+    { key: OFFICE, name: 'Office' },
+  ],
+  vendors: [],
+  items: [
+    { id: TOFU, name: 'Tofu', names: { en: 'Tofu' } },
+    // No package unit: the app shows "pack"
+    { id: JAM, name: 'Jam', names: { en: 'Jam', tw: '果醬' } },
+    {
+      id: FLOUR,
+      name: 'Flour',
+      names: { en: 'Flour', tw: '麵粉' },
+      targetUnit: 'package',
+      amountPerPackage: 500,
+    },
+  ],
+  stocks: [
+    { itemId: TOFU, location: HOME, packedQuantity: 1, targetQuantity: 2 },
+    { itemId: JAM, location: HOME, packedQuantity: 2, targetQuantity: 4 },
+    {
+      itemId: FLOUR,
+      location: HOME,
+      packedQuantity: 1,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    },
+    // A second location with other numbers: the unit switch converts each
+    // location from its own row
+    {
+      itemId: FLOUR,
+      location: OFFICE,
+      packedQuantity: 1,
+      targetQuantity: 6,
+      refillThreshold: 3,
+    },
+  ],
+  shelves: [],
+  recipes: [],
+}
+
+type NameMap = { en?: string; tw?: string }
+type StoredNames = {
+  names: NameMap
+  packageUnitNames: NameMap
+  measurementUnitNames: NameMap
+  targetUnit: string
+}
+
+const ITEM_NAMES = `query ($id: ID!) {
+  item(id: $id) {
+    targetUnit
+    names { lang value }
+    packageUnitNames { lang value }
+    measurementUnitNames { lang value }
+  }
+}`
+
+type Pairs = { lang: string; value: string }[]
+
+const fromPairs = (pairs: Pairs): NameMap =>
+  Object.fromEntries(pairs.map((p) => [p.lang, p.value]))
+
+/** The item's three name maps, read from the backend of this project. */
+async function readItemNames(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  itemId: string,
+): Promise<StoredNames | undefined> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { item } = await makeGql(request)<{
+      item: {
+        targetUnit: string
+        names: Pairs
+        packageUnitNames: Pairs
+        measurementUnitNames: Pairs
+      } | null
+    }>(ITEM_NAMES, { id: itemId })
+    if (!item) return undefined
+    return {
+      names: fromPairs(item.names),
+      packageUnitNames: fromPairs(item.packageUnitNames),
+      measurementUnitNames: fromPairs(item.measurementUnitNames),
+      targetUnit: item.targetUnit,
+    }
+  }
+  const row = (await readRows(page, 'items')).find((r) => r.id === itemId)
+  if (!row) return undefined
+  return {
+    names: (row.names as NameMap | undefined) ?? {},
+    packageUnitNames: (row.packageUnitNames as NameMap | undefined) ?? {},
+    measurementUnitNames:
+      (row.measurementUnitNames as NameMap | undefined) ?? {},
+    targetUnit: row.targetUnit as string,
+  }
+}
+
+async function seedForm(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<Record<string, string>> {
+  if (baseURL === CLOUD_WEB_URL) return seedCloudFixture(request, FORM_FIXTURE)
+  return seedLocalFixture(page, FORM_FIXTURE)
+}
+
+/**
+ * The "Other languages" fold of one name field (`LocalizedNameField`, a
+ * `<details>`). The Info tab has three folds, so it is found by the id of
+ * the TW input inside it (`${id}-tw`).
+ */
+function foldOf(page: Page, fieldId: string): Locator {
+  return page.locator('details').filter({ has: page.locator(`#${fieldId}-tw`) })
+}
+
+async function openFold(page: Page, fieldId: string) {
+  const fold = foldOf(page, fieldId)
+  await fold.locator('summary').click()
+  await expect(fold).toHaveAttribute('open', '')
+}
+
+/** The unit list (`UnitSuggestions`, a Radix Popover in a portal). */
+function unitList(page: Page): Locator {
+  return page.getByRole('listbox', { name: 'Suggested units' })
+}
+
+test('user can type a name in the other language', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Tofu, with an EN name only, in an English app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  await seedForm(page, request, baseURL)
+  await page.goto(`/items/${TOFU}`)
+  await expect(page.locator('#name')).toHaveValue('Tofu')
+
+  // When the user opens "Other languages" under the name, types 豆腐 in the
+  // Traditional Chinese field, and saves
+  await openFold(page, 'name')
+  await page
+    .getByRole('textbox', { name: 'Name (Traditional Chinese)', exact: true })
+    .fill('豆腐')
+  await new ItemPage(page).saveExisting()
+
+  // Then the item stores both names
+  await expect
+    .poll(
+      async () => (await readItemNames(page, request, baseURL, TOFU))?.names,
+    )
+    .toEqual({ en: 'Tofu', tw: '豆腐' })
+
+  // And after the user switches the app to Taiwanese Mandarin, the pantry
+  // card shows 豆腐
+  const sidebar = await new SettingsPage(page).openUserSidebar()
+  await expect(cardHeading(page, 'Tofu')).toBeVisible()
+  await chooseLanguage(page, sidebar, 'Language', 'Taiwanese Mandarin')
+  await expect(cardHeading(page, '豆腐')).toBeVisible()
+  await expect(cardHeading(page, 'Tofu')).toHaveCount(0)
+})
+
+test('user can pick a unit from the list in the quick edit dialog', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Jam, with no package unit, in an English app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  await seedForm(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+
+  // When the user opens Stock settings in the quick edit dialog and types
+  // "bott" in Package Unit
+  await pantry.clickQuickUpdate('Jam')
+  await expect(pantry.getQuickUpdateDialog()).toBeVisible()
+  await pantry.openQuickUpdateSettings()
+  const field = pantry.getQuickUpdatePackageUnitInput()
+  await field.fill('bott')
+
+  // Then the list shows "bottle · 瓶", outside the dialog's section (a
+  // portal), and the user picks it
+  await expect(field).toHaveAttribute('aria-expanded', 'true')
+  await unitList(page).getByRole('option', { name: 'bottle · 瓶' }).click()
+  await expect(unitList(page)).toHaveCount(0)
+  await expect(field).toHaveValue('bottle')
+
+  // When the user updates and applies the change
+  await pantry.submitQuickUpdate()
+  await expect(pantry.getSettingsConfirmDialog()).toBeVisible()
+  await pantry.applySettingsChange()
+
+  // Then the item stores the unit in both languages
+  await expect
+    .poll(
+      async () =>
+        (await readItemNames(page, request, baseURL, JAM))?.packageUnitNames,
+    )
+    .toEqual({ en: 'bottle', tw: '瓶' })
+})
+
+test('user can pick a unit from the list on the Info tab', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Jam, with no package unit, in an English app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  await seedForm(page, request, baseURL)
+  await page.goto(`/items/${JAM}`)
+  const field = page.locator('#packageUnit')
+  await expect(field).toHaveValue('')
+
+  // When the user types "box" in Package Unit and picks "box · 盒"
+  await field.fill('box')
+  await unitList(page).getByRole('option', { name: 'box · 盒' }).click()
+  await expect(field).toHaveValue('box')
+  // And the fold under the field shows the TW name before saving
+  await expect(foldOf(page, 'packageUnit').locator('summary')).toContainText(
+    '盒',
+  )
+
+  // And saves
+  await new ItemPage(page).saveExisting()
+
+  // Then the item stores the unit in both languages
+  await expect
+    .poll(
+      async () =>
+        (await readItemNames(page, request, baseURL, JAM))?.packageUnitNames,
+    )
+    .toEqual({ en: 'box', tw: '盒' })
+})
+
+test('user can pick a measurement unit and switch to it on the Info tab', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Flour, 500 per pack, tracked in packages, stocked at My Home
+  // (target 2, refill 1) and at Office (target 6, refill 3)
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  const locationIds = await seedForm(page, request, baseURL)
+  const home = locationIds[HOME] as string
+  const office = locationIds[OFFICE] as string
+  await page.goto(`/items/${FLOUR}`)
+
+  // When the user tracks it in measurement, types 公克 in Measurement Unit
+  // and picks "g · 公克"
+  await page.getByRole('switch', { name: 'Track in measurement' }).click()
+  const field = page.locator('#measurementUnit')
+  await expect(field).toBeEnabled()
+  await field.fill('公克')
+  await unitList(page).getByRole('option', { name: 'g · 公克' }).click()
+  await expect(field).toHaveValue('g')
+
+  // And saves: the converted amounts dialog asks first
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const confirm = page.getByRole('alertdialog', {
+    name: 'Update stock numbers?',
+  })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: /update & save/i }).click()
+
+  // Then the item tracks in grams, with the unit in both languages
+  await expect
+    .poll(async () => {
+      const stored = await readItemNames(page, request, baseURL, FLOUR)
+      return [stored?.targetUnit, stored?.measurementUnitNames]
+    })
+    .toEqual(['measurement', { en: 'g', tw: '公克' }])
+
+  // And each location is converted from its own numbers (× 500)
+  const numbers = async (locationId: string) => {
+    const row = await readStockAt(page, request, baseURL, FLOUR, locationId)
+    return [row?.targetQuantity, row?.refillThreshold]
+  }
+  await expect.poll(() => numbers(home)).toEqual([1000, 500])
+  await expect.poll(() => numbers(office)).toEqual([3000, 1500])
+})
+
+test('user can view the name fold and the unit list without accessibility violations in cloud', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL !== CLOUD_WEB_URL,
+    'Cloud only: a11y.spec.ts scans the same page in local and pwa',
+  )
+  // Given Jam's Info tab, in an English app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  await seedForm(page, request, baseURL)
+  await page.goto(`/items/${JAM}`)
+  await expect(page.locator('#name')).toHaveValue('Jam')
+
+  // When the user opens the name's "Other languages" fold, then types "b"
+  // in Package Unit, so the unit list is open
+  await openFold(page, 'name')
+  await page.locator('#packageUnit').fill('b')
+  await expect(unitList(page)).toBeVisible()
+
+  // Then the page, the open fold and the list (in a portal) pass axe
+  await injectAxe(page)
+  await checkA11y(page, undefined, AXE_OPTIONS)
 })

@@ -877,6 +877,40 @@ async function seedCookingFixture(
   ])
 }
 
+// Catalog names PR 5 (task F.5): open the "Other languages" fold of one name
+// field (`LocalizedNameField`, a `<details>`). The fold is found by the id of
+// the input inside it (`${fieldId}-tw` in an EN app), because the item Info
+// tab has three folds.
+async function openNameFold(
+  page: import('@playwright/test').Page,
+  fieldId: string,
+) {
+  const fold = page
+    .locator('details')
+    .filter({ has: page.locator(`#${fieldId}-tw`) })
+  await fold.locator('summary').click()
+  await expect(fold).toHaveAttribute('open', '')
+}
+
+// Open the item Info tab with the name fold open AND the unit list open
+// (`UnitSuggestions`, a Radix Popover in a portal under `document.body`, so a
+// whole-page scan covers it). The list opens on typing; a click outside it
+// closes it, so the fold is opened first.
+async function openInfoTabWithFoldAndUnitList(
+  page: import('@playwright/test').Page,
+  baseURL: string | undefined,
+  itemId: string,
+) {
+  await page.goto(`${baseURL}/items/${itemId}/`)
+  await page.waitForURL(`**/items/${itemId}/`)
+  await page.waitForLoadState('networkidle')
+  await openNameFold(page, 'name')
+  await page.locator('#packageUnit').fill('b')
+  await expect(
+    page.getByRole('listbox', { name: 'Suggested units' }),
+  ).toBeVisible()
+}
+
 test.describe('detail page a11y', () => {
   // Item detail page (/items/:id)
   test('user can view item detail page without accessibility violations', async ({
@@ -1101,6 +1135,34 @@ test.describe('detail page a11y', () => {
     await page.goto(`/settings/household/shelves/${shelfId}/`)
     await page.waitForURL(`**/settings/household/shelves/${shelfId}/**`)
     await page.waitForLoadState('networkidle')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // Catalog names PR 5 (task F.5): the fold and the unit list
+  test('user can view the item name fold and the unit list without accessibility violations', async ({
+    page,
+    baseURL,
+  }) => {
+    // Given a seeded item, with the name fold and the unit list open
+    const itemId = await seedItem(page)
+    await openInfoTabWithFoldAndUnitList(page, baseURL, itemId)
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the tag name fold without accessibility violations', async ({
+    page,
+  }) => {
+    // Given a seeded tag, on its detail page with the name fold open
+    const tagId = await seedTag(page)
+    await page.goto(`/settings/household/tags/${tagId}/`)
+    await page.waitForLoadState('networkidle')
+    await openNameFold(page, 'tag-name')
     await injectAxe(page)
 
     // Then there should be no violations
@@ -1633,6 +1695,33 @@ test.describe('dark mode a11y', () => {
     await page.goto(`/settings/household/shelves/${shelfId}/`)
     await page.waitForURL(`**/settings/household/shelves/${shelfId}/**`)
     await page.waitForLoadState('networkidle')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the item name fold and the unit list without accessibility violations in dark mode', async ({
+    page,
+    baseURL,
+  }) => {
+    // Given a seeded item with dark mode, the name fold and the unit list open
+    const itemId = await seedItem(page)
+    await openInfoTabWithFoldAndUnitList(page, baseURL, itemId)
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the tag name fold without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given a seeded tag with dark mode, on its detail page with the fold open
+    const tagId = await seedTag(page)
+    await page.goto(`/settings/household/tags/${tagId}/`)
+    await page.waitForLoadState('networkidle')
+    await openNameFold(page, 'tag-name')
     await injectAxe(page)
 
     // Then there should be no violations
