@@ -805,6 +805,41 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   fixture cannot tell the two apart).
 - Commit: `feat(pantry): show the stock settings in the quick edit dialog`.
 
+**As built (Q.6):**
+
+- **Where Q.6 stops.** Update calls `onSubmit(stock, { updates, plan })` directly. The plan
+  is built from `settingsAccess.plan(localSettings)` when Update is pressed, never in an
+  effect (the plan function gets a new identity on every cloud render). No confirm: that
+  is Q.7. Only two of the new i18n keys are added (`settings.toggle`,
+  `settings.consumableOnInfoTab`); the four confirm keys come with Q.7.
+- **Seeding on open is state set during render, not an effect.** A `wasOpen` state is
+  compared with `isOpen`; on false → true every local value is set again from the item.
+  On mount the `useState` starts hold the item's values. A new `item` while open changes
+  nothing. No existing test failed because of this change.
+- **The consume amount keeps its typed text as a draft**, the same rule as `ItemForm`'s
+  `numericInputProps`. The value the dialog compares is the number the text means: `'1.0'`
+  over a stored `1` is no change, and `''` or `'-'` is `NaN`, which counts as a change and
+  keeps Update off. Leaving the field turns a text that is not a number into 0 (the error
+  shows), so in a real browser `+` on an emptied field steps from 0. The dialog does not
+  promise "steps from the last number".
+- **An invalid consume amount blocks Update only when the consume amount CHANGED.** An old
+  item stored with consume amount 0 shows the error in the section, but a stock-only Update
+  still works (test: `user can save a stock change on an item stored with consume amount
+  0`). The plan did not say this; blocking on the error alone would have broken the quick
+  edit of every such item.
+- **The labels read the local package unit everywhere the dialog showed `item.packageUnit`**:
+  Packed, the package-mode Unpacked / Target / Refill unit, and the preview's unit word.
+- **Turning Consumable off keeps a snapshot** of unpacked, target and refill and sets them
+  with `toNonConsumableQuantities`; turning it on again puts the snapshot back (an edit made
+  while it was off is lost then, as decision 4 says).
+- **The four pantry view tests now mock `@/hooks/useItems`, not the `@/hooks` barrel.** The
+  views save through `useQuickUpdateSave`, which imports `./useItems` directly, so a barrel
+  mock did not reach it and 8 tests failed. The assertions did not change.
+- **Extra tests beyond the plan's list:** the `1.0` test and the empty / 0 / valid test
+  (carry notes), the consume amount 0 control, the role-loading control (no note), the
+  stock-only control while the plan is `null`, the `readsFailed` line, and the stepper size
+  (`h-7` buttons and input, the same `sizeClasses` as the Packed stepper).
+
 ### Q.7 The confirm
 
 - In `QuickUpdateDialog`, Update with a changed setting opens an `AlertDialog` on top:
