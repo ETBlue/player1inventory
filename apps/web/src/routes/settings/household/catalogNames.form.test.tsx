@@ -11,7 +11,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
@@ -122,6 +122,35 @@ describe(
         expect((await db.tags.get(tag.id))?.names).toEqual({
           en: 'Dairy',
           tw: 'Dairy TW',
+        }),
+      )
+    })
+
+    it('user renames a tag type in TW and the EN name stays', async () => {
+      // Given a tag type with both names
+      const tagType = await createTagType({
+        name: 'Category',
+        names: { en: 'Category', tw: '類別' },
+        color: TagColor.blue,
+      })
+      renderAt('/settings/household/tags')
+
+      // When the user opens its edit dialog and types a Latin TW name
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: '編輯' }, APP_LOAD_WAIT),
+      )
+      const dialog = await screen.findByRole('dialog')
+      const field = await within(dialog).findByDisplayValue('類別')
+      await user.clear(field)
+      await user.type(field, 'Kind')
+      await user.click(within(dialog).getByRole('button', { name: SAVE }))
+
+      // Then only the TW name changed
+      await waitFor(async () =>
+        expect((await db.tagTypes.get(tagType.id))?.names).toEqual({
+          en: 'Category',
+          tw: 'Kind',
         }),
       )
     })
