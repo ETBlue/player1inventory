@@ -2644,93 +2644,148 @@ Apply the **Commit Splitting** rule — one commit per logical concern. See `###
 
 ### Pull Requests and Agent Reports
 
-**One structure, two audiences.** The same shape applies to a PR description and to
-what an agent reports back — a subagent to the main session, or the main session to
-the user. Both are read by someone deciding whether to trust the work.
+**One structure, two audiences.** A PR description and an agent report (a subagent to
+the main session, or the main session to the user) use the same shape. Both are read
+by someone who decides whether to trust the work. A subagent's report often becomes
+the PR description. (Owner format, 2026-11-30.)
 
-Use these sections, in this order. **Omit a section that would be empty.** An empty
-heading is worse than no heading: it reads as "nothing went wrong" when it means
-"nothing was written".
+**Five sections, in this order.** Omit a section, or a part, that would be empty. An
+empty heading reads as "nothing went wrong" when it means "nothing was written".
 
 ```
-## Summary
-Four things, in this order:
-1. Where this sits in the bigger picture, and what problem it solves.
-2. How it relates to other branches and PRs — what blocks it, what it blocks,
-   what must merge or deploy first.
-3. **What the user gets (UX)** once this is merged AND deployed.
-4. **What the developer gets (DX)** — see below.
+## 1. Goals
+The high-level problem, feature or need. One or two short sentences.
 
-## Solutions
-What was explored, what was adopted, what was abandoned — and why each.
+| As a | I want | So that I can |
+|---|---|---|
+| household owner | <what they want> | <their need> |
+| app coder (also an AI agent) | … | … |
 
-## Bugs found and fixed
-Defects that existed before this work, or that this work introduced and then fixed.
+## 2. Positioning
+Design: <link>. Plan: <link>. This PR is <n> of <total>.
 
-## Traps discovered and avoided
-Things that would have been wrong, caught before they shipped.
+Done before this PR:
+- PR 1 (#456) template — merged, deployed (release #459)
+- PR 2 (#458) server — merged, deployed (release #459)
 
-## Other insights
-Anything a future reader needs that fits nowhere above.
+This PR:
+- PR 3 web data: tasks W.1–W.7
 
-## Test Plan
-- [ ] <verification steps, with real numbers>
+After this PR:
+- PR 4 web display
+- PR 5 form
+- PR 6 suggestions
 
-## Known gaps
-What is still missing, still owed, or still unproven.
+Order rules:
+- <what must merge or deploy first; what this PR blocks>
+
+Earlier work on the same problem:
+- 2026-09-20 <what changed> — <link to the design, plan or commit>
+
+## 3. Before and after
+| Where | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
+| <an app page, e.g. Pantry › quick edit dialog> | … | … |
+| <a repo doc, e.g. root `CLAUDE.md`> | … | … |
+| <a developer interface, e.g. the terminal, VS Code, CI> | … | … |
+
+## 4. Implementation
+### Problems and solutions
+| Problem | Chosen | Rejected, and why |
+|---|---|---|
+### Bugs found and fixed
+| Bug | Cause | Fix |
+|---|---|---|
+(defects that existed before this work, or that this work added and then fixed)
+### Traps discovered and avoided
+### Known gaps
+### What the plan got wrong
+| The plan, design or brief said | What was true | What was done instead |
+|---|---|---|
+### Other notes
+
+## 5. Test plan
+- [ ] <command> — <real numbers: counts before and after, exact failure text>
 ```
 
-**Why the Summary has those four parts.** A reader who was not in the session
-cannot reconstruct any of them from a diff. "What changed" is visible in the files;
-where it sits, what it depends on, and what the two audiences gain are not.
+**Writing rules for every section:**
 
-**Point 3 is the one most often skipped, and it is the honest test.** If a PR
-gives the user nothing yet — groundwork, a column nothing reads, a fake that only
-tests can see — say exactly that. "Nothing user-visible; it unblocks X" is a
-complete and useful answer. Inventing a user benefit is worse than admitting there
-is none.
+- Use a table when you can. Else use bullets. Use a plain paragraph only for a short
+  description or an extra note.
+- Use the shortest sentence that keeps the facts.
+- Keep exact names, numbers, error texts and warnings.
 
-**Point 4 — what the developer gets (DX) — is required, not optional.** The
-developer is a stakeholder of this project too, and most work in this repo changes
-their day more than it changes the end user's. A PR with "nothing user-visible" is
-very often the PR with the largest DX gain, so stopping at point 3 makes the work
-look empty when it is not.
+**Positioning lists EVERY PR of the feature**, in three bullet lists: *Done before this
+PR*, *This PR*, *After this PR*. A big feature has 5 to 10 PRs, so the reader sees the
+rough share that is done. Each bullet: the PR's number in the plan, its GitHub number when
+it has one, a few words, and its state (merged, deployed, open, not started). A one-PR
+change says "This PR is 1 of 1" and leaves the other two lists out.
 
-Say which of these the change gives, with the specifics:
+**Positioning also lists earlier work on the same problem**, when there is any: earlier
+designs, plans, bug docs or commits that changed the same area. Each bullet: the date, a few
+words on what changed, and a link (a doc path, or a commit / PR). Newest first. Find them with `git log -S`
+on the changed text and a search of `docs/` and `docs/INDEX.md`. Leave the list out when
+nothing earlier exists.
 
-| DX gain | What to write |
+**Stakeholders.** List everyone the result affects, one user story each, in three columns:
+*As a* | *I want* | *So that I can*. Common stakeholders in this repo: user, household owner,
+household manager, household member, location organizer, location participant, location
+viewer, product owner, app coder (a person or an AI agent), app maintainer, site
+administrator. Name only the ones this PR touches.
+
+**Before and after is grouped by WHERE the change happens**, not by stakeholder. One row
+per place:
+
+| Kind of place | Examples |
 |---|---|
-| Less to remember | the rule or count that no longer has to be carried in someone's head |
-| Fewer ways to get it wrong | the mistake that is now impossible, or now caught |
-| Faster feedback | the command, and the before/after time |
-| Less code to maintain | files, call sites or markers deleted, with counts |
-| A failure that now has a name | the error text or test that replaces a silent wrong answer |
-| Honest documentation | the stale claim that was corrected, and where it had been copied to |
+| a page or dialog in the app UI | Pantry, item Info tab, quick edit dialog, Settings › Tags |
+| a doc in the repo | root `CLAUDE.md`, a design doc, the design guide site |
+| a developer interface | the terminal (`pnpm test`, E2E gate), VS Code (types, `tsc`), CI, Storybook |
+| a data store or API | Dexie, the GraphQL schema, a backup file |
 
-The same honesty rule as point 3 applies in reverse: if a change **costs** DX —
-one more hand-maintained list, one more thing to keep in sync, a slower gate —
-say that too, and say why it was worth it. A section that only ever reports gains
-stops being read.
+**Before and after is the honest test.**
 
-**This applies to design docs and plans as well as PRs.** Both carry a *What the
-user gets* section and a *What the developer gets* section, for the same reason.
+- If a PR changes nothing in the app UI yet (groundwork, a column nothing reads, a fake only
+  tests see), say so in one row: "App UI: no change yet; it unblocks X". Never invent a
+  benefit.
+- Developer places are required when they change. A PR with nothing user-visible is often
+  the one with the biggest developer gain. Name it: less to remember, fewer ways to get it
+  wrong, faster feedback, less code (with counts), a failure that now has a name, an honest
+  doc.
+- If a change COSTS the developer something (one more list to keep in sync, a slower gate),
+  put it in the "after" cell too, and say why it was worth it.
+- "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
+  nothing. *Positioning* says which has happened.
 
-**"Merged AND deployed" is deliberate.** A merged PR that has not been deployed
-gives the user nothing. Say which of the two has happened.
+**Bugs found and fixed** lists real defects: ones that existed before this work, and ones
+this work added and then fixed before the PR. Give each its cause and its fix. A bug
+found but NOT fixed goes under *Known gaps* instead.
 
-**Distinguish Solutions from Traps.** A *solution* is a choice between workable
-options — say what you picked, what you rejected, and why. A *trap* is something
-that would have been wrong: a test that could not fail, a fixture that could not
-tell two implementations apart, a comment asserting something untrue. Traps are
-worth their own section because they are the part nobody can see in the diff.
+**What the plan got wrong** is its own heading, in PRs and in agent reports. List each
+instruction in the plan, the design or the task brief that was wrong, unclear or impossible,
+what was really true, and what was done instead. An agent that quietly works around a bad
+instruction leaves the next agent to hit it.
 
-**Test Plan carries real numbers**, not "tests pass". Counts before and after,
-the exact command, the exact failure text. See *Proving a Test Works* above — "I
-added tests" and "I verified these tests fail without the behaviour" are different
-claims, and only the second one means anything.
+**Problems and solutions vs traps.** A *solution* is a choice between workable options:
+what you picked, what you rejected, and why. A *trap* is something that would have been
+wrong: a test that could not fail, a fixture that could not tell two implementations
+apart, a comment that said something untrue. Traps get their own heading because nobody
+can see them in the diff.
 
-**Known gaps is not optional when gaps exist.** A PR that says nothing is missing,
-when something is, has made its reviewer's job harder rather than easier.
+**Known gaps is required when gaps exist.** A PR that says nothing is missing, when
+something is, makes the reviewer's job harder.
+
+**Test plan carries real numbers**, not "tests pass": counts before and after, the exact
+command, the exact failure text. See *Proving a Test Works* above. "I added tests" and "I
+verified these tests fail without the behaviour" are different claims; only the second
+one means anything.
+
+**Design docs and plans** still carry *What the user gets* and *What the developer gets*.
+They may use the same user story table and before/after table instead.
+
+History: until 2026-11-30 the first section was a four-part *Summary* (where it sits,
+relations, UX, DX), followed by *Solutions*, *Bugs found and fixed*, *Traps*, *Other
+insights*, *Test Plan* and *Known gaps*. The same facts now live in the five sections.
 
 After creating the PR, attach it to the relevant milestone. **Use `gh api` — `gh milestone` is not a valid subcommand and `gh pr edit --milestone` does not work here:**
 
