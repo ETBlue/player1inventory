@@ -1331,6 +1331,48 @@ Write it first, so it lists the work of D.3 and D.4.
   Mutation: put back the "mirror equals name" condition → all three red.
 - Gate.
 
+**As built / corrections (D.5):**
+
+- **Units.** Every shown unit goes through `useUnitName()`: the item card
+  (`ItemStockSummary`), `QuickUpdateDialog`, `CartAmountDialog`, the cart row's amount
+  button, `GroupCard` (`defaultPackageUnit`), the item Log tab and the unit switch dialog.
+  `logUnitOf` / `logAmountsOf` take the shown units from the caller (`ShownUnits`:
+  `packageLabel`, `measurementLabel`). `getStockPreview` gets the shown package unit from
+  both callers; its own `DEFAULT_PACKAGE_UNIT` fallback is left for tests only. A new
+  helper, `rowUnitNames(row, field)` (`lib/catalogNameRows.ts`), reads a unit map with the
+  `withItemNames` rule (missing map: from the old field; empty map: no unit).
+- **The first test fixture was changed** (carry note from D.1): "`packageUnit: 'pack'` and
+  no maps shows 包" needs a unit-table lookup the design does not ask for. The tests use
+  an EMPTY unit map (shows 包 / "pack") and maps with both languages instead. Known gap: a
+  web bundle from before PR 3 sends `packageUnit` only, so the server stores
+  `{ en: 'pack' }`, and that item shows "pack" in a TW app.
+- **The one name field.** `lib/nameField.ts` holds the rule: `nameFieldText`,
+  `nameFieldPlaceholder`, `withNameFieldText` (raw text, so a space can be typed),
+  `sameNames`, `hasAnyName`, `nameSave`. `ItemForm` holds the name and both units as
+  MAPS (`names`, `packageUnitNames`, `measurementUnitNames` replace `name`, `packageUnit`,
+  `measurementUnit` in `ItemFormValues`). `TagInfoForm`, `TagTypeInfoForm`,
+  `VendorInfoForm`, `RecipeInfoForm` and the shelf page keep their text state and give
+  `onSave` a `NameSave` (`{ name, names }`); the pages pass `names` as the hooks'
+  `newNames`. Required only when no language has a name (D5); the empty field shows the
+  other language as its placeholder.
+- **`useApplyUnitSwitch` takes `newNames` now** (the plan had it in PR 5 task F.4). The
+  Info tab saves through it when the tracked unit changes, so without it a rename made in
+  the same save would be sent as `name` only. The server already applies maps there.
+- **Creates are unchanged** (not what the plan said). The plan's "each edit form and create
+  dialog" would change about 15 create paths (dialogs, search Create, the item tabs' New
+  buttons). They still send the typed `name`, and the new row's language comes from the
+  text (`namesFromLegacyName`). The reads of the typed name in `tags/index.tsx` and
+  `shelves/index.tsx` are in the guard's `NOT_CATALOG` with that reason. To decide with
+  PR 5's `LocalizedNameField` (`fold={false}`).
+- **The guard's `NOT_MOVED_YET` is empty and deleted.**
+- **The cloud restore sends every map** (`nameImportFields`, `unitImportFields`). The
+  three W.5 gaps are closed. The cloud E2E test that pinned the gap now expects both
+  names and the EN mirror; it has not run in Playwright yet.
+- **A test trap.** The local "only `name`" rule sets the language of the TEXT. So a test
+  that types a Han name into the TW field passes even when a page forgets `newNames`. The
+  route tests type a Latin name into the TW field; then a missing `newNames` replaces the
+  EN name and the test fails.
+
 ### D.6 E2E, browser check, docs, gate
 
 - New `e2e/tests/catalog-names.spec.ts`, in `local` and in `CLOUD_SPECS` (not `NEON_SPECS`):
