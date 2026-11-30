@@ -3,14 +3,17 @@
 //
 // Most tests run in a TW app, so a field that edits the wrong language, or
 // that shows the EN name as a value, fails.
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { useState } from 'react'
+import { createRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import { sameNames } from '@/lib/nameField'
 import type { LocalizedNames } from '@/types'
-import { LocalizedNameField } from './LocalizedNameField'
+import {
+  LocalizedNameField,
+  type LocalizedNameFieldProps,
+} from './LocalizedNameField'
 
 // A controlled host, like a form: it keeps the map and reports each change
 function Host({
@@ -18,11 +21,14 @@ function Host({
   onChange,
   required,
   fold,
+  extra,
 }: {
   initial: LocalizedNames
   onChange: (next: LocalizedNames) => void
   required?: boolean
   fold?: boolean
+  /** Any other prop of the field */
+  extra?: Partial<LocalizedNameFieldProps>
 }) {
   const [value, setValue] = useState(initial)
   return (
@@ -36,8 +42,17 @@ function Host({
       }}
       {...(required !== undefined ? { required } : {})}
       {...(fold !== undefined ? { fold } : {})}
+      {...extra}
     />
   )
+}
+
+// The fold's summary. Its value sits in its own span, so the text is
+// matched on the whole `<summary>` element.
+function foldSummary(): HTMLElement {
+  return screen.getByText(/^(其他語言|Other languages)/, {
+    selector: 'summary',
+  })
 }
 
 function lastCall(onChange: ReturnType<typeof vi.fn>): LocalizedNames {
@@ -173,12 +188,10 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     render(<Host initial={{ en: 'Milk', tw: '牛奶' }} onChange={vi.fn()} />)
 
     // Then the summary names the other value
-    expect(screen.getByText('其他語言 · Milk')).toBeInTheDocument()
+    expect(foldSummary()).toHaveTextContent(/^其他語言 · Milk$/)
     // And the fold is closed. (jsdom keeps the fold's input in the DOM,
     // so the `open` attribute is what tells closed from open.)
-    expect(
-      screen.getByText('其他語言 · Milk').closest('details'),
-    ).not.toHaveAttribute('open')
+    expect(foldSummary().closest('details')).not.toHaveAttribute('open')
   })
 
   it('user sees only "Other languages" when the other name is missing', () => {
@@ -186,7 +199,7 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     render(<Host initial={{ tw: '牛奶' }} onChange={vi.fn()} />)
 
     // Then the summary has no value after it
-    expect(screen.getByText('其他語言')).toBeInTheDocument()
+    expect(foldSummary()).toHaveTextContent(/^其他語言$/)
   })
 
   it('user can type in the fold, and only that language changes', async () => {
@@ -196,10 +209,8 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     render(<Host initial={{ en: 'Milk', tw: '牛奶' }} onChange={onChange} />)
 
     // When the user opens the fold and types a new EN name
-    await user.click(screen.getByText('其他語言 · Milk'))
-    expect(
-      screen.getByText('其他語言 · Milk').closest('details'),
-    ).toHaveAttribute('open')
+    await user.click(foldSummary())
+    expect(foldSummary().closest('details')).toHaveAttribute('open')
     const english = screen.getByRole('textbox', { name: '名稱（英文）' })
     expect(english).toHaveValue('Milk')
     await user.clear(english)
@@ -209,7 +220,7 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     expect(lastCall(onChange)).toEqual({ en: 'Whole milk', tw: '牛奶' })
     expect(screen.getByRole('textbox', { name: '名稱' })).toHaveValue('牛奶')
     // And the summary follows the new value
-    expect(screen.getByText('其他語言 · Whole milk')).toBeInTheDocument()
+    expect(foldSummary()).toHaveTextContent(/^其他語言 · Whole milk$/)
   })
 
   it('user can add a name in the other language through the fold', async () => {
@@ -220,7 +231,7 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     render(<Host initial={{ en: 'Milk' }} onChange={onChange} />)
 
     // When the user opens the fold and types the TW name
-    await user.click(screen.getByText('Other languages'))
+    await user.click(foldSummary())
     await user.type(
       screen.getByRole('textbox', { name: '名稱 (Traditional Chinese)' }),
       '牛奶',
@@ -235,7 +246,193 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     render(<Host initial={{}} onChange={vi.fn()} fold={false} />)
 
     // Then there is only the app-language field
-    expect(screen.queryByText('其他語言')).not.toBeInTheDocument()
+    expect(document.querySelector('summary')).toBeNull()
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
+  })
+})
+
+describe('LocalizedNameField: review fixes', () => {
+  it('user hears the required error as the description of the field', async () => {
+    // Given a TW app and a row with only a TW name
+    const user = userEvent.setup()
+    render(<Host initial={{ tw: '牛奶' }} onChange={vi.fn()} />)
+    const field = screen.getByRole('textbox', { name: '名稱' })
+    expect(field).not.toHaveAttribute('aria-describedby')
+
+    // When the user empties the only name
+    await user.clear(field)
+
+    // Then the error is the field's accessible description
+    expect(field).toHaveAccessibleDescription('此欄位為必填。')
+    expect(screen.getByText('此欄位為必填。')).toHaveAttribute(
+      'id',
+      'name-error',
+    )
+  })
+
+  it("keeps the caller's aria-describedby beside the error", () => {
+    // Given a caller hint and an empty required map
+    render(
+      <>
+        <p id="hint">提示</p>
+        <Host
+          initial={{}}
+          onChange={vi.fn()}
+          extra={{ inputProps: { 'aria-describedby': 'hint' } }}
+        />
+      </>,
+    )
+
+    // Then the description holds both
+    expect(
+      screen.getByRole('textbox', { name: '名稱' }),
+    ).toHaveAccessibleDescription('提示 此欄位為必填。')
+  })
+
+  it('user sees the other name win over the placeholder prop (D5)', () => {
+    // Given a TW app, a row with only an EN name, and a form placeholder
+    render(
+      <Host
+        initial={{ en: 'Milk' }}
+        onChange={vi.fn()}
+        extra={{ placeholder: 'e.g. x' }}
+      />,
+    )
+
+    // Then the placeholder is the EN name, not the form's text
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveAttribute(
+      'placeholder',
+      'Milk',
+    )
+  })
+
+  it('shows the placeholder prop when no other name exists', () => {
+    // Given a TW app and an empty map
+    render(
+      <Host
+        initial={{}}
+        onChange={vi.fn()}
+        required={false}
+        extra={{ placeholder: 'e.g. x' }}
+      />,
+    )
+
+    // Then the form's placeholder shows
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveAttribute(
+      'placeholder',
+      'e.g. x',
+    )
+  })
+
+  it('user who may only read sees read-only inputs in the fold too', async () => {
+    // Given a read-only field
+    const user = userEvent.setup()
+    render(
+      <Host
+        initial={{ en: 'Milk', tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{ readOnly: true }}
+      />,
+    )
+
+    // When the user opens the fold
+    await user.click(foldSummary())
+
+    // Then both inputs are read only
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveAttribute(
+      'readonly',
+    )
+    expect(
+      screen.getByRole('textbox', { name: '名稱（英文）' }),
+    ).toHaveAttribute('readonly')
+  })
+
+  it('a disabled field disables the fold inputs too', async () => {
+    // Given a disabled field
+    const user = userEvent.setup()
+    render(
+      <Host
+        initial={{ en: 'Milk', tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{ disabled: true }}
+      />,
+    )
+
+    // When the fold is opened
+    await user.click(foldSummary())
+
+    // Then both inputs are disabled
+    expect(screen.getByRole('textbox', { name: '名稱' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: '名稱（英文）' })).toBeDisabled()
+  })
+
+  it('gives the summary value the input classes', () => {
+    // Given a field whose inputs are capitalized
+    render(
+      <Host
+        initial={{ en: 'milk', tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{ inputClassName: 'capitalize' }}
+      />,
+    )
+
+    // Then the other name in the summary has the same class
+    expect(within(foldSummary()).getByText('milk')).toHaveClass('capitalize')
+  })
+
+  it('passes inputProps and the ref to the app-language input', async () => {
+    // Given a caller that needs a combobox, like a suggestion list
+    const user = userEvent.setup()
+    const ref = createRef<HTMLInputElement>()
+    const onFocus = vi.fn()
+    render(
+      <LocalizedNameField
+        ref={ref}
+        id="name"
+        label="名稱"
+        value={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        inputProps={{
+          role: 'combobox',
+          'aria-expanded': false,
+          'aria-controls': 'name-list',
+          'aria-autocomplete': 'list',
+          autoComplete: 'off',
+          onFocus,
+        }}
+      />,
+    )
+
+    // Then the attributes and the ref reach the app-language input
+    const field = screen.getByRole('combobox', { name: '名稱' })
+    expect(ref.current).toBe(field)
+    expect(field).toHaveAttribute('aria-expanded', 'false')
+    expect(field).toHaveAttribute('aria-controls', 'name-list')
+    expect(field).toHaveAttribute('aria-autocomplete', 'list')
+    expect(field).toHaveAttribute('autocomplete', 'off')
+    await user.click(field)
+    expect(onFocus).toHaveBeenCalled()
+  })
+
+  it('calls onKeyDown on the app-language input', async () => {
+    // Given a create dialog that saves on Enter
+    const user = userEvent.setup()
+    const onKeyDown = vi.fn()
+    render(
+      <Host
+        initial={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        fold={false}
+        extra={{ onKeyDown }}
+      />,
+    )
+
+    // When the user presses Enter in the field
+    await user.type(screen.getByRole('textbox', { name: '名稱' }), '{Enter}')
+
+    // Then the handler got the Enter key
+    expect(onKeyDown).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'Enter' }),
+    )
   })
 })

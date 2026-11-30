@@ -7,6 +7,12 @@ import * as stories from './LocalizedNameField.stories'
 const { TwBothNames, TwEnglishOnly, EnApp, CreateMode } =
   composeStories(stories)
 
+function foldSummary(): HTMLElement {
+  return screen.getByText(/^(其他語言|Other languages)/, {
+    selector: 'summary',
+  })
+}
+
 // The tests have no Storybook preview, so the story's `locale` global does
 // not reach i18n: each test sets the language itself
 afterEach(async () => {
@@ -18,7 +24,7 @@ describe('LocalizedNameField stories smoke tests', () => {
     await i18n.changeLanguage('tw')
     render(<TwBothNames />)
     expect(screen.getByRole('textbox', { name: '名稱' })).toHaveValue('牛奶')
-    expect(screen.getByText('其他語言 · Milk')).toBeInTheDocument()
+    expect(foldSummary()).toHaveTextContent(/^其他語言 · Milk$/)
   })
 
   it('TwEnglishOnly shows an empty field with the EN name as placeholder', async () => {
@@ -27,14 +33,14 @@ describe('LocalizedNameField stories smoke tests', () => {
     const field = screen.getByRole('textbox', { name: '名稱' })
     expect(field).toHaveValue('')
     expect(field).toHaveAttribute('placeholder', 'Milk')
-    expect(screen.getByText('其他語言 · Milk')).toBeInTheDocument()
+    expect(foldSummary()).toHaveTextContent(/^其他語言 · Milk$/)
   })
 
   it('EnApp shows the EN name and the TW name in the summary', async () => {
     await i18n.changeLanguage('en')
     render(<EnApp />)
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Milk')
-    expect(screen.getByText('Other languages · 牛奶')).toBeInTheDocument()
+    expect(foldSummary()).toHaveTextContent(/^Other languages · 牛奶$/)
   })
 
   it('CreateMode shows one field and no fold', async () => {
@@ -44,6 +50,6 @@ describe('LocalizedNameField stories smoke tests', () => {
       'placeholder',
       'e.g. Milk',
     )
-    expect(screen.queryByText(/Other languages/)).not.toBeInTheDocument()
+    expect(document.querySelector('summary')).toBeNull()
   })
 })

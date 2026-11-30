@@ -16,7 +16,17 @@
 // (`withNameFieldText` in `lib/nameField.ts`). A blank field removes its
 // language. The text is not trimmed here, so a space can be typed;
 // `nameSave` / `normaliseNames` trim when the map is saved.
-import type { KeyboardEventHandler, ReactNode } from 'react'
+//
+// The error shows under the app-language input with the id `${id}-error`,
+// and that input names it in `aria-describedby`. `inputProps` and the ref
+// reach the app-language input only (a suggestion list needs combobox
+// attributes, focus events and a ref, plan task F.3).
+import {
+  type ComponentProps,
+  forwardRef,
+  type KeyboardEventHandler,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -79,24 +89,39 @@ export interface LocalizedNameFieldProps {
   inputClassName?: string | undefined
   /** For the app-language input: a create dialog saves on Enter */
   onKeyDown?: KeyboardEventHandler<HTMLInputElement> | undefined
+  /**
+   * More props for the app-language input, spread after the component's
+   * own, so they win (for example `role="combobox"`, `aria-expanded`,
+   * `autoComplete="off"`, `onFocus`, `onBlur`, or an `onKeyDown` that
+   * replaces the prop above). Its `aria-describedby` is joined with the
+   * error id, not replaced.
+   */
+  inputProps?: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'id'>
 }
 
-export function LocalizedNameField({
-  id,
-  label,
-  value,
-  onChange,
-  required = true,
-  fold = true,
-  error,
-  placeholder,
-  suggestions,
-  readOnly,
-  disabled,
-  autoFocus,
-  inputClassName,
-  onKeyDown,
-}: LocalizedNameFieldProps) {
+export const LocalizedNameField = forwardRef<
+  HTMLInputElement,
+  LocalizedNameFieldProps
+>(function LocalizedNameField(
+  {
+    id,
+    label,
+    value,
+    onChange,
+    required = true,
+    fold = true,
+    error,
+    placeholder,
+    suggestions,
+    readOnly,
+    disabled,
+    autoFocus,
+    inputClassName,
+    onKeyDown,
+    inputProps,
+  },
+  ref,
+) {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const others = NAME_LANGUAGES.filter((lang) => lang !== language)
@@ -110,7 +135,11 @@ export function LocalizedNameField({
   const otherValues = others
     .map((lang) => clean[lang])
     .filter((name): name is string => name !== undefined)
-  const summary = [t('common.otherLanguages'), ...otherValues].join(' · ')
+  const errorId = `${id}-error`
+  const describedBy =
+    [inputProps?.['aria-describedby'], shownError ? errorId : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   const languageName = (lang: NameLanguage) => t(`common.nameLanguages.${lang}`)
 
@@ -119,6 +148,7 @@ export function LocalizedNameField({
       <div className="space-y-1">
         <Label htmlFor={id}>{label}</Label>
         <Input
+          ref={ref}
           id={id}
           value={nameFieldText(value, language)}
           placeholder={nameFieldPlaceholder(value, language) ?? placeholder}
@@ -131,9 +161,23 @@ export function LocalizedNameField({
           onKeyDown={onKeyDown}
           aria-required={missing || undefined}
           aria-invalid={shownError !== undefined || undefined}
-          className={inputClassName}
-          error={shownError}
+          className={cn(
+            inputClassName,
+            // The same red border as `Input`'s own `error` prop. The text is
+            // rendered below, because `Input` gives its error text no id.
+            shownError && 'border-importance-destructive-foreground',
+          )}
+          {...inputProps}
+          aria-describedby={describedBy}
         />
+        {shownError && (
+          <p
+            id={errorId}
+            className="text-sm text-importance-destructive-foreground mt-1"
+          >
+            {shownError}
+          </p>
+        )}
         {suggestions}
       </div>
 
@@ -145,7 +189,17 @@ export function LocalizedNameField({
               'text-foreground-muted',
             )}
           >
-            {summary}
+            {t('common.otherLanguages')}
+            {otherValues.length > 0 && (
+              <>
+                {' · '}
+                {/* The same classes as the inputs, so "capitalize" shows
+                    "Milk" here too */}
+                <span className={inputClassName}>
+                  {otherValues.join(' · ')}
+                </span>
+              </>
+            )}
           </summary>
           <div className="space-y-2 px-2 pb-2">
             {others.map((lang) => (
@@ -174,4 +228,4 @@ export function LocalizedNameField({
       )}
     </div>
   )
-}
+})
