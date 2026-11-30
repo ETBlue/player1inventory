@@ -871,6 +871,37 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   wording test goes red.
 - Commit: `feat(pantry): confirm a stock settings change for all locations`.
 
+**As built (Q.7):**
+
+- **The plan is built from `planSettings`, not `localSettings`**, when Update is pressed
+  (the fix of `5f2d1def`). The confirm keeps the stock values, the changed settings, the plan,
+  the stored consume amount and the unit for the conversion line in one state object
+  (`PendingConfirm`), so a refetch cannot change what the person reads or what is written.
+- **Update is the only guard against a setting that cannot be saved.** `handleSubmit` also
+  returns early on `settingsBlocked`, but that check is a negative control: removing it
+  leaves every test green, because Update is already disabled then. Apply is reachable only
+  through Update.
+- **The confirm closes after every save**, success or failure. After a failure the quick
+  edit dialog shows `common.saveFailed` with every value kept; the next Update builds a NEW
+  plan (test: the plan function is called twice).
+- **The `mt-2` gap:** the confirm sentence is a `block` span, and `ItemSettingsChangeLines`
+  sits in a `mt-2 block` span, rendered only when `planRewritesMore(plan)`.
+  `ItemSettingsChangeLines` itself did not change.
+- **`switchedToUnitOf({ targetUnit, measurementUnit, packageUnit })`** in
+  `lib/itemSettingsChange.ts`. The Info tab and the confirm both use it. A package item with
+  an empty package unit reads "pack" (`DEFAULT_PACKAGE_UNIT`). The dialog passes the item's
+  stored `targetUnit` and `measurementUnit` and its LOCAL package unit.
+- **`Cancel` is the only `AlertDialogCancel`**, so Radix focuses it when the confirm opens.
+  While the save runs it is disabled, and Escape is stopped in `onEscapeKeyDown`.
+- **The confirm tests assert table ROWS**: each location's cells (`my Garage`,
+  `0.5 → 0`, `3.5 → 4`, `0.5 → 1`) and the recipe row (`soup`, `3`, `3.3`), built by the real
+  `planItemSettingsChange`. The `ConfirmWithRecipes` smoke test reads one location row too.
+- **Four Q.6 tests now press Apply** after Update (`applyConfirm`): only the changed setting,
+  Consumable on again, the 0.1 step, and the float-noise plan. Their assertions did not change.
+- **Mutation (2) of this task named the wrong test.** With `AlertDialogAction` for Apply the
+  failure test stays green (the confirm closes on failure anyway). The test that goes red is
+  `user sees Apply spin, with Cancel and Escape off, while the save runs`.
+
 ### Q.8 The pantry, end to end in tests
 
 - Local, `components/pantry/quickEditSettings.test.tsx` through the real route tree and Dexie:
