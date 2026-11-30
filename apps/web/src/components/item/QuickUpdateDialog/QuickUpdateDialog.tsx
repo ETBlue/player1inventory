@@ -180,6 +180,15 @@ export function QuickUpdateDialog({
     ? changedStockSettings(item, localSettings)
     : {}
   const settingsChanged = Object.keys(settingsChanges).length > 0
+  // The plan must describe the same change as `settingsChanges`.
+  // `changedStockSettings` compares the consume amount to 12 figures, so a
+  // stored 0.30000000000000004 and a stepped-back 0.3 are no change. The
+  // plan compares with `!==`, so it gets the STORED number then; else it
+  // would adjust recipes for a consume amount that is not saved.
+  const planSettings: StockSettingsValues =
+    'consumeAmount' in settingsChanges
+      ? localSettings
+      : { ...localSettings, consumeAmount: item.consumeAmount }
   // An old item can be stored with consume amount 0 (the field shows the
   // error). That must not block a stock-only Update: only a CHANGED consume
   // amount has to be valid.
@@ -368,7 +377,7 @@ export function QuickUpdateDialog({
   async function handleSubmit() {
     // The plan is built now, from the values the person sees. In task Q.7 a
     // confirm sits in between and keeps it while it is open.
-    const plan = settingsChanged ? settingsAccess.plan?.(localSettings) : null
+    const plan = settingsChanged ? settingsAccess.plan?.(planSettings) : null
     if (settingsChanged && !plan) return
     setIsPending(true)
     setSaveFailed(false)

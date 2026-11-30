@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type {
-  QuickUpdateSettingsAccess,
-  QuickUpdateSettingsChange,
+import {
+  planItemSettingsChange,
+  type QuickUpdateSettingsAccess,
+  type QuickUpdateSettingsChange,
 } from '@/lib/itemSettingsChange'
 import { elementAt } from '@/test/narrow'
 import {
@@ -1619,6 +1620,55 @@ describe('QuickUpdateDialog — stock settings section', () => {
       screen.getByRole('spinbutton', { name: 'Packed (bottle)' }),
     ).toHaveValue(2)
     expect(packageUnitInput()).toHaveValue('bottle')
+  })
+
+  it('user sees no recipe change in the plan when the consume amount is stepped back to a stored value with float noise', async () => {
+    // Given an item stored with a noisy consume amount, in a recipe at 1, and
+    // the real plan builder
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    const item = makeItem({ consumeAmount: 0.30000000000000004 })
+    const settingsAccess: QuickUpdateSettingsAccess = {
+      ...EDITABLE_SETTINGS,
+      plan: (next) =>
+        planItemSettingsChange({
+          item,
+          next: {
+            ...next,
+            targetUnit: item.targetUnit,
+            amountPerPackage: item.amountPerPackage,
+          },
+          recipes: [
+            {
+              id: 'recipe-1',
+              name: 'Soup',
+              items: [{ itemId: item.id, defaultAmount: 1 }],
+            },
+          ],
+          stocks: [],
+          locations: [],
+        }),
+    }
+    renderDialog(item, onSubmit, settingsAccess)
+    await openSettings(user)
+
+    // When the user steps the consume amount up and back down (no change),
+    // changes the package unit, and presses Update
+    await user.click(
+      screen.getByRole('button', { name: 'Increase consume amount' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Decrease consume amount' }),
+    )
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'box')
+    await user.click(updateButton())
+
+    // Then only the package unit is handed over, and the plan does not
+    // rewrite the recipe for a consume amount that is not saved
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({ packageUnit: 'box' })
+    expect(settings?.plan.adjustments).toEqual([])
   })
 
   it('user sees the consume amount stepper the same size as the other steppers', async () => {
