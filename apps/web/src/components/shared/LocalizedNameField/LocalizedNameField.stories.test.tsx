@@ -1,0 +1,49 @@
+import { composeStories } from '@storybook/react'
+import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import i18n from '@/i18n'
+import * as stories from './LocalizedNameField.stories'
+
+const { TwBothNames, TwEnglishOnly, EnApp, CreateMode } =
+  composeStories(stories)
+
+// The tests have no Storybook preview, so the story's `locale` global does
+// not reach i18n: each test sets the language itself
+afterEach(async () => {
+  await i18n.changeLanguage('en')
+})
+
+describe('LocalizedNameField stories smoke tests', () => {
+  it('TwBothNames shows the TW name and the EN name in the summary', async () => {
+    await i18n.changeLanguage('tw')
+    render(<TwBothNames />)
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveValue('牛奶')
+    expect(screen.getByText('其他語言 · Milk')).toBeInTheDocument()
+  })
+
+  it('TwEnglishOnly shows an empty field with the EN name as placeholder', async () => {
+    await i18n.changeLanguage('tw')
+    render(<TwEnglishOnly />)
+    const field = screen.getByRole('textbox', { name: '名稱' })
+    expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('placeholder', 'Milk')
+    expect(screen.getByText('其他語言 · Milk')).toBeInTheDocument()
+  })
+
+  it('EnApp shows the EN name and the TW name in the summary', async () => {
+    await i18n.changeLanguage('en')
+    render(<EnApp />)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Milk')
+    expect(screen.getByText('Other languages · 牛奶')).toBeInTheDocument()
+  })
+
+  it('CreateMode shows one field and no fold', async () => {
+    await i18n.changeLanguage('en')
+    render(<CreateMode />)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute(
+      'placeholder',
+      'e.g. Milk',
+    )
+    expect(screen.queryByText(/Other languages/)).not.toBeInTheDocument()
+  })
+})
