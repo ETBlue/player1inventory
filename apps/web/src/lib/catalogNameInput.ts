@@ -56,21 +56,13 @@ export function withNewNames<T extends object>(
 }
 
 /**
- * A map as the GraphQL `[LocalizedNameInput!]` list, in NAME_LANGUAGES order.
- * Blank values are dropped and the others trimmed (`toNamePairs`).
- */
-export function namePairsOf(names: LocalizedNames): NamePair[] {
-  return toNamePairs(names)
-}
-
-/**
  * The `names` variable for a name map the caller passed, or nothing. Spread
  * it into the variables of a create or update mutation.
  */
 export function namesVar(names: LocalizedNames | undefined): {
   names?: NamePair[]
 } {
-  return names === undefined ? {} : { names: namePairsOf(names) }
+  return names === undefined ? {} : { names: toNamePairs(names) }
 }
 
 /**
@@ -79,19 +71,23 @@ export function namesVar(names: LocalizedNames | undefined): {
  * the old field, applies the "only `name`" rule). An empty unit map is sent
  * as `[]`, which clears the unit.
  */
-export function itemNameMapVars(maps: ItemNameMaps | undefined): {
+export function itemNameMapVars(
+  // A key set to `undefined` counts as "not passed" (a create input names
+  // all three keys, each maybe `undefined`)
+  maps: { [K in NameMapKey]?: LocalizedNames | undefined } | undefined,
+): {
   names?: NamePair[]
   packageUnitNames?: NamePair[]
   measurementUnitNames?: NamePair[]
 } {
   if (maps === undefined) return {}
   return {
-    ...(maps.names !== undefined && { names: namePairsOf(maps.names) }),
+    ...(maps.names !== undefined && { names: toNamePairs(maps.names) }),
     ...(maps.packageUnitNames !== undefined && {
-      packageUnitNames: namePairsOf(maps.packageUnitNames),
+      packageUnitNames: toNamePairs(maps.packageUnitNames),
     }),
     ...(maps.measurementUnitNames !== undefined && {
-      measurementUnitNames: namePairsOf(maps.measurementUnitNames),
+      measurementUnitNames: toNamePairs(maps.measurementUnitNames),
     }),
   }
 }

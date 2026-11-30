@@ -49,8 +49,8 @@ import {
 } from '@/generated/graphql'
 import {
   type ItemNameMaps,
+  itemNameMapVars,
   type NameMapKey,
-  namePairsOf,
   withoutNameMaps,
 } from '@/lib/catalogNameInput'
 import { deserializeItem, deserializeItemStock } from '@/lib/deserialization'
@@ -146,21 +146,21 @@ function toCreateItemInput(input: ItemMutationInput): CreateItemInput {
   // value widened. Writing `return { … } as CreateItemInput` instead puts the
   // assertion ON the literal, and an assertion SUPPRESSES the check — that is
   // exactly how the old version compiled while sending five undeclared fields.
+  // Catalog names (plan task W.4). A create input is built by its caller for
+  // a NEW row, so a map in it is a map the caller chose: it is sent as pairs,
+  // and the server then writes `mirrorName(map)` as the mirror. No create
+  // call site passes a map yet (catalog names PR 5 will). The three keys stay
+  // written out below, so the excess-property check still covers them.
+  const maps = itemNameMapVars({
+    names: input.names,
+    packageUnitNames: input.packageUnitNames,
+    measurementUnitNames: input.measurementUnitNames,
+  })
   const shape: CreateItemInputShape = {
     name: input.name,
-    // Catalog names (plan task W.4). A create input is built by its caller
-    // for a NEW row, so a map in it is a map the caller chose: it is sent as
-    // pairs, and the server then writes `mirrorName(map)` as the mirror. No
-    // create call site passes a map yet (catalog names PR 5 will).
-    names: input.names === undefined ? undefined : namePairsOf(input.names),
-    packageUnitNames:
-      input.packageUnitNames === undefined
-        ? undefined
-        : namePairsOf(input.packageUnitNames),
-    measurementUnitNames:
-      input.measurementUnitNames === undefined
-        ? undefined
-        : namePairsOf(input.measurementUnitNames),
+    names: maps.names,
+    packageUnitNames: maps.packageUnitNames,
+    measurementUnitNames: maps.measurementUnitNames,
     tagIds: input.tagIds,
     vendorIds: input.vendorIds,
     targetUnit: input.targetUnit,
@@ -250,15 +250,8 @@ export function toUpdateItemInput(
     ...('dueDate' in updates && {
       dueDate: dueDate instanceof Date ? dueDate.toISOString() : null,
     }),
-    ...(newNames?.names !== undefined && {
-      names: namePairsOf(newNames.names),
-    }),
-    ...(newNames?.packageUnitNames !== undefined && {
-      packageUnitNames: namePairsOf(newNames.packageUnitNames),
-    }),
-    ...(newNames?.measurementUnitNames !== undefined && {
-      measurementUnitNames: namePairsOf(newNames.measurementUnitNames),
-    }),
+    // Only the maps the caller passed; none from `updates` (see above)
+    ...itemNameMapVars(newNames),
   }
 }
 
@@ -1202,7 +1195,10 @@ export function useUpdateItem() {
         ])
       }
       const updated = itemResult?.data?.updateItem
-      // The names pairs as a map, the same shape a query hook gives
+      // The names pairs as a map, the same shape a query hook gives. NOTE:
+      // `UpdateItem` selects no `createdAt`, so the result's `createdAt` is
+      // epoch (`deserializeItem`'s fallback), not the real date. No caller
+      // reads it today; read `GetItem` if you need the dates.
       return updated
         ? deserializeItem(updated as Record<string, unknown>)
         : undefined
@@ -1319,6 +1315,8 @@ export function useApplyUnitSwitch() {
           : stockListRefetches(pantryLocationId)),
       ])
       const switched = result.data?.applyUnitSwitch
+      // As for `updateItem`: `ApplyUnitSwitch` selects no `createdAt`, so the
+      // result's `createdAt` is epoch, not the real date. No caller reads it.
       return switched
         ? deserializeItem(switched as Record<string, unknown>)
         : undefined
