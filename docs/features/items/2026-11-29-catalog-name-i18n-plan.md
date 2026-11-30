@@ -974,12 +974,16 @@ data boundary, so no screen can get a blank name from it.
   | a map whose `mirrorName` is not the row's `name` (a TW mirror over an EN name) | `name` only |
   | an empty unit map | no unit map: the old field decides, as before |
 
-  **Known gap (owner decision):** in the third row the file's other language is not sent. A
-  replaced row keeps its stored other language, but a NEW row (a new household, `clear`)
-  comes back in TW only. Three ways out: (a) accept it until PR 4, then send every map
-  (PR 4 makes the mirror unused by the screens); (b) a small server-first change: with
-  `names` AND a `name` that is one of the map's names, mirror that `name` (the local rule
-  below); (c) a second write per such row after the import. (b) is the smallest.
+  **Known gaps of the third row** (not regressions: before W.5 the cloud import sent no map
+  at all). The owner chose to close them in PR 4 task D.5 (*The cloud restore always sends
+  the names map*), not with a server change:
+
+  | Gap | What happens until PR 4 |
+  |---|---|
+  | a NEW row (a new household, `clear`) | it comes back in the mirror's language only: `{ tw: '牛奶' }`. The file's EN name is not restored. The cloud E2E test pins this |
+  | a replaced row (`replace`) | the file's other language is NEVER applied. Stored `{ en: 'Whole milk', tw: '牛奶' }` + file `{ en: 'Milk', tw: '牛奶' }`, name 牛奶: the stored row stays `{ en: 'Whole milk', tw: '牛奶' }`. An EN-mirrored row, by contrast, has its whole stored map replaced by the file's map. So the two kinds of row follow different rules |
+  | the copy after sign-in (`usePostLoginMigration.ts`, the two `fetchLocalPayload()` calls, ~:430 and ~:572, then `importCloudData`) | a TW user who onboards locally and then signs in copies every template row with `name` only, because the onboarding mirror is TW (see below). So decision D9's two languages never reach cloud for a TW user. An EN user's rows have an EN mirror, so they are copied with both languages |
+
 - **The plan's "a row with no `names` gets `namesFromLegacyName(name)` before it is sent"
   was not safe for a cloud upsert.** With `names` the server ignores the stored map, so a
   `replace` would drop the stored other language. The cloud import sends `name` only for such
@@ -994,7 +998,7 @@ data boundary, so no screen can get a blank name from it.
   `NameInput` (`{ names, name }`).
 - **The file stores the MAP in both modes.** `sanitiseCloudPayload` spreads the map
   (`backupNamesOf`, `backupUnitNamesOf`) after each mapper, so the pairs the mappers build for
-  GraphQL never reach the file. The local export (`exportData.ts:163-171`) now maps the 6
+  GraphQL never reach the file. The local export (`exportData.ts` ~:217-229) now maps the 6
   catalog lists through `withNames` / `withItemNames`, so a row stored with no map (an E2E
   seed) gets one in the file. The file `version` stays 1.
 - **The two `.get` calls in `importData.ts`** (the shelf and recipe merges on `skip`) read
@@ -1142,8 +1146,18 @@ Write it first, so it lists the work of D.3 and D.4.
   mirror no longer matters to the screens: `nameImportFields` / `unitImportFields` in
   `lib/catalogNameBackup.ts` send the map for every row that has one. No server change.
   PR 3 and PR 4 ship in the same release, so no production restore runs in between.
-  Test: a cloud `clear` restore of a TW-mirrored row `{ en: 'Milk', tw: '牛奶' }` creates a
-  row with both names. Mutation: put back the "mirror equals name" condition → red.
+  This also closes the other two gaps of *As built / corrections (W.5)*: a `replace` of a
+  TW-mirrored row then applies the file's whole map (the same rule as an EN-mirrored row),
+  and the copy after sign-in (`usePostLoginMigration.ts`, `fetchLocalPayload` then
+  `importCloudData`) carries both onboarding languages to cloud for a TW user too.
+  Tests:
+  - a cloud `clear` restore of a TW-mirrored row `{ en: 'Milk', tw: '牛奶' }` creates a row
+    with both names;
+  - a cloud `replace` of a TW-mirrored file row over a stored `{ en: 'Whole milk', tw: '牛奶' }`
+    stores the file's `{ en: 'Milk', tw: '牛奶' }`;
+  - the copy after sign-in of a TW onboarding (`usePostLoginMigration.test.ts`): the
+    `bulkCreateItems` input of the milk row carries `names` with both languages.
+  Mutation: put back the "mirror equals name" condition → all three red.
 - Gate.
 
 ### D.6 E2E, browser check, docs, gate

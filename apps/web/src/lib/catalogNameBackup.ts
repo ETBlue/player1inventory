@@ -27,7 +27,20 @@
 // |---|---|
 // | no map | `name` only. A new row gets `namesFromLegacyName(name)`; a replaced row keeps its stored other language |
 // | a map whose `mirrorName` IS the row's `name` | the map as pairs, and `name` |
-// | a map whose `mirrorName` is NOT the row's `name` (a TW name over an EN one) | `name` only. The other language of the file is NOT sent (a known gap until PR 4, see the plan, W.5) |
+// | a map whose `mirrorName` is NOT the row's `name` (a TW name over an EN one) | `name` only. The other language of the file is NOT sent |
+//
+// KNOWN GAPS of that last row, until catalog names PR 4 task D.5 sends every
+// map (plan, *As built / corrections (W.5)*). They are not regressions:
+// before W.5 no map was sent at all.
+// - A NEW row comes back in the mirror's language only ({ tw: '牛奶' }).
+// - A `replace` never applies the file's other language. Stored
+//   { en: 'Whole milk', tw: '牛奶' } + file { en: 'Milk', tw: '牛奶' }, name
+//   牛奶: the row stays 'Whole milk' in EN. An EN-mirrored row instead has its
+//   whole map replaced by the file's map.
+// - The copy after sign-in (`usePostLoginMigration.ts`: `fetchLocalPayload`,
+//   then `importCloudData`) sends a TW onboarding's rows with `name` only, so
+//   their EN names (decision D9) never reach cloud. An EN user's rows are
+//   sent with both languages.
 //
 // The units of an item follow the same rule, with one more case: an EMPTY
 // unit map is not sent, so the old field (`packageUnit`, maybe `null`) decides,
