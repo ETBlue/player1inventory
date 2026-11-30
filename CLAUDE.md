@@ -2699,8 +2699,10 @@ Earlier work on the same problem:
 (defects that existed before this work, or that this work added and then fixed)
 ### Traps discovered and avoided
 ### Known gaps
+### What the plan got wrong
+| The plan, design or brief said | What was true | What was done instead |
+|---|---|---|
 ### Other notes
-(an agent report also says here what the plan, the design or the brief got wrong)
 
 ## 5. Test plan
 - [ ] <command> — <real numbers: counts before and after, exact failure text>
@@ -2758,6 +2760,11 @@ per place:
 **Bugs found and fixed** lists real defects: ones that existed before this work, and ones
 this work added and then fixed before the PR. Give each its cause and its fix. A bug
 found but NOT fixed goes under *Known gaps* instead.
+
+**What the plan got wrong** is its own heading, in PRs and in agent reports. List each
+instruction in the plan, the design or the task brief that was wrong, unclear or impossible,
+what was really true, and what was done instead. An agent that quietly works around a bad
+instruction leaves the next agent to hit it.
 
 **Problems and solutions vs traps.** A *solution* is a choice between workable options:
 what you picked, what you rejected, and why. A *trap* is something that would have been
