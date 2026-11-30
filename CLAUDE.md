@@ -2682,6 +2682,9 @@ The high-level problem, feature or need. One or two short sentences.
 | Problem | Chosen | Rejected, and why |
 |---|---|---|
 ### Bugs found and fixed
+| Bug | Cause | Fix |
+|---|---|---|
+(defects that existed before this work, or that this work added and then fixed)
 ### Traps discovered and avoided
 ### Known gaps
 ### Other notes
@@ -2727,6 +2730,10 @@ per place:
   put it in the "after" cell too, and say why it was worth it.
 - "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
   nothing. *Positioning* says which has happened.
+
+**Bugs found and fixed** lists real defects: ones that existed before this work, and ones
+this work added and then fixed before the PR. Give each its cause and its fix. A bug
+found but NOT fixed goes under *Known gaps* instead.
 
 **Problems and solutions vs traps.** A *solution* is a choice between workable options:
 what you picked, what you rejected, and why. A *trap* is something that would have been
