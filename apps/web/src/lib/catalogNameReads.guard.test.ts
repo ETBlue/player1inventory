@@ -29,7 +29,15 @@
 // - a read through another name: `item['name']`, `get(item, 'name')`;
 // - a new read in a file that already has an entry, when an old read of
 //   that file is removed in the same change (the count stays the same);
-// - which reads of a file are which: the lists count reads, not lines.
+// - which reads of a file are which: the lists count reads, not lines;
+// - a read on the same line after an apostrophe or a `"` in JSX text
+//   (`<p>Don't buy {item.name}</p>`): the scanner takes it for a quote
+//   string, which ends at the line break;
+// - a read after a regular expression that holds a quote or `//` (the rest
+//   of that line), or a backtick (the REST OF THE FILE: a template string
+//   does not end at a line break).
+// When this was written, a TypeScript syntax tree found the same reads, on
+// the same lines, in every file, so none of these hides a read today.
 // It reads code only: comments and the text inside strings are skipped, but
 // the `${…}` parts of a template string are code and are read.
 import { readdirSync, readFileSync } from 'node:fs'
@@ -454,7 +462,8 @@ function mismatches(): string[] {
               `Use displayName / useUnitName, or add the read to NOT_CATALOG ` +
               `with a reason. Reads: ${lines}`
           : `${path}: ${found.length} ${what} reads, the lists allow ${limit}. ` +
-              `Lower the entry. Reads: ${lines || 'none'}`,
+              `Lower its NOT_MOVED_YET or NOT_CATALOG entry (delete the ` +
+              `entry when it reaches 0). Reads: ${lines || 'none'}`,
       )
     }
   }
@@ -527,11 +536,11 @@ describe('catalog name reads guard (D11)', () => {
       expect(NOT_CATALOG).not.toHaveProperty([path])
       expect(NOT_MOVED_YET).not.toHaveProperty([path])
     }
-    for (const entry of [
-      ...Object.values(NOT_CATALOG),
-      ...Object.values(NOT_MOVED_YET),
+    for (const [path, entry] of [
+      ...Object.entries(NOT_CATALOG),
+      ...Object.entries(NOT_MOVED_YET),
     ]) {
-      expect((entry.name ?? 0) + (entry.unit ?? 0)).toBeGreaterThan(0)
+      expect((entry.name ?? 0) + (entry.unit ?? 0), path).toBeGreaterThan(0)
     }
   })
 
