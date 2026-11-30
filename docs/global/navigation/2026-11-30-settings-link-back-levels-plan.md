@@ -1,10 +1,11 @@
 # Plan: a settings link on item tabs, and one Back rule
 
-Date: 2026-11-30. Status: 🔲 Pending.
+Date: 2026-11-30. Status: ✅ Built (tasks B.1–B.11), not merged, not deployed.
 Design: `2026-11-30-settings-link-back-levels-design.md` (same folder, approved by the owner).
 Brainstorming log: `2026-11-30-brainstorming-settings-link-back-levels.md` (decisions 1–9).
 Branch: `feature/settings-link-back-levels`, worktree
-`.worktrees/feature-settings-link-back-levels`, from `develop` at `eb697c3e`.
+`.worktrees/feature-settings-link-back-levels`, from `develop` at `eb697c3e`; rebased onto
+`develop` at `f2b39590` in task B.11 (catalog names PR 3 #464, the PR format #465).
 Web only. No server change, no Dexie change, no GraphQL change.
 
 > **For the agent that runs this plan.** Use `superpowers:subagent-driven-development`.
@@ -136,7 +137,7 @@ Checked by reading the code (2026-11-30). Found with
 | `components/onboarding/TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser`: **Back** (`onboarding.templateOverview.back`) | `onBack` → `handleNavigate(step)` → `setCurrentStep` in `routes/onboarding.tsx` | steps inside one page (`/onboarding`); no URL changes, and `/onboarding` has no level |
 | `components/global/Sidebar/UserSidebar.tsx`: **Back** (`navigation.back`) | `onBack` closes the user panel and shows the main sidebar again | no navigation at all |
 | `routes/settings/household/activity.tsx` (~:72), the no-access state: link **Back to the household** (`settings.household.activity.back`) | `<Link to="/settings/household">` | found by this check, not in the owner's list. A fixed link on an error screen to a sibling page at the same level (5). The rule would skip General (same level) and leave the page the user wanted. A plain link is right here |
-| `AlertDialogCancel` **Back** (`common.back`) in `routes/cooking.tsx` (~:910, ~:954) and `routes/shopping/$vendorId.tsx` (~:658, ~:706) | closes a confirm dialog | found by this check. No navigation |
+| `AlertDialogCancel` **Nevermind** (`common.back`; the design first called it "Back") in `routes/cooking.tsx` (~:910, ~:954) and `routes/shopping/$vendorId.tsx` (~:658, ~:706) | closes a confirm dialog | found by this check. No navigation |
 | `ChevronLeft` in `components/item/LocationPager` and `routes/cooking.tsx` (~:614) | the previous location page; expand or collapse a recipe | not a Back |
 
 The owner's list was right on all three. Two more were found (the Activity no-access link and
@@ -766,6 +767,13 @@ Commit: `test(navigation): E2E and a11y for the settings link and the Back rule`
 
 Then the Verification Gate.
 
+As built (B.9, recorded in B.11):
+- **Test 5 is coverage, not a negative control.** The plan expected the old fixed link to
+  leave it green. It goes red: with the link, the sidebar Back on the Locations list finds
+  the location page as its opener and goes back there (the spec header records the measure).
+- Every test starts on `/?q=milk`, and every landing is read with `expect.poll`.
+- The cart seed of `shopping.spec.ts` is one helper now, shared with the older cart Back test.
+
 ---
 
 ### Task B.10 — a design guide page about Back
@@ -818,7 +826,7 @@ no file paths, no `__TSR_index`, no regular expressions. Page names as a person 
 7. **Backs that do not follow this rule, and why.** The table from *Back buttons this plan
    does not change* above, in designer words: pantry group views (a view inside Pantry),
    onboarding steps (steps inside one page), the user sidebar's Back (closes a panel), the
-   Activity "Back to the household" link on its no-access screen, and the "Back" button of
+   Activity "Back to the household" link on its no-access screen, and the **Nevermind** button of
    confirm dialogs (closes the dialog).
 8. **When you design a new page.** Pick its level. A new level, or a page that should break
    the rule, is a design decision to bring to the owner first.

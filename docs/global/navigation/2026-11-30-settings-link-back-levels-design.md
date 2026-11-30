@@ -174,10 +174,39 @@ call the new `goBack` after the user confirms.
 | 8 | Change 2 (a mobile list's Back skips same-level lists) and change 3 (the cart's Back keeps the Shopping URL with its sort) are wanted (owner, 2026-11-30) |
 | 10 | The location page's Back (`routes/settings/household/locations/$id.tsx`) uses the rule too: level 6, fallback the Locations list. It becomes a button with the same name, "Back to locations" (owner, 2026-11-30, after the plan) |
 | 11 | Accepted gap (owner, 2026-11-30): after an in-app Back (for example Tags list → Milk), the browser's Back lands on the Tags list again, because the in-app Back is a push. The list no longer holds that entry, so the app's Back there goes to Pantry, not to Milk. Milk is "forward" in browser terms |
-| 12 | Out of scope, unchanged: the pantry group views' Back (same page `/`), the onboarding step Backs (steps inside one page), the user sidebar's Back (closes a panel), the Activity page's no-access link (a fixed link to General), and the dialog Cancel buttons named "Back" (close a dialog). The plan lists each with its reason (owner, 2026-11-30) |
+| 12 | Out of scope, unchanged: the pantry group views' Back (same page `/`), the onboarding step Backs (steps inside one page), the user sidebar's Back (closes a panel), the Activity page's no-access link (a fixed link to General), and the dialog Cancel buttons labelled **Nevermind** (`common.back`; they close a confirm dialog on Cooking and on a cart). The plan lists each with its reason (owner, 2026-11-30) |
 | 13 | The design guide gets a page about Back, *Patterns › Back Navigation* (`apps/design/src/content/docs/patterns/back-navigation.mdx`), written for designers: the page levels, the rule, the history cut (in-app Back and the browser's Back), the examples, and the Backs that do not follow the rule. A static page, no live demo (owner, 2026-11-30; plan task B.10) |
 | 14 | On desktop, a list opened from the sidebar while on a detail page (for example Tags list → tag "Dairy" → sidebar Vendors): Back returns to the detail page (the opener rule, owner answer 5). Kept as built; revisit after user feedback (owner, 2026-11-30). No code change |
 
+## As built (2026-11-30, tasks B.1–B.11)
+
+Built on `feature/settings-link-back-levels`, rebased onto `develop` at `f2b39590`. Not
+merged, not deployed. Where the build differs from the text above:
+
+| # | The design said | What was built | Why |
+|---|---|---|---|
+| 1 | the tracker cuts when the new `__TSR_index` is smaller than the last entry's, by index only | entries are `{ url, index, key }`; `recordVisit` (`lib/navigationHistory.ts`) runs rules R1, R2, R3, R6, R4, R5, R7 (plan, *The rules, exactly*). It cuts by `__TSR_key` first (R2); the first location of a document is appended (R3); index only for a key the list no longer holds (R5) | a first page load (new tab, typed URL, every E2E `page.goto`) restarts the index at 0, so an index-only rule cut the list to one entry |
+| 2 | at the cut, set that entry's URL to the URL now shown | R5 sets the URL only on an EQUAL index, else appends | overwriting an entry with a different index lost that page |
+| 3 | level 4 is "the settings menu (mobile) and the user settings page (desktop)" | `/settings` is level 4 on both. On desktop it redirects to General with a replace, so R4 removes it from the history | desktop has no user settings page; the user settings are a sidebar panel |
+| 4 | "an unknown page has a default level" | no default: an unknown page has no level and is never a target. As the CURRENT page it counts as below level 6 | the design gave no default value |
+| 5 | one fallback list for every page | each caller keeps its own fallback (`/` for the item page, the sidebar, the menu and the detail Info tabs; the section list for a detail layout; `/settings` for a mobile list; `/shopping?sort=recent&dir=desc` for a cart; the Locations list for a location page) | a `/settings` fallback on desktop redirects to General: a Back that goes nowhere |
+| 6 | "any `…/new` page" | kept as a guard, tested on a made-up path | no `/new` route exists |
+| 7 | (silent) the history after Back goes to the fallback | the fallback empties the history | kept entries could make the fallback page's opener the page just left: a loop |
+| 8 | (silent) the location page's Back | a button that follows the rule (decision 10), name unchanged, "Back to locations" | owner answer 2026-11-30 |
+| 9 | (silent) a hash in the URL | `pathnameOf` drops everything after `?` or `#`, so the skip link `#main-content` does not make a new page | B.4 review |
+| 10 | (silent) a not-found URL | a not-found URL under a known prefix gets that prefix's level (the patterns match by shape) | B.4 review; listed in the plan's *Known gaps* |
+| 11 | (silent) a page restored from the back/forward cache | a `pageshow` listener (`event.persisted`) records the shown location again, with `firstInDocument: true` | such a page runs no new React effect; tested in jsdom only |
+| 12 | *Tests*: "every route file" in the level test | `lib/backTarget.levels.test.ts` has a typed row per route FULL PATH (`FileRoutesByFullPath`), so a missing row fails `tsc` with `TS2741` and the test | it cannot catch a WRONG level |
+| 13 | *Tests*: axe scans light and dark | the six item tab scans check the gear link first; two new PHONE scans of the Tags tab, light and dark. In `local` and `pwa` only: `a11y.spec.ts` does not run in `cloud`, and the link's markup is the same in both modes | |
+| 14 | decision 12: dialog Cancel buttons "named Back" | their label is **Nevermind** (`common.back`). Fixed above | wording only |
+
+Also built: `src/test/setup.ts` removes `app-navigation-history` before EVERY web test, so
+one test's pages never leak into the next test's Back. The design guide page of decision 13
+is `apps/design/src/content/docs/patterns/back-navigation.mdx`. `useBackToAppPage`,
+`lastAppPage` and `APP_PAGE` are deleted.
+
 ## Open points for the owner
 
-None beyond the review of this document.
+None beyond the review of this document. Decision 14 (a list opened from the desktop sidebar
+while on a detail page goes Back to that detail page) is to be revisited after user
+feedback.

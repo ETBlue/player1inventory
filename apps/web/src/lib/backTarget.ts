@@ -3,6 +3,10 @@
 // One rule for every Back button of the app. The rule and the levels come
 // from the design `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`
 // and the plan beside it (task B.4).
+//
+// A change to the levels or the rule must also change the design guide page
+// `apps/design/src/content/docs/patterns/back-navigation.mdx`. It explains
+// the rule to designers in words. Nothing tests that the two agree.
 
 import type { NavigationEntry } from './navigationHistory'
 

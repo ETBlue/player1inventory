@@ -38,7 +38,7 @@ This tab is a **global** assignment surface: rows carry `showStock={false}`, ord
 
 **Navigation:**
 
-Back button and post-action navigation use smart history tracking (same pattern as item/vendor detail pages). After successful save or delete, automatically navigates back to previous page. Uses `useAppNavigation()` hook.
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the recipe list. After successful save or delete, it goes Back by the same rule (fallback `/`).
 
 ### What a household member sees (cloud, households H5 task F.5)
 

@@ -6,6 +6,18 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
 - **Row 1** is the top bar: back, the item name and, on every tab but Log, **Save** (on Info
   and Stock since 2026-11-25; on Tags, Vendors and Recipes since the item relations Save,
   2026-11-28).
+- **The settings link** (since 2026-11-30, design
+  `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). On the Tags,
+  Vendors and Recipes tabs only, row 1 shows a gear icon LINK left of Save
+  (`neutral-ghost`, `size="icon"`, `Settings` from `lucide-react`). It opens the list page
+  `/settings/household/tags`, `/vendors` or `/recipes`. Its accessible name is
+  `items.detail.manage.tags` / `.vendors` / `.recipes` ("Manage tags", TW 管理標籤, …).
+  Its `onClick` is the layout's `handleTabClick`, so a changed, unsaved selection shows the
+  unsaved-changes dialog first, the same as a tab link. Everyone sees it; a household
+  `member` gets the lists read-only, as before. Info, Stock and Log have no link. Back from
+  the list returns to the item tab (the one Back rule; an item, level 3, is higher than a
+  settings list). Tests: `$id.manageLink.test.tsx`, the six tab story tests, and
+  `e2e/tests/settings-link-back.spec.ts`.
 - **Row 2** is one flat tab row, **Info · Stock · Tags · Vendors · Recipes · Log**: a
   `<nav aria-label="Item sections">` (`items.detail.tabsLabel`) passed to `LayoutInnerPages`'s
   `tabs` prop. Below `sm` each tab shows its icon only; from `sm` up, icon and text. The name is
@@ -346,8 +358,12 @@ goes where the user pressed.
 
 **Navigation:**
 
-Back button and post-action navigation use smart history tracking:
-- Back button navigates to previous app page (fallback to home if no history)
+Back button and post-action navigation use `useAppNavigation('/')`, the one Back rule
+(`lib/backTarget.ts`; see `apps/web/src/hooks/CLAUDE.md`):
+- Back skips the other tabs of the same item and goes to the page the item was opened from
+  (higher or lower, for example a tag's Items tab), else to the first higher page (Pantry,
+  Shopping, Cooking or a cart), with its search string. It skips settings pages, which are
+  lower. No such page: `/`
 - **Save stays on the page** (since 2026-11-24, design
   `docs/features/items/2026-11-24-item-tabs-flat-design.md`, part A). After a successful save
   on Info or Stock the page does not move: the tab bumps `savedAt`, so `ItemForm` takes the

@@ -409,7 +409,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (46 on 2026-11-29) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (47 on 2026-11-30) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 8 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -922,8 +922,9 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 46 files today, of 50 spec files** (`e2e/playwright.config.ts`,
-measured 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
+**The cloud list (`CLOUD_SPECS`) is 47 files today, of 51 spec files** (`e2e/playwright.config.ts`,
+measured 2026-11-30 after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
+46 of 50 on 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
 45 of 49 on 2026-11-28 after the item relations Save task B.8 added `item-relations-save.spec.ts`;
 44 on 2026-11-27 after the "Active here" switch task W.6 added `item-stock-active.spec.ts`;
 40 on 2026-11-23, 40 after households H7b task M.5, 39 on 2026-11-21 after households H7
@@ -1781,6 +1782,36 @@ this branch because the badges became focusable). The last task of PR B fixed th
 `routes/items/$id/tags.tsx` (`-mb-1` instead of `-my-1`) and removed the exclusion: with the
 old layout all 4 Tags tab scans in `local` failed on `target-size`; with the fix they and
 the 2 `pwa` scans pass.
+
+### `settings-link-back.spec.ts` — the item settings link and the one Back rule (2026-11-30)
+
+Added by task B.9 of `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`.
+Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: no lock, race or
+socket). 5 tests:
+
+| Test | What it proves |
+|---|---|
+| 1, desktop | Pantry `/?q=milk` → Milk Tags tab → **Manage tags** → tag "Dairy" → **Go back** (the Tags list) → sidebar **Back** (the item Tags tab) → **Go back** (Pantry, with `q=milk`) |
+| 2, phone | the same at 390×844, with the Tags list's own **Go back** instead of the sidebar |
+| 3 | the browser's Back (`page.goBack()`) from the Tags list, then the app's Back on the item, lands on Pantry, not on the Tags list (no loop) |
+| 4 | Back from the Vendors list (opened from the sidebar) skips the Tags list (same level) and lands on the item Tags tab |
+| 5, cloud only | the location page's **Back to locations** goes to the Locations list, then the sidebar Back goes to Pantry. The only real-SQL run of the location Back |
+
+**Every test starts on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
+Back, so a Back that lands on `/` could be the fallback. Only the search string proves that
+Back read the page history. Every landing is read with `expect.poll` on the URL, so a wrong
+landing fails with its own path. The page object has `getManageLink` and `clickManageLink`
+(`e2e/pages/ItemPage.ts`).
+
+**Test 5 is coverage, not a negative control** (the plan expected a negative control). With
+the old fixed link put back, the sidebar Back on the Locations list finds the location page
+as its opener and goes back there, so the test goes red.
+
+Also from B.9: `shopping.spec.ts` has `user goes Back from a cart to the Shopping list with
+the sort they chose` (sort A–Z, open the cart, Go back, `sort=alpha`), and `a11y.spec.ts`
+checks that the gear link is on screen before the six item Tags, Vendors and Recipes scans,
+plus two new phone scans of the Tags tab, light and dark. No cloud axe scan: the link's
+markup is the same in both modes.
 
 ### `catalog-names-api.spec.ts` — catalog names in two languages on real SQL (2026-11-29)
 

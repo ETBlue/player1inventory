@@ -30,7 +30,7 @@ The Items tab is a **global** assignment surface: rows carry `showStock={false}`
 
 **Navigation:**
 
-Back button and post-action navigation use smart history tracking (same pattern as item detail pages). After successful save, automatically navigates back to previous page. Uses `useAppNavigation()` hook.
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the vendor list. After successful save, it goes Back by the same rule (fallback `/`).
 
 ### What a household member sees (cloud, households H5 task F.5)
 

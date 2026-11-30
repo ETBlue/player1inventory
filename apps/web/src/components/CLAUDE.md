@@ -43,12 +43,25 @@ One-time structural components that appear once in the app shell.
 
 | Mobile page | Back | Where it goes |
 | --- | --- | --- |
-| `/settings` (the accordion) | **Back** icon (`navigation.back`), new | `useBackToAppPage()`: the last Pantry, Shopping or Cooking page, the same as the desktop household sidebar's Back. This page is the mobile copy of that sidebar |
+| `/settings` (the accordion) | **Back** icon (`navigation.back`), new | `useAppNavigation('/')`: the one Back rule (see *Back* below), the same as the desktop household sidebar's Back. This page is the mobile copy of that sidebar |
 | `/settings/household` (General) | **Go back** icon (`common.goBack`, `lg:hidden`), new | `useAppNavigation('/settings')`: the previous page, usually the `/settings` menu. The same Back as the other list pages |
 | Members, Activity, Locations, Shelves, Vendors, Recipes, Tags lists | their own **Go back** icon (`lg:hidden`), unchanged | `useAppNavigation('/settings')` |
-| detail pages (`…/<section>/<id>`) | their own back, unchanged | unchanged |
+| detail pages (`…/<section>/<id>`) | their own back | `useAppNavigation(<the section list>)`; the location page's **Back to locations** too, since 2026-11-30 (it was a fixed link) |
 
 No page has two Back buttons: the sidebar (with its Back) is not rendered on a full-screen page.
+
+**Back: one rule for every Back button** (since 2026-11-30; design
+`docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). Every in-app Back
+calls `useAppNavigation(fallback).goBack` (`src/hooks/useAppNavigation.ts`), which asks
+`backTarget` in `src/lib/backTarget.ts`. Pages have levels 1 to 6 (Pantry, Shopping and
+Cooking are 1; a cart 2; an item 3; `/settings` 4; settings lists 5; one settings row 6).
+Back skips the current page (all its tabs), takes the page it was opened from when that is
+higher OR lower, and otherwise goes to the first page that is higher. Nothing found: the
+fallback. Back cuts the stored history after the page it goes to. The same rule runs on
+mobile and desktop. See `apps/web/src/hooks/CLAUDE.md` (`useAppNavigation`,
+`useNavigationTracker`). Backs that are NOT this rule: the pantry group views' **Go back**,
+the onboarding steps, `UserSidebar`'s Back (closes a panel), the Activity no-access link, and
+the **Nevermind** Cancel of the Cooking and cart confirm dialogs.
 
 `isHouseholdSettingsPage(pathname)` in the same file is true for `/settings/household` and `/settings/household/<section>` only. **Tests:** `src/test/setup.ts` mocks `matchMedia` as always `false`, so every test renders the mobile layout. Call `mockScreen({ desktop: true })` from `src/test/viewport.ts` to test the desktop one.
 
@@ -60,7 +73,7 @@ No page has two Back buttons: the sidebar (with its Back) is not rendered on a f
 
 **Two views, chosen by the URL.** When `isHouseholdSettingsPage(pathname)` is true (`/settings/household` and its five list pages), `Sidebar` renders **`HouseholdSidebar`** (`Sidebar/HouseholdSidebar.tsx`) inside the same `<nav>` instead of the main view. It has no app title and no `LocationSwitcher`. Top to bottom:
 
-- **Back** and the heading share ONE row (since 2026-11-23): Back shows only its `ArrowLeft` icon (`size="icon"`), and its accessible name is still "Back" (`aria-label={t('navigation.back')}`), so role queries by name keep working. It goes to `lastAppPage(loadNavigationHistory())` from `src/lib/layoutRules.ts`: the newest `/`, `/shopping…` or `/cooking` URL in `app-navigation-history`, with its search string, or `/` when there is none. It pushes the full URL string with `router.history.push`, like `useAppNavigation`.
+- **Back** and the heading share ONE row (since 2026-11-23): Back shows only its `ArrowLeft` icon (`size="icon"`), and its accessible name is still "Back" (`aria-label={t('navigation.back')}`), so role queries by name keep working. It calls `useAppNavigation('/').goBack`: the one Back rule (*Back* above), so it can return to an item page, not only to Pantry, Shopping or Cooking (since 2026-11-30; before, `lastAppPage` in `lib/layoutRules.ts`, now deleted). Fallback `/`, never `/settings`: on desktop `/settings` redirects to General, so that Back would go nowhere.
 - the heading `HouseholdLabel`, an `<h2>` next to the Back icon: the household's name in cloud mode, "My data" (`settings.household.title`) in local mode and while the name loads. A long name wraps inside its own column (`min-w-0 flex-1 break-words`), so it never widens the 224px sidebar and never pushes the icon away
 - six links: General, Locations, Shelves, Vendors, Recipes, Tags. In cloud mode a seventh, **Members**, is second (households H5b task G.9). It has `cloudOnly: true` and local mode filters it out, because local mode has no members (design, *Local mode*). **Activity** is eighth, after Tags (households H6 task J.6). It has `cloudOnly: true` and `readsActivity: true`: it shows only when `usePermissions().canReadActivity` is true, so to a household owner or manager in cloud mode. A member and local mode do not see it. Because of `usePermissions`, a test or story of `HouseholdSidebar` needs a `QueryClientProvider` (local mode reads the location list through TanStack Query). Active state comes from TanStack's own match (`activeOptions` + `activeProps`), so `aria-current="page"` and the active styling cannot disagree. General uses `exact: true`, so it is active only on `/settings/household` itself. Last comes item 9, **`HouseholdSwitcher`** (households H7 task L.4): a button, not a link, shown in cloud mode for every household role and not in local mode. Since 2026-11-23 it is NOT in the link list: it has its own block, a direct child of the `<nav>`, pinned to the bottom with `mt-auto` (like the 🏠 and 👤 block of the main sidebar). The `<nav>` is a flex column at least as tall as the screen (`min-h-[100cqh]`; the sidebar is in no size container, so `cqh` means the viewport), inside the `overflow-y-auto` column of `Layout`. So with few links the switcher sits at the bottom of the screen, and with many links the whole panel scrolls and the switcher comes after them. See *HouseholdSwitcher* below.
 
@@ -70,7 +83,7 @@ The five list pages keep their own Back button on mobile only (`lg:hidden`), bec
 
 Reusable across multiple features and pages.
 
-**`LayoutInnerPages`** (`src/components/shared/LayoutInnerPages/index.ts`) — shared layout for all level 2+ pages (entity detail + new-entity pages). Provides a fixed top bar (back button with `goBack()` default, optional `icon`, `title`, optional `toolbarEnd`), an optional second row under it (`tabs`, the item page's tab row since 2026-11-24; it does not scroll with the content) and a scrollable `children` area. Props: `title: ReactNode`, `icon?: ReactNode`, `onBack?: () => void`, `toolbarEnd?: ReactNode`, `tabs?: ReactNode`, `children: ReactNode`.
+**`LayoutInnerPages`** (`src/components/shared/LayoutInnerPages/index.ts`) — shared layout for all level 2+ pages (entity detail + new-entity pages). Provides a fixed top bar (back button with `useAppNavigation().goBack` as the default, the one Back rule, optional `icon`, `title`, optional `toolbarEnd`), an optional second row under it (`tabs`, the item page's tab row since 2026-11-24; it does not scroll with the content) and a scrollable `children` area. Props: `title: ReactNode`, `icon?: ReactNode`, `onBack?: () => void`, `toolbarEnd?: ReactNode`, `tabs?: ReactNode`, `children: ReactNode`.
 
 **`ItemForm`'s `submitSlot`** (`src/components/item/ItemForm/ItemForm.tsx`, since 2026-11-25) — where Save goes. Left out: Save is the last row of the form, full width (the component's own tests and stories). An element: Save is rendered into it with `createPortal`, as `<button type="submit" form={formId}>`, outside the `<form>`; the HTML `form` attribute links them. `null`: the element is not there yet, so no Save. `readOnly` shows no Save either way. The item page's Info and Stock tabs pass the top bar slot from `useItemLayout().saveSlot` (`LayoutInnerPages`' `toolbarEnd` in `routes/items/$id.tsx`). Story: `SaveInTopBar`. **jsdom's user-event does not follow the `form` attribute for Enter** (it looks for a submit button inside the form only), so Enter-to-submit through the slot is checked only in E2E.
 
