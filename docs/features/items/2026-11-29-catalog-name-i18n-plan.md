@@ -958,6 +958,55 @@ data boundary, so no screen can get a blank name from it.
   import forgets `namesFromLegacyName` (the old-file test).
 - Gate.
 
+**As built / corrections (W.5):**
+
+- **The mirror rule decides what a cloud import sends.** The server ignores `name` when
+  `names` is sent, and mirrors `mirrorName(map)` (EN first). A TW user's row is often
+  `{ names: { en: 'Milk', tw: '牛奶' }, name: '牛奶' }`. Sending that map would restore it as
+  "Milk", and every screen shows the mirror until PR 4. So the mappers send the map ONLY when
+  it keeps the mirror (`nameImportFields` and `unitImportFields` in the new
+  `apps/web/src/lib/catalogNameBackup.ts`):
+
+  | The file row | The cloud import sends |
+  |---|---|
+  | no map (an old file) | `name` only. A new row gets `namesFromLegacyName(name)` from the server; a replaced row keeps its stored other language |
+  | a map whose `mirrorName` is the row's `name` | the map as pairs, and `name` |
+  | a map whose `mirrorName` is not the row's `name` (a TW mirror over an EN name) | `name` only |
+  | an empty unit map | no unit map: the old field decides, as before |
+
+  **Known gap (owner decision):** in the third row the file's other language is not sent. A
+  replaced row keeps its stored other language, but a NEW row (a new household, `clear`)
+  comes back in TW only. Three ways out: (a) accept it until PR 4, then send every map
+  (PR 4 makes the mirror unused by the screens); (b) a small server-first change: with
+  `names` AND a `name` that is one of the map's names, mirror that `name` (the local rule
+  below); (c) a second write per such row after the import. (b) is the smallest.
+- **The plan's "a row with no `names` gets `namesFromLegacyName(name)` before it is sent"
+  was not safe for a cloud upsert.** With `names` the server ignores the stored map, so a
+  `replace` would drop the stored other language. The cloud import sends `name` only for such
+  a row, and the server builds the same map for a new row. The LOCAL import does fill the map
+  (`withBackupNames`, `withBackupItemNames`) before `bulkAdd` / `bulkPut`.
+- **The local write rule gained one case (onboarding, D9).** `namesForWrite` and
+  `unitForWrite` (`lib/catalogNameWrites.ts`): a write with a map AND the old field mirrors
+  the old field when it is one of the map's names (`mirrorWithMap`). Otherwise
+  `mirrorName(map)`, as before. Onboarding sends both template languages and the name in the
+  onboarding language, so a TW user sees 牛奶, 瓶, 毫升 and 類別, not Milk. This differs
+  from the server, which ignores `name` when `names` is sent. `createVendor` now also takes a
+  `NameInput` (`{ names, name }`).
+- **The file stores the MAP in both modes.** `sanitiseCloudPayload` spreads the map
+  (`backupNamesOf`, `backupUnitNamesOf`) after each mapper, so the pairs the mappers build for
+  GraphQL never reach the file. The local export (`exportData.ts:163-171`) now maps the 6
+  catalog lists through `withNames` / `withItemNames`, so a row stored with no map (an E2E
+  seed) gets one in the file. The file `version` stays 1.
+- **The two `.get` calls in `importData.ts`** (the shelf and recipe merges on `skip`) read
+  only `itemIds` and `items` and write only those keys, so they stay as they are.
+- `detectNamedConflicts` and `detectNamedTagConflicts`: a name conflict when ANY name of the
+  file row `namesEqual`s ANY name of an existing row.
+- Tests: `catalogNameBackup.test.ts` (new), `importData.test.ts` (*import — catalog name
+  maps*, 5 tests), `exportData.test.ts` (*export — catalog name maps*, 2),
+  `useOnboardingSetup.test.ts` (2), `catalogNameWrites.test.ts` (3). E2E: one test in each
+  of `import-export-local.spec.ts` and `import-export-cloud.spec.ts`. The cloud one pins the
+  known gap: the TW item comes back as `{ tw: '牛奶' }`, name 牛奶.
+
 ### W.6 Log snapshots
 
 - `packages/types/src/inventoryLog.ts`: `PurchaseLogParams.vendorNames: LocalizedNames | null`,
