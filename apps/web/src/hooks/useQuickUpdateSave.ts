@@ -1,0 +1,149 @@
+import { useCallback, useMemo } from 'react'
+import {
+  type ItemSettingsPlan,
+  planItemSettingsChange,
+  planRewritesMore,
+  type QuickUpdateSettingsAccess,
+  type QuickUpdateSettingsChange,
+  type QuickUpdateStockValues,
+  recipeUpdatesFor,
+  type StockSettingsValues,
+  settingsToItemUpdates,
+} from '@/lib/itemSettingsChange'
+import type { Item, PantryItem, StockFields } from '@/types'
+import { useDataMode } from './useDataMode'
+import { useItemStocks } from './useItemStocks'
+import { useApplyUnitSwitch, useUpdateItem } from './useItems'
+import { useLocations } from './useLocations'
+import { usePermissions } from './usePermissions'
+import { useRecipes } from './useRecipes'
+
+// The save behind the pantry's quick edit dialog, for all four pantry views
+// (plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`,
+// task Q.5, decisions 5 to 7). It replaces the four copies of the same save
+// code, and it adds the three stock settings.
+//
+// `settingsAccess` is what the dialog needs to show the settings. `save` is
+// what the view's `onSubmit` calls, inside its own pending `try`/`finally`.
+// `save` rejects when a write fails; the dialog shows `common.saveFailed`.
+//
+// | Case | Writes |
+// |---|---|
+// | no setting changed | `updateItem` with the stock fields only (today's write) |
+// | a setting changed, the plan rewrites nothing else | ONE `updateItem` with the settings and the stock fields |
+// | a setting changed, the plan rewrites more | `applyUnitSwitch` (settings, every location of the plan, recipes), then `updateItem` with the stock fields only |
+//
+// In the last case the ACTIVE location's conversion is in the first write too
+// (the plan builds it from the STORED row). So when the second write fails,
+// the item and every location are already in the new state, and nothing is
+// left in mixed units. The second write keeps today's stock count log rule:
+// the unit switch writes no log row.
+export function useQuickUpdateSave(item: PantryItem | null): {
+  settingsAccess: QuickUpdateSettingsAccess
+  save: (
+    stock: QuickUpdateStockValues,
+    settings?: QuickUpdateSettingsChange,
+  ) => Promise<void>
+} {
+  const { mode } = useDataMode()
+  const { canEditCatalog, roleKnown } = usePermissions()
+  const updateItem = useUpdateItem()
+  const applyUnitSwitch = useApplyUnitSwitch()
+
+  const itemId = item?.id ?? ''
+  const { data: recipes, isError: recipesFailed } = useRecipes()
+  // `''` turns the read off (both modes skip an empty id).
+  const { data: stocks, isError: stocksFailed } = useItemStocks(itemId)
+  // Only names and orders the plan's rows; a missing name falls back to the
+  // location id. So the plan does not wait for it (the Info tab's rule).
+  const { data: locations } = useLocations()
+
+  // Keyed on `data`, not `isLoading`: a read that failed with nothing cached
+  // has no data and is not loading either.
+  const readsMissing = recipes === undefined || stocks === undefined
+  const readsFailed = readsMissing && (recipesFailed || stocksFailed)
+
+  const plan = useMemo(() => {
+    if (!item || readsMissing) return null
+    return (next: StockSettingsValues): ItemSettingsPlan =>
+      planItemSettingsChange({
+        item,
+        // The dialog cannot change the unit or the package size, so the
+        // plan reads the item's stored ones.
+        next: {
+          ...next,
+          targetUnit: item.targetUnit,
+          amountPerPackage: item.amountPerPackage,
+        },
+        recipes,
+        stocks,
+        locations,
+      })
+  }, [item, readsMissing, recipes, stocks, locations])
+
+  const settingsAccess = useMemo<QuickUpdateSettingsAccess>(
+    () => ({
+      canEdit: canEditCatalog,
+      showReadOnlyNote: roleKnown && !canEditCatalog,
+      scope: mode === 'cloud' ? 'household' : 'device',
+      plan,
+      readsFailed,
+    }),
+    [canEditCatalog, roleKnown, mode, plan, readsFailed],
+  )
+
+  const { mutateAsync: updateItemAsync } = updateItem
+  const { mutateAsync: applyUnitSwitchAsync } = applyUnitSwitch
+
+  const save = useCallback(
+    async (
+      stock: QuickUpdateStockValues,
+      settings?: QuickUpdateSettingsChange,
+    ) => {
+      if (!item) throw new Error('useQuickUpdateSave: no item to save.')
+      // `dueDate?: Date | undefined` (the dialog's conditional presence) vs
+      // `StockFields`' `dueDate?: Date`: the key's presence is the message,
+      // see the comment on `QuickUpdateDialogProps`.
+      const stockUpdates = stock as Partial<StockFields>
+      const changed = settings
+        ? settingsToItemUpdates(settings.updates)
+        : undefined
+
+      // No setting changed: exactly today's write.
+      if (!settings || !changed || Object.keys(changed).length === 0) {
+        await updateItemAsync({ id: item.id, updates: stockUpdates })
+        return
+      }
+
+      // A setting changed, and nothing else moves: one write. Local: one
+      // Dexie transaction. Cloud: `updateItem`, then `upsertItemStock`
+      // (`useUpdateItem` splits them in that order).
+      if (!planRewritesMore(settings.plan)) {
+        await updateItemAsync({
+          id: item.id,
+          updates: { ...(changed as Partial<Item>), ...stockUpdates },
+        })
+        return
+      }
+
+      // The plan rewrites more: the unit switch first, in one transaction,
+      // then the stock fields of the active location. A failed first write
+      // throws here, so no stock write is sent.
+      await applyUnitSwitchAsync({
+        itemId: item.id,
+        updates: changed as Partial<Item>,
+        stockConversions: settings.plan.conversions.map((conversion) => ({
+          locationId: conversion.locationId,
+          quantities: conversion.after as Partial<StockFields>,
+        })),
+        // Resolved before any write: the Dexie batch must be handed finished
+        // rows (see `applyUnitSwitchBatch`).
+        recipeUpdates: recipeUpdatesFor(settings.plan, recipes, item.id),
+      })
+      await updateItemAsync({ id: item.id, updates: stockUpdates })
+    },
+    [item, recipes, updateItemAsync, applyUnitSwitchAsync],
+  )
+
+  return { settingsAccess, save }
+}

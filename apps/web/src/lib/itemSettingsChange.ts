@@ -384,3 +384,83 @@ export function stepConsumeAmount(
   const factor = 10 ** places
   return Math.round((value + delta) * factor) / factor
 }
+
+// The stock values the quick edit dialog hands its caller on Update. `dueDate`
+// is OPTIONAL on purpose: the key is present only when the dialog rendered the
+// field (see the comment on `QuickUpdateDialogProps`).
+export interface QuickUpdateStockValues {
+  packedQuantity: number
+  unpackedQuantity: number
+  targetQuantity: number
+  refillThreshold: number
+  isActive: boolean
+  dueDate?: Date | undefined
+}
+
+// A settings change as the quick edit dialog hands it over: only the CHANGED
+// settings (`changedStockSettings`), and the plan the dialog showed in its
+// confirm. The plan is kept from the moment the confirm opened, so a refetch
+// cannot change what is written.
+export interface QuickUpdateSettingsChange {
+  updates: Partial<StockSettingsValues>
+  plan: ItemSettingsPlan
+}
+
+// What the quick edit dialog needs to show and check the three stock
+// settings (plan decisions 5 and 7). Built by `useQuickUpdateSave`. It lives
+// here, not in the hook, so the dialog and its tests can import the type
+// without the hook.
+export interface QuickUpdateSettingsAccess {
+  // The person may change the settings: `canEditCatalog` in cloud, always in
+  // local mode. `false` while the role loads.
+  canEdit: boolean
+  // Show "Only a household owner or manager can change this.": the role is
+  // known, and it is not owner or manager.
+  showReadOnlyNote: boolean
+  // Who shares the settings: every location of the household (cloud) or
+  // every location on this device (local). Picks the confirm's wording.
+  scope: 'household' | 'device'
+  // Builds the plan of a change from the dialog's local values. `null` while
+  // the recipes or the item's stock rows are not read yet: a plan made then
+  // counts no recipe and no location (bug 2026-11-26).
+  plan: ((next: StockSettingsValues) => ItemSettingsPlan) | null
+  // A read the plan needs failed, and nothing is cached. It never fills in
+  // by itself, so the dialog says why Update is off.
+  readsFailed: boolean
+}
+
+// The plan rewrites more than the item: recipe amounts, other locations'
+// numbers, or recipe links. Then the write must be the unit switch (one
+// transaction), not a plain item update. The same rule as the Info tab's
+// `handleSubmit`.
+export function planRewritesMore(plan: ItemSettingsPlan): boolean {
+  return (
+    plan.adjustments.length > 0 ||
+    plan.conversions.length > 0 ||
+    plan.removedFromRecipes > 0
+  )
+}
+
+// The changed settings as an item update. An empty package unit is sent as
+// `packageUnit: undefined` with the key present, the Info tab's rule
+// (`buildInfoUpdates`): cloud sends it as `null` and local `updateItem`
+// clears it.
+export function settingsToItemUpdates(updates: Partial<StockSettingsValues>): {
+  consumable?: boolean
+  packageUnit?: string | undefined
+  consumeAmount?: number
+} {
+  const result: {
+    consumable?: boolean
+    packageUnit?: string | undefined
+    consumeAmount?: number
+  } = {}
+  if (updates.consumable !== undefined) result.consumable = updates.consumable
+  if ('packageUnit' in updates) {
+    result.packageUnit = updates.packageUnit ? updates.packageUnit : undefined
+  }
+  if (updates.consumeAmount !== undefined) {
+    result.consumeAmount = updates.consumeAmount
+  }
+  return result
+}
