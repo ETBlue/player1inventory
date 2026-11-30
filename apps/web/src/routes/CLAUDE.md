@@ -352,18 +352,18 @@ Row 2 (ItemListToolbar):
 
 | Action | What happens |
 |---|---|
-| tick a row not in the cart | ONE `addToCart(cartId, itemId, 1)` at once, no dialog. The row is pending (disabled, spinner) until the write lands, the same as an untick. A failed add shows the usual error toast (`showSaveError`), and the row stays unticked |
+| tick a row not in the cart | ONE `addToCart(cartId, itemId, 1)` at once, no dialog. The row is pending (a spinner in place of the checkbox) until the add is written AND the cart rows are read again: `useAddToCart` resolves only after that read. So a fast second tap cannot add a second pack. A failed add shows the usual error toast (`showSaveError`), and the row stays unticked |
 | untick a row in the cart | `removeFromCart` at once, as before (no dialog) |
-| press the amount button of a row in the cart (it shows only the number, `10`; the unit is in its accessible name) | `CartAmountDialog` opens with the row's amount, and the `+` button has the focus. Save, or Enter in the field, sends ONE `updateCartItem(id, amount)` |
+| press the amount button of a row in the cart (it shows only the number, `10`; the unit is in its accessible name) | `CartAmountDialog` opens with the row's amount, and the `+` button has the focus. A visually hidden live region says the new amount after each `+` or `−` press. Save, or Enter in the field, sends ONE `updateCartItem(id, amount)` |
 
 - **The checkbox and the amount are separate** (owner decision Q4). The checkbox means "in the cart"; the amount means "how many to buy now". Amount 0 is allowed in both modes: the row stays in the cart and is not bought (`isBeingBought` is `quantity > 0`). The dialog shows a note at 0 (`shopping.amountDialog.zeroNote`). The field refuses a negative or fractional number.
 - **There is no suggested amount any more.** `suggestedCartAmount` (target minus stock, in packs) was deleted on 2026-11-30 with the dialog's `add` mode (owner answer: drop it).
-- **A failed amount save shows in the dialog** (`common.saveFailed`, `role="alert"`), and the dialog stays open with the number. No toast. The page closes the dialog only when the write resolves. When the row was removed elsewhere while the dialog was open, Save sends nothing and closes the dialog.
+- **A failed amount save shows in the dialog** (`common.saveFailed`, `role="alert"`), and the dialog stays open with the number. No toast. The page closes the dialog only when the write resolves. When the row was removed elsewhere while the dialog was open (a live update), Save sends `addToCart(cartId, itemId, amount)` instead, so the typed amount is not lost (review 2026-11-30).
 - **A location viewer** sees the amount button disabled, with the view-only note as its `aria-describedby`, the same as the checkbox. The checkbox is disabled too, so a viewer cannot add.
-- **A row added by someone else at the same moment as a tick:** `addToCart` ADDS 1 to theirs (an upsert with `increment`). Known, not changed.
+- **A row added by someone else at the same moment as a tick:** `addToCart` ADDS 1 to theirs (an upsert with `increment`), so the row becomes 2 packs. Known, as before.
 - The row stays the same object while the dialog is open: `amountDialog` state holds the item id and the amount it opened with, and the dialog is mounted only while open, so a live refetch does not reset what the person typed.
 - The cooking page and the recipe items tab keep their `− n +` control. See `ItemCard`'s `onAmountEdit` in `components/CLAUDE.md`.
-- Tests: `shopping/$vendorId.test.tsx` (*cart amount dialog* and *a failed save*, local), `shopping/amountDialog.cloud.test.tsx` (cloud: one update per Save, one add of 1 per tick), `shopping/saveFailed.cloud.test.tsx`, `locationViewer.test.tsx`; E2E in `e2e/tests/shopping.spec.ts` (*cart amount dialog*, local and cloud, with axe scans of the dialog in light and dark).
+- Tests: `shopping/$vendorId.test.tsx` (*cart amount dialog* and *a failed save*, local), `shopping/amountDialog.cloud.test.tsx` (cloud: one update per Save, one add of 1 per tick, the pending row while the add or remove has not answered, and while the read after the add is open), `shopping/saveFailed.cloud.test.tsx`, `locationViewer.test.tsx`; E2E in `e2e/tests/shopping.spec.ts` (*cart amount dialog*, local and cloud, with axe scans of the dialog in light and dark).
 
 **Checkout:** `logKey` is `'purchase'` (`PURCHASE_LOG_KEY`); `logParams` is `{ vendorId, vendorName }` (`PurchaseLogParams`), both `null` for the no-vendor cart. No `note` (since 2026-11-25, inventory log layout; until then `logKey` was `'shopping.log.purchasedAt'` with a translated `note`). After checkout → navigate to `/shopping`.
 

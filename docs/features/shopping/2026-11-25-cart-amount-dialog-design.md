@@ -184,6 +184,22 @@ Owner request, 2026-11-30. Branch `feature/cart-tick-adds-one`, from `develop` a
 | The title | "Item in cart" or "Add to cart" | "Item in cart" only. `shopping.amountDialog.titleAdd` is removed from `en.json` and `tw.json` |
 | Focus when the dialog opens | the number field | the `+` (increase) button. Enter in the field still saves when the person moves into it |
 
+**Same as before:** when another tab or another household member adds the same row at the
+same moment as a tick, the row becomes 2 packs, because `addToCart` is an upsert with
+`increment`.
+
+**Added after the review (2026-11-30):**
+
+- A ticked row stays pending until the cart rows are read again, not only until the add
+  is written. So there is no moment where the row is enabled and still unticked, and a
+  fast second tap cannot add a second pack. `useAddToCart` resolves only after that read:
+  the local branch returns its `invalidateQueries`, the cloud branch awaits
+  `refetchAfterWrite`.
+- When the row is removed elsewhere while the dialog is open, Save adds it again with the
+  typed amount (`addToCart`), so the amount is not lost.
+- A visually hidden polite live region in the dialog says the new amount after each `+`
+  or `−` press ("Buy (pack): 3"), because the focus is on the button, not the field.
+
 **Why.** Most cart rows are bought one pack at a time. A dialog on every tick costs two
 extra taps (Save, or Escape) for the common case. The amount button is still one tap away
 when the person wants more than 1. Focus on `+` fits the same idea: the next most common
