@@ -641,6 +641,18 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   `validation.positiveNumber`.
 - `components/CLAUDE.md`, `QuantityStepper`: one sentence on `min`. The rest of the docs is
   task Q.10.
+- **Accepted limits of the 12-figure rule and the steps** (Q.4 review):
+  - The 12-significant-figure compare in `changedStockSettings` hides a change in the 13th
+    figure or later. Accepted: nobody types a consume amount that long.
+  - A step below about 1e-6 does nothing, because the 12-figure cleaning absorbs it. Not
+    realistic: the smallest real step is a tenth of a small package size.
+  - `+` from a typed negative value goes to 0: `QuantityStepper` clamps every result at 0.
+    The field then shows the "greater than 0" error.
+- **Review fixes (tests only):** a test checks the error's wiring on the field
+  (`aria-invalid="true"`, the error as its accessible description, the red border), with a
+  negative control for a valid value. Two `stepConsumeAmount` cases need the 12-figure
+  cleaning of the value: `0.30000000000000004 − 0.1` is `0.2` (else `0.20000000000000004`) and
+  `0.6000000000000001 + 0.1` is `0.7` (else `0.7000000000000001`).
 
 ### Q.5 `useQuickUpdateSave`
 

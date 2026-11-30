@@ -357,6 +357,13 @@ describe('stepConsumeAmount', () => {
     expect(stepConsumeAmount(12.345, 0.35, 0.35)).toBe(12.695)
   })
 
+  it('gives clean sums from an old stored value with float noise', () => {
+    // Without cleaning the value first, these give 0.20000000000000004 and
+    // 0.7000000000000001: the value's 16 or 17 places keep the noise
+    expect(stepConsumeAmount(0.30000000000000004, -0.1, 0.1)).toBe(0.2)
+    expect(stepConsumeAmount(0.6000000000000001, 0.1, 0.1)).toBe(0.7)
+  })
+
   it('comes back to the stored value after + then −', () => {
     // Given a stored consume amount of 1
     const stored = { consumable: true, packageUnit: '', consumeAmount: 1 }

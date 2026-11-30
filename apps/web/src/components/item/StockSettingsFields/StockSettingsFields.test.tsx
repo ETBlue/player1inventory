@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import {
   StockSettingsFields,
   type StockSettingsFieldsProps,
@@ -78,6 +79,35 @@ describe('StockSettingsFields', () => {
     // Then the error shows, and the label carries the unit
     expect(screen.getByText('Must be greater than 0.')).toBeInTheDocument()
     expect(screen.getByLabelText('Amount per Consume (g)')).toBeInTheDocument()
+  })
+
+  it('user hears the consume amount error on the field itself', () => {
+    // Given a consume amount of 0 with its translated error
+    const error = i18n.t('validation.positiveNumber')
+    renderFields({
+      consumeAmount: 0,
+      consumeAmountInputProps: {
+        value: '0',
+        onChange: vi.fn(),
+        onBlur: vi.fn(),
+      },
+      consumeAmountError: error,
+    })
+
+    // Then the field is marked invalid, is described by the error, and has
+    // the red border
+    const input = screen.getByLabelText(/amount per consume/i)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription('Must be greater than 0.')
+    expect(input).toHaveClass('border-importance-destructive-foreground')
+  })
+
+  it('shows no error wiring when the consume amount is valid', () => {
+    renderFields()
+    const input = screen.getByLabelText(/amount per consume/i)
+    expect(input).not.toHaveAttribute('aria-invalid')
+    expect(input).not.toHaveAttribute('aria-describedby')
+    expect(input).not.toHaveClass('border-importance-destructive-foreground')
   })
 
   it('user can change each field, and each change reaches the caller', async () => {
