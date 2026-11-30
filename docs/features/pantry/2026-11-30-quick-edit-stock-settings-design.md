@@ -24,8 +24,10 @@ item, go to the Info tab, change it, and come back.
   settings apply to every location of the household (local mode: to every location).
 - A household member who may change the stock but not the catalog sees the three settings
   read-only.
-- **Amount per Consume has `−` and `+` buttons with a step of 0.1, in the dialog AND on the
-  Info tab** (owner decision P2). Typing a number still works.
+- **Amount per Consume has `−` and `+` buttons, in the dialog AND on the Info tab** (owner
+  decision P2). One press is 0.1 for an item counted in packages, a tenth of a package for an
+  item counted in g or ml, or 1 when such an item has no package size (owner decision P3).
+  Typing a number still works.
 - An item tracked in a measurement unit cannot be made non-consumable in the dialog; a line
   says to use the Info tab (owner decision P1).
 
@@ -40,7 +42,7 @@ item, go to the Info tab, change it, and come back.
 
 | Topic | Decision |
 |---|---|
-| Fields | Consumable (switch), Package unit (text; `ItemForm` has no suggestions, so none), Consume amount (a typed number inside a `QuantityStepper`, step 0.1, owner decision P2; the Info tab gets the same control). Same labels, hints and validation as the Info tab |
+| Fields | Consumable (switch), Package unit (text; `ItemForm` has no suggestions, so none), Consume amount (a typed number inside a `QuantityStepper`, owner decision P2, with the step of owner decision P3; the Info tab gets the same control). Same labels, hints and validation as the Info tab |
 | Place | a folded section at the bottom of the dialog body, after the Refill row, above Cancel and Update. Its trigger reads "Stock settings" and shows open or closed (`aria-expanded`). (Corrected: this said "below Expires on", but "Expires on" is the third row, above the progress bar) |
 | Measurement items | the Consumable switch is off for a consumable item tracked in a measurement unit, with a line that says to use the Info tab (owner decision P1). Turning it off on the Info tab also turns "Track in measurement" off, which the dialog does not do. So the write stays three fields |
 | Open or closed | **always closed** when the dialog opens. Nothing is remembered (owner answer 4) |
@@ -110,15 +112,19 @@ surfaces get it.
 | # | Question | Answer |
 |---|---|---|
 | P1 | Consumable off for an item tracked in a measurement unit, in the dialog | **Blocked in the dialog.** The switch is off for such an item, with a line that says to use the Info tab. The write stays three fields |
-| P2 | Consume amount: number field or stepper | **Both, on BOTH surfaces:** a typed number inside a `−` / `+` stepper, step **0.1**, on the Info tab and in the quick edit dialog |
+| P2 | Consume amount: number field or stepper | **Both, on BOTH surfaces:** a typed number inside a `−` / `+` stepper, on the Info tab and in the quick edit dialog |
+| P3 | The size of one step | **It depends on the item.** Tracked in packages: **0.1**. Tracked in a measurement unit (g, ml) WITH an amount per package: **0.1 × amount per package** (500 ml per bottle → 50). Tracked in a measurement unit with NO amount per package: **1**. One pure helper, `consumeAmountStep`, used by both surfaces. It reads the form's CURRENT values, so on the Info tab a new amount per package or a flip of Track in measurement changes the step before Save |
 
-How P2 is built (plan, decision 1b): a press adds or takes 0.1 and rounds the sum to the
-decimals of the value or of 0.1, whichever is more, so `0.2 + 0.1` is `0.3`, not
-`0.30000000000000004`, and a typed `0.25` is not lost. `−` stops before the value would drop
-below `0.01`, the Info tab's lowest value today. The stepper buttons are named "Decrease
+How P2 and P3 are built (plan, decisions 1b and 1c): a press adds or takes one step and
+rounds the sum to the decimals of the value or of the step, whichever is more, so `0.2 + 0.1`
+is `0.3`, not `0.30000000000000004`, and a typed `0.25` is not lost. The step itself is cleaned
+too (`0.1 × 3.5` is `0.35000000000000003` in JavaScript; the helper gives `0.35`). **Near the
+minimum, `−` turns off; it does not clamp:** with 30 g and a step of 50, `−` is disabled and the
+value stays 30, because clamping would turn 30 g into `0.01` g with one press. `0.01` stays the
+lowest value, as on the Info tab today. The stepper buttons are named "Decrease
 consume amount" / "Increase consume amount", so the many tests that find the field by
-"Amount per Consume" still find one element. A step of 0.1 breaks no current rule. One open
-question remains (plan, *Owner questions*): the step for an item tracked in grams or ml.
+"Amount per Consume" still find one element. A step of 0.1 breaks no current rule. The step for an item tracked in grams or ml, the
+last open question, is answered by P3.
 
 Corrections made the same day, from the plan review: the section sits after Refill; Apply uses
 the Info tab's rule and write, not a bare `updateItem`; a failed write closes the confirm; and

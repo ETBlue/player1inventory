@@ -9,7 +9,8 @@ folder.
 | # | Question | Answer |
 |---|---|---|
 | P1 | Consumable off for an item tracked in a measurement unit, in the dialog | **Blocked in the dialog.** The switch is off for such an item, with a line that says to use the Info tab. The write stays three fields (decision 3) |
-| P2 | Amount per Consume: number field or stepper | **Both, on BOTH surfaces:** a typed number field inside a `−` / `+` stepper with a step of **0.1**, on the Info tab AND in the quick edit dialog (decision 1b). This changes the Info tab too |
+| P2 | Amount per Consume: number field or stepper | **Both, on BOTH surfaces:** a typed number field inside a `−` / `+` stepper, on the Info tab AND in the quick edit dialog (decision 1b). This changes the Info tab too |
+| P3 | The size of one step | **It depends on the item** (decision 1c): tracked in packages → **0.1**; tracked in a measurement unit WITH an amount per package → **0.1 × amount per package** (500 ml per bottle → 50); tracked in a measurement unit with NO amount per package → **1**. One pure helper, used by both surfaces, reading the form's CURRENT values |
 
 Branch: `feature/quick-edit-stock-settings`, from `origin/develop` at `f2b571f3`. One PR into
 `develop`. Web only: no server, GraphQL, Prisma or Dexie change. No migration. No deploy order
@@ -39,8 +40,10 @@ Once merged into `develop` AND released to `main`:
   button). It is closed each time the dialog opens. One press opens it.
 - In it: **Consumable**, **Package Unit** and **Amount per Consume**, with the same labels,
   hints and checks as the item's Info tab.
-- **Amount per Consume gets `−` and `+` buttons, on the Info tab too.** Each press moves it by
-  0.1. Typing a number still works, as today.
+- **Amount per Consume gets `−` and `+` buttons, on the Info tab too.** One press moves it by
+  0.1 for an item counted in packages, by a tenth of a package for an item counted in g or ml
+  (500 ml per bottle → 50 ml), and by 1 when such an item has no amount per package. Typing a
+  number still works, as today.
 - The dialog reacts at once: Consumable off shows the one **Amount** row, the squares and no
   "Expires on"; a new package unit shows in the Packed / Amount label.
 - One **Update** button, as today. When a setting changed, a second dialog first says that the
@@ -101,10 +104,10 @@ ids it uses today, because E2E reads `#packageUnit` (`e2e/tests/onboarding.spec.
 `#consumeAmount` (`e2e/pages/ItemPage.ts:360`, `e2e/tests/a11y.spec.ts:1920`). The dialog passes
 `quickUpdateConsumable`, `quickUpdatePackageUnit`, `quickUpdateConsumeAmount`.
 
-### 1b. Amount per Consume: a stepper with a typed number, step 0.1, on both surfaces
+### 1b. Amount per Consume: a stepper with a typed number, on both surfaces
 
 Owner decision P2. `StockSettingsFields` renders Amount per Consume as a `QuantityStepper`
-(`step={0.1}`) whose `<input>` is the typed number field. So the Info tab and the dialog show
+(`step` from `consumeAmountStep`, decision 1c) whose `<input>` is the typed number field. So the Info tab and the dialog show
 the same control. The Info tab uses `size="default"` (like its Stock tab steppers), the dialog
 `size="sm"` (like its own).
 
@@ -113,10 +116,59 @@ The rules, checked against the code on 2026-11-30:
 | Rule | Today | With the stepper |
 |---|---|---|
 | typed value | any number, `step="0.01"`, `min={0.01}` on the input, `consumeAmount <= 0` shows `validation.positiveNumber` | unchanged. The input keeps `id`, `step="0.01"`, `min`, `required`, `numericInputProps` (the typed-text drafts). Typing `0.25` stays `0.25` |
-| `+` / `−` | none | `value ± 0.1`, then `stepConsumeAmount` (below) |
-| lowest value | `> 0` (the validation) | `−` is disabled when `value − 0.1` would be below `0.01`, the input's `min`. So `−` never makes an invalid value. `+` from a stored `0` ("no step size") gives `0.1` |
-| float noise | — | `0.1 + 0.2` is `0.30000000000000004` in JavaScript. `stepConsumeAmount(value, delta)` rounds the sum to `max(decimalPlaces(value), decimalPlaces(0.1))` places, with `decimalPlaces` from `@p1i/types`. So `0.2 + 0.1` is `0.3`, `0.25 + 0.1` is `0.35`, `0.125 + 0.1` is `0.225`: no noise, and no digit of a typed value is lost |
+| `+` / `−` | none | `value ± step`, then `stepConsumeAmount` (below). `step` is `consumeAmountStep(…)` (decision 1c) |
+| lowest value | `> 0` (the validation) | `−` is disabled when `value − step` would be below `0.01`, the input's `min`. So `−` never makes an invalid value, and never clamps (decision 1c, *Near the minimum*). `+` from a stored `0` ("no step size") gives one step |
+| float noise | — | `0.1 + 0.2` is `0.30000000000000004` in JavaScript. `stepConsumeAmount(value, delta, step)` rounds the sum to `max(decimalPlaces(value), decimalPlaces(step))` places, with `decimalPlaces` from `@p1i/types`. So `0.2 + 0.1` is `0.3`, `0.25 + 0.1` is `0.35`, `0.125 + 0.1` is `0.225`, `0.7 + 0.35` is `1.05` (plain JavaScript gives `1.0499999999999998`): no noise, and no digit of a typed value is lost |
 | why not `roundToStep(n, 0.1)` | — | it rounds to ONE decimal, so `0.25 + 0.1` would become `0.4` and a typed `0.25` would be lost on the first press. `stepConsumeAmount` is the safe choice |
+
+### 1c. The size of one step (owner decision P3)
+
+One pure helper in `lib/itemSettingsChange.ts`:
+
+```ts
+consumeAmountStep({ targetUnit, amountPerPackage }): number
+```
+
+| The item | Step | Example |
+|---|---|---|
+| `targetUnit === 'package'` (this covers every non-consumable item) | `0.1` | bags: 1 → 1.1 |
+| `targetUnit === 'measurement'` and `Number(amountPerPackage) > 0` | `0.1 × amountPerPackage`, cleaned of float noise | 500 ml per bottle → 50; 3.5 → 0.35 |
+| `targetUnit === 'measurement'` and no usable amount per package (`''`, `0`, negative, not a number) | `1` | grams with no package size: 50 → 51 |
+
+**The step follows the CURRENT values of the form, not the stored ones.** On the Info tab
+`ItemForm` passes its live `targetUnit` and `amountPerPackage` state, so changing "Track in
+measurement" or "Amount per Package" changes the step at once, before Save. In the quick edit
+dialog the two values cannot change, so the dialog passes the item's stored values.
+`amountPerPackage` is `string | number` in `ItemFormValues` (the typed text), which is why the
+helper reads it with `Number(…)`.
+
+**The step itself must be cleaned.** Measured in Node: `0.1 * 3.5` is `0.35000000000000003` and
+`0.1 * 3` is `0.30000000000000004`. With the raw product, `decimalPlaces(step)` is 17, so
+`stepConsumeAmount` would round to 17 places, which does nothing, and the noise would be stored.
+So the helper returns `Number((0.1 * amountPerPackage).toPrecision(12))`, the 12 significant
+figures rule `convertTrackedQuantities` already uses. Measured: 500 → `50`, 3.5 → `0.35`,
+3 → `0.3`, 0.25 → `0.025`, 250 → `25`, 1/3 → `0.0333333333333` (13 places; acceptable, it is
+an odd package size).
+
+**`stepConsumeAmount` with these steps**, measured in Node with the rule above:
+
+| Value, step | Plain JavaScript | `stepConsumeAmount` |
+|---|---|---|
+| `30 + 50` | `80` | `80` (0 places) |
+| `0.7 + 0.35` | `1.0499999999999998` | `1.05` (2 places) |
+| `0.3 + 0.3` (step from 3 per package) | `0.6` (with the RAW step: `0.6000000000000001`) | `0.6` |
+| `12.345 + 0.35` | — | 3 places, nothing typed is lost |
+
+**Near the minimum: `−` turns off; it does not clamp.** Example: value 30 g, step 50. `30 − 50`
+is `−20`. Two choices:
+
+| Choice | Result | Why not / why |
+|---|---|---|
+| clamp to the minimum | 30 → `0.01` | rejected: one press turns a sensible 30 g into 0.01 g, and on Save every recipe amount of the item would snap to multiples of 0.01. A surprise that is easy to miss in the converted amounts dialog |
+| **`−` is disabled when `value − step < 0.01`** | 30 stays 30; the person types a smaller value | **picked, the safe choice.** A press never makes a value the person did not ask for, and the rule is the same for every step. `+` still works |
+
+So with step 50, `−` is on from 50.01 up (50.01 → 0.01 is allowed, it is still valid). With step
+0.1 it is on from 0.11 up.
 
 **`QuantityStepper` needs one new optional prop, `min`.** Today `−` is disabled only at
 `value === 0`, and every result is clamped at 0. With `min` given, `−` is also disabled when
@@ -124,14 +176,14 @@ The rules, checked against the code on 2026-11-30:
 `QuickUpdateDialog`, 1 in `CartAmountDialog`; the 12 `QuantityStepper.test.tsx` tests are the
 guard).
 
-**Does a step of 0.1 break a current rule?** Checked:
+**Does a step of 0.1 (or a tenth of a package) break a current rule?** Checked:
 
 | Rule | Conflict? |
 |---|---|
 | a package-tracked item's consume amount | no whole-number rule exists. The Info tab accepts `0.01` and up today, and the cooking page and the Unpacked / Refill steppers already step by a fractional consume amount with `roundToStep` |
 | a non-consumable item | its Target and Refill step by 1 whatever the consume amount (`QuickUpdateDialog.tsx`, `ItemForm.tsx`). The consume amount is not used for its stock. No conflict |
 | recipe amounts | a changed consume amount snaps every recipe's `defaultAmount` (`calcNewDefault`), and the converted amounts dialog warns first. A press does not save, so only the final value counts, the same as typing it today. **But** `calcNewDefault` already has float noise for a typed `1.1`: `Math.round(3 / 1.1) * 1.1` is `3.3000000000000003`. With 0.1 steps such values become common. **Safe choice:** round the result with `roundToStep(result, newConsumeAmount)` (task Q.4). That changes the Info tab's stored recipe amount from `3.3000000000000003` to `3.3` |
-| an item tracked in grams or ml (consume amounts like 50 or 100) | not a rule conflict, but `+` / `−` by 0.1 is of little use there; typing still works. Owner question 1 |
+| an item tracked in grams or ml (consume amounts like 50 or 100) | answered by owner decision P3: the step is a tenth of a package there, or 1 with no package size (decision 1c) |
 | `getByLabelText(/amount per consume/i)` in about 30 web tests | **a trap, not a rule.** `getByLabelText` also matches an `aria-label`. Stepper buttons named "Increase amount per consume" would make every one of those queries throw "Found multiple elements". So the buttons are named `items.form.consumeAmount.decrease` / `.increase`: "Decrease consume amount" / "Increase consume amount", which the regex does not match |
 
 There are no package unit suggestions anywhere today (`ItemForm` has a plain `Input`), so the
@@ -470,18 +522,22 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 
 - `components/item/QuantityStepper/QuantityStepper.tsx`: optional `min?: number`. With `min`,
   `−` is also disabled when `value - step < min`. No other change.
-- `lib/itemSettingsChange.ts`: `CONSUME_AMOUNT_STEP = 0.1`, `CONSUME_AMOUNT_MIN = 0.01`, and
-  `stepConsumeAmount(value, delta)` (rounds to `max(decimalPlaces(value),
-  decimalPlaces(CONSUME_AMOUNT_STEP))` places). And the noise fix in `calcNewDefault`:
+- `lib/itemSettingsChange.ts`: `CONSUME_AMOUNT_MIN = 0.01`, `consumeAmountStep({ targetUnit,
+  amountPerPackage })` (decision 1c, owner decision P3), and `stepConsumeAmount(value, delta,
+  step)` (rounds to `max(decimalPlaces(value), decimalPlaces(step))` places). And the noise fix in `calcNewDefault`:
   `roundToStep(nearest, newConsumeAmount)` (and the same in
   `calcRecipeDefaultAfterUnitSwitch`).
-- `StockSettingsFields`: Amount per Consume is `QuantityStepper` with `step={0.1}`,
+- `StockSettingsFields`: a new prop `consumeAmountStep: number` (the caller computes it with
+  the helper, so the component stays free of item rules). Amount per Consume is
+  `QuantityStepper` with `step={consumeAmountStep}`,
   `round={(n) => stepConsumeAmount(…)}` (or the stepped value passed through it), `min={0.01}`,
   `decreaseLabel` / `increaseLabel` from `items.form.consumeAmount.decrease` / `.increase`,
   `readOnly`, `size`, and `inputProps` = the caller's `consumeAmountInputProps` plus `id`,
   `step="0.01"`, `min={0.01}`, `required`, `error`. A new prop `onConsumeAmountStep(next)`.
   `ItemForm` passes `setConsumeAmount` (a moved value drops the draft by itself, see
-  `numericInputProps`) and `size="default"`.
+  `numericInputProps`), `size="default"` and `consumeAmountStep({ targetUnit,
+  amountPerPackage })` from its LIVE state. The quick edit dialog (task Q.6) passes the
+  helper's answer for the item's stored values.
 - `en.json` and `tw.json`: the two keys in *i18n keys*.
 - Tests:
   - `QuantityStepper.test.tsx`: `user cannot step below min`, and `user sees − on at min + step`
@@ -489,14 +545,26 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   - `itemSettingsChange.test.ts`: `stepConsumeAmount` gives `0.3` for `0.2 + 0.1`, `0.35` for
     `0.25 + 0.1`, `0.225` for `0.125 + 0.1`, `0.1` for `0 + 0.1`, and `0.2` for `0.3 - 0.1`;
     `calcNewDefault(3, 1.1)` is exactly `3.3` (measured in Node: without the fix it is
-    `3.3000000000000003`).
-  - `StockSettingsFields.test.tsx`: `user can step the consume amount by 0.1`,
+    `3.3000000000000003`). With big and odd steps: `30 + 50` is `80`, `0.7 + 0.35` is `1.05`.
+  - `itemSettingsChange.test.ts`, `consumeAmountStep`: `0.1` for a package item (also when it
+    has an amount per package: the unit decides, not the number); `50` for measurement with
+    500; exactly `0.35` for 3.5 and `0.3` for 3 (not `0.35000000000000003` /
+    `0.30000000000000004`); `1` for measurement with `''`, `0`, `-5` and `'abc'`.
+  - `QuantityStepper.test.tsx` also: `user cannot step 30 down by 50, and the value stays 30`
+    (the button is disabled, `onStep` is not called), and `user can step 50.01 down by 50 to
+    0.01` (the control).
+  - `StockSettingsFields.test.tsx`: `user can step the consume amount by the step it is given`,
     `user can still type a consume amount with more decimals`, `user cannot step the consume
     amount to 0`, `user cannot step the consume amount when read only`, and `user finds one
     field by the label Amount per Consume` (`getByLabelText(/amount per consume/i)` finds
     exactly one element, the input).
   - `ItemForm.test.tsx` (new tests only): `user can step the consume amount on the Info tab and
-    save it` (the submitted value is `1.1` from `1`), `user sees the consume amount step buttons
+    save it` (a package item: the submitted value is `1.1` from `1`), `user steps the consume
+    amount by a tenth of a package on a measurement item` (500 per package: `100` → `150`),
+    `user steps the consume amount by 1 on a measurement item with no amount per package`,
+    `user sees the step follow a new amount per package before saving` (change 500 to 1000:
+    `+` now adds 100), `user sees the step follow the Track in measurement switch` (switch on:
+    the step changes from 0.1 to a tenth of a package), `user sees the consume amount step buttons
     the same size as the Stock tab steppers` (`sizeClasses`).
   - `routes/items/$id.test.tsx` (new test only): `user can step the consume amount and sees the
     recipe amounts adjusted without float noise` (a recipe with `defaultAmount: 3`, consume
@@ -504,13 +572,16 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 - Story: `ItemForm.stories.tsx` gets nothing new (the info stories now show the buttons);
   `StockSettingsFields` stories show them. The Info tab smoke tests must still pass.
 - Guard: every row of *The Info tab's Amount per Consume* above passes with no change.
-- Mutations (each must go red): (1) plain `value + delta` with no rounding: the `0.3` test goes
-  red; (2) `roundToStep(n, 0.1)` instead of `stepConsumeAmount`: the `0.35` test goes red;
+- Mutations (each must go red): (0a) return the raw `0.1 * amountPerPackage`: the exact `0.35`
+  and `0.3` helper tests go red; (0b) compute the step from the STORED item in `ItemForm`
+  (`initialValues`) instead of the live state: the two "step follows" tests go red; (0c) clamp
+  to `min` instead of disabling `−`: the "stays 30" test goes red; (1) plain `value + delta`
+  with no rounding: the `0.3` test goes red; (2) `roundToStep(n, 0.1)` instead of `stepConsumeAmount`: the `0.35` test goes red;
   (3) name the buttons "Increase amount per consume": the "one field by the label" test AND
   `ItemForm.test.tsx` line 308's test go red ("Found multiple elements"); (4) drop `min`: the
   "cannot step to 0" test goes red; (5) drop the `calcNewDefault` rounding: the `3.3` tests go
   red.
-- Commit: `feat(items): step the consume amount by 0.1`.
+- Commit: `feat(items): add a consume amount stepper`.
 
 ### Q.5 `useQuickUpdateSave`
 
@@ -586,7 +657,11 @@ Behaviour change on the Info tab. Decision 1b has the rules.
     P1), with two controls in the same describe: `user can turn Consumable off on a package
     item here` and `user can turn Consumable on again for a non-consumable item here`
   - `user can step the consume amount by 0.1 in the dialog, and only it is handed over`
-    (owner decision P2; `0.2` → `0.3` exactly, `settings.updates` is `{ consumeAmount: 0.3 }`)
+    (owner decisions P2 and P3; a package item, `0.2` → `0.3` exactly, `settings.updates` is
+    `{ consumeAmount: 0.3 }`)
+  - `user steps the consume amount by a tenth of a package in the dialog for a measurement
+    item` (500 ml per bottle: `100` → `50` with one `−`), and `user sees − off when the consume
+    amount is below one step` (30 ml, step 50: `−` disabled, `+` on)
   - `user sees Update off again after stepping the consume amount up and back down` (the
     typed-back rule holds for the stepper too: `0.2` → `0.3` → `0.2` is no change)
   - `user sees Update off while a setting changed and the recipes are not read yet`, and on for a
@@ -683,8 +758,9 @@ Behaviour change on the Info tab. Decision 1b has the rules.
      (owner decision P2): seed the item with a consume amount of `0.2`; on the Info tab press `+`
      once, Save, reload, `#consumeAmount` reads `0.3` (without the rounding it would read
      `0.30000000000000004`); then in the quick edit dialog press `−` once, Update, Apply,
-     reload, the Info tab reads `0.2`. Both projects. A value read back after a reload, so the stored value has no
-     float noise.
+     reload, the Info tab reads `0.2`. Both projects. A value read back after a reload, so the
+     stored value has no float noise. Then the same on an item tracked in ml with 500 per
+     bottle: one `+` on the Info tab moves `100` to `150` (owner decision P3).
   8. cloud only, `user cannot turn Consumable off for an item tracked in grams here`: the switch
      is disabled and the Info tab line shows (owner decision P1). A cheap check that the lock
      reaches the real page.
@@ -705,7 +781,8 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   the first.
 - `apps/web/src/hooks/CLAUDE.md`: `useQuickUpdateSave`.
 - `apps/web/src/components/CLAUDE.md` also: `QuantityStepper`'s new `min` prop, and the Info
-  tab's Amount per Consume stepper (step 0.1, `stepConsumeAmount`, the button names that must
+  tab's Amount per Consume stepper (the step from `consumeAmountStep`, owner decision P3;
+  `stepConsumeAmount`; `−` disabled, never clamped, near the minimum; the button names that must
   not match `/amount per consume/i`).
 - `apps/web/src/routes/items/CLAUDE.md` also: *Stock Settings* on the Info tab now has the
   stepper; the `calcNewDefault` rounding.
@@ -738,7 +815,11 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   display to `packageUnitNames`, the dialog must follow in that PR or after it.
 - **The steps keep the stored consume amount until Save** (design: "Consume amount: no other
   field changes"). The Info tab with both sections would use the new one at once.
-- **The 0.1 step is slow for a big consume amount** (50 g, 100 ml). Owner question 1.
+- **A typed consume amount that is not a multiple of the step stays off the grid.** 30 g with
+  a step of 50 goes to 80, not 50. That is on purpose (a press never rounds a typed value), but
+  a person may expect round numbers.
+- **`−` is off below one step plus 0.01** (for example under 50.01 with a step of 50). The
+  person types a smaller value. Decision 1c.
 - **The `calcNewDefault` noise fix changes stored recipe amounts** on the next consume amount
   change (`2.2000000000000002` becomes `2.2`). Old rows that already hold noise stay until then.
 - **Live update while the confirm is open** is not shown: the plan is kept from the moment the
@@ -748,7 +829,8 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 
 1. **"Consume amount (`QuantityStepper`)" and "same labels, hints and validation as the Info
    tab".** The first version of this plan said these could not both hold. **Superseded by owner
-   decision P2:** both surfaces get a stepper with a typed number, step 0.1 (decision 1b).
+   decision P2:** both surfaces get a stepper with a typed number (decision 1b), with the step
+   of owner decision P3 (decision 1c).
 2. **"A failed write: the dialogs stay open".** After a failed SECOND write the settings are
    already saved, so a confirm that stays open would ask about a change that is no longer
    pending. The plan closes the confirm and shows today's message in the quick edit dialog,
@@ -772,14 +854,10 @@ Behaviour change on the Info tab. Decision 1b has the rules.
    (decision 5).
 
 The design, the brainstorming log and this plan were corrected for items 1, 2, 5, 6 and 7 on
-2026-11-30 (owner decisions P1 and P2).
+2026-11-30 (owner decisions P1, P2 and P3).
 
 ## Owner questions
 
-P1 and P2 are answered (top of this file). One question is left; the tasks follow the
-recommended answer:
+P1, P2 and P3 are answered (top of this file).
 
-1. **The 0.1 step for an item tracked in grams or ml.** Its consume amount is often 50 or 100,
-   so `+` / `−` by 0.1 is of little use there (typing still works). (A, recommended) Keep 0.1
-   for every item, as decided: one rule, and nothing breaks. (B) Step by 1 when the item is
-   tracked in a measurement unit, 0.1 otherwise. B is one more line and one more test in Q.4.
+None. The step question was answered as P3 (decision 1c).
