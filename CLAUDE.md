@@ -2679,6 +2679,9 @@ After this PR:
 Order rules:
 - <what must merge or deploy first; what this PR blocks>
 
+Earlier work on the same problem:
+- 2026-09-20 <what changed> — <link to the design, plan or commit>
+
 ## 3. Before and after
 | Where | Before this PR | After this PR (merged AND deployed) |
 |---|---|---|
@@ -2715,6 +2718,12 @@ PR*, *This PR*, *After this PR*. A big feature has 5 to 10 PRs, so the reader se
 rough share that is done. Each bullet: the PR's number in the plan, its GitHub number when
 it has one, a few words, and its state (merged, deployed, open, not started). A one-PR
 change says "This PR is 1 of 1" and leaves the other two lists out.
+
+**Positioning also lists earlier work on the same problem**, when there is any: earlier
+designs, plans, bug docs or commits that changed the same area. Each bullet: the date, a few
+words on what changed, and a link (a doc path, or a commit / PR). Find them with `git log -S`
+on the changed text and a search of `docs/` and `docs/INDEX.md`. Leave the list out when
+nothing earlier exists.
 
 **Stakeholders.** List everyone the result affects, one user story each, in three columns:
 *As a* | *I want* | *So that I can*. Common stakeholders in this repo: user, household owner,
