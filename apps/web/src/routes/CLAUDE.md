@@ -89,6 +89,7 @@ Local mode has no roles, so none of this applies there. Every check reads `usePe
 | The search tail on all five surfaces | the group action (Apply vendor, Add to recipe, Add to shelf) | `items.searchTail.catalogReadOnly` on the row ("Only an owner or manager can add it here.") |
 | Cooking (`CookingControlBar` search) | `Create` from search, and Enter does not create | `cookingControlBar.createReadOnly` ("Only a household owner or manager can create a new recipe.") under the search row |
 | Cooking empty state | `Create recipe` | `settings.catalogReadOnly` instead of "Create your first recipe" |
+| Pantry quick edit dialog, **Stock settings** section (since 2026-11-30) | changing Consumable, Package Unit and Amount per Consume: the three fields are read only, the section still opens, and no setting is ever sent (`useQuickUpdateSave` drops it too). The stock numbers stay editable where the member is `participant` or higher | `settings.catalogReadOnlyItem` at the top of the section (only when the role is known) |
 
 The search notes show with the same trigger as the button they replace: a search with no exact match. Picking an existing item in the Add dialog, `Add to {location}` in the tail, and cooking itself are NOT catalog writes, so a member keeps them. Marking a recipe as cooked needs only household `member` (H5 decision O10); a guard test (`routes/cooking.readOnly.test.tsx`) checks that a member who is a participant can check a recipe, change an amount and press Done.
 

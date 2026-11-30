@@ -14,6 +14,12 @@ export interface QuantityStepperProps {
   // Optional normalizer applied to the stepped value before clamping at 0
   // (e.g. `(n) => roundToStep(n, step)`). Omit for a plain ±1 stepper.
   round?: (n: number) => number
+  // The lowest value `−` may reach. With it, `−` is off when one step would
+  // go below it (after `round`, so float noise like 50.01 − 50 =
+  // 0.00999999999999801 does not count). It turns the button off; it never
+  // clamps, so a press never makes a value the person did not ask for. Used
+  // by the consume amount (min 0.01). Without it, only 0 turns `−` off.
+  min?: number
   decreaseLabel: string
   increaseLabel: string
   // Disables both buttons; combined with the value-at-0 test for `−`.
@@ -43,6 +49,7 @@ export function QuantityStepper({
   onStep,
   step,
   round,
+  min,
   decreaseLabel,
   increaseLabel,
   disabled,
@@ -56,6 +63,9 @@ export function QuantityStepper({
     const normalized = round ? round(stepped) : stepped
     onStep(Math.max(0, normalized))
   }
+
+  const belowMin =
+    min !== undefined && (round ? round(value - step) : value - step) < min
 
   const buttonSize = size === 'default' ? 'icon' : 'icon-sm'
   const defaultInputClassName =
@@ -80,7 +90,7 @@ export function QuantityStepper({
         size={buttonSize}
         className="flex-shrink-0 -mr-[1px] rounded-tr-none rounded-br-none"
         aria-label={decreaseLabel}
-        disabled={value === 0 || disabled || readOnly}
+        disabled={value === 0 || belowMin || disabled || readOnly}
         onClick={() => bump(-step)}
         icon={<Minus className="h-4 w-4" />}
       />

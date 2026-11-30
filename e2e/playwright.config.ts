@@ -184,6 +184,9 @@ const CLOUD_SPECS = [
   // A settings link on item tabs, and one Back rule, task B.9 (2026-11-30).
   // Runs in local too; its location page test is cloud only.
   '**/settings-link-back.spec.ts',
+  // Stock settings in the quick edit dialog, task Q.9 (2026-11-30). Runs in
+  // local too; its member and grams tests are cloud only.
+  '**/quick-edit-stock-settings.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so

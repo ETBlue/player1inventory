@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { withSteps } from './step'
 
 export class PantryPage {
@@ -99,6 +99,97 @@ export class PantryPage {
     await this.getQuickUpdateDialog()
       .getByRole('button', { name: 'Update', exact: true })
       .click()
+  }
+
+  async openQuickUpdateSettings() {
+    // The "Stock settings" section of the quick edit dialog: a Radix
+    // Accordion trigger (a button with aria-expanded), closed each time the
+    // dialog opens. Text `pantry.quickUpdate.settings.toggle`
+    // (src/components/item/QuickUpdateDialog/QuickUpdateDialog.tsx). Radix
+    // unmounts the closed content, so the three fields exist only after this.
+    const trigger = this.getQuickUpdateSettingsToggle()
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    // Wait until the section's open animation (`animate-accordion-down`,
+    // 0.2s, src/index.css) and the dialog's own open animation have ended.
+    // While the section grows, its `overflow-hidden` shows only part of the
+    // fields. An axe scan in that time can fail `target-size` on "Decrease
+    // consume amount": measured with the animation frozen at 116 to 120 ms,
+    // only the top 5px of the stepper row shows, and the input is painted
+    // over the button's right edge. Under a high load average the page's
+    // animation clock moves only once per frame, so this window can last
+    // long. `toBeVisible` does not wait for it: a clipped field still has a
+    // bounding box.
+    await this.getQuickUpdateDialog().evaluate((dialog) =>
+      Promise.all(
+        dialog
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ),
+    )
+  }
+
+  getQuickUpdateSettingsToggle(): Locator {
+    // See `openQuickUpdateSettings`.
+    return this.getQuickUpdateDialog().getByRole('button', {
+      name: 'Stock settings',
+      exact: true,
+    })
+  }
+
+  getQuickUpdatePackageUnitInput(): Locator {
+    // Package Unit field: id="quickUpdatePackageUnit", <Label> "Package Unit"
+    // (`items.form.packageUnit.label`). The dialog passes the id to
+    // StockSettingsFields (QuickUpdateDialog.tsx; StockSettingsFields.tsx)
+    return this.getQuickUpdateDialog().locator('#quickUpdatePackageUnit')
+  }
+
+  getQuickUpdateConsumableSwitch(): Locator {
+    // Consumable switch: id="quickUpdateConsumable", role="switch", <Label>
+    // "Consumable" (`items.form.consumable.label`, StockSettingsFields.tsx)
+    return this.getQuickUpdateDialog().getByRole('switch', {
+      name: 'Consumable',
+    })
+  }
+
+  getQuickUpdateConsumeAmountInput(): Locator {
+    // Amount per Consume field: id="quickUpdateConsumeAmount", the <input>
+    // inside its QuantityStepper (StockSettingsFields.tsx). The two buttons
+    // are "Decrease consume amount" / "Increase consume amount"
+    // (`items.form.consumeAmount.decrease` / `.increase`).
+    return this.getQuickUpdateDialog().locator('#quickUpdateConsumeAmount')
+  }
+
+  getQuickUpdateConsumeAmountButton(
+    name: 'Decrease consume amount' | 'Increase consume amount',
+  ): Locator {
+    // See `getQuickUpdateConsumeAmountInput`.
+    return this.getQuickUpdateDialog().getByRole('button', {
+      name,
+      exact: true,
+    })
+  }
+
+  getSettingsConfirmDialog(): Locator {
+    // The confirm on top of the quick edit dialog: a Radix AlertDialog
+    // (role="alertdialog") titled `pantry.quickUpdate.settings.confirmTitle`
+    // (QuickUpdateDialog.tsx). Update opens it only when a setting changed.
+    return this.page.getByRole('alertdialog', {
+      name: 'Change settings for all locations?',
+    })
+  }
+
+  async applySettingsChange() {
+    // The confirm's "Apply" (`pantry.quickUpdate.settings.apply`): a plain
+    // Button, not AlertDialogAction, so it stays open with a spinner while
+    // the save runs (QuickUpdateDialog.tsx). On success the view closes both
+    // dialogs; wait for that, so the caller can rely on the write.
+    await this.getSettingsConfirmDialog()
+      .getByRole('button', { name: 'Apply', exact: true })
+      .click()
+    await expect(this.getSettingsConfirmDialog()).toHaveCount(0)
+    await expect(this.page.getByRole('dialog')).toHaveCount(0)
   }
 
   getNotStockedHereDivider(): Locator {

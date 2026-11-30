@@ -239,7 +239,15 @@
       "decreaseRefill": "Decrease refill threshold",
       "increaseRefill": "Increase refill threshold",
       "refillHint": "Warns on low stock",
-      "submit": "Update"
+      "submit": "Update",
+      "settings": {
+        "toggle": "Stock settings",
+        "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
+        "confirmTitle": "Change settings for all locations?",
+        "confirmCloud": "Consumable, package unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
+        "confirmLocal": "Consumable, package unit and Amount per Consume are shared by every location. The change applies to all of them.",
+        "apply": "Apply"
+      }
     }
   },
   "navigation": {
@@ -353,7 +361,9 @@
       },
       "consumeAmount": {
         "label": "Amount per Consume",
-        "hint": "Amount added/removed per +/- button click. Must be greater than 0."
+        "hint": "Amount added/removed per +/- button click. Must be greater than 0.",
+        "decrease": "Decrease consume amount",
+        "increase": "Increase consume amount"
       },
       "trackInMeasurement": {
         "label": "Track in measurement",

@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './QuickUpdateDialog.stories'
@@ -15,6 +15,11 @@ const {
   NearRefillThreshold,
   WithExpirationDate,
   NotConsumable,
+  SettingsOpen,
+  SettingsReadOnly,
+  SettingsMeasurementLocked,
+  ConfirmOpen,
+  ConfirmWithRecipes,
 } = composeStories(stories)
 
 // Default story: mockItem — targetUnit:'package', packageUnit:'gallon',
@@ -348,5 +353,76 @@ describe('QuickUpdateDialog — NotConsumable story', () => {
     expect(
       screen.getByRole('spinbutton', { name: 'Amount (cup)' }),
     ).toBeInTheDocument()
+  })
+})
+
+// `.run()` runs each story's `play`, which opens the section.
+describe('QuickUpdateDialog — stock settings stories', () => {
+  it('Default shows the Stock settings section closed', () => {
+    render(<Default />)
+    expect(
+      screen.getByRole('button', { name: 'Stock settings' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Package Unit')).not.toBeInTheDocument()
+  })
+
+  it('SettingsOpen shows the three fields, editable', async () => {
+    await SettingsOpen.run()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).toBeEnabled()
+    expect(screen.getByLabelText('Package Unit')).toHaveValue('gallon')
+    expect(screen.getByLabelText(/amount per consume/i)).toHaveValue(1)
+  })
+
+  it('SettingsReadOnly shows the fields read only, with the note', async () => {
+    await SettingsReadOnly.run()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).toBeDisabled()
+    expect(screen.getByLabelText('Package Unit')).toHaveAttribute('readonly')
+    expect(
+      screen.getByText('Only a household owner or manager can change this.'),
+    ).toBeInTheDocument()
+  })
+
+  it('SettingsMeasurementLocked shows Consumable off limits and the Info tab line', async () => {
+    await SettingsMeasurementLocked.run()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).toBeDisabled()
+    expect(screen.getByText(/use the item's Info tab/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
+      'readonly',
+    )
+  })
+})
+
+// `.run()` runs each story's `play`, which changes a setting and presses
+// Update, so the confirm opens on top.
+describe('QuickUpdateDialog — confirm stories', () => {
+  it('ConfirmOpen shows the confirm with the household wording', async () => {
+    await ConfirmOpen.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveAccessibleName('Change settings for all locations?')
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('every location in this household'),
+    )
+    expect(within(confirm).getByRole('button', { name: 'Apply' })).toBeEnabled()
+  })
+
+  it('ConfirmWithRecipes shows the recipe line and a row per location', async () => {
+    await ConfirmWithRecipes.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveAccessibleName('Change settings for all locations?')
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('It will be removed from 2 recipes'),
+    )
+    const garageRow = within(confirm).getByRole('row', { name: /my Garage/ })
+    expect(
+      within(garageRow)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['my Garage', '0.5 → 0', '3.5 → 4', '0.5 → 1'])
   })
 })

@@ -36,8 +36,11 @@ import { ShelfDetailView } from './ShelfDetailView'
 // forwarding of the dialog's `onSubmit` fields, not what Dexie does afterwards.
 const { mutateAsync } = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
 
-vi.mock('@/hooks', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks')>()
+// Mocked in `@/hooks/useItems`, not in the `@/hooks` barrel: the view saves
+// through `useQuickUpdateSave`, which imports `./useItems` directly, so a
+// barrel mock would not reach it.
+vi.mock('@/hooks/useItems', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/hooks/useItems')>()
   return {
     ...actual,
     useUpdateItem: () => ({ mutateAsync, mutate: vi.fn(), isPending: false }),

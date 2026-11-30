@@ -10,7 +10,7 @@ import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
-import { useStockedItems, useUpdateItem } from '@/hooks'
+import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -22,7 +22,7 @@ import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
 import { isInactive } from '@/lib/quantityUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import type { PantryItem, Recipe, StockFields } from '@/types'
+import type { PantryItem, Recipe } from '@/types'
 
 interface VendorDetailViewProps {
   vendorId: string
@@ -64,6 +64,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   )
   const quickUpdateItem =
     allItems.find((i) => i.id === quickUpdateItemId) ?? null
+  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
 
   const vendor = vendors.find((v) => v.id === vendorId)
 
@@ -407,20 +408,13 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           item={quickUpdateItem}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
-          onSubmit={async (updates) => {
-            // Forwarded as-is: `updates` carries a `dueDate` key only when the
-            // dialog actually rendered that field (expirationMode === 'date'),
-            // and the mutation must see that same absence — see the doc
-            // comment on `QuickUpdateDialogProps.onSubmit`.
+          settingsAccess={quickUpdateSave.settingsAccess}
+          onSubmit={async (updates, settings) => {
+            // `useQuickUpdateSave` writes the stock, and the stock settings
+            // when the dialog hands a change over (plan task Q.6).
             setPendingItemIds((prev) => new Set(prev).add(quickUpdateItem.id))
             try {
-              await updateItem.mutateAsync({
-                id: quickUpdateItem.id,
-                // `dueDate?: Date | undefined` (the dialog's conditional
-                // presence) vs `StockFields`' `dueDate?: Date` — see the
-                // same cast in `routes/items/$id/stock.tsx`.
-                updates: updates as Partial<StockFields>,
-              })
+              await quickUpdateSave.save(updates, settings)
               setQuickUpdateItemId(null)
             } finally {
               setPendingItemIds((prev) => {

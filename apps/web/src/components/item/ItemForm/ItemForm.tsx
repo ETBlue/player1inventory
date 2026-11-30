@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
+import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,6 +27,7 @@ import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import {
   computeFillToFull,
   computePack,
@@ -637,69 +639,42 @@ export function ItemForm({
             <div className="h-px bg-accessory-emphasized" />
           </div>
 
-          <div>
-            <div className="flex items-center gap-3">
-              <Switch
-                id="consumable"
-                checked={consumable}
-                onCheckedChange={handleConsumableChange}
-                disabled={readOnly}
-                aria-describedby={`${formId}-consumable-hint`}
-              />
-              <Label htmlFor="consumable" className="cursor-pointer">
-                {t('items.form.consumable.label')}
-              </Label>
-            </div>
-            <p
-              id={`${formId}-consumable-hint`}
-              className="text-xs text-foreground-muted"
-            >
-              {t('items.form.consumable.hint')}
-            </p>
-          </div>
-
-          <div>
-            <Label htmlFor="packageUnit">
-              {t('items.form.packageUnit.label')}
-            </Label>
-            <Input
-              id="packageUnit"
-              readOnly={readOnly}
-              value={packageUnit}
-              placeholder={t('items.form.packageUnit.placeholder')}
-              onChange={(e) => setPackageUnit(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="consumeAmount">
-              {t('items.form.consumeAmount.label')}{' '}
-              <UnitInline
-                unit={
-                  targetUnit === 'measurement'
-                    ? measurementUnit || undefined
-                    : packageUnit || undefined
-                }
-              />
-            </Label>
-            <Input
-              id="consumeAmount"
-              readOnly={readOnly}
-              type="number"
-              step="0.01"
-              min={0.01}
-              required
-              error={consumeAmountError}
-              {...numericInputProps(
-                'consumeAmount',
-                consumeAmount,
-                setConsumeAmount,
-              )}
-            />
-            <p className="text-xs text-foreground-muted">
-              {t('items.form.consumeAmount.hint')}
-            </p>
-          </div>
+          <StockSettingsFields
+            ids={{
+              consumable: 'consumable',
+              packageUnit: 'packageUnit',
+              consumeAmount: 'consumeAmount',
+            }}
+            consumable={consumable}
+            onConsumableChange={handleConsumableChange}
+            packageUnit={packageUnit}
+            onPackageUnitChange={setPackageUnit}
+            consumeAmount={consumeAmount}
+            // From the LIVE form state, so the step follows "Track in
+            // measurement" and "Amount per Package" before Save (owner
+            // decision P3).
+            consumeAmountStep={consumeAmountStep({
+              targetUnit,
+              amountPerPackage,
+            })}
+            // A stepped value drops the field's draft by itself: a draft
+            // describes one number (see `numericInputProps`).
+            onConsumeAmountStep={setConsumeAmount}
+            consumeAmountInputProps={numericInputProps(
+              'consumeAmount',
+              consumeAmount,
+              setConsumeAmount,
+            )}
+            consumeAmountUnit={
+              targetUnit === 'measurement'
+                ? measurementUnit || undefined
+                : packageUnit || undefined
+            }
+            consumeAmountError={consumeAmountError}
+            readOnly={readOnly}
+            // The same size as this tab's other steppers.
+            size="default"
+          />
 
           {/* A non-consumable item has no measurement unit, opened packs or
               expiry. The values stay in the form and are saved unchanged. */}

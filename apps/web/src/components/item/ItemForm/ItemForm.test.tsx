@@ -1883,3 +1883,138 @@ describe('ItemForm — the Amount field of a non-consumable item', () => {
     expect(target).toHaveValue(3)
   })
 })
+
+// Owner decisions P2 and P3 (plan task Q.4): Amount per Consume is a typed
+// number inside a − / + stepper, and one press moves by a step that depends
+// on the item, read from the form's LIVE values.
+describe('ItemForm — the consume amount stepper', () => {
+  const increase = () =>
+    screen.getByRole('button', { name: 'Increase consume amount' })
+  const consumeAmountInput = () => screen.getByLabelText(/amount per consume/i)
+
+  // Tracked in grams, 500 g per package.
+  const flour = {
+    name: 'Flour',
+    packageUnit: 'bag',
+    measurementUnit: 'g',
+    amountPerPackage: 500,
+    targetUnit: 'measurement' as const,
+    consumeAmount: 100,
+  }
+
+  it('user can step the consume amount on the Info tab and save it', async () => {
+    // Given a package item with a consume amount of 1
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    render(
+      <ItemForm
+        onSubmit={onSubmit}
+        onDirtyChange={vi.fn()}
+        sections={['info']}
+        initialValues={{
+          name: 'Rice',
+          packageUnit: 'bag',
+          targetUnit: 'package',
+          consumeAmount: 1,
+        }}
+      />,
+    )
+
+    // When the user presses + and saves
+    await user.click(increase())
+    expect(consumeAmountInput()).toHaveValue(1.1)
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the saved consume amount is exactly 1.1
+    expect(elementAt(onSubmit.mock.calls, 0)[0].consumeAmount).toBe(1.1)
+  })
+
+  it('user steps the consume amount by a tenth of a package on a measurement item', async () => {
+    // Given flour tracked in grams, 500 g per package, 100 g per consume
+    const user = userEvent.setup()
+    render(
+      <ItemForm onSubmit={vi.fn()} sections={['info']} initialValues={flour} />,
+    )
+
+    // When the user presses +
+    await user.click(increase())
+
+    // Then the consume amount moves by 50 g
+    expect(consumeAmountInput()).toHaveValue(150)
+  })
+
+  it('user steps the consume amount by 1 on a measurement item with no amount per package', async () => {
+    // Given an item tracked in grams with no package size
+    const user = userEvent.setup()
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info']}
+        initialValues={{ ...flour, amountPerPackage: '', consumeAmount: 50 }}
+      />,
+    )
+
+    // When the user presses +
+    await user.click(increase())
+
+    // Then the consume amount moves by 1 g
+    expect(consumeAmountInput()).toHaveValue(51)
+  })
+
+  it('user sees the step follow a new amount per package before saving', async () => {
+    // Given flour with 500 g per package
+    const user = userEvent.setup()
+    render(
+      <ItemForm onSubmit={vi.fn()} sections={['info']} initialValues={flour} />,
+    )
+
+    // When the user changes the amount per package to 1000, then presses +
+    const perPackage = screen.getByLabelText(/amount per package/i)
+    await user.clear(perPackage)
+    await user.type(perPackage, '1000')
+    await user.click(increase())
+
+    // Then + adds a tenth of the NEW package size: 100 g
+    expect(consumeAmountInput()).toHaveValue(200)
+  })
+
+  it('user sees the step follow the Track in measurement switch', async () => {
+    // Given flour tracked in packages: one press is 0.1 of a bag
+    const user = userEvent.setup()
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info']}
+        initialValues={{ ...flour, targetUnit: 'package', consumeAmount: 1 }}
+      />,
+    )
+    await user.click(increase())
+    expect(consumeAmountInput()).toHaveValue(1.1)
+
+    // When the user turns "Track in measurement" on (1.1 bags is 550 g)
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    expect(consumeAmountInput()).toHaveValue(550)
+
+    // Then one press is a tenth of a package: 50 g
+    await user.click(increase())
+    expect(consumeAmountInput()).toHaveValue(600)
+  })
+
+  it('user sees the consume amount step buttons the same size as the Stock tab steppers', () => {
+    // Given the Info and Stock sections together
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info', 'stock']}
+        initialValues={{ ...flour, targetUnit: 'package', consumeAmount: 1 }}
+      />,
+    )
+
+    // Then the consume amount + is the same square as the packed +
+    const packed = screen.getByRole('button', { name: 'Increase packed' })
+    expect(sizeClasses(increase())).not.toHaveLength(0)
+    expect(sizeClasses(increase())).toEqual(sizeClasses(packed))
+  })
+})
