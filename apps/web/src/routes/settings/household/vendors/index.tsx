@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button'
 import { NewVendorDialog } from '@/components/vendor/NewVendorDialog'
 import { VendorCard } from '@/components/vendor/VendorCard'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useVendorItemCounts } from '@/hooks/useVendorItemCounts'
 import { useDeleteVendor, useVendors } from '@/hooks/useVendors'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 
 export const Route = createFileRoute('/settings/household/vendors/')({
   component: VendorSettings,
@@ -20,6 +22,7 @@ export const Route = createFileRoute('/settings/household/vendors/')({
 
 function VendorSettings() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const [open, setOpen] = useState(false)
   const { goBack } = useAppNavigation('/settings')
   const { data: vendors = [], isLoading } = useVendors()
@@ -42,9 +45,7 @@ function VendorSettings() {
     if (!isLoading) restoreScroll()
   }, [isLoading, restoreScroll])
 
-  const sortedVendors = [...vendors].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  )
+  const sortedVendors = sortRowsByName(vendors, language)
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">

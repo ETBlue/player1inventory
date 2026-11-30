@@ -25,7 +25,8 @@ import {
 } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useDataMode } from '@/hooks/useDataMode'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { compareRowsByName } from '@/lib/catalogNameRows'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { cartIdFor, type Vendor } from '@/types'
 
@@ -52,6 +53,7 @@ function ShoppingIndexRoute() {
 function ShoppingIndex() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   const { sort, dir } = Route.useSearch()
 
@@ -151,7 +153,7 @@ function ShoppingIndex() {
   const sortedVendors = [...vendors].sort((a, b) => {
     let cmp = 0
     if (sort === 'alpha') {
-      cmp = a.name.localeCompare(b.name)
+      cmp = compareRowsByName(a, b, language)
     } else if (sort === 'count') {
       cmp =
         (vendorCartCounts.get(b.id)?.count ?? 0) -

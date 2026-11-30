@@ -10,11 +10,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import type { Tag, TagType } from '@/types'
 
 // Sentinel value used in the Select to represent "no parent" (top-level).
@@ -75,6 +76,7 @@ export function TagInfoForm({
 }: TagInfoFormProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
 
   const [name, setName] = useState(tag.name)
   const [typeId, setTypeId] = useState(tag.typeId)
@@ -166,21 +168,11 @@ export function TagInfoForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {[...tagTypes]
-              .sort((a, b) =>
-                a.name.localeCompare(b.name, undefined, {
-                  sensitivity: 'base',
-                }),
-              )
-              .map((type) => (
-                <SelectItem
-                  key={type.id}
-                  value={type.id}
-                  className="capitalize"
-                >
-                  {displayName(type)}
-                </SelectItem>
-              ))}
+            {sortRowsByName(tagTypes, language).map((type) => (
+              <SelectItem key={type.id} value={type.id} className="capitalize">
+                {displayName(type)}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

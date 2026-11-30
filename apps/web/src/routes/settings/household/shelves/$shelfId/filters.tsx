@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipeItemCounts } from '@/hooks/useRecipeItemCounts'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -11,6 +11,7 @@ import { useTagItemCounts } from '@/hooks/useTagItemCounts'
 import { useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { useVendorItemCounts } from '@/hooks/useVendorItemCounts'
 import { useVendors } from '@/hooks/useVendors'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import { showSaveError } from '@/lib/saveError'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +23,7 @@ export const Route = createFileRoute(
 
 function ShelfFiltersTab() {
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { shelfId } = Route.useParams()
   const { data: shelf } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
@@ -115,9 +117,7 @@ function ShelfFiltersTab() {
     )
   }
 
-  const sortedTagTypes = [...tagTypes].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  )
+  const sortedTagTypes = sortRowsByName(tagTypes, language)
 
   return (
     <div className="p-4 space-y-6 max-w-2xl mx-auto">

@@ -195,7 +195,6 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
  * D.5 ends with this list empty, and deletes it.
  */
 const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
-  'components/item/ItemFilters/ItemFilters.tsx': { name: 2, task: 'D.4' },
   'components/item/ItemForm/ItemForm.tsx': { name: 3, unit: 6, task: 'D.5' },
   'components/item/ItemStockSummary/ItemStockSummary.tsx': {
     unit: 6,
@@ -214,15 +213,11 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     name: 2,
     task: 'D.5',
   },
-  'components/shelf/AddShelfDialog/AddShelfDialog.tsx': {
-    name: 2,
-    task: 'D.4',
-  },
   'components/shopping/CartAmountDialog/CartAmountDialog.tsx': {
     unit: 1,
     task: 'D.5',
   },
-  'components/tag/TagInfoForm/TagInfoForm.tsx': { name: 4, task: 'D.4, D.5' },
+  'components/tag/TagInfoForm/TagInfoForm.tsx': { name: 2, task: 'D.5' },
   'components/tag/TagTypeInfoForm/TagTypeInfoForm.tsx': {
     name: 2,
     task: 'D.5',
@@ -235,15 +230,7 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'lib/inventoryLogDisplay.ts': { unit: 3, task: 'D.5' },
   'routes/cooking.tsx': { name: 5, task: 'D.4' },
   'routes/items/$id/index.tsx': { name: 2, unit: 10, task: 'D.5' },
-  'routes/items/$id/recipes.tsx': { name: 2, task: 'D.4' },
   'routes/items/$id/stock.tsx': { name: 1, unit: 2, task: 'D.5' },
-  'routes/items/$id/tags.tsx': { name: 2, task: 'D.4' },
-  'routes/items/$id/vendors.tsx': { name: 2, task: 'D.4' },
-  'routes/settings/household/recipes/index.tsx': { name: 2, task: 'D.4' },
-  'routes/settings/household/shelves/$shelfId/filters.tsx': {
-    name: 2,
-    task: 'D.4',
-  },
   'routes/settings/household/shelves/$shelfId/index.tsx': {
     name: 2,
     task: 'D.5',
@@ -251,9 +238,7 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'routes/settings/household/shelves/index.tsx': { name: 1, task: 'D.5' },
   'routes/settings/household/tags/$id/index.tsx': { name: 1, task: 'D.5' },
   'routes/settings/household/tags/index.tsx': { name: 1, task: 'D.5' },
-  'routes/settings/household/vendors/index.tsx': { name: 2, task: 'D.4' },
   'routes/shopping/$vendorId.tsx': { unit: 1, task: 'D.5' },
-  'routes/shopping/index.tsx': { name: 2, task: 'D.4' },
 }
 
 function sourceFiles(): string[] {

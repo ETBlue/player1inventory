@@ -17,10 +17,11 @@ import {
   useTagTypes,
   useUpdateItem,
 } from '@/hooks'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import type { TagColor } from '@/types'
@@ -139,6 +140,7 @@ function TagTypeSection({
 
 function TagsTab() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const updateItem = useUpdateItem()
@@ -250,23 +252,17 @@ function TagsTab() {
         </div>
       ) : (
         <div className="space-y-3">
-          {[...tagTypes]
-            .sort((a, b) =>
-              a.name.localeCompare(b.name, undefined, {
-                sensitivity: 'base',
-              }),
-            )
-            .map((tagType) => (
-              <TagTypeSection
-                key={tagType.id}
-                tagType={tagType}
-                shownTagIds={draft.shown}
-                onToggle={toggleTag}
-                onAddTag={canEditCatalog ? setAddTagDialog : undefined}
-                readOnly={!canEditCatalog}
-                saving={saving}
-              />
-            ))}
+          {sortRowsByName(tagTypes, language).map((tagType) => (
+            <TagTypeSection
+              key={tagType.id}
+              tagType={tagType}
+              shownTagIds={draft.shown}
+              onToggle={toggleTag}
+              onAddTag={canEditCatalog ? setAddTagDialog : undefined}
+              readOnly={!canEditCatalog}
+              saving={saving}
+            />
+          ))}
           {draft.shown.length === 0 && (
             <EmptyState
               title={t('items.tags.assignEmpty.title')}
