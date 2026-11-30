@@ -1,5 +1,5 @@
 import type { Language } from '@/lib/language'
-import { LANGUAGE_LOCALE } from '@/lib/language'
+import { compareNames } from '@/lib/nameCollator'
 
 /**
  * The four ways a person can sort their locations (households H7b,
@@ -63,8 +63,9 @@ function newestFirst(a: number | null, b: number | null): number {
  * Sorts a list of locations by the person's choice (decision T81). Returns a
  * new array; the input is not changed.
  *
- * - `name`: `localeCompare` in the app language (`zh-TW` for `tw`), with
- *   `sensitivity: 'base'`, so "apple" and "Apple" sort together.
+ * - `name`: `compareNames` (`lib/nameCollator.ts`), the same collator as the
+ *   catalog names (decision D12): Zhuyin order for `tw`, `sensitivity:
+ *   'base'` so "apple" and "Apple" sort together, and numbers by value.
  * - `lastUpdated`: `dataUpdatedAt`, newest first, `null` last.
  * - `lastVisited`: `lastVisitedAt`, newest first, `null` last.
  * - `custom`: by `order`.
@@ -77,9 +78,7 @@ export function sortLocations<T extends SortableLocation>(
   sort: LocationSortValue,
   language: Language,
 ): T[] {
-  const locale = LANGUAGE_LOCALE[language]
-  const byName = (a: T, b: T) =>
-    a.name.localeCompare(b.name, locale, { sensitivity: 'base' })
+  const byName = (a: T, b: T) => compareNames(a.name, b.name, language)
   const tieBreak = (a: T, b: T) => {
     const name = byName(a, b)
     if (name !== 0) return name
