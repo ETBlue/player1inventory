@@ -1,4 +1,10 @@
 import { useMemo } from 'react'
+import { useAppLanguage } from '@/hooks/useDisplayName'
+import {
+  compareRowsByName,
+  rowNameEquals,
+  rowNameIncludes,
+} from '@/lib/catalogNameRows'
 import { isStockedHere } from '@/lib/quantityUtils'
 import type { PantryItem } from '@/types'
 import { useItems } from './useItems'
@@ -51,23 +57,23 @@ export function useItemSearchTail({
   query,
 }: UseItemSearchTailOptions): ItemSearchTailResult {
   const { data: items = [] } = useItems()
+  const language = useAppLanguage()
 
   return useMemo(() => {
     const lower = query.trim().toLowerCase()
     if (!lower) return EMPTY
 
-    const matches = items.filter((i) => i.name.toLowerCase().includes(lower))
-    const hasExactGlobalMatch = items.some(
-      (i) => i.name.toLowerCase() === lower,
-    )
+    // Any name of the item, in any language (catalog names, task D.4)
+    const matches = items.filter((i) => rowNameIncludes(i, lower))
+    const hasExactGlobalMatch = items.some((i) => rowNameEquals(i, lower))
     const outsideList = matches.filter((i) => !inGroupIds.has(i.id))
     const byName = (a: PantryItem, b: PantryItem) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      compareRowsByName(a, b, language)
 
     return {
       inLocation: outsideList.filter(isStockedHere).sort(byName),
       notStockedHere: outsideList.filter((i) => !isStockedHere(i)).sort(byName),
       hasExactGlobalMatch,
     }
-  }, [items, inGroupIds, query])
+  }, [items, inGroupIds, query, language])
 }

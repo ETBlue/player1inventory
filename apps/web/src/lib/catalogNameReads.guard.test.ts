@@ -189,10 +189,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
 }
 
 /**
- * Catalog reads that tasks D.3, D.4 and D.5 still move. D.3: names shown
- * on screen. D.4: search, exact match and sort. D.5: units and the one name
- * field of each form. Each commit of those tasks lowers or deletes entries.
- * D.5 ends with this list empty, and deletes it.
+ * Catalog reads that task D.5 still moves: units and the one name field of
+ * each form. D.3 (names shown on screen) and D.4 (search, exact match and
+ * sort) moved theirs. Each commit lowers or deletes entries. D.5 ends with
+ * this list empty, and deletes it.
  */
 const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'components/item/ItemForm/ItemForm.tsx': { name: 3, unit: 6, task: 'D.5' },
@@ -200,14 +200,9 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     unit: 6,
     task: 'D.5',
   },
-  'components/item/NewItemDialog/NewItemDialog.tsx': { name: 4, task: 'D.4' },
   'components/item/QuickUpdateDialog/QuickUpdateDialog.tsx': {
     unit: 9,
     task: 'D.5',
-  },
-  'components/recipe/CookingControlBar/CookingControlBar.tsx': {
-    name: 1,
-    task: 'D.4',
   },
   'components/recipe/RecipeInfoForm/RecipeInfoForm.tsx': {
     name: 2,
@@ -226,9 +221,7 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     name: 2,
     task: 'D.5',
   },
-  'hooks/useItemSearchTail.ts': { name: 4, task: 'D.4' },
   'lib/inventoryLogDisplay.ts': { unit: 3, task: 'D.5' },
-  'routes/cooking.tsx': { name: 5, task: 'D.4' },
   'routes/items/$id/index.tsx': { name: 2, unit: 10, task: 'D.5' },
   'routes/items/$id/stock.tsx': { name: 1, unit: 2, task: 'D.5' },
   'routes/settings/household/shelves/$shelfId/index.tsx': {

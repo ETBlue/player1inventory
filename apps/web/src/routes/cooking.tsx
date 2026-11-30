@@ -31,10 +31,11 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { useItems, useTags, useTagTypes } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
+import { compareRowsByName, rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   getCurrentQuantity,
@@ -91,6 +92,7 @@ function CookingRoute() {
 function CookingPage() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   // Creating a recipe is a catalog write: not for a household member
   // (households H5 task F.5). Cooking itself is a location right (F.6).
   const { canEditCatalog, roleKnown } = usePermissions()
@@ -177,23 +179,24 @@ function CookingPage() {
         const diff = a.items.length - b.items.length
         return dir === 'asc' ? diff : -diff
       }
-      // Default: name
-      const cmp = a.name.localeCompare(b.name, undefined, {
-        sensitivity: 'base',
-      })
+      // Default: the shown name, then the id
+      const cmp = compareRowsByName(a, b, language)
       return dir === 'asc' ? cmp : -cmp
     })
     return sorted
-  }, [recipes, sort, dir])
+  }, [recipes, sort, dir, language])
 
   const lowerQuery = q.toLowerCase().trim()
 
   const displayRecipes = lowerQuery
     ? sortedRecipes.filter((recipe) => {
-        const titleMatch = recipe.name.toLowerCase().includes(lowerQuery)
+        // Any name, in any language (catalog names, task D.4). A row found
+        // by its other-language name shows its shown name with no mark
+        // (decision D4).
+        const titleMatch = rowNameIncludes(recipe, lowerQuery)
         const itemMatch = recipe.items.some((ri) => {
           const item = items.find((i) => i.id === ri.itemId)
-          return item?.name.toLowerCase().includes(lowerQuery)
+          return item ? rowNameIncludes(item, lowerQuery) : false
         })
         return titleMatch || itemMatch
       })
@@ -228,7 +231,7 @@ function CookingPage() {
     const matched = recipe.items
       .filter((ri) => {
         const item = items.find((i) => i.id === ri.itemId)
-        return item?.name.toLowerCase().includes(lowerQuery)
+        return item ? rowNameIncludes(item, lowerQuery) : false
       })
       .map((ri) => ri.itemId)
     return matched.length > 0 ? new Set(matched) : null

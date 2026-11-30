@@ -490,3 +490,71 @@ describe('NewItemDialog - catalog names in the app language (D.3)', () => {
     ).toBeInTheDocument()
   })
 })
+
+// Catalog names, plan task D.4. Search and the exact match read EVERY name
+// of an item. The stored mirror `name` is set to the TW name on purpose, so a
+// dialog that still reads the mirror fails, and so does one that reads only
+// the shown (TW) name.
+describe('NewItemDialog - search and exact match by every name (D.4)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    locationsGate.hang = false
+    await i18n.changeLanguage('tw')
+    const milk = await createItem({
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      tagIds: [],
+    })
+    const eggs = await createItem({
+      name: 'Eggs',
+      names: { en: 'Eggs', tw: '雞蛋' },
+      tagIds: [],
+    })
+    await db.items.update(milk.id, { name: '牛奶' })
+    await db.items.update(eggs.id, { name: '雞蛋' })
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user in a TW app finds 牛奶 by typing its English name', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('option', { name: /雞蛋/ })
+
+    // When the user types the English name
+    await user.type(screen.getByRole('combobox'), 'milk')
+
+    // Then 牛奶 is listed, with its TW name only, and 雞蛋 is not
+    const option = await screen.findByRole('option', { name: /牛奶/ })
+    expect(option).not.toHaveTextContent('Milk')
+    expect(
+      screen.queryByRole('option', { name: /雞蛋/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user in a TW app is not offered Create for the English name of an item', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('option', { name: /雞蛋/ })
+
+    // When the user types a name no item has, Create is offered (a control:
+    // it proves the check below can see the option)
+    const box = screen.getByRole('combobox')
+    await user.type(box, 'Mil')
+    expect(
+      await screen.findByRole('option', { name: /建立「Mil」/ }),
+    ).toBeInTheDocument()
+
+    // When the user types the English name of 牛奶 exactly
+    await user.type(box, 'k')
+
+    // Then Create is not offered
+    await screen.findByRole('option', { name: /牛奶/ })
+    expect(
+      screen.queryByRole('option', { name: /建立「Milk」/ }),
+    ).not.toBeInTheDocument()
+  })
+})

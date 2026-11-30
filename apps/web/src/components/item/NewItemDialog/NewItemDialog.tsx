@@ -15,8 +15,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
+import {
+  compareRowsByName,
+  rowNameEquals,
+  rowNameIncludes,
+} from '@/lib/catalogNameRows'
 import { cn } from '@/lib/utils'
 import type { PantryItem } from '@/types'
 
@@ -45,6 +50,7 @@ export function NewItemDialog({
 }: NewItemDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   // Mode-agnostic since PR 2 Task 9b. The dialog used to be create-only in
   // cloud, on two premises that are both false now: cloud items DO carry a
@@ -79,18 +85,18 @@ export function NewItemDialog({
   // every accessible item so the user can browse the catalog.
   const matches = useMemo(() => {
     const filtered = lower
-      ? allItems.filter((i) => i.name.toLowerCase().includes(lower))
+      ? allItems.filter((i) => rowNameIncludes(i, lower))
       : allItems
     return [...filtered].sort((a, b) => {
       const aStocked = !!a.stockId
       const bStocked = !!b.stockId
       if (aStocked !== bStocked) return aStocked ? 1 : -1
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      return compareRowsByName(a, b, language)
     })
-  }, [allItems, lower])
+  }, [allItems, lower, language])
 
   const exactMatchItem = useMemo(
-    () => allItems.find((i) => i.name.toLowerCase() === lower),
+    () => allItems.find((i) => rowNameEquals(i, lower)),
     [allItems, lower],
   )
   const hasExactMatch = !!exactMatchItem
