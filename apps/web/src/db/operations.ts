@@ -335,8 +335,8 @@ async function withNameUpdate<T extends object>(
 // callers/tests pass one flat object, which we split into the global Item and
 // an ItemStock for `locationId` (default 'local'). `targetUnit`/`consumeAmount`
 // are required on an Item but optional here — they fall back to their defaults.
-// The name comes as `names` (new callers) or `name` (today's callers); see
-// lib/catalogNameWrites.ts.
+// The name comes as `names` (the web's create paths, since catalog names
+// PR 5) or `name` alone (imports and tests); see lib/catalogNameWrites.ts.
 type CreateItemInput = Omit<
   Item,
   | 'id'
@@ -1330,8 +1330,8 @@ export async function getVendors(): Promise<Vendor[]> {
   return (await db.vendors.toArray()).map(withNames)
 }
 
-// `nameOrNames`: a names map (new callers), one old `name` (today's callers),
-// or both as a `NameInput` (onboarding: both template names, and the name in
+// `nameOrNames`: a names map (the web's create paths, since catalog names
+// PR 5), one old `name` (imports and tests), or both as a `NameInput` (onboarding: both template names, and the name in
 // the onboarding language as the mirror).
 export async function createVendor(
   nameOrNames: string | LocalizedNames | NameInput,

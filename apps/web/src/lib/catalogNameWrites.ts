@@ -51,7 +51,10 @@ import {
 /** What a name write answers: spread it into the Dexie row. */
 export type NameWrite = { names: LocalizedNames; name: string }
 
-/** A create takes `names` (new callers) or `name` (today's callers). */
+/**
+ * A create takes `names` (the web's create paths, since catalog names PR 5)
+ * or `name` alone (old bundles, imports and tests).
+ */
 export type NameInput =
   | { name: string; names?: LocalizedNames }
   | { name?: string; names: LocalizedNames }
