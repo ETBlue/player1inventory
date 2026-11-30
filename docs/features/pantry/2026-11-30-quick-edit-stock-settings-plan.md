@@ -1032,6 +1032,17 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   `confirmText()` now checks the whole sentence in both modes.
 - The cloud list is **48 of 52** spec files (47 of 51 was expected; the settings link spec
   arrived from `develop` in between).
+- **`pnpm test:e2e:all` (2026-11-30, started at load average 96):** `local` 236 passed, 2
+  failed, 16 skipped (9m51s); `cloud` 274 passed, 1 failed, 9 skipped (8m20s); `cloud-neon`
+  41 passed (12m29s); `pwa` 79 passed (2m50s).
+  - `local`: both light and dark scans of the quick edit dialog with the section open
+    (`quick-edit-stock-settings.spec.ts`, the desktop scan) failed with
+    `target-size: button[aria-label="Decrease consume amount"]`. An assertion, not a timeout.
+    Alone at load 13: 9 passed, 2 skipped. The two tests with `--repeat-each=5` at load 7:
+    10 passed. The same two scans passed in `cloud` in the same gate. Not reproduced with CPU
+    throttling (rate 20) or with CSS animations slowed to 5 %. Cause not found; see *Known gaps*.
+  - `cloud`: `item-list-state-restore.spec.ts`, the scroll test with the filter panel open
+    (`Expected: >= 2692, Received: 481`). Not touched by this branch. Alone: 4 passed.
 
 ## Known gaps
 
@@ -1066,6 +1077,11 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 - **The quick edit dialog's own close sends the focus to the page body.** It has no Radix
   trigger (the card's calculator button opens it through state), the same as before this
   work. The confirm's close was fixed (`a25efaa8`); the dialog's own close was not.
+- **The dialog's axe scan can fail under heavy load.** In the Q.10 gate (load up to 96) both
+  `local` scans of the open section reported `target-size` on "Decrease consume amount". They
+  passed alone and 10 times in a row at low load. A guess, not proven: the scan runs while the
+  section's open animation (`overflow-hidden`, `animate-accordion-down`) still clips the last
+  row. Slowed animations did not reproduce it.
 - **The EN confirm text mixes casing**: "Consumable, package unit and Amount per Consume".
   The owner asked to change only "consume amount"; "package unit" stays lower case.
 
