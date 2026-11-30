@@ -716,6 +716,29 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   that check `removedFromRecipes` and the recipe amount; (4) send the stock write before
   the unit switch, swallowing its error: the cloud order test and the failed-switch test;
   (5) `canEdit: true` always: the member test and the role-loading test.
+- **Review fixes (Q.5 review):**
+  - **`save` sends no setting when `canEditCatalog` is false.** It saves the stock only. The
+    dialog makes the fields read only for a member, but if a dialog bug handed a setting
+    over, the server would refuse it and the member's stock change would fail on every
+    Update. Test: `a household member saves the stock, and no setting is sent` (cloud).
+  - **A test with an item tracked in ml** (500 ml per bottle, consume amount 100 → 50, in a
+    recipe, stocked at two locations): the plan converts no location, moves the recipe
+    amount 230 → 250, and after `save` both locations keep their numbers.
+  - **`readsFailed`**: a local test makes `getRecipes` reject; the hook gives
+    `readsFailed: true` and `plan: null`. **`scope: 'device'`** is asserted in the local
+    stock-only test.
+  - **The cloud STOCK has a target of 5 and a refill of 4**, not the 3 and 2 that LOC_A's
+    stored row converts to. So the `applyUnitSwitch` test proves the conversion comes from
+    the STORED row, and the second write from the typed numbers.
+  - **A local test turns Consumable off AND changes the packed amount**, and expects exactly
+    one `stockCount` log row, at the active location.
+  - Mutations run, each red: (a) the plan passes `targetUnit: 'package'`: the ml test
+    (`expected [ { locationId: 'local', …(3) }, …(1) ] to deeply equal []`); (b)
+    `readsFailed: false` always: the read-fails test; (c) `scope: 'household'` always: the
+    stock-only test; (d) LOC_A's conversion built from the typed numbers: the cloud
+    `applyUnitSwitch` test; (e) no stock write after the unit switch: the cloud order test
+    and the stock count test (`expected [] to deeply equal [ { key: 'stockCount', … } ]`);
+    (f) no `canEdit` check in `save`: the member save test.
 
 ### Q.6 The section, the fields and the live effects
 
