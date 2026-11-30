@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipeItemCounts } from '@/hooks/useRecipeItemCounts'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -20,6 +21,7 @@ export const Route = createFileRoute(
 })
 
 function ShelfFiltersTab() {
+  const displayName = useDisplayName()
   const { shelfId } = Route.useParams()
   const { data: shelf } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
@@ -136,7 +138,7 @@ function ShelfFiltersTab() {
                 <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
                   <div className="h-px bg-accessory-emphasized" />
                   <h2 className="text-sm font-medium uppercase">
-                    {tagType.name}
+                    {displayName(tagType)}
                   </h2>
                   <div className="h-px bg-accessory-emphasized" />
                 </div>
@@ -188,7 +190,7 @@ function ShelfFiltersTab() {
                           )}
                           onClick={() => toggleTag(tag.id)}
                         >
-                          {tag.name}
+                          {displayName(tag)}
                           {` (${tagCounts.get(tag.id) ?? 0})`}
                           {isSelected && <X className="ml-1 h-3 w-3" />}
                         </Badge>
@@ -227,7 +229,7 @@ function ShelfFiltersTab() {
                   )}
                   onClick={() => toggleVendor(vendor.id)}
                 >
-                  {vendor.name}
+                  {displayName(vendor)}
                   {` (${vendorCounts.get(vendor.id) ?? 0})`}
                   {isSelected && <X className="ml-1 h-3 w-3" />}
                 </Badge>
@@ -262,7 +264,7 @@ function ShelfFiltersTab() {
                   )}
                   onClick={() => toggleRecipe(recipe.id)}
                 >
-                  {recipe.name}
+                  {displayName(recipe)}
                   {` (${recipeCounts.get(recipe.id) ?? 0})`}
                   {isSelected && <X className="ml-1 h-3 w-3" />}
                 </Badge>

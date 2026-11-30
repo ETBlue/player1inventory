@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/dialog'
 import { migrateTagColorsToTypes, migrateTagColorTints } from '@/db/operations'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import {
@@ -107,6 +108,7 @@ function DraggableTagBadge({
   onDelete?: (() => void | Promise<void>) | undefined
 }) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { data: itemCount = 0 } = useItemCountByTag(tag.id)
 
   // TODO: Limit drag-and-drop to same-parent groups in a future iteration.
@@ -190,17 +192,17 @@ function DraggableTagBadge({
           buttonVariant="neutral-outline"
           buttonSize="icon-xs"
           buttonAriaLabel={t('settings.tags.tag.deleteAriaLabel', {
-            name: tag.name,
+            name: displayName(tag),
           })}
           buttonClassName={`h-5 rounded-full rounded-tl-none rounded-bl-none -ml-px ${TAG_COLOR_BORDER[tagType.color ?? TagColor.blue]} ${TAG_COLOR_TEXT[tagType.color ?? TagColor.blue]}`}
           dialogTitle={t('settings.tags.tag.deleteTitle')}
           dialogDescription={
             itemCount > 0
               ? t('settings.tags.tag.deleteWithItems', {
-                  name: tag.name,
+                  name: displayName(tag),
                   count: itemCount,
                 })
-              : t('settings.tags.tag.deleteNoItems', { name: tag.name })
+              : t('settings.tags.tag.deleteNoItems', { name: displayName(tag) })
           }
           onDelete={onDelete}
         />
@@ -232,6 +234,7 @@ function DroppableTagTypeCard({
   onDeleteTag?: (tagId: string) => void | Promise<void>
 }) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { setNodeRef } = useDroppable({
     id: tagType.id,
   })
@@ -247,7 +250,7 @@ function DroppableTagTypeCard({
         <div className="flex items-center gap-1">
           <CardTitle className="capitalize flex items-center gap-2">
             <Tags className="h-4 w-4 text-foreground-muted" />
-            <h2>{tagType.name}</h2>
+            <h2>{displayName(tagType)}</h2>
           </CardTitle>
           <div className="flex-1" />
           {onEdit && (
@@ -266,16 +269,16 @@ function DroppableTagTypeCard({
               trigger={<Trash2 />}
               buttonVariant="destructive-ghost"
               buttonSize="icon"
-              buttonAriaLabel={`Delete ${tagType.name}`}
+              buttonAriaLabel={`Delete ${displayName(tagType)}`}
               dialogTitle={t('settings.tags.tagType.deleteTitle')}
               dialogDescription={
                 tagCount > 0
                   ? t('settings.tags.tagType.deleteWithTags', {
-                      name: tagType.name,
+                      name: displayName(tagType),
                       count: tagCount,
                     })
                   : t('settings.tags.tagType.deleteNoTags', {
-                      name: tagType.name,
+                      name: displayName(tagType),
                     })
               }
               onDelete={onDelete}
@@ -322,6 +325,7 @@ function DroppableTagTypeCard({
 
 export function TagSettings() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { goBack } = useAppNavigation('/settings')
   const { data: tagTypes = [] } = useTagTypes()
   const { data: tags = [], isLoading } = useTags()
@@ -429,8 +433,8 @@ export function TagSettings() {
     if (newType) {
       toast(
         t('settings.tags.toast.moveSuccess', {
-          name: tag.name,
-          newType: newType.name,
+          name: displayName(tag),
+          newType: displayName(newType),
         }),
         {
           duration: 5000,

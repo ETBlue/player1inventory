@@ -41,6 +41,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardMetadata, CardTitle } from '@/components/ui/card'
 import { useItems } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
@@ -75,6 +76,7 @@ function SortableShelfRow({
   itemCount,
   onDelete,
 }: SortableShelfRowProps) {
+  const displayName = useDisplayName()
   const {
     attributes,
     listeners,
@@ -104,7 +106,7 @@ function SortableShelfRow({
           <button
             type="button"
             className="cursor-grab active:cursor-grabbing text-foreground-muted hover:text-foreground"
-            aria-label={`Drag to reorder ${shelf.name}`}
+            aria-label={`Drag to reorder ${displayName(shelf)}`}
             {...attributes}
             {...listeners}
           >
@@ -121,7 +123,7 @@ function SortableShelfRow({
             params={{ shelfId: shelf.id }}
             className="font-medium capitalize hover:underline truncate"
           >
-            {shelf.name}
+            {displayName(shelf)}
           </Link>
         </CardTitle>
         <CardMetadata className="flex items-center gap-1">
@@ -150,8 +152,8 @@ function SortableShelfRow({
             trigger={<Trash2 className="h-4 w-4" />}
             buttonVariant="destructive-ghost"
             buttonSize="icon"
-            buttonAriaLabel={`Delete ${shelf.name}`}
-            dialogTitle={`Delete "${shelf.name}"?`}
+            buttonAriaLabel={`Delete ${displayName(shelf)}`}
+            dialogTitle={`Delete "${displayName(shelf)}"?`}
             dialogDescription="Items will move to Unsorted."
             onDelete={onDelete}
           />
@@ -165,6 +167,7 @@ function SortableShelfRow({
 
 export function ShelfSettingsPage() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { goBack } = useAppNavigation('/settings')
   // A household member sees the shelves read-only (households H5 task F.5).
   const { canEditCatalog, roleKnown } = usePermissions()
@@ -382,7 +385,7 @@ export function ShelfSettingsPage() {
           <div className="flex items-center gap-2 px-3 py-2 bg-background-surface border border-border rounded-md shadow-lg opacity-90">
             <GripVertical className="h-4 w-4 text-foreground-muted" />
             <span className="text-sm font-medium capitalize">
-              {activeShelf.name}
+              {displayName(activeShelf)}
             </span>
           </div>
         )}

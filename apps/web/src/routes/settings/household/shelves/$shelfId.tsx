@@ -19,6 +19,7 @@ import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { Badge } from '@/components/ui/badge'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { ShelfLayoutProvider, useShelfLayout } from '@/hooks/useShelfLayout'
 import { useShelfQuery } from '@/hooks/useShelves'
 
@@ -28,6 +29,7 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId')({
 
 function ShelfDetailLayoutInner() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { shelfId } = Route.useParams()
   const navigate = useNavigate()
   const router = useRouter()
@@ -88,7 +90,7 @@ function ShelfDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={shelf.name}
+        title={displayName(shelf)}
         icon={<ShelvingUnit className="h-4 w-4 text-foreground-muted" />}
         onBack={handleBackClick}
         toolbarEnd={

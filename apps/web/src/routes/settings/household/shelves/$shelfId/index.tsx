@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { useShelfLayout } from '@/hooks/useShelfLayout'
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
 
 function ShelfInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { shelfId } = Route.useParams()
   const { data: shelf, isLoading } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
@@ -152,7 +154,7 @@ function ShelfInfoTab() {
           <DeleteButton
             trigger="Delete shelf"
             buttonClassName="mt-2 w-full"
-            dialogTitle={`Delete "${shelf.name}"?`}
+            dialogTitle={`Delete "${displayName(shelf)}"?`}
             dialogDescription="Items will move to Unsorted."
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {

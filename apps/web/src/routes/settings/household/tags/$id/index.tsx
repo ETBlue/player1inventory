@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useTagLayout } from '@/hooks/useTagLayout'
 import {
@@ -36,6 +37,7 @@ export const Route = createFileRoute('/settings/household/tags/$id/')({
 
 function TagInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: tags = [] } = useTags()
   const { data: tagsWithDepth = [] } = useTagsWithDepth()
@@ -212,10 +214,12 @@ function TagInfoTab() {
               dialogDescription={
                 affectedItemCount > 0
                   ? t('settings.tags.tag.deleteWithItems', {
-                      name: tag.name,
+                      name: displayName(tag),
                       count: affectedItemCount,
                     })
-                  : t('settings.tags.tag.deleteNoItems', { name: tag.name })
+                  : t('settings.tags.tag.deleteNoItems', {
+                      name: displayName(tag),
+                    })
               }
               onDelete={handleDeleteNoChildren}
             />

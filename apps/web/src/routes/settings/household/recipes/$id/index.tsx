@@ -4,6 +4,7 @@ import { RecipeInfoForm } from '@/components/recipe/RecipeInfoForm'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipeLayout } from '@/hooks/useRecipeLayout'
 import {
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/settings/household/recipes/$id/')({
 
 function RecipeInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: recipes = [] } = useRecipes()
   const recipe = recipes.find((r) => r.id === id)
@@ -90,10 +92,12 @@ function RecipeInfoTab() {
               dialogDescription={
                 recipe.items.length > 0
                   ? t('settings.recipes.deleteWithItems', {
-                      name: recipe.name,
+                      name: displayName(recipe),
                       count: recipe.items.length,
                     })
-                  : t('settings.recipes.deleteNoItems', { name: recipe.name })
+                  : t('settings.recipes.deleteNoItems', {
+                      name: displayName(recipe),
+                    })
               }
               onDelete={handleDelete}
             />
