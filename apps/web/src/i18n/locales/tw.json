@@ -353,7 +353,9 @@
       },
       "consumeAmount": {
         "label": "每次消耗量",
-        "hint": "每次按下 +/- 按鈕增減的量，必須大於 0。"
+        "hint": "每次按下 +/- 按鈕增減的量，必須大於 0。",
+        "decrease": "減少消耗量",
+        "increase": "增加消耗量"
       },
       "trackInMeasurement": {
         "label": "以計量單位追蹤",

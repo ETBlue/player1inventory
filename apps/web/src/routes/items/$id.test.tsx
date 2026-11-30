@@ -26,7 +26,7 @@ import {
   upsertItemStock,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
-import { APP_LOAD_WAIT } from '@/test/appLoad'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { elementAt } from '@/test/narrow'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { DEFAULT_LOCATION_ID } from '@/types'
@@ -1437,6 +1437,59 @@ describe('consumeAmount change — recipe adjustment', () => {
       expect(ri?.defaultAmount).toBe(3)
     })
   })
+
+  it(
+    'user can step the consume amount and sees the recipe amounts adjusted without float noise',
+    APP_TEST_TIMEOUT,
+    async () => {
+      const user = userEvent.setup()
+
+      // Given an item with consumeAmount 1 in a recipe with defaultAmount 3
+      const item = await createItem({
+        name: 'Flour',
+        targetUnit: 'package',
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 2,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+        tagIds: [],
+      })
+      const recipe = await createRecipe({
+        name: 'Bread',
+        items: [{ itemId: item.id, defaultAmount: 3 }],
+      })
+
+      await renderItemDetailPage(item.id)
+      await screen.findByLabelText(
+        /amount per consume/i,
+        undefined,
+        APP_LOAD_WAIT,
+      )
+
+      // When the user presses + once (1 → 1.1) and saves
+      await user.click(
+        screen.getByRole('button', { name: 'Increase consume amount' }),
+      )
+      expect(screen.getByLabelText(/amount per consume/i)).toHaveValue(1.1)
+      await user.click(screen.getByRole('button', { name: /save/i }))
+
+      // Then the dialog shows the recipe row 3 → 3.3, not 3.3000000000000003
+      const dialog = await screen.findByRole('alertdialog')
+      const row = within(dialog).getByText('Bread').closest('tr') as HTMLElement
+      expect(
+        Array.from(row.querySelectorAll('td')).map((td) => td.textContent),
+      ).toEqual(['Bread', '3', '3.3'])
+
+      // And after confirming, the saved recipe holds exactly 3.3
+      await user.click(screen.getByRole('button', { name: /update & save/i }))
+      await waitFor(async () => {
+        const updated = await db.recipes.get(recipe.id)
+        const ri = updated?.items.find((r) => r.itemId === item.id)
+        expect(ri?.defaultAmount).toBe(3.3)
+      })
+    },
+  )
 
   it('recipes with defaultAmount 0 are not affected', async () => {
     const user = userEvent.setup()

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -19,6 +19,9 @@ function renderFields(overrides: Partial<StockSettingsFieldsProps> = {}) {
     onConsumableChange: vi.fn(),
     packageUnit: 'bottle',
     onPackageUnitChange: vi.fn(),
+    consumeAmount: 1,
+    consumeAmountStep: 0.1,
+    onConsumeAmountStep: vi.fn(),
     consumeAmountInputProps: {
       value: '1',
       onChange: vi.fn(),
@@ -78,9 +81,19 @@ describe('StockSettingsFields', () => {
   })
 
   it('user can change each field, and each change reaches the caller', async () => {
-    // Given the fields
+    // Given the fields, with a consume amount handler that records the text
+    // it was handed
     const user = userEvent.setup()
-    const props = renderFields()
+    const typed: string[] = []
+    const props = renderFields({
+      consumeAmountInputProps: {
+        value: '1',
+        onChange: vi.fn((e: React.ChangeEvent<HTMLInputElement>) => {
+          typed.push(e.target.value)
+        }),
+        onBlur: vi.fn(),
+      },
+    })
 
     // When the user turns Consumable off, types a package unit and an amount
     await user.click(screen.getByRole('switch', { name: 'Consumable' }))
@@ -94,7 +107,8 @@ describe('StockSettingsFields', () => {
     // Then each callback hears it
     expect(props.onConsumableChange).toHaveBeenCalledWith(false)
     expect(props.onPackageUnitChange).toHaveBeenCalledWith('can')
-    expect(props.consumeAmountInputProps.onChange).toHaveBeenCalled()
+    expect(props.consumeAmountInputProps.onChange).toHaveBeenCalledTimes(1)
+    expect(typed).toEqual(['2'])
   })
 
   it('user cannot change any field when read only', () => {
@@ -141,5 +155,138 @@ describe('StockSettingsFields', () => {
       screen.queryByText('Use the Info tab to change this.'),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Consumable' })).toBeEnabled()
+  })
+
+  describe('the consume amount stepper', () => {
+    const decrease = () =>
+      screen.getByRole('button', { name: 'Decrease consume amount' })
+    const increase = () =>
+      screen.getByRole('button', { name: 'Increase consume amount' })
+
+    it('user can step the consume amount by the step it is given', async () => {
+      // Given a consume amount of 1 with a step of 0.1
+      const user = userEvent.setup()
+      const props = renderFields()
+
+      // When the user presses + and then −
+      await user.click(increase())
+      await user.click(decrease())
+
+      // Then the caller hears 1.1 and 0.9, with no float noise
+      expect(props.onConsumeAmountStep).toHaveBeenNthCalledWith(1, 1.1)
+      expect(props.onConsumeAmountStep).toHaveBeenNthCalledWith(2, 0.9)
+    })
+
+    it('user steps a big step with no float noise', async () => {
+      // Given 0.7 with a step of 0.35 (a tenth of 3.5 per package)
+      const user = userEvent.setup()
+      const props = renderFields({
+        consumeAmount: 0.7,
+        consumeAmountStep: 0.35,
+        consumeAmountInputProps: {
+          value: '0.7',
+          onChange: vi.fn(),
+          onBlur: vi.fn(),
+        },
+      })
+
+      // When the user presses +
+      await user.click(increase())
+
+      // Then the caller hears 1.05 (plain JavaScript gives 1.0499999999999998)
+      expect(props.onConsumeAmountStep).toHaveBeenCalledWith(1.05)
+    })
+
+    it('user can still type a consume amount with more decimals', () => {
+      // Given the fields, with a handler that records the typed text
+      const typed: string[] = []
+      renderFields({
+        consumeAmountInputProps: {
+          value: '1',
+          onChange: (e) => {
+            typed.push(e.target.value)
+          },
+          onBlur: vi.fn(),
+        },
+      })
+
+      // When the user types 0.125
+      fireEvent.change(screen.getByLabelText(/amount per consume/i), {
+        target: { value: '0.125' },
+      })
+
+      // Then the caller gets the typed text as it is, and the input still
+      // allows two decimals by its own step
+      expect(typed).toEqual(['0.125'])
+      const input = screen.getByLabelText(/amount per consume/i)
+      expect(input).toHaveAttribute('step', '0.01')
+      expect(input).toHaveAttribute('min', '0.01')
+      expect(input).toBeRequired()
+    })
+
+    it('user steps from the last number while the field holds a draft', async () => {
+      // Given a consume amount of 1 whose field the user emptied ('') or
+      // left at '-': the number is still 1
+      const user = userEvent.setup()
+      for (const draft of ['', '-']) {
+        const props = renderFields({
+          consumeAmountInputProps: {
+            value: draft,
+            onChange: vi.fn(),
+            onBlur: vi.fn(),
+          },
+        })
+
+        // When the user presses +
+        await user.click(increase())
+
+        // Then the step starts from 1, not from 0 or NaN
+        expect(props.onConsumeAmountStep).toHaveBeenCalledWith(1.1)
+        cleanup()
+      }
+    })
+
+    it('user cannot step the consume amount to 0', async () => {
+      // Given a consume amount of 0.1 with a step of 0.1
+      const user = userEvent.setup()
+      const props = renderFields({
+        consumeAmount: 0.1,
+        consumeAmountInputProps: {
+          value: '0.1',
+          onChange: vi.fn(),
+          onBlur: vi.fn(),
+        },
+      })
+
+      // Then − is off, and + is on
+      expect(decrease()).toBeDisabled()
+      expect(increase()).toBeEnabled()
+      await user.click(decrease())
+      expect(props.onConsumeAmountStep).not.toHaveBeenCalled()
+    })
+
+    it('user cannot step the consume amount when read only', () => {
+      renderFields({ readOnly: true })
+      expect(decrease()).toBeDisabled()
+      expect(increase()).toBeDisabled()
+    })
+
+    it('user finds one field by the label Amount per Consume', () => {
+      // The two buttons must not match this label: about 30 tests find the
+      // field with it, and "Found multiple elements" would break them all
+      renderFields()
+      const found = screen.getAllByLabelText(/amount per consume/i)
+      expect(found).toHaveLength(1)
+      expect(found[0]).toHaveAttribute('id', 'consumeAmount')
+    })
+
+    it('user sees the buttons in the size the caller asks for', () => {
+      // 'default' is the Info tab's size (h-8), the dialog uses 'sm' (h-7)
+      renderFields({ size: 'default' })
+      expect(increase()).toHaveClass('h-8')
+      cleanup()
+      renderFields()
+      expect(increase()).toHaveClass('h-7')
+    })
   })
 })

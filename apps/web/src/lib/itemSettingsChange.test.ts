@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CONSUME_AMOUNT_MIN,
+  calcNewDefault,
+  calcRecipeDefaultAfterUnitSwitch,
   changedStockSettings,
+  consumeAmountStep,
   type ItemSettingsNext,
   planItemSettingsChange,
   recipeUpdatesFor,
+  stepConsumeAmount,
   storedStockSettings,
 } from './itemSettingsChange'
 
@@ -292,5 +297,125 @@ describe('changedStockSettings', () => {
         { consumable: false, packageUnit: 'bag', consumeAmount: 2 },
       ),
     ).toEqual({ consumable: false, consumeAmount: 2 })
+  })
+})
+
+describe('consumeAmountStep', () => {
+  it('is a tenth for an item tracked in packages, whatever its amount per package', () => {
+    // The unit decides, not the number
+    expect(
+      consumeAmountStep({ targetUnit: 'package', amountPerPackage: '' }),
+    ).toBe(0.1)
+    expect(
+      consumeAmountStep({ targetUnit: 'package', amountPerPackage: 500 }),
+    ).toBe(0.1)
+  })
+
+  it('is a tenth of a package for a measured item with an amount per package', () => {
+    expect(
+      consumeAmountStep({ targetUnit: 'measurement', amountPerPackage: 500 }),
+    ).toBe(50)
+    // The typed text of the Info tab counts the same as a stored number
+    expect(
+      consumeAmountStep({ targetUnit: 'measurement', amountPerPackage: '500' }),
+    ).toBe(50)
+  })
+
+  it('is cleaned of float noise', () => {
+    // Plain JavaScript gives 0.35000000000000003 and 0.30000000000000004
+    expect(
+      consumeAmountStep({ targetUnit: 'measurement', amountPerPackage: 3.5 }),
+    ).toBe(0.35)
+    expect(
+      consumeAmountStep({ targetUnit: 'measurement', amountPerPackage: 3 }),
+    ).toBe(0.3)
+  })
+
+  it('is 1 for a measured item with no usable amount per package', () => {
+    for (const amountPerPackage of ['', 0, -5, 'abc', undefined]) {
+      expect(
+        consumeAmountStep({ targetUnit: 'measurement', amountPerPackage }),
+      ).toBe(1)
+    }
+  })
+})
+
+describe('stepConsumeAmount', () => {
+  it('adds a step with no float noise', () => {
+    expect(stepConsumeAmount(0.2, 0.1, 0.1)).toBe(0.3)
+    expect(stepConsumeAmount(0.3, -0.1, 0.1)).toBe(0.2)
+    expect(stepConsumeAmount(0, 0.1, 0.1)).toBe(0.1)
+    // Plain JavaScript gives 1.0499999999999998
+    expect(stepConsumeAmount(0.7, 0.35, 0.35)).toBe(1.05)
+    expect(stepConsumeAmount(30, 50, 50)).toBe(80)
+  })
+
+  it('keeps every digit of a typed value', () => {
+    // roundToStep(n, 0.1) would give 0.4 and 0.2 here
+    expect(stepConsumeAmount(0.25, 0.1, 0.1)).toBe(0.35)
+    expect(stepConsumeAmount(0.125, 0.1, 0.1)).toBe(0.225)
+    expect(stepConsumeAmount(12.345, 0.35, 0.35)).toBe(12.695)
+  })
+
+  it('comes back to the stored value after + then −', () => {
+    // Given a stored consume amount of 1
+    const stored = { consumable: true, packageUnit: '', consumeAmount: 1 }
+
+    // When the user presses + and then −
+    const up = stepConsumeAmount(1, 0.1, 0.1)
+    const back = stepConsumeAmount(up, -0.1, 0.1)
+
+    // Then the value is exactly the stored one, so nothing changed
+    expect(up).toBe(1.1)
+    expect(back).toBe(1)
+    expect(
+      changedStockSettings(stored, { ...stored, consumeAmount: back }),
+    ).toEqual({})
+  })
+
+  it('shows no change after + then − on an old stored value with float noise', () => {
+    // Given a value stored before the steps cleaned their sums
+    const noisy = 0.30000000000000004
+    const stored = { consumable: true, packageUnit: '', consumeAmount: noisy }
+
+    // When the user presses + and then −
+    const up = stepConsumeAmount(noisy, 0.1, 0.1)
+    const back = stepConsumeAmount(up, -0.1, 0.1)
+
+    // Then the steps give clean numbers
+    expect(up).toBe(0.4)
+    expect(back).toBe(0.3)
+    // And 0.3 is the stored value to 12 significant figures, so it is no
+    // change the user could see
+    expect(
+      changedStockSettings(stored, { ...stored, consumeAmount: back }),
+    ).toEqual({})
+  })
+
+  it('still sees a real change of the last typed digit', () => {
+    const stored = { consumable: true, packageUnit: '', consumeAmount: 0.3 }
+    expect(
+      changedStockSettings(stored, { ...stored, consumeAmount: 0.31 }),
+    ).toEqual({ consumeAmount: 0.31 })
+  })
+
+  it("has a minimum of 0.01, the input's own min", () => {
+    expect(CONSUME_AMOUNT_MIN).toBe(0.01)
+  })
+})
+
+describe('recipe amounts after a consume amount change', () => {
+  it('snaps to the new consume amount with no float noise', () => {
+    // Math.round(3 / 1.1) * 1.1 is 3.3000000000000003 in JavaScript
+    expect(calcNewDefault(3, 1.1)).toBe(3.3)
+    expect(calcNewDefault(0, 1.1)).toBe(0)
+  })
+
+  it('snaps a unit switch to the new consume amount with no float noise', () => {
+    // 3 packs of 1 kg in grams, consume amount 1.1 g: 2727 × 1.1 is
+    // 2999.7000000000003 in JavaScript
+    expect(calcRecipeDefaultAfterUnitSwitch(3, 1000, 'measurement', 1.1)).toBe(
+      2999.7,
+    )
   })
 })

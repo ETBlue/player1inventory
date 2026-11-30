@@ -1,6 +1,8 @@
+import { decimalPlaces } from '@p1i/types'
 import type { TrackedQuantities } from '@/lib/quantityUtils'
 import {
   convertTrackedQuantities,
+  roundToStep,
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
 import type { Item, ItemStock, Location, Recipe, RecipeItem } from '@/types'
@@ -65,7 +67,13 @@ export function calcNewDefault(
   newConsumeAmount: number,
 ): number {
   if (oldDefault === 0) return 0
-  const nearest = Math.round(oldDefault / newConsumeAmount) * newConsumeAmount
+  // Rounded to the consume amount's own decimal places: in JavaScript
+  // `Math.round(3 / 1.1) * 1.1` is 3.3000000000000003, and that noise would be
+  // stored as the recipe amount.
+  const nearest = roundToStep(
+    Math.round(oldDefault / newConsumeAmount) * newConsumeAmount,
+    newConsumeAmount,
+  )
   return nearest === 0 ? newConsumeAmount : nearest
 }
 
@@ -80,7 +88,11 @@ export function calcRecipeDefaultAfterUnitSwitch(
     newTargetUnit === 'measurement'
       ? oldDefault * amountPerPackage
       : oldDefault / amountPerPackage
-  const nearest = Math.round(ratio / newConsumeAmount) * newConsumeAmount
+  // The same noise fix as `calcNewDefault`.
+  const nearest = roundToStep(
+    Math.round(ratio / newConsumeAmount) * newConsumeAmount,
+    newConsumeAmount,
+  )
   return nearest === 0 ? newConsumeAmount : nearest
 }
 
@@ -287,6 +299,12 @@ export function storedStockSettings(
 // decision 2). A value typed back to the original is not a change. The
 // package unit is compared as typed, with no trim, the same as the Info
 // tab's `buildInfoUpdates`. `{}` when nothing changed.
+//
+// The consume amount is compared to 12 significant figures. A value stored
+// before the steps cleaned their sums can hold float noise
+// (`0.30000000000000004`). `+` then `−` gives the clean `0.3`, and that must
+// not count as a change. A NaN still counts as a change (NaN is never equal
+// to anything), so the caller must keep an invalid value from being saved.
 export function changedStockSettings(
   item: Pick<Item, 'consumable' | 'packageUnit' | 'consumeAmount'>,
   local: StockSettingsValues,
@@ -299,8 +317,70 @@ export function changedStockSettings(
   if (local.packageUnit !== stored.packageUnit) {
     changed.packageUnit = local.packageUnit
   }
-  if (local.consumeAmount !== stored.consumeAmount) {
+  if (
+    toTwelveFigures(local.consumeAmount) !==
+    toTwelveFigures(stored.consumeAmount)
+  ) {
     changed.consumeAmount = local.consumeAmount
   }
   return changed
+}
+
+// The 12 significant figures rule `convertTrackedQuantities` already uses.
+// It removes float noise such as 0.30000000000000004 and keeps every digit a
+// person can type.
+function toTwelveFigures(n: number): number {
+  return Number(n.toPrecision(12))
+}
+
+// The lowest consume amount: the `min` of its input. The `−` button turns off
+// when a step would go below it (plan, decision 1c).
+export const CONSUME_AMOUNT_MIN = 0.01
+
+// The size of one press of the consume amount `+` / `−` (owner decision P3,
+// plan decision 1c). Read from the form's CURRENT values on the Info tab, so
+// the step follows "Track in measurement" and "Amount per Package" before
+// Save.
+//
+// | The item                                             | Step              |
+// |------------------------------------------------------|-------------------|
+// | tracked in packages                                  | 0.1               |
+// | tracked in a measurement unit, amount per package > 0 | 0.1 × that amount |
+// | tracked in a measurement unit, no usable amount       | 1                 |
+//
+// The step is cleaned to 12 significant figures: `0.1 * 3.5` is
+// 0.35000000000000003, and with that step `stepConsumeAmount` would round to
+// 17 places, which removes no noise.
+export function consumeAmountStep({
+  targetUnit,
+  amountPerPackage,
+}: {
+  targetUnit: 'package' | 'measurement'
+  amountPerPackage: number | string | undefined
+}): number {
+  if (targetUnit === 'package') return 0.1
+  const perPackage = Number(amountPerPackage)
+  if (!Number.isFinite(perPackage) || perPackage <= 0) return 1
+  return toTwelveFigures(0.1 * perPackage)
+}
+
+// One press of the consume amount stepper: `value + delta`, rounded to the
+// larger of the value's and the step's decimal places. So `0.2 + 0.1` is 0.3,
+// not 0.30000000000000004, and a typed `0.25` becomes 0.35, not 0.4: no
+// digit of a typed value is lost (`roundToStep(n, 0.1)` would lose it).
+//
+// The value's places are counted after cleaning it to 12 significant
+// figures, so an old stored value with noise (17 places) still gives a clean
+// sum.
+export function stepConsumeAmount(
+  value: number,
+  delta: number,
+  step: number,
+): number {
+  const places = Math.max(
+    decimalPlaces(toTwelveFigures(value)),
+    decimalPlaces(step),
+  )
+  const factor = 10 ** places
+  return Math.round((value + delta) * factor) / factor
 }

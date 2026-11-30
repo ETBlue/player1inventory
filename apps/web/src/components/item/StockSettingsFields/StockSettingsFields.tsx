@@ -1,9 +1,12 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { CONSUME_AMOUNT_MIN, stepConsumeAmount } from '@/lib/itemSettingsChange'
+import { cn } from '@/lib/utils'
 
 // The three stock settings an item shares across every location: Consumable,
 // Package Unit and Amount per Consume. Used by `ItemForm`'s Info section, and
@@ -12,6 +15,9 @@ import { Switch } from '@/components/ui/switch'
 // It holds no state. The caller owns the values, the number parsing of the
 // consume amount (`consumeAmountInputProps`), and what turning Consumable off
 // does to the other fields.
+//
+// Amount per Consume is a typed number field inside a `−` / `+` stepper, on
+// both surfaces (owner decision P2, plan task Q.4).
 export interface StockSettingsFieldsProps {
   // The element ids. `ItemForm` passes `consumable`, `packageUnit` and
   // `consumeAmount`: E2E reads `#packageUnit` and `#consumeAmount`.
@@ -24,6 +30,16 @@ export interface StockSettingsFieldsProps {
   consumableNote?: string | undefined
   packageUnit: string
   onPackageUnitChange: (value: string) => void
+  // The consume amount as a NUMBER: the value the buttons step from. The
+  // input's text (`consumeAmountInputProps.value`) can be a draft such as
+  // '', '1.' or '-', so the buttons never read it.
+  consumeAmount: number
+  // The size of one press. The caller works it out with
+  // `consumeAmountStep(…)` from `lib/itemSettingsChange.ts`, so this
+  // component stays free of item rules.
+  consumeAmountStep: number
+  // Called with the stepped, cleaned value (`stepConsumeAmount`).
+  onConsumeAmountStep: (next: number) => void
   consumeAmountInputProps: {
     value: string
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
@@ -32,9 +48,12 @@ export interface StockSettingsFieldsProps {
   // The unit shown after the "Amount per Consume" label.
   consumeAmountUnit: string | undefined
   consumeAmountError: string | undefined
-  // The switch is disabled and both text fields are `readOnly` (not disabled,
-  // so the text can still be selected).
+  // The switch is disabled, both text fields are `readOnly` (not disabled,
+  // so the text can still be selected), and the two step buttons are off.
   readOnly: boolean
+  // The step buttons' size, the same as the other steppers on the surface:
+  // 'default' on the Info tab, 'sm' (the default) in the quick edit dialog.
+  size?: 'sm' | 'default'
 }
 
 export function StockSettingsFields({
@@ -45,15 +64,20 @@ export function StockSettingsFields({
   consumableNote,
   packageUnit,
   onPackageUnitChange,
+  consumeAmount,
+  consumeAmountStep,
+  onConsumeAmountStep,
   consumeAmountInputProps,
   consumeAmountUnit,
   consumeAmountError,
   readOnly,
+  size = 'sm',
 }: StockSettingsFieldsProps) {
   const { t } = useTranslation()
   const baseId = useId()
   const hintId = `${baseId}-consumable-hint`
   const noteId = `${baseId}-consumable-note`
+  const consumeAmountErrorId = `${baseId}-consume-amount-error`
   const showNote = consumableDisabled && !!consumableNote
 
   return (
@@ -99,16 +123,58 @@ export function StockSettingsFields({
           {t('items.form.consumeAmount.label')}{' '}
           <UnitInline unit={consumeAmountUnit} />
         </Label>
-        <Input
-          id={ids.consumeAmount}
+        <QuantityStepper
+          value={consumeAmount}
+          onStep={onConsumeAmountStep}
+          step={consumeAmountStep}
+          // The stepper hands over `value ± step`; the direction tells which
+          // press it was, and `stepConsumeAmount` cleans the sum without
+          // losing a typed digit.
+          round={(n) =>
+            stepConsumeAmount(
+              consumeAmount,
+              n < consumeAmount ? -consumeAmountStep : consumeAmountStep,
+              consumeAmountStep,
+            )
+          }
+          min={CONSUME_AMOUNT_MIN}
+          // These names must NOT contain "amount per consume": about 30 tests
+          // find the field with `getByLabelText(/amount per consume/i)`, and
+          // that also matches an aria-label (plan, decision 1b).
+          decreaseLabel={t('items.form.consumeAmount.decrease')}
+          increaseLabel={t('items.form.consumeAmount.increase')}
           readOnly={readOnly}
-          type="number"
-          step="0.01"
-          min={0.01}
-          required
-          error={consumeAmountError}
-          {...consumeAmountInputProps}
+          size={size}
+          inputProps={{
+            id: ids.consumeAmount,
+            step: '0.01',
+            min: CONSUME_AMOUNT_MIN,
+            required: true,
+            // The error is shown below the whole stepper, not inside the
+            // input's own wrapper: there it would sit between the two
+            // buttons and push them off line. So the red border is set
+            // here, on top of the stepper's own input classes.
+            className: cn(
+              size === 'default'
+                ? 'h-8 rounded-none text-right'
+                : 'h-7 rounded-none text-right',
+              consumeAmountError && 'border-importance-destructive-foreground',
+            ),
+            'aria-invalid': consumeAmountError ? true : undefined,
+            'aria-describedby': consumeAmountError
+              ? consumeAmountErrorId
+              : undefined,
+            ...consumeAmountInputProps,
+          }}
         />
+        {consumeAmountError && (
+          <p
+            id={consumeAmountErrorId}
+            className="text-sm text-importance-destructive-foreground mt-1"
+          >
+            {consumeAmountError}
+          </p>
+        )}
         <p className="text-xs text-foreground-muted">
           {t('items.form.consumeAmount.hint')}
         </p>

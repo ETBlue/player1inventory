@@ -1,14 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { StockSettingsFields } from './StockSettingsFields'
 
 // The fields hold no state, so each story mounts the REAL component under a
-// small owner of the three values. That way the switch and the two fields
-// can be used in Storybook.
+// small owner of the three values. That way the switch, the two fields and
+// the consume amount stepper can be used in Storybook.
 interface HarnessProps {
   consumable: boolean
   packageUnit: string
   consumeAmount: string
+  // The size of one press. The real callers work it out with
+  // `consumeAmountStep(…)`; 0.1 is the step of an item tracked in packages.
+  consumeAmountStep?: number
   consumeAmountUnit?: string
   readOnly?: boolean
   consumableDisabled?: boolean
@@ -16,6 +20,7 @@ interface HarnessProps {
 }
 
 function StockSettingsFieldsHarness({
+  consumeAmountStep = 0.1,
   consumeAmountUnit,
   readOnly = false,
   consumableDisabled,
@@ -24,8 +29,18 @@ function StockSettingsFieldsHarness({
 }: HarnessProps) {
   const [consumable, setConsumable] = useState(initial.consumable)
   const [packageUnit, setPackageUnit] = useState(initial.packageUnit)
-  const [consumeAmount, setConsumeAmount] = useState(initial.consumeAmount)
-  const amount = Number(consumeAmount)
+  const { t } = useTranslation()
+  // The typed text, and the last number it held: the buttons step from the
+  // number, never from a draft such as '' or '-'.
+  const [consumeAmountText, setConsumeAmountText] = useState(
+    initial.consumeAmount,
+  )
+  const [consumeAmount, setConsumeAmount] = useState(
+    Number(initial.consumeAmount) || 0,
+  )
+  const textIsNumber =
+    consumeAmountText.trim() !== '' &&
+    Number.isFinite(Number(consumeAmountText))
   return (
     <div className="max-w-md space-y-4 p-4">
       <StockSettingsFields
@@ -40,15 +55,27 @@ function StockSettingsFieldsHarness({
         consumableNote={consumableNote}
         packageUnit={packageUnit}
         onPackageUnitChange={setPackageUnit}
+        consumeAmount={consumeAmount}
+        consumeAmountStep={consumeAmountStep}
+        onConsumeAmountStep={(next) => {
+          setConsumeAmount(next)
+          setConsumeAmountText(String(next))
+        }}
         consumeAmountInputProps={{
-          value: consumeAmount,
-          onChange: (e) => setConsumeAmount(e.target.value),
+          value: consumeAmountText,
+          onChange: (e) => {
+            setConsumeAmountText(e.target.value)
+            const parsed = Number(e.target.value)
+            if (e.target.value.trim() !== '' && Number.isFinite(parsed)) {
+              setConsumeAmount(parsed)
+            }
+          },
           onBlur: () => {},
         }}
         consumeAmountUnit={consumeAmountUnit ?? (packageUnit || undefined)}
         consumeAmountError={
-          consumeAmount.trim() === '' || !(amount > 0)
-            ? 'Must be greater than 0.'
+          !textIsNumber || !(consumeAmount > 0)
+            ? t('validation.positiveNumber')
             : undefined
         }
         readOnly={readOnly}
@@ -89,6 +116,18 @@ export const NotConsumable: Story = {
 // A consume amount of 0 shows the error under the field.
 export const ConsumeAmountError: Story = {
   args: { consumable: true, packageUnit: 'bag', consumeAmount: '0' },
+}
+
+// Tracked in grams with 500 g per package: one press moves 50 g (a tenth of
+// a package, owner decision P3).
+export const MeasuredStep: Story = {
+  args: {
+    consumable: true,
+    packageUnit: 'bag',
+    consumeAmount: '100',
+    consumeAmountStep: 50,
+    consumeAmountUnit: 'g',
+  },
 }
 
 // The caller blocks the switch and says why (the quick edit dialog does this

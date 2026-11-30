@@ -27,6 +27,7 @@ import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import {
   computeFillToFull,
   computePack,
@@ -648,6 +649,17 @@ export function ItemForm({
             onConsumableChange={handleConsumableChange}
             packageUnit={packageUnit}
             onPackageUnitChange={setPackageUnit}
+            consumeAmount={consumeAmount}
+            // From the LIVE form state, so the step follows "Track in
+            // measurement" and "Amount per Package" before Save (owner
+            // decision P3).
+            consumeAmountStep={consumeAmountStep({
+              targetUnit,
+              amountPerPackage,
+            })}
+            // A stepped value drops the field's draft by itself: a draft
+            // describes one number (see `numericInputProps`).
+            onConsumeAmountStep={setConsumeAmount}
             consumeAmountInputProps={numericInputProps(
               'consumeAmount',
               consumeAmount,
@@ -660,6 +672,8 @@ export function ItemForm({
             }
             consumeAmountError={consumeAmountError}
             readOnly={readOnly}
+            // The same size as this tab's other steppers.
+            size="default"
           />
 
           {/* A non-consumable item has no measurement unit, opened packs or

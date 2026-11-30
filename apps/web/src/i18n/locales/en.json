@@ -353,7 +353,9 @@
       },
       "consumeAmount": {
         "label": "Amount per Consume",
-        "hint": "Amount added/removed per +/- button click. Must be greater than 0."
+        "hint": "Amount added/removed per +/- button click. Must be greater than 0.",
+        "decrease": "Decrease consume amount",
+        "increase": "Increase consume amount"
       },
       "trackInMeasurement": {
         "label": "Track in measurement",
