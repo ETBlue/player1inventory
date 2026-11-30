@@ -706,8 +706,9 @@ onboarding pages show. Onboarding stays local mode only (its own comment says so
 - **Log snapshots store the whole names map** (decision D13). A purchase log gets
   `logParams.vendorNames`; a cooking log gets `logParams.recipes[].names`. Both are
   `LocalizedNames`, copied from the row when the log is written.
-  - `vendorName` and `recipes[].name` are still written, as mirrors, so an old bundle can
-    read a new log.
+  - `vendorName` and `recipes[].name` are still written, so an old bundle can read a new
+    log. They are NOT the row's mirror `name`: they hold the name the screen SHOWED when the
+    log was written, so since PR 4 the name in the writer's app language (W.6, D.3).
   - An old log has only the string. The reader turns it into a map with
     `namesFromLegacyName`.
 - **Display:** a vendor or recipe that still exists shows its CURRENT name, in the reader's
@@ -1107,6 +1108,71 @@ rather than quote them:
 between about 30 and 60 (a shared machine): `local` 222 passed and 13 skipped (7m57s),
 `cloud` 259 passed and 8 skipped (12m20s), `cloud-neon` 41 passed (12m20s), `pwa` 77 passed
 (2m07s).
+
+## As built: PR 4 (web display)
+
+Built on `feature/catalog-name-i18n-web-display`, from `develop` at `dc4cdd2f` (PR 3 merged),
+rebased onto `develop` at `fb1f6859` on 2026-11-30 (it holds the PR format #465 and the Back
+plan #466). **Not merged, not deployed.** Owner decision: PR 3 and PR 4 ship in the SAME
+release, with the mirror fix #460. Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks D.1
+to D.6; each task has an *As built / corrections* block there.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| display helpers | D.1 | `hooks/useDisplayName.ts` (`useAppLanguage`, `useDisplayName`, `useUnitName`); `lib/nameCollator.ts` (`compareNames`: `en`, or Zhuyin `zh-TW-u-co-zhuyin`; `sensitivity: 'base'`, `numeric: true`). `lib/locationSort.ts` uses it, so TW location names now sort in Zhuyin order |
+| the guard (D11) | D.2 | `lib/catalogNameReads.guard.test.ts`: every `.name` / `.packageUnit` / `.measurementUnit` read in app code must be in `HELPER_FILES` or `NOT_CATALOG` (with a reason). Its temporary work list `NOT_MOVED_YET` (227 reads in 62 files) was emptied and deleted by D.5 |
+| names on every screen | D.3 | cards, badges, menus, pantry views, settings, the item page, shopping, cooking, the filter picks dialog and the import conflict dialog show `displayName(row)` |
+| search, exact match, sort | D.4 | `lib/catalogNameRows.ts`: `rowNameIncludes`, `rowNameEquals`, `compareRowsByName` / `sortRowsByName` (shown name, then id). The sort helpers take the language as a required argument |
+| units and the name field | D.5 | every shown unit through `useUnitName()`; each edit form's one name field edits the app-language name and saves the whole map in `newNames` (`lib/nameField.ts`); `useApplyUnitSwitch` takes `newNames`; a cloud restore sends every row's map |
+| review fixes, E2E, docs | D.6 | two `newNames` call sites pinned by tests, the translated default unit beside `ItemForm`'s fields, `e2e/tests/catalog-names.spec.ts`, the browser check below |
+
+**The browser check (decision D12)**, measured 2026-11-30 through Playwright 1.58.2 with the
+collator options of `lib/nameCollator.ts`:
+
+| Browser | `resolvedOptions().collation` | TW order of 雞蛋, 牛奶, 米, 麵包, 蘋果, 豆漿, Milk, Item 10, Item 2 |
+|---|---|---|
+| Chromium 145 (headless shell) | `zhuyin` | 蘋果, 米, 麵包, 豆漿, 牛奶, 雞蛋, Item 2, Item 10, Milk |
+| WebKit 26.0 (Playwright's build) | `zhuyin` | the same |
+| Node 22.17.1 (unit tests) | `zhuyin` | the same rule (`nameCollator.test.ts`) |
+| real Safari on macOS and on an iPhone | **not checked**; a manual check for the owner | |
+
+Both browsers gave stroke order for plain `zh-TW` (牛奶, 米, 豆漿, 雞蛋, 蘋果, 麵包), so the
+Zhuyin key really changes the order. The `en` collator gave Bread, Item 2, Item 10, milk.
+**Correction to *Sorting in a TW app*:** a name with Latin letters (an English fallback)
+does not sort among the Chinese names. It sorts AFTER them, and numbers by value.
+
+**What the user gets** once merged and deployed (with PR 3):
+
+- every catalog name shows in the app language, else the other one; switching the language
+  switches them;
+- search finds a row by any of its names; Create is hidden when the text equals any name;
+- a TW app sorts names in Zhuyin order. **This changes a visible order:** TW location names
+  sorted by stroke count before. Numbers in names sort by value in both languages ("Item 2"
+  before "Item 10");
+- units show in the app language, and an item with no package unit shows 包 in TW;
+- the name field of each edit form edits the app-language name and keeps the other one;
+- a `replace` restore from a file whose map has only TW removes the stored EN name in cloud
+  (the file's whole map is applied, as decided for every row).
+
+**What the developer gets:** one hook decides what name to show, one collator per language,
+and a guard test that fails on a new raw `.name` read of a catalog row. **Cost:** the guard
+is a source-text scanner with named blind spots, and its `NOT_CATALOG` list must be kept by
+hand.
+
+**Known gaps:**
+
+- An item stored as `{ en: 'pack' }` (written by a web bundle from before PR 3, which sends
+  `packageUnit` only) shows "pack" in a TW app: `useUnitName` does not look up the unit
+  table.
+- A cloud edit form sends the whole maps, so it can write back an older other-language name
+  that another member changed after the page loaded (N1). Before D.5 only `name` was sent.
+- Creates (dialogs, search Create, the item tabs' New buttons) still save the typed text in
+  the language of its script. Whether they use the app-language field in PR 5 or a later
+  follow-up is an open owner decision.
+- `names` is still optional in the types (the plan made it required in PR 4).
+- Real Safari (macOS and iOS) is not checked.
 
 ## Appendix A: the unit table (decision D20)
 

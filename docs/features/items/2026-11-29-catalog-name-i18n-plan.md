@@ -1397,6 +1397,38 @@ Write it first, so it lists the work of D.3 and D.4.
   *As built: PR 4*. `docs/INDEX.md`.
 - Gate, then `pnpm test:e2e:all`.
 
+**As built / corrections (D.6):**
+
+- **Review fixes of D.5, each proved by its mutation.** S1: two `newNames` call sites had no
+  test. `routes/settings/household/catalogNames.form.test.tsx` gained *user renames a tag
+  type in TW and the EN name stays* (the tags page's edit dialog), and
+  `hooks/catalogNameWrites.local.test.tsx` *user in TW can rename the item with a Latin name
+  in the same unit switch*. Removing `newNames: data.names` from the tags page, or
+  `...newNames` from the local `useApplyUnitSwitch`, turns its test red. S2: `ItemForm`
+  passed an empty unit as `undefined`, so `UnitInline`'s English fallback "(pack)" showed
+  in a TW app beside five fields. It now passes the translated default
+  (`packageUnitLabel`, `measurementUnitLabel`); the old form turns the new TW test red.
+- The five "not offered Create" tests in `routes/catalogNames.search.test.tsx` now wait for
+  the search row's clear button before they check that Create is absent. With
+  `rowNameEquals` answering `false`, all five go red.
+- **Rebase** onto `develop` at `fb1f6859` (#465, #466). Three conflicts, all the same import
+  line in `routes/shopping/$vendorId.tsx` (#466's `useAppNavigation` beside this branch's
+  `useDisplayName`); both kept. The Back plan's tests stayed green.
+- **`e2e/tests/catalog-names.spec.ts`**, 4 tests (see `e2e/CLAUDE.md`). `FixtureItem` gained
+  an optional `names` (both seeders). **Correction:** the plan's test 2 ("TW app, search
+  milk") cannot fail in cloud, because the server's mirror of `{ en: 'Milk', tw: '牛奶' }`
+  is "Milk". The spec searches 牛奶 in an EN app instead. Test 4 (a Dexie v22 database built
+  with native IndexedDB) works; Dexie accepts it.
+- **Browser check (D12):** Chromium 145 and WebKit 26.0 through Playwright both give
+  `collation: 'zhuyin'` and the same order. Real Safari (macOS, iOS) is a manual owner check.
+  Details in the design's *As built: PR 4*.
+- Docs: root `CLAUDE.md` (status, *Name Display Convention*), `apps/web/src/hooks/CLAUDE.md`
+  (*Showing, searching and sorting names*), `apps/web/src/routes/CLAUDE.md` (the search
+  snippet), `apps/web/src/db/CLAUDE.md`, `e2e/CLAUDE.md`, the design (*As built: PR 4*, and
+  the log snapshot names are not mirrors), six stale code comments.
+- **Not done, against the plan:** `names` stays optional in the types (see the design's
+  Known gaps).
+
 ---
 
 ## PR 5: web form — `feature/catalog-name-i18n-form`
