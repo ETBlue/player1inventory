@@ -476,6 +476,87 @@ function NewLogShapesStory() {
   )
 }
 
+// Catalog names (plan task W.6): a log row keeps the whole names map of the
+// vendor or recipe beside the name the screen showed. Both were deleted, so
+// the map is read in the reader's language (English here):
+//
+// | Row | Stored | Shown |
+// |---|---|---|
+// | purchase at a deleted vendor | `vendorName: '老市場'`, `vendorNames: { en: 'Old Market', tw: '老市場' }` | `Bought at Old Market` |
+// | cook with a deleted recipe | `name: '披薩'`, `names: { en: 'Pizza', tw: '披薩' }` | `Used in Pizza` |
+function NamesSnapshotStory() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      }),
+  )
+  const [itemId, setItemId] = useState<string | null>(null)
+
+  useEffect(() => {
+    async function setup() {
+      await db.delete()
+      await db.open()
+
+      const item = await createItem({
+        name: 'Flour',
+        tagIds: [],
+        targetUnit: 'package',
+        targetQuantity: 4,
+        refillThreshold: 1,
+        packedQuantity: 2,
+        unpackedQuantity: 0,
+      })
+      await addInventoryLog({
+        itemId: item.id,
+        delta: 1,
+        quantity: 3,
+        occurredAt: new Date('2026-11-21T10:00:00'),
+        logKey: 'purchase',
+        logParams: {
+          vendorId: 'vendor-deleted',
+          vendorName: '老市場',
+          vendorNames: { en: 'Old Market', tw: '老市場' },
+        },
+      })
+      await addInventoryLog({
+        itemId: item.id,
+        delta: -1,
+        quantity: 2,
+        occurredAt: new Date('2026-11-23T18:45:00'),
+        logKey: 'cooking',
+        logParams: {
+          recipes: [
+            {
+              id: 'recipe-deleted',
+              name: '披薩',
+              names: { en: 'Pizza', tw: '披薩' },
+            },
+          ],
+        },
+      })
+      setItemId(item.id)
+    }
+    setup()
+  }, [])
+
+  if (!itemId) return <div>Loading...</div>
+
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [`/items/${itemId}/log`] }),
+    context: { queryClient },
+  })
+
+  return (
+    <ApolloProvider client={noopApolloClient}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ApolloProvider>
+  )
+}
+
 export const Empty: Story = {
   render: () => <EmptyStory />,
 }
@@ -498,4 +579,8 @@ export const WithI18nKeyLogs: Story = {
 
 export const NewLogShapes: Story = {
   render: () => <NewLogShapesStory />,
+}
+
+export const NamesSnapshot: Story = {
+  render: () => <NamesSnapshotStory />,
 }

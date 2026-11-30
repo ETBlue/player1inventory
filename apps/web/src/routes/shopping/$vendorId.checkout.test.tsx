@@ -178,6 +178,35 @@ describe('Vendor cart page checkout', () => {
     })
   })
 
+  it('user checking out the no-vendor cart logs all three vendor keys as null', async () => {
+    // Given the no-vendor cart with Milk at 2 (Milk has no vendor)
+    const milk = await createItem({
+      name: 'Milk',
+      tagIds: [],
+      vendorIds: [],
+      targetUnit: 'package',
+      targetQuantity: 4,
+      refillThreshold: 2,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+    })
+    await addToCart(cartIdFor(DEFAULT_LOCATION_ID, null), milk.id, 2)
+    mockCheckoutAsync.mockResolvedValue(undefined)
+    renderVendorCart('no-vendor')
+
+    // When the user confirms checkout
+    await confirmCheckout()
+
+    // Then the log has no vendor, and no names map (`null`, not `{}`)
+    await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+    expect(mockCheckoutAsync.mock.calls[0]?.[0].logParams).toEqual({
+      vendorId: null,
+      vendorName: null,
+      vendorNames: null,
+    })
+  })
+
   it('user whose cart changed sees a message, and the dialog closes so they can check the cart', async () => {
     // Given the server refuses: the cart changed after this screen loaded
     const { vendor } = await seedCart()

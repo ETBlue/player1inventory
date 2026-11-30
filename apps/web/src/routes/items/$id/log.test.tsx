@@ -111,4 +111,39 @@ describe('Item Log tab', () => {
     expect(screen.getByText('在 Costco 購買')).toBeInTheDocument()
     expect(screen.getByText('2026/11/24（週二）09:05')).toBeInTheDocument()
   })
+
+  // Catalog names (plan task W.6): the page passes the APP language to the
+  // label, so a deleted vendor shows its name in that language.
+  it('user reading in Traditional Chinese sees a deleted vendor by its Chinese name', async () => {
+    // Given the app language is Traditional Chinese, and a purchase at a
+    // vendor that no longer exists, stored with both names
+    await i18n.changeLanguage('tw')
+    const item = await createItem({
+      name: 'Juice',
+      tagIds: [],
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 0,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+    })
+    await addInventoryLog({
+      itemId: item.id,
+      delta: 1,
+      quantity: 1,
+      occurredAt: new Date(2026, 10, 24, 9, 5),
+      logKey: 'purchase',
+      logParams: {
+        vendorId: 'gone',
+        vendorName: 'Old Market',
+        vendorNames: { en: 'Old Market', tw: '老市場' },
+      },
+    })
+
+    // When the user opens the Log tab
+    renderLog(item.id)
+
+    // Then the row names the vendor in Chinese
+    expect(await screen.findByText('在 老市場 購買')).toBeInTheDocument()
+  })
 })
