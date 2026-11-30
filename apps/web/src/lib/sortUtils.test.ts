@@ -412,3 +412,101 @@ describe('sortItems - stock sort for inactive items', () => {
     expect(sorted[1]?.id).toBe('B') // 0% worst → last in desc
   })
 })
+
+// Bug: docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md
+// Equal items used to keep the order they arrived in. In cloud mode that is
+// the server's row order, which can change between two reads, so the pantry
+// cards moved and the scroll position moved with them.
+describe('sortItems - equal items', () => {
+  // Three items, equal on every sort field: no stock, no dates, same target.
+  // Two share a name, so the id must decide between them.
+  const banana = makePantryItem({
+    id: 'b-1',
+    name: 'Banana',
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const appleA = makePantryItem({
+    id: 'a-2',
+    name: 'Apple',
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const appleB = makePantryItem({
+    id: 'a-1',
+    name: 'Apple',
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const serverOrderOne = [banana, appleA, appleB]
+  const serverOrderTwo = [appleB, banana, appleA]
+
+  for (const sortBy of ['expiring', 'purchased', 'stock'] as const) {
+    for (const direction of ['asc', 'desc'] as const) {
+      it(`gives equal items one fixed order whatever order they arrive in (${sortBy}, ${direction})`, () => {
+        // Given the same three equal items, read twice in two different orders
+        // When both reads are sorted the same way
+        const first = sortItems(
+          serverOrderOne,
+          new Map(),
+          new Map(),
+          new Map(),
+          sortBy,
+          direction,
+        )
+        const second = sortItems(
+          serverOrderTwo,
+          new Map(),
+          new Map(),
+          new Map(),
+          sortBy,
+          direction,
+        )
+
+        // Then both come out in one fixed order: by name, then by id
+        expect(first.map((i) => i.id)).toEqual(['a-1', 'a-2', 'b-1'])
+        expect(second.map((i) => i.id)).toEqual(['a-1', 'a-2', 'b-1'])
+      })
+    }
+  }
+
+  it('orders items with the same name by id when sorting by name', () => {
+    // Given two items named the same, in both arrival orders
+    for (const input of [
+      [appleA, appleB],
+      [appleB, appleA],
+    ]) {
+      // When sorted by name
+      const sorted = sortItems(
+        input,
+        new Map(),
+        new Map(),
+        new Map(),
+        'name',
+        'asc',
+      )
+      // Then the id decides
+      expect(sorted.map((i) => i.id)).toEqual(['a-1', 'a-2'])
+    }
+  })
+
+  it('keeps the chosen field first: a dated item still sorts before undated ones', () => {
+    // Given Banana expires soon and the two apples have no date
+    const expiryDates = new Map<string, Date | undefined>([
+      ['b-1', new Date('2026-12-01')],
+    ])
+
+    // When sorted by expiring, soonest first
+    const sorted = sortItems(
+      serverOrderTwo,
+      new Map(),
+      expiryDates,
+      new Map(),
+      'expiring',
+      'asc',
+    )
+
+    // Then Banana is first, and the equal apples follow by id
+    expect(sorted.map((i) => i.id)).toEqual(['b-1', 'a-1', 'a-2'])
+  })
+})
