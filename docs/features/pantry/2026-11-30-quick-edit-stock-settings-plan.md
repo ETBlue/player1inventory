@@ -613,6 +613,35 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   red.
 - Commit: `feat(items): add a consume amount stepper`.
 
+**As built (Q.4):**
+
+- **`StockSettingsFields` has a numeric `consumeAmount: number` prop.** The plan listed only
+  `consumeAmountStep` and `onConsumeAmountStep`. The input's text
+  (`consumeAmountInputProps.value`) can be a draft (`''`, `'1.'`, `'-'`), and stepping from
+  `Number('')` would start at 0, from `Number('-')` at NaN. The buttons step from the number
+  only. Test: `user steps from the last number while the field holds a draft`.
+- **`changedStockSettings` compares the consume amount to 12 significant figures**, not with
+  a plain `!==`. A value stored before this task can hold float noise
+  (`0.30000000000000004`); `+` then `−` gives the clean `0.3`, which must not count as a
+  change. A NaN still counts as a change (task Q.6 must keep an invalid value from saving).
+  `stepConsumeAmount` counts the value's decimal places after the same 12-figure cleaning, so
+  a noisy value still gives clean sums. The Info tab's `isDirty` still compares with `!==`:
+  there `+` then `−` on a noisy stored value turns Save on, and Save stores the clean value.
+- **The `−` check uses `round(value − step)`.** Without it, `50.01 − 50` is
+  `0.00999999999999801`, below 0.01, and `−` would be off where decision 1c says it is on.
+  `StockSettingsFields` passes `round` as `stepConsumeAmount` with the press direction.
+- **The consume amount error is shown below the whole stepper**, not by the `Input`'s own
+  `error` prop: inside the stepper it would sit between the two buttons and push them off
+  line. The input keeps the red border (set in its `className`) and gets `aria-invalid` and
+  `aria-describedby` pointing at the error.
+- **`calcRecipeDefaultAfterUnitSwitch` got the same noise fix**, with its own test
+  (3 packs of 1000 g, consume amount 1.1: 2999.7, not 2999.7000000000003).
+- **`StockSettingsFields` gets `size`** here (Q.3 left it out). A new story, `MeasuredStep`
+  (100 g, step 50). The `ConsumeAmountError` story uses the translated
+  `validation.positiveNumber`.
+- `components/CLAUDE.md`, `QuantityStepper`: one sentence on `min`. The rest of the docs is
+  task Q.10.
+
 ### Q.5 `useQuickUpdateSave`
 
 - New `apps/web/src/hooks/useQuickUpdateSave.ts`, exported from `@/hooks`:
