@@ -398,6 +398,10 @@ function VendorCart() {
     } else if (cart) {
       // Ticking adds ONE pack at once, with no dialog (owner request
       // 2026-11-30). The amount button opens the dialog for any other amount.
+      // The row stays pending until the cart rows are read again:
+      // `useAddToCart` resolves only after that read, so there is no moment
+      // where the row is enabled and still unticked, and a fast second tap
+      // cannot add a second pack.
       setPendingItemIds((prev) => new Set(prev).add(item.id))
       addToCart.mutate(
         { cartId: cart.id, itemId: item.id, quantity: 1 },
@@ -407,14 +411,22 @@ function VendorCart() {
   }
 
   // ONE request per Save, whatever the amount. It rejects on a failure, so
-  // the dialog stays open and shows the error itself. When the row was
-  // removed elsewhere while the dialog was open, there is nothing to update,
-  // and the dialog just closes.
+  // the dialog stays open and shows the error itself.
   async function handleSaveAmount(amount: number) {
     if (!amountDialog) return
     const ci = cartItemMap.get(amountDialog.itemId)
     if (ci) {
       await updateCartItem.mutateAsync({ cartItemId: ci.id, quantity: amount })
+    } else if (cart) {
+      // The row was removed elsewhere while the dialog was open (a live
+      // update). Add it again with the typed amount, so it is not lost.
+      // `addToCart` is an upsert: if the row came back in the meantime, it
+      // ADDS this amount to it.
+      await addToCart.mutateAsync({
+        cartId: cart.id,
+        itemId: amountDialog.itemId,
+        quantity: amount,
+      })
     }
     setAmountDialog(null)
   }

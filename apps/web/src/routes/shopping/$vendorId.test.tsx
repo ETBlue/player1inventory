@@ -19,6 +19,32 @@ import { defined } from '@/test/narrow'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
 
+// Holds every read of the cart rows (`getCartItems`, which reads
+// `db.cartItems.where('cartId')`) until `release()` is called. The writes are
+// not held: `addToCart` reads by `[cartId+itemId]`. `started()` says whether a
+// held read has begun. Undone by `vi.restoreAllMocks()`.
+function holdCartItemsRead() {
+  const realWhere = db.cartItems.where.bind(db.cartItems)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let started = false
+  vi.spyOn(db.cartItems, 'where').mockImplementation(((index: string) => {
+    if (index !== 'cartId') return realWhere(index)
+    return {
+      equals: (value: string) => ({
+        toArray: async () => {
+          started = true
+          await held
+          return realWhere('cartId').equals(value).toArray()
+        },
+      }),
+    }
+  }) as never)
+  return { release: () => release(), started: () => started }
+}
+
 describe('Vendor cart page', () => {
   let queryClient: QueryClient
 
@@ -1026,6 +1052,99 @@ describe('Vendor cart page', () => {
       // Then the dialog saves 6 and closes
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect((await db.cartItems.toArray()).map((r) => r.quantity)).toEqual([6])
+    })
+
+    it('user keeps the typed amount when the row is removed elsewhere while the dialog is open', async () => {
+      // Given Milk in the cart with 1 pack, and its amount dialog open
+      const vendor = await createVendor('Costco')
+      const item = await makeMilk(vendor.id)
+      const cartId = cartIdFor(DEFAULT_LOCATION_ID, vendor.id)
+      await addToCart(cartId, item.id, 1)
+      renderVendorCart(vendor.id)
+      const amount = await screen.findByRole('button', {
+        name: 'Edit amount of Milk: 1 pack',
+      })
+      await waitFor(() => expect(amount).toBeEnabled())
+      await userEvent.click(amount)
+      const dialog = await amountDialog()
+
+      // When someone else removes the row, and the page reads the cart again
+      // (a live update)
+      await db.cartItems.clear()
+      await queryClient.invalidateQueries({ queryKey: ['cart'] })
+      await waitFor(() =>
+        expect(
+          // The open modal hides the page from the accessibility tree
+          screen.getByRole('checkbox', { name: 'Add Milk', hidden: true }),
+        ).toBeEnabled(),
+      )
+
+      // And the user types 6 and saves
+      await userEvent.clear(amountField(dialog))
+      await userEvent.type(amountField(dialog), '6')
+      await userEvent.click(saveButton(dialog))
+
+      // Then the 6 is not lost: the row is added again with 6
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(
+        (await db.cartItems.toArray()).map((r) => [
+          r.cartId,
+          r.itemId,
+          r.quantity,
+        ]),
+      ).toEqual([[cartId, item.id, 6]])
+    })
+
+    it('user cannot add a row twice with a fast double tap: it stays pending until the cart is read again', async () => {
+      // Given Milk not in the cart, and a cart read that is held after the add
+      const vendor = await createVendor('Costco')
+      await makeMilk(vendor.id)
+      renderVendorCart(vendor.id)
+      const checkbox = await screen.findByRole('checkbox', { name: 'Add Milk' })
+      await waitFor(() => expect(checkbox).toBeEnabled())
+      const add = vi.spyOn(db.cartItems, 'add')
+      const holdRead = holdCartItemsRead()
+
+      // When the user ticks it, and the add has been written
+      await userEvent.click(checkbox)
+      await waitFor(async () => expect(await db.cartItems.count()).toBe(1))
+      await waitFor(() => expect(holdRead.started()).toBe(true))
+
+      // Then, while the cart read is still open, the row is pending: a
+      // spinner holds the checkbox's place, so a second tap reaches nothing
+      await userEvent.click(screen.getByLabelText('Adding Milk'))
+      expect(screen.queryByRole('checkbox', { name: /Milk/ })).toBeNull()
+      expect(add).toHaveBeenCalledTimes(1)
+
+      // When the read lands, the row is ticked with 1 pack and usable again
+      holdRead.release()
+      await waitFor(() =>
+        expect(
+          screen.getByRole('checkbox', { name: 'Remove Milk' }),
+        ).toBeEnabled(),
+      )
+      expect((await db.cartItems.toArray()).map((r) => r.quantity)).toEqual([1])
+    })
+
+    it('user sees a tick stay pending while the add has not answered, and a second tap sends nothing', async () => {
+      // Given Milk not in the cart, and an add that never answers
+      const vendor = await createVendor('Costco')
+      await makeMilk(vendor.id)
+      renderVendorCart(vendor.id)
+      const checkbox = await screen.findByRole('checkbox', { name: 'Add Milk' })
+      await waitFor(() => expect(checkbox).toBeEnabled())
+      const add = vi
+        .spyOn(db.cartItems, 'add')
+        .mockImplementation(() => new Promise(() => {}) as never)
+
+      // When the user ticks it
+      await userEvent.click(checkbox)
+
+      // Then the row is pending: a spinner holds the checkbox's place, so a
+      // second tap reaches nothing
+      await userEvent.click(await screen.findByLabelText('Adding Milk'))
+      expect(screen.queryByRole('checkbox', { name: /Milk/ })).toBeNull()
+      expect(add).toHaveBeenCalledTimes(1)
     })
 
     it('user can set an amount to 0, and the row stays in the cart after checkout', async () => {
