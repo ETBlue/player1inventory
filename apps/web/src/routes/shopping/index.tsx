@@ -25,6 +25,7 @@ import {
 } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useDataMode } from '@/hooks/useDataMode'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { cartIdFor, type Vendor } from '@/types'
 
@@ -50,6 +51,7 @@ function ShoppingIndexRoute() {
 
 function ShoppingIndex() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const navigate = useNavigate()
   const { sort, dir } = Route.useSearch()
 
@@ -188,7 +190,7 @@ function ShoppingIndex() {
     return (
       <VendorCartCard
         key={vendor.id}
-        vendorName={vendor.name}
+        vendorName={displayName(vendor)}
         checkedCount={checkedCount}
         totalQuantity={totalQuantity}
         availableCount={availableCount}

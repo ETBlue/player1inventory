@@ -152,10 +152,9 @@ describe('Vendor cart page checkout', () => {
     expect(Object.keys(args)).not.toContain('note')
   })
 
-  // The mirror rule (`2026-11-30-bug-name-mirror-turns-english.md`): until
-  // PR 4 every screen shows the mirror `name`. So `vendorName` is the name
-  // the cart page SHOWED (here the TW mirror 好市多), not `mirrorName(map)`,
-  // which would be "Costco". `vendorNames` holds the whole map.
+  // `vendorName` is the name the cart page SHOWED: the name in the app
+  // language (catalog names D.3), here "Costco" in an EN app, not the TW
+  // mirror 好市多. `vendorNames` holds the whole map.
   it('user checking out at a vendor with two names logs the shown name and the whole map', async () => {
     // Given a TW user's vendor { en: 'Costco', tw: '好市多' }, mirror 好市多
     const { vendor } = await seedCart({
@@ -169,11 +168,11 @@ describe('Vendor cart page checkout', () => {
     // When the user confirms checkout
     await confirmCheckout()
 
-    // Then the log snapshot has the shown name and both names
+    // Then the log snapshot has the shown (EN) name and both names
     await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
     expect(mockCheckoutAsync.mock.calls[0]?.[0].logParams).toEqual({
       vendorId: vendor.id,
-      vendorName: '好市多',
+      vendorName: 'Costco',
       vendorNames: { en: 'Costco', tw: '好市多' },
     })
   })

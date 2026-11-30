@@ -192,8 +192,9 @@ its CURRENT name; a deleted one shows the stored snapshot.
 
 **The names snapshot (catalog names, plan task W.6).** `vendorNames` and `recipes[].names`
 hold the whole names map of the vendor or recipe. `vendorName` and `recipes[].name` stay,
-for old bundles, and hold the name the screen SHOWED when the row was written (the mirror
-`name`, until PR 4), not `mirrorName(map)`. A deleted vendor or recipe shows
+for old bundles, and hold the name the screen SHOWED when the row was written: since
+catalog names task D.3 that is `displayName(row)`, the name in the app language (the mirror
+`name` before), not `mirrorName(map)`. A deleted vendor or recipe shows
 `displayName(namesOrLegacy(map, name), language)`: the map in the reader's language, or the
 stored name when the row has no usable map (an old row). The server stores `logParams` as
 given (GraphQL `JSON`), so it needed no change.

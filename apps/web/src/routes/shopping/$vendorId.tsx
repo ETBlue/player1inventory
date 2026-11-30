@@ -47,6 +47,7 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -88,6 +89,7 @@ function VendorCartRoute() {
 
 function VendorCart() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -272,7 +274,7 @@ function VendorCart() {
       {t('items.searchTail.inVendors', {
         vendors: vendors
           .filter((v) => (item.vendorIds ?? []).includes(v.id))
-          .map((v) => v.name)
+          .map((v) => displayName(v))
           .join(', '),
       })}
     </span>
@@ -336,7 +338,9 @@ function VendorCart() {
     ...(cartVendorId !== null && vendor
       ? {
           groupAction: {
-            label: t('items.searchTail.applyVendor', { vendor: vendor.name }),
+            label: t('items.searchTail.applyVendor', {
+              vendor: displayName(vendor),
+            }),
             onAction: handleApplyVendor,
             icon: <ArrowUpFromLine />,
           },
@@ -498,7 +502,7 @@ function VendorCart() {
               vendor ? 'normal-case flex-1 truncate' : 'flex-1 truncate'
             }
           >
-            {vendor?.name ?? t('shopping.noVendor')}
+            {vendor ? displayName(vendor) : t('shopping.noVendor')}
           </span>
           <span
             aria-live="polite"
@@ -716,12 +720,12 @@ function VendorCart() {
                   // tab builds the label in the reader's language, with the
                   // vendor's CURRENT name while it still exists.
                   // Catalog names (plan task W.6): `vendorName` is the name
-                  // this page shows (the mirror `name`, until PR 4), and
+                  // this page shows (`displayName`, catalog names D.3), and
                   // `vendorNames` the whole map, which a deleted vendor's
                   // log row shows in the reader's language.
                   const logParams: PurchaseLogParams = {
                     vendorId: cartVendorId,
-                    vendorName: vendor?.name ?? null,
+                    vendorName: vendor ? displayName(vendor) : null,
                     vendorNames: vendor
                       ? namesOrLegacy(vendor.names, vendor.name)
                       : null,

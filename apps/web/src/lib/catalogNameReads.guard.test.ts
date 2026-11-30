@@ -246,7 +246,7 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'lib/shelfUtils.ts': { name: 6, task: 'D.3' },
   'lib/sortUtils.ts': { name: 2, task: 'D.4' },
   'lib/tagSortUtils.ts': { name: 8, task: 'D.4' },
-  'routes/cooking.tsx': { name: 12, task: 'D.3, D.4' },
+  'routes/cooking.tsx': { name: 5, task: 'D.4' },
   'routes/items/$id/index.tsx': { name: 2, unit: 10, task: 'D.5' },
   'routes/items/$id/recipes.tsx': { name: 2, task: 'D.4' },
   'routes/items/$id/stock.tsx': { name: 1, unit: 2, task: 'D.5' },
@@ -272,8 +272,8 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'routes/settings/household/tags/index.tsx': { name: 3, task: 'D.4, D.5' },
   'routes/settings/household/vendors/$id/items.tsx': { name: 2, task: 'D.4' },
   'routes/settings/household/vendors/index.tsx': { name: 2, task: 'D.4' },
-  'routes/shopping/$vendorId.tsx': { name: 5, unit: 1, task: 'D.3, D.4, D.5' },
-  'routes/shopping/index.tsx': { name: 3, task: 'D.3, D.4' },
+  'routes/shopping/$vendorId.tsx': { name: 1, unit: 1, task: 'D.4, D.5' },
+  'routes/shopping/index.tsx': { name: 2, task: 'D.4' },
 }
 
 function sourceFiles(): string[] {

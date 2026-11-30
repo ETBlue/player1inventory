@@ -31,6 +31,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { useItems, useTags, useTagTypes } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
@@ -89,6 +90,7 @@ function CookingRoute() {
 
 function CookingPage() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   // Creating a recipe is a catalog write: not for a household member
   // (households H5 task F.5). Cooking itself is a location right (F.6).
   const { canEditCatalog, roleKnown } = usePermissions()
@@ -445,11 +447,11 @@ function CookingPage() {
       if (!recipe) continue
       for (const itemId of itemSet) {
         const list = recipesByItemId.get(itemId) ?? []
-        // `name` is the name this page shows (the mirror, until PR 4);
+        // `name` is the name this page shows (`displayName`, catalog names D.3);
         // `names` the whole map (catalog names, plan task W.6).
         list.push({
           id: recipe.id,
-          name: recipe.name,
+          name: displayName(recipe),
           names: namesOrLegacy(recipe.names, recipe.name),
         })
         recipesByItemId.set(itemId, list)
@@ -512,7 +514,9 @@ function CookingPage() {
   ).length
   const selectedRecipeNames = [...checkedItemIds.entries()]
     .filter(([, set]) => set.size > 0)
-    .map(([recipeId]) => recipes.find((r) => r.id === recipeId)?.name ?? '')
+    .map(([recipeId]) =>
+      displayName(recipes.find((r) => r.id === recipeId) ?? {}),
+    )
     .filter(Boolean)
   const totalServings = [...checkedItemIds.entries()]
     .filter(([, set]) => set.size > 0)
@@ -595,7 +599,7 @@ function CookingPage() {
                       : `recipe-status-${recipe.id}`
                   }
                   onCheckedChange={() => handleToggleRecipeCheckbox(recipe.id)}
-                  aria-label={recipe.name}
+                  aria-label={displayName(recipe)}
                 />
                 {/* Name: navigates to recipe detail */}
                 <CardTitle className="truncate flex-1">
@@ -604,7 +608,7 @@ function CookingPage() {
                     params={{ id: recipe.id }}
                     className="font-medium hover:underline capitalize"
                   >
-                    {highlight(recipe.name, q)}
+                    {highlight(displayName(recipe), q)}
                   </Link>
                 </CardTitle>
                 {/* Chevron: toggles expand/collapse */}
@@ -612,7 +616,7 @@ function CookingPage() {
                   size="icon-sm"
                   variant="neutral-ghost"
                   className="shrink-0 -m-2"
-                  aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${recipe.name}`}
+                  aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${displayName(recipe)}`}
                   onClick={() => handleToggleExpand(recipe.id)}
                 >
                   {isExpanded ? (
@@ -752,7 +756,7 @@ function CookingPage() {
                           handleAdjustAmount(recipe.id, ri.itemId, delta)
                         }
                         highlightedName={
-                          q ? highlight(item.name, q) : undefined
+                          q ? highlight(displayName(item), q) : undefined
                         }
                       />
                     </div>
@@ -905,8 +909,9 @@ function CookingPage() {
                 {t('cooking.doneDialog.warningHeader')}
                 {insufficientItems.map(({ item, requested, available }) => (
                   <span key={item.id} className="block">
-                    {item.name}: {requested} {t('cooking.doneDialog.requested')}
-                    , {available} {t('cooking.doneDialog.available')}
+                    {displayName(item)}: {requested}{' '}
+                    {t('cooking.doneDialog.requested')}, {available}{' '}
+                    {t('cooking.doneDialog.available')}
                   </span>
                 ))}
               </span>
