@@ -1028,6 +1028,35 @@ data boundary, so no screen can get a blank name from it.
 - Mutation check: read `vendorName` before `vendorNames`.
 - Gate.
 
+**As built / corrections (W.6):**
+
+- **The server needed no change.** `checkout` (`cart.resolver.ts`), `addInventoryLog`
+  (`inventoryLog.resolver.ts`) and `consumeRecipes` (`recipe.resolver.ts`) copy `logParams`
+  as given, and the GraphQL argument is `JSON`, so `vendorNames` and `recipes[].names` pass
+  through. The local writers (`checkout`, `consumeRecipesBatch`) copy it too.
+- **The old single name is the SHOWN name, not `mirrorName(map)`** (the mirror rule,
+  `2026-11-30-bug-name-mirror-turns-english.md`). The cart page and the cooking page show
+  the mirror `name`, so `vendorName` / `recipes[].name` are `vendor.name` / `recipe.name`, as
+  before. For a TW user's vendor `{ en: 'Costco', tw: '好市多' }`, mirror 好市多, the row is
+  `vendorName: '好市多'`; `mirrorName` would give "Costco". The map is
+  `namesOrLegacy(row.names, row.name)` (`lib/catalogRows.ts`), because `names` is still
+  optional in the types (see W.1).
+- **The display helper.** `displayName` already exists (PR 1, `@p1i/types`), so PR 4's D.1
+  is not needed for this. A deleted vendor or recipe shows
+  `displayName(namesOrLegacy(map, name), language)`. `namesOrLegacy` is used instead of the
+  plan's `snapshot.names ?? namesFromLegacyName(snapshot.name)`: it also treats an empty map,
+  a map with only unknown languages, and a value that is not an object as missing. A vendor
+  or recipe that still exists shows its current name (the mirror), as before.
+- `logLabelOf` takes the reader's `language` as a fifth argument; `routes/items/$id/log.tsx`
+  passes it.
+- Tests: `inventoryLogDisplay.test.ts` (*the label of a log row, with a names snapshot*, 6
+  tests), `$vendorId.checkout.test.tsx` (the map, and a TW vendor with two names),
+  `cooking.cloud.test.tsx` (the map, and a TW recipe with two names), `cooking.test.tsx` (the
+  map, local).
+- Mutation checks that went red: the plan's "read `vendorName` before `vendorNames`" (2
+  tests, `Expected: "Bought at Old Market" / Received: "Bought at 老市場"`); the two writers
+  sending the EN name of the map instead of the shown name (1 test each, the two TW tests).
+
 ### W.7 E2E seeds, docs, gate
 
 - The 7 E2E files that seed a catalog store (*Counts*): rows may keep writing `name` only;
