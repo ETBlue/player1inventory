@@ -10,6 +10,7 @@ import { db, ensureDefaultLocationRow } from '@/db'
 import { createItem, createLocation, createShelf } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 // Every group card renders its name as `aria-label` on an explicit
@@ -40,7 +41,7 @@ const stockItem = (name: string, locationId: string) =>
     locationId,
   )
 
-describe('ShelfGroupView location partition', () => {
+describe('ShelfGroupView location partition', APP_TEST_TIMEOUT, () => {
   let queryClient: QueryClient
 
   beforeEach(async () => {
@@ -125,7 +126,7 @@ describe('ShelfGroupView location partition', () => {
     })
 
     renderShelfGroupView()
-    await screen.findByRole('button', { name: 'Alpha' })
+    await screen.findByRole('button', { name: 'Alpha' }, APP_LOAD_WAIT)
 
     // Then the stocked-here shelves and the non-empty Unsorted bucket sit
     // above the divider...
@@ -180,7 +181,7 @@ describe('ShelfGroupView location partition', () => {
     })
 
     renderShelfGroupView()
-    await screen.findByRole('button', { name: 'Alpha' })
+    await screen.findByRole('button', { name: 'Alpha' }, APP_LOAD_WAIT)
 
     // Then nothing sinks and no divider is rendered
     expect(screen.queryByText(/not stocked here/i)).not.toBeInTheDocument()
@@ -212,7 +213,7 @@ describe('ShelfGroupView location partition', () => {
     })
 
     renderShelfGroupView()
-    await screen.findByRole('button', { name: 'Pantry' })
+    await screen.findByRole('button', { name: 'Pantry' }, APP_LOAD_WAIT)
 
     // Then the mixed shelf counts only the item stocked here...
     expect(screen.getByRole('button', { name: 'Pantry' })).toHaveTextContent(
@@ -242,7 +243,7 @@ describe('ShelfGroupView location partition', () => {
     })
 
     renderShelfGroupView()
-    await screen.findByRole('button', { name: 'Alpha' })
+    await screen.findByRole('button', { name: 'Alpha' }, APP_LOAD_WAIT)
 
     const unsorted = screen.getByRole('button', { name: 'Unsorted' })
     expect(isBefore(divider(), unsorted)).toBe(true)
@@ -291,7 +292,11 @@ describe('ShelfGroupView location partition', () => {
     // Then the card counts Oil's stock, but not its target: 1 + 1 packed,
     // and only Milk's target of 2. With Oil's target the card would read
     // "2 / 7 pack".
-    const card = await screen.findByRole('button', { name: 'Kitchen' })
+    const card = await screen.findByRole(
+      'button',
+      { name: 'Kitchen' },
+      APP_LOAD_WAIT,
+    )
     expect(card).toHaveTextContent('2 / 2 pack')
     expect(card).toHaveTextContent('1 / 2 active')
   })

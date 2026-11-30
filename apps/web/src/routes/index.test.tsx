@@ -20,9 +20,13 @@ import {
 } from '@/db/operations'
 import * as useShelvesModule from '@/hooks/useShelves'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
 
-describe('Home page filtering integration', () => {
+// Every test here renders the whole app and drives it with many user steps.
+// On a loaded machine one test can take longer than Vitest's default 5000 ms.
+// See docs/features/pantry/2026-11-30-bug-group-view-divider-test-flake.md.
+describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
   let queryClient: QueryClient
 
   beforeEach(async () => {
@@ -81,8 +85,13 @@ describe('Home page filtering integration', () => {
     user: ReturnType<typeof userEvent.setup>,
     query: string,
   ) => {
+    // Some tests call this as their first wait after renderApp().
     await user.click(
-      await screen.findByRole('button', { name: /toggle search/i }),
+      await screen.findByRole(
+        'button',
+        { name: /toggle search/i },
+        APP_LOAD_WAIT,
+      ),
     )
     await user.type(await screen.findByPlaceholderText(/search items/i), query)
   }
@@ -96,8 +105,11 @@ describe('Home page filtering integration', () => {
     renderApp()
     const user = userEvent.setup()
 
-    // When user opens the Add dialog and creates "Butter"
-    await user.click(await screen.findByRole('button', { name: /add item/i }))
+    // When user opens the Add dialog and creates "Butter". This is the first
+    // test of the file, so it pays the cold first render: wait longer.
+    await user.click(
+      await screen.findByRole('button', { name: /add item/i }, APP_LOAD_WAIT),
+    )
     const dialog = await screen.findByRole('dialog')
     await user.type(
       within(dialog).getByRole('combobox', { name: /name/i }),
@@ -171,7 +183,7 @@ describe('Home page filtering integration', () => {
     // When user enables filters visibility
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
     const filtersButton = screen.getByRole('button', { name: /filters/i })
     await user.click(filtersButton)
 
@@ -265,7 +277,7 @@ describe('Home page filtering integration', () => {
     // When user enables relation visibility (shows tag/vendor/recipe badges)
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
     const relationsButton = screen.getByRole('button', {
       name: /toggle relations/i,
     })
@@ -307,7 +319,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Initially filters hidden (default)
     expect(
@@ -347,7 +359,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Initially tags hidden - shows count
     expect(screen.getByText('1 tag')).toBeInTheDocument()
@@ -389,7 +401,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Open sort menu
     await user.click(screen.getByRole('button', { name: /sort by criteria/i }))
@@ -426,7 +438,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Apples')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Sort by name ascending
     await user.click(screen.getByRole('button', { name: /sort by criteria/i }))
@@ -483,7 +495,7 @@ describe('Home page filtering integration', () => {
     await waitFor(() => {
       expect(screen.getByText('Active Item')).toBeInTheDocument()
       expect(screen.getByText('Inactive Item')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Should show static count label (not a toggle button)
     expect(screen.getByText(/1 inactive item/i)).toBeInTheDocument()
@@ -506,7 +518,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Click filter button to show ItemFilters
     await user.click(screen.getByRole('button', { name: /toggle filters/i }))
@@ -540,7 +552,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Enable filters and select a tag
     await user.click(screen.getByRole('button', { name: /toggle filters/i }))
@@ -592,7 +604,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // With filters toggle OFF and no active filters
     // FilterStatus should NOT be visible
@@ -620,7 +632,7 @@ describe('Home page filtering integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tomatoes')).toBeInTheDocument()
-    })
+    }, APP_LOAD_WAIT)
 
     // Enable filters and select a tag
     await user.click(screen.getByRole('button', { name: /toggle filters/i }))
@@ -905,7 +917,7 @@ describe('Home page filtering integration', () => {
     // rendered before the filter narrows it. Without this, the assertions
     // below would also pass on a page that never rendered an item at all.
     expect(
-      await screen.findByRole('heading', { name: 'Milk' }),
+      await screen.findByRole('heading', { name: 'Milk' }, APP_LOAD_WAIT),
     ).toBeInTheDocument()
 
     // When the user turns on the Vegetables filter, which no item matches
@@ -944,7 +956,7 @@ describe('Home page filtering integration', () => {
     // Milk's heading is asserted FIRST, so the list is proven to have
     // rendered before the search narrows it.
     expect(
-      await screen.findByRole('heading', { name: 'Milk' }),
+      await screen.findByRole('heading', { name: 'Milk' }, APP_LOAD_WAIT),
     ).toBeInTheDocument()
 
     // When the user searches for a string no item matches
@@ -990,7 +1002,7 @@ describe('Home page filtering integration', () => {
 
       renderApp()
       const user = userEvent.setup()
-      await screen.findByText('Eggs')
+      await screen.findByText('Eggs', {}, APP_LOAD_WAIT)
 
       // When the user searches for Milk
       await openSearch(user, 'milk')
@@ -1010,7 +1022,7 @@ describe('Home page filtering integration', () => {
 
       renderApp()
       const user = userEvent.setup()
-      await screen.findByText('Eggs')
+      await screen.findByText('Eggs', {}, APP_LOAD_WAIT)
       await openSearch(user, 'milk')
 
       // When the user presses "Add to My Home"
@@ -1040,7 +1052,7 @@ describe('Home page filtering integration', () => {
 
       renderApp()
       const user = userEvent.setup()
-      await screen.findByText('Eggs')
+      await screen.findByText('Eggs', {}, APP_LOAD_WAIT)
 
       // When the user types its exact name
       await openSearch(user, 'Milk')
@@ -1059,7 +1071,7 @@ describe('Home page filtering integration', () => {
 
       renderApp()
       const user = userEvent.setup()
-      await screen.findByText('Eggs')
+      await screen.findByText('Eggs', {}, APP_LOAD_WAIT)
 
       // When the user searches a brand-new name
       await openSearch(user, 'Zucchini')
@@ -1108,7 +1120,7 @@ describe('Home page filtering integration', () => {
       // the behaviour the `items.length === 0` branch exists for, and the
       // fix must not disturb it
       expect(
-        await screen.findByText(/your pantry is empty/i),
+        await screen.findByText(/your pantry is empty/i, {}, APP_LOAD_WAIT),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Create item' }),
