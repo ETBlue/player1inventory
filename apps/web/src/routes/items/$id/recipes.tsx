@@ -19,6 +19,7 @@ import {
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
 import { sortRowsByName } from '@/lib/catalogNameRows'
+import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { isConsumable } from '@/types'
@@ -114,7 +115,13 @@ function RecipesTab() {
       // Save gives it the item. `mutateAsync`, not `mutate`: the cloud
       // `mutate` calls `onSuccess` with no argument, so the tab would not
       // learn the new id.
-      newRecipe = await createRecipe.mutateAsync({ name, items: [] })
+      // The name is stored under the app language, not guessed from the
+      // text (catalog names, plan task F.2)
+      newRecipe = await createRecipe.mutateAsync({
+        name,
+        names: namesFromField(name, language),
+        items: [],
+      })
     } catch (err) {
       // The dialog stays open with the name, so the user can try again
       showSaveError(err, { catalog: true })

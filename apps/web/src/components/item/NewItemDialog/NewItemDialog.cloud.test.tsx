@@ -369,6 +369,32 @@ describe('NewItemDialog — cloud mode', () => {
     ).toBeInTheDocument()
   })
 
+  it('user in an EN app creates 牛奶 and the server gets it as the EN name', async () => {
+    // Given an EN app. A Han name: guessed from the text it would be TW, so
+    // only the app language can make it EN (catalog names, plan task F.2).
+    mockCreateItem.mockRejectedValue(forbiddenError())
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+
+    // When the user types 牛奶 and a package unit, and presses Create
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      '牛奶',
+    )
+    await user.type(screen.getByLabelText(/package unit/i), '瓶')
+    await user.click(await screen.findByRole('button', { name: /create/i }))
+
+    // Then the create sends both maps under `en`
+    await waitFor(() => expect(mockCreateItem).toHaveBeenCalledTimes(1))
+    const [{ variables }] = callArgs(mockCreateItem.mock, 0) as [
+      { variables: { input: Record<string, unknown> } },
+    ]
+    expect(variables.input.names).toEqual([{ lang: 'en', value: '牛奶' }])
+    expect(variables.input.packageUnitNames).toEqual([
+      { lang: 'en', value: '瓶' },
+    ])
+  })
+
   // A failed save (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md),
   // in cloud: the server refuses, so the generated mutation rejects the way
   // Apollo does, and the cloud branch of `useCreateItem` /

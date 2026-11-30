@@ -38,6 +38,7 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { namesFromField } from '@/lib/nameField'
 import { isInactive } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import {
@@ -417,6 +418,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     try {
       const newItem = await createItem.mutateAsync({
         name: query,
+        // The search text is stored under the app language, not guessed
+        // from the text (catalog names, plan task F.2)
+        names: namesFromField(query, language),
         tagIds: [],
         vendorIds: [],
         targetUnit: 'package',

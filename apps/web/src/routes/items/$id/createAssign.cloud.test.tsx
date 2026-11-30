@@ -139,7 +139,11 @@ describe('Item page - a tag or vendor created there is assigned (cloud)', () => 
     // Then the tag is created, the dialog closes, and no item write is sent
     await waitFor(() =>
       expect(cloudServer.calls.useCreateTagMutation).toEqual([
-        { name: 'dairy', typeId: 'type-label' },
+        {
+          name: 'dairy',
+          names: [{ lang: 'en', value: 'dairy' }],
+          typeId: 'type-label',
+        },
       ]),
     )
     await waitFor(() =>

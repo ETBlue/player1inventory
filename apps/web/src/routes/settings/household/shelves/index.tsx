@@ -232,12 +232,9 @@ export function ShelfSettingsPage() {
   // and a failure showed nothing.
   const handleAddShelf = async (data: CreateShelfInput) => {
     try {
-      await createShelf.mutateAsync({
-        name: data.name,
-        type: data.type,
-        order: shelves.length,
-        ...(data.filterConfig ? { filterConfig: data.filterConfig } : {}),
-      })
+      // `data` holds the name, the names map (stored under the app
+      // language, catalog names task F.2), the type and the filter
+      await createShelf.mutateAsync({ ...data, order: shelves.length })
     } catch (err) {
       showSaveError(err)
       throw err

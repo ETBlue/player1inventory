@@ -67,6 +67,7 @@ import {
   filterItemsByConsumable,
   filterItemsByRecipes,
 } from '@/lib/filterUtils'
+import { namesFromField } from '@/lib/nameField'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
@@ -136,6 +137,9 @@ function VendorCart() {
     try {
       await createItem.mutateAsync({
         name: query,
+        // The search text is stored under the app language, not guessed
+        // from the text (catalog names, plan task F.2)
+        names: namesFromField(query, language),
         tagIds: [],
         vendorIds: cartVendorId ? [cartVendorId] : [],
         targetUnit: 'package',

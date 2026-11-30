@@ -362,7 +362,11 @@ describe('Item pages - a failed cloud save', () => {
       // Then the write was sent, a message says why, and the dialog stays open
       await expectSaveFailedAndNoRejection(CATALOG_FORBIDDEN)
       expect(cloudServer.calls.useCreateRecipeMutation).toEqual([
-        { name: 'Soup', items: [] },
+        {
+          name: 'Soup',
+          names: [{ lang: 'en', value: 'Soup' }],
+          items: [],
+        },
       ])
       expect(screen.getByRole('dialog')).toBeInTheDocument()
       expect(screen.getByLabelText(/^name$/i)).toHaveValue('Soup')

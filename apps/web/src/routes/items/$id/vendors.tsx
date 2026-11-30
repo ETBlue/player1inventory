@@ -15,6 +15,7 @@ import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
 import { useCreateVendor } from '@/hooks/useVendors'
 import { sortRowsByName } from '@/lib/catalogNameRows'
+import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
@@ -97,7 +98,9 @@ function VendorsTab() {
 
     let newVendor: Awaited<ReturnType<typeof createVendor.mutateAsync>>
     try {
-      newVendor = await createVendor.mutateAsync(name)
+      // The name is stored under the app language, not guessed from the
+      // text (catalog names, plan task F.2)
+      newVendor = await createVendor.mutateAsync(namesFromField(name, language))
     } catch (err) {
       // The dialog stays open, so the user can try again. Not
       // `showSaveError`: this one says why a FORBIDDEN was refused, and

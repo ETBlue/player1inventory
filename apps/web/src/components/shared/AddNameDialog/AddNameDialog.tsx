@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -8,8 +9,8 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
+import { nameFieldText, withNameFieldText } from '@/lib/nameField'
 
 interface AddNameDialogProps {
   open: boolean
@@ -35,6 +36,7 @@ export function AddNameDialog({
   onClose,
 }: AddNameDialogProps) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const nameError = !name.trim() ? t('validation.required') : undefined
 
   return (
@@ -44,21 +46,25 @@ export function AddNameDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogMain>
-          <div className="space-y-2">
-            <Label htmlFor="entityName">{t('common.nameLabel')}</Label>
-            <Input
-              id="entityName"
-              value={name}
-              autoFocus
-              onChange={(e) => onNameChange(e.target.value)}
-              placeholder={placeholder}
-              className="capitalize"
-              onKeyDown={(e) =>
-                e.key === 'Enter' && !nameError && !isPending && onAdd()
-              }
-              error={nameError}
-            />
-          </div>
+          {/* One field in the app language, no fold (catalog names, plan
+              task F.2; decision D3). The dialog keeps a plain string, so a
+              location dialog works the same. A catalog caller turns the text
+              into a map with `namesFromField(name, language)`, so the name
+              is stored under the app language. */}
+          <LocalizedNameField
+            id="entityName"
+            label={t('common.nameLabel')}
+            value={withNameFieldText({}, language, name)}
+            onChange={(next) => onNameChange(nameFieldText(next, language))}
+            fold={false}
+            autoFocus
+            placeholder={placeholder}
+            inputClassName="capitalize"
+            onKeyDown={(e) =>
+              e.key === 'Enter' && !nameError && !isPending && onAdd()
+            }
+            error={nameError}
+          />
         </DialogMain>
         <DialogFooter>
           <Button variant="neutral-outline" onClick={onClose}>

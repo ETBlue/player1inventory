@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,7 +11,6 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { VendorFilterDropdown } from '@/components/vendor/VendorFilterDropdown'
@@ -19,10 +19,21 @@ import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { sortRowsByName } from '@/lib/catalogNameRows'
-import type { FilterConfig } from '@/types'
+import {
+  nameFieldText,
+  namesFromField,
+  withNameFieldText,
+} from '@/lib/nameField'
+import type { FilterConfig, LocalizedNames } from '@/types'
 
 export interface CreateShelfInput {
   name: string
+  /**
+   * The typed name under the app language (catalog names, plan task F.2):
+   * a create shows one field, in the app language, so its text is stored
+   * there, not guessed from the text
+   */
+  names: LocalizedNames
   type: 'filter' | 'selection'
   filterConfig?: FilterConfig
 }
@@ -82,6 +93,7 @@ export function AddShelfDialog({
 
     const data: CreateShelfInput = {
       name: name.trim(),
+      names: namesFromField(name, language),
       type,
     }
 
@@ -112,21 +124,19 @@ export function AddShelfDialog({
         </DialogHeader>
         <DialogMain className="space-y-4">
           {/* Name */}
-          <div className="space-y-2">
-            <Label htmlFor="shelfName">Name</Label>
-            <Input
-              id="shelfName"
-              value={name}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Shelf name"
-              className="capitalize"
-              onKeyDown={(e) =>
-                e.key === 'Enter' && !nameError && handleSubmit()
-              }
-              error={nameError}
-            />
-          </div>
+          {/* The app-language field only, no fold (decision D3) */}
+          <LocalizedNameField
+            id="shelfName"
+            label="Name"
+            value={withNameFieldText({}, language, name)}
+            onChange={(next) => setName(nameFieldText(next, language))}
+            fold={false}
+            autoFocus
+            placeholder="Shelf name"
+            inputClassName="capitalize"
+            onKeyDown={(e) => e.key === 'Enter' && !nameError && handleSubmit()}
+            error={nameError}
+          />
 
           {/* Type */}
           <div className="space-y-2">

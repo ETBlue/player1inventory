@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,9 +11,13 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useCreateRecipe } from '@/hooks/useRecipes'
+import {
+  nameFieldText,
+  namesFromField,
+  withNameFieldText,
+} from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 import type { Recipe } from '@/types'
 
@@ -32,6 +37,7 @@ export function NewRecipeDialog({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const createRecipe = useCreateRecipe()
+  const language = useAppLanguage()
   const [name, setName] = useState(initialName)
 
   const nameError = !name.trim() ? t('validation.required') : undefined
@@ -47,7 +53,12 @@ export function NewRecipeDialog({
     if (nameError || createRecipe.isPending) return
     let recipe: Awaited<ReturnType<typeof createRecipe.mutateAsync>>
     try {
-      recipe = await createRecipe.mutateAsync({ name: name.trim() })
+      // The typed name is stored under the app language (catalog names,
+      // plan task F.2), not guessed from the text
+      recipe = await createRecipe.mutateAsync({
+        name: name.trim(),
+        names: namesFromField(name, language),
+      })
     } catch (err) {
       // The dialog stays open with the name, so the user can try again.
       // Before, this was an unhandled rejection with nothing on screen.
@@ -78,23 +89,23 @@ export function NewRecipeDialog({
           <DialogTitle>{t('settings.recipes.newButton')}</DialogTitle>
         </DialogHeader>
         <DialogMain>
-          <div className="space-y-2">
-            <Label htmlFor="new-recipe-name">{t('common.nameLabel')}</Label>
-            <Input
-              id="new-recipe-name"
-              value={name}
-              autoFocus
-              className="capitalize"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) =>
-                e.key === 'Enter' &&
-                !nameError &&
-                !createRecipe.isPending &&
-                handleSubmit()
-              }
-              error={nameError}
-            />
-          </div>
+          {/* The app-language field only, no fold (decision D3) */}
+          <LocalizedNameField
+            id="new-recipe-name"
+            label={t('common.nameLabel')}
+            value={withNameFieldText({}, language, name)}
+            onChange={(next) => setName(nameFieldText(next, language))}
+            fold={false}
+            autoFocus
+            inputClassName="capitalize"
+            onKeyDown={(e) =>
+              e.key === 'Enter' &&
+              !nameError &&
+              !createRecipe.isPending &&
+              handleSubmit()
+            }
+            error={nameError}
+          />
         </DialogMain>
         <DialogFooter>
           <Button variant="neutral-outline" onClick={handleClose}>
