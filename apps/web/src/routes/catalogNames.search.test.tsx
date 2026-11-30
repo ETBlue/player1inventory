@@ -198,6 +198,9 @@ describe('search by every name in a TW app (D.4)', APP_TEST_TIMEOUT, () => {
     renderAt('/cooking?q=Pancakes')
     const main = await mainArea()
     await main.findByRole('checkbox', { name: '鬆餅' }, APP_LOAD_WAIT)
+    // Wait for the search row: Create renders in it, beside Clear search.
+    // Without this wait the check below could run before the row renders.
+    await main.findByRole('button', { name: 'Clear search' }, APP_LOAD_WAIT)
     expect(main.queryByRole('button', { name: /Create/ })).toBeNull()
   })
 
@@ -211,6 +214,9 @@ describe('search by every name in a TW app (D.4)', APP_TEST_TIMEOUT, () => {
       await main.findByRole('button', { name: /Create/ }, APP_LOAD_WAIT),
     ).toBeInTheDocument()
   })
+
+  // itemListToolbar.clearSearch in TW
+  const CLEAR_SEARCH = '清除搜尋'
 
   const itemsTab = {
     tags: (r: Seeded) => `/settings/household/tags/${r.tag.id}/items`,
@@ -241,6 +247,10 @@ describe('search by every name in a TW app (D.4)', APP_TEST_TIMEOUT, () => {
       renderAt(`${pathOf(await seed())}?q=Milk`)
       const main = await mainArea()
       await main.findByText('牛奶', {}, APP_LOAD_WAIT)
+      // Wait for the search row: Create renders in it, beside the clear
+      // button. Without this wait the check below could run before the row
+      // renders.
+      await main.findByRole('button', { name: CLEAR_SEARCH }, APP_LOAD_WAIT)
       expect(
         main.queryByRole('button', { name: '新增品項' }),
       ).not.toBeInTheDocument()
