@@ -166,8 +166,10 @@ describe('useAppNavigation', () => {
     const { result } = renderHook(() => useAppNavigation('/settings'))
     result.current.goBack()
 
-    // Then the history is cut after the item, and saved BEFORE the push:
-    // the tracker reads the saved list when the push lands
+    // Then the history is cut after the item, and saved BEFORE the push.
+    // On a real router the order does not change the result today (the
+    // tracker runs in an effect after the push); this pins the defensive
+    // order the hook's comment describes
     expect(mockSaveNavigationHistory).toHaveBeenCalledWith(
       entriesFromUrls(['/?q=milk', '/items/i1/tags']),
     )

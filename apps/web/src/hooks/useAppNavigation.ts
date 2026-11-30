@@ -11,10 +11,16 @@ import {
  * (`lib/backTarget.ts`: the page levels and the one Back rule) where to go,
  * saves the CUT history, and then pushes the target URL.
  *
- * - The cut is saved BEFORE the push. The tracker (`useNavigationTracker`)
- *   runs on the push and reads the saved list. The target is now the last
- *   entry, and it has the same pathname as the push, so the tracker updates
- *   that entry in place (rule R6 of `recordVisit`). Nothing is added.
+ * - The cut is saved, then the target is pushed. The tracker
+ *   (`useNavigationTracker`) reads the saved list when it records the new
+ *   page. The target is now the last entry, and it has the same pathname as
+ *   the push, so the tracker updates that entry in place (rule R6 of
+ *   `recordVisit`). Nothing is added.
+ * - The order (save first) is defensive. On a real router the tracker runs
+ *   in a React effect after the push has rendered, so it would read the
+ *   saved list either way: measured in B.5's review, all 5 tests in
+ *   `useAppNavigation.router.test.tsx` stay green with the push first. Saving
+ *   first keeps it right if a future tracker reads the list during the push.
  * - The fallback is pushed with `router.history.push` too, so a fallback with
  *   a search string (for example the cart's `/shopping?sort=recent&dir=desc`)
  *   keeps it. With the fallback the history is empty, so the tracker starts

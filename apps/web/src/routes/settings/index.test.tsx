@@ -14,6 +14,7 @@ import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { APP_LOAD_WAIT } from '@/test/appLoad'
 import { mockScreen } from '@/test/viewport'
 
 describe('Settings page (/settings)', () => {
@@ -100,8 +101,8 @@ describe('Settings page (/settings)', () => {
       ).toBeTruthy()
     })
 
-    it('user goes Back from the settings page to the last cart they saw', async () => {
-      // Given the user saw a cart, then an item, then settings
+    it('user goes Back from the settings menu to the item page they came from', async () => {
+      // Given the user saw a cart, then an item, then the settings menu
       sessionStorage.clear()
       saveNavigationHistory(
         entriesFromUrls([
@@ -115,12 +116,15 @@ describe('Settings page (/settings)', () => {
       const router = renderSettings()
 
       // When the user presses Back
-      await userEvent.click(await screen.findByRole('button', { name: 'Back' }))
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Back' }, APP_LOAD_WAIT),
+      )
 
-      // Then they are on that cart again, with its search string, the same
-      // place the desktop household sidebar's Back goes
+      // Then they are on the item page again, not the cart: an item page is
+      // higher than settings (owner answers 3 and 4). The desktop household
+      // sidebar's Back uses the same rule
       await waitFor(() => {
-        expect(router.state.location.href).toBe('/shopping/v1?q=milk')
+        expect(router.state.location.href).toBe('/items/i1')
       })
     })
 

@@ -28,7 +28,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
-import { useBackToAppPage } from '@/hooks/useBackToAppPage'
+import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -52,8 +52,10 @@ function SettingsAccordion() {
   const { canReadActivity } = usePermissions()
   // The same Back as the desktop household sidebar's: this page is the mobile
   // copy of that sidebar, and mobile settings pages have no bottom bar (owner
-  // request, 2026-11-23), so this is the way out of settings.
-  const goBack = useBackToAppPage()
+  // request, 2026-11-23), so this is the way out of settings. It follows the
+  // one Back rule (`lib/backTarget.ts`): the page the user came from, skipping
+  // pages at the same level or lower, or `/`.
+  const { goBack } = useAppNavigation('/')
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">

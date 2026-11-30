@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
 import { Button } from '@/components/ui/button'
-import { useBackToAppPage } from '@/hooks/useBackToAppPage'
+import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { usePermissions } from '@/hooks/usePermissions'
 
@@ -100,8 +100,11 @@ const householdLinks = [
  * The household view of the desktop sidebar. `Sidebar` renders it, inside its
  * own `<nav>`, on `/settings/household` and the household list pages.
  *
- * Back goes to the last Pantry, Shopping or Cooking page the user saw, with
- * its search string, or to `/` (plan decision P9).
+ * Back follows the one Back rule (`useAppNavigation`, `lib/backTarget.ts`):
+ * the page the user came from, skipping pages at the same level or lower.
+ * Settings is lower than every other page, so Back leaves settings, also to
+ * an item page. The fallback is `/`. Not `/settings`: on desktop that page
+ * redirects to General, so Back from General would go nowhere.
  */
 export function HouseholdSidebar() {
   const { t } = useTranslation()
@@ -113,8 +116,8 @@ export function HouseholdSidebar() {
       (canReadActivity || !link.readsActivity),
   )
 
-  // Shared with the mobile /settings page's Back.
-  const goBack = useBackToAppPage()
+  // The same Back, with the same fallback, as the mobile /settings page.
+  const { goBack } = useAppNavigation('/')
 
   return (
     <>
