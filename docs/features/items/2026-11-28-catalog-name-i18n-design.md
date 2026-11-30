@@ -1103,7 +1103,10 @@ rather than quote them:
 | cloud spec files | **46 of 50** in `e2e/tests/` (unchanged) |
 | E2E files that open a catalog Dexie store | **8**: 7 seed one, `onboarding.spec.ts` only reads (the plan said 7 at `6525925b`); none changed |
 
-E2E_PLACEHOLDER
+`pnpm test:e2e:all` on 2026-11-30, after task W.7, **all four rows green** at a load average
+between about 30 and 60 (a shared machine): `local` 222 passed and 13 skipped (7m57s),
+`cloud` 259 passed and 8 skipped (12m20s), `cloud-neon` 41 passed (12m20s), `pwa` 77 passed
+(2m07s).
 
 ## Appendix A: the unit table (decision D20)
 

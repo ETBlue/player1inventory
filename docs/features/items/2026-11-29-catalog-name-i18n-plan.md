@@ -1094,6 +1094,10 @@ data boundary, so no screen can get a blank name from it.
   `CLAUDE.md` (*Catalog names (cloud)*: the status of PR 1 to PR 3 and the counts), the
   design's *As built: PR 3*, `docs/INDEX.md`. `apps/web/src/i18n/CLAUDE.md` was already done
   in W.6.
+- Gate after W.7: `pnpm lint`, `pnpm check`, root `pnpm build` (0 `TS6385`), `build-storybook`
+  and `pnpm test` (web 4748 / 426, server 3269 / 98, `scripts/spec` 80) all green.
+  `pnpm test:e2e:all`: all four rows green (`local` 222 passed / 13 skipped, `cloud` 259 /
+  8, `cloud-neon` 41, `pwa` 77).
 
 ---
 
