@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PACKAGE_UNIT } from '@/types'
 import {
   CONSUME_AMOUNT_MIN,
   calcNewDefault,
@@ -9,6 +8,7 @@ import {
   type ItemSettingsNext,
   planItemSettingsChange,
   recipeUpdatesFor,
+  settingsToItemUpdates,
   stepConsumeAmount,
   storedStockSettings,
   switchedToUnitOf,
@@ -30,7 +30,6 @@ const sameAsStored: ItemSettingsNext = {
   consumeAmount: 1,
   targetUnit: 'package',
   amountPerPackage: '',
-  packageUnit: '',
 }
 
 const locations = [
@@ -61,13 +60,15 @@ describe('planItemSettingsChange', () => {
     const recipes = [recipe('r1', [{ itemId: ITEM_ID, defaultAmount: 3 }])]
     const stocks = [stock('loc-home', 0.5, 2.5, 1)]
 
-    // When only the package unit changes
+    // When only the package unit changes (the plan does not read the package
+    // unit, so its next value is the same as stored)
     const plan = planItemSettingsChange({
       item,
-      next: { ...sameAsStored, packageUnit: 'bag' },
+      next: sameAsStored,
       recipes,
       stocks,
       locations,
+      language: 'en',
     })
 
     // Then nothing else is rewritten
@@ -94,6 +95,7 @@ describe('planItemSettingsChange', () => {
       recipes: [],
       stocks,
       locations,
+      language: 'en',
     })
 
     // Then the two locations whose numbers move get a row, in location order,
@@ -141,6 +143,7 @@ describe('planItemSettingsChange', () => {
       recipes,
       stocks: [],
       locations,
+      language: 'en',
     })
 
     // Then the two recipes holding it are counted, and no amount is adjusted
@@ -166,6 +169,7 @@ describe('planItemSettingsChange', () => {
       recipes,
       stocks,
       locations,
+      language: 'en',
     })
 
     // Then 3 snaps to 4; 4 is already a multiple of 2 and 0 stays 0, so
@@ -204,6 +208,7 @@ describe('planItemSettingsChange', () => {
       recipes,
       stocks,
       locations,
+      language: 'en',
     })
 
     // Then every location converts by the same factor, in location order
@@ -246,13 +251,56 @@ describe('planItemSettingsChange', () => {
   })
 })
 
+describe('planItemSettingsChange — recipe names (catalog names)', () => {
+  // The mirror `name` is in the OTHER language, so a plan that reads it
+  // gives the wrong name in both apps.
+  const soup = {
+    id: 'r-soup',
+    name: '湯',
+    names: { en: 'Soup', tw: '湯' },
+    items: [{ itemId: ITEM_ID, defaultAmount: 3 }],
+  }
+
+  it.each([
+    ['tw', '湯'],
+    ['en', 'Soup'],
+  ] as const)('user sees the recipe name in the app language (%s)', (language, shown) => {
+    // When the consume amount changes, so the recipe amount moves
+    const plan = planItemSettingsChange({
+      item,
+      next: { ...sameAsStored, consumeAmount: 2 },
+      recipes: [{ ...soup, name: language === 'tw' ? 'Soup' : '湯' }],
+      stocks: [],
+      locations,
+      language,
+    })
+
+    // Then the adjusted recipe is named in the app language
+    expect(plan.adjustments.map((a) => a.recipeName)).toEqual([shown])
+  })
+})
+
 describe('storedStockSettings', () => {
   it('shows a missing consumable as on and a missing package unit as empty', () => {
     expect(storedStockSettings({ consumeAmount: 2 })).toEqual({
       consumable: true,
-      packageUnit: '',
+      packageUnitNames: {},
       consumeAmount: 2,
     })
+  })
+
+  it('reads the package unit map, and fills it from the old field when missing', () => {
+    expect(
+      storedStockSettings({
+        consumeAmount: 1,
+        packageUnit: 'bag',
+        packageUnitNames: { en: 'bag', tw: '袋' },
+      }).packageUnitNames,
+    ).toEqual({ en: 'bag', tw: '袋' })
+    expect(
+      storedStockSettings({ consumeAmount: 1, packageUnit: 'bag' })
+        .packageUnitNames,
+    ).toEqual({ en: 'bag' })
   })
 })
 
@@ -266,7 +314,7 @@ describe('changedStockSettings', () => {
     expect(
       changedStockSettings(stored, {
         consumable: true,
-        packageUnit: '',
+        packageUnitNames: {},
         consumeAmount: 1,
       }),
     ).toEqual({})
@@ -278,27 +326,83 @@ describe('changedStockSettings', () => {
     expect(
       changedStockSettings(
         { consumeAmount: 1 },
-        { consumable: true, packageUnit: '', consumeAmount: 1 },
+        { consumable: true, packageUnitNames: {}, consumeAmount: 1 },
       ),
     ).toEqual({})
   })
 
-  it('treats an emptied package unit as a change to an empty string', () => {
+  it('treats an emptied package unit as a change to an empty map', () => {
     expect(
       changedStockSettings(
         { ...stored, packageUnit: 'bag' },
-        { consumable: true, packageUnit: '', consumeAmount: 1 },
+        { consumable: true, packageUnitNames: {}, consumeAmount: 1 },
       ),
-    ).toEqual({ packageUnit: '' })
+    ).toEqual({ packageUnitNames: {} })
   })
 
   it('returns only the changed keys', () => {
     expect(
       changedStockSettings(
         { ...stored, packageUnit: 'bag' },
-        { consumable: false, packageUnit: 'bag', consumeAmount: 2 },
+        {
+          consumable: false,
+          packageUnitNames: { en: 'bag' },
+          consumeAmount: 2,
+        },
       ),
     ).toEqual({ consumable: false, consumeAmount: 2 })
+  })
+
+  it('sees a change in one language of the package unit map', () => {
+    // Given an item with the unit in both languages
+    const both = {
+      ...stored,
+      packageUnit: 'bag',
+      packageUnitNames: { en: 'bag', tw: '袋' },
+    }
+    // Then the same map, with spaces at the ends, is no change
+    expect(
+      changedStockSettings(both, {
+        consumable: true,
+        packageUnitNames: { en: 'bag ', tw: '袋' },
+        consumeAmount: 1,
+      }),
+    ).toEqual({})
+    // And a new TW unit is a change, with the EN unit kept
+    expect(
+      changedStockSettings(both, {
+        consumable: true,
+        packageUnitNames: { en: 'bag', tw: '包' },
+        consumeAmount: 1,
+      }),
+    ).toEqual({ packageUnitNames: { en: 'bag', tw: '包' } })
+  })
+})
+
+describe('settingsToItemUpdates', () => {
+  it('sends a changed package unit as its map, and the unit shown in the app language as the old field', () => {
+    expect(
+      settingsToItemUpdates(
+        { packageUnitNames: { en: 'bag', tw: ' 袋 ' } },
+        'tw',
+      ),
+    ).toEqual({
+      updates: { packageUnit: '袋' },
+      newNames: { packageUnitNames: { en: 'bag', tw: '袋' } },
+    })
+  })
+
+  it('clears the old field with the key present when the map is empty', () => {
+    const write = settingsToItemUpdates({ packageUnitNames: {} }, 'en')
+    expect(Object.keys(write.updates)).toContain('packageUnit')
+    expect(write.updates.packageUnit).toBeUndefined()
+    expect(write.newNames).toEqual({ packageUnitNames: {} })
+  })
+
+  it('sends no map when the package unit did not change', () => {
+    expect(
+      settingsToItemUpdates({ consumable: false, consumeAmount: 2 }, 'en'),
+    ).toEqual({ updates: { consumable: false, consumeAmount: 2 } })
   })
 })
 
@@ -368,7 +472,11 @@ describe('stepConsumeAmount', () => {
 
   it('comes back to the stored value after + then −', () => {
     // Given a stored consume amount of 1
-    const stored = { consumable: true, packageUnit: '', consumeAmount: 1 }
+    const stored = {
+      consumable: true,
+      packageUnitNames: {},
+      consumeAmount: 1,
+    }
 
     // When the user presses + and then −
     const up = stepConsumeAmount(1, 0.1, 0.1)
@@ -385,7 +493,11 @@ describe('stepConsumeAmount', () => {
   it('shows no change after + then − on an old stored value with float noise', () => {
     // Given a value stored before the steps cleaned their sums
     const noisy = 0.30000000000000004
-    const stored = { consumable: true, packageUnit: '', consumeAmount: noisy }
+    const stored = {
+      consumable: true,
+      packageUnitNames: {},
+      consumeAmount: noisy,
+    }
 
     // When the user presses + and then −
     const up = stepConsumeAmount(noisy, 0.1, 0.1)
@@ -402,7 +514,11 @@ describe('stepConsumeAmount', () => {
   })
 
   it('still sees a real change of the last typed digit', () => {
-    const stored = { consumable: true, packageUnit: '', consumeAmount: 0.3 }
+    const stored = {
+      consumable: true,
+      packageUnitNames: {},
+      consumeAmount: 0.3,
+    }
     expect(
       changedStockSettings(stored, { ...stored, consumeAmount: 0.31 }),
     ).toEqual({ consumeAmount: 0.31 })
@@ -434,8 +550,9 @@ describe('switchedToUnitOf', () => {
     expect(
       switchedToUnitOf({
         targetUnit: 'measurement',
-        measurementUnit: 'ml',
-        packageUnit: 'bottle',
+        shownMeasurementUnit: 'ml',
+        shownPackageUnit: 'bottle',
+        defaultPackageUnit: 'pack',
       }),
     ).toBe('ml')
   })
@@ -444,26 +561,21 @@ describe('switchedToUnitOf', () => {
     expect(
       switchedToUnitOf({
         targetUnit: 'package',
-        measurementUnit: 'ml',
-        packageUnit: 'bottle',
+        shownMeasurementUnit: 'ml',
+        shownPackageUnit: 'bottle',
+        defaultPackageUnit: 'pack',
       }),
     ).toBe('bottle')
   })
 
-  it('names the default package unit when the package unit is empty', () => {
+  it('names the translated default package unit when the package unit is empty', () => {
     expect(
       switchedToUnitOf({
         targetUnit: 'package',
-        measurementUnit: undefined,
-        packageUnit: '',
+        shownMeasurementUnit: '',
+        shownPackageUnit: '',
+        defaultPackageUnit: '包',
       }),
-    ).toBe(DEFAULT_PACKAGE_UNIT)
-    expect(
-      switchedToUnitOf({
-        targetUnit: 'package',
-        measurementUnit: undefined,
-        packageUnit: undefined,
-      }),
-    ).toBe(DEFAULT_PACKAGE_UNIT)
+    ).toBe('包')
   })
 })

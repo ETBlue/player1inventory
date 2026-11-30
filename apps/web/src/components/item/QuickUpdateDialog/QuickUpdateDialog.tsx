@@ -36,7 +36,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
   changedStockSettings,
@@ -48,6 +52,11 @@ import {
   type StockSettingsValues,
   switchedToUnitOf,
 } from '@/lib/itemSettingsChange'
+import {
+  nameFieldPlaceholder,
+  nameFieldText,
+  withNameFieldText,
+} from '@/lib/nameField'
 import {
   computeFillToFull,
   computePack,
@@ -113,8 +122,12 @@ export function QuickUpdateDialog({
 }: QuickUpdateDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { unit, defaultPackageUnit } = useUnitName()
   const shownMeasurementUnit = unit(rowUnitNames(item, 'measurementUnit'))
+  // The stored package unit as a map of names (catalog names, D.5). The
+  // field edits the app language only; the other language is kept.
+  const storedPackageUnitNames = rowUnitNames(item, 'packageUnit')
   const [localPacked, setLocalPacked] = useState(item.packedQuantity)
   const [localUnpacked, setLocalUnpacked] = useState(item.unpackedQuantity)
   const [localTarget, setLocalTarget] = useState(item.targetQuantity)
@@ -130,8 +143,8 @@ export function QuickUpdateDialog({
   // dialog compares them with the item's STORED values (decision 2).
   const storedConsumable = isConsumable(item)
   const [localConsumable, setLocalConsumable] = useState(storedConsumable)
-  const [localPackageUnit, setLocalPackageUnit] = useState(
-    item.packageUnit ?? '',
+  const [localPackageUnitNames, setLocalPackageUnitNames] = useState(
+    storedPackageUnitNames,
   )
   // The consume amount as a number (what the step buttons step from), and
   // the text being typed when it is not that number yet ('', '1.', '-').
@@ -177,7 +190,7 @@ export function QuickUpdateDialog({
       setLocalActive(storedActive)
       setLocalDueDate(itemDueDateString)
       setLocalConsumable(storedConsumable)
-      setLocalPackageUnit(item.packageUnit ?? '')
+      setLocalPackageUnitNames(storedPackageUnitNames)
       setLocalConsumeAmount(item.consumeAmount)
       setConsumeDraft(null)
       setBeforeNotConsumable(null)
@@ -209,7 +222,7 @@ export function QuickUpdateDialog({
 
   const localSettings: StockSettingsValues = {
     consumable: localConsumable,
-    packageUnit: localPackageUnit,
+    packageUnitNames: localPackageUnitNames,
     consumeAmount: typedConsumeAmount,
   }
   // A person who may not change the catalog cannot change a field, but the
@@ -277,9 +290,11 @@ export function QuickUpdateDialog({
   const step = item.consumeAmount > 0 ? item.consumeAmount : 1
 
   // Labels — matches item info tab format exactly. They read the LOCAL
-  // package unit, so a new one shows before Update (decision 4). With no
-  // package unit: the translated default ("pack" / 包; catalog names, D.5).
-  const packedUnit = localPackageUnit || defaultPackageUnit
+  // package unit, so a new one shows before Update (decision 4). It is the
+  // unit shown in the app language; with no package unit, the translated
+  // default ("pack" / 包; catalog names, D.5).
+  const shownLocalPackageUnit = unit(localPackageUnitNames)
+  const packedUnit = shownLocalPackageUnit || defaultPackageUnit
   // A non-consumable item counts whole pieces in the package unit, so its
   // target and refill threshold are in the package unit too, whatever the
   // measurement settings say (owner decision 2026-11-26).
@@ -487,8 +502,9 @@ export function QuickUpdateDialog({
       // package unit can be new here.
       switchedToUnit: switchedToUnitOf({
         targetUnit: item.targetUnit,
-        measurementUnit: item.measurementUnit,
-        packageUnit: localPackageUnit,
+        shownMeasurementUnit,
+        shownPackageUnit: shownLocalPackageUnit,
+        defaultPackageUnit,
       }),
     })
   }
@@ -861,8 +877,20 @@ export function QuickUpdateDialog({
                     consumableNote={t(
                       'pantry.quickUpdate.settings.consumableOnInfoTab',
                     )}
-                    packageUnit={localPackageUnit}
-                    onPackageUnitChange={setLocalPackageUnit}
+                    packageUnit={nameFieldText(localPackageUnitNames, language)}
+                    packageUnitPlaceholder={nameFieldPlaceholder(
+                      localPackageUnitNames,
+                      language,
+                    )}
+                    onPackageUnitChange={(value) =>
+                      setLocalPackageUnitNames(
+                        withNameFieldText(
+                          localPackageUnitNames,
+                          language,
+                          value,
+                        ),
+                      )
+                    }
                     consumeAmount={localConsumeAmount}
                     // The dialog cannot change the unit or the package size,
                     // so the step reads the item's STORED values (decision 1c).
@@ -903,9 +931,11 @@ export function QuickUpdateDialog({
                       },
                     }}
                     consumeAmountUnit={
+                      // Shown in the app language. With no unit: the
+                      // translated default, never `UnitInline`'s 'pack'.
                       item.targetUnit === 'measurement'
-                        ? item.measurementUnit || undefined
-                        : localPackageUnit || undefined
+                        ? shownMeasurementUnit || packedUnit
+                        : packedUnit
                     }
                     consumeAmountError={
                       consumeAmountInvalid

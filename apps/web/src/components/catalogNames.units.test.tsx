@@ -6,12 +6,21 @@
 // field fails. A unit with no TW name falls back to its EN name (decision
 // 6). An item with no unit shows the translated default: "pack" / 包.
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { GroupCard } from '@/components/shared/GroupCard'
 import { CartAmountDialog } from '@/components/shopping/CartAmountDialog'
 import i18n from '@/i18n'
+import {
+  planItemSettingsChange,
+  type QuickUpdateSettingsAccess,
+  type QuickUpdateSettingsChange,
+  type QuickUpdateStockValues,
+} from '@/lib/itemSettingsChange'
+import { elementAt } from '@/test/narrow'
+import { EDITABLE_SETTINGS } from '@/test/quickUpdateSettings'
 import { renderWithRouter } from '@/test/utils'
 import type { PantryItem } from '@/types'
 
@@ -119,6 +128,7 @@ describe('units in the quick update dialog (D.5)', () => {
         isOpen
         onClose={vi.fn()}
         onSubmit={vi.fn(async () => {})}
+        settingsAccess={EDITABLE_SETTINGS}
       />,
     )
     const dialog = screen.getByRole('dialog')
@@ -140,6 +150,7 @@ describe('units in the quick update dialog (D.5)', () => {
         isOpen
         onClose={vi.fn()}
         onSubmit={vi.fn(async () => {})}
+        settingsAccess={EDITABLE_SETTINGS}
       />,
     )
     const dialog = screen.getByRole('dialog')
@@ -182,5 +193,153 @@ describe('the group card total (D.5)', () => {
       />,
     )
     expect(screen.getByText('3 / 5 包')).toBeInTheDocument()
+  })
+})
+
+// The stock settings of the quick edit dialog (#467) under the catalog
+// names rules: the Package Unit field edits the app language only, and every
+// unit the dialog shows is the unit shown in the app language.
+describe('stock settings in the quick update dialog (catalog names)', () => {
+  const t = (key: string) => i18n.t(key)
+
+  async function openSettings(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      screen.getByRole('button', {
+        name: t('pantry.quickUpdate.settings.toggle'),
+      }),
+    )
+  }
+  const packageUnitField = () =>
+    screen.getByLabelText(t('items.form.packageUnit.label'))
+
+  function renderSettings(
+    item: PantryItem,
+    onSubmit = vi.fn<
+      (
+        stock: QuickUpdateStockValues,
+        settings?: QuickUpdateSettingsChange,
+      ) => Promise<void>
+    >(async () => {}),
+    settingsAccess: QuickUpdateSettingsAccess = EDITABLE_SETTINGS,
+  ) {
+    return {
+      onSubmit,
+      view: renderWithRouter(
+        <QuickUpdateDialog
+          item={item}
+          isOpen
+          onClose={vi.fn()}
+          onSubmit={onSubmit}
+          settingsAccess={settingsAccess}
+        />,
+      ),
+    }
+  }
+
+  it('user sees the TW package unit in the field, and a new TW unit keeps the EN one', async () => {
+    // Given a TW app and an item with a unit in both languages (mirror "OLD")
+    await inLanguage('tw')
+    const user = userEvent.setup()
+    const { onSubmit, view } = renderSettings(bottled)
+    await view
+    await openSettings(user)
+
+    // Then the field shows the TW unit
+    expect(packageUnitField()).toHaveValue('瓶')
+
+    // When the user types a new TW unit
+    await user.clear(packageUnitField())
+    await user.type(packageUnitField(), '罐')
+
+    // Then the packed field is named with it before Update
+    expect(
+      screen.getAllByRole('spinbutton', { name: /罐/ }).length,
+    ).toBeGreaterThan(0)
+
+    // And Update hands over the map with the EN unit kept
+    await user.click(
+      screen.getByRole('button', { name: t('pantry.quickUpdate.submit') }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: t('pantry.quickUpdate.settings.apply'),
+      }),
+    )
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({
+      packageUnitNames: { en: 'bottle', tw: '罐' },
+    })
+  })
+
+  it('user sees an empty TW field with the EN unit as its placeholder', async () => {
+    // Given a TW app and a unit with an EN name only
+    await inLanguage('tw')
+    const user = userEvent.setup()
+    await renderSettings(bottledEnOnly).view
+    await openSettings(user)
+
+    // Then the TW field is empty, and the EN unit is the placeholder
+    expect(packageUnitField()).toHaveValue('')
+    expect(packageUnitField()).toHaveAttribute('placeholder', 'bottle')
+  })
+
+  it('user sees 包 beside Amount per Consume for an item with no unit in a TW app', async () => {
+    await inLanguage('tw')
+    const user = userEvent.setup()
+    await renderSettings(noUnit).view
+    await openSettings(user)
+
+    // The consume amount label names the translated default unit, not the
+    // hard-coded "pack" of `UnitInline`
+    const label = screen.getByText(t('items.form.consumeAmount.label'), {
+      exact: false,
+    })
+    expect(label).toHaveTextContent('(包)')
+    expect(label).not.toHaveTextContent('pack')
+  })
+
+  it('user sees the TW unit in the confirm when Consumable goes off in a TW app', async () => {
+    // Given a TW app, the bottled item with an opened bottle, and the real plan
+    await inLanguage('tw')
+    const user = userEvent.setup()
+    const item = { ...bottled, unpackedQuantity: 0.5 }
+    const access: QuickUpdateSettingsAccess = {
+      ...EDITABLE_SETTINGS,
+      plan: (next) =>
+        planItemSettingsChange({
+          item,
+          next: {
+            ...next,
+            targetUnit: item.targetUnit,
+            amountPerPackage: item.amountPerPackage,
+          },
+          recipes: [],
+          stocks: [
+            {
+              locationId: 'loc-1',
+              unpackedQuantity: 0.5,
+              targetQuantity: 4,
+              refillThreshold: 1,
+            },
+          ],
+          locations: [],
+          language: 'tw',
+        }),
+    }
+    await renderSettings(item, undefined, access).view
+    await openSettings(user)
+
+    // When Consumable goes off and the user presses Update
+    await user.click(
+      screen.getByRole('switch', { name: t('items.form.consumable.label') }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: t('pantry.quickUpdate.submit') }),
+    )
+
+    // Then the confirm counts whole 瓶, not the mirror "OLD"
+    const confirm = screen.getByRole('alertdialog')
+    expect(confirm).toHaveTextContent('瓶')
+    expect(confirm).not.toHaveTextContent('OLD')
   })
 })

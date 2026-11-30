@@ -12,6 +12,7 @@ import {
 } from '@/lib/itemSettingsChange'
 import type { Item, PantryItem, StockFields } from '@/types'
 import { useDataMode } from './useDataMode'
+import { useAppLanguage } from './useDisplayName'
 import { useItemStocks } from './useItemStocks'
 import { useApplyUnitSwitch, useUpdateItem } from './useItems'
 import { useLocations } from './useLocations'
@@ -46,6 +47,9 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   ) => Promise<void>
 } {
   const { mode } = useDataMode()
+  // The plan's recipe names and the package unit's mirror are in the app
+  // language (catalog names, D.4 and D.5).
+  const language = useAppLanguage()
   const { canEditCatalog, roleKnown } = usePermissions()
   const updateItem = useUpdateItem()
   const applyUnitSwitch = useApplyUnitSwitch()
@@ -78,8 +82,9 @@ export function useQuickUpdateSave(item: PantryItem | null): {
         recipes,
         stocks,
         locations,
+        language,
       })
-  }, [item, readsMissing, recipes, stocks, locations])
+  }, [item, readsMissing, recipes, stocks, locations, language])
 
   const settingsAccess = useMemo<QuickUpdateSettingsAccess>(
     () => ({
@@ -108,10 +113,14 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       // A person who may not edit the catalog never sends a setting, even
       // when a dialog bug hands one over. The server would refuse it, and the
       // stock change in the same Update would fail with it, every time.
-      const changed =
+      const write =
         settings && canEditCatalog
-          ? settingsToItemUpdates(settings.updates)
+          ? settingsToItemUpdates(settings.updates, language)
           : undefined
+      const changed = write?.updates
+      // A changed package unit: its map, sent on purpose (catalog names,
+      // D.5). The hooks never send a map from `updates`.
+      const newNames = write?.newNames ? { newNames: write.newNames } : {}
 
       // No setting changed (or none may be sent): exactly today's write.
       if (!settings || !changed || Object.keys(changed).length === 0) {
@@ -126,6 +135,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
         await updateItemAsync({
           id: item.id,
           updates: { ...(changed as Partial<Item>), ...stockUpdates },
+          ...newNames,
         })
         return
       }
@@ -136,6 +146,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       await applyUnitSwitchAsync({
         itemId: item.id,
         updates: changed as Partial<Item>,
+        ...newNames,
         stockConversions: settings.plan.conversions.map((conversion) => ({
           locationId: conversion.locationId,
           quantities: conversion.after as Partial<StockFields>,
@@ -146,7 +157,14 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       })
       await updateItemAsync({ id: item.id, updates: stockUpdates })
     },
-    [item, canEditCatalog, recipes, updateItemAsync, applyUnitSwitchAsync],
+    [
+      item,
+      canEditCatalog,
+      language,
+      recipes,
+      updateItemAsync,
+      applyUnitSwitchAsync,
+    ],
   )
 
   return { settingsAccess, save }

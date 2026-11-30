@@ -9,7 +9,8 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import {
@@ -97,6 +98,37 @@ describe('item page in a TW app (D.3)', APP_TEST_TIMEOUT, () => {
         APP_LOAD_WAIT,
       ),
     ).toBeInTheDocument()
+  })
+
+  it('user sees the TW recipe name in the converted amounts dialog of the Info tab', async () => {
+    // Given Milk used 3 at a time in 鬆餅 (mirror "Pancakes")
+    const user = userEvent.setup()
+    const { item } = await seed()
+    await db.recipes.toCollection().modify((r) => {
+      r.items = [{ itemId: item.id, defaultAmount: 3 }]
+    })
+    renderAt(`/items/${item.id}`)
+    await screen.findByRole(
+      'heading',
+      { level: 1, name: '牛奶' },
+      APP_LOAD_WAIT,
+    )
+
+    // When the user changes the consume amount to 2 and saves
+    const consumeAmount = document.getElementById('consumeAmount')
+    if (!(consumeAmount instanceof HTMLInputElement)) {
+      throw new Error('expected the consume amount field')
+    }
+    await user.clear(consumeAmount)
+    await user.type(consumeAmount, '2')
+    await user.click(
+      screen.getByRole('button', { name: i18n.t('common.save') }),
+    )
+
+    // Then the dialog names the recipe in TW, not by its EN mirror
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('鬆餅')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Pancakes/i)).not.toBeInTheDocument()
   })
 
   it('user sees TW names on the Tags tab', async () => {

@@ -159,7 +159,10 @@ describe('useQuickUpdateSave — cloud mode', () => {
     const { result } = await renderWithPlan()
 
     // When the user changes only the package unit, and the stock
-    const local = { ...storedStockSettings(FLOUR), packageUnit: 'bag' }
+    const local = {
+      ...storedStockSettings(FLOUR),
+      packageUnitNames: { en: 'bag' },
+    }
     const plan = planOf(result.current.settingsAccess)(local)
     await act(() =>
       result.current.save(STOCK, {
@@ -175,7 +178,15 @@ describe('useQuickUpdateSave — cloud mode', () => {
     ])
     // And `updateItem` carried only the package unit
     expect(cloudServer.calls.useUpdateItemMutation).toEqual([
-      { id: 'item-flour', input: { packageUnit: 'bag' } },
+      {
+        id: 'item-flour',
+        // The map is sent on purpose, with the unit as the old field too
+        // (catalog names, D.5)
+        input: {
+          packageUnit: 'bag',
+          packageUnitNames: [{ lang: 'en', value: 'bag' }],
+        },
+      },
     ])
     // And the stock went to the active location
     expect(cloudServer.calls.useUpsertItemStockMutation).toEqual([
@@ -295,7 +306,10 @@ describe('useQuickUpdateSave — cloud mode', () => {
       },
     }
     const { result } = await renderWithPlan()
-    const local = { ...storedStockSettings(FLOUR), packageUnit: 'bag' }
+    const local = {
+      ...storedStockSettings(FLOUR),
+      packageUnitNames: { en: 'bag' },
+    }
     const plan = planOf(result.current.settingsAccess)(local)
 
     // When the member presses Update

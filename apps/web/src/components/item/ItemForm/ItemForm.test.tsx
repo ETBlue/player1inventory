@@ -1930,9 +1930,9 @@ describe('ItemForm — the consume amount stepper', () => {
 
   // Tracked in grams, 500 g per package.
   const flour = {
-    name: 'Flour',
-    packageUnit: 'bag',
-    measurementUnit: 'g',
+    names: { en: 'Flour' },
+    packageUnitNames: { en: 'bag' },
+    measurementUnitNames: { en: 'g' },
     amountPerPackage: 500,
     targetUnit: 'measurement' as const,
     consumeAmount: 100,
@@ -1948,8 +1948,8 @@ describe('ItemForm — the consume amount stepper', () => {
         onDirtyChange={vi.fn()}
         sections={['info']}
         initialValues={{
-          name: 'Rice',
-          packageUnit: 'bag',
+          names: { en: 'Rice' },
+          packageUnitNames: { en: 'bag' },
           targetUnit: 'package',
           consumeAmount: 1,
         }}

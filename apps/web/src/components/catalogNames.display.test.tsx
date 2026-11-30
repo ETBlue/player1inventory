@@ -20,6 +20,7 @@ import { VendorCard } from '@/components/vendor/VendorCard'
 import { VendorFilterDropdown } from '@/components/vendor/VendorFilterDropdown'
 import i18n from '@/i18n'
 import { elementAt } from '@/test/narrow'
+import { EDITABLE_SETTINGS } from '@/test/quickUpdateSettings'
 import { renderWithRouter } from '@/test/utils'
 import type { PantryItem, Recipe, Shelf, Tag, TagType, Vendor } from '@/types'
 import { TagColor } from '@/types'
@@ -145,6 +146,7 @@ describe('catalog names on cards and badges in a TW app (D.3)', () => {
         isOpen
         onClose={vi.fn()}
         onSubmit={vi.fn(async () => {})}
+        settingsAccess={EDITABLE_SETTINGS}
       />,
     )
     expect(within(screen.getByRole('dialog')).getByText('牛奶')).toBeVisible()

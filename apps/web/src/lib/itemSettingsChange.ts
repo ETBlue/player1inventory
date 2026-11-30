@@ -1,12 +1,23 @@
 import { decimalPlaces } from '@p1i/types'
+import type { ItemNameMaps } from '@/lib/catalogNameInput'
+import { rowUnitNames, shownName, type UnitRow } from '@/lib/catalogNameRows'
+import type { Language } from '@/lib/language'
+import { sameNames } from '@/lib/nameField'
 import type { TrackedQuantities } from '@/lib/quantityUtils'
 import {
   convertTrackedQuantities,
   roundToStep,
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
-import type { Item, ItemStock, Location, Recipe, RecipeItem } from '@/types'
-import { DEFAULT_PACKAGE_UNIT, isConsumable } from '@/types'
+import type {
+  Item,
+  ItemStock,
+  LocalizedNames,
+  Location,
+  Recipe,
+  RecipeItem,
+} from '@/types'
+import { displayName, isConsumable, normaliseNames } from '@/types'
 
 // What else a change to an item's stock settings rewrites: the recipe
 // amounts that hold the item, and the numbers of every location it is
@@ -17,6 +28,7 @@ import { DEFAULT_PACKAGE_UNIT, isConsumable } from '@/types'
 
 export type Adjustment = {
   recipeId: string
+  // The recipe's name as shown in the app language (catalog names, D.4).
   recipeName: string
   oldAmount: number
   newAmount: number
@@ -39,7 +51,6 @@ export interface ItemSettingsNext {
   consumeAmount: number
   targetUnit: 'package' | 'measurement'
   amountPerPackage: number | string | undefined
-  packageUnit: string
 }
 
 export interface ItemSettingsPlan {
@@ -55,7 +66,7 @@ export interface ItemSettingsPlan {
 }
 
 type PlanItem = Pick<Item, 'id' | 'targetUnit' | 'consumeAmount' | 'consumable'>
-type PlanRecipe = Pick<Recipe, 'id' | 'name' | 'items'>
+type PlanRecipe = Pick<Recipe, 'id' | 'name' | 'names' | 'items'>
 type PlanStock = Pick<
   ItemStock,
   'locationId' | 'unpackedQuantity' | 'targetQuantity' | 'refillThreshold'
@@ -124,12 +135,15 @@ export function planItemSettingsChange({
   recipes,
   stocks,
   locations,
+  language,
 }: {
   item: PlanItem
   next: ItemSettingsNext
   recipes: PlanRecipe[] | undefined
   stocks: PlanStock[] | undefined
   locations: PlanLocation[] | undefined
+  // The app language: the recipe names of the plan are shown in it.
+  language: Language
 }): ItemSettingsPlan {
   const itemId = item.id
   const oldConsumeAmount = item.consumeAmount ?? 0
@@ -170,7 +184,7 @@ export function planItemSettingsChange({
         return [
           {
             recipeId: r.id,
-            recipeName: r.name,
+            recipeName: shownName(r, language),
             oldAmount: ri.defaultAmount,
             newAmount: newDefault,
           },
@@ -188,7 +202,7 @@ export function planItemSettingsChange({
         return [
           {
             recipeId: r.id,
-            recipeName: r.name,
+            recipeName: shownName(r, language),
             oldAmount: ri.defaultAmount,
             newAmount: newDefault,
           },
@@ -257,21 +271,27 @@ export function planItemSettingsChange({
 // The unit the item is counted in after a settings change, for the
 // conversion line of the change summary ("Now tracking in {unit}."). A
 // measurement item names its measurement unit; a package item names its
-// package unit, or the default "pack" when that is empty, so the line never
+// package unit, or the default unit when that is empty, so the line never
 // reads "Now tracking in ." The Info tab and the quick edit confirm both use
 // it (plan task Q.7).
+//
+// The units are the SHOWN ones, in the app language (catalog names, D.5):
+// the caller reads them with `useUnitName`, and passes the translated
+// default (`defaultPackageUnit`, "pack" / 包).
 export function switchedToUnitOf({
   targetUnit,
-  measurementUnit,
-  packageUnit,
+  shownMeasurementUnit,
+  shownPackageUnit,
+  defaultPackageUnit,
 }: {
   targetUnit: 'package' | 'measurement'
-  measurementUnit: string | undefined
-  packageUnit: string | undefined
+  shownMeasurementUnit: string
+  shownPackageUnit: string
+  defaultPackageUnit: string
 }): string {
   return targetUnit === 'measurement'
-    ? (measurementUnit ?? '')
-    : packageUnit || DEFAULT_PACKAGE_UNIT
+    ? shownMeasurementUnit
+    : shownPackageUnit || defaultPackageUnit
 }
 
 // Each adjusted recipe's full item list, with the new amount for this item.
@@ -297,28 +317,34 @@ export function recipeUpdatesFor(
 }
 
 // The three settings the quick edit dialog can change (plan, decision 3).
+// The package unit is its MAP of names (catalog names, D.5): the dialog's
+// field edits the app language only, and the other language is kept.
 export interface StockSettingsValues {
   consumable: boolean
-  packageUnit: string
+  packageUnitNames: LocalizedNames
   consumeAmount: number
 }
 
+// The stock settings fields of an item, as `storedStockSettings` reads them.
+type StockSettingsItem = Pick<Item, 'consumable' | 'consumeAmount'> & UnitRow
+
 // The item's STORED settings, in the shape the fields show them: a missing
-// package unit is `''`, a missing Consumable is on (`isConsumable`).
+// package unit map is filled from the old `packageUnit` (`rowUnitNames`), a
+// missing Consumable is on (`isConsumable`).
 export function storedStockSettings(
-  item: Pick<Item, 'consumable' | 'packageUnit' | 'consumeAmount'>,
+  item: StockSettingsItem,
 ): StockSettingsValues {
   return {
     consumable: isConsumable(item),
-    packageUnit: item.packageUnit ?? '',
+    packageUnitNames: rowUnitNames(item, 'packageUnit'),
     consumeAmount: item.consumeAmount,
   }
 }
 
 // Only the settings whose local value differs from the STORED value (plan,
 // decision 2). A value typed back to the original is not a change. The
-// package unit is compared as typed, with no trim, the same as the Info
-// tab's `buildInfoUpdates`. `{}` when nothing changed.
+// package unit maps are compared after trimming (`sameNames`), the same as
+// the Info tab's form (catalog names, D.5). `{}` when nothing changed.
 //
 // The consume amount is compared to 12 significant figures. A value stored
 // before the steps cleaned their sums can hold float noise
@@ -326,7 +352,7 @@ export function storedStockSettings(
 // not count as a change. A NaN still counts as a change (NaN is never equal
 // to anything), so the caller must keep an invalid value from being saved.
 export function changedStockSettings(
-  item: Pick<Item, 'consumable' | 'packageUnit' | 'consumeAmount'>,
+  item: StockSettingsItem,
   local: StockSettingsValues,
 ): Partial<StockSettingsValues> {
   const stored = storedStockSettings(item)
@@ -334,8 +360,8 @@ export function changedStockSettings(
   if (local.consumable !== stored.consumable) {
     changed.consumable = local.consumable
   }
-  if (local.packageUnit !== stored.packageUnit) {
-    changed.packageUnit = local.packageUnit
+  if (!sameNames(local.packageUnitNames, stored.packageUnitNames)) {
+    changed.packageUnitNames = local.packageUnitNames
   }
   if (
     toTwelveFigures(local.consumeAmount) !==
@@ -461,14 +487,26 @@ export function planRewritesMore(plan: ItemSettingsPlan): boolean {
   )
 }
 
-// The changed settings as an item update. An empty package unit is sent as
-// `packageUnit: undefined` with the key present, the Info tab's rule
-// (`buildInfoUpdates`): cloud sends it as `null` and local `updateItem`
-// clears it.
-export function settingsToItemUpdates(updates: Partial<StockSettingsValues>): {
-  consumable?: boolean
-  packageUnit?: string | undefined
-  consumeAmount?: number
+// The changed settings as an item write, the Info tab's rule
+// (`buildInfoUpdates` and `infoNameMaps`, catalog names D.5):
+//
+// - a changed package unit goes in `newNames` as its trimmed map, and in
+//   `updates.packageUnit` as the unit shown in `language` (the mirror a
+//   local write stores; the server ignores it when a map is sent);
+// - an empty package unit is sent as `packageUnit: undefined` with the key
+//   present: cloud sends `null` and local `updateItem` clears it.
+//
+// `newNames` is absent when the package unit did not change.
+export function settingsToItemUpdates(
+  updates: Partial<StockSettingsValues>,
+  language: Language,
+): {
+  updates: {
+    consumable?: boolean
+    packageUnit?: string | undefined
+    consumeAmount?: number
+  }
+  newNames?: ItemNameMaps
 } {
   const result: {
     consumable?: boolean
@@ -476,11 +514,16 @@ export function settingsToItemUpdates(updates: Partial<StockSettingsValues>): {
     consumeAmount?: number
   } = {}
   if (updates.consumable !== undefined) result.consumable = updates.consumable
-  if ('packageUnit' in updates) {
-    result.packageUnit = updates.packageUnit ? updates.packageUnit : undefined
+  let newNames: ItemNameMaps | undefined
+  if (updates.packageUnitNames !== undefined) {
+    const map = normaliseNames(updates.packageUnitNames)
+    const shown = displayName(map, language)
+    // `undefined` with the key present clears the unit.
+    Object.assign(result, { packageUnit: shown ? shown : undefined })
+    newNames = { packageUnitNames: map }
   }
   if (updates.consumeAmount !== undefined) {
     result.consumeAmount = updates.consumeAmount
   }
-  return result
+  return newNames ? { updates: result, newNames } : { updates: result }
 }

@@ -1420,7 +1420,9 @@ describe('QuickUpdateDialog — stock settings section', () => {
 
     // Then only the package unit is handed over, with a plan
     const settings = elementAt(onSubmit.mock.calls, 0)[1]
-    expect(settings?.updates).toEqual({ packageUnit: 'bottle' })
+    expect(settings?.updates).toEqual({
+      packageUnitNames: { en: 'bottle' },
+    })
     expect(settings?.plan).toEqual({
       adjustments: [],
       conversions: [],
@@ -1700,6 +1702,7 @@ describe('QuickUpdateDialog — stock settings section', () => {
           ],
           stocks: [],
           locations: [],
+          language: 'en',
         }),
     }
     renderDialog(item, onSubmit, settingsAccess)
@@ -1721,7 +1724,7 @@ describe('QuickUpdateDialog — stock settings section', () => {
     // Then only the package unit is handed over, and the plan does not
     // rewrite the recipe for a consume amount that is not saved
     const settings = elementAt(onSubmit.mock.calls, 0)[1]
-    expect(settings?.updates).toEqual({ packageUnit: 'box' })
+    expect(settings?.updates).toEqual({ packageUnitNames: { en: 'box' } })
     expect(settings?.plan.adjustments).toEqual([])
   })
 
@@ -1859,7 +1862,9 @@ describe('QuickUpdateDialog — confirm', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
     const [stock, settings] = elementAt(onSubmit.mock.calls, 0)
     expect(stock.packedQuantity).toBe(2)
-    expect(settings?.updates).toEqual({ packageUnit: 'bottle' })
+    expect(settings?.updates).toEqual({
+      packageUnitNames: { en: 'bottle' },
+    })
     expect(settings?.plan).toEqual({
       adjustments: [],
       conversions: [],
@@ -1920,6 +1925,7 @@ describe('QuickUpdateDialog — confirm', () => {
             { id: 'loc-kitchen', name: 'Kitchen' },
             { id: 'loc-garage', name: 'my Garage' },
           ],
+          language: 'en',
         }),
     }
     renderDialog(item, settingsSubmitSpy(), settingsAccess)
@@ -1980,6 +1986,7 @@ describe('QuickUpdateDialog — confirm', () => {
           ],
           stocks: [],
           locations: [],
+          language: 'en',
         }),
     }
     renderDialog(item, settingsSubmitSpy(), settingsAccess)
@@ -2131,7 +2138,7 @@ describe('QuickUpdateDialog — confirm', () => {
     expect(plan).toHaveBeenCalledTimes(2)
     expect(onSubmit).toHaveBeenCalledTimes(2)
     expect(elementAt(onSubmit.mock.calls, 1)[1]?.updates).toEqual({
-      packageUnit: 'bottle',
+      packageUnitNames: { en: 'bottle' },
     })
   })
 

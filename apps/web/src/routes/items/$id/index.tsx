@@ -40,11 +40,12 @@ import { useRecipes } from '@/hooks/useRecipes'
 import type { ItemNameMaps } from '@/lib/catalogNameInput'
 import { rowNames, rowUnitNames } from '@/lib/catalogNameRows'
 import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
-import type { Language } from '@/lib/language'
 import {
   planItemSettingsChange,
   recipeUpdatesFor,
+  switchedToUnitOf,
 } from '@/lib/itemSettingsChange'
+import type { Language } from '@/lib/language'
 import { showSaveError } from '@/lib/saveError'
 import type { Item, PantryItem, StockConfigFields, StockFields } from '@/types'
 import {
@@ -320,6 +321,7 @@ function ItemInfoTab() {
         recipes: allRecipes,
         stocks,
         locations,
+        language,
       })
     // The dialog also opens when only the recipe warning has something to
     // say: an item with no stock to convert must still warn before it leaves
@@ -410,10 +412,12 @@ function ItemInfoTab() {
   }
 
   const hasConversions = (pending?.conversions.length ?? 0) > 0
-  const switchedToUnit =
-    pending?.values.targetUnit === 'measurement'
-      ? unitName(pending.values.measurementUnitNames)
-      : unitName(pending?.values.packageUnitNames ?? {}) || defaultPackageUnit
+  const switchedToUnit = switchedToUnitOf({
+    targetUnit: pending?.values.targetUnit ?? 'package',
+    shownMeasurementUnit: unitName(pending?.values.measurementUnitNames ?? {}),
+    shownPackageUnit: unitName(pending?.values.packageUnitNames ?? {}),
+    defaultPackageUnit,
+  })
 
   return (
     <div className="p-4 pb-16 bg-background-elevated min-h-[100cqh]">
