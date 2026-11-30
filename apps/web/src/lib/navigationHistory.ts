@@ -9,8 +9,8 @@
  * - `key` is TanStack's `__TSR_key` (or `key`) for that entry.
  *
  * `index` and `key` are `null` for an entry read from an old list, which
- * stored plain URL strings. They are also `null` until the tracker reads
- * TanStack's fields (plan task B.3).
+ * stored plain URL strings, and for a visit whose location state had no
+ * such field.
  */
 export interface NavigationEntry {
   url: string
