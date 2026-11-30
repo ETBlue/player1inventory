@@ -103,8 +103,9 @@ Catalog names PR 3, tasks W.1 and W.4 (design
 `docs/features/items/2026-11-28-catalog-name-i18n-design.md`, plan
 `2026-11-29-catalog-name-i18n-plan.md`). Every row of `Item`, `Tag`, `TagType`, `Vendor`,
 `Recipe` and `Shelf` that a hook returns carries a `names` map (`{ en?, tw? }`), and items
-also carry `packageUnitNames` and `measurementUnitNames`, in both modes. The screens still
-show the old `name`, `packageUnit` and `measurementUnit` (the mirrors) until PR 4.
+also carry `packageUnitNames` and `measurementUnitNames`, in both modes. Since PR 4 the
+screens show these maps in the app language (*Showing, searching and sorting names* below);
+the old `name`, `packageUnit` and `measurementUnit` are mirrors for old bundles.
 
 **Reads: one shape in both modes.** Local rows go through `withNames` / `withItemNames`
 (`lib/catalogRows.ts`; see `src/db/CLAUDE.md`). Cloud rows go through the deserializers in
@@ -144,19 +145,40 @@ So the hooks send a map ONLY when the caller passes a new one on purpose:
 | `useUpdateItem` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` | `updates`, both modes |
 | `useUpdateTag`, `useUpdateTagType`, `useUpdateVendor`, `useUpdateRecipe` | `newNames: LocalizedNames` | `updates`, both modes |
 | `useUpdateShelfMutation` | `newNames: LocalizedNames` | `data`, both modes |
-| `useApplyUnitSwitch` | never in PR 3 (PR 5 task F.4 adds a field) | `updates`, both modes |
+| `useApplyUnitSwitch` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` (since PR 4 task D.5; the plan had it in PR 5 task F.4) | `updates`, both modes |
 | the 6 create hooks | the `names` (and item unit maps) of the create input; `useCreateVendor` when called with a map, with `name: mirrorName(map)` | (a create input is built for a new row) |
 
 The helpers are in `lib/catalogNameInput.ts`: `withoutNameMaps` (the drop), `withNewNames`
 (the local update: drop, then add `newNames`), `namesVar` and `itemNameMapVars` (the GraphQL
-variables, through `toNamePairs`). No caller passes `newNames` yet, so every save in PR 3
-sends the old fields only, as before. The update types leave the maps out, but a spread is
+variables, through `toNamePairs`). Since PR 4 task D.5 the edit forms pass the whole edited
+map in `newNames`: the item Info tab (through `useUpdateItem` or `useApplyUnitSwitch`), and
+the tag, tag type, vendor, recipe and shelf pages. A create still sends the typed `name`
+only; the new row's language comes from the text. The update types leave the maps out, but a spread is
 not type-checked, so the run-time drop is what protects it. Pinned in
 `hooks/catalogNameWrites.local.test.tsx` (each update hook) and `useItems.test.ts` ("never
 sends a map that came in with the update").
 
-**`useCreateVendor` with a map mirrors the EN name first.** So PR 5, the first caller that
-passes a map, must not ship before PR 4.
+**`useCreateVendor` with a map mirrors the EN name first.** No caller passes a map yet. Since
+PR 4 no screen shows the mirror, so this only matters to an old bundle.
+
+**Showing, searching and sorting names** (catalog names PR 4, tasks D.1 to D.5). Never read
+`row.name`, `item.packageUnit` or `item.measurementUnit` for a screen. The guard
+`lib/catalogNameReads.guard.test.ts` (decision D11) counts every such read in app code and
+fails on one that is not in its `HELPER_FILES` or `NOT_CATALOG` list. It is a source-text
+check: its header lists what it cannot see.
+
+| Need | Use |
+|---|---|
+| the name to show | `useDisplayName()` (`hooks/useDisplayName.ts`) returns `(row) => string`: the name in the app language, else the other one. A row with no map uses its old `name` |
+| the app language | `useAppLanguage()`, same file. It reads i18next and writes nothing |
+| a unit to show | `useUnitName()`: `unit(names, legacy?)` (`''` when none), `packageUnit(item)` (the translated default "pack" / 包 when none), `defaultPackageUnit`. A MISSING unit map uses the old value; an EMPTY map means "no unit". It does not look up the unit table, so an item stored as `{ en: 'pack' }` shows "pack" in a TW app |
+| search by every name, exact match | `rowNameIncludes(row, query)`, `rowNameEquals(row, text)` (`lib/catalogNameRows.ts`). Never a private `toLowerCase()` |
+| sort by the shown name | `sortRowsByName(rows, language)` / `compareRowsByName(a, b, language)`: `compareNames` (`lib/nameCollator.ts`: `en`, or Zhuyin `zh-TW-u-co-zhuyin` in TW; `sensitivity: 'base'`, `numeric: true`), THEN the id. The collator gives 0 for "Milk" and "milk", so without the id the order follows the input |
+| a lib function that builds a display name | pass the language in: `deriveFilterAxes(…, language)`, `detectConflicts(…, language)`, `sortItems(…, language)`, `sortTagsByName`, `sortTagsByTypeAndName`, `buildDepthFirstTagList`. The argument is REQUIRED, so `tsc` finds a caller that forgets it |
+| a name field in a form | `lib/nameField.ts`: `nameFieldText` (the app-language name, `''` when missing), `nameFieldPlaceholder` (the other name), `withNameFieldText`, `sameNames` (the dirty check), `hasAnyName` (required only when no language has a name, D5), `nameSave` (`{ name, names }` for the hooks' `newNames`) |
+
+A row found by its other-language name shows its shown name with no highlight on the
+cooking page (decision D4: no hint).
 
 **Unsaved-changes Save:**
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).

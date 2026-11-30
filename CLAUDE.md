@@ -501,13 +501,15 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | PR 1, template | merged into `develop` (#456, merge `0d78841b`) and deployed in release #459 |
 > | PR 2, server | merged (#458) and **deployed** in release #459 (merge `eb697c3e`) |
 > | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`); **not released**. Until it is, a TW user's save of only `name` in production mirrors the EN name |
-> | PR 3, web data | built on `feature/catalog-name-i18n-web-data`; not merged. Its documents select `names`, so it needs PR 2's server, which is live |
-> | PR 4 to PR 6 (display, form, suggestions) | not started |
+> | PR 3, web data | merged into `develop` (#464, merge `dc4cdd2f`); not released. Its documents select `names`, so it needs PR 2's server, which is live |
+> | PR 4, web display | built on `feature/catalog-name-i18n-web-display` (tasks D.1 to D.6); not merged. Owner decision: PR 3 and PR 4 ship in the SAME release, with #460 |
+> | PR 5 and PR 6 (form, suggestions) | not started |
 >
-> Since PR 3 the web reads and writes the maps in both modes, but every screen still SHOWS the
-> mirror `name` until PR 4. See `apps/web/src/db/CLAUDE.md` (Dexie v23, the local writers,
-> `withNames`, the local mirror rule) and `apps/web/src/hooks/CLAUDE.md`, *Catalog names*
-> (the deserializers, `newNames`, "never send a stored map").
+> Since PR 3 the web reads and writes the maps in both modes. Since PR 4 every screen SHOWS
+> them in the app language, search matches every name, and a TW app sorts names in Zhuyin
+> order. See `apps/web/src/db/CLAUDE.md` (Dexie v23, the local writers, `withNames`, the
+> local mirror rule) and `apps/web/src/hooks/CLAUDE.md`, *Catalog names* (the deserializers,
+> `newNames`, "never send a stored map", and *Showing, searching and sorting names*).
 
 | Part | What |
 |---|---|
@@ -518,6 +520,8 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 | imports | a refused `names` refuses the whole batch; nothing is written. An upsert with `name` only reads the stored maps once per batch, so the other language stays |
 | E2E | `e2e/tests/catalog-names-api.spec.ts`, 7 cloud tests, no browser |
 | web (PR 3) | Dexie v23 fills the maps once; local reads go through `withNames`, local writes through `lib/catalogNameWrites.ts`; every GraphQL document selects `names { lang value }` and the unit maps; the write hooks send a map only from `newNames`; onboarding writes both template languages; a backup file stores the MAP in both modes; log rows store `vendorNames` / `recipes[].names` |
+| web (PR 4) | every screen shows `useDisplayName()` / `useUnitName()`; search and exact match read every name (`lib/catalogNameRows.ts`); sorts use `compareNames` (`lib/nameCollator.ts`: Zhuyin in TW, numbers by value), then the id; each edit form's one name field edits the app-language name and saves the whole map in `newNames`; a cloud restore sends every row's map. The guard `lib/catalogNameReads.guard.test.ts` fails on a new raw `.name` / unit read (decision D11) |
+| E2E (PR 4) | `e2e/tests/catalog-names.spec.ts`: the name follows the app language, search by the other name, a one-language name, and (local only) a Dexie v22 database opened at v23 |
 
 **Counts after catalog names PR 3**, measured 2026-11-30 on `feature/catalog-name-i18n-web-data`
 after task W.7. Count them again rather than quote them (the commands are in the H6b table
@@ -535,6 +539,11 @@ above):
 
 (After PR 2, on 2026-11-29: web 4612 / 419, server 3239 / 98, server bundle 299.9 KiB; the
 rest the same.)
+
+**Counts after catalog names PR 4**, measured 2026-11-30 on `feature/catalog-name-i18n-web-display`
+after task D.6 (rebased onto `develop` at `fb1f6859`, which held web 4819 / 431): web
+**4945 / 445 files**, server **3269 / 98**, `scripts/spec` **80**, server bundle **300.0 KiB**,
+cloud spec files **48 of 52**, Dexie version **23** (unchanged; PR 4 has no migration).
 
 ## Live updates (cloud)
 
@@ -713,6 +722,8 @@ src/
 ## Name Display Convention
 
 Entity names are displayed in title case using Tailwind's `capitalize` class (`text-transform: capitalize`). This is purely visual — stored values are unchanged, so search and comparison logic is unaffected.
+
+**Which name shows** (catalog names PR 4): an item, tag, tag type, vendor, recipe or shelf shows `useDisplayName()(row)`, the name in the app language, else the other one; a unit shows `useUnitName()`. Never `row.name`: that is the mirror, kept for old bundles. See `apps/web/src/hooks/CLAUDE.md`, *Catalog names*.
 
 **Applies to:** item names, tag names, recipe names — in list cards, detail page headers, name input fields, and tag type dropdowns.
 

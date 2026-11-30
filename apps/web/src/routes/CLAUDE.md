@@ -231,10 +231,10 @@ Both take `inGroupIds` from `inScopeItems` — the page's **pre-search**, locati
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:
 
 ```typescript
-// Branch A: search only (no filters, all items)
-const searchedItems = items.filter((item) =>
-  item.name.toLowerCase().includes(search.toLowerCase())
-)
+// Branch A: search only (no filters, all items). Since catalog names PR 4
+// task D.4 a search matches ANY name of the row, in every language
+// (`rowNameIncludes`, lib/catalogNameRows.ts), not only the shown one
+const searchedItems = items.filter((item) => rowNameIncludes(item, search))
 
 // Branch B: all URL-param filters, no search
 const tagFiltered = filterItems(items, filterState)
@@ -244,11 +244,15 @@ const filteredItems = filterItemsByConsumable(
   consumableFilter, // since consumable items PR 2: 'all' keeps every item
 )
 
-// Converge at sort — `search.trim()` guards whitespace-only input
-const sortedItems = sortItems(search.trim() ? searchedItems : filteredItems, ...)
+// Converge at sort — `search.trim()` guards whitespace-only input. The name
+// sort uses the shown name in the app language (Zhuyin in TW), then the id;
+// `language` is a required argument (useAppLanguage())
+const sortedItems = sortItems(search.trim() ? searchedItems : filteredItems, ..., language)
 ```
 
 **`sortItems` gives equal items one fixed order: by name, then by id** (since 2026-11-30).
+Since catalog names PR 4 the name is the SHOWN name, compared with the app language's
+collator (`compareRowsByName`, Zhuyin for TW), then the id.
 Before, equal items kept the order they arrived in. In cloud that is the server's row
 order, and the `items` query has no `ORDER BY`, so a refetch could list the same items in
 another order. With the default `expiring` sort every item with no expiry date is equal,
@@ -256,6 +260,10 @@ so the cards moved, and Chrome's scroll anchoring moved the scroll with them (a 
 restored to the bottom jumped to the top). Local mode changes too: equal items were in
 Dexie id order and are now in name order. See
 `docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md`.
+
+**The exact match that hides Create** reads every name too (`rowNameEquals`): typing "Milk"
+in a TW app hides Create when 牛奶 holds `en: 'Milk'`. A row found by its other name still
+shows its shown name (decision D4: no hint).
 
 **Shopping page exception:** The vendor single-select (dropdown in toolbar) is a pre-scope applied to `filteredItems` only. Branch A (search) always runs against all items regardless of the selected vendor.
 

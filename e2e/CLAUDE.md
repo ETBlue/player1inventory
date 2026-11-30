@@ -409,7 +409,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (47 on 2026-11-30) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (48 on 2026-11-30, after catalog names PR 4) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 8 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -922,8 +922,9 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 48 files today, of 52 spec files** (`e2e/playwright.config.ts`,
-measured 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
+**The cloud list (`CLOUD_SPECS`) is 49 files today, of 53 spec files** (`e2e/playwright.config.ts`,
+measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
+48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
 46 of 50 on 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
 45 of 49 on 2026-11-28 after the item relations Save task B.8 added `item-relations-save.spec.ts`;
@@ -1900,8 +1901,11 @@ names PR 3, task W.4), and it tests the server rule, not a screen. 7 tests:
 the rows onboarding wrote. The seeds write rows with no `names`. That
 is fine: every local read goes through `withNames` (`apps/web/src/lib/catalogRows.ts`), which
 builds the map from `name`, so a row with only `name` shows that name on every screen. Add
-`names` to a seed only when the test checks a second language. No spec does yet, so PR 3
-changed no seed. Count the files with the command in the plan's *Counts* table (it found 7 at
+`names` to a seed only when the test checks a second language. PR 3 changed no seed. Since
+catalog names PR 4 task D.6, `FixtureItem.names` (optional) lets a fixture seed a map:
+`seedLocalFixture` writes it as given with `name` as the mirror; `seedCloudFixture` sends it
+as `names` pairs, and the server writes its own mirror (`mirrorName(map)`, EN first). So in
+cloud you cannot choose the mirror of a row whose map has an EN name. Count the files with the command in the plan's *Counts* table (it found 7 at
 `6525925b`; it finds 8 on 2026-11-30, `onboarding.spec.ts` being new).
 
 **Two round-trip tests check both names** (task W.5):
@@ -1909,7 +1913,32 @@ changed no seed. Count the files with the command in the plan's *Counts* table (
 | Spec | Test | What it pins |
 |---|---|---|
 | `settings/import-export-local.spec.ts` | *user can export and re-import an item with both names, and sees its name in the app language* | the file stores the map, and a local import keeps both names and the TW mirror. The pantry (EN app) shows "Milk", not the mirror 牛奶 (since PR 4 task D.3) |
-| `settings/import-export-cloud.spec.ts` | *user can export and re-import cloud items with both names, also an item whose mirror is TW* | both items come back with both names. Until PR 4 task D.5 a TW-mirrored item came back as `{ tw: '牛奶' }` only, and this test pinned that gap. Since D.5 its mirror is the EN name. Not yet run in Playwright after the change (D.6's gate is its first run) |
+| `settings/import-export-cloud.spec.ts` | *user can export and re-import cloud items with both names, also an item whose mirror is TW* | both items come back with both names. Until PR 4 task D.5 a TW-mirrored item came back as `{ tw: '牛奶' }` only, and this test pinned that gap. Since D.5 its mirror is the EN name. First run in Playwright in the D.6 gate |
+
+### `catalog-names.spec.ts` — names in the app language (catalog names PR 4, 2026-11-30)
+
+Added by task D.6. Runs in `local` and `cloud` (in `CLOUD_SPECS`; not in `NEON_SPECS`: one
+seed and reads, no lock, race or socket). 4 tests:
+
+| Test | What it proves | What lets it fail |
+|---|---|---|
+| 1 | an item `{ en: 'Milk', tw: '牛奶' }` shows "Milk"; the language select in the 👤 sidebar view switches it to 牛奶 and back | the mirror is "Milk" in both modes, so a screen that showed the mirror would show "Milk" in TW too |
+| 2 | in an EN app, a search for 牛奶 lists Milk (by its EN name) and not Bread | the search text is in no shown name and not in the mirror |
+| 3 | 豆漿 (TW only) and Rice (EN only) show their one name in both apps | a screen that showed `names[appLanguage]` with no fallback would show an empty heading |
+| 4, local only | an init script builds a Dexie version 22 database with native IndexedDB (version 220, the v22 stores and indexes) holding `牛奶` with NO names map; the app opens it at 23; the EN app shows "Milk", and the stored row is `{ tw: '牛奶', en: 'Milk' }` | only the v23 template fill gives the row an EN name |
+
+**The plan's test 2 searched "milk" in a TW app. That cannot fail in cloud:** the server's
+mirror of `{ en: 'Milk', tw: '牛奶' }` is "Milk", so a search on the mirror would find it
+too. The spec searches the TW name in an EN app instead.
+
+Proved by mutation on 2026-11-30 in `local`, each restored from a copy: `useDisplayName`
+returning the mirror `name` turns tests 1, 3 and 4 red (`toBeVisible` on 牛奶 / Milk); a
+search on the mirror only (`rowNameIncludes`) turns test 2 red. First run: `local` 4 passed,
+`cloud` 3 passed and 1 skipped.
+
+**The init script of test 4 runs on every page load.** It builds the database once, guarded
+by a `localStorage` key, and closes its connection in `onsuccess`, so the app's own open at
+version 230 can upgrade it.
 
 ### Location order is assigned differently in the two modes — keep the default first
 
