@@ -130,3 +130,24 @@ Corrections made the same day, from the plan review: the section sits after Refi
 the Info tab's rule and write, not a bare `updateItem`; a failed write closes the confirm; and
 Update waits for the recipes and stock rows.
 
+
+## As built (2026-11-30, tasks Q.1 to Q.10)
+
+Branch `feature/quick-edit-stock-settings`. The plan's *As built* notes under each task have
+the detail. Where the work differs from this design:
+
+| This design said | As built |
+|---|---|
+| Labels "Package unit", "Consume amount" | the Info tab's labels: **Package Unit**, **Amount per Consume** (the same `StockSettingsFields`) |
+| Confirm text: "Consumable, package unit and consume amount are shared …" | EN: "Consumable, package unit and **Amount per Consume** are shared …" (owner answer 2026-11-30). TW unchanged |
+| "One Save, as today" | the dialog's button is still **Update**; the confirm's button is **Apply** |
+| "Live effects: Consumable off hides the Opened row and Expires on" | also: the target and refill are rounded up to whole pieces at once, and turning Consumable on again puts the typed numbers back |
+| "Read-only … like the catalog pages for a member" | the three fields are read only and the section opens, with the note `settings.catalogReadOnlyItem` once the role is known. `useQuickUpdateSave` also never SENDS a setting for a member, so a dialog bug cannot make the stock save fail |
+| "Apply: write the changed settings and the stock" | three cases (`hooks/CLAUDE.md`, `useQuickUpdateSave`): stock only; one `updateItem`; or `applyUnitSwitch` then the stock write. The plan is built when Update is pressed and kept while the confirm is open |
+| Not covered | **Values are seeded only when the dialog opens.** A live update while it is open no longer resets what the person types (this changed today's dialog too) |
+| Not covered | **An item stored with consume amount 0** shows the error in the section, but a stock-only Update still works: only a CHANGED consume amount must be valid |
+| Not covered | **The stepper rounds**: `stepConsumeAmount`, and `calcNewDefault` / `calcRecipeDefaultAfterUnitSwitch` round their result (3 × 1.1 is `3.3`). `changedStockSettings` compares the consume amount to 12 significant figures, so `+` then `−` on an old noisy value is no change |
+| Not covered | **Focus after the confirm**: Cancel or Escape puts the focus back on Update |
+| Not covered | the converted amounts table no longer capitalizes location names (a defect older than this work, fixed when the markup moved into `ItemSettingsChangeSummary`) |
+
+Known gaps are listed in the plan, *Known gaps*.

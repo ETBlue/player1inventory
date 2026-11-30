@@ -855,10 +855,11 @@ skips half the work. Nothing else in the gate checks `e2e/` formatting: `pnpm li
 `apps/server`'s build already carries a second pass for `scripts/`.
 
 **`pnpm test` runs both workspaces.** The root script is `pnpm -r test`, which recurses into
-every workspace package that defines a `test` script — today `apps/web` (**4819 tests**
-across 431 files) and `apps/server` (**3269** across 98). Measured 2026-11-30 on
-`feature/settings-link-back-levels`, after task B.11 of the settings link and Back plan (it
-said 4748 / 426 and 3269 / 98 earlier that day on `feature/catalog-name-i18n-web-data`, after
+every workspace package that defines a `test` script — today `apps/web` (**4956 tests**
+across 439 files) and `apps/server` (**3269** across 98). Measured 2026-11-30 on
+`feature/quick-edit-stock-settings`, after task Q.10 of the quick edit stock settings plan (it
+said 4819 / 431 and 3269 / 98 earlier that day on
+`feature/settings-link-back-levels`, after task B.11 of the settings link and Back plan, 4748 / 426 and 3269 / 98 earlier that day on `feature/catalog-name-i18n-web-data`, after
 task W.7 of catalog names PR 3, 4612 /
 419 and 3239 / 98 on 2026-11-29 on `feature/catalog-name-i18n-server`, after task S.7 of
 catalog names PR 2, 4403 /
@@ -2187,9 +2188,11 @@ test runs against a hand-written stateful Prisma fake. Cloud **E2E** does hit re
 Postgres (`E2E_TEST_MODE=true` routes `prisma.ts` at the local E2E database, or at
 `TEST_DATABASE_URL`, a dedicated Neon branch, with `E2E_DATABASE=neon`; see `e2e/CLAUDE.md`,
 *The local E2E database*), but only for the spec files in `CLOUD_SPECS` in
-`e2e/playwright.config.ts` (the `cloud` project's `testMatch`) — that list is opt-in and covers **46 of the 50 spec files in
-`e2e/tests/`** (measured 2026-11-29, after catalog names PR 2 task S.6 added
-`catalog-names-api.spec.ts`; 45 of 49 on 2026-11-28, after the item relations Save task B.8
+`e2e/playwright.config.ts` (the `cloud` project's `testMatch`) — that list is opt-in and covers **48 of the 52 spec files in
+`e2e/tests/`** (measured 2026-11-30, after the quick edit plan task Q.9 added
+`quick-edit-stock-settings.spec.ts`; 47 of 51 earlier that day, after the settings link and
+Back plan task B.9 added `settings-link-back.spec.ts`; 46 of 50 on 2026-11-29, after catalog
+names PR 2 task S.6 added `catalog-names-api.spec.ts`; 45 of 49 on 2026-11-28, after the item relations Save task B.8
 added `item-relations-save.spec.ts`; 44 of 48 on 2026-11-27, after the "Active here" switch
 task W.6 added `item-stock-active.spec.ts`; 40 of 44 on 2026-11-22, after households H7b task M.5 added
 `location-sort.spec.ts`; 39 of 43 on 2026-11-21, after households H7a task L.6 added
@@ -2212,7 +2215,7 @@ awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
 find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
 ```
 
-Measured 2026-11-29: **46** and **50** (44 and 48 on 2026-11-27, 40 and 44 on 2026-11-23). **The `awk` range changed on 2026-11-23** (E2E speed
+Measured 2026-11-30: **48** and **52** (46 and 50 on 2026-11-29, 44 and 48 on 2026-11-27, 40 and 44 on 2026-11-23). **The `awk` range changed on 2026-11-23** (E2E speed
 plan task S.8). The cloud list moved out of the `cloud` project into `const CLOUD_SPECS`, so
 the `cloud` and `cloud-neon` projects can share it. The command this block gave before,
 `awk "/name: 'cloud'/,/name: 'pwa'/" … | grep -c "spec\.ts'"`, prints 0 since then.

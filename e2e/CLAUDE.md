@@ -922,8 +922,9 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 47 files today, of 51 spec files** (`e2e/playwright.config.ts`,
-measured 2026-11-30 after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
+**The cloud list (`CLOUD_SPECS`) is 48 files today, of 52 spec files** (`e2e/playwright.config.ts`,
+measured 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
+47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
 46 of 50 on 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
 45 of 49 on 2026-11-28 after the item relations Save task B.8 added `item-relations-save.spec.ts`;
 44 on 2026-11-27 after the "Active here" switch task W.6 added `item-stock-active.spec.ts`;
@@ -937,7 +938,7 @@ grows most weeks:
 awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts | grep -c "spec\.ts'"
 ```
 
-It gave **45** on 2026-11-28 (44 on 2026-11-27, 40 on 2026-11-23). The `awk` range matters: the file holds more than one such
+It gave **48** on 2026-11-30 (45 on 2026-11-28, 44 on 2026-11-27, 40 on 2026-11-23). The `awk` range matters: the file holds more than one such
 list (`local`'s `testIgnore`, `CLOUD_SPECS`, `pwa`'s `testMatch`), and a grep over the
 whole file counts them all (56 instead of 37 on 2026-11-20). **The range changed on
 2026-11-23** (E2E speed plan task S.8): the cloud list moved into `const CLOUD_SPECS`, so
@@ -1472,7 +1473,8 @@ What the number has been, so you can see how fast it moves rather than reuse a f
 | 2026-11-21 | `feature/households-h7a`, after task L.6 (`household-switch.spec.ts`, 6). `local` still collects 189 in 23 files | 210 (39 of 43 files) |
 | 2026-11-22 | `feature/households-h7b`, after task M.5 (`location-sort.spec.ts`, 7; 1 more in `settings/locations.spec.ts`, which runs in `local` only). `local` collects 190 in 23 files, `pwa` 73 in 2 | 218 (40 of 44 files) |
 | 2026-11-27 | `feature/item-stock-active-web`, after task W.6 (`item-stock-active.spec.ts`, 4). `local` collects 226 in 27 files, `pwa` 77 in 2 | 252 (44 of 48 files) |
-| 2026-11-29 | `feature/catalog-name-i18n-server`, after task S.6 (`catalog-names-api.spec.ts`, 7, cloud only). `local` collects 234 in 28 files | **266** (46 of 50 files) |
+| 2026-11-29 | `feature/catalog-name-i18n-server`, after task S.6 (`catalog-names-api.spec.ts`, 7, cloud only). `local` collects 234 in 28 files | 266 (46 of 50 files) |
+| 2026-11-30 | `feature/quick-edit-stock-settings`, after task Q.10, on `develop` with catalog names PR 3 and the settings link and Back plan (`settings-link-back.spec.ts`, 5). Q.9 added `quick-edit-stock-settings.spec.ts`, 11 (9 run in `local`). `local` collects 254 in 30 files, `pwa` 79 in 2 | **284** (48 of 52 files) |
 
 H5a added 9 tests and removed 1. All of them RUN only in `cloud`; the six in the two
 shared spec files are also collected (and skipped) in `local`, which went 184 → 189: 3 in `location-switcher.spec.ts` (task
@@ -1812,6 +1814,42 @@ the sort they chose` (sort A–Z, open the cart, Go back, `sort=alpha`), and `a1
 checks that the gear link is on screen before the six item Tags, Vendors and Recipes scans,
 plus two new phone scans of the Tags tab, light and dark. No cloud axe scan: the link's
 markup is the same in both modes.
+
+### `quick-edit-stock-settings.spec.ts` — stock settings in the quick edit dialog (2026-11-30)
+
+Added by task Q.9 of `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`.
+Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: one write at a
+time, no lock race, the same reason as `item-stock-active.spec.ts`). Seeds through
+`helpers/fixture.ts`, two locations. In cloud, test 3 is the first real-SQL run of
+`applyUnitSwitch` from the pantry. 11 tests, 9 of them run in `local`:
+
+| Test | What it proves |
+|---|---|
+| 1 | change the package unit AND the packed amount, Update, the confirm is visible, Apply; after a reload the Info tab shows the new unit and `readStockAt` the new packed amount |
+| 2 | Cancel on the confirm writes nothing: the dialog still shows the typed unit (a present thing first), then the stored unit is read back unchanged |
+| 3 | Consumable off: the OTHER location's fractional target is rounded up too, read back with `readStockAt` |
+| 4, cloud only | a household `member` (`addHouseholdMember` BEFORE `newUserContext` opens a page) sees the three settings read only, with the note |
+| 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
+| 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
+| 7, cloud only | an item tracked in grams: the Consumable switch is disabled and the Info tab line shows (owner decision P1) |
+| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844) and of the confirm with its location table, light and dark. `a11y.spec.ts` does not run in `cloud` |
+
+The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
+`getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,
+`getQuickUpdateConsumeAmountInput`, `getQuickUpdateConsumeAmountButton`,
+`getSettingsConfirmDialog` and `applySettingsChange`. `confirmText(baseURL)` holds the full
+EN confirm sentence of each mode.
+
+Mutation checks (task Q.9, each red in the project named):
+
+| Mutation | Red |
+|---|---|
+| the save hook writes nothing for the settings | tests 1, 3 and 5, in `local` and `cloud` |
+| the other locations left out of `stockConversions` | test 3, in both |
+| `canEdit: true` always | test 4, `cloud` (`toBeDisabled`: received enabled) |
+| plain `value + delta` in `stepConsumeAmount` | test 5, in both (`"0.30000000000000004"` shown) |
+| an emptied field steps from the last number | test 6, `local` (expected `0.1`, received `0.45`) |
+| a consume amount input height that does not match its buttons | test 6, `local` (the box is off by 2 px) |
 
 ### `catalog-names-api.spec.ts` — catalog names in two languages on real SQL (2026-11-29)
 

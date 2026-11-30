@@ -60,7 +60,7 @@ Once merged into `develop` AND released to `main`:
 | Gain | Detail |
 |---|---|
 | One rule for "what else a settings change rewrites" | the Info tab's `buildAdjustments` and `buildStockConversions` move into a pure module, `lib/itemSettingsChange.ts`, used by both surfaces. A pure function gets unit tests; today the rule is tested only through the whole Info page |
-| One set of three fields | `StockSettingsFields` renders Consumable, Package Unit and Amount per Consume for `ItemForm` and for the dialog. The labels, hints, `aria-describedby` and the error are tested once |
+| One set of three fields | `StockSettingsFields` renders Consumable, package unit and Amount per Consume for `ItemForm` and for the dialog. The labels, hints, `aria-describedby` and the error are tested once |
 | One summary of the change | `ItemSettingsChangeSummary` renders the recipe and location lines and tables for the Info tab's converted amounts dialog and for the new confirm |
 | Four copies of the save become one | the four pantry views each hold the same 25 lines of quick update save code. `useQuickUpdateSave` holds it once |
 | A caller cannot forget the settings | `settingsAccess` is a REQUIRED prop of `QuickUpdateDialog`, so `tsc` fails on a caller, a story or a test that leaves it out |
@@ -351,8 +351,8 @@ values are drafts for the owner to review.
 | `pantry.quickUpdate.settings.toggle` | Stock settings | 庫存設定 |
 | `pantry.quickUpdate.settings.consumableOnInfoTab` | This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab. | 這個品項以計量單位追蹤。要改成非消耗品，請到品項的「基本資訊」分頁。 |
 | `pantry.quickUpdate.settings.confirmTitle` | Change settings for all locations? | 要變更所有據點的設定嗎？ |
-| `pantry.quickUpdate.settings.confirmCloud` | Consumable, package unit and consume amount are shared by every location in this household. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由這個家庭的所有據點共用，這個變更會套用到所有據點。 |
-| `pantry.quickUpdate.settings.confirmLocal` | Consumable, package unit and consume amount are shared by every location. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。 |
+| `pantry.quickUpdate.settings.confirmCloud` | Consumable, package unit and Amount per Consume are shared by every location in this household. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由這個家庭的所有據點共用，這個變更會套用到所有據點。 |
+| `pantry.quickUpdate.settings.confirmLocal` | Consumable, package unit and Amount per Consume are shared by every location. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。 |
 | `pantry.quickUpdate.settings.apply` | Apply | 套用 |
 | `items.form.consumeAmount.decrease` | Decrease consume amount | 減少消耗量 |
 | `items.form.consumeAmount.increase` | Increase consume amount | 增加消耗量 |
@@ -874,7 +874,7 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 **As built (Q.7):**
 
 - **The plan is built from `planSettings`, not `localSettings`**, when Update is pressed
-  (the fix of `5f2d1def`). The confirm keeps the stock values, the changed settings, the plan,
+  (the fix of `4e81b260`). The confirm keeps the stock values, the changed settings, the plan,
   the stored consume amount and the unit for the conversion line in one state object
   (`PendingConfirm`), so a refetch cannot change what the person reads or what is written.
 - **Update is the only guard against a setting that cannot be saved.** `handleSubmit` also
@@ -916,6 +916,22 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   - `a household member who participates here sees the settings read only`
 - Mutation: revert one view to the old inline save (no `settings`): its test goes red.
 - Commit: `test(pantry): cover the quick edit settings through the pantry`.
+
+**As built (Q.8):**
+
+- **The local file covers all four views**, not only the list and `ShelfDetailView`: a
+  package unit change from each of `PantryListView`, `ShelfDetailView`, `VendorDetailView`
+  and `RecipeDetailView`, and Consumable off from the list and a shelf. Dropping `settings`
+  from `save(updates, settings)` in any one view turns that view's test red (the Q.6 review
+  asked for all four).
+- **The Info tab's "Now tracking in {unit}." line has a route test** in `$id.test.tsx`
+  (from the Q.7 review: replacing the text with `'ZZZ' + …` left every `routes/items/$id*`
+  test green before).
+- **Before Q.8, a fix (`a25efaa8`)**: focus goes back to Update when the confirm closes with
+  Cancel or Escape. The confirm has no Radix trigger, so the focus went to the page body.
+- **Trap: the card check reads the card link, not page text.** The dialog shows the same
+  "2 / 6 jar" text. And a plain `queryByRole('dialog')` misses the quick edit dialog while
+  the confirm marks it `aria-hidden`.
 
 ### Q.9 E2E, local and cloud, with axe scans
 
@@ -962,6 +978,20 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   `stepConsumeAmount`: test 7 red in both (`0.30000000000000004` is stored and shown).
 - Commit: `test(e2e): cover stock settings in the quick edit dialog`.
 
+**As built (Q.9):**
+
+- **11 tests, not 8**: the axe scans are 4 tests (the dialog and the confirm, light and
+  dark; the dialog scan also runs at 390×844), and one more test types a consume amount and
+  presses `+` while the field has focus, in a real browser (`0.25` → `0.35`; an emptied
+  field → `0.1`, because the field settles to 0 on blur first). It also checks that the
+  input lines up with its two buttons (the Q.4 review's `size="sm"` question).
+- Mutations run, each red: the hook writes nothing for the settings (tests 1, 3 and 5, both
+  projects); the other locations out of `stockConversions` (test 3, both); `canEdit: true`
+  always (test 4, cloud); plain `value + delta` (test 5, both, `0.30000000000000004`); an
+  emptied field stepping from the last number (test 6, local, `0.45` instead of `0.1`); an
+  input height that does not match the buttons (test 6, local, 2 px off). The table is in
+  `e2e/CLAUDE.md`.
+
 ### Q.10 Docs and the whole E2E gate
 
 - `apps/web/src/components/CLAUDE.md`: the `QuickUpdateDialog` paragraph (the section, the
@@ -990,6 +1020,19 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   `e2e-results/test-results-*/` aside before any re-run. Every row must be green before the push.
 - Commit: `docs(pantry): document stock settings in the quick edit dialog`.
 
+**As built (Q.10):**
+
+- **Rebased onto `develop` at `fb1f6859`** (catalog names PR 3 #464, the PR format #465, the
+  settings link and Back plan #466). Two conflicts, both kept both sides: the `appLoad`
+  import in `routes/items/$id.test.tsx` (develop's `APP_LOAD_WAIT` and this branch's
+  `APP_TEST_TIMEOUT`), and the `CLOUD_SPECS` list (both new spec files). Commit ids in this
+  plan were updated to the rebased ones.
+- **Owner answer on wording:** the EN `confirmCloud` and `confirmLocal` say "Amount per
+  Consume" (the field label) instead of "consume amount"; TW unchanged. The E2E
+  `confirmText()` now checks the whole sentence in both modes.
+- The cloud list is **48 of 52** spec files (47 of 51 was expected; the settings link spec
+  arrived from `develop` in between).
+
 ## Known gaps
 
 - **Not one transaction in the unit switch case.** `applyUnitSwitch` and then the stock write.
@@ -1012,7 +1055,19 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 - **The `calcNewDefault` noise fix changes stored recipe amounts** on the next consume amount
   change (`2.2000000000000002` becomes `2.2`). Old rows that already hold noise stay until then.
 - **Live update while the confirm is open** is not shown: the plan is kept from the moment the
-  confirm opened, on purpose.
+  confirm opened, on purpose. **The Info tab does the same** (`PendingSave`): its converted
+  amounts dialog shows the plan from the moment Save was pressed.
+- **Apply reads two things LIVE, not from the frozen plan** (Q.7 review). `save` checks
+  `canEditCatalog` when Apply runs: if the person's role drops to `member` while the confirm
+  is open, the settings are dropped and only the stock is saved, and the dialog closes as a
+  success. And `recipeUpdatesFor` rewrites the recipe rows read when Apply runs, with the
+  frozen plan's adjustments: a recipe changed in another tab meanwhile is written from its
+  new row, but an item ADDED to a recipe meanwhile is not in the plan.
+- **The quick edit dialog's own close sends the focus to the page body.** It has no Radix
+  trigger (the card's calculator button opens it through state), the same as before this
+  work. The confirm's close was fixed (`a25efaa8`); the dialog's own close was not.
+- **The EN confirm text mixes casing**: "Consumable, package unit and Amount per Consume".
+  The owner asked to change only "consume amount"; "package unit" stays lower case.
 
 ## What the design got wrong or left unclear
 
