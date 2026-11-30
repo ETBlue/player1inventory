@@ -253,7 +253,7 @@ grep -rlnE "'Go back'|name: 'Back'|page.goBack\(" e2e | sort
 | `routes/settings/index.test.tsx` | `user goes Back from the settings page to the last cart they saw` (same history, then `/settings`) | the cart | `/items/i1` | yes, owner answers 3 and 4. Rename to `user goes Back from the settings menu to the item page they came from` |
 | `hooks/useAppNavigation.test.ts` | the three fallback tests (`mockNavigate` called with `{ to }`) | `navigate` | `router.history.push(fallback)` | yes, the fallback now carries a search string |
 | `hooks/useAppNavigation.test.ts` | `isSamePage` block | imports from the hook | moves to `lib/backTarget.test.ts` | yes, the function moves |
-| `hooks/useNavigationTracker.test.ts` | all 4 (string `useRouterState` stub) | strings | rewritten on a memory router | yes: a string stub cannot carry the index or the key |
+| `hooks/useNavigationTracker.test.ts` | all 4 (string `useRouterState` stub) | strings | rewritten on a memory router, as `useNavigationTracker.test.tsx` (B.3) | yes: a string stub cannot carry the index or the key |
 | `lib/sessionStorage.test.ts` | `returns empty array when array contains non-strings` | `[]` | entry objects are valid now; the test changes to "an array with an invalid item" | yes |
 | `lib/layoutRules.test.ts` | `describe('lastAppPage')` (4 tests) | — | deleted with the function | yes |
 | `routes/settings/household/locations/$id.cloud.test.tsx` (~:832, `user sees that they have no access`) and `index.cloud.test.tsx` (~:640, ~:680, the two "open the people page" tests) | they find `getByRole('link', { name: 'Back to locations' })` as a "page has rendered" mark | a link | a button with the same name | yes, owner answer 2026-11-30: Back follows the rule, so it is a button, like every other Back |
@@ -411,7 +411,9 @@ Files:
   primitive or use `structuralSharing`, so the effect does not run on every render; the
   effect depends on the url and the key). Keep the `startsWith('/')` guard. A `useRef`
   gives `firstInDocument`.
-- Rewrite `apps/web/src/hooks/useNavigationTracker.test.ts` on a real router:
+- Rewrite `apps/web/src/hooks/useNavigationTracker.test.ts` on a real router. As built
+  (B.3): the file is `useNavigationTracker.test.tsx`, because the tests need JSX; the old
+  `.test.ts` is deleted. The plan text below is kept as written:
   `createRouter({ routeTree: <small tree with /, /items/$id, /settings/household/tags>,
   history: createMemoryHistory({ initialEntries: ['/'] }) })`, a root component that calls
   `useNavigationTracker()`, `RouterProvider`. Drive it with `router.history.push`,
@@ -891,12 +893,24 @@ Then `git status` must be clean.
   B.3 to B.5 would need to make and pass the id. It needs a new document, then an in-app
   Back, then a browser Back to an entry the list no longer holds. The result is a wrong
   Back target, not a loop.
-- **The back/forward cache** (B.2 review). A browser Back across documents that restores a
-  page from the browser's back/forward cache runs no new React effect, and TanStack may
-  not report a new location. Then the tracker records nothing and the list is not cut (no
-  R2). A `pageshow` listener that checks `event.persisted` could read the location again
-  and call `recordVisit`. Task B.3 should check this and say what it saw. Not tested in
-  E2E.
+- **The back/forward cache** (B.2 review; handled in B.3). A page the browser restores
+  from its back/forward cache runs no new React effect, and TanStack 1.158 has no
+  `pageshow` handling, so it reports no new location. Since B.3 the tracker has a
+  `pageshow` listener: with `event.persisted` it records the shown location with
+  `firstInDocument: true` (B.3 review). `true`, because another document may have written
+  the list since the page was cached, so its index cannot be compared (the R3 case); R2
+  still cuts by key. With `false`, a Forward restore of a later document (index 0) fell to
+  R5 and cut every earlier page away. Tested only in jsdom (one window, so the test stops
+  the other document's listener by hand). Not measured in a real browser, and not tested
+  in E2E. Whether this app is ever kept in the cache is unknown: TanStack adds a
+  `beforeunload` listener, and cloud mode keeps a WebSocket open; both can stop a browser
+  from caching a page.
+- **The skip link `#main-content`** (B.3 review, from reading the code; not measured). It is
+  a native hash navigation, not a TanStack push. The new browser entry has no TanStack
+  state, so `parseHref` gives it `__TSR_index: 0` and a NEW random key on every parse. So
+  that entry's index and key never match a stored one again. The pathname does not change,
+  so R6 updates the last entry in place, and nothing is added. The stored index of that
+  entry is then 0, which a later R5 in the same document may compare.
 
 ## What the design got wrong or left unclear
 
