@@ -321,6 +321,27 @@ describe('backTarget: the examples of the design', () => {
     expect(pressBack(start, 2)).toEqual(['/items/i1/tags', '/'])
   })
 
+  it('user who goes back to the Tags list through the sidebar returns to the item, not to an older tag', () => {
+    // Given a real desktop path: Pantry → item Tags tab → gear → Tags list →
+    // tag "Dairy" → Vendors list (sidebar) → Tags list (sidebar)
+    const start = history(
+      '/',
+      '/items/m/tags',
+      '/settings/household/tags/',
+      '/settings/household/tags/dairy',
+      '/settings/household/vendors/',
+      '/settings/household/tags/',
+    )
+
+    // When the user presses Back on the Tags list
+    const result = backTarget(start, '/settings/household/tags/', '/settings')
+
+    // Then Back goes to the item. The Dairy tag is LOWER than the list, but
+    // it is not the opener (the Vendors list is), so the exception does not
+    // apply to it.
+    expect(result.to).toBe('/items/m/tags')
+  })
+
   it('user on mobile goes from the Tags list back to the settings menu, then to Shopping', () => {
     // Given Shopping → the mobile menu → Tags list
     const start = history('/shopping', '/settings', '/settings/household/tags/')
@@ -465,6 +486,29 @@ describe('backTarget: the cut and the fallback', () => {
     expect(backTarget(start, '/sign-in', '/').to).toBe(
       '/settings/household/tags/',
     )
+  })
+
+  it('a page with no level goes back to an opener at level 1', () => {
+    // Given Cooking → the sign-in page
+    const start = history('/cooking', '/sign-in')
+
+    // When the user presses Back on the sign-in page
+    // Then Back goes to Cooking: a page with no level is below every level,
+    // so even a level 1 opener is higher
+    expect(backTarget(start, '/sign-in', '/').to).toBe('/cooking')
+  })
+
+  it('a hash is not part of the page', () => {
+    // A skip link (`#main-content`) adds a hash to the URL
+    expect(pageLevel('/settings/household/tags/#main-content')).toBe(5)
+    expect(pageLevel('/#main-content')).toBe(1)
+    expect(pageLevel('/items/i1/tags?x=1#main-content')).toBe(3)
+    expect(
+      isSamePage(
+        '/settings/household/tags/#main-content',
+        '/settings/household/tags',
+      ),
+    ).toBe(true)
   })
 
   it('the current page entries are skipped, with every tab and search', () => {

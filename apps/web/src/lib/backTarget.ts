@@ -47,9 +47,12 @@ const ONE_PAGE = [
   /^\/settings\/household\/locations\/([^/]+)/,
 ]
 
-/** The pathname of a URL: the part before `?`. */
+/**
+ * The pathname of a URL: the part before `?` or `#`. A hash (for example
+ * from the skip link `#main-content`) does not change the page.
+ */
 function pathnameOf(url: string): string {
-  return url.split('?')[0] ?? url
+  return url.split(/[?#]/)[0] ?? url
 }
 
 /**
@@ -67,8 +70,14 @@ function normalisePathname(pathname: string): string {
 /**
  * The level of a page, or `null` for a page that is never a Back target:
  * `/onboarding`, `/join/<token>`, `/sign-in`, `/sign-up`, any page whose
- * last segment is `new`, and any page outside the table. Takes a pathname
- * or a full URL (the search string is ignored).
+ * last segment is `new`, and any path no pattern of the table matches.
+ * Takes a pathname or a full URL (the search string and the hash are
+ * ignored).
+ *
+ * The patterns match by shape, not by route. So a URL with no route under a
+ * known prefix gets that prefix's level: `/settings/household/nope` is 5,
+ * `/settings/household/nope/x` is 6, `/shopping/anything` is 2. Such a URL
+ * shows the not-found page, and Back treats it as a page at that level.
  */
 export function pageLevel(url: string): PageLevel | null {
   const pathname = normalisePathname(pathnameOf(url))
