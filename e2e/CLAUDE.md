@@ -1899,7 +1899,7 @@ names PR 3, task W.4), and it tests the server rule, not a screen. 7 tests:
 `settings/recipes`, `shelves`, `tags`, `vendors.spec.ts`), and `onboarding.spec.ts` only reads
 the rows onboarding wrote. The seeds write rows with no `names`. That
 is fine: every local read goes through `withNames` (`apps/web/src/lib/catalogRows.ts`), which
-builds the map from `name`, and every screen still shows the mirror `name` until PR 4. Add
+builds the map from `name`, so a row with only `name` shows that name on every screen. Add
 `names` to a seed only when the test checks a second language. No spec does yet, so PR 3
 changed no seed. Count the files with the command in the plan's *Counts* table (it found 7 at
 `6525925b`; it finds 8 on 2026-11-30, `onboarding.spec.ts` being new).
@@ -1908,7 +1908,7 @@ changed no seed. Count the files with the command in the plan's *Counts* table (
 
 | Spec | Test | What it pins |
 |---|---|---|
-| `settings/import-export-local.spec.ts` | *user can export and re-import an item with both names, and still sees its TW name* | the file stores the map, and a local import keeps both names and the TW mirror |
+| `settings/import-export-local.spec.ts` | *user can export and re-import an item with both names, and sees its name in the app language* | the file stores the map, and a local import keeps both names and the TW mirror. The pantry (EN app) shows "Milk", not the mirror 牛奶 (since PR 4 task D.3) |
 | `settings/import-export-cloud.spec.ts` | *user can export and re-import cloud items with both names, and a TW name stays TW* | an EN-mirrored item comes back with both names; a TW-mirrored item comes back as `{ tw: '牛奶' }` only. That second half is a KNOWN GAP, pinned on purpose; PR 4 task D.5 closes it (the plan, W.5 *As built*) |
 
 ### Location order is assigned differently in the two modes — keep the default first
