@@ -377,9 +377,26 @@ describe('useCheckout (local mode) — refetches lastPurchase for inactive queri
 })
 
 describe('useAddToCart (cloud mode)', () => {
-  it('user can add to cart — refetches AllCartItems and AllCarts as DocumentNodes so stale shopping index cache is always refreshed even when unmounted', async () => {
+  // A client whose `query` and `refetchQueries` the test can read. The stub in
+  // `src/test/setup.ts` returns a NEW object on every call.
+  function stableClient() {
+    const client = {
+      cache: { evict: vi.fn(), gc: vi.fn() },
+      query: vi.fn().mockResolvedValue({ data: {} }),
+      refetchQueries: vi.fn(() =>
+        Object.assign(Promise.resolve([]), { queries: [], results: [] }),
+      ),
+    }
+    vi.mocked(useApolloClient).mockReturnValue(
+      client as unknown as ReturnType<typeof useApolloClient>,
+    )
+    return client
+  }
+
+  it('user can add to cart — the cart rows, AllCartItems and AllCarts are read again before it resolves, the last two as documents so they are read even when unmounted', async () => {
     // Given cloud mode
     localStorage.setItem('data-mode', 'cloud')
+    const client = stableClient()
 
     // When useAddToCart fires the mutation
     const { result } = renderHook(() => useAddToCart(), {
@@ -394,23 +411,27 @@ describe('useAddToCart (cloud mode)', () => {
       })
     })
 
-    // Then the mutation call must include AllCartItems and AllCarts as DocumentNodes
-    // (not strings). String-based refetchQueries are silently skipped when the
-    // shopping index is unmounted — DocumentNode-based refetches always fire.
-    expect(mockAddToCartFn).toHaveBeenCalled()
+    // Then the add was sent once, with no refetchQueries of its own (a failed
+    // read must not reject a saved add)
+    expect(mockAddToCartFn).toHaveBeenCalledTimes(1)
     const callArgs = elementAt(mockAddToCartFn.mock.calls)[0]
-    const refetchQueries: unknown[] = callArgs?.refetchQueries ?? []
-    const docNames = refetchQueries
-      .filter(
+    expect(callArgs?.refetchQueries).toBeUndefined()
+
+    // And, before the call resolved, the mounted cart rows were read again by
+    // name, and AllCartItems and AllCarts by document (`client.query`), which
+    // runs even when the shopping index is not mounted
+    expect(client.refetchQueries).toHaveBeenCalledWith({
+      include: ['CartItems'],
+    })
+    const docNames = client.query.mock.calls.map(
+      (call) =>
         (
-          rq,
-        ): rq is {
-          query: { definitions: Array<{ name?: { value: string } }> }
-        } => typeof rq === 'object' && rq !== null && 'query' in rq,
-      )
-      .map((rq) => rq.query.definitions[0]?.name?.value)
-    expect(docNames).toContain('AllCartItems')
-    expect(docNames).toContain('AllCarts')
+          call as unknown as [
+            { query: { definitions: Array<{ name?: { value: string } }> } },
+          ]
+        )[0].query.definitions[0]?.name?.value,
+    )
+    expect(docNames).toEqual(['AllCartItems', 'AllCarts'])
   })
 })
 

@@ -1,6 +1,7 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { useApolloClient } from '@apollo/client/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
 import {
   abandonCart,
   addToCart,
@@ -78,6 +79,7 @@ export function useCartItems(cartId: string | undefined) {
 export function useAddToCart() {
   const { mode } = useDataMode()
   const queryClient = useQueryClient()
+  const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
 
   const localMutation = useMutation({
     mutationFn: ({
@@ -89,47 +91,50 @@ export function useAddToCart() {
       itemId: string
       quantity: number
     }) => addToCart(cartId, itemId, quantity),
-    onSuccess: (_, { cartId }) => {
-      queryClient.invalidateQueries({ queryKey: ['cart', cartId, 'items'] })
-    },
+    // RETURNED, so TanStack waits for the cart rows to be read again before
+    // the caller's `onSuccess` runs and before `mutateAsync` resolves. The cart
+    // page keeps a ticked row pending until then, so a fast second tap cannot
+    // add a second pack (review of the cart tick, 2026-11-30).
+    onSuccess: (_, { cartId }) =>
+      queryClient.invalidateQueries({ queryKey: ['cart', cartId, 'items'] }),
   })
 
   const [cloudAddToCart, { loading: cloudAddToCartLoading }] =
     useAddToCartMutation()
 
   if (mode === 'cloud') {
+    // Send the add, then wait for the cart rows and the two lists of the
+    // shopping index to be read again, for the same reason as the local
+    // branch. `refetchAfterWrite`, not `awaitRefetchQueries`: a failed READ
+    // must not reject an add the server saved (hooks/CLAUDE.md, *Reading
+    // again after a cloud write*). The two `{ query }` entries are read even
+    // when the shopping index is not mounted.
+    const addAndRead = async (vars: {
+      cartId: string
+      itemId: string
+      quantity: number
+    }) => {
+      const result = await cloudAddToCart({ variables: vars })
+      await refetchAfterWrite([
+        'CartItems',
+        { query: AllCartItemsDocument },
+        { query: AllCartsDocument },
+      ])
+      return result.data?.addToCart
+    }
     return {
       mutate: (
         vars: { cartId: string; itemId: string; quantity: number },
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudAddToCart({
-          variables: vars,
-          refetchQueries: [
-            'CartItems',
-            { query: AllCartItemsDocument },
-            { query: AllCartsDocument },
-          ],
-        }).then(
+        addAndRead(vars).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (vars: {
-        cartId: string
-        itemId: string
-        quantity: number
-      }) =>
-        cloudAddToCart({
-          variables: vars,
-          refetchQueries: [
-            'CartItems',
-            { query: AllCartItemsDocument },
-            { query: AllCartsDocument },
-          ],
-        }).then((r) => r.data?.addToCart),
-      isPending: cloudAddToCartLoading,
+      mutateAsync: addAndRead,
+      isPending: cloudAddToCartLoading || isRefetching,
     }
   }
 

@@ -729,11 +729,12 @@ test.describe('cloud mode vendor carts', () => {
 //
 // docs/features/shopping/2026-11-25-cart-amount-dialog-design.md. A cart row
 // has ONE amount button that opens `CartAmountDialog`; ticking an item not in
-// the cart opens the same dialog. Each Save is one request, so these tests
+// the cart adds 1 pack with no dialog (since 2026-11-30). Each Save is one
+// request, so these tests
 // read the amount back after a RELOAD: that is the stored amount, in IndexedDB
 // (local) or Postgres (cloud), not the dialog's own state.
 //
-// Milk: target 4, 1 pack here, so the suggested amount is 3.
+// Milk: target 4, 1 pack here.
 // Eggs: target 2, nothing here.
 const AMOUNT_VENDOR = 'vendor-amount-shop'
 const AMOUNT_FIXTURE: Fixture = {
@@ -773,23 +774,29 @@ async function seedAmountFixture(
 }
 
 test.describe('cart amount dialog', () => {
-  test('user can add an item with 10 through the amount dialog', async ({
+  test('user can tick an item to add 1 pack, then set 10 through the amount dialog', async ({
     page,
     request,
     baseURL,
   }) => {
-    // Given Amount Milk is not in the cart
+    // Given Amount Milk is not in the cart (target 4, 1 here)
     await seedAmountFixture(page, request, baseURL)
     const shopping = new ShoppingPage(page)
     await shopping.navigateToVendorCart(AMOUNT_VENDOR)
 
-    // When the user ticks it, the dialog suggests 3 (target 4, 1 here)
-    await shopping.getItemCheckbox('Amount Milk').click()
-    await expect(shopping.getAmountField()).toHaveValue('3')
+    // When the user ticks it, 1 pack is in the cart at once, with no dialog
+    await shopping.addItemToCart('Amount Milk')
+    await expect(shopping.getAmountDialog()).toHaveCount(0)
+    await expect(shopping.getAmountButton('Amount Milk')).toHaveText('1')
 
-    // And the user types 10 and saves
+    // And when the user opens the amount dialog, the + button has the focus
+    await shopping.getAmountButton('Amount Milk').click()
+    await expect(shopping.getIncreaseAmountButton()).toBeFocused()
+
+    // And the user types 10 and presses Enter in the field
     await shopping.fillAmount(10)
-    await shopping.saveAmount()
+    await shopping.getAmountField().press('Enter')
+    await expect(shopping.getAmountDialog()).toBeHidden()
 
     // Then the row is in the cart with 10 pack, also after a reload. The
     // button shows only "10"; the unit is in its name

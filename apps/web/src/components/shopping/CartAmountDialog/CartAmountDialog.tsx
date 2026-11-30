@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
@@ -19,11 +19,9 @@ interface CartAmountDialogProps {
   // The joined row of the ACTIVE location, so the stock row shows the
   // stock and target of the cart's own location.
   item: PantryItem
-  // `edit`: the item is in the cart and `initialAmount` is its amount there.
-  // Save stays off until the amount changes.
-  // `add`: the item is not in the cart yet and `initialAmount` is the
-  // suggested amount (`suggestedCartAmount`). Save is on from the start.
-  mode: 'add' | 'edit'
+  // The item is in the cart and `initialAmount` is its amount there. Save
+  // stays off until the amount changes. (Ticking a row adds 1 pack with no
+  // dialog since 2026-11-30, so there is no "add" mode any more.)
   initialAmount: number
   onClose: () => void
   // Called ONCE per Save, with the amount in the field. The parent closes the
@@ -52,7 +50,6 @@ function parseAmount(text: string): number | null {
  */
 export function CartAmountDialog({
   item,
-  mode,
   initialAmount,
   onClose,
   onSubmit,
@@ -61,12 +58,16 @@ export function CartAmountDialog({
   const [text, setText] = useState(String(initialAmount))
   const [isPending, setIsPending] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  // What the live region says after a + or − press. Empty until then, so
+  // opening the dialog announces nothing extra.
+  const [stepAnnouncement, setStepAnnouncement] = useState('')
   const zeroNoteId = useId()
+  const increaseRef = useRef<HTMLButtonElement>(null)
 
   const amount = parseAmount(text)
   const packageUnit = item.packageUnit || DEFAULT_PACKAGE_UNIT
 
-  const isUnchanged = mode === 'edit' && amount === initialAmount
+  const isUnchanged = amount === initialAmount
   const saveDisabled = amount === null || isUnchanged || isPending
 
   async function handleSave() {
@@ -92,16 +93,22 @@ export function CartAmountDialog({
         if (!open && !isPending) onClose()
       }}
     >
-      <DialogContent>
+      <DialogContent
+        // Focus the `+` button when the dialog opens, not the number field
+        // (owner request 2026-11-30). The next most common step is "one
+        // more", and a focused field opens the keyboard on a phone. Radix
+        // would focus the first focusable element, so we stop that and focus
+        // the button ourselves.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          increaseRef.current?.focus()
+        }}
+      >
         <DialogHeader>
           {/* A generic title (owner request 2026-11-26). The item name is in
               the body, and the body's first row is the description, so a
               screen reader still hears which item this is. */}
-          <DialogTitle>
-            {mode === 'edit'
-              ? t('shopping.amountDialog.titleEdit')
-              : t('shopping.amountDialog.titleAdd')}
-          </DialogTitle>
+          <DialogTitle>{t('shopping.amountDialog.titleEdit')}</DialogTitle>
         </DialogHeader>
 
         <DialogMain>
@@ -125,11 +132,20 @@ export function CartAmountDialog({
               </span>
               <QuantityStepper
                 value={amount ?? 0}
-                onStep={(next) => setText(String(next))}
+                onStep={(next) => {
+                  setText(String(next))
+                  setStepAnnouncement(
+                    t('shopping.amountDialog.amountAnnounce', {
+                      unit: packageUnit,
+                      amount: next,
+                    }),
+                  )
+                }}
                 step={1}
                 decreaseLabel={t('shopping.amountDialog.decrease')}
                 increaseLabel={t('shopping.amountDialog.increase')}
                 disabled={isPending}
+                increaseButtonRef={increaseRef}
                 inputProps={{
                   step: 1,
                   inputMode: 'numeric',
@@ -142,7 +158,6 @@ export function CartAmountDialog({
                   }),
                   'aria-describedby': amount === 0 ? zeroNoteId : undefined,
                   value: text,
-                  autoFocus: true,
                   onChange: (e) => setText(e.target.value),
                   // Enter in the field saves, like pressing Save
                   onKeyDown: (e) => {
@@ -159,6 +174,15 @@ export function CartAmountDialog({
                 {packageUnit}
               </span>
             </div>
+            {/* The focus is on + when the dialog opens, not on the field, so
+                a screen reader does not read the field's new value after a
+                press. This polite live region says it (review 2026-11-30).
+                A live region, not `aria-describedby` on the button: screen
+                readers do not reliably read a description again when it
+                changes. Visually hidden: the field already shows the number. */}
+            <output aria-live="polite" className="sr-only">
+              {stepAnnouncement}
+            </output>
             {amount === 0 && (
               <p id={zeroNoteId} className="mt-2 text-sm text-foreground-muted">
                 {t('shopping.amountDialog.zeroNote')}
