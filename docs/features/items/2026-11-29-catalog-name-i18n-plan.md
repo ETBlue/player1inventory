@@ -1135,6 +1135,15 @@ Write it first, so it lists the work of D.3 and D.4.
   `{ en: 'Milk', tw: '牛奶' }` keeps `en`; a TW app on `{ en: 'Milk' }` shows an empty field
   with placeholder Milk and saving it unchanged sends no `tw`.
 - Mutation check: the form sends `{ [language]: value }` only (the "keeps en" test).
+- **The cloud restore always sends the names map** (owner decision 2026-11-30, option 2 of
+  the W.5 review). W.5 sends a backup row's map only when its `mirrorName` equals the row's
+  `name`, so a TW-mirrored row is sent with `name` only and a NEW row created by the
+  restore loses the file's other language. Once every screen reads `names` (this PR), the
+  mirror no longer matters to the screens: `nameImportFields` / `unitImportFields` in
+  `lib/catalogNameBackup.ts` send the map for every row that has one. No server change.
+  PR 3 and PR 4 ship in the same release, so no production restore runs in between.
+  Test: a cloud `clear` restore of a TW-mirrored row `{ en: 'Milk', tw: '牛奶' }` creates a
+  row with both names. Mutation: put back the "mirror equals name" condition → red.
 - Gate.
 
 ### D.6 E2E, browser check, docs, gate
