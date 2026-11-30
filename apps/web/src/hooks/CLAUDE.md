@@ -97,6 +97,67 @@ moment the other half mounts alone.
 `routes/shopping/index.tsx`. Its policy is pinned by an options-capture test in
 `routes/shopping/index.cloud.test.tsx` instead of the real-Apollo fixture the hooks get.
 
+## Catalog names
+
+Catalog names PR 3, tasks W.1 and W.4 (design
+`docs/features/items/2026-11-28-catalog-name-i18n-design.md`, plan
+`2026-11-29-catalog-name-i18n-plan.md`). Every row of `Item`, `Tag`, `TagType`, `Vendor`,
+`Recipe` and `Shelf` that a hook returns carries a `names` map (`{ en?, tw? }`), and items
+also carry `packageUnitNames` and `measurementUnitNames`, in both modes. The screens still
+show the old `name`, `packageUnit` and `measurementUnit` (the mirrors) until PR 4.
+
+**Reads: one shape in both modes.** Local rows go through `withNames` / `withItemNames`
+(`lib/catalogRows.ts`; see `src/db/CLAUDE.md`). Cloud rows go through the deserializers in
+`lib/deserialization.ts`: `deserializeItem`, `deserializeVendor`, `deserializeRecipe`,
+`deserializeShelf`, and, new in W.1, `deserializeTag` and `deserializeTagType`.
+`useTags.ts` used to cast the GraphQL result straight to `Tag[]`, which would have left a
+list of `{ lang, value }` pairs where `tsc` sees a map. Each deserializer calls
+`namesFromWire`:
+
+| The field holds | The map |
+|---|---|
+| a list of pairs (a GraphQL result) | `fromNamePairs` |
+| a map (a backup file row) | `normaliseNames` |
+| nothing (a cache entry from before W.4, or a document that does not select the map) | `namesFromLegacyName` of the old field |
+
+Since W.4 the write hooks run their mutation RESULTS through the same deserializers too
+(`createItem`, `updateItem`, `applyUnitSwitch`, and the create and update of tags, tag
+types, vendors, recipes and shelves, plus `setItemRecipes`). `UpdateItem` and
+`ApplyUnitSwitch` select no `createdAt`, so their results carry an epoch `createdAt`
+(`parseWireDate`).
+
+**Documents.** Every catalog `name` in `apollo/operations/*.graphql` has `names { lang value }`
+beside it, and every unit has its unit map. `name` stays selected: it is the mirror the
+screens read. `import.graphql` and `export.graphql` select no catalog row. **A
+`MockedProvider` mock of these documents must carry `names`**, or Apollo writes the result as
+incomplete (the `hasOwner` lesson under *Household*). `cloudNames(value)` in
+`src/test/cloudFixtures.ts` builds the pairs.
+
+**Writes: never send a stored map.** A row a screen holds carries its stored map. If a save
+built from such a row (a spread of a `PantryItem`) sent that map with a `name` edit, `names`
+would win: the server and the local writer would mirror `mirrorName(map)`, EN first, and a TW
+user's save of 牛奶 would show "Milk" (`docs/features/items/2026-11-30-bug-name-mirror-turns-english.md`).
+So the hooks send a map ONLY when the caller passes a new one on purpose:
+
+| Hook | Sends a map from | Drops a map found in |
+|---|---|---|
+| `useUpdateItem` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` | `updates`, both modes |
+| `useUpdateTag`, `useUpdateTagType`, `useUpdateVendor`, `useUpdateRecipe` | `newNames: LocalizedNames` | `updates`, both modes |
+| `useUpdateShelfMutation` | `newNames: LocalizedNames` | `data`, both modes |
+| `useApplyUnitSwitch` | never in PR 3 (PR 5 task F.4 adds a field) | `updates`, both modes |
+| the 6 create hooks | the `names` (and item unit maps) of the create input; `useCreateVendor` when called with a map, with `name: mirrorName(map)` | (a create input is built for a new row) |
+
+The helpers are in `lib/catalogNameInput.ts`: `withoutNameMaps` (the drop), `withNewNames`
+(the local update: drop, then add `newNames`), `namesVar` and `itemNameMapVars` (the GraphQL
+variables, through `toNamePairs`). No caller passes `newNames` yet, so every save in PR 3
+sends the old fields only, as before. The update types leave the maps out, but a spread is
+not type-checked, so the run-time drop is what protects it. Pinned in
+`hooks/catalogNameWrites.local.test.tsx` (each update hook) and `useItems.test.ts` ("never
+sends a map that came in with the update").
+
+**`useCreateVendor` with a map mirrors the EN name first.** So PR 5, the first caller that
+passes a map, must not ship before PR 4.
+
 **Unsaved-changes Save:**
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).
 - `useRelationDraft(saved, existingIds, { canEdit, canAdd })` (`src/hooks/useRelationDraft.ts`, since 2026-11-28, item relations Save; design `docs/features/items/2026-11-27-item-relations-save-design.md`, *The draft*) - the unsaved presses of the item Tags, Vendors and Recipes tabs. `saved`: the ids the item has now; `existingIds`: every row the tab lists, `undefined` while it loads. Returns `added`, `removed`, `shown` (`(saved ∪ added) − removed`, saved order first), `dirty`, `press(id)` (two presses leave no trace), `add(id)` (a row just made with "New …") and `reset(sent)`. **`reset(sent)` takes out of the draft only the ids in the list the Save SENT**, not the whole draft: a row created while the Save runs stays selected and Save stays on. The clean-up on a new `saved` is the exported pure function `cleanUpRelationDraft`: an `added` id leaves when it is saved, or when its row WAS in the previous row list and is gone now; an id never in the list (a row just created) is kept (the issue #402 trap). `canEdit: false` empties the draft and turns `press` and `add` off (owner answer 5A). `canAdd: false` (Recipes, a non-consumable item) makes a press that adds do nothing and empties `added`; removes stay. The clean-up runs during render (`setState` during render), so no render shows an old draft. **Trap, fixed in `a63451dc`:** every field of the "is a clean-up due" check must compare with the value the update STORES. It once compared with the prop, so a row list going back to `undefined` set state on every render ("Too many re-renders"). Pinned by `useRelationDraft.test.ts` (every row of the press rule and of the clean-up table).

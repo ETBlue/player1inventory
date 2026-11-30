@@ -900,7 +900,8 @@ green: `local` 221 passed and 13 skipped (4m52s), `cloud` 251 passed and 8 skipp
 ## As built: PR 2 (server)
 
 Built on `feature/catalog-name-i18n-server`, from `develop` at `0d78841b` (PR 1 merged),
-2026-11-29. **Not merged, not deployed.** Plan: `2026-11-29-catalog-name-i18n-plan.md`,
+2026-11-29. **Merged (#458) and deployed in release #459 (merge `eb697c3e`).** (This said
+"Not merged, not deployed" until 2026-11-30.) Plan: `2026-11-29-catalog-name-i18n-plan.md`,
 tasks S.1 to S.7.
 
 **What was built:**
@@ -1011,6 +1012,98 @@ after the gate, at load average about 3.3, the spec file passed 4 of 4 each time
 average was between 14 and 23 just before the gate started. So it is very likely a phantom
 failure from a loaded machine, but the error is a value assertion, not a timeout, so the
 error text alone does not prove that.
+
+## As built: PR 3 (web data)
+
+Built on `feature/catalog-name-i18n-web-data`, from `develop` at `eb697c3e` (PR 2 merged and
+deployed), rebased onto `develop` twice on 2026-11-30 (it now holds the mirror fix #460).
+**Not merged, not deployed.** Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks W.1 to
+W.7. Each task has an *As built / corrections* block there; this section is the summary.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| types | W.1 | `names?`, `packageUnitNames?`, `measurementUnitNames?` on the 6 types in `packages/types`. OPTIONAL for now: required gave 1216 `tsc` errors, mostly in fixtures. PR 4 makes them required |
+| the read boundary | W.1 | `withNames` / `withItemNames` (`apps/web/src/lib/catalogRows.ts`) on every local read; `namesFromWire` in the cloud deserializers, with the new `deserializeTag` and `deserializeTagType`. A row with no usable map gets `namesFromLegacyName(name)`, so no screen can get a blank name |
+| Dexie v23 | W.2 | the same sort and template fill as the cloud migration, only for rows with no map. `upgradeV23.test.ts` |
+| local writers | W.3 | `apps/web/src/lib/catalogNameWrites.ts`, the twin of the server rule, used by the 6 creates and the 6 updates. The mirror is the value that was SENT (the mirror fix), and `mirrorWithMap` for a write with a map and its own name |
+| documents and cloud writers | W.4 | `names { lang value }` and the unit maps in every catalog document; mutation results deserialized; the write hooks send a map only from `newNames` (`lib/catalogNameInput.ts`) |
+| onboarding, import, export | W.5 | onboarding writes both template languages, with the name in the app language as the mirror; the backup file stores the MAP in both modes (`lib/catalogNameBackup.ts`); a cloud import sends the map only when it keeps the row's mirror; name conflicts compare every name |
+| log snapshots | W.6 | `vendorNames` and `recipes[].names` in `logParams`; a deleted vendor or recipe shows its name in the reader's language. The server needed no change |
+| docs and E2E | W.7 | `apps/web/src/db/CLAUDE.md`, `apps/web/src/hooks/CLAUDE.md`, `e2e/CLAUDE.md`, root `CLAUDE.md`. No E2E seed changed: a seed may write `name` only |
+
+**Decisions made while building** (recorded so they are not re-opened):
+
+| Point | Rule |
+|---|---|
+| the mirror of a write with only the old field | the trimmed value that was SENT, in both modes. With `mirrorName(map)` a TW user's save of 牛奶 showed "Milk" (`2026-11-30-bug-name-mirror-turns-english.md`) |
+| a stored map in a save | never sent. A hook sends a map only when the caller passes a new one in `newNames`; a map inside `updates` is dropped in both modes |
+| a cloud import of a TW-mirrored row | sends `name` only, so the server keeps the mirror. Known gap below |
+| a local write with a map AND its own name (onboarding) | the name is the mirror when it is one of the map's names (`mirrorWithMap`). The server has no such case |
+| the old single name in a log row | the name the screen SHOWED, not `mirrorName(map)` |
+
+**What the user gets** once merged and deployed: almost nothing visible, on purpose. The
+screens still show the mirror `name`. A new local database and every old one get their
+names maps (Dexie v23). Onboarding writes both names of every template row. A backup file
+carries both names. A log row of a vendor or recipe that is later deleted shows its name in
+the reader's language. One small change: an old log row of a deleted vendor or recipe shows
+its stored name trimmed.
+
+**What the developer gets:** one shape for names in Dexie, Apollo, backups and log
+snapshots; one local write rule, tested once, that matches the server's; a read boundary
+that turns any row without a map (an E2E seed, an old backup, an old cache entry) into a row
+with one. PR 4 can read `names` everywhere. **Cost:** four new small modules in
+`apps/web/src/lib/` (`catalogRows`, `catalogNameWrites`, `catalogNameInput`,
+`catalogNameBackup`), and a `newNames` field on 6 update hooks that no caller uses yet.
+
+**Known gaps:**
+
+- A cloud import of a TW-mirrored row (stored `{ en: 'Milk', tw: '牛奶' }`, name 牛奶) sends
+  `name` only. Into a new household it comes back as `{ tw: '牛奶' }`; on `replace` the
+  file's other language is never applied. The copy after sign-in has the same gap, so a TW
+  user who onboards locally and then signs in copies the template rows in TW only. The owner
+  chose to close it in PR 4 task D.5.
+- `names` is optional in the types until PR 4.
+- The mirror fix (#460) is merged into `develop` but not released. PR 3's local writers
+  already follow it; the production server does not until the next release.
+- `useCreateVendor` with a map mirrors the EN name first. No caller passes a map in PR 3;
+  PR 5 must not ship before PR 4.
+
+**Commits:**
+
+| Sha | Task | Subject |
+|---|---|---|
+| `8212e4be` | W.1 | feat(web): read catalog names as a map at the data boundary |
+| `2753df5e` | W.1 review | fix(web): fill catalog name maps in the import read and for empty maps |
+| `d9b8e7a1` | W.2 | feat(web): fill catalog name maps in a Dexie v23 upgrade |
+| `293f9bf7` | W.3 | refactor(web): drop the second unit fill call in the Dexie v23 upgrade |
+| `6cd53d99` | W.3 | feat(web): write catalog name maps in the local writers |
+| `38d63551` | W.3 review | fix(web): mirror the old name or unit that was sent in local writes |
+| `41be8ca8` | W.4 | feat(web): select catalog name maps and send them only when passed |
+| `9dcba125` | W.4 review | test(web): pin the local name map drop in every catalog update hook |
+| `de7936bd` | W.5 | feat(web): carry catalog name maps through onboarding, import and export |
+| `95ace650` | W.5 review | test(web): pin the local replace name fill and a TW Info tab save |
+| `2bd24d2d` | W.6 | feat(web): keep the names map of a vendor or recipe in log snapshots |
+| `44d5a4af` | W.6 review | test(web): pin the log language, a names snapshot story and the no-vendor map |
+
+The docs commits of each task are left out of the table.
+
+**Counts after PR 3**, measured 2026-11-30 on the branch after task W.7. Count them again
+rather than quote them:
+
+| Count | Value |
+|---|---|
+| tests (`pnpm test`) | web **4748** in **426** files (4612 / 419 after PR 2), server **3269** in **98** (it grew on `develop` from other PRs, not from PR 3), `scripts/spec` **80** |
+| Dexie version | **23** (22 before) |
+| `names` in `apps/web/src/generated/graphql.ts` | **121** |
+| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged) |
+| migration folders | **24** (unchanged: PR 3 has no migration) |
+| server bundle | **300.0 KiB**, 15 `.graphql` files copied |
+| cloud spec files | **46 of 50** in `e2e/tests/` (unchanged) |
+| E2E files that open a catalog Dexie store | **8**: 7 seed one, `onboarding.spec.ts` only reads (the plan said 7 at `6525925b`); none changed |
+
+E2E_PLACEHOLDER
 
 ## Appendix A: the unit table (decision D20)
 

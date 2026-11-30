@@ -704,7 +704,7 @@ data boundary, so no screen can get a blank name from it.
   `useTags` (the test that reads `names.tw` goes red).
 - Gate.
 
-**As built / corrections (W.1, commits `aecf3f69` and `6da9fdfd`):**
+**As built / corrections (W.1, commits `8212e4be` and `2753df5e`):**
 
 - **`names` is OPTIONAL in the types** (`names?: LocalizedNames`), not required. Required gave
   **1216 tsc errors in 151 files**, measured on 2026-11-30: 24 were in source files, the rest in
@@ -761,7 +761,7 @@ data boundary, so no screen can get a blank name from it.
   the list it gets. It sets a language only when ONE pair matches, so "piece" (14 pairs)
   gets no TW name with either list. The second call, with `unitsEnToTw`, changes nothing;
   it was kept so the code reads the same lists as the migration. It is a negative control.
-  **Removed in W.3** (`fc509ea7`): the call was deleted and the comment now names the
+  **Removed in W.3** (`293f9bf7`): the call was deleted and the comment now names the
   one-match rule.
   The mutation that does go red is "drop the `unitsTwToEn` call": `顆` then gets no EN name.
 - The local fill gives the same result as the migration for the fixture rows. The one known
@@ -788,7 +788,7 @@ data boundary, so no screen can get a blank name from it.
   language" test).
 - Gate.
 
-**As built / corrections (W.3, commits `fc509ea7` and `1798ba87`):**
+**As built / corrections (W.3, commits `6cd53d99` and `293f9bf7`, review fix `38d63551`):**
 
 - **W.2 and W.3 must ship in the same release.** Dexie v23 runs once per database. A row
   written by the old writers between the two releases would have no map, and only the
@@ -1075,6 +1075,25 @@ data boundary, so no screen can get a blank name from it.
   (the deserializers), `apps/web/src/i18n/CLAUDE.md` (*Inventory log rows store data*: the
   names map). Design doc: *As built: PR 3*. `docs/INDEX.md`.
 - Gate, then `pnpm test:e2e:all`.
+
+**As built / corrections (W.7):**
+
+- **No E2E seed changed.** No spec checks a second language through a seed: every screen
+  still shows the mirror `name`, and `withNames` builds the map on read. The seed file count
+  is **8**, not 7: since `6525925b` `onboarding.spec.ts` also reads a catalog store (PR 1's
+  onboarding test reads the written rows back; it writes no seed). `e2e/CLAUDE.md` has a new section, *Catalog
+  names in E2E seeds and backups*, with the rule and the two W.5 round-trip tests.
+- **Stale commit ids.** The branch was rebased onto `origin/develop` twice on 2026-11-30, so
+  the ids in the W.1 and W.3 blocks above pointed at commits that are no longer on the
+  branch. They are replaced, by commit subject: `aecf3f69` → `8212e4be`, `6da9fdfd` →
+  `2753df5e`, `fc509ea7` → `293f9bf7`, `1798ba87` → `6cd53d99`. `bebb9602` is on `develop`
+  and is right.
+- Docs: `apps/web/src/db/CLAUDE.md` (*Catalog names: reads and writes*: `withNames`, the
+  writers, the local mirror rule with `mirrorWithMap`), `apps/web/src/hooks/CLAUDE.md`
+  (*Catalog names*: the deserializers, `newNames`, "never send a stored map"), root
+  `CLAUDE.md` (*Catalog names (cloud)*: the status of PR 1 to PR 3 and the counts), the
+  design's *As built: PR 3*, `docs/INDEX.md`. `apps/web/src/i18n/CLAUDE.md` was already done
+  in W.6.
 
 ---
 

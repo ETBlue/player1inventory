@@ -203,6 +203,59 @@ and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh data
 **No import cycle.** `index.ts` imports `lib/catalogNameFill.ts`, which imports
 `data/template.ts`, `data/units.ts` and `@/types` only. None of them imports `db/` or i18n.
 
+### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
+
+**Every read of the 6 catalog models goes through `withNames`** (or `withItemNames` for
+items, which also fills the two unit maps), in `lib/catalogRows.ts`. The 12 `get*` and list
+reads in `operations.ts` call it, and so do the import's existing-data read and the local
+export. A row with no `names`, or with a map that holds no name (`{}`, only unknown
+languages), gets `namesFromLegacyName(name)`. A unit map `{}` is kept: it means "no unit".
+`names` is still OPTIONAL in the types (`packages/types/src/index.ts`); it becomes required
+in PR 4.
+
+**Every write of the 6 models goes through `lib/catalogNameWrites.ts`**, the local twin of
+the server's `apps/server/src/lib/catalogNames.ts`. The 6 creates call `namesForCreate`; the
+6 updates call `withNameUpdate`, which calls `namesForWrite` and, for items, `unitForWrite`.
+`updateItem` and `applyUnitSwitchBatch` both reach it through `writeItemUpdate`. A create
+takes `{ name }` (today's callers) or `{ names }` (`NameInput`); `createVendor` also takes a
+plain string. The 6 creates and `setItemRecipesBatch` return rows with their maps.
+
+**The local mirror rule.** The old `name`, `packageUnit` and `measurementUnit` are mirrors,
+and every screen still reads them until catalog names PR 4. So the mirror must be the value
+the screen should show:
+
+| The write sends | The map | The mirror |
+|---|---|---|
+| only `name` (not blank) | `namesWithLegacyName(stored map, name)`: the other language stays | the trimmed name that was SENT |
+| a blank `name` | the stored map | `mirrorName(map)` |
+| `names` (and maybe `name`) | `normaliseNames(names)`; an empty map throws `Error('A name needs at least one non-empty value.')` | `mirrorWithMap`: the sent `name` when it is one of the map's names, else `mirrorName(map)` (EN first) |
+| only a unit (not blank) | `namesWithLegacyName(stored unit map, unit)` | the trimmed unit that was SENT |
+| a unit key set to `undefined`, `null` or blank | `{}` | the key is left out; Dexie deletes a key set to `undefined` |
+| a unit map | `normaliseNames(map)`; `{}` is allowed and means "no unit" | `mirrorWithMap`, as for names; no mirror key for `{}` |
+
+Two rows differ from the server on purpose:
+
+- **`mirrorWithMap`** (onboarding, task W.5). The server ignores `name` when `names` is sent.
+  Locally a write with a map AND the old field keeps the old field as the mirror when it is
+  one of the map's names. Onboarding sends both template languages and the name in the
+  onboarding language, so a TW user sees 牛奶, not Milk.
+- **"Only `name`" on a row with no stored map** reads `namesOrLegacy(names, name)`, not `{}`:
+  an E2E seed has no map, and its old name must stay in the other language.
+
+Without the "SENT" rows a TW user's save of 牛奶 on `{ en: 'Milk', tw: '牛奶' }` would show
+"Milk" (`docs/features/items/2026-11-30-bug-name-mirror-turns-english.md`, the same fix as
+the server's `bebb9602`). `catalogNameWrites.test.ts` uses `toStrictEqual`, because `toEqual`
+cannot tell "mirror key set to `undefined`" (Dexie deletes the stored key) from "no mirror
+key" (Dexie keeps the old value).
+
+**Dexie v23 and these writers must ship in the same release.** v23 runs once per database. A
+row written by the old writers after v23 ran would have no map, and only `withNames` would
+cover it.
+
+**The hooks never pass a stored map to these writers.** They drop the maps from `updates`
+(`withoutNameMaps`) and pass only a map the caller gave in `newNames`. See
+`src/hooks/CLAUDE.md`, *Catalog names*.
+
 ## The Item/ItemStock join
 
 An item is **"stocked at" a location iff an `ItemStock` row exists for the pair.** Reads join the two: `useItems`/`useItem` return a `PantryItem` (global `Item` + the active location's stock) via `joinItemStock` / `stripStockFields`, both exported from `operations.ts` so the Stock-tab pager re-joins against a different location with the same implementation.
