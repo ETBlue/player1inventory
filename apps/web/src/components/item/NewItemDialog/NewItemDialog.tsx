@@ -2,10 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  keepDialogOpenForSuggestions,
-  useUnitSuggestions,
-} from '@/components/item/UnitSuggestions'
+import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
 import {
@@ -85,6 +82,8 @@ export function NewItemDialog({
   const packageUnitSuggestions = useUnitSuggestions({
     value: packageUnitNames,
     onChange: setPackageUnitNames,
+    // The field has no fold, so typing keeps only the app language
+    fold: false,
   })
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
@@ -312,6 +311,9 @@ export function NewItemDialog({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // An IME (Zhuyin, Pinyin) is composing: its Enter picks a character, it
+    // must not create the item or pick an option
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (options.length === 0) return
@@ -339,8 +341,7 @@ export function NewItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      {/* Escape on an open unit list closes the list, not the dialog */}
-      <DialogContent onEscapeKeyDown={keepDialogOpenForSuggestions}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('items.addDialog.title')}</DialogTitle>
         </DialogHeader>

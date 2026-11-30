@@ -24,12 +24,22 @@
 // | Escape     | closes the list                                      |
 //
 // No row is highlighted until an arrow key is pressed, so Enter on typed
-// text does what it did before (for example, it submits the form).
+// text does what it did before (for example, it submits the form). A key
+// pressed while an IME is composing (for example Zhuyin) is left to the IME.
 //
-// A Radix dialog closes on Escape in the CAPTURE phase, before the input
-// sees the key. A dialog that holds a unit field passes
-// `keepDialogOpenForSuggestions` as its `onEscapeKeyDown`, so Escape closes
-// the list first and the dialog only on a second press.
+// The list is a Radix Popover, rendered in a portal and placed under the
+// field, or above it when there is no room below. So it is never cut off by
+// a parent with `overflow: hidden` (the quick edit dialog's Stock settings
+// accordion), and opening or closing it never moves the fields below. The
+// popover is its own Radix layer: inside a dialog, Escape closes the list
+// first, and only a second Escape closes the dialog. It takes no focus; the
+// focus stays on the input.
+//
+// `fold: false` (a field with no "Other languages" fold, such as a create
+// dialog): the person cannot see the other language, so typing keeps ONLY
+// the app language. A pick still sets both languages; the picked map holds
+// until the text changes again.
+import * as Popover from '@radix-ui/react-popover'
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -41,7 +51,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { type TemplateUnit, templateUnits } from '@/data/units'
 import { useAppLanguage } from '@/hooks/useDisplayName'
-import { nameFieldText } from '@/lib/nameField'
+import { nameFieldText, withNameFieldText } from '@/lib/nameField'
 import { cn } from '@/lib/utils'
 import {
   type LocalizedNames,
@@ -66,22 +76,6 @@ export function unitRowText(
   return [names[language], ...others.map((lang) => names[lang])].join(' · ')
 }
 
-// The data attribute an open list puts on its input. Read by
-// `keepDialogOpenForSuggestions`.
-const OPEN_ATTRIBUTE = 'data-unit-suggestions-open'
-
-/**
- * For a Radix dialog's `onEscapeKeyDown`: Escape on a unit field with an
- * open list closes only the list (the input's own key handler does that),
- * not the dialog.
- */
-export function keepDialogOpenForSuggestions(event: globalThis.KeyboardEvent) {
-  const target = event.target
-  if (target instanceof HTMLElement && target.hasAttribute(OPEN_ATTRIBUTE)) {
-    event.preventDefault()
-  }
-}
-
 export interface UnitSuggestionsProps {
   /** The listbox id; option ids are `${id}-opt-${index}` */
   id: string
@@ -91,9 +85,15 @@ export interface UnitSuggestionsProps {
   language: NameLanguage
   onPick: (unit: TemplateUnit) => void
   onHover: (index: number) => void
+  /** Radix closed the list (Escape, or a press outside it) */
+  onClose: () => void
 }
 
-/** The list itself. Most callers use `useUnitSuggestions` instead. */
+/**
+ * The list itself, in a Radix Popover anchored right under the field.
+ * Most callers use `useUnitSuggestions` instead. Render it only while the
+ * list shows.
+ */
 export function UnitSuggestions({
   id,
   rows,
@@ -101,46 +101,78 @@ export function UnitSuggestions({
   language,
   onPick,
   onHover,
+  onClose,
 }: UnitSuggestionsProps) {
   const { t } = useTranslation()
+  // The input that owns the list names it in `aria-controls`. A press on
+  // that input is not "outside": it must not close the list.
+  const isOwnInput = (target: EventTarget | null) =>
+    target instanceof Element &&
+    target.closest(`[aria-controls="${CSS.escape(id)}"]`) !== null
   return (
-    // The list floats over the fields below it, so opening and closing it
-    // never moves them. (An inline list that closes on blur would move a
-    // button between the press and the release of a click, and the click
-    // would be lost.)
-    <div className="relative">
-      <div
-        id={id}
-        role="listbox"
-        aria-label={t('items.form.unitSuggestions')}
-        className="absolute inset-x-0 top-1 z-20 max-h-48 overflow-y-auto rounded-sm border border-accessory bg-background-surface shadow-md divide-y divide-accessory-default"
-      >
-        {rows.map((unit, index) => {
-          const active = index === activeIndex
-          return (
-            // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
-            // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
-            <div
-              key={unit.key}
-              id={`${id}-opt-${index}`}
-              role="option"
-              aria-selected={active}
-              className={cn(
-                'px-3 py-1 text-sm cursor-pointer',
-                active && 'bg-background-elevated',
-              )}
-              // Keep the focus on the input, so its blur does not close the
-              // list before the click lands
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => onHover(index)}
-              onClick={() => onPick(unit)}
-            >
-              {unitRowText(unit.names, language)}
-            </div>
-          )
-        })}
-      </div>
-    </div>
+    <Popover.Root
+      open
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      {/* An empty block right under the input: the list's place and width */}
+      <Popover.Anchor asChild>
+        <div className="h-0" />
+      </Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content
+          // The popover's own `role="dialog"` and id are replaced: the
+          // content IS the listbox the input controls
+          id={id}
+          role="listbox"
+          aria-label={t('items.form.unitSuggestions')}
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          // The focus stays on the input, before and after
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => {
+            if (isOwnInput(e.target)) e.preventDefault()
+          }}
+          // On the listbox, not on each row: a press anywhere in the list,
+          // its scrollbar too, keeps the focus on the input, so the input's
+          // blur does not close the list before a click lands
+          onMouseDown={(e) => e.preventDefault()}
+          className={cn(
+            'z-50 w-[var(--radix-popover-trigger-width)] overflow-y-auto',
+            'max-h-[min(12rem,var(--radix-popover-content-available-height))]',
+            'rounded-sm border border-accessory bg-background-surface shadow-md',
+            'divide-y divide-accessory-default',
+          )}
+        >
+          {rows.map((unit, index) => {
+            const active = index === activeIndex
+            return (
+              // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+              // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+              <div
+                key={unit.key}
+                id={`${id}-opt-${index}`}
+                role="option"
+                aria-selected={active}
+                className={cn(
+                  'px-3 py-1 text-sm cursor-pointer',
+                  active && 'bg-background-elevated',
+                )}
+                onMouseEnter={() => onHover(index)}
+                onClick={() => onPick(unit)}
+              >
+                {unitRowText(unit.names, language)}
+              </div>
+            )
+          })}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
@@ -151,6 +183,11 @@ export interface UseUnitSuggestionsOptions {
   onChange: (next: LocalizedNames) => void
   /** `false` turns the list off (a read-only or disabled field) */
   enabled?: boolean
+  /**
+   * The same `fold` as the field (default `true`). `false`: typing keeps
+   * only the app language, because the person cannot see the other one.
+   */
+  fold?: boolean
 }
 
 export interface UnitSuggestionsFieldProps {
@@ -168,6 +205,7 @@ export function useUnitSuggestions({
   value,
   onChange,
   enabled = true,
+  fold = true,
 }: UseUnitSuggestionsOptions): UnitSuggestionsFieldProps {
   const language = useAppLanguage()
   const listboxId = useId()
@@ -199,14 +237,23 @@ export function useUnitSuggestions({
   }
 
   const handleChange = (next: LocalizedNames) => {
+    const typed = nameFieldText(next, language)
     // Only typing in the app-language input opens the list. A change in
     // the fold leaves it as it is.
-    if (nameFieldText(next, language) !== text) setOpen(true)
-    onChange(next)
+    if (typed === text) {
+      onChange(next)
+      return
+    }
+    setOpen(true)
+    // With no fold, a hidden other language (from an earlier pick) must not
+    // be saved under a new text the person typed
+    onChange(fold ? next : withNameFieldText({}, language, typed))
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!enabled) return
+    // An IME (Zhuyin, Pinyin) is composing: Enter and the arrows are its own
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (rows.length === 0) return
       e.preventDefault()
@@ -248,7 +295,6 @@ export function useUnitSuggestions({
           autoComplete: 'off',
           ...(shown ? { 'aria-controls': listboxId } : {}),
           ...(activeId ? { 'aria-activedescendant': activeId } : {}),
-          ...(shown ? { [OPEN_ATTRIBUTE]: 'true' } : {}),
           onKeyDown: handleKeyDown,
           onBlur: () => setOpen(false),
         }
@@ -261,6 +307,7 @@ export function useUnitSuggestions({
         language={language}
         onPick={pick}
         onHover={setActiveIndex}
+        onClose={() => setOpen(false)}
       />
     ) : null,
   }

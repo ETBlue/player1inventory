@@ -1,6 +1,6 @@
 // Unit suggestions (catalog names, plan task F.3). The tests mount the hook on
 // the real `LocalizedNameField`, the way every caller uses it.
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,10 +14,12 @@ function UnitField({
   initial = {},
   onChange,
   enabled,
+  fold,
 }: {
   initial?: LocalizedNames
   onChange: (next: LocalizedNames) => void
   enabled?: boolean
+  fold?: boolean
 }) {
   const [value, setValue] = useState(initial)
   const change = (next: LocalizedNames) => {
@@ -28,6 +30,7 @@ function UnitField({
     value,
     onChange: change,
     ...(enabled !== undefined ? { enabled } : {}),
+    ...(fold !== undefined ? { fold } : {}),
   })
   return (
     <LocalizedNameField
@@ -35,6 +38,7 @@ function UnitField({
       label="Unit"
       value={value}
       required={false}
+      {...(fold !== undefined ? { fold } : {})}
       {...suggestions}
     />
   )
@@ -231,17 +235,80 @@ describe('useUnitSuggestions', () => {
   })
 
   it('typing in the fold does not open the list', async () => {
-    // Given an EN app; the user opens the fold and types a TW unit
+    // Given an EN unit that matches 14 rows, with the list closed
     const user = userEvent.setup()
-    renderField()
-    await user.click(screen.getByText('Other languages'))
+    renderField({ initial: { en: 'piece' } })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+    // When the user opens the fold and types a TW unit
+    await user.click(screen.getByText(/^other languages/i))
     await user.type(
       screen.getByRole('textbox', { name: /unit \(traditional chinese\)/i }),
       '瓶',
     )
 
-    // Then no list shows (the EN field is still empty)
+    // Then the list stays closed: the EN text did not change
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('a key pressed while an IME is composing is left to the IME', async () => {
+    // Given "piece" typed and the list open
+    const user = userEvent.setup()
+    const { onChange } = renderField()
+    await user.type(combobox(), 'piece')
+    onChange.mockClear()
+
+    // When ArrowDown and Enter come while the IME composes (isComposing, and
+    // Safari's keyCode 229)
+    fireEvent.keyDown(combobox(), { key: 'ArrowDown', isComposing: true })
+    fireEvent.keyDown(combobox(), { key: 'ArrowDown', keyCode: 229 })
+    fireEvent.keyDown(combobox(), { key: 'Enter', isComposing: true })
+
+    // Then no row is highlighted and nothing is picked
+    expect(combobox()).not.toHaveAttribute('aria-activedescendant')
+    expect(onChange).not.toHaveBeenCalled()
+
+    // And after the composition the same keys work (a control)
+    fireEvent.keyDown(combobox(), { key: 'ArrowDown' })
+    expect(combobox()).toHaveAttribute('aria-activedescendant')
+  })
+
+  it('a press anywhere in the list keeps the focus on the input', async () => {
+    // Given the list open
+    const user = userEvent.setup()
+    renderField()
+    await user.type(combobox(), 'piece')
+    const listbox = screen.getByRole('listbox')
+
+    // When the list itself is pressed (its scrollbar, its border)
+    const notPrevented = fireEvent.mouseDown(listbox)
+
+    // Then the press does not move the focus, so the list stays open
+    expect(notPrevented).toBe(false)
+  })
+
+  it('with no fold, typing after a pick keeps only the typed language', async () => {
+    // Given a field with no fold, and "bottle · 瓶" picked
+    const user = userEvent.setup()
+    const { onChange } = renderField({ fold: false })
+    await user.type(combobox(), 'bott')
+    await user.click(screen.getByRole('option', { name: 'bottle · 瓶' }))
+    expect(onChange).toHaveBeenLastCalledWith({ en: 'bottle', tw: '瓶' })
+
+    // When the user clears the field and types "tin"
+    await user.clear(combobox())
+    await user.type(combobox(), 'tin')
+
+    // Then the hidden 瓶 is gone: only the typed EN unit is kept
+    expect(onChange).toHaveBeenLastCalledWith({ en: 'tin' })
+  })
+
+  it('with a fold, typing keeps the other language (it can be seen)', async () => {
+    // A control for the test above
+    const user = userEvent.setup()
+    const { onChange } = renderField({ initial: { en: 'bottle', tw: '瓶' } })
+    await user.type(combobox(), 's')
+    expect(onChange).toHaveBeenLastCalledWith({ en: 'bottles', tw: '瓶' })
   })
 
   it('a turned-off field is a plain text field with no list', async () => {

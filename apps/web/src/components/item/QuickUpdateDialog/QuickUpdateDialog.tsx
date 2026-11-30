@@ -8,7 +8,6 @@ import {
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
-import { keepDialogOpenForSuggestions } from '@/components/item/UnitSuggestions'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
   Accordion,
@@ -508,8 +507,7 @@ export function QuickUpdateDialog({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        {/* Escape on an open unit list closes the list, not the dialog */}
-        <DialogContent onEscapeKeyDown={keepDialogOpenForSuggestions}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {t('pantry.quickUpdate.title')}{' '}

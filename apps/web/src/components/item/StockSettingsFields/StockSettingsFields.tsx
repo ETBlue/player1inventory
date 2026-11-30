@@ -38,9 +38,6 @@ export interface StockSettingsFieldsProps {
   // Gets the whole map, with only the edited language changed, or the
   // picked row's names.
   onPackageUnitNamesChange: (next: LocalizedNames) => void
-  // The placeholder when the other language has no unit to show. Without
-  // it: the translated example. The other language's unit always wins.
-  packageUnitPlaceholder?: string | undefined
   // The consume amount as a NUMBER: the value the buttons step from. The
   // input's text (`consumeAmountInputProps.value`) can be a draft such as
   // '', '1.' or '-', so the buttons never read it.
@@ -75,7 +72,6 @@ export function StockSettingsFields({
   consumableNote,
   packageUnitNames,
   onPackageUnitNamesChange,
-  packageUnitPlaceholder,
   consumeAmount,
   consumeAmountStep,
   onConsumeAmountStep,
@@ -129,9 +125,9 @@ export function StockSettingsFields({
         // An item may have no unit: the translated default is shown then
         required={false}
         readOnly={readOnly}
-        placeholder={
-          packageUnitPlaceholder ?? t('items.form.packageUnit.placeholder')
-        }
+        // The example ("default: pack"), when the other language has no
+        // unit to show as the placeholder
+        placeholder={t('items.form.packageUnit.placeholder')}
         {...packageUnitSuggestions}
       />
 

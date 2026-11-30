@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -423,6 +423,87 @@ describe('NewItemDialog — cloud mode', () => {
       { lang: 'en', value: 'bottle' },
       { lang: 'tw', value: '瓶' },
     ])
+  })
+
+  it('user picks a unit, then types another, and the create sends only the typed language', async () => {
+    // Given an EN app. The field has no fold, so the person cannot see a TW
+    // unit (catalog names, review of task F.3)
+    mockCreateItem.mockRejectedValue(forbiddenError())
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Juice',
+    )
+    const unit = screen.getByRole('combobox', { name: /^package unit$/i })
+
+    // When the user picks "bottle · 瓶", then clears it and types "tin"
+    await user.type(unit, 'bott')
+    await user.click(screen.getByRole('option', { name: 'bottle · 瓶' }))
+    await user.clear(unit)
+    await user.type(unit, 'tin')
+    await user.click(await screen.findByRole('button', { name: /create/i }))
+
+    // Then the create sends "tin" only, not the hidden 瓶
+    await waitFor(() => expect(mockCreateItem).toHaveBeenCalledTimes(1))
+    const [{ variables }] = callArgs(mockCreateItem.mock, 0) as [
+      { variables: { input: Record<string, unknown> } },
+    ]
+    expect(variables.input.packageUnitNames).toEqual([
+      { lang: 'en', value: 'tin' },
+    ])
+  })
+
+  it('user presses Escape on the open unit list and the dialog stays open', async () => {
+    // Given the unit list open in the Add dialog
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    renderDialog(<NewItemDialog open={true} onOpenChange={onOpenChange} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Juice',
+    )
+    await user.type(
+      screen.getByRole('combobox', { name: /^package unit$/i }),
+      'piece',
+    )
+    expect(
+      screen.getByRole('listbox', { name: 'Suggested units' }),
+    ).toBeInTheDocument()
+
+    // When the user presses Escape once
+    await user.keyboard('{Escape}')
+
+    // Then only the list closes
+    expect(
+      screen.queryByRole('listbox', { name: 'Suggested units' }),
+    ).not.toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    // When the user presses Escape again, the dialog closes
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('user typing with an IME does not create the item on the IME Enter', async () => {
+    // Given a new name typed, so Create is the highlighted option
+    mockCreateItem.mockRejectedValue(forbiddenError())
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(name, '果汁')
+    await screen.findByRole('option', { name: /create/i })
+
+    // When Enter comes while the IME composes (isComposing, or keyCode 229)
+    fireEvent.keyDown(name, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 229 })
+
+    // Then nothing is created
+    expect(mockCreateItem).not.toHaveBeenCalled()
+
+    // And a plain Enter after the composition creates it (a control)
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await waitFor(() => expect(mockCreateItem).toHaveBeenCalledTimes(1))
   })
 
   // A failed save (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md),

@@ -9,14 +9,14 @@ const { EnglishPiece, TaiwaneseBottle, Picked, ReadOnly } =
 
 afterEach(async () => {
   await i18n.changeLanguage('en')
-  // `.run()` mounts outside Testing Library, so its cleanup misses it
-  document.body.innerHTML = ''
 })
 
-// `.run()` mounts the story and runs its `play`, which types in the field.
+// Each list story is mounted with Testing Library (so its cleanup unmounts
+// it, popover portal included), then its `play` types in the field.
 describe('UnitSuggestions stories smoke tests', () => {
   it('EnglishPiece lists 14 "piece" rows', async () => {
-    await EnglishPiece.run()
+    const { container } = render(<EnglishPiece />)
+    await EnglishPiece.play?.({ canvasElement: container } as never)
     expect(await screen.findAllByRole('option')).toHaveLength(14)
     expect(
       screen.getByRole('option', { name: 'piece · 顆' }),
@@ -26,7 +26,8 @@ describe('UnitSuggestions stories smoke tests', () => {
   it('TaiwaneseBottle lists "瓶 · bottle"', async () => {
     // A composed story gets no `globals.locale`, so set the language here
     await i18n.changeLanguage('tw')
-    await TaiwaneseBottle.run()
+    const { container } = render(<TaiwaneseBottle />)
+    await TaiwaneseBottle.play?.({ canvasElement: container } as never)
     const options = await screen.findAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual(['瓶 · bottle'])
   })
