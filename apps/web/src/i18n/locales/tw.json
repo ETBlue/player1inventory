@@ -376,6 +376,7 @@
         "label": "以計量單位追蹤",
         "hint": "開啟後可精確追蹤計量單位"
       },
+      "unitSuggestions": "建議單位",
       "measurementUnit": {
         "label": "計量單位",
         "hint": "精確單位，例如 g / lb / ml",

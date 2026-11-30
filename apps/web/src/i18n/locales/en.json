@@ -376,6 +376,7 @@
         "label": "Track in measurement",
         "hint": "Turn on to enable precise measurement tracking"
       },
+      "unitSuggestions": "Suggested units",
       "measurementUnit": {
         "label": "Measurement Unit",
         "hint": "Precise unit like g / lb / ml",

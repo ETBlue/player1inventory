@@ -242,12 +242,12 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     // Measurement fields should be disabled
     const measurementUnitInput = screen.getByLabelText(
-      /measurement unit/i,
+      /^measurement unit$/i,
     ) as HTMLInputElement
     const amountPerPackageInput = screen.getByLabelText(
       /amount per package/i,
@@ -278,12 +278,12 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     // Measurement fields should be enabled
     const measurementUnitInput = screen.getByLabelText(
-      /measurement unit/i,
+      /^measurement unit$/i,
     ) as HTMLInputElement
     const amountPerPackageInput = screen.getByLabelText(
       /amount per package/i,
@@ -314,7 +314,7 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     const saveButton = screen.getByRole('button', { name: /save/i })
@@ -334,7 +334,7 @@ describe('Item detail page - manual quantity input', () => {
     })
 
     // When user fills in measurement unit
-    const measurementUnitInput = screen.getByLabelText(/measurement unit/i)
+    const measurementUnitInput = screen.getByLabelText(/^measurement unit$/i)
     await user.type(measurementUnitInput, 'g')
 
     // Save button should still be disabled (amount per package missing)
@@ -371,7 +371,7 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     // When user toggles track in measurement ON without filling fields
@@ -391,7 +391,7 @@ describe('Item detail page - manual quantity input', () => {
     ).toBeInTheDocument()
 
     // When user fills in measurement unit
-    const measurementUnitInput = screen.getByLabelText(/measurement unit/i)
+    const measurementUnitInput = screen.getByLabelText(/^measurement unit$/i)
     await user.type(measurementUnitInput, 'g')
 
     // Then validation message shows only amount per package required

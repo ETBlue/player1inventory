@@ -381,7 +381,7 @@ describe('NewItemDialog — cloud mode', () => {
       await screen.findByRole('combobox', { name: /^name$/i }),
       '牛奶',
     )
-    await user.type(screen.getByLabelText(/package unit/i), '瓶')
+    await user.type(screen.getByLabelText(/^package unit$/i), '瓶')
     await user.click(await screen.findByRole('button', { name: /create/i }))
 
     // Then the create sends both maps under `en`
@@ -392,6 +392,36 @@ describe('NewItemDialog — cloud mode', () => {
     expect(variables.input.names).toEqual([{ lang: 'en', value: '牛奶' }])
     expect(variables.input.packageUnitNames).toEqual([
       { lang: 'en', value: '瓶' },
+    ])
+  })
+
+  it('user picks a suggested package unit and the create sends both languages', async () => {
+    // Given an EN app (catalog names, plan task F.3)
+    mockCreateItem.mockRejectedValue(forbiddenError())
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+
+    // When the user types a new name, then "bott" as the package unit, and
+    // picks "bottle · 瓶" from the unit list
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Juice',
+    )
+    await user.type(
+      screen.getByRole('combobox', { name: /^package unit$/i }),
+      'bott',
+    )
+    await user.click(screen.getByRole('option', { name: 'bottle · 瓶' }))
+    await user.click(await screen.findByRole('button', { name: /create/i }))
+
+    // Then the create sends the unit in BOTH languages
+    await waitFor(() => expect(mockCreateItem).toHaveBeenCalledTimes(1))
+    const [{ variables }] = callArgs(mockCreateItem.mock, 0) as [
+      { variables: { input: Record<string, unknown> } },
+    ]
+    expect(variables.input.packageUnitNames).toEqual([
+      { lang: 'en', value: 'bottle' },
+      { lang: 'tw', value: '瓶' },
     ])
   })
 

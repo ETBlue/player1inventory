@@ -864,8 +864,10 @@ describe('Item stock tab', () => {
       screen.getByLabelText(/^target quantity \(bottle\)$/i),
     ).toBeInTheDocument()
     // …and the global settings themselves are not editable from here
-    expect(screen.queryByLabelText(/package unit/i)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/measurement unit/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/^measurement unit$/i),
+    ).not.toBeInTheDocument()
     // …while the due date is genuinely this location's own, and unset here
     expect(screen.getByLabelText(/expires on/i)).toHaveValue('')
 

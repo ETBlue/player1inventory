@@ -1508,6 +1508,24 @@ more component and its story.
 - Mutation check: a pick sets only the app language.
 - Gate.
 
+**As built / corrections (F.3):**
+
+- The package unit changed in `StockSettingsFields`, so the Info tab AND the quick edit dialog
+  have the field and the list. Its props are now `packageUnitNames` /
+  `onPackageUnitNamesChange` (the whole map). `NewItemDialog`'s package unit got the same
+  field (`fold={false}`) and list, so a create sends both languages after a pick.
+- `UnitSuggestions/` exports a hook, `useUnitSuggestions`, that gives a `LocalizedNameField`
+  its `onChange`, `inputProps` and `suggestions`; plus `matchUnits`, `unitRowText`,
+  `keepDialogOpenForSuggestions` and the listbox component `UnitSuggestions`.
+- "piece" in EN lists 14 rows: correct (`templateUnits` has 14 rows with EN "piece"). Table
+  order puts "piece · 個" first, then "piece · 顆".
+- Not in the plan: no row is highlighted until an arrow key, so Enter on typed text still
+  submits the form; the list floats over the fields (an inline list that closes on blur
+  moved a button between the press and the release of a click); a Radix dialog closes on
+  Escape in the capture phase, so the two dialogs pass `keepDialogOpenForSuggestions`.
+- The measurement unit list is on only while the item tracks in measurement (the field is
+  disabled otherwise).
+
 ### F.4 Unit switch with a new unit map
 
 - On the item Info page a changed `targetUnit` still goes through the unit-switch dialog and

@@ -18,8 +18,8 @@ function renderFields(overrides: Partial<StockSettingsFieldsProps> = {}) {
     ids: IDS,
     consumable: true,
     onConsumableChange: vi.fn(),
-    packageUnit: 'bottle',
-    onPackageUnitChange: vi.fn(),
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
+    onPackageUnitNamesChange: vi.fn(),
     consumeAmount: 1,
     consumeAmountStep: 0.1,
     onConsumeAmountStep: vi.fn(),
@@ -136,9 +136,39 @@ describe('StockSettingsFields', () => {
 
     // Then each callback hears it
     expect(props.onConsumableChange).toHaveBeenCalledWith(false)
-    expect(props.onPackageUnitChange).toHaveBeenCalledWith('can')
+    // The package unit map: the EN name changes, the TW name stays
+    expect(props.onPackageUnitNamesChange).toHaveBeenCalledWith({
+      en: 'can',
+      tw: '瓶',
+    })
     expect(props.consumeAmountInputProps.onChange).toHaveBeenCalledTimes(1)
     expect(typed).toEqual(['2'])
+  })
+
+  it('user picks a suggested package unit and both languages are handed over', async () => {
+    // Given "can" in the EN field (catalog names, plan task F.3). The props
+    // do not change here, so the list is opened with ArrowDown, not typing.
+    const user = userEvent.setup()
+    const props = renderFields({ packageUnitNames: { en: 'can' } })
+
+    // When the user opens the list and picks "can · 罐"
+    await user.click(screen.getByRole('combobox', { name: 'Package Unit' }))
+    await user.keyboard('{ArrowDown}')
+    await user.click(screen.getByRole('option', { name: 'can · 罐' }))
+
+    // Then the caller gets the whole map of the row
+    expect(props.onPackageUnitNamesChange).toHaveBeenLastCalledWith({
+      en: 'can',
+      tw: '罐',
+    })
+  })
+
+  it('a read-only package unit offers no suggestions', async () => {
+    const user = userEvent.setup()
+    renderFields({ readOnly: true, packageUnitNames: {} })
+    await user.type(screen.getByLabelText('Package Unit'), 'can')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
   it('user cannot change any field when read only', () => {

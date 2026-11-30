@@ -2,6 +2,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  keepDialogOpenForSuggestions,
+  useUnitSuggestions,
+} from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,8 +16,6 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
@@ -24,12 +26,18 @@ import {
   rowNameIncludes,
 } from '@/lib/catalogNameRows'
 import {
+  hasAnyName,
   nameFieldText,
   namesFromField,
   withNameFieldText,
 } from '@/lib/nameField'
 import { cn } from '@/lib/utils'
-import type { PantryItem } from '@/types'
+import {
+  type LocalizedNames,
+  displayName as nameIn,
+  normaliseNames,
+  type PantryItem,
+} from '@/types'
 
 interface NewItemDialogProps {
   open: boolean
@@ -71,7 +79,13 @@ export function NewItemDialog({
   const { data: allItems = [] } = useItems()
 
   const [name, setName] = useState(initialName)
-  const [packageUnit, setPackageUnit] = useState('')
+  // The package unit as a map: typing sets the app language, a unit
+  // suggestion sets both languages (catalog names, plan task F.3)
+  const [packageUnitNames, setPackageUnitNames] = useState<LocalizedNames>({})
+  const packageUnitSuggestions = useUnitSuggestions({
+    value: packageUnitNames,
+    onChange: setPackageUnitNames,
+  })
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -174,7 +188,7 @@ export function NewItemDialog({
 
   const resetForm = () => {
     setName(initialName)
-    setPackageUnit('')
+    setPackageUnitNames({})
     setActiveIndex(0)
     setSaveError(undefined)
   }
@@ -202,10 +216,10 @@ export function NewItemDialog({
         refillThreshold: 0,
         packedQuantity: 0,
         unpackedQuantity: 0,
-        ...(packageUnit.trim()
+        ...(hasAnyName(packageUnitNames)
           ? {
-              packageUnit: packageUnit.trim(),
-              packageUnitNames: namesFromField(packageUnit, language),
+              packageUnit: nameIn(normaliseNames(packageUnitNames), language),
+              packageUnitNames: normaliseNames(packageUnitNames),
             }
           : {}),
       })
@@ -325,7 +339,8 @@ export function NewItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent>
+      {/* Escape on an open unit list closes the list, not the dialog */}
+      <DialogContent onEscapeKeyDown={keepDialogOpenForSuggestions}>
         <DialogHeader>
           <DialogTitle>{t('items.addDialog.title')}</DialogTitle>
         </DialogHeader>
@@ -461,17 +476,17 @@ export function NewItemDialog({
             </p>
           )}
           {showCreate && (
-            <div className="space-y-2">
-              <Label htmlFor="new-item-package-unit">
-                {t('items.addDialog.packageUnitLabel')}
-              </Label>
-              <Input
-                id="new-item-package-unit"
-                value={packageUnit}
-                placeholder={t('items.addDialog.packageUnitPlaceholder')}
-                onChange={(e) => setPackageUnit(e.target.value)}
-              />
-            </div>
+            // The app-language field, no fold (a create dialog, D3), with
+            // unit suggestions. A pick still stores both languages.
+            <LocalizedNameField
+              id="new-item-package-unit"
+              label={t('items.addDialog.packageUnitLabel')}
+              value={packageUnitNames}
+              required={false}
+              fold={false}
+              placeholder={t('items.addDialog.packageUnitPlaceholder')}
+              {...packageUnitSuggestions}
+            />
           )}
         </DialogMain>
         <DialogFooter>

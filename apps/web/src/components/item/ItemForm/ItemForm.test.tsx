@@ -22,7 +22,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
     // Then info fields (Name, and the global stock settings) are shown and
     // per-location stock fields (Packed) are not
     expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Package Unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
   })
 
@@ -172,13 +172,13 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
     )
 
     // Then packageUnit IS present — it is a global setting since v16
-    expect(screen.getByLabelText(/package unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
 
     // When only the per-location stock section is rendered
     rerender(<ItemForm onSubmit={vi.fn()} sections={['stock']} />)
 
     // Then packageUnit is NOT there — it does not vary by location
-    expect(screen.queryByLabelText(/package unit/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
   })
 
   it('allows an empty wikidataUrl without showing a validation error', () => {
@@ -418,7 +418,7 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     )
 
     // Then the stock fields (Package Unit) are shown
-    expect(screen.getByLabelText(/Package Unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
   })
 
   it('submit button disabled when form is clean', () => {
@@ -1715,7 +1715,7 @@ describe('ItemForm — the Consumable switch', () => {
     const consumable = screen.getByRole('switch', { name: /^consumable$/i })
 
     // Before: every field shows
-    expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/^unpacked/i)).toBeInTheDocument()
     expect(
       screen.getByLabelText(/expiration/i, { selector: 'button' }),
@@ -1729,7 +1729,9 @@ describe('ItemForm — the Consumable switch', () => {
     expect(
       screen.queryByRole('switch', { name: /track in measurement/i }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/measurement unit/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/^measurement unit$/i),
+    ).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/^unpacked/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /^unpack$/i }),
@@ -1748,7 +1750,7 @@ describe('ItemForm — the Consumable switch', () => {
     await user.click(consumable)
 
     // Then the fields show again with their old values
-    expect(screen.getByLabelText(/measurement unit/i)).toHaveValue('g')
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('g')
     expect(screen.getByLabelText(/^expires in/i)).toHaveValue(30)
   })
 

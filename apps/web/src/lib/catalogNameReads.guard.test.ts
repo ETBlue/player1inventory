@@ -88,7 +88,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'two location names; the Create option holds the typed text',
   },
   'components/item/StockSettingsFields/StockSettingsFields.tsx': {
-    unit: 2,
+    unit: 1,
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
   'components/location/LocationList/LocationList.tsx': {

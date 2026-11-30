@@ -34,7 +34,7 @@ describe('ItemForm stories smoke tests', () => {
       screen.getByRole('textbox', { name: /wikidata/i }),
     ).toBeInTheDocument()
     // Package unit is a GLOBAL setting since v16, so it lives here
-    expect(screen.getByLabelText(/package unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
     // …and the per-location numbers do not
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
   })
@@ -45,7 +45,7 @@ describe('ItemForm stories smoke tests', () => {
     expect(
       screen.getByRole('spinbutton', { name: /target quantity/i }),
     ).toBeInTheDocument()
-    expect(screen.queryByLabelText(/package unit/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
   })
 
   it('StockSectionDateMode shows the "Expires on" row with its stored date', () => {

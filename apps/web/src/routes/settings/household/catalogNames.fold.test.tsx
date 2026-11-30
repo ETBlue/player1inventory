@@ -59,6 +59,20 @@ async function typeInFold(text: string, scope: HTMLElement = document.body) {
   await user.type(field, text)
 }
 
+/**
+ * The item name field and its own fold. The item Info tab has three folds
+ * (the name and the two units, task F.3), so its tests look in this one.
+ */
+function itemNameField(): HTMLElement {
+  // The nearest ancestor that holds a fold is the field's own root
+  let node = screen.getByRole('textbox', { name: /^name$/i }).parentElement
+  while (node && !node.querySelector(':scope > details')) {
+    node = node.parentElement
+  }
+  if (!node) throw new Error('the name field has no fold')
+  return node
+}
+
 /** Waits for the page, by the value of its app-language (EN) field. */
 const waitForPage = (enName: string) =>
   screen.findByDisplayValue(enName, {}, APP_LOAD_WAIT)
@@ -110,7 +124,7 @@ describe(
         await waitForPage('Milk')
 
         // When the user changes only the TW name in the fold and saves
-        await typeInFold('Oat milk')
+        await typeInFold('Oat milk', itemNameField())
         await userEvent
           .setup()
           .click(screen.getByRole('button', { name: SAVE }))
@@ -129,7 +143,7 @@ describe(
         open(item.id)
         await waitForPage('Milk')
 
-        await typeInFold('Oat milk')
+        await typeInFold('Oat milk', itemNameField())
 
         await expectUnsavedDialog()
       })
@@ -149,7 +163,7 @@ describe(
         expect(screen.queryByText(/required/i)).not.toBeInTheDocument()
 
         // When the user changes the TW name and saves
-        await typeInFold('鮮奶')
+        await typeInFold('鮮奶', itemNameField())
         const save = screen.getByRole('button', { name: SAVE })
         expect(save).toBeEnabled()
         await userEvent.setup().click(save)
