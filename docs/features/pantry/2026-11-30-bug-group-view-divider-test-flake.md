@@ -56,14 +56,58 @@ is the right one. The budget (1000 ms) is too small for that chain on a loaded m
 `index.test.tsx` has the same cause with a different limit: a whole test, with many user
 steps on the full app, takes longer than Vitest's default 5000 ms test timeout.
 
+A baseline run with 10 copies of the four files at once (load average 67 to 114) also
+showed second tests failing now and then: "user sees no divider when every shelf …" (3 of
+10), "user sees no divider when every vendor …" (1 of 10) and, in `index.test.tsx`, "user
+can filter items by selecting tags" (6 of 10), with an empty `<body>`. So at very high load
+a later test can also pass 1000 ms. The cause is the same chain.
+
 ## Fix Applied
 
-*TBD*
+The tests now wait long enough for that chain. They still wait for the same element, and
+no assertion changed.
+
+| Part | What |
+|---|---|
+| `apps/web/src/test/appLoad.ts` (new) | `APP_LOAD_WAIT = { timeout: 10_000 }` for the FIRST wait after a full-app render, and `APP_TEST_TIMEOUT = { timeout: 20_000 }` for the `describe` block. The test timeout must be longer than the wait, or Vitest stops the test first |
+| the three group view test files | the first `findByRole` after each `render…GroupView()` gets `APP_LOAD_WAIT` (6 + 5 + 5 calls); the `describe` gets `APP_TEST_TIMEOUT` |
+| `apps/web/src/routes/index.test.tsx` | the first wait after each `renderApp()` gets `APP_LOAD_WAIT` (19 calls: 11 `waitFor`, 8 `findBy*`), and so does the first `findByRole` in the `openSearch` helper; the `describe` gets `APP_TEST_TIMEOUT` |
+
+Why a longer wait and not another condition: the tests already wait for the right thing,
+the card itself. There is no earlier signal that means "the data has loaded": the pantry
+reads start only after the location read, and `queryClient.isFetching() === 0` is also
+true for a moment between those steps. A longer `findBy*` budget costs nothing when the
+code is right, because it returns as soon as the element shows. Only a real failure waits
+the full 10 s. Later waits in the same test start after the data has loaded, so they keep
+the default.
+
+Rejected: raising Testing Library's `asyncUtilTimeout` in `setup.ts` for every test. That
+would make every real failure in the whole suite 10 times slower to report, also in tests
+that do not render the whole app.
 
 ## Test Added
 
-*TBD*
+No new test. The change is in the tests. Proof, all on 2026-11-30 in the worktree, with
+other sessions loading the machine:
+
+| Run | Load average | Runs | Failed tests |
+|---|---|---|---|
+| before, 6 copies of the 3 group files + `index.test.tsx` at once | about 14 | 6 | **14** (only the 3 divider tests) |
+| before, the same, 6 at once | 70 to 80 | 6 | **23** |
+| before, the same, 10 at once | 67 to 114 | 10 | **49** |
+| after, 6 at once, twice | 30 to 92 | 12 | **0** |
+| after, 10 at once, twice | 20 to 90 | 20 | **0** |
+| after, full `pnpm test` | 18 to 42 | 1 | 0 (web 4612 / 419 files, server 3269 / 98, spec 80) |
+| after, `pnpm test:web` again | 28 to 35 | 1 | 0 |
+
+Mutation checks, each run on the fixed tests and then restored from a copy:
+
+| Mutation | Result |
+|---|---|
+| `VendorGroupView.tsx`: no partition (`stockedVendors = vendors`, `unstockedVendors = []`) | **red**: "user sees vendors with nothing stocked here below a divider" and "user sees no no-vendor card when nothing is unfiled anywhere", `Unable to find an element with the text: /not stocked here/i` |
+| `RecipeGroupView.tsx` and `ShelfGroupView.tsx`: the same mutation | **red**: 4 tests, among them both divider tests |
+| `VendorGroupView.tsx`: no stocked card renders (`stockedVendors = []`) | **red** after 10045 ms: `Unable to find role="button" and name "Alpine Mart"`. So a missing card still fails with the Testing Library error, not with a Vitest timeout |
 
 ## PR / Commit
 
-*TBD*
+Fix: `f313f27d` on `fix/group-view-divider-flake`. PR: not opened yet.
