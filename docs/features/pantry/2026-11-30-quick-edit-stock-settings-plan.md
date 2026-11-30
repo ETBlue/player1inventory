@@ -688,6 +688,35 @@ Behaviour change on the Info tab. Decision 1b has the rules.
   (3) make `plan` non-null before the reads: the plan-null test goes red.
 - Commit: `feat(pantry): add the quick update save hook`.
 
+**As built (Q.5):**
+
+- **`settingsAccess.plan` is a function, `(next: StockSettingsValues) => ItemSettingsPlan`,
+  or `null`.** The plan above says only "`plan` is `null` while …". The dialog holds the
+  local values, so the hook cannot build the plan by itself; Q.6's fixtures ("a plan
+  function that returns an empty plan, or `null`") already read it this way. The function
+  passes the item's STORED `targetUnit` and `amountPerPackage` to `planItemSettingsChange`.
+- **Four new things in `lib/itemSettingsChange.ts`:** the types `QuickUpdateStockValues`
+  (the dialog's stock payload, so Q.6 can use the same type), `QuickUpdateSettingsChange`
+  (`{ updates, plan }`) and `QuickUpdateSettingsAccess`, and two helpers:
+  `planRewritesMore(plan)` (the Info tab's "open the dialog" rule: adjustments, conversions
+  or recipes left) and `settingsToItemUpdates(updates)` (an empty package unit becomes
+  `packageUnit: undefined` with the key present).
+- **A settings change with an empty `updates` saves like a stock-only change.** So a caller
+  that hands over `{ updates: {}, plan }` sends today's write and nothing else.
+- **`save` rejects when a write fails**; the views keep their own `try`/`finally`, and the
+  dialog shows `common.saveFailed` (Q.6, Q.7). `save` throws when the hook was given no item.
+- **"While the role loads" is tested as "`GetHousehold` has no answer"**: the stub answers no
+  data with `loading: false`, which `usePermissions` reads as role unknown. Both give
+  `canEdit: false` and no note. A third test, the owner, is the control.
+- **The cloud test seeds fractional numbers at BOTH locations**, so the active location's
+  conversion really moves and its absence is visible.
+- Mutations run, each red: (1) leave the active location out of `stockConversions`: the
+  cloud `applyUnitSwitch` test; (2) send all three settings every time: both cloud order
+  tests; (3) `plan` non-null before the reads: the plan-null test, and the two local tests
+  that check `removedFromRecipes` and the recipe amount; (4) send the stock write before
+  the unit switch, swallowing its error: the cloud order test and the failed-switch test;
+  (5) `canEdit: true` always: the member test and the role-loading test.
+
 ### Q.6 The section, the fields and the live effects
 
 - `QuickUpdateDialog.tsx`:
