@@ -36,7 +36,10 @@ function RecipeItemsTab() {
   const language = useAppLanguage()
   const { id: recipeId } = Route.useParams()
   const { data: items = [], isLoading } = useItems()
-  const { data: recipe } = useRecipe(recipeId)
+  // The rows wait for the recipe: it decides which rows are assigned. Rows
+  // drawn before it would all show as not assigned, then jump into the
+  // assigned group with a checked box when it arrives.
+  const { data: recipe, isLoading: recipeLoading } = useRecipe(recipeId)
   const updateRecipe = useUpdateRecipe()
   // catalogOnly: this page edits a global item↔recipe relation, so a new
   // item goes into the catalog and is stocked in no location (D3). This tab
@@ -332,91 +335,94 @@ function RecipeItemsTab() {
         />
       )}
 
-      {[
-        { key: 'assigned', items: sortedAssigned },
-        { key: 'unassigned', items: sortedUnassigned },
-      ].map(({ key, items }) => (
-        <Fragment key={key}>
-          {key === 'unassigned' &&
-            sortedAssigned.length > 0 &&
-            sortedUnassigned.length > 0 && (
-              <div className="h-px bg-accessory-default" />
-            )}
-          <div className="space-y-px">
-            {items.map((item) => {
-              const assigned = isAssigned(item.id)
-              // A non-consumable item shows a note under its row: why it
-              // cannot be added, or, for a link made before the rule, that
-              // cooking does not use it. The checkbox names the note.
-              const consumable = isConsumable(item)
-              const noteId = consumable
-                ? undefined
-                : `recipe-item-note-${item.id}`
-              const itemTags = (item.tagIds ?? [])
-                .map((tid) => tagMap[tid])
-                .filter((t): t is NonNullable<typeof t> => t != null)
+      {!recipeLoading &&
+        [
+          { key: 'assigned', items: sortedAssigned },
+          { key: 'unassigned', items: sortedUnassigned },
+        ].map(({ key, items }) => (
+          <Fragment key={key}>
+            {key === 'unassigned' &&
+              sortedAssigned.length > 0 &&
+              sortedUnassigned.length > 0 && (
+                <div className="h-px bg-accessory-default" />
+              )}
+            <div className="space-y-px">
+              {items.map((item) => {
+                const assigned = isAssigned(item.id)
+                // A non-consumable item shows a note under its row: why it
+                // cannot be added, or, for a link made before the rule, that
+                // cooking does not use it. The checkbox names the note.
+                const consumable = isConsumable(item)
+                const noteId = consumable
+                  ? undefined
+                  : `recipe-item-note-${item.id}`
+                const itemTags = (item.tagIds ?? [])
+                  .map((tid) => tagMap[tid])
+                  .filter((t): t is NonNullable<typeof t> => t != null)
 
-              return (
-                <div
-                  key={item.id}
-                  className={key === 'assigned' ? 'bg-background-surface' : ''}
-                >
-                  <ItemCard
-                    lastPurchaseDate={allPurchaseDates?.get(item.id)}
-                    mode="recipe-assignment"
-                    item={item}
-                    tags={itemTags}
-                    tagTypes={tagTypes}
-                    showTags={false}
-                    showTagSummary={false}
-                    showExpiration={false}
-                    // Global recipe↔item assignment page: never show the
-                    // active location's stock (quantity, unit, bar, severity
-                    // tint, inactive dimming).
-                    showStock={false}
-                    vendors={vendorMap.get(item.id) ?? []}
-                    recipes={recipeMap.get(item.id) ?? []}
-                    onTagClick={handleTagClick}
-                    onVendorClick={toggleVendorId}
-                    onRecipeClick={toggleRecipeId}
-                    activeTagIds={activeTagIds}
-                    activeVendorIds={selectedVendorIds}
-                    activeRecipeIds={selectedRecipeIds}
-                    isChecked={assigned}
-                    onCheckboxToggle={() =>
-                      handleToggle(item.id, item.consumeAmount ?? 1)
+                return (
+                  <div
+                    key={item.id}
+                    className={
+                      key === 'assigned' ? 'bg-background-surface' : ''
                     }
-                    {...(assigned
-                      ? { controlAmount: getDefaultAmount(item.id) }
-                      : {})}
-                    minControlAmount={0}
-                    onAmountChange={(delta) =>
-                      handleAdjustDefaultAmount(item.id, delta)
-                    }
-                    disabled={
-                      !canEditCatalog ||
-                      savingItemIds.has(item.id) ||
-                      (!consumable && !assigned)
-                    }
-                    isPending={savingItemIds.has(item.id)}
-                    controlsDescribedBy={noteId}
-                  />
-                  {noteId && (
-                    <p
-                      id={noteId}
-                      className="ml-10 px-3 pb-1 text-xs text-foreground-muted"
-                    >
-                      {assigned
-                        ? t('settings.recipes.items.notUsedInCooking')
-                        : t('settings.recipes.items.notConsumable')}
-                    </p>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </Fragment>
-      ))}
+                  >
+                    <ItemCard
+                      lastPurchaseDate={allPurchaseDates?.get(item.id)}
+                      mode="recipe-assignment"
+                      item={item}
+                      tags={itemTags}
+                      tagTypes={tagTypes}
+                      showTags={false}
+                      showTagSummary={false}
+                      showExpiration={false}
+                      // Global recipe↔item assignment page: never show the
+                      // active location's stock (quantity, unit, bar, severity
+                      // tint, inactive dimming).
+                      showStock={false}
+                      vendors={vendorMap.get(item.id) ?? []}
+                      recipes={recipeMap.get(item.id) ?? []}
+                      onTagClick={handleTagClick}
+                      onVendorClick={toggleVendorId}
+                      onRecipeClick={toggleRecipeId}
+                      activeTagIds={activeTagIds}
+                      activeVendorIds={selectedVendorIds}
+                      activeRecipeIds={selectedRecipeIds}
+                      isChecked={assigned}
+                      onCheckboxToggle={() =>
+                        handleToggle(item.id, item.consumeAmount ?? 1)
+                      }
+                      {...(assigned
+                        ? { controlAmount: getDefaultAmount(item.id) }
+                        : {})}
+                      minControlAmount={0}
+                      onAmountChange={(delta) =>
+                        handleAdjustDefaultAmount(item.id, delta)
+                      }
+                      disabled={
+                        !canEditCatalog ||
+                        savingItemIds.has(item.id) ||
+                        (!consumable && !assigned)
+                      }
+                      isPending={savingItemIds.has(item.id)}
+                      controlsDescribedBy={noteId}
+                    />
+                    {noteId && (
+                      <p
+                        id={noteId}
+                        className="ml-10 px-3 pb-1 text-xs text-foreground-muted"
+                      >
+                        {assigned
+                          ? t('settings.recipes.items.notUsedInCooking')
+                          : t('settings.recipes.items.notConsumable')}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </Fragment>
+        ))}
       {filteredItems.length === 0 &&
         (Object.values(filterState).some((ids) => ids.length > 0) ||
           selectedVendorIds.length > 0 ||
