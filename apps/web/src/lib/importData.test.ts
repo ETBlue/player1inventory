@@ -6815,6 +6815,53 @@ describe('import — catalog name maps', () => {
     }
   })
 
+  it('user can replace stored rows with an old backup, and each replaced row gets a map from the file name', async () => {
+    // Given stored rows with the SAME ids as the file, and other names, so
+    // `replace` writes them in its upsert pass (`toUpsert`, `bulkPut`)
+    const old = { names: { en: 'Old' }, name: 'Old' }
+    await db.items.put({ ...makeItem('item-1', 'Old'), ...old } as never)
+    await db.tagTypes.put({ ...makeTagType('type-1', 'Old'), ...old } as never)
+    await db.tags.put({ ...makeTag('tag-1', 'Old', 'type-1'), ...old } as never)
+    await db.vendors.put({ ...makeVendor('vendor-1', 'Old'), ...old } as never)
+    await db.shelves.put({
+      id: 'shelf-1',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...old,
+    } as never)
+
+    // When an old file (no maps) with the same ids is imported with replace
+    const payload = emptyPayload({
+      items: [makeItem('item-1', '牛奶')],
+      tagTypes: [makeTagType('type-1', '類別')],
+      tags: [makeTag('tag-1', '冷藏', 'type-1')],
+      vendors: [makeVendor('vendor-1', '好市多')],
+      shelves: [
+        {
+          id: 'shelf-1',
+          name: '早餐',
+          type: 'selection',
+          order: 0,
+          itemIds: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    })
+    await importLocalData(payload, 'replace')
+
+    // Then each STORED row holds a map built from the file's name, not the
+    // old map and not no map at all
+    expect((await db.items.get('item-1'))?.names).toEqual({ tw: '牛奶' })
+    expect((await db.tagTypes.get('type-1'))?.names).toEqual({ tw: '類別' })
+    expect((await db.tags.get('tag-1'))?.names).toEqual({ tw: '冷藏' })
+    expect((await db.vendors.get('vendor-1'))?.names).toEqual({ tw: '好市多' })
+    expect((await db.shelves.get('shelf-1'))?.names).toEqual({ tw: '早餐' })
+  })
+
   it('user sees 牛奶 after restoring a TW backup locally: the map and the TW mirror are kept', async () => {
     // Given a TW user's backup row with both names and the TW mirror
     const payload = emptyPayload({

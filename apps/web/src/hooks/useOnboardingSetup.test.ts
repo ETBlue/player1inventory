@@ -12,6 +12,7 @@ import {
 } from '@/db/operations'
 import i18n from '@/i18n'
 import { defined } from '@/test/narrow'
+import { useUpdateItem } from './useItems'
 import { useOnboardingSetup } from './useOnboardingSetup'
 
 function createWrapper() {
@@ -325,6 +326,45 @@ describe('useOnboardingSetup units and amounts', () => {
     )
     expect(cold.names?.en).toBeDefined()
     expect(cold.names?.tw).toBe('冷藏')
+  })
+
+  it('user in TW can save the Info tab of an onboarded item unchanged, and still sees 牛奶', async () => {
+    // Given a TW onboarding item: { en: 'Milk', tw: '牛奶' }, mirror 牛奶
+    await i18n.changeLanguage('tw')
+    const onboarding = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await onboarding.result.current.mutateAsync({
+      itemKeys: ['milk'],
+      vendorKeys: [],
+    })
+    const milk = defined((await db.items.toArray())[0], 'the milk item')
+
+    // When the Info tab is saved unchanged: the form sends the shown name
+    // and units only, no map (the shape of `buildInfoUpdates` in
+    // routes/items/$id/index.tsx)
+    const update = renderHook(() => useUpdateItem(), {
+      wrapper: createWrapper(),
+    })
+    await update.result.current.mutateAsync({
+      id: milk.id,
+      updates: {
+        name: '牛奶',
+        packageUnit: '瓶',
+        measurementUnit: '毫升',
+        targetUnit: milk.targetUnit,
+        consumeAmount: milk.consumeAmount,
+      },
+    })
+
+    // Then the mirrors stay TW and the maps are unchanged
+    const saved = defined(await db.items.get(milk.id), 'the saved item')
+    expect(saved.name).toBe('牛奶')
+    expect(saved.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    expect(saved.packageUnit).toBe('瓶')
+    expect(saved.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(saved.measurementUnit).toBe('毫升')
+    expect(saved.measurementUnitNames).toEqual({ en: 'mL', tw: '毫升' })
   })
 
   it('user sees EN names after an EN onboarding, while both languages are stored', async () => {
