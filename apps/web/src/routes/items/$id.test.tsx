@@ -26,6 +26,7 @@ import {
   upsertItemStock,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT } from '@/test/appLoad'
 import { elementAt } from '@/test/narrow'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { DEFAULT_LOCATION_ID } from '@/types'
@@ -833,26 +834,28 @@ describe('Item detail page - manual quantity input', () => {
       tagIds: [],
     })
 
-    // And navigation history exists (user came from pantry page)
+    // And navigation history exists (user came from the pantry with a
+    // search). The search string is not the fallback's, so these tests fail
+    // when Back does not read the history.
     sessionStorage.setItem(
       'app-navigation-history',
-      JSON.stringify(['/', `/items/${item.id}`]),
+      JSON.stringify(['/?q=milk', `/items/${item.id}`]),
     )
 
     const router = renderItemDetailPage(item.id)
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Item')).toBeInTheDocument()
-    })
+    await screen.findByText('Test Item', {}, APP_LOAD_WAIT)
 
     // When user clicks back button (now a button, not a link)
     const backButton = screen.getByRole('button', { name: /back/i })
     await user.click(backButton)
 
-    // Then navigates back to previous page (pantry). Read the router: jsdom's
-    // `window.location` is `/` whatever a memory history does.
+    // Then navigates back to previous page (pantry, with its search). Read
+    // the router: jsdom's `window.location` is `/` whatever a memory history
+    // does.
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.searchStr).toBe('?q=milk')
     })
   })
 
@@ -872,18 +875,18 @@ describe('Item detail page - manual quantity input', () => {
       tagIds: [],
     })
 
-    // And navigation history exists (user came from pantry page)
+    // And navigation history exists (user came from the pantry with a
+    // search). The search string is not the fallback's, so these tests fail
+    // when Back does not read the history.
     sessionStorage.setItem(
       'app-navigation-history',
-      JSON.stringify(['/', `/items/${item.id}`]),
+      JSON.stringify(['/?q=milk', `/items/${item.id}`]),
     )
 
     // Delete lives on the Info tab (index route)
     const router = renderItemDetailPage(item.id, `/items/${item.id}`)
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Item')).toBeInTheDocument()
-    })
+    await screen.findByText('Test Item', {}, APP_LOAD_WAIT)
 
     // When user deletes the item and confirms. (This test used to click the
     // last button and stub `window.confirm`, which the page never calls. It
@@ -900,6 +903,7 @@ describe('Item detail page - manual quantity input', () => {
     // is `/` from the start, so that check passed whatever the page did.
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.searchStr).toBe('?q=milk')
     })
   })
 
@@ -958,23 +962,26 @@ describe('Item detail page - hierarchical navigation', () => {
 
     sessionStorage.setItem(
       'app-navigation-history',
-      JSON.stringify(['/', `/items/${item.id}`, `/items/${item.id}/tags`]),
+      JSON.stringify([
+        '/?q=milk',
+        `/items/${item.id}`,
+        `/items/${item.id}/tags`,
+      ]),
     )
 
     // When rendering tags tab
     const router = renderItemDetailPage(item.id, `/items/${item.id}/tags`)
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Item')).toBeInTheDocument()
-    })
+    await screen.findByText('Test Item', {}, APP_LOAD_WAIT)
 
     // And user clicks back button
     const backButton = screen.getByRole('button', { name: /back/i })
     await user.click(backButton)
 
-    // Then navigates back to pantry (skips item detail index tab)
+    // Then navigates back to pantry with its search (skips item detail index tab)
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.searchStr).toBe('?q=milk')
     })
   })
 

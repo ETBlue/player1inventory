@@ -241,4 +241,15 @@ describe('Item detail stock tab stories smoke tests', () => {
       ).toBeInTheDocument()
     })
   })
+
+  it('PackageItem shows no manage link in the top bar', async () => {
+    render(<PackageItem />)
+    // Present first: the stock form has rendered
+    expect(
+      await screen.findByRole('spinbutton', { name: /target quantity/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /^manage /i }),
+    ).not.toBeInTheDocument()
+  })
 })

@@ -58,4 +58,11 @@ describe('Item detail recipes tab stories smoke tests', () => {
       await screen.findByRole('button', { name: 'Pasta Sauce' }),
     ).toHaveAttribute('aria-disabled', 'true')
   })
+
+  it('Default shows the Manage recipes link in the top bar', async () => {
+    render(<Default />)
+    expect(
+      await screen.findByRole('link', { name: 'Manage recipes' }),
+    ).toHaveAttribute('href', '/settings/household/recipes')
+  })
 })

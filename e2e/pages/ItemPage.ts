@@ -1,6 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { withSteps } from './step'
 
+type ManageKind = 'tags' | 'vendors' | 'recipes'
+
+const MANAGE_LINK_NAMES: Record<ManageKind, string> = {
+  tags: 'Manage tags',
+  vendors: 'Manage vendors',
+  recipes: 'Manage recipes',
+}
+
 export class ItemPage {
   readonly page: Page
 
@@ -88,6 +96,28 @@ export class ItemPage {
     if (!match) throw new Error(`Not on an item page. Current URL: ${url}`)
     const id = match[1]
     await this.page.goto(`/items/${id}/${tab}`)
+  }
+
+  getManageLink(kind: ManageKind): Locator {
+    // The gear link in the item top bar, left of Save, on the Tags, Vendors
+    // and Recipes tabs only. aria-label "Manage tags" / "Manage vendors" /
+    // "Manage recipes" (`items.detail.manage.*`, src/routes/items/$id.tsx).
+    // It opens the Settings list of that kind.
+    return this.page.getByRole('link', {
+      name: MANAGE_LINK_NAMES[kind],
+      exact: true,
+    })
+  }
+
+  async clickManageLink(kind: ManageKind) {
+    // Clicks the gear link and waits for the Settings list of that kind
+    // (/settings/household/{tags,vendors,recipes}). For a clean tab only:
+    // with an unsaved change the discard dialog opens first.
+    await this.getManageLink(kind).click()
+    await this.page.waitForURL(
+      (url) =>
+        url.pathname.replace(/\/$/, '') === `/settings/household/${kind}`,
+    )
   }
 
   async navigateToStockTab() {

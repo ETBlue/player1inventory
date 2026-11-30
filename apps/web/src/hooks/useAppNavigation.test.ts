@@ -1,16 +1,17 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isSamePage, useAppNavigation } from './useAppNavigation'
+import { entriesFromUrls, type NavigationEntry } from '@/lib/navigationHistory'
+import { useAppNavigation } from './useAppNavigation'
 
 // The subset of the router `useAppNavigation` actually reads:
-// `router.state.location.pathname` (`useAppNavigation.ts:63`) and
-// `router.history.push` (`:93`). The real `useRouter()` returns the whole
+// `router.state.location.pathname` and `.searchStr`, and
+// `router.history.push`. The real `useRouter()` returns the whole
 // `AnyRouter` instance, so a two-field fake is not assignable to it. Declaring
 // the subset lets the fake be TYPED instead of cast — and nothing below calls
 // `vi.mocked(useRouter)`, which is what would pull the full type back in.
 interface RouterStub {
   history: { push: (url: string) => void }
-  state: { location: { pathname: string } }
+  state: { location: { pathname: string; searchStr?: string } }
 }
 
 // `vi.mock` factories are hoisted above every import, so the mocks they hand
@@ -18,11 +19,10 @@ interface RouterStub {
 // implementation signature, which is what makes the assertions below type-check
 // (a bare `vi.fn()` is `Mock<Procedure | Constructable>` and matches nothing).
 const mocks = vi.hoisted(() => ({
-  navigate: vi.fn<(opts: { to: string }) => void>(),
   historyPush: vi.fn<(url: string) => void>(),
   useRouter: vi.fn<() => RouterStub>(),
-  loadNavigationHistory: vi.fn<() => string[]>(),
-  saveNavigationHistory: vi.fn<(history: string[]) => void>(),
+  loadNavigationHistory: vi.fn<() => NavigationEntry[]>(),
+  saveNavigationHistory: vi.fn<(history: NavigationEntry[]) => void>(),
 }))
 
 vi.mock('@/lib/sessionStorage', () => ({
@@ -31,177 +31,14 @@ vi.mock('@/lib/sessionStorage', () => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => mocks.navigate,
   useRouter: mocks.useRouter,
 }))
 
-describe('isSamePage', () => {
-  it('treats item detail tabs as same page', () => {
-    expect(isSamePage('/items/123', '/items/123/tags')).toBe(true)
-    expect(isSamePage('/items/123/tags', '/items/123/vendors')).toBe(true)
-    expect(isSamePage('/items/123/vendors', '/items/123/log')).toBe(true)
-    expect(isSamePage('/items/123', '/items/123')).toBe(true)
-  })
-
-  it('treats vendor detail tabs as same page', () => {
-    expect(
-      isSamePage(
-        '/settings/household/vendors/abc',
-        '/settings/household/vendors/abc/items',
-      ),
-    ).toBe(true)
-    expect(
-      isSamePage(
-        '/settings/household/vendors/abc/items',
-        '/settings/household/vendors/abc',
-      ),
-    ).toBe(true)
-    expect(
-      isSamePage(
-        '/settings/household/vendors/abc',
-        '/settings/household/vendors/abc',
-      ),
-    ).toBe(true)
-  })
-
-  it('treats tag detail tabs as same page', () => {
-    expect(
-      isSamePage(
-        '/settings/household/tags/xyz',
-        '/settings/household/tags/xyz/items',
-      ),
-    ).toBe(true)
-    expect(
-      isSamePage(
-        '/settings/household/tags/xyz/items',
-        '/settings/household/tags/xyz',
-      ),
-    ).toBe(true)
-    expect(
-      isSamePage(
-        '/settings/household/tags/xyz',
-        '/settings/household/tags/xyz',
-      ),
-    ).toBe(true)
-  })
-
-  it('treats different item IDs as different pages', () => {
-    expect(isSamePage('/items/123', '/items/456')).toBe(false)
-    expect(isSamePage('/items/123/tags', '/items/456/tags')).toBe(false)
-  })
-
-  it('treats different vendor IDs as different pages', () => {
-    expect(
-      isSamePage(
-        '/settings/household/vendors/abc',
-        '/settings/household/vendors/xyz',
-      ),
-    ).toBe(false)
-    expect(
-      isSamePage(
-        '/settings/household/vendors/abc/items',
-        '/settings/household/vendors/xyz/items',
-      ),
-    ).toBe(false)
-  })
-
-  it('treats different tag IDs as different pages', () => {
-    expect(
-      isSamePage(
-        '/settings/household/tags/abc',
-        '/settings/household/tags/xyz',
-      ),
-    ).toBe(false)
-    expect(
-      isSamePage(
-        '/settings/household/tags/abc/items',
-        '/settings/household/tags/xyz/items',
-      ),
-    ).toBe(false)
-  })
-
-  it('treats recipe detail tabs as same page', () => {
-    expect(
-      isSamePage(
-        '/settings/household/recipes/abc',
-        '/settings/household/recipes/abc/items',
-      ),
-    ).toBe(true)
-    expect(
-      isSamePage(
-        '/settings/household/recipes/abc/items',
-        '/settings/household/recipes/abc',
-      ),
-    ).toBe(true)
-    expect(
-      isSamePage(
-        '/settings/household/recipes/abc',
-        '/settings/household/recipes/abc',
-      ),
-    ).toBe(true)
-  })
-
-  it('treats different recipe IDs as different pages', () => {
-    expect(
-      isSamePage(
-        '/settings/household/recipes/abc',
-        '/settings/household/recipes/xyz',
-      ),
-    ).toBe(false)
-    expect(
-      isSamePage(
-        '/settings/household/recipes/abc/items',
-        '/settings/household/recipes/xyz/items',
-      ),
-    ).toBe(false)
-  })
-
-  it('treats completely different routes as different pages', () => {
-    expect(isSamePage('/', '/shopping')).toBe(false)
-    expect(isSamePage('/items/123', '/shopping')).toBe(false)
-    expect(
-      isSamePage('/settings/household/vendors', '/settings/household/tags'),
-    ).toBe(false)
-  })
-
-  it('does not treat /new pages as same page as detail pages', () => {
-    expect(
-      isSamePage(
-        '/settings/household/recipes/new',
-        '/settings/household/recipes/abc',
-      ),
-    ).toBe(false)
-    expect(
-      isSamePage(
-        '/settings/household/vendors/new',
-        '/settings/household/vendors/abc',
-      ),
-    ).toBe(false)
-  })
-
-  it('treats full URLs with matching pathnames as same page regardless of search params', () => {
-    expect(isSamePage('/items/123?tab=tags', '/items/123?tab=vendors')).toBe(
-      true,
-    )
-    expect(
-      isSamePage(
-        '/settings/household/vendors/abc?q=foo',
-        '/settings/household/vendors/abc/items',
-      ),
-    ).toBe(true)
-  })
-
-  it('treats full URLs with different pathnames as different pages', () => {
-    expect(isSamePage('/?q=milk', '/shopping?q=milk')).toBe(false)
-    expect(isSamePage('/items/123?tab=tags', '/items/456?tab=tags')).toBe(false)
-  })
-})
-
 describe('useAppNavigation', () => {
-  const mockNavigate = mocks.navigate
   const mockHistoryPush = mocks.historyPush
   const mockUseRouter = mocks.useRouter
   const mockLoadNavigationHistory = mocks.loadNavigationHistory
+  const mockSaveNavigationHistory = mocks.saveNavigationHistory
 
   beforeEach(() => {
     // `clearAllMocks` drops call records but KEEPS a `mockReturnValue` set by a
@@ -218,10 +55,12 @@ describe('useAppNavigation', () => {
 
   it('user can navigate back skipping /new pages in history', () => {
     // Given history has a /new page before the list page
-    mockLoadNavigationHistory.mockReturnValue([
-      '/settings/household/recipes',
-      '/settings/household/recipes/new',
-    ])
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls([
+        '/settings/household/recipes',
+        '/settings/household/recipes/new',
+      ]),
+    )
     mockUseRouter.mockReturnValue({
       history: { push: mockHistoryPush },
       state: { location: { pathname: '/settings/household/recipes/abc' } },
@@ -239,9 +78,9 @@ describe('useAppNavigation', () => {
 
   it('user can navigate back when only /new pages are in history', () => {
     // Given history only has a /new page
-    mockLoadNavigationHistory.mockReturnValue([
-      '/settings/household/recipes/new',
-    ])
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls(['/settings/household/recipes/new']),
+    )
     mockUseRouter.mockReturnValue({
       history: { push: mockHistoryPush },
       state: { location: { pathname: '/settings/household/recipes/abc' } },
@@ -253,11 +92,9 @@ describe('useAppNavigation', () => {
     )
     result.current.goBack()
 
-    // Then falls back to the fallback path via navigate (not history.push)
-    expect(mockNavigate).toHaveBeenCalledWith({
-      to: '/settings/household/recipes',
-    })
-    expect(mockHistoryPush).not.toHaveBeenCalled()
+    // Then pushes the fallback path, and the history is emptied
+    expect(mockHistoryPush).toHaveBeenCalledWith('/settings/household/recipes')
+    expect(mockSaveNavigationHistory).toHaveBeenCalledWith([])
   })
 
   it('user can navigate back when history is empty and fallback provided', () => {
@@ -272,9 +109,8 @@ describe('useAppNavigation', () => {
     const { result } = renderHook(() => useAppNavigation('/settings'))
     result.current.goBack()
 
-    // Then navigates to fallback path
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/settings' })
-    expect(mockHistoryPush).not.toHaveBeenCalled()
+    // Then pushes the fallback path
+    expect(mockHistoryPush).toHaveBeenCalledWith('/settings')
   })
 
   it('user can navigate back when history is empty and no fallback provided', () => {
@@ -289,17 +125,15 @@ describe('useAppNavigation', () => {
     const { result } = renderHook(() => useAppNavigation())
     result.current.goBack()
 
-    // Then navigates to default home path
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/' })
-    expect(mockHistoryPush).not.toHaveBeenCalled()
+    // Then pushes the default home path
+    expect(mockHistoryPush).toHaveBeenCalledWith('/')
   })
 
   it('user can navigate back to full URL including search params', () => {
     // Given history has a full URL with search params
-    mockLoadNavigationHistory.mockReturnValue([
-      '/?q=milk&f_tag1=abc',
-      '/items/123',
-    ])
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls(['/?q=milk&f_tag1=abc', '/items/123']),
+    )
     mockUseRouter.mockReturnValue({
       history: { push: mockHistoryPush },
       state: { location: { pathname: '/items/123' } },
@@ -311,5 +145,59 @@ describe('useAppNavigation', () => {
 
     // Then navigates to full URL preserving search params
     expect(mockHistoryPush).toHaveBeenCalledWith('/?q=milk&f_tag1=abc')
+  })
+  it('saves the cut history before it pushes the target', () => {
+    // Given Pantry, then the item, then the Tags list
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls([
+        '/?q=milk',
+        '/items/i1/tags',
+        '/settings/household/tags',
+      ]),
+    )
+    mockUseRouter.mockReturnValue({
+      history: { push: mockHistoryPush },
+      state: {
+        location: { pathname: '/settings/household/tags', searchStr: '' },
+      },
+    })
+
+    // When user goes back from the Tags list
+    const { result } = renderHook(() => useAppNavigation('/settings'))
+    result.current.goBack()
+
+    // Then the history is cut after the item, and saved BEFORE the push.
+    // On a real router the order does not change the result today (the
+    // tracker runs in an effect after the push); this pins the defensive
+    // order the hook's comment describes
+    expect(mockSaveNavigationHistory).toHaveBeenCalledWith(
+      entriesFromUrls(['/?q=milk', '/items/i1/tags']),
+    )
+    expect(mockHistoryPush).toHaveBeenCalledWith('/items/i1/tags')
+    const saveOrder = mockSaveNavigationHistory.mock.invocationCallOrder[0]
+    const pushOrder = mockHistoryPush.mock.invocationCallOrder[0]
+    expect(saveOrder).toBeDefined()
+    expect(pushOrder).toBeDefined()
+    expect(saveOrder ?? 0).toBeLessThan(pushOrder ?? 0)
+  })
+
+  it('pushes a fallback with its search string', () => {
+    // Given an empty history on a cart page
+    mockLoadNavigationHistory.mockReturnValue([])
+    mockUseRouter.mockReturnValue({
+      history: { push: mockHistoryPush },
+      state: { location: { pathname: '/shopping/v1', searchStr: '' } },
+    })
+
+    // When user goes back with a fallback that has a search string
+    const { result } = renderHook(() =>
+      useAppNavigation('/shopping?sort=recent&dir=desc'),
+    )
+    result.current.goBack()
+
+    // Then the whole URL is pushed, search string included
+    expect(mockHistoryPush).toHaveBeenCalledWith(
+      '/shopping?sort=recent&dir=desc',
+    )
   })
 })

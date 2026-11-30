@@ -42,4 +42,15 @@ describe('Item detail info tab stories smoke tests', () => {
       await screen.findByRole('switch', { name: /track in measurement/i }),
     ).toBeChecked()
   })
+
+  it('Default shows no manage link in the top bar', async () => {
+    render(<Default />)
+    // Present first: the page has rendered its Save
+    expect(
+      await screen.findByRole('button', { name: /^save$/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /^manage /i }),
+    ).not.toBeInTheDocument()
+  })
 })

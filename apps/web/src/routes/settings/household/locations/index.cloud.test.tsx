@@ -637,7 +637,7 @@ describe('Settings locations page — cloud roles (households H5 task F.3)', () 
       ),
     )
     expect(
-      await screen.findByRole('link', { name: 'Back to locations' }),
+      await screen.findByRole('button', { name: 'Back to locations' }),
     ).toBeInTheDocument()
     expect(mockReorderLocations).not.toHaveBeenCalled()
   })
@@ -677,7 +677,7 @@ describe('Settings locations page — cloud roles (households H5 task F.3)', () 
       ),
     )
     expect(
-      await screen.findByRole('link', { name: 'Back to locations' }),
+      await screen.findByRole('button', { name: 'Back to locations' }),
     ).toBeInTheDocument()
     expect(mockReorderLocations).not.toHaveBeenCalled()
   })

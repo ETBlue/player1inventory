@@ -135,11 +135,23 @@ For each component page, include:
 - Applies to all objects: item, tag, vendor, recipe, shelf
 - Top bar anatomy and visuals for object detail pages
 - Background elevation relative to list pages
-- Back behavior: unsaved changes dialog, when to show
+- Back behavior: unsaved changes dialog, when to show. Where Back goes (the page levels and the rule) is on its own page, `patterns/back-navigation.mdx`; link to it
 - Location history management on tab switch
 - Toolbar consistency rules: button placement and available actions across all object types
 - Layout and spacing grid: consistent structure when navigating between object types
 - Shelf-specific: dual-tab structure (Info + Items tab); Info tab follows standard form behavior
+
+### Page: `patterns/back-navigation.mdx` (new, written 2026-11-30)
+Added by the plan `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`
+(task B.10, design decision 13). Written for designers; a static page, no live demo.
+- The idea in one sentence
+- The six page levels
+- The rule, as numbered steps, and the fallback of each page
+- Back forgets the way it came (the app's Back and the browser's or phone's Back)
+- Examples
+- Mobile and desktop
+- The Backs that do not follow the rule, and why
+- What to decide when you design a new page
 
 ### Page: `patterns/shelf-items.mdx` (new)
 - Items tab anatomy within shelf detail view
@@ -222,6 +234,7 @@ Add to sidebar:
 1. `{ label: 'Principles', slug: 'principles' }` — before Tokens
 2. Under Tokens: `effects`, `theming`, `layout`
 3. Under Patterns: `navigation`, `error-states`, `object-detail`, `shelf-items`, `search-and-create`, `object-cards`
+   (`back-navigation` is added, after Empty States, since 2026-11-30)
 4. `{ label: 'Governance', slug: 'governance' }` — after Voice & Tone
 
 ---
@@ -258,6 +271,7 @@ the test used below, not page length.
 | `tokens/effects.mdx` | Corrected against the implementation |
 | `tokens/theming.mdx` | Corrected against the implementation |
 | `tokens/layout.mdx` | The largest page — global shell, full-page patterns, live layout diagrams, mobile/desktop split, toolbar+list/form model |
+| `patterns/back-navigation.mdx` | 2026-11-30, `feature/settings-link-back-levels` task B.10. Where Back goes: six page levels, the rule, the history cut, examples, mobile and desktop, the Backs outside the rule. Written from the code as built. Nothing tests that it matches the code: a change to the levels or the rule must change this page by hand |
 
 All three Phase-2 "new pages" (`effects`, `theming`, `layout`) exist and are in the sidebar.
 
@@ -281,7 +295,8 @@ Six of the planned pattern pages — `navigation`, `error-states`, `object-detai
 `shelf-items`, `search-and-create`, `object-cards` — plus `governance.mdx`.
 
 The sidebar reflects this: **Tokens got all three of its new entries; Patterns got none of
-its six, and there is no Governance entry.** The "Sidebar changes required" section above
+its six, and there is no Governance entry.** (Patterns has one entry that is not in that list:
+Back Navigation, since 2026-11-30.) The "Sidebar changes required" section above
 is therefore item 2 done, items 1 and 3–4 outstanding.
 
 **Next up: Phase 4 — Patterns.** Three placeholder pages to fill and six to create; it is

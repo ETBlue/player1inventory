@@ -46,6 +46,7 @@ import {
   useActiveLocationRights,
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
+import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -96,6 +97,10 @@ function VendorCart() {
   // and an id that names nothing tells a screen reader nothing.
   const viewOnlyNoteId = useId()
   const navigate = useNavigate()
+  // Back returns to the Shopping list the user came from, with its sort and
+  // direction (`backTarget`, `lib/backTarget.ts`). With no such page in the
+  // history, it opens the list sorted by recent, as before.
+  const { goBack } = useAppNavigation('/shopping?sort=recent&dir=desc')
   const { vendorId: vendorIdParam } = Route.useParams()
   const cartVendorId: string | null =
     vendorIdParam === 'no-vendor' ? null : vendorIdParam
@@ -481,12 +486,7 @@ function VendorCart() {
             variant="neutral-ghost"
             className="-mx-1 lg:w-auto lg:px-3"
             aria-label={t('common.goBack')}
-            onClick={() =>
-              navigate({
-                to: '/shopping',
-                search: { sort: 'recent', dir: 'desc' },
-              })
-            }
+            onClick={goBack}
             icon={<ArrowLeft />}
           >
             <span className="hidden lg:inline">{t('common.goBack')}</span>

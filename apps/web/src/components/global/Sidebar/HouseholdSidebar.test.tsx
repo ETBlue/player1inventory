@@ -8,6 +8,7 @@ import {
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { HouseholdSidebar } from './HouseholdSidebar'
 
@@ -75,22 +76,48 @@ describe('HouseholdSidebar', () => {
     expect(row).toHaveClass('flex')
   })
 
-  it('user goes Back to the last shopping cart, skipping newer non-app pages', async () => {
+  it('user goes Back to the item page they came from', async () => {
     // Given the user opened a cart, then an item, then settings
-    saveNavigationHistory([
-      '/cooking',
-      '/shopping/v1?q=milk',
-      '/items/i1',
-      '/settings/household/shelves',
-    ])
+    saveNavigationHistory(
+      entriesFromUrls([
+        '/cooking',
+        '/shopping/v1?q=milk',
+        '/items/i1',
+        '/settings/household/shelves',
+      ]),
+    )
     const router = renderHouseholdSidebar('/settings/household/shelves')
 
     // When the user presses Back
     await userEvent.click(await screen.findByRole('button', { name: 'Back' }))
 
-    // Then they are on that cart again, with its search string
+    // Then they are on the item page again. An item page is higher than a
+    // settings page, so Back stops there (owner answer 3), not at the cart
     await waitFor(() => {
-      expect(router.state.location.href).toBe('/shopping/v1?q=milk')
+      expect(router.state.location.href).toBe('/items/i1')
+    })
+  })
+
+  it('user goes Back past a list opened from another list in the sidebar', async () => {
+    // Given the user opened an item's Tags tab, then the Tags list, then the
+    // Vendors list through the sidebar
+    saveNavigationHistory(
+      entriesFromUrls([
+        '/',
+        '/items/i1/tags',
+        '/settings/household/tags',
+        '/settings/household/vendors',
+      ]),
+    )
+    const router = renderHouseholdSidebar('/settings/household/vendors')
+
+    // When the user presses Back
+    await userEvent.click(await screen.findByRole('button', { name: 'Back' }))
+
+    // Then the Tags list is skipped (the same level), and they are on the
+    // item's Tags tab again
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/items/i1/tags')
     })
   })
 

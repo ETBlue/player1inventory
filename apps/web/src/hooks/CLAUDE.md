@@ -164,9 +164,55 @@ passes a map, must not ship before PR 4.
 - `useRelationTabSave({ dirty, isPending, canEdit, save })` (`src/hooks/useRelationTabSave.ts`, since 2026-11-28) - what the three relation tabs need from `useItemLayout()`, the same three things `ItemForm` gives Info and Stock: `registerDirtyState(canEdit && dirty)` (and `false` on unmount); `useRegisterSaveControl` with `canSave = dirty && !isPending && canEdit`, so the unsaved-changes dialog's Save runs the tab's `save()`; and `saveSlot` for `TopBarSaveButton`. Read only (`canEdit` false): `dirty: false`, no `SaveControl`, `saveSlot: null`. `save()` must answer `true` or `false` and never reject. Returns `{ canSave, saveSlot }`.
 
 **Navigation:**
-- `useAppNavigation()` (`src/hooks/useAppNavigation.ts`) - Tracks navigation history in sessionStorage, provides `goBack()` function for smart back navigation to previous app page (fallback to home). Uses `router.history.push(previousUrl)` to preserve full URL (including search params) when going back.
-- `useBackToAppPage()` (`src/hooks/useBackToAppPage.ts`, since 2026-11-23) - the "leave settings" Back: returns a function that pushes `lastAppPage(loadNavigationHistory())` (`src/lib/layoutRules.ts`), the last Pantry, Shopping or Cooking URL with its search string, or `/`. Used by the desktop household sidebar's Back and the mobile `/settings` page's Back, so the two cannot drift. Not the same as `useAppNavigation().goBack`, which goes to the previous page of any kind
-- `useNavigationTracker()` (`src/hooks/useNavigationTracker.ts`) - Global hook (used in `__root.tsx`) that records every page visit as a full URL (`pathname + searchStr`) in sessionStorage. When params change on the same page, updates the last entry in place rather than appending a new one.
+- `useAppNavigation(fallback?)` (`src/hooks/useAppNavigation.ts`) - every in-app Back (since
+  2026-11-30; design `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`).
+  `goBack()` reads `app-navigation-history` (`loadNavigationHistory`), asks
+  `backTarget(history, pathname + searchStr, fallback ?? '/')` in `src/lib/backTarget.ts`,
+  saves the CUT history, then `router.history.push(to)`. The fallback is pushed the same way,
+  as a full URL, so a fallback with a search string keeps it (the cart's
+  `/shopping?sort=recent&dir=desc`). The rule: pages have levels (`pageLevel`: 1 Pantry,
+  Shopping, Cooking; 2 a cart; 3 an item, all tabs; 4 `/settings`; 5 a settings list or
+  General, Members, Activity; 6 one settings row, all tabs; `/onboarding`, `/join/…`,
+  `/sign-in`, `/sign-up`, any `…/new` and unknown paths have none and are never a target).
+  Back skips the current page (`isSamePage`: all tabs of one item or one tag, vendor,
+  recipe, shelf or location; a trailing slash and a `#hash` do not count). The page before it
+  (the opener) is the target when it is HIGHER or LOWER (an item opened from a tag's Items
+  tab returns to that tag). An opener at the SAME level is skipped, and so is every older
+  page at the same level or lower; the first HIGHER page is the target. History cut: the
+  entries after the target are dropped. No target: the fallback, and the history becomes
+  `[]` (kept, the fallback page could find the page just left as its opener: a loop). Used by
+  `LayoutInnerPages`, the household sidebar, the mobile `/settings` menu, every settings list
+  and detail page, the location people page and the cart. **A change to the levels or the
+  rule must also change the design guide page
+  `apps/design/src/content/docs/patterns/back-navigation.mdx`** (nothing tests that the two
+  agree). `lib/backTarget.levels.test.ts` has one row per route full path (typed by
+  `FileRoutesByFullPath`), so a new route with no row fails `tsc` (`TS2741`) and the test; it
+  cannot catch a WRONG level. Tests: `useAppNavigation.test.ts` (mocked router) and
+  `useAppNavigation.router.test.tsx` (a real memory router with the tracker).
+  `src/test/setup.ts` removes `app-navigation-history` before every web test; a test that
+  needs a history seeds it after that. (`useBackToAppPage` and `lastAppPage`, the old "last
+  Pantry, Shopping or Cooking page" Back of the settings sidebar and menu, were deleted on
+  2026-11-30.)
+- `useNavigationTracker()` (`src/hooks/useNavigationTracker.ts`) - Global hook (used once, in
+  `__root.tsx`) that records every page visit in `app-navigation-history` (sessionStorage) as
+  a `NavigationEntry` `{ url, index, key }` (`src/lib/navigationHistory.ts`): `url` is
+  `pathname + searchStr`, `index` and `key` are TanStack's `__TSR_index` and `__TSR_key`
+  (`state.key` as a second choice) from the router's location state. It applies
+  `recordVisit(history, visit, { firstInDocument })`, rules R1 to R7, run in the order R1,
+  R2, R3, R6, R4, R5, R7 (the table is in the plan,
+  `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`, *The rules,
+  exactly*): the same key updates the entry (R1); a key held further back cuts the list after
+  it, so the browser's Back cuts the history too (R2); the first location of a document is
+  appended (R3); the same pathname updates the last entry in place (R6, also the push of an
+  in-app Back); the same index replaces it (R4, a TanStack replace); a smaller index with an
+  unknown key keeps the older entries (R5); otherwise append, newest 50 (R7). A missing index
+  or key is stored as `null`. A `pageshow` listener with `event.persisted` (a page restored
+  from the back/forward cache) records the shown location again with
+  `firstInDocument: true`. `loadNavigationHistory` still reads an old list of plain URL
+  strings (and a mix), as entries with `index: null, key: null`. **The tracker depends on
+  two private TanStack fields** (`__TSR_index`, `__TSR_key`, `@tanstack/history`); a
+  TanStack upgrade must re-check them (the tests in `useNavigationTracker.test.tsx` fail if
+  they go).
 - `useIsDesktop()` (`src/hooks/useIsDesktop.ts`) - `true` when the screen is at least the Tailwind `lg` width. It reads `matchMedia('(min-width: 64rem)')` through `useSyncExternalStore`, so JavaScript and the `lg:` classes switch at the same width. Returns `false` when `matchMedia` is missing. Use it only where the width changes what renders (the `/settings` redirect, `isFullscreenPage(pathname, { desktop })`); use `lg:` classes for styling. `src/test/setup.ts` mocks `matchMedia` as always `false`, so tests get the mobile answer; call `mockScreen({ desktop: true })` from `src/test/viewport.ts` for the desktop one.
 
 **Item List State:**

@@ -61,4 +61,11 @@ describe('Item detail tags tab stories smoke tests', () => {
     // Child tag badge is rendered (depth > 0 uses tree connectors, no ↳ prefix)
     expect(await screen.findByText('Vegan')).toBeInTheDocument()
   })
+
+  it('Default shows the Manage tags link in the top bar', async () => {
+    render(<Default />)
+    expect(
+      await screen.findByRole('link', { name: 'Manage tags' }),
+    ).toHaveAttribute('href', '/settings/household/tags')
+  })
 })

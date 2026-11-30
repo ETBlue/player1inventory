@@ -131,7 +131,11 @@ Global `Item`s are **not** touched — an item stocked only in the deleted locat
 
 **Local mode has no such page** (decision T41): the URL redirects to the locations list.
 It is a household detail page, so it is full-screen on every screen size
-(`isFullscreenPage`), with its own **Back to locations** link.
+(`isFullscreenPage`), with its own **Back to locations** button. Since 2026-11-30 it is a
+button that follows the one Back rule (`useAppNavigation('/settings/household/locations')`,
+`lib/backTarget.ts`, design decision 10): it returns to the page the user opened it from,
+and with no history to the Locations list. Before, it was a fixed link to the list. The
+navigation after **Leave** still goes to the list: that is not a Back.
 
 Top to bottom: Back and the location name (as stored, no `capitalize`; `people.unnamed`,
 "Location", when the name is not known: a member with no role, an unknown id, or a failed

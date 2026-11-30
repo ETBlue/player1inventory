@@ -432,6 +432,11 @@
       "saved": "Saved",
       "readsFailed": "Could not load this item's recipes or stock, so it cannot be saved. Reload the page to try again.",
       "tabsLabel": "Item sections",
+      "manage": {
+        "tags": "Manage tags",
+        "vendors": "Manage vendors",
+        "recipes": "Manage recipes"
+      },
       "tabs": {
         "info": "Info",
         "stock": "Stock",

@@ -33,7 +33,10 @@ import {
   RemoveLocationRoleDocument,
   SetLocationRoleDocument,
 } from '@/generated/graphql'
+import { entriesFromUrls } from '@/lib/navigationHistory'
+import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT } from '@/test/appLoad'
 import {
   cloudRoleBaseMocks,
   cloudRoleStorySetup,
@@ -829,7 +832,7 @@ describe('location people page — states', () => {
       await within(page).findByText('You do not have access to this location.'),
     ).toBeInTheDocument()
     expect(
-      within(page).getByRole('link', { name: 'Back to locations' }),
+      within(page).getByRole('button', { name: 'Back to locations' }),
     ).toBeInTheDocument()
     expect(within(page).queryByRole('list')).toBeNull()
   })
@@ -850,6 +853,60 @@ describe('location people page — states', () => {
     server.peopleFail = undefined
     await user.click(within(page).getByRole('button', { name: 'Retry' }))
     expect(await rowOf('vic')).toHaveTextContent('Viewer')
+  })
+})
+
+describe('location people page — Back', () => {
+  it('user goes Back from a location page to the page they opened it from', async () => {
+    // Given the user came to the Kitchen's page from an item's Stock tab. A
+    // made-up opener on purpose: with the Locations list as the opener, a
+    // plain link to the list would pass too
+    saveNavigationHistory(
+      entriesFromUrls([
+        '/',
+        '/items/i1/stock',
+        `/settings/household/locations/${KITCHEN}`,
+      ]),
+    )
+    const router = renderPage(KITCHEN)
+
+    // When the user presses Back
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Back to locations' },
+        APP_LOAD_WAIT,
+      ),
+    )
+
+    // Then they are on the item's Stock tab again
+    await waitFor(() =>
+      expect(router.state.location.href).toBe('/items/i1/stock'),
+    )
+  })
+
+  it('user who opened a location page from a link goes Back to the Locations list', async () => {
+    // Given the user opened the Kitchen's page straight from a link, so the
+    // history holds no other page
+    const router = renderPage(KITCHEN)
+
+    // When the user presses Back
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Back to locations' },
+        APP_LOAD_WAIT,
+      ),
+    )
+
+    // Then they are on the Locations list (the fallback)
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/settings/household/locations',
+      ),
+    )
   })
 })
 

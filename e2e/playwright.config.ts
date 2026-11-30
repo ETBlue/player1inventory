@@ -181,6 +181,9 @@ const CLOUD_SPECS = [
   '**/item-relations-save.spec.ts',
   // Catalog names in two languages, PR 2 task S.6 (2026-11-29). Cloud only.
   '**/catalog-names-api.spec.ts',
+  // A settings link on item tabs, and one Back rule, task B.9 (2026-11-30).
+  // Runs in local too; its location page test is cloud only.
+  '**/settings-link-back.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so

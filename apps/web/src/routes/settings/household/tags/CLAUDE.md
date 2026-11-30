@@ -18,7 +18,7 @@ Uses `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` for accessible d
 
 **Navigation:**
 
-Back button and post-action navigation use smart history tracking (same pattern as vendor detail pages). After successful save, automatically navigates back to previous page. Uses `useAppNavigation()` hook.
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the tag list. After successful save, it goes Back by the same rule (fallback `/`).
 
 **Entry point:** Click tag badge on tags list page (`/settings/household/tags`) to navigate to tag detail page.
 
