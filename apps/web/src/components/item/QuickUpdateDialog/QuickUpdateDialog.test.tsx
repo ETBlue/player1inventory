@@ -1753,9 +1753,9 @@ describe('QuickUpdateDialog — confirm', () => {
   }
 
   const CLOUD_TEXT =
-    'Consumable, package unit and consume amount are shared by every location in this household. The change applies to all of them.'
+    'Consumable, package unit and Amount per Consume are shared by every location in this household. The change applies to all of them.'
   const LOCAL_TEXT =
-    'Consumable, package unit and consume amount are shared by every location. The change applies to all of them.'
+    'Consumable, package unit and Amount per Consume are shared by every location. The change applies to all of them.'
 
   it('user sees no confirm when only the stock changed', async () => {
     // Given the dialog

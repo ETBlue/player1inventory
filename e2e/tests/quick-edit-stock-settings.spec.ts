@@ -201,8 +201,8 @@ async function stockNumbers(
 function confirmText(baseURL: string | undefined): string {
   // `pantry.quickUpdate.settings.confirmCloud` / `.confirmLocal`
   return baseURL === CLOUD_WEB_URL
-    ? 'shared by every location in this household'
-    : 'Consumable, package unit and consume amount are shared by every location. The change applies to all of them.'
+    ? 'Consumable, package unit and Amount per Consume are shared by every location in this household. The change applies to all of them.'
+    : 'Consumable, package unit and Amount per Consume are shared by every location. The change applies to all of them.'
 }
 
 /** Open the quick edit dialog of `name` on the pantry, with the section open. */

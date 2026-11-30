@@ -244,8 +244,8 @@
         "toggle": "Stock settings",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
         "confirmTitle": "Change settings for all locations?",
-        "confirmCloud": "Consumable, package unit and consume amount are shared by every location in this household. The change applies to all of them.",
-        "confirmLocal": "Consumable, package unit and consume amount are shared by every location. The change applies to all of them.",
+        "confirmCloud": "Consumable, package unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
+        "confirmLocal": "Consumable, package unit and Amount per Consume are shared by every location. The change applies to all of them.",
         "apply": "Apply"
       }
     }
