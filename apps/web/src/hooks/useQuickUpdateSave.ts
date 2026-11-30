@@ -105,11 +105,15 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       // `StockFields`' `dueDate?: Date`: the key's presence is the message,
       // see the comment on `QuickUpdateDialogProps`.
       const stockUpdates = stock as Partial<StockFields>
-      const changed = settings
-        ? settingsToItemUpdates(settings.updates)
-        : undefined
+      // A person who may not edit the catalog never sends a setting, even
+      // when a dialog bug hands one over. The server would refuse it, and the
+      // stock change in the same Update would fail with it, every time.
+      const changed =
+        settings && canEditCatalog
+          ? settingsToItemUpdates(settings.updates)
+          : undefined
 
-      // No setting changed: exactly today's write.
+      // No setting changed (or none may be sent): exactly today's write.
       if (!settings || !changed || Object.keys(changed).length === 0) {
         await updateItemAsync({ id: item.id, updates: stockUpdates })
         return
@@ -142,7 +146,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       })
       await updateItemAsync({ id: item.id, updates: stockUpdates })
     },
-    [item, recipes, updateItemAsync, applyUnitSwitchAsync],
+    [item, canEditCatalog, recipes, updateItemAsync, applyUnitSwitchAsync],
   )
 
   return { settingsAccess, save }

@@ -70,11 +70,14 @@ const FLOUR: PantryItem = {
   isActive: true,
 }
 
+// What the person typed in the dialog. The target and refill differ from
+// what the unit switch makes of LOC_A's STORED row (3 and 2), so a test can
+// tell the stored row's conversion from the typed numbers.
 const STOCK: QuickUpdateStockValues = {
   packedQuantity: 3,
   unpackedQuantity: 0,
-  targetQuantity: 3,
-  refillThreshold: 2,
+  targetQuantity: 5,
+  refillThreshold: 4,
   isActive: true,
 }
 
@@ -182,8 +185,8 @@ describe('useQuickUpdateSave — cloud mode', () => {
         input: {
           packedQuantity: 3,
           unpackedQuantity: 0,
-          targetQuantity: 3,
-          refillThreshold: 2,
+          targetQuantity: 5,
+          refillThreshold: 4,
           isActive: true,
         },
       },
@@ -242,8 +245,15 @@ describe('useQuickUpdateSave — cloud mode', () => {
         recipeUpdates: [],
       },
     })
+    // And the second write sets the numbers the person typed, at LOC_A
     expect(cloudServer.calls.useUpsertItemStockMutation).toEqual([
-      expect.objectContaining({ locationId: LOC_A }),
+      expect.objectContaining({
+        locationId: LOC_A,
+        input: expect.objectContaining({
+          targetQuantity: 5,
+          refillThreshold: 4,
+        }),
+      }),
     ])
   })
 
@@ -269,6 +279,37 @@ describe('useQuickUpdateSave — cloud mode', () => {
     expect(result.current.settingsAccess.canEdit).toBe(false)
     expect(result.current.settingsAccess.showReadOnlyNote).toBe(true)
     expect(result.current.settingsAccess.scope).toBe('household')
+  })
+
+  it('a household member saves the stock, and no setting is sent', async () => {
+    // Given the caller is a household member, and a dialog that hands over a
+    // setting anyway (it should not: the fields are read only)
+    cloudServer.queries.useGetHouseholdQuery = {
+      household: {
+        __typename: 'Household',
+        id: 'hh-1',
+        name: 'Home',
+        role: 'member',
+        hasOwner: true,
+        pendingTransfer: null,
+      },
+    }
+    const { result } = await renderWithPlan()
+    const local = { ...storedStockSettings(FLOUR), packageUnit: 'bag' }
+    const plan = planOf(result.current.settingsAccess)(local)
+
+    // When the member presses Update
+    await act(() =>
+      result.current.save(STOCK, {
+        updates: changedStockSettings(FLOUR, local),
+        plan,
+      }),
+    )
+
+    // Then only the stock write is sent: the server would refuse the
+    // setting, and the stock change would fail with it
+    expect(order).toEqual(['useUpsertItemStockMutation'])
+    expect(cloudServer.calls.useUpdateItemMutation).toBeUndefined()
   })
 
   it('while the role loads, canEdit is false and there is no note', async () => {

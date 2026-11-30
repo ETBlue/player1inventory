@@ -30,11 +30,17 @@ import {
 } from '@/lib/itemSettingsChange'
 import { defined } from '@/test/narrow'
 import type { PantryItem } from '@/types'
-import { DEFAULT_LOCATION_ID } from '@/types'
+import { DEFAULT_LOCATION_ID, STOCK_COUNT_LOG_KEY } from '@/types'
 import { useItemStocks } from './useItemStocks'
 import { useQuickUpdateSave } from './useQuickUpdateSave'
 
-const held = vi.hoisted(() => ({ recipes: false, stocks: false }))
+// `recipes` / `stocks`: the read never answers. `failRecipes`: the recipes
+// read fails.
+const held = vi.hoisted(() => ({
+  recipes: false,
+  stocks: false,
+  failRecipes: false,
+}))
 
 vi.mock('@/db/operations', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/db/operations')>()
@@ -42,7 +48,11 @@ vi.mock('@/db/operations', async (importOriginal) => {
   return {
     ...original,
     getRecipes: (...args: Parameters<typeof original.getRecipes>) =>
-      held.recipes ? never() : original.getRecipes(...args),
+      held.failRecipes
+        ? Promise.reject(new Error('The recipes read failed.'))
+        : held.recipes
+          ? never()
+          : original.getRecipes(...args),
     getItemStocks: (...args: Parameters<typeof original.getItemStocks>) =>
       held.stocks ? never() : original.getItemStocks(...args),
   }
@@ -96,6 +106,7 @@ describe('useQuickUpdateSave — local mode', () => {
   beforeEach(async () => {
     held.recipes = false
     held.stocks = false
+    held.failRecipes = false
     await db.items.clear()
     await db.itemStocks.clear()
     await db.recipes.clear()
@@ -110,6 +121,7 @@ describe('useQuickUpdateSave — local mode', () => {
   afterEach(() => {
     held.recipes = false
     held.stocks = false
+    held.failRecipes = false
   })
 
   // Flour, counted in packs, at the active location AND in the Garage. The
@@ -149,6 +161,8 @@ describe('useQuickUpdateSave — local mode', () => {
     const item = await seedFlour()
     const before = defined(await getItem(item.id), 'Flour before')
     const { result } = renderSave(item)
+    // And local mode shares the settings across this device's locations
+    expect(result.current.quick.settingsAccess.scope).toBe('device')
 
     // When the user saves only a new packed amount
     await act(() =>
@@ -255,6 +269,127 @@ describe('useQuickUpdateSave — local mode', () => {
     expect(recipes.find((r) => r.id === bread.id)?.items).toEqual([
       { itemId: item.id, defaultAmount: 4 },
     ])
+  })
+
+  it('user can change the consume amount of an item tracked in ml, and no location is converted', async () => {
+    // Given Milk tracked in ml, 500 ml per bottle, 100 ml per use, stocked at
+    // two locations, and used 230 ml at a time in a recipe
+    const item = await createItem({
+      name: 'Milk',
+      tagIds: [],
+      packageUnit: 'bottle',
+      measurementUnit: 'ml',
+      amountPerPackage: 500,
+      targetUnit: 'measurement',
+      consumeAmount: 100,
+      targetQuantity: 1000,
+      refillThreshold: 500,
+      packedQuantity: 2,
+      unpackedQuantity: 250,
+    })
+    await upsertItemStock(item.id, otherLocationId, {
+      targetQuantity: 1500,
+      refillThreshold: 400,
+      packedQuantity: 1,
+      unpackedQuantity: 100,
+    })
+    const latte = await createRecipe({
+      name: 'Latte',
+      items: [{ itemId: item.id, defaultAmount: 230 }],
+    })
+    const { result } = await renderWithPlan(item)
+
+    // When the user changes only the consume amount, 100 → 50
+    const local = { ...storedStockSettings(item), consumeAmount: 50 }
+    const plan = planOf(result.current.quick.settingsAccess)(local)
+
+    // Then the plan converts no location (the unit did not change) and
+    // moves the one recipe amount to a multiple of 50
+    expect(plan.conversions).toEqual([])
+    expect(plan.adjustments).toEqual([
+      {
+        recipeId: latte.id,
+        recipeName: 'Latte',
+        oldAmount: 230,
+        newAmount: 250,
+      },
+    ])
+
+    // When the user saves
+    await act(() =>
+      result.current.quick.save(stockOf(item), {
+        updates: changedStockSettings(item, local),
+        plan,
+      }),
+    )
+    await settle()
+
+    // Then the item is still in ml, with the new consume amount
+    const after = defined(await getItem(item.id), 'Milk after')
+    expect(after.targetUnit).toBe('measurement')
+    expect(after.consumeAmount).toBe(50)
+    // And neither location's numbers moved
+    const here = defined(await getItemStock(item.id), 'Milk here')
+    expect([
+      here.targetQuantity,
+      here.refillThreshold,
+      here.unpackedQuantity,
+    ]).toEqual([1000, 500, 250])
+    const garage = defined(
+      await getItemStock(item.id, otherLocationId),
+      'Milk in the Garage',
+    )
+    expect([
+      garage.targetQuantity,
+      garage.refillThreshold,
+      garage.unpackedQuantity,
+    ]).toEqual([1500, 400, 100])
+    // And the recipe holds the new amount
+    const recipes = await getRecipes()
+    expect(recipes.find((r) => r.id === latte.id)?.items).toEqual([
+      { itemId: item.id, defaultAmount: 250 },
+    ])
+  })
+
+  it('user can turn Consumable off and change the packed amount, and one stock count row is logged', async () => {
+    // Given Flour at two locations, with no log rows
+    const item = await seedFlour()
+    const { result } = await renderWithPlan(item)
+
+    // When the user turns Consumable off AND changes the packed amount 2 → 4
+    const local = { ...storedStockSettings(item), consumable: false }
+    const plan = planOf(result.current.quick.settingsAccess)(local)
+    await act(() =>
+      result.current.quick.save(
+        { ...stockOf(item), packedQuantity: 4 },
+        { updates: changedStockSettings(item, local), plan },
+      ),
+    )
+    await settle()
+
+    // Then exactly one stock count row is logged, at the active location:
+    // the unit switch writes none, the stock write writes one
+    const logs = await db.inventoryLogs
+      .where('itemId')
+      .equals(item.id)
+      .toArray()
+    expect(
+      logs.map((log) => ({ key: log.logKey, locationId: log.locationId })),
+    ).toEqual([{ key: STOCK_COUNT_LOG_KEY, locationId: DEFAULT_LOCATION_ID }])
+    expect((await getItemStock(item.id))?.packedQuantity).toBe(4)
+  })
+
+  it('user sees why the settings cannot be changed when the recipes read fails', async () => {
+    // Given the recipes read fails, with nothing cached
+    const item = await seedFlour()
+    held.failRecipes = true
+    const { result } = renderSave(item)
+
+    // Then the hook says a read failed, and there is no plan
+    await waitFor(() =>
+      expect(result.current.quick.settingsAccess.readsFailed).toBe(true),
+    )
+    expect(result.current.quick.settingsAccess.plan).toBeNull()
   })
 
   it('settings plan is null until the recipes and the stock rows are read', async () => {
