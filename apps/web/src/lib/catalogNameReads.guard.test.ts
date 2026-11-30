@@ -57,6 +57,7 @@ const HELPER_FILES: Record<string, string> = {
   'lib/catalogNameWrites.ts': 'builds the names map and the mirror on write',
   'lib/catalogNameBackup.ts': 'the names fields of a backup row',
   'lib/deserialization.ts': 'reads `name` and `names` from the wire',
+  'lib/catalogNameRows.ts': 'search, exact match and sort by every name',
 }
 
 /** Reads that are not a catalog row's name for display. */
@@ -225,10 +226,7 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     unit: 1,
     task: 'D.5',
   },
-  'components/tag/TagInfoForm/TagInfoForm.tsx': {
-    name: 4,
-    task: 'D.4, D.5',
-  },
+  'components/tag/TagInfoForm/TagInfoForm.tsx': { name: 4, task: 'D.4, D.5' },
   'components/tag/TagTypeInfoForm/TagTypeInfoForm.tsx': {
     name: 2,
     task: 'D.5',
