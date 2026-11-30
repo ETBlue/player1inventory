@@ -6,7 +6,7 @@ import {
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
 import type { Item, ItemStock, Location, Recipe, RecipeItem } from '@/types'
-import { isConsumable } from '@/types'
+import { DEFAULT_PACKAGE_UNIT, isConsumable } from '@/types'
 
 // What else a change to an item's stock settings rewrites: the recipe
 // amounts that hold the item, and the numbers of every location it is
@@ -252,6 +252,26 @@ export function planItemSettingsChange({
     toNonConsumable,
     removedFromRecipes,
   }
+}
+
+// The unit the item is counted in after a settings change, for the
+// conversion line of the change summary ("Now tracking in {unit}."). A
+// measurement item names its measurement unit; a package item names its
+// package unit, or the default "pack" when that is empty, so the line never
+// reads "Now tracking in ." The Info tab and the quick edit confirm both use
+// it (plan task Q.7).
+export function switchedToUnitOf({
+  targetUnit,
+  measurementUnit,
+  packageUnit,
+}: {
+  targetUnit: 'package' | 'measurement'
+  measurementUnit: string | undefined
+  packageUnit: string | undefined
+}): string {
+  return targetUnit === 'measurement'
+    ? (measurementUnit ?? '')
+    : packageUnit || DEFAULT_PACKAGE_UNIT
 }
 
 // Each adjusted recipe's full item list, with the new amount for this item.

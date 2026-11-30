@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_PACKAGE_UNIT } from '@/types'
 import {
   CONSUME_AMOUNT_MIN,
   calcNewDefault,
@@ -10,6 +11,7 @@ import {
   recipeUpdatesFor,
   stepConsumeAmount,
   storedStockSettings,
+  switchedToUnitOf,
 } from './itemSettingsChange'
 
 const ITEM_ID = 'item-rice'
@@ -424,5 +426,44 @@ describe('recipe amounts after a consume amount change', () => {
     expect(calcRecipeDefaultAfterUnitSwitch(3, 1000, 'measurement', 1.1)).toBe(
       2999.7,
     )
+  })
+})
+
+describe('switchedToUnitOf', () => {
+  it('names the measurement unit for an item tracked in it', () => {
+    expect(
+      switchedToUnitOf({
+        targetUnit: 'measurement',
+        measurementUnit: 'ml',
+        packageUnit: 'bottle',
+      }),
+    ).toBe('ml')
+  })
+
+  it('names the package unit for an item tracked in packages', () => {
+    expect(
+      switchedToUnitOf({
+        targetUnit: 'package',
+        measurementUnit: 'ml',
+        packageUnit: 'bottle',
+      }),
+    ).toBe('bottle')
+  })
+
+  it('names the default package unit when the package unit is empty', () => {
+    expect(
+      switchedToUnitOf({
+        targetUnit: 'package',
+        measurementUnit: undefined,
+        packageUnit: '',
+      }),
+    ).toBe(DEFAULT_PACKAGE_UNIT)
+    expect(
+      switchedToUnitOf({
+        targetUnit: 'package',
+        measurementUnit: undefined,
+        packageUnit: undefined,
+      }),
+    ).toBe(DEFAULT_PACKAGE_UNIT)
   })
 })

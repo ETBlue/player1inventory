@@ -1,6 +1,7 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { screen, userEvent } from 'storybook/test'
+import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import {
   EDITABLE_SETTINGS,
   READ_ONLY_SETTINGS,
@@ -215,4 +216,86 @@ export const SettingsMeasurementLocked: Story = {
     isOpen: true,
   },
   play: openSettings,
+}
+
+// Opens the section, types a new package unit and presses Update: the
+// confirm opens on top (plan task Q.7).
+const openConfirmWithNewPackageUnit = async () => {
+  await openSettings()
+  const field = await screen.findByLabelText('Package Unit')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'bottle')
+  await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+}
+
+// "Change settings for all locations?" after a package unit change: the
+// settings are shared by every location. Nothing else is rewritten, so the
+// confirm has only its sentence. Household wording (cloud).
+export const ConfirmOpen: Story = {
+  name: 'Stock settings — confirm',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+    },
+    isOpen: true,
+    settingsAccess: { ...EDITABLE_SETTINGS, scope: 'household' },
+  },
+  play: openConfirmWithNewPackageUnit,
+}
+
+// The plan of turning Consumable off, for the story below: the item leaves
+// two recipes, and two locations are rounded up to whole packs.
+const NON_CONSUMABLE_PLAN: ItemSettingsPlan = {
+  adjustments: [],
+  conversions: [
+    {
+      locationId: 'loc-kitchen',
+      locationName: 'Kitchen',
+      before: {
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 1.5,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 2 },
+    },
+    {
+      locationId: 'loc-garage',
+      locationName: 'my Garage',
+      before: {
+        unpackedQuantity: 0.5,
+        targetQuantity: 3.5,
+        refillThreshold: 0.5,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 4, refillThreshold: 1 },
+    },
+  ],
+  toNonConsumable: true,
+  removedFromRecipes: 2,
+}
+
+// Consumable turned off: the confirm also lists the recipes the item leaves
+// and each location's numbers, like the Info tab's dialog. Local wording.
+export const ConfirmWithRecipes: Story = {
+  name: 'Stock settings — confirm with recipes and locations',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0.5,
+      targetQuantity: 2.5,
+      refillThreshold: 1.5,
+      consumeAmount: 0.5,
+    },
+    isOpen: true,
+    settingsAccess: { ...EDITABLE_SETTINGS, plan: () => NON_CONSUMABLE_PLAN },
+  },
+  play: async () => {
+    await openSettings()
+    await userEvent.click(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  },
 }

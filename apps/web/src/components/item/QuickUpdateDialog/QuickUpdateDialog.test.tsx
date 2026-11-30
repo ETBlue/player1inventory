@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -1148,6 +1154,14 @@ const packageUnitInput = () => screen.getByLabelText('Package Unit')
 const consumeAmountInput = () => screen.getByLabelText(/amount per consume/i)
 const updateButton = () => screen.getByRole('button', { name: 'Update' })
 
+// The confirm that opens on Update when a setting changed (plan task Q.7).
+const confirmDialog = () => screen.getByRole('alertdialog')
+const applyConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(
+    within(confirmDialog()).getByRole('button', { name: 'Apply' }),
+  )
+}
+
 describe('QuickUpdateDialog — stock settings section', () => {
   it('user sees the Stock settings section closed when the dialog opens, and again closed after close and reopen', async () => {
     // Given the dialog open on an item
@@ -1402,6 +1416,7 @@ describe('QuickUpdateDialog — stock settings section', () => {
     await user.clear(packageUnitInput())
     await user.type(packageUnitInput(), 'bottle')
     await user.click(updateButton())
+    await applyConfirm(user)
 
     // Then only the package unit is handed over, with a plan
     const settings = elementAt(onSubmit.mock.calls, 0)[1]
@@ -1493,6 +1508,7 @@ describe('QuickUpdateDialog — stock settings section', () => {
     expect(consumableSwitch()).not.toBeChecked()
     await user.click(consumableSwitch())
     await user.click(updateButton())
+    await applyConfirm(user)
 
     // Then only Consumable is handed over
     expect(elementAt(onSubmit.mock.calls, 0)[1]?.updates).toEqual({
@@ -1513,6 +1529,7 @@ describe('QuickUpdateDialog — stock settings section', () => {
     )
     expect(consumeAmountInput()).toHaveValue(0.3)
     await user.click(updateButton())
+    await applyConfirm(user)
 
     // Then exactly 0.3 is handed over, and nothing else
     expect(elementAt(onSubmit.mock.calls, 0)[1]?.updates).toEqual({
@@ -1699,6 +1716,7 @@ describe('QuickUpdateDialog — stock settings section', () => {
     await user.clear(packageUnitInput())
     await user.type(packageUnitInput(), 'box')
     await user.click(updateButton())
+    await applyConfirm(user)
 
     // Then only the package unit is handed over, and the plan does not
     // rewrite the recipe for a consume amount that is not saved
@@ -1720,5 +1738,414 @@ describe('QuickUpdateDialog — stock settings section', () => {
     expect(sizeClasses(consumeAmountInput())).toEqual(
       sizeClasses(packedInput()),
     )
+  })
+})
+
+describe('QuickUpdateDialog — confirm', () => {
+  // Changes the package unit to "bottle": a setting change with an empty
+  // plan (no recipe, no other location).
+  const changePackageUnit = async (
+    user: ReturnType<typeof userEvent.setup>,
+  ) => {
+    await openSettings(user)
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'bottle')
+  }
+
+  const CLOUD_TEXT =
+    'Consumable, package unit and consume amount are shared by every location in this household. The change applies to all of them.'
+  const LOCAL_TEXT =
+    'Consumable, package unit and consume amount are shared by every location. The change applies to all of them.'
+
+  it('user sees no confirm when only the stock changed', async () => {
+    // Given the dialog
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+
+    // When the user changes only the packed amount and presses Update
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await user.click(updateButton())
+
+    // Then the stock is saved at once, with no confirm
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('user sees the confirm, with the household wording, when a setting changed', async () => {
+    // Given a cloud owner (the settings are shared by the household)
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit, {
+      ...EDITABLE_SETTINGS,
+      scope: 'household',
+    })
+
+    // When the user changes the package unit and presses Update
+    await changePackageUnit(user)
+    await user.click(updateButton())
+
+    // Then the confirm asks first, with the household wording, and nothing
+    // is saved yet
+    expect(confirmDialog()).toHaveAccessibleName(
+      'Change settings for all locations?',
+    )
+    expect(confirmDialog()).toHaveAccessibleDescription(CLOUD_TEXT)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('user sees the local wording in local mode', async () => {
+    // Given local mode (the settings are shared by this device's locations)
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+
+    // When the user changes the package unit and presses Update
+    await changePackageUnit(user)
+    await user.click(updateButton())
+
+    // Then the confirm uses the local wording, not the household one
+    expect(confirmDialog()).toHaveAccessibleDescription(LOCAL_TEXT)
+    expect(
+      within(confirmDialog()).queryByText(CLOUD_TEXT),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user can cancel the confirm, keep every value and write nothing', async () => {
+    // Given the confirm open after a stock change and a setting change
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await changePackageUnit(user)
+    await user.click(updateButton())
+    expect(confirmDialog()).toBeInTheDocument()
+
+    // When the user presses Cancel
+    await user.click(
+      within(confirmDialog()).getByRole('button', { name: 'Cancel' }),
+    )
+
+    // Then the confirm closes, the quick edit dialog keeps every value, and
+    // nothing is written
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('spinbutton', { name: 'Packed (bottle)' }),
+    ).toHaveValue(2)
+    expect(packageUnitInput()).toHaveValue('bottle')
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // And Escape closes a second confirm the same way
+    await user.click(updateButton())
+    expect(confirmDialog()).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('user can apply, and the settings and the stock are handed over together', async () => {
+    // Given the confirm open after a stock change and a setting change
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await changePackageUnit(user)
+    await user.click(updateButton())
+
+    // When the user presses Apply
+    await applyConfirm(user)
+
+    // Then ONE call hands over the stock and the changed setting with its plan
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    const [stock, settings] = elementAt(onSubmit.mock.calls, 0)
+    expect(stock.packedQuantity).toBe(2)
+    expect(settings?.updates).toEqual({ packageUnit: 'bottle' })
+    expect(settings?.plan).toEqual({
+      adjustments: [],
+      conversions: [],
+      toNonConsumable: false,
+      removedFromRecipes: 0,
+    })
+  })
+
+  it("user sees the recipes the item leaves and each location's numbers in the confirm", async () => {
+    // Given a consumable item with NO package unit, in two recipes, stocked
+    // with fractions at this location and at "my Garage", and the real plan
+    // builder
+    const user = userEvent.setup()
+    const item = makeItem({
+      consumeAmount: 0.5,
+      packageUnit: '',
+      unpackedQuantity: 0.5,
+      targetQuantity: 2.5,
+      refillThreshold: 1.5,
+    })
+    const settingsAccess: QuickUpdateSettingsAccess = {
+      ...EDITABLE_SETTINGS,
+      plan: (next) =>
+        planItemSettingsChange({
+          item,
+          next: {
+            ...next,
+            targetUnit: item.targetUnit,
+            amountPerPackage: item.amountPerPackage,
+          },
+          recipes: [
+            {
+              id: 'recipe-1',
+              name: 'soup',
+              items: [{ itemId: item.id, defaultAmount: 1 }],
+            },
+            {
+              id: 'recipe-2',
+              name: 'stew',
+              items: [{ itemId: item.id, defaultAmount: 0.5 }],
+            },
+          ],
+          stocks: [
+            {
+              locationId: 'loc-kitchen',
+              unpackedQuantity: 0.5,
+              targetQuantity: 2.5,
+              refillThreshold: 1.5,
+            },
+            {
+              locationId: 'loc-garage',
+              unpackedQuantity: 0.5,
+              targetQuantity: 3.5,
+              refillThreshold: 0.5,
+            },
+          ],
+          locations: [
+            { id: 'loc-kitchen', name: 'Kitchen' },
+            { id: 'loc-garage', name: 'my Garage' },
+          ],
+        }),
+    }
+    renderDialog(item, settingsSubmitSpy(), settingsAccess)
+
+    // When the user turns Consumable off and presses Update
+    await openSettings(user)
+    await user.click(consumableSwitch())
+    await user.click(updateButton())
+
+    // Then the confirm names the recipes the item leaves, and the default
+    // package unit in the conversion line ("pack", not an empty unit)
+    const confirm = confirmDialog()
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('It will be removed from 2 recipes'),
+    )
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('Now counting whole pack.'),
+    )
+    // And one row per location, each with its before and after numbers
+    // (the header row has no cells, so it gives an empty list)
+    const rowText = within(confirm)
+      .getAllByRole('row')
+      .map((row) =>
+        within(row)
+          .queryAllByRole('cell')
+          .map((cell) => cell.textContent),
+      )
+    expect(rowText).toContainEqual(['Kitchen', '0.5 → 0', '2.5 → 3', '1.5 → 2'])
+    expect(rowText).toContainEqual([
+      'my Garage',
+      '0.5 → 0',
+      '3.5 → 4',
+      '0.5 → 1',
+    ])
+  })
+
+  it('user sees each recipe amount that changes in the confirm', async () => {
+    // Given an item in a recipe at 3, with consume amount 1, and the real
+    // plan builder
+    const user = userEvent.setup()
+    const item = makeItem({ consumeAmount: 1 })
+    const settingsAccess: QuickUpdateSettingsAccess = {
+      ...EDITABLE_SETTINGS,
+      plan: (next) =>
+        planItemSettingsChange({
+          item,
+          next: {
+            ...next,
+            targetUnit: item.targetUnit,
+            amountPerPackage: item.amountPerPackage,
+          },
+          recipes: [
+            {
+              id: 'recipe-1',
+              name: 'soup',
+              items: [{ itemId: item.id, defaultAmount: 3 }],
+            },
+          ],
+          stocks: [],
+          locations: [],
+        }),
+    }
+    renderDialog(item, settingsSubmitSpy(), settingsAccess)
+
+    // When the user steps the consume amount to 1.1 and presses Update
+    await openSettings(user)
+    await user.click(
+      screen.getByRole('button', { name: 'Increase consume amount' }),
+    )
+    await user.click(updateButton())
+
+    // Then the confirm says what changed and lists the recipe row
+    const confirm = confirmDialog()
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('Amount per consume changed from 1 to 1.1.'),
+    )
+    const soupRow = within(confirm).getByRole('row', { name: /soup/ })
+    expect(
+      within(soupRow)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['soup', '3', '3.3'])
+  })
+
+  it('user sees a gap between the confirm sentence and the change lines', async () => {
+    // Given a change whose plan rewrites recipes (Consumable off, in a recipe)
+    const user = userEvent.setup()
+    const item = makeItem({ consumeAmount: 1 })
+    renderDialog(item, settingsSubmitSpy(), {
+      ...EDITABLE_SETTINGS,
+      plan: () => ({
+        adjustments: [],
+        conversions: [],
+        toNonConsumable: true,
+        removedFromRecipes: 1,
+      }),
+    })
+    await openSettings(user)
+    await user.click(consumableSwitch())
+    await user.click(updateButton())
+
+    // Then the recipe line sits in a block with a top margin, so it does not
+    // run into the confirm sentence
+    const line = within(confirmDialog()).getByText(
+      /It will be removed from 1 recipe/,
+    )
+    expect(line.parentElement).toHaveClass('mt-2', 'block')
+  })
+
+  it('user sees Apply spin, with Cancel and Escape off, while the save runs', async () => {
+    // Given a save that does not end yet
+    const user = userEvent.setup()
+    let finish: () => void = () => {}
+    const onSubmit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+    await changePackageUnit(user)
+    await user.click(updateButton())
+
+    // When the user presses Apply
+    await applyConfirm(user)
+
+    // Then the confirm stays open, Apply is busy, and Cancel and Escape are off
+    const apply = within(confirmDialog()).getByRole('button', {
+      name: 'Apply',
+    })
+    expect(apply).toBeDisabled()
+    expect(
+      within(confirmDialog()).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(confirmDialog()).toBeInTheDocument()
+
+    // And when the save ends, the confirm closes
+    finish()
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('user sees a failed save message in the dialog, with every value kept, and can try again', async () => {
+    // Given the first save fails and the second works
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    onSubmit.mockRejectedValueOnce(new Error('network'))
+    const plan = vi.fn(() => ({
+      adjustments: [],
+      conversions: [],
+      toNonConsumable: false,
+      removedFromRecipes: 0,
+    }))
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit, {
+      ...EDITABLE_SETTINGS,
+      plan,
+    })
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await changePackageUnit(user)
+    await user.click(updateButton())
+
+    // When the user presses Apply and the save fails
+    await applyConfirm(user)
+
+    // Then the confirm closes, and the quick edit dialog says why and keeps
+    // every value
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not save the change. Please try again.',
+    )
+    expect(
+      screen.getByRole('spinbutton', { name: 'Packed (bottle)' }),
+    ).toHaveValue(2)
+    expect(packageUnitInput()).toHaveValue('bottle')
+
+    // When the user tries again
+    await user.click(updateButton())
+    await applyConfirm(user)
+
+    // Then a NEW plan was built for the second confirm, and the save is sent
+    // again
+    expect(plan).toHaveBeenCalledTimes(2)
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(elementAt(onSubmit.mock.calls, 1)[1]?.updates).toEqual({
+      packageUnit: 'bottle',
+    })
+  })
+
+  it('a member never sees the confirm', async () => {
+    // Given a household member (the three settings are read only)
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit, READ_ONLY_SETTINGS)
+    await openSettings(user)
+
+    // When the member tries to type a package unit, changes the stock and
+    // presses Update
+    await user.type(packageUnitInput(), 'x')
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await user.click(updateButton())
+
+    // Then no confirm shows, and only the stock is handed over
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(elementAt(onSubmit.mock.calls, 0)[1]).toBeUndefined()
+  })
+
+  it('user cannot open the confirm while the changed consume amount is not valid', async () => {
+    // Given the dialog with an emptied consume amount (a setting change that
+    // is not valid)
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+    await openSettings(user)
+    await user.clear(consumeAmountInput())
+
+    // When the user presses Update
+    await user.click(updateButton())
+
+    // Then Update is off, so no confirm opens and nothing is handed over
+    expect(updateButton()).toBeDisabled()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })

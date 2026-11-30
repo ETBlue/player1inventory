@@ -36,10 +36,11 @@ import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import {
   planItemSettingsChange,
   recipeUpdatesFor,
+  switchedToUnitOf,
 } from '@/lib/itemSettingsChange'
 import { showSaveError } from '@/lib/saveError'
 import type { Item, PantryItem, StockConfigFields, StockFields } from '@/types'
-import { DEFAULT_PACKAGE_UNIT, isConsumable, isStockActive } from '@/types'
+import { isConsumable, isStockActive } from '@/types'
 
 export const Route = createFileRoute('/items/$id/')({
   component: ItemInfoTab,
@@ -371,10 +372,11 @@ function ItemInfoTab() {
   }
 
   const hasConversions = (pending?.conversions.length ?? 0) > 0
-  const switchedToUnit =
-    pending?.values.targetUnit === 'measurement'
-      ? pending.values.measurementUnit
-      : (pending?.values.packageUnit ?? '') || DEFAULT_PACKAGE_UNIT
+  const switchedToUnit = switchedToUnitOf({
+    targetUnit: pending?.values.targetUnit ?? 'package',
+    measurementUnit: pending?.values.measurementUnit,
+    packageUnit: pending?.values.packageUnit,
+  })
 
   return (
     <div className="p-4 pb-16 bg-background-elevated min-h-[100cqh]">

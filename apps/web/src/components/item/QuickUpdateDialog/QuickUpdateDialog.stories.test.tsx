@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './QuickUpdateDialog.stories'
@@ -18,6 +18,8 @@ const {
   SettingsOpen,
   SettingsReadOnly,
   SettingsMeasurementLocked,
+  ConfirmOpen,
+  ConfirmWithRecipes,
 } = composeStories(stories)
 
 // Default story: mockItem — targetUnit:'package', packageUnit:'gallon',
@@ -393,5 +395,34 @@ describe('QuickUpdateDialog — stock settings stories', () => {
     expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
       'readonly',
     )
+  })
+})
+
+// `.run()` runs each story's `play`, which changes a setting and presses
+// Update, so the confirm opens on top.
+describe('QuickUpdateDialog — confirm stories', () => {
+  it('ConfirmOpen shows the confirm with the household wording', async () => {
+    await ConfirmOpen.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveAccessibleName('Change settings for all locations?')
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('every location in this household'),
+    )
+    expect(within(confirm).getByRole('button', { name: 'Apply' })).toBeEnabled()
+  })
+
+  it('ConfirmWithRecipes shows the recipe line and a row per location', async () => {
+    await ConfirmWithRecipes.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveAccessibleName('Change settings for all locations?')
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('It will be removed from 2 recipes'),
+    )
+    const garageRow = within(confirm).getByRole('row', { name: /my Garage/ })
+    expect(
+      within(garageRow)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['my Garage', '0.5 → 0', '3.5 → 4', '0.5 → 1'])
   })
 })
