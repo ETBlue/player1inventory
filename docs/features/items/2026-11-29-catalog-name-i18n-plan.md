@@ -1579,6 +1579,42 @@ more component and its story.
   files for the four edit pages. Design doc *As built: PR 5*. `docs/INDEX.md`.
 - Gate, then `pnpm test:e2e:all`.
 
+**As built / corrections (F.5, and F.1 and F.2, which had no block):**
+
+- **F.1** (`7b6f9088`, review fixes `37bd4fca`): as planned. Added in review: `inputProps`
+  and a forwarded ref reach the app-language input (for the F.3 combobox); the error has
+  the id `${id}-error` and the input names it in `aria-describedby`; the summary value
+  carries the input classes (`capitalize`). The fold inputs' accessible names are
+  `common.nameInLanguage` ("Name (Traditional Chinese)").
+- **F.2** (`7ea5574d`, `5a2ae23f`, `82a99030`, `8cd7d9cb`): the six edit forms as planned.
+  **Changed by the owner (2026-12-01):** every create uses the app-language field and stores
+  the typed text under the app language, in this PR: 17 paths, 6 of them creates from a
+  search row (the four Settings Items tabs, the pantry shelf view, the cart page). Whether
+  the search creates should follow the rule is an open owner question. `AddNameDialog` keeps
+  its string API (locations use it) and gained `inputClassName`, so vendor and location
+  names keep their casing. 34 E2E `getByLabel('Name')` lines became exact.
+- **F.5 E2E**: 5 tests in `e2e/tests/catalog-names.spec.ts` (own fixture, every write read
+  back from the backend) and 4 axe scans in `a11y.spec.ts`. The table, with the mutation
+  that turned each red in `local` and `cloud`, is in `e2e/CLAUDE.md`. The scans open the
+  fold FIRST: a click outside the unit list closes it. A scan with the list's rows made
+  `role="presentation"` failed with `aria-required-children`, so the scan reaches the portal.
+- **The flaky search test was a page bug.** `catalogNames.search.test.tsx` › *user finds 牛奶
+  by "mil" on the recipes Items tab* failed about 1 run in 3: the recipe Items tab drew its
+  rows before `useRecipe` answered, so every item showed unchecked, then the assigned ones
+  were mounted again in their own group and the row the test held left the page. Probed: it
+  failed in each run where the items loaded first (4 of 4) and passed in each other run.
+  Fix: the rows wait for the recipe (`e7bc269e`); new test `items.recipeLoad.test.tsx` (red
+  before, green after); the old test passed 12 of 12 runs.
+- **Not fixed:** `ImportCard/index.test.tsx` › *user in a TW app sees the TW name of a
+  conflicting item* (`Unable to find role="dialog"` in two whole web runs under load). It
+  passed 8 of 8 alone, 6 of 6 as a file, 20 of 20 with 10 copies at once; no cause proved.
+- **Stale carry note:** `NewItemDialog`'s Escape guard was removed in the F.3 review (the
+  popover is its own Radix layer), and `NewItemDialog.cloud.test.tsx` tests Escape on the
+  open list.
+- **Gate**, 2026-12-01: `pnpm lint`, `pnpm build` (no `TS6385`), `build-storybook`,
+  `pnpm check` all exit 0. `pnpm test`: web 5209 in 463 files (5208 in 462 before F.5),
+  server 3270 in 98, `scripts/spec` 80. `pnpm test:e2e:all`: `local` 250 passed / 17 skipped (5m39s), `cloud` 283 passed / 10 skipped (5m24s), `cloud-neon` 41 passed (12m11s), `pwa` 83 passed (1m56s); all four green on the first run, no retry. The 34 exact `getByLabel('Name')` lines of `82a99030` ran here for the first time.
+
 ---
 
 ## PR 6: template suggestions — `feature/catalog-name-i18n-suggestions`
