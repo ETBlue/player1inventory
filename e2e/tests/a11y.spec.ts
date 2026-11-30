@@ -740,6 +740,16 @@ const RELATION_BADGE_NAMES = {
   recipes: 'test recipe',
 } as const
 
+// The gear link in the item top bar, left of Save, on these three tabs only
+// (`items.detail.manage.*`, src/routes/items/$id.tsx). Each scan checks it is
+// on screen first: a scan of a page without it would pass and prove nothing
+// about it.
+const MANAGE_LINK_NAMES = {
+  tags: 'Manage tags',
+  vendors: 'Manage vendors',
+  recipes: 'Manage recipes',
+} as const
+
 async function openItemTabWithPress(
   page: import('@playwright/test').Page,
   itemId: string,
@@ -763,6 +773,9 @@ async function openItemTabWithPress(
   await expect(
     page.getByRole('button', { name: 'Save', exact: true }),
   ).toBeEnabled()
+  await expect(
+    page.getByRole('link', { name: MANAGE_LINK_NAMES[tab], exact: true }),
+  ).toBeVisible()
   await page.waitForLoadState('networkidle')
 }
 
@@ -1824,6 +1837,44 @@ test.describe('mobile viewport a11y', () => {
 
     // Then there should be no violations (including the bottom Navigation component)
     await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // The item Tags tab on a phone: the gear link and Save share the top bar
+  // with the item name (design 2026-11-30, settings link and Back levels)
+  test('user can view the item tags tab with its settings link without accessibility violations on mobile', async ({
+    page,
+  }) => {
+    // Given a seeded item and one tag it does not have
+    const itemId = await seedItem(page)
+    await seedTag(page)
+
+    // When the user opens the item tags tab and presses that badge. The
+    // helper checks the Manage tags link and Save are on screen.
+    await openItemTabWithPress(page, itemId, 'tags')
+    await injectAxe(page)
+
+    // Then there should be no violations beyond the known tag badge
+    // contrast defect (KNOWN_TAG_BADGE_DEFECTS in e2e/helpers/axe.ts)
+    await checkA11yAllowingKnownTagBadgeDefects(page)
+  })
+
+  test('user can view the item tags tab with its settings link without accessibility violations on mobile in dark mode', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('theme-preference', 'dark')
+    })
+    // Given a seeded item and one tag it does not have
+    const itemId = await seedItem(page)
+    await seedTag(page)
+
+    // When the user opens the item tags tab and presses that badge
+    await openItemTabWithPress(page, itemId, 'tags')
+    await injectAxe(page)
+
+    // Then there should be no violations beyond the known tag badge
+    // contrast defect
+    await checkA11yAllowingKnownTagBadgeDefects(page)
   })
 })
 

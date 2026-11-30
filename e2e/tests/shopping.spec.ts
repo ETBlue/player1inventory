@@ -410,17 +410,12 @@ test('user can see vendor cart cards on the shopping page', async ({
   await expect(shopping.getVendorCartCard('iHerb E2E')).toBeVisible()
 })
 
-test('user can navigate into a vendor cart and back to the list', async ({
-  page,
-  baseURL,
-}) => {
-  test.skip(
-    baseURL === CLOUD_WEB_URL,
-    'IndexedDB seeding not applicable in cloud mode',
-  )
+/**
+ * Seeds one vendor ("Nav Vendor E2E") with one item in its cart, in local
+ * mode (IndexedDB). Used by the two cart Back tests below.
+ */
+async function seedNavVendorCart(page: Page): Promise<void> {
   const pantry = new PantryPage(page)
-  const shopping = new ShoppingPage(page)
-
   await pantry.navigateTo()
 
   const vendorId = 'vendor-nav-e2e'
@@ -478,6 +473,19 @@ test('user can navigate into a vendor cart and back to the list', async ({
 
   await splitInlineStock(page)
   await relocateCarts(page)
+}
+
+test('user can navigate into a vendor cart and back to the list', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'IndexedDB seeding not applicable in cloud mode',
+  )
+  const shopping = new ShoppingPage(page)
+
+  await seedNavVendorCart(page)
 
   // Navigate to shopping index
   await shopping.navigateTo()
@@ -494,6 +502,39 @@ test('user can navigate into a vendor cart and back to the list', async ({
   await shopping.clickBack()
   await expect(page).toHaveURL(/\/shopping(\?|$)/)
   await expect(shopping.getVendorCartCard('Nav Vendor E2E')).toBeVisible()
+})
+
+test('user goes Back from a cart to the Shopping list with the sort they chose', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'IndexedDB seeding not applicable in cloud mode',
+  )
+  const shopping = new ShoppingPage(page)
+
+  // Given one vendor cart, and the Shopping list sorted by name (A–Z).
+  // "recent" is the Back fallback, so a Back that ignores the history would
+  // land on sort=recent and fail.
+  await seedNavVendorCart(page)
+  await shopping.navigateTo()
+  await expect(shopping.getVendorCartCard('Nav Vendor E2E')).toBeVisible()
+  // The sort menu trigger shows the current sort, "Last purchased"
+  // (src/routes/shopping/index.tsx, shopping.cartList.sort.*)
+  await page.getByRole('button', { name: 'Last purchased' }).click()
+  await page.getByRole('menuitem', { name: 'A–Z' }).click()
+  await expect(page).toHaveURL(/sort=alpha/)
+
+  // When the user opens the cart and presses Go back
+  await shopping.clickVendorCartCard('Nav Vendor E2E')
+  await expect(page).toHaveURL(/\/shopping\/.+/)
+  await shopping.clickBack()
+
+  // Then the Shopping list shows, still sorted by name
+  expect(new URL(page.url()).pathname).toBe('/shopping')
+  expect(new URL(page.url()).searchParams.get('sort')).toBe('alpha')
+  await expect(page.getByRole('button', { name: 'A–Z' })).toBeVisible()
 })
 
 test('user can checkout from a vendor cart without affecting another vendor cart', async ({
