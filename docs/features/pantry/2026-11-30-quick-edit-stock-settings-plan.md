@@ -1,0 +1,641 @@
+# Plan: stock settings in the quick edit dialog
+
+Date: 2026-11-30. Design: `2026-11-30-quick-edit-stock-settings-design.md` (approved).
+Brainstorming log: `2026-11-30-brainstorming-quick-edit-stock-settings.md`. Both are in this
+folder.
+
+Branch: `feature/quick-edit-stock-settings`, from `origin/develop` at `f2b571f3`. One PR into
+`develop`. Web only: no server, GraphQL, Prisma or Dexie change. No migration. No deploy order
+to choose: the web uses only mutations the deployed server already has (`updateItem`,
+`upsertItemStock`, `applyUnitSwitch`).
+
+**Read first:** the design, then the root `CLAUDE.md` (*Verification Gate*, *Proving a Test
+Works*, *Component Development*, *A11y Testing*, *E2E Test Format*), `e2e/CLAUDE.md`,
+`apps/web/src/components/CLAUDE.md` (`QuickUpdateDialog`, `QuantityStepper`, `ItemForm`),
+`apps/web/src/routes/items/CLAUDE.md` (*The unit-switch dialog lives on Info*, *The Consumable
+switch*, *Save waits for the recipes and the stock rows*).
+
+**Every task:** TDD. Write the failing test, see it red, write the code, see it green. Run the
+Verification Gate (below) at the end of the task. Commit per task, by path, with a scope, in
+plain English, ending with the `Co-Authored-By` line. Check each commit with `git show` (lint-staged
+can change a staged file). Report each mutation check you ran and that it went red. Restore a
+mutation from a copy of the green file, never with `git checkout --` while the branch has
+uncommitted work. Report what this plan got wrong.
+
+**Measure, do not quote.** Take your own baseline of the counts in *Counts* before task Q.1.
+
+## What the user gets
+
+Once merged into `develop` AND released to `main`:
+
+- A **Stock settings** section at the bottom of the quick edit dialog (the pantry's calculator
+  button). It is closed each time the dialog opens. One press opens it.
+- In it: **Consumable**, **Package Unit** and **Amount per Consume**, with the same labels,
+  hints and checks as the item's Info tab.
+- The dialog reacts at once: Consumable off shows the one **Amount** row, the squares and no
+  "Expires on"; a new package unit shows in the Packed / Amount label.
+- One **Update** button, as today. When a setting changed, a second dialog first says that the
+  settings apply to every location (cloud: every location of the household). When the change
+  also rewrites other things, the same dialog lists them, exactly like the Info tab does:
+  the recipes the item leaves, the recipe amounts that change, and each location's numbers.
+- A household `member` who may change the stock here sees the three settings read only, with
+  the line "Only a household owner or manager can change this."
+- An item tracked in a measurement unit cannot be made non-consumable here. The switch is off
+  and a line says to use the Info tab (see *Solutions*, decision 3).
+
+## What the developer gets
+
+| Gain | Detail |
+|---|---|
+| One rule for "what else a settings change rewrites" | the Info tab's `buildAdjustments` and `buildStockConversions` move into a pure module, `lib/itemSettingsChange.ts`, used by both surfaces. A pure function gets unit tests; today the rule is tested only through the whole Info page |
+| One set of three fields | `StockSettingsFields` renders Consumable, Package Unit and Amount per Consume for `ItemForm` and for the dialog. The labels, hints, `aria-describedby` and the error are tested once |
+| One summary of the change | `ItemSettingsChangeSummary` renders the recipe and location lines and tables for the Info tab's converted amounts dialog and for the new confirm |
+| Four copies of the save become one | the four pantry views each hold the same 25 lines of quick update save code. `useQuickUpdateSave` holds it once |
+| A caller cannot forget the settings | `settingsAccess` is a REQUIRED prop of `QuickUpdateDialog`, so `tsc` fails on a caller, a story or a test that leaves it out |
+
+Costs, said plainly:
+
+- **More reads when the dialog opens.** The hook reads `useRecipes()`, `useItemStocks(itemId)`
+  and `useLocations()`. Recipes and locations are usually cached already. In cloud,
+  `ItemStocksForItem` is one more request per dialog open (it is not cached on the pantry).
+- **Two writes in one case.** When the change needs the unit switch path (Consumable off,
+  or a consume amount change that moves recipe amounts), Update sends `applyUnitSwitch` and then
+  the stock write. Not one transaction. See *Saving* below for why that is safe.
+- **The Info tab is refactored** (tasks Q.1 and Q.2). The existing Info tab tests are the
+  guard; the refactor must leave every one of them green with no change to the test files.
+- **A behaviour change:** the dialog seeds its values only when it opens, no longer when the
+  item changes while it is open (task Q.5). A live update from another tab no longer resets
+  what the person is typing. This is needed for a failed second write (see *Saving*).
+
+## Solutions
+
+### 1. Shared fields: a small shared component, not reuse of `ItemForm`
+
+**Picked: a new presentational component `StockSettingsFields`**
+(`components/item/StockSettingsFields/`), used by `ItemForm`'s info section and by the dialog.
+
+Rejected: rendering `ItemForm sections={['info']}` inside the dialog, or adding a third
+`sections` value. `ItemForm` is a `<form>` that holds all 18 values, a dirty baseline, a Save
+portal and the unit switch handlers. Inside a dialog that already has its own state and its own
+Update button it would mean two forms, two dirty rules and two Save buttons. A small component
+that takes values and callbacks and holds no state fits both.
+
+What the component owns, and what it does not:
+
+| Owns | Does not own |
+|---|---|
+| the markup, labels, hints, `aria-describedby`, the `UnitInline` after "Amount per Consume", the error text slot, `readOnly`, the ids it is given | any state, the number parsing (the caller passes `consumeAmountInputProps`), the conversion that turning Consumable off runs |
+
+**The ids are props.** `ItemForm` passes `consumable`, `packageUnit` and `consumeAmount`, the
+ids it uses today, because E2E reads `#packageUnit` (`e2e/tests/onboarding.spec.ts:191`) and
+`#consumeAmount` (`e2e/pages/ItemPage.ts:360`, `e2e/tests/a11y.spec.ts:1920`). The dialog passes
+`quickUpdateConsumable`, `quickUpdatePackageUnit`, `quickUpdateConsumeAmount`.
+
+**Amount per Consume is a number field, not a `QuantityStepper`.** The design table says
+`QuantityStepper`, and also says "same labels, hints and validation as the Info tab". Those two
+cannot both hold: the Info tab has a plain number field, and the consume amount has no natural
+step for `+` and `−` (it IS the step of the other fields). One shared field must have one form,
+so the plan keeps the Info tab's form. See *What the design got wrong*, item 1.
+
+There are no package unit suggestions anywhere today (`ItemForm` has a plain `Input`), so the
+dialog has none either.
+
+### 2. How "changed" is computed
+
+The dialog compares its local values with the item's STORED values, field by field:
+
+| Field | Stored value | Changed when |
+|---|---|---|
+| Consumable | `isConsumable(item)` | local `!==` stored |
+| Package Unit | `item.packageUnit ?? ''` | the local text `!==` stored (no trim, the same as the Info tab's `buildInfoUpdates`) |
+| Amount per Consume | `item.consumeAmount` | the parsed local number `!==` stored |
+
+A value typed back to the original is NOT a change, because the comparison is with the stored
+value, not with "was the field touched". `1.0` typed over `1` is not a change (the numbers are
+equal). Turning Consumable off and on again restores a snapshot (decision 4), so it is not a
+change either. The helper is `changedStockSettings(item, local)` in `lib/itemSettingsChange.ts`;
+it returns only the changed keys, and `{}` when none changed.
+
+An empty Package Unit is sent as `packageUnit: undefined` (the key present), the Info tab's
+rule: `toUpdateItemInput` sends it as `null` in cloud and local `updateItem` clears it.
+
+### 3. Turning Consumable off on a measurement item stays on the Info tab
+
+On the Info tab, Consumable off on an item tracked in a measurement unit also turns "Track in
+measurement" off: `targetUnit` becomes `package` and the consume amount is divided by
+`amountPerPackage` (`handleConsumableChange` → `handleTargetUnitChange` in `ItemForm.tsx`).
+Doing the same in the dialog would need a FOURTH field in the write (`targetUnit`) and a unit
+conversion of the dialog's own numbers.
+
+**Picked: in the dialog, the Consumable switch is disabled for a consumable item whose
+`targetUnit` is `measurement`**, with the line `pantry.quickUpdate.settings.consumableOnInfoTab`.
+Turning a non-consumable item back ON is allowed (it is a plain write, and such an item is
+always in packages after the Info tab's switch). So the write keeps the three fields only, as
+the brief asked, and the two branches merge cleanly. This is owner question 1.
+
+### 4. Live effects of Consumable off, in the dialog
+
+The dialog's `consumable` becomes the LOCAL value, so every branch that reads it follows the
+switch: the Packed row reads "Amount", the Unpacked row, Unpack, Pack and "Expires on" go, the
+bar becomes `ItemCountBar`, and the steps and rounding of Target and Refill become whole
+pieces.
+
+The numbers change too, the same way the Info tab's save changes them at every location: on
+off, the dialog keeps a snapshot of `{ unpacked, target, refill }` and sets them to
+`toNonConsumableQuantities(snapshot, { targetUnit: item.targetUnit })` (unpacked 0, target and
+refill rounded up). On on again, it puts the snapshot back. Without this, the confirm would
+round the other locations up while this location kept a fraction. A due date is never touched:
+the payload sends no `dueDate` key while the item is not consumable (the issue #261 rule), so
+the stored date is kept.
+
+A new package unit changes `packedUnit` and the target and refill unit of a non-consumable
+item (it is the package unit). The consume amount changes no other field, as the design says:
+the steps still use the STORED consume amount until the save (see *What the design got wrong*,
+item 3).
+
+### 5. The plan of a change: the Info tab's rule, moved, not copied
+
+`planItemSettingsChange({ item, next, recipes, stocks, locations })` returns
+`{ adjustments, conversions, toNonConsumable, removedFromRecipes }`. It is the body of the Info
+tab's `buildAdjustments`, `buildStockConversions` and its `removedFromRecipes` count, moved
+without change (task Q.1). `next` holds `consumable`, `consumeAmount`, `targetUnit`,
+`amountPerPackage` and `packageUnit`. The dialog passes the item's own `targetUnit` and
+`amountPerPackage`.
+
+For the dialog it produces:
+
+| Change | Plan |
+|---|---|
+| Package Unit only | empty |
+| Consumable on (was off) | empty |
+| Consumable off | `toNonConsumable`, a conversion row for every location whose numbers move, `removedFromRecipes` = recipes holding the item |
+| Amount per Consume, item in recipes | an adjustment per recipe whose amount moves (`calcNewDefault`) |
+
+The plan is computed when the confirm opens and kept until it closes, like the Info tab's
+`PendingSave`: a refetch must not change what the dialog shows under the person.
+
+**Reads missing.** The plan needs the recipes and every stock row of the item. While either
+has not loaded, `settingsAccess.plan` is `null` and Update is off when a setting changed (a
+stock-only change still saves). When a read failed with nothing cached, the section shows
+`items.detail.readsFailed`. This is the 2026-11-26 Info tab bug
+(`docs/features/items/2026-11-26-bug-save-before-recipes-load.md`): a plan made before the
+reads land counts no recipe and no location, and saves without the warning.
+
+### 6. Saving
+
+`useQuickUpdateSave(item)` returns `save(stock, settings?)`. The four pantry views call it from
+their `onSubmit`, inside their existing `pendingItemIds` `try`/`finally`.
+
+| Case | Writes |
+|---|---|
+| no setting changed | `useUpdateItem` with the stock fields only. Exactly today's write |
+| a setting changed, empty plan | ONE `useUpdateItem` call with the changed settings AND the stock fields. Local: one Dexie transaction (`updateItem` in `db/operations.ts`). Cloud: `updateItem` with the settings, then `upsertItemStock` with the stock fields (`useUpdateItem` already splits them in that order) |
+| a setting changed, plan not empty | first `useApplyUnitSwitch` with the changed settings, `stockConversions` for every location of the plan (the active one included, from its STORED row), and the recipe updates (`recipeUpdatesFor`, moved from `handleConfirmAdjustments`). Then `useUpdateItem` with the stock fields only, for the active location |
+
+Why the active location is in the first write's conversions: if the second write fails, the
+item and every location are already in the new state, so nothing is left in mixed units. The
+second write then sets the person's numbers, which are already in the new state (decision 4).
+
+Why not put the stock values into `applyUnitSwitch`'s conversion for the active location: the
+unit switch writes no `stockCount` log row (`routes/items/CLAUDE.md`, *6. Log*), so a changed
+amount would leave no log. The second write keeps today's log rule.
+
+**Both writes are safe to repeat.** After a failed second write, the item refetches with the
+new settings; the dialog compares again with the STORED values, finds no setting changed, and
+the next Update sends the stock write only, with no confirm.
+
+**A failure** closes the confirm and shows `common.saveFailed` in the quick edit dialog, with
+every value kept, as today. See *What the design got wrong*, item 2.
+
+### 7. Read only
+
+`settingsAccess.canEdit` is `usePermissions().canEditCatalog` in cloud and `true` in local
+mode. `false` while the role loads (the safe default). `showReadOnlyNote` is
+`roleKnown && !canEditCatalog`. Read only: the switch is `disabled`, the two text fields are
+`readOnly`, the section still opens, and nothing can change, so the confirm never shows. A
+location `viewer` never sees the dialog (unchanged: the views pass `onQuickUpdate` only when
+`canEditHere`).
+
+### 8. Where the section sits, and how it opens
+
+After the steppers grid and before the save-failed line, inside `DialogMain`: the last thing
+above Cancel and Update. It is a Radix `Accordion type="single" collapsible` with NO
+`defaultValue`, so it is closed on every mount; the trigger reads "Stock settings" and has
+`aria-expanded`. Radix unmounts closed content, so the three ids do not exist while it is
+closed. The dialog body scrolls when the section is open on a small phone (check at 390×844 in
+E2E).
+
+## Files both branches touch
+
+The other branch is catalog names PR 3, `feature/catalog-name-i18n-web-data` (worktree
+`.worktrees/feature-catalog-name-i18n`), measured at `406112c0`. It is not merged and may still
+grow. Re-run the command before merging either one:
+
+```bash
+git diff --name-only f2b571f3...feature/catalog-name-i18n-web-data
+```
+
+| File | PR 3 | This branch |
+|---|---|---|
+| `apps/web/src/hooks/useItems.ts` (`useUpdateItem`, `useApplyUnitSwitch`) | changes both (`newNames`, `withoutNameMaps`) | **read only**, called, not edited |
+| `apps/web/src/db/operations.ts` | changes | not edited |
+| `apps/web/src/routes/items/$id/index.cloud.test.tsx` | 2 lines | not edited; it is a guard for Q.1 and Q.2 |
+| `apps/web/src/routes/items/$id/stock.test.tsx` | 18 lines | not edited |
+| `apps/web/src/db/CLAUDE.md` | changes | not edited |
+| `apps/web/src/routes/items/$id/index.tsx` | not touched at `406112c0` | refactored in Q.1 and Q.2. **The most likely future conflict**: PR 3's later web UI work may edit `buildInfoUpdates` here. Keep `buildInfoUpdates` where it is; move only the plan code |
+| `apps/web/src/i18n/locales/en.json`, `tw.json` | not touched at `406112c0` | new `pantry.quickUpdate.settings.*` keys |
+| `docs/INDEX.md` | likely, in its last task | one new row |
+
+The item settings write carries only `consumable`, `packageUnit` and `consumeAmount` (decision
+3), and `packageUnit` is the old plain string. PR 3 keeps that working: a write with only the
+old field keeps the other language of the stored map (root `CLAUDE.md`, *Catalog names*).
+**After PR 3 merges:** `QuickUpdateDialog` shows `item.packageUnit`; if PR 3 moves the labels to
+`packageUnitNames`, the dialog must follow. Not this branch's job; listed in *Known gaps*.
+
+## i18n keys
+
+New keys, `en.json` AND `tw.json` (the parity test `locales.test.ts` fails otherwise). All TW
+values are drafts for the owner to review.
+
+| Key | en | tw |
+|---|---|---|
+| `pantry.quickUpdate.settings.toggle` | Stock settings | 庫存設定 |
+| `pantry.quickUpdate.settings.consumableOnInfoTab` | This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab. | 這個品項以計量單位追蹤。要改成非消耗品，請到品項的「基本資訊」分頁。 |
+| `pantry.quickUpdate.settings.confirmTitle` | Change settings for all locations? | 要變更所有據點的設定嗎？ |
+| `pantry.quickUpdate.settings.confirmCloud` | Consumable, package unit and consume amount are shared by every location in this household. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由這個家庭的所有據點共用，這個變更會套用到所有據點。 |
+| `pantry.quickUpdate.settings.confirmLocal` | Consumable, package unit and consume amount are shared by every location. The change applies to all of them. | 消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。 |
+| `pantry.quickUpdate.settings.apply` | Apply | 套用 |
+
+Reused, not copied: `items.form.consumable.*`, `items.form.packageUnit.*`,
+`items.form.consumeAmount.*`, `validation.positiveNumber`, `settings.catalogReadOnlyItem`,
+`items.detail.readsFailed`, `items.detail.unitSwitchDialog.*` and
+`items.detail.recipeAdjustDialog.*` (through `ItemSettingsChangeSummary`), `common.cancel`,
+`common.saveFailed`. The trigger uses a new key and not `items.form.stockSettingsHeading`
+("Stock Settings"), because the design writes "Stock settings" and the heading key is title
+case on purpose.
+
+## Counts
+
+Measured 2026-11-30 at `c606397e`. Re-measure before Q.1; do not quote.
+
+| Count | Value | Command |
+|---|---|---|
+| `QuickUpdateDialog.test.tsx` tests | 51 | `grep -cE "^\s+it\(" apps/web/src/components/item/QuickUpdateDialog/QuickUpdateDialog.test.tsx` |
+| `QuickUpdateDialog.stories.test.tsx` tests | 33 | same command on that file |
+| `ItemForm.test.tsx` tests | 71 | same command on that file |
+| `QuickUpdateDialog` stories | 10 | `grep -c "^export const" apps/web/src/components/item/QuickUpdateDialog/QuickUpdateDialog.stories.tsx` |
+| callers of `QuickUpdateDialog` | 4 | `git grep -l "<QuickUpdateDialog" -- apps/web/src/components/pantry` |
+| cloud spec files / all spec files | 46 / 50 | the two commands in the root `CLAUDE.md`, *Proving a Test Works* |
+| web and server test totals | not measured here | `pnpm test` on the unmodified tree |
+
+Expected after the branch: the cloud list grows by 1 (47 / 51), and `QuickUpdateDialog.test.tsx`
+grows by about 25.
+
+## Existing tests that will change
+
+| File | Why |
+|---|---|
+| `components/item/QuickUpdateDialog/QuickUpdateDialog.test.tsx` | `renderDialog` and the four direct `render`/`rerender` calls in *reopening the dialog* need the new required `settingsAccess` prop. Use one fixture, `EDITABLE_SETTINGS`, from a new `src/test/quickUpdateSettings.ts`. No assertion changes. If a test fails because the dialog no longer re-seeds on a prop change, report it; do not weaken it |
+| `components/item/QuickUpdateDialog/QuickUpdateDialog.stories.tsx` | `settingsAccess` in the meta `args` |
+| `components/pantry/{PantryListView,ShelfDetailView,VendorDetailView,RecipeDetailView}.tsx` | `onSubmit` calls `useQuickUpdateSave().save`; the four copies of the save code go |
+| `components/pantry/*.test.tsx`, `routes/locationViewer.test.tsx` | only if a file mocks `@/hooks` with a factory: the factory must then supply `useQuickUpdateSave`. Check with `git grep -n "vi.mock('@/hooks'" -- apps/web/src` |
+| `components/pantry/quickUpdateActive.cloud.test.tsx`, `components/pantry/saveFailed.cloud.test.tsx` | the dialog now reads `ItemStocksForItem`; the stub must answer `useItemStocksForItemQuery` (check whether `cloudServerStub` already does). The asserted variables do not change |
+| `components/item/ItemForm/ItemForm.tsx` | uses `StockSettingsFields`. `ItemForm.test.tsx` must pass with NO change (it is the guard for Q.3) |
+| `routes/items/$id/index.tsx` | uses the moved planner and `ItemSettingsChangeSummary`. `$id.test.tsx`, `$id/index.cloud.test.tsx`, `$id/saveWaitsForReads.test.tsx`, `$id/unsavedDialogSave*.test.tsx` and `$id/index.stories.test.tsx` must pass with NO change |
+| `e2e/pages/PantryPage.ts` | new methods; the old ones do not change. No existing spec changes: a stock-only Update opens no confirm |
+
+## The Verification Gate (end of every task)
+
+Run from the worktree root, each with its full path, as the root `CLAUDE.md` says:
+
+```bash
+cd /Users/etblue/Code/GitHub/player1inventory/.worktrees/feature-quick-edit-stock-settings
+pnpm lint
+pnpm build 2>&1 | tee /tmp/p1i-build.log
+(cd apps/web && pnpm build-storybook)
+pnpm check
+grep 'TS6385' /tmp/p1i-build.log && echo "FAIL: deprecated imports found" || echo "OK: no deprecated imports"
+pnpm test
+```
+
+A story change: check the story ids in `apps/web/storybook-static/index.json` (root
+`CLAUDE.md`, *Never `export` a fixture*).
+
+## Tasks
+
+### Q.1 Move the settings plan out of the Info tab
+
+Pure refactor plus unit tests. No behaviour change.
+
+- New `apps/web/src/lib/itemSettingsChange.ts`. Move from `routes/items/$id/index.tsx`:
+  `Adjustment`, `StockConversion`, `calcNewDefault`, `calcRecipeDefaultAfterUnitSwitch`,
+  `sameQuantities`, and the bodies of `buildAdjustments`, `buildStockConversions` and the
+  `removedFromRecipes` count, as `planItemSettingsChange({ item, next, recipes, stocks,
+  locations })`. Also move the recipe list rewrite from `handleConfirmAdjustments` as
+  `recipeUpdatesFor(plan, recipes, itemId)`. Add `StockSettingsValues`,
+  `storedStockSettings(item)` and `changedStockSettings(item, local)` (decision 2).
+- `routes/items/$id/index.tsx` calls them. `buildInfoUpdates` and `itemToFormValues` stay in the
+  route (merge with PR 3).
+- New `apps/web/src/lib/itemSettingsChange.test.ts`:
+  - `user sees no plan for a package unit change`
+  - `user sees every location rounded up and opened packs removed when Consumable goes off` (three
+    locations, one already whole, so it is skipped)
+  - `user sees the recipes the item leaves counted when Consumable goes off`, with a recipe of
+    another item that must not count
+  - `user sees each recipe amount snapped to a new consume amount`, with an amount of 0 that must
+    stay 0
+  - `user sees a unit switch convert every location` (the Info tab's path)
+  - `changedStockSettings`: no key for a value typed back to the original; `1.0` over `1` is no
+    change; an emptied package unit is a change to `''`; only changed keys are returned
+- Guard: `$id.test.tsx`, `$id/index.cloud.test.tsx`, `$id/saveWaitsForReads.test.tsx`, both
+  `$id/unsavedDialogSave*.test.tsx` pass with no change to the test files.
+- Mutation checks (each must go red): (1) drop the `toNonConsumable` branch of the conversion
+  rule: the lib test AND `$id.test.tsx`'s converted amounts tests go red; (2) compare
+  `packageUnit` with `item.packageUnit` without `?? ''`: the typed-back test goes red for an item
+  with no package unit.
+- Commit: `refactor(items): move the settings change plan into lib`.
+
+### Q.2 `ItemSettingsChangeSummary`
+
+- New `apps/web/src/components/item/ItemSettingsChangeSummary/` (`ItemSettingsChangeSummary.tsx`,
+  `index.ts`). Two exports: `ItemSettingsChangeLines` (the spans that sit INSIDE an
+  `AlertDialogDescription`; there must be one description element, see the comment in the
+  Info tab) and `ItemSettingsChangeTables` (the location table and the recipe table). Props: the
+  plan, `fromConsumeAmount`, `toConsumeAmount`, `switchedToUnit`. Move the markup from the Info
+  tab's `AlertDialog` without change, `capitalize` on location and recipe names included.
+- The Info tab uses both. Its title and footer stay in the route.
+- Stories `ItemSettingsChangeSummary.stories.tsx`: `NonConsumableWithRecipes`,
+  `RecipeAmounts`, `UnitSwitch`, rendered inside a real `AlertDialog` open, so the story is the
+  component, not a copy. Smoke test `ItemSettingsChangeSummary.stories.test.tsx`: each asserts
+  a line of text and a table header.
+- Guard: the same Info tab tests as Q.1, no change.
+- Mutation: remove the `removedFromRecipes` line: the `NonConsumableWithRecipes` smoke test and
+  `$id.test.tsx` go red.
+- Commit: `refactor(items): share the settings change summary`.
+
+### Q.3 `StockSettingsFields`
+
+- New `apps/web/src/components/item/StockSettingsFields/` (`StockSettingsFields.tsx`,
+  `index.ts`). Props: `ids: { consumable, packageUnit, consumeAmount }`, `consumable`,
+  `onConsumableChange`, `consumableDisabled?` with `consumableNote?` (for decision 3),
+  `packageUnit`, `onPackageUnitChange`, `consumeAmountInputProps` (value, onChange, onBlur),
+  `consumeAmountUnit`, `consumeAmountError`, `readOnly`. It renders exactly the three `<div>` blocks that follow the
+  "Stock Settings" heading in `ItemForm.tsx` (Consumable, Package Unit, Amount per Consume),
+  and nothing else.
+- `ItemForm` uses it with its own ids and its `numericInputProps`. The "Stock Settings"
+  heading stays in `ItemForm`.
+- New `StockSettingsFields.test.tsx` (the one suite for the rules):
+  - `user sees the three fields named by their labels`
+  - `user hears the Consumable hint through aria-describedby`
+  - `user sees the consume amount error and the unit after its label`
+  - `user cannot change any field when read only`
+  - `user sees the switch off and its note when the caller blocks it`
+- Stories `Editable`, `ReadOnly`, `NotConsumable`, `ConsumeAmountError`, `ConsumableBlocked`;
+  smoke test asserts a label or the error text in each.
+- Guard: `ItemForm.test.tsx` (71 today) and `ItemForm.stories.test.tsx` pass with no change;
+  E2E ids are unchanged (`#packageUnit`, `#consumeAmount`).
+- Mutation: drop `aria-describedby` from the switch: the hint test goes red; drop `readOnly` from
+  the package unit `Input`: the read-only test goes red.
+- Commit: `refactor(items): share the three stock settings fields`.
+
+### Q.4 `useQuickUpdateSave`
+
+- New `apps/web/src/hooks/useQuickUpdateSave.ts`, exported from `@/hooks`:
+  `useQuickUpdateSave(item: PantryItem | null)` returns `{ settingsAccess, save }`.
+  - `settingsAccess: QuickUpdateSettingsAccess` = `{ canEdit, showReadOnlyNote, scope:
+    'household' | 'device', plan, readsFailed }` (decisions 5 and 7). `plan` is `null` while
+    `useRecipes().data` or `useItemStocks(item.id).data` is `undefined`. Put the type in
+    `lib/itemSettingsChange.ts` so the dialog can import it without the hook.
+  - `save(stock, settings?)`: the three cases of decision 6. `settings` is
+    `{ updates, plan }` as the dialog hands it.
+- New `apps/web/src/hooks/useQuickUpdateSave.test.tsx` (local, real Dexie):
+  - `user can save stock only, and no item setting is written` (read the `Item` row back: its
+    `consumable`, `packageUnit` and `consumeAmount` are unchanged and `updatedAt` too)
+  - `user can change the package unit and the stock in one save`
+  - `user can turn Consumable off, and every location is rounded up and the item leaves its recipes`
+    (two locations; the OTHER location is the one that proves it)
+  - `user can change the consume amount, and the recipe amounts follow`
+  - `settings plan is null until the recipes and the stock rows are read` (hold `getRecipes`
+    with a never-resolving promise, the way `$id/saveWaitsForReads.test.tsx` does)
+- New `apps/web/src/hooks/useQuickUpdateSave.cloud.test.tsx` (`cloudServerStub` or
+  `MockedProvider`):
+  - `user sends updateItem with only the changed setting, then upsertItemStock` (order and
+    variables)
+  - `user sends applyUnitSwitch, then upsertItemStock, when Consumable goes off` (the active
+    location IS in `stockConversions`)
+  - `a household member gets canEdit false and the read-only note`; `while the role loads,
+    canEdit is false and there is no note`
+  - `a failed applyUnitSwitch sends no stock write`
+- Not used by any view yet.
+- Mutations: (1) leave the active location out of `stockConversions`: the cloud order test goes
+  red; (2) send all three settings every time: the "only the changed setting" test goes red;
+  (3) make `plan` non-null before the reads: the plan-null test goes red.
+- Commit: `feat(pantry): add the quick update save hook`.
+
+### Q.5 The section, the fields and the live effects
+
+- `QuickUpdateDialog.tsx`:
+  - new REQUIRED prop `settingsAccess: QuickUpdateSettingsAccess`;
+  - `onSubmit(stock, settings?)`: the second argument only when `changedStockSettings` is not
+    empty. In this task Update calls it directly; Q.6 puts the confirm in between;
+  - local state for the three settings, seeded when the dialog OPENS (an `isOpen` false → true
+    transition, and on mount), never on a later item change (see *What the developer gets*,
+    costs);
+  - `consumable` reads the local value (decision 4), with the snapshot and
+    `toNonConsumableQuantities` on off; `packedUnit` and the non-consumable target unit read the
+    local package unit;
+  - the `Accordion` section of decision 8 with `StockSettingsFields`, the read-only note, the
+    measurement lock (decision 3) and `items.detail.readsFailed` when `readsFailed`;
+  - `isUntouched` also covers the settings; Update is off while the consume amount has an error,
+    or a setting changed and `plan` is `null`;
+  - the payload: `unpackedQuantity` 0 and no `dueDate` key while local Consumable is off (the
+    existing rules, now reading the local value).
+- The four pantry views: `const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)`, pass
+  `settingsAccess`, and call `quickUpdateSave.save(updates, settings)` in `onSubmit`.
+- `src/test/quickUpdateSettings.ts`: `EDITABLE_SETTINGS`, `READ_ONLY_SETTINGS`,
+  `LOADING_SETTINGS` fixtures (a plan function that returns an empty plan, or `null`).
+- Tests in `QuickUpdateDialog.test.tsx`, new describe `QuickUpdateDialog — stock settings
+  section`:
+  - `user sees the Stock settings section closed when the dialog opens`, and again closed after
+    close and reopen
+  - `user can open the section and see the three fields with the stored values`
+  - `user sees the Opened row and Expires on hidden as soon as Consumable is turned off, and back
+    with their values when it is turned on again`
+  - `user sees the target and refill rounded up when Consumable is turned off`
+  - `user sees the new package unit in the Packed label before saving`
+  - `user can save a stock change with no settings, and no settings are handed over`
+    (`calls[0][1]` is `undefined`)
+  - `user sees Update stay off when a setting is typed back to its stored value`
+  - `user sees only the changed setting handed over`
+  - `user sees a member's fields read only, with the note, and can still open the section`
+  - `user cannot turn Consumable off on a measurement item here, and sees why`
+  - `user sees Update off while a setting changed and the recipes are not read yet`, and on for a
+    stock-only change in the same state
+  - `user keeps typed values when the item changes while the dialog is open`
+- Stories: `SettingsOpen` (with a `play` that opens the section), `SettingsReadOnly`,
+  `SettingsMeasurementLocked`; the smoke test asserts the field labels in each, and for the
+  default story that the section is closed (`aria-expanded="false"`).
+- Mutations: (1) `defaultValue="settings"` on the Accordion: the closed test goes red;
+  (2) always hand over all three settings: the "no settings handed over" and "only the changed
+  setting" tests go red; (3) compare with "touched" instead of the stored value: the typed-back
+  test goes red; (4) ignore `canEdit`: the member test goes red; (5) seed on every item change
+  again: the "keeps typed values" test goes red.
+- Commit: `feat(pantry): show the stock settings in the quick edit dialog`.
+
+### Q.6 The confirm
+
+- In `QuickUpdateDialog`, Update with a changed setting opens an `AlertDialog` on top:
+  - title `pantry.quickUpdate.settings.confirmTitle`;
+  - one `AlertDialogDescription` holding `confirmCloud` or `confirmLocal` (by
+    `settingsAccess.scope`) and then `ItemSettingsChangeLines`; `ItemSettingsChangeTables` below;
+    the plan is taken from `settingsAccess.plan` when the confirm opens and kept;
+  - **Cancel** (`AlertDialogCancel`, the only one, so Radix focuses it): closes the confirm,
+    every value kept, nothing written;
+  - **Apply**: a plain `Button` (not `AlertDialogAction`, which closes on click); it calls
+    `onSubmit(stock, { updates, plan })`, shows a spinner, and Cancel and Escape are off while it
+    runs. On success the parent closes both dialogs (today's `onClose` path). On failure the
+    confirm closes and the quick edit dialog shows `common.saveFailed` with every value kept.
+- Tests, new describe `QuickUpdateDialog — confirm`:
+  - `user sees no confirm when only the stock changed`
+  - `user sees the confirm, with the household wording, when a setting changed`
+  - `user sees the local wording in local mode`
+  - `user can cancel the confirm, keep every value and write nothing`
+  - `user can apply, and the settings and the stock are handed over together`
+  - `user sees the recipes the item leaves and each location's numbers in the confirm`
+  - `user sees a failed save message in the dialog, with every value kept, and can try again`
+  - `a member never sees the confirm` (no setting can change)
+- Story `ConfirmOpen` and `ConfirmWithRecipes` (a `play` that opens the section, changes a
+  setting and presses Update); the smoke test asserts the confirm title and, for the second, a
+  recipe line.
+- Mutations: (1) skip the confirm (call `onSubmit` from Update): the confirm tests go red;
+  (2) use `AlertDialogAction` for Apply: the failure test goes red (the confirm closes before
+  the write ends, so no spinner while it runs); (3) show the cloud text in local mode: the local
+  wording test goes red.
+- Commit: `feat(pantry): confirm a stock settings change for all locations`.
+
+### Q.7 The pantry, end to end in tests
+
+- Local, `components/pantry/quickEditSettings.test.tsx` through the real route tree and Dexie:
+  - `user can change the package unit from the pantry and see it on the card`
+  - `user can turn Consumable off from the pantry, and another location's stock is rounded up too`
+  - the same two through one group detail view (`ShelfDetailView`), so a caller that forgot the
+    hook would fail
+- Cloud, `components/pantry/quickEditSettings.cloud.test.tsx` (stub like
+  `quickUpdateActive.cloud.test.tsx`):
+  - `user sends updateItem with the package unit and upsertItemStock with the numbers`
+  - `user sends applyUnitSwitch then upsertItemStock when Consumable goes off`
+  - `a household member who participates here sees the settings read only`
+- Mutation: revert one view to the old inline save (no `settings`): its test goes red.
+- Commit: `test(pantry): cover the quick edit settings through the pantry`.
+
+### Q.8 E2E, local and cloud, with axe scans
+
+- `e2e/pages/PantryPage.ts`: `openQuickUpdateSettings()`, `getQuickUpdatePackageUnitInput()`,
+  `getQuickUpdateConsumableSwitch()`, `getQuickUpdateConsumeAmountInput()`,
+  `getSettingsConfirmDialog()`, `applySettingsChange()`. Each method cites its label and source
+  file, like the others.
+- New `e2e/tests/quick-edit-stock-settings.spec.ts`, **both projects**; add
+  `'**/quick-edit-stock-settings.spec.ts'` to `CLOUD_SPECS` in `e2e/playwright.config.ts`. Not
+  in `e2e/neonSpecs.ts`: one write at a time, no lock race (the same reason as
+  `item-stock-active.spec.ts`). Fixture through `helpers/fixture.ts` (`seedLocalFixture` /
+  `seedCloudFixture`), two locations, cleanup in `beforeEach` (`e2e/CLAUDE.md`).
+  1. `user can change the package unit in the quick edit dialog and see it on the Info tab`:
+     change the unit AND the packed amount, Update, Apply; reload; the item Info tab shows the
+     new unit (`#packageUnit`), and `readStockAt` shows the new packed amount. Assert the confirm
+     was visible first (the mechanism, not only the end state).
+  2. `user can cancel the confirm and nothing is written`: read the stored unit back after Cancel.
+     Assert a present thing first (the dialog still shows the typed unit), then the absence.
+  3. `user can turn Consumable off and the other location is rounded up too`: a fractional
+     target at the OTHER location; after Apply, `readStockAt` at that location shows the whole
+     number. In cloud this is the first real-SQL run of `applyUnitSwitch` from the pantry.
+  4. cloud only: `a household member sees the stock settings read only`, with
+     `addHouseholdMember` BEFORE the member's context opens a page (`e2e/CLAUDE.md`, the 409
+     order) and `newUserContext`.
+  5. `the quick edit dialog with the settings open passes axe, light and dark`
+     (`checkDialogA11y`), at desktop and at 390×844.
+  6. `the settings confirm passes axe, light and dark`.
+- Run while working: `pnpm test:e2e --project=local e2e/tests/quick-edit-stock-settings.spec.ts`
+  and the same with `--project=cloud` (one project at a time). Check the selection with
+  `--list`. Never `--grep`.
+- Mutations (each must go red, in the project named): (1) the hook writes nothing for the
+  settings: test 1 red in both; (2) leave the other locations out of `stockConversions`: test 3
+  red in both; (3) `canEdit: true` always: test 4 red in cloud.
+- Commit: `test(e2e): cover stock settings in the quick edit dialog`.
+
+### Q.9 Docs and the whole E2E gate
+
+- `apps/web/src/components/CLAUDE.md`: the `QuickUpdateDialog` paragraph (the section, the
+  required `settingsAccess`, seeding only on open, the confirm, decisions 3, 4 and 6), new
+  entries for `StockSettingsFields` and `ItemSettingsChangeSummary`, and `ItemForm`'s use of
+  the first.
+- `apps/web/src/hooks/CLAUDE.md`: `useQuickUpdateSave`.
+- `apps/web/src/routes/items/CLAUDE.md`: the Info tab's dialog now reads
+  `lib/itemSettingsChange.ts` and `ItemSettingsChangeSummary`; the quick edit dialog is a second
+  door onto the three settings.
+- `apps/web/src/routes/CLAUDE.md`: *Read-only views by role*, a row for the quick edit settings.
+- `apps/web/src/i18n/CLAUDE.md`: the `pantry.quickUpdate.settings.*` keys, TW values marked as
+  drafts.
+- `e2e/CLAUDE.md`: the new spec, its tests and the mutation table.
+- Root `CLAUDE.md`: only counts you re-measured (the cloud spec count).
+- `docs/INDEX.md`: the `quick-edit-stock-settings` row to ✅ with the PR number. (It is added
+  as 🔲 Pending in the commit of this plan.)
+- The design doc: an *As built* section for every place this plan or the work changed it.
+- Run the whole gate once, alone on the machine: `pnpm test:e2e:all`. Copy
+  `e2e-results/test-results-*/` aside before any re-run. Every row must be green before the push.
+- Commit: `docs(pantry): document stock settings in the quick edit dialog`.
+
+## Known gaps
+
+- **Not one transaction in the unit switch case.** `applyUnitSwitch` and then the stock write.
+  Safe to repeat (decision 6), but a person who closes the dialog after a failed second write
+  keeps the new settings without their stock edit.
+- **A member who is a household manager and a location viewer elsewhere** gets `FORBIDDEN` on
+  Apply when Consumable goes off: `applyUnitSwitch` asks `participant` on every location the
+  item is stocked in. The same gap as the Info tab (`routes/items/CLAUDE.md`, *What a location
+  viewer sees*). The dialog shows `common.saveFailed`, which does not say why.
+- **One more request per dialog open in cloud** (`ItemStocksForItem`).
+- **Catalog names PR 3**: the dialog's unit labels read `item.packageUnit`. If PR 3 moves the
+  display to `packageUnitNames`, the dialog must follow in that PR or after it.
+- **The steps keep the stored consume amount until Save** (design: "Consume amount: no other
+  field changes"). The Info tab with both sections would use the new one at once.
+- **Live update while the confirm is open** is not shown: the plan is kept from the moment the
+  confirm opened, on purpose.
+
+## What the design got wrong or left unclear
+
+1. **"Consume amount (`QuantityStepper`)" and "same labels, hints and validation as the Info
+   tab" cannot both hold.** The Info tab has a plain number field. The plan keeps the number
+   field, so one shared component serves both (decision 1). Owner question 2.
+2. **"A failed write: the dialogs stay open".** After a failed SECOND write the settings are
+   already saved, so a confirm that stays open would ask about a change that is no longer
+   pending. The plan closes the confirm and shows today's message in the quick edit dialog,
+   with every value kept (decision 6).
+3. **"Consume amount: no other field changes"** leaves the steppers on the stored step until
+   Save. The plan follows the design; listed in *Known gaps*.
+4. **"Write the item settings (`updateItem` with only the changed fields), then the stock"** is
+   not enough. On the Info tab, Consumable off rounds up every location's stock and removes the
+   item from its recipes with a warning, and a new consume amount moves recipe amounts. A bare
+   `updateItem` would skip the stock rounding at the other locations and every recipe warning,
+   so the two surfaces would disagree. The plan uses the Info tab's own rule and write
+   (decisions 5 and 6).
+5. **Consumable off on a measurement item** also turns "Track in measurement" off on the Info
+   tab. The design did not cover it. The plan blocks it in the dialog (decision 3). Owner
+   question 1.
+6. **"A folded section below Expires on, above Cancel and Save".** "Expires on" is the third
+   row, above the progress bar, Active here, Target and Refill. The plan reads the design's
+   *What the user gets* ("at the bottom of the quick edit dialog") and puts the section after
+   Refill (decision 8).
+7. **The design did not say what happens while the recipes or stock rows load.** The plan keeps
+   Update off for a settings change until both are read, the Info tab's 2026-11-26 rule
+   (decision 5).
+
+## Owner questions
+
+1. **Consumable off for a measurement item in the dialog.** (A, recommended) Block it here and
+   point to the Info tab: the write stays three fields, and the case is rare. (B) Allow it: the
+   dialog also converts its own numbers and the consume amount, and the write carries
+   `targetUnit` as a fourth field. B adds about one task and touches the same unit rules as the
+   Info tab.
+2. **Amount per Consume: number field or stepper?** (A, recommended) A number field, the same as
+   the Info tab, so one shared component. (B) A `QuantityStepper` here only, with a step to be
+   chosen (0.1? 1?), and the shared component takes two forms.
