@@ -1040,9 +1040,32 @@ Behaviour change on the Info tab. Decision 1b has the rules.
     `target-size: button[aria-label="Decrease consume amount"]`. An assertion, not a timeout.
     Alone at load 13: 9 passed, 2 skipped. The two tests with `--repeat-each=5` at load 7:
     10 passed. The same two scans passed in `cloud` in the same gate. Not reproduced with CPU
-    throttling (rate 20) or with CSS animations slowed to 5 %. Cause not found; see *Known gaps*.
+    throttling (rate 20) or with CSS animations slowed to 5 %.
+  - **Cause found and fixed after the gate (test timing, not a component defect).** The scan
+    ran while the section's open animation (`animate-accordion-down`, 0.2 s, with
+    `overflow-hidden`) still clipped the last row. Proved by freezing the animation with
+    `getAnimations()` and scanning at fixed points: at 116 ms and 120 ms axe reports exactly
+    `target-size: button[aria-label="Decrease consume amount"]`; at 0–112 ms the row is fully
+    hidden and at 122–199 ms fully shown, and both pass. At 118 ms only the top 5 px of the
+    stepper shows. Only Decrease fails because the input (x 427–853) is painted over its right
+    edge (x 400–428); Increase is painted over the input. The window is about 2.5 % of the
+    animation, which is why a slowed animation rarely hit it. At rest the buttons are 28×28
+    (27 px unobscured) and pass, at 1280 px and at 390 px. The likely reason it shows only
+    under load: the page's animation clock moves once per frame, and frames come late.
+  - Fix: `PantryPage.openQuickUpdateSettings` waits until every finite animation in the dialog
+    has finished (`getAnimations({ subtree: true })` + `finished`), not for a fixed time
+    (`0ebe35fd`).
+    Proved with a probe test (not committed) that makes the open animation 3 s long: with the
+    fix it waited 3035 ms and the section was at its full 244 px; with the old page object it
+    waited 38 ms, the section was 0 px high and still animating, and the test went red
+    (`Expected: 0, Received: 1` running animations).
+  - After the fix, `--repeat-each=10` of the whole spec: `local` 90 passed, 20 skipped (cloud
+    only), 0 failed, started at load average 70; `cloud` 110 passed, 0 failed (started at load average 10, 27 at the end).
   - `cloud`: `item-list-state-restore.spec.ts`, the scroll test with the filter panel open
-    (`Expected: >= 2692, Received: 481`). Not touched by this branch. Alone: 4 passed.
+    (`Expected: >= 2692, Received: 481`). Not touched by this branch. Alone: 4 passed. Not
+    recorded as a known flaky test in `e2e/CLAUDE.md` or `docs/`. It waits a fixed 400 ms
+    (`page.waitForTimeout(400)`) for the scroll restore before it reads `scrollTop`, so a slow
+    machine may read it too early. A guess, not proven; not fixed here.
 
 ## Known gaps
 
@@ -1077,11 +1100,8 @@ Behaviour change on the Info tab. Decision 1b has the rules.
 - **The quick edit dialog's own close sends the focus to the page body.** It has no Radix
   trigger (the card's calculator button opens it through state), the same as before this
   work. The confirm's close was fixed (`a25efaa8`); the dialog's own close was not.
-- **The dialog's axe scan can fail under heavy load.** In the Q.10 gate (load up to 96) both
-  `local` scans of the open section reported `target-size` on "Decrease consume amount". They
-  passed alone and 10 times in a row at low load. A guess, not proven: the scan runs while the
-  section's open animation (`overflow-hidden`, `animate-accordion-down`) still clips the last
-  row. Slowed animations did not reproduce it.
+- **`item-list-state-restore.spec.ts` (not this branch) failed once in the Q.10 gate** in
+  `cloud`. It waits a fixed 400 ms for the scroll restore. Not fixed here.
 - **The EN confirm text mixes casing**: "Consumable, package unit and Amount per Consume".
   The owner asked to change only "consume amount"; "package unit" stays lower case.
 
