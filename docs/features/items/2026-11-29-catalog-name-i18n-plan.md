@@ -868,6 +868,59 @@ data boundary, so no screen can get a blank name from it.
 - Tests: one cloud test per write hook family that the request carries `names` pairs.
 - Gate.
 
+**As built / corrections (W.4):**
+
+- **The plan's rule "send `names` when the hook has a map" was not safe.** After W.1 every row a
+  screen holds carries its stored maps (`deserializeItem`, `withNames`). A save built from such a
+  row (a spread of a `PantryItem`) would send the stored map with a `name` edit. With `names` the
+  server mirrors `mirrorName(map)`, EN first, and every screen still shows the mirror until PR 4,
+  so a TW user's save of 牛奶 would show "Milk" again (the bug of
+  `2026-11-30-bug-name-mirror-turns-english.md`). The local writers have the same rule (`names`
+  wins), so locally the rename itself would be lost.
+- **So a hook sends a map ONLY when the caller passes a new one on purpose.** New file
+  `apps/web/src/lib/catalogNameInput.ts`: `withoutNameMaps`, `withNewNames`, `namesVar`,
+  `itemNameMapVars`, `namePairsOf`.
+
+  | Hook | Sends `names` (and the unit maps) | Never from |
+  |---|---|---|
+  | `useUpdateItem` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` on the call | `updates` (dropped in both modes) |
+  | `useApplyUnitSwitch` | never in PR 3 (PR 5 task F.4 adds a field) | `updates` (dropped in both modes) |
+  | `useUpdateTag`, `useUpdateTagType`, `useUpdateVendor`, `useUpdateRecipe` (`updates`), `useUpdateShelfMutation` (`data`) | `newNames: LocalizedNames` on the call | `updates` / `data` (dropped in both modes) |
+  | `useCreateItem`, `useCreateTag`, `useCreateTagType`, `useCreateRecipe`, `useCreateShelfMutation` | the `names` (and the item unit maps) of the create input | — (a create input is built for a new row) |
+  | `useCreateVendor` | when it is called with a map instead of a string; `name` is then `mirrorName(map)` | — |
+
+  No caller passes a map yet, so every save in PR 3 sends `name`, `packageUnit` and
+  `measurementUnit` only, as before. The update types leave the maps out (`ItemUpdates` and the
+  `*UpdateVars` types), but a spread is not type-checked, so the run-time drop is what counts.
+- **The strip in `toUpdateItemInput` stays**, with a new reason: it drops the maps that came in
+  `updates`. The maps are sent from its new second argument, `newNames`. Its pinning test in
+  `useItems.test.ts` now says so ("never sends a map that came in with the update").
+- **Mutation results are deserialized**: `createItem` (already), `updateItem`, `applyUnitSwitch`,
+  `createTag`, `updateTag`, `createTagType`, `updateTagType`, `createVendor`, `updateVendor`,
+  `createRecipe`, `updateRecipe`, `setItemRecipes`, `createShelf`, `updateShelf`. The casts in
+  `NewVendorDialog.tsx` and `NewRecipeDialog.tsx` are gone. `deserializeItem` now reads the dates
+  with `parseWireDate` (epoch fallback): `UpdateItem` and `ApplyUnitSwitch` select no
+  `createdAt`, and `new Date(undefined)` is an Invalid Date.
+- **Documents**: `names { lang value }` beside every catalog `name`, and the two unit maps beside
+  the units, in `items`, `tags`, `vendors`, `recipes`, `shelves` and `itemStocks.graphql`. The 10
+  name mutations of the five models take `$names`. **`import.graphql` is not changed**: its
+  results are thrown away (`resetStore`), and its input types already carry the maps for W.5.
+  `export.graphql` selects no catalog row. `grep -c "names" apps/web/src/generated/graphql.ts`:
+  121.
+- **Mocks.** Found by running the web suite and counting Apollo's `Missing field 'names'`
+  warnings (133 `names`, 60 + 60 unit maps on the first run, in 8 files), then 0 after the fix.
+  Fixed by hand: the shared fixtures in `src/test/cloudFixtures.ts` (new `cloudNames(value)`; the
+  6 row builders), and 13 test and story files (9 tests, 4 stories). `tsc` caught only 2 more
+  files (the 6 typed fixtures in `routes/items/$id/stock.test.tsx`, the vendor hook mock in
+  `vendors.test.tsx`) and 3 row types in files already on the list. 9 more files build catalog
+  rows for `vi.mock`ed hooks or for their own queries, not for a changed document; they are left
+  as they are (`ApolloWrapper.test.tsx`, `persistence.test.ts`, `signOutCleanup.test.ts`,
+  `refetchPending.cloud.test.tsx`, `useApplyShelfFilterPicks.cloud.test.tsx`, three
+  `routes/items/$id/*.cloud.test.tsx` files and `routes/shopping/index.cloud.test.tsx`).
+  Apollo warnings in the whole web suite: 152 before, 58 after, none about a map.
+  `useItemStockWrites.cloud.test.tsx`'s mock server merged an input key set to `undefined` over
+  the stored row; it now drops such keys, as the JSON wire does.
+
 ### W.5 Onboarding, import and export
 
 - `useOnboardingSetup.ts`: write `names` (both languages, D9) and the unit maps from
