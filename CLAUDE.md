@@ -2721,7 +2721,7 @@ change says "This PR is 1 of 1" and leaves the other two lists out.
 
 **Positioning also lists earlier work on the same problem**, when there is any: earlier
 designs, plans, bug docs or commits that changed the same area. Each bullet: the date, a few
-words on what changed, and a link (a doc path, or a commit / PR). Find them with `git log -S`
+words on what changed, and a link (a doc path, or a commit / PR). Newest first. Find them with `git log -S`
 on the changed text and a search of `docs/` and `docs/INDEX.md`. Leave the list out when
 nothing earlier exists.
 
