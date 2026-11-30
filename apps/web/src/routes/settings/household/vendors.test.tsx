@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import type { JSX } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { elementAt } from '@/test/narrow'
-import type { Vendor } from '@/types'
+import type { LocalizedNames, Vendor } from '@/types'
 
 // Mock TanStack Router
 const mockNavigate = vi.fn()
@@ -121,14 +121,17 @@ const setupMocks = (
     isError: false,
   })
   vi.mocked(useCreateVendor).mockReturnValue({
-    mutate: vi.fn(async (_name: string) => {}),
-    // `CreateVendorMutation`'s payload is `{ id, name }`. It carried a
+    mutate: vi.fn(async (_name: string | LocalizedNames) => {}),
+    // The hook answers a `Vendor` in both modes since catalog names task
+    // W.4 (the cloud result goes through `deserializeVendor`). It carried a
     // required `userId` until issue #359 dropped that field from every web
-    // document. No assertion in this file reads either field;
-    // `NewVendorDialog.tsx:45` only reads `id`.
-    mutateAsync: vi.fn(async (_name: string) => ({
+    // document. No assertion in this file reads these fields;
+    // `NewVendorDialog.tsx` only reads `id`.
+    mutateAsync: vi.fn(async (_name: string | LocalizedNames) => ({
       id: 'new-id',
       name: 'Test',
+      names: { en: 'Test' },
+      createdAt: new Date(0),
     })),
     isPending: false,
   })

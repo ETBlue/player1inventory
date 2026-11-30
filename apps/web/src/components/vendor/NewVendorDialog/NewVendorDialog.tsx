@@ -55,11 +55,11 @@ export function NewVendorDialog({
     if (!vendor) return
     handleClose()
     if (onSuccess) {
-      onSuccess(vendor as Vendor)
+      onSuccess(vendor)
     } else {
       navigate({
         to: '/settings/household/vendors/$id',
-        params: { id: (vendor as Vendor).id },
+        params: { id: vendor.id },
       })
     }
   }

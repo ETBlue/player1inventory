@@ -480,3 +480,124 @@ describe('useTagCountByType (cloud mode)', () => {
     expect(result.current.data).toBe(5)
   })
 })
+
+// ─── Catalog names (plan task W.1) ────────────────────────────────────────────
+
+// GraphQL answers a names map as `{ lang, value }` pairs. The three cloud tag
+// reads must turn them into a map. The documents select `names` since task
+// W.4, so a real result carries these pairs.
+describe('cloud tag reads give a names map, not GraphQL pairs', () => {
+  const pairs = [
+    { __typename: 'LocalizedName', lang: 'en', value: 'Dairy' },
+    { __typename: 'LocalizedName', lang: 'tw', value: '乳製品' },
+  ]
+
+  it('useTagTypes', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    mockUseGetTagTypesQuery.mockReturnValue({
+      data: {
+        tagTypes: [{ id: 'tt-1', name: 'Dairy', names: pairs, color: 'teal' }],
+      },
+      loading: false,
+      error: undefined,
+    })
+    const { result } = renderHook(() => useTagTypes(), {
+      wrapper: createWrapper(),
+    })
+    expect(result.current.data?.[0]?.names?.tw).toBe('乳製品')
+  })
+
+  it('useTags', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    mockUseGetTagsQuery.mockReturnValue({
+      data: {
+        tags: [{ id: 'tag-1', name: 'Dairy', names: pairs, typeId: 'tt-1' }],
+      },
+      loading: false,
+      error: undefined,
+    })
+    const { result } = renderHook(() => useTags(), { wrapper: createWrapper() })
+    expect(result.current.data?.[0]?.names?.tw).toBe('乳製品')
+  })
+
+  it('useTagsByType', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    mockUseGetTagsByTypeQuery.mockReturnValue({
+      data: {
+        tagsByType: [
+          { id: 'tag-1', name: 'Dairy', names: pairs, typeId: 'tt-1' },
+        ],
+      },
+      loading: false,
+      error: undefined,
+    })
+    const { result } = renderHook(() => useTagsByType('tt-1'), {
+      wrapper: createWrapper(),
+    })
+    expect(result.current.data?.[0]?.names?.tw).toBe('乳製品')
+  })
+
+  it('a result without pairs gets a map from the old name', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    mockUseGetTagsQuery.mockReturnValue({
+      data: { tags: [{ id: 'tag-1', name: '乳製品', typeId: 'tt-1' }] },
+      loading: false,
+      error: undefined,
+    })
+    const { result } = renderHook(() => useTags(), { wrapper: createWrapper() })
+    expect(result.current.data?.[0]?.names).toEqual({ tw: '乳製品' })
+  })
+
+  it('useTagTypes keeps the same list object while the Apollo result is the same', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    const data = { tagTypes: [{ id: 'tt-1', name: 'Dairy', color: 'teal' }] }
+    mockUseGetTagTypesQuery.mockReturnValue({
+      data,
+      loading: false,
+      error: undefined,
+    })
+    const { result, rerender } = renderHook(() => useTagTypes(), {
+      wrapper: createWrapper(),
+    })
+    const first = result.current.data
+    rerender()
+    expect(result.current.data).toBe(first)
+  })
+
+  it('useTagsByType keeps the same list object while the Apollo result is the same', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    const data = {
+      tagsByType: [{ id: 'tag-1', name: 'Dairy', typeId: 'tt-1' }],
+    }
+    mockUseGetTagsByTypeQuery.mockReturnValue({
+      data,
+      loading: false,
+      error: undefined,
+    })
+    const { result, rerender } = renderHook(() => useTagsByType('tt-1'), {
+      wrapper: createWrapper(),
+    })
+    const first = result.current.data
+    rerender()
+    expect(result.current.data).toBe(first)
+  })
+
+  it('useTags keeps the same list object while the Apollo result is the same', async () => {
+    // Before the map, the hook returned Apollo's own array, which keeps its
+    // identity across renders. A new array on every render would re-run each
+    // effect that lists the tags as a dependency.
+    localStorage.setItem('data-mode', 'cloud')
+    const data = { tags: [{ id: 'tag-1', name: 'Dairy', typeId: 'tt-1' }] }
+    mockUseGetTagsQuery.mockReturnValue({
+      data,
+      loading: false,
+      error: undefined,
+    })
+    const { result, rerender } = renderHook(() => useTags(), {
+      wrapper: createWrapper(),
+    })
+    const first = result.current.data
+    rerender()
+    expect(result.current.data).toBe(first)
+  })
+})

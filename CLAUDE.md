@@ -494,8 +494,20 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 
 > Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D27,
 > and *As built: PR 2*). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
-> **The server half is PR 2** (`feature/catalog-name-i18n-server`, 2026-11-29; not merged,
-> not deployed). The web still reads and writes `name` only until PR 3.
+> **Status (2026-11-30):**
+>
+> | PR | State |
+> |---|---|
+> | PR 1, template | merged into `develop` (#456, merge `0d78841b`) and deployed in release #459 |
+> | PR 2, server | merged (#458) and **deployed** in release #459 (merge `eb697c3e`) |
+> | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`); **not released**. Until it is, a TW user's save of only `name` in production mirrors the EN name |
+> | PR 3, web data | built on `feature/catalog-name-i18n-web-data`; not merged. Its documents select `names`, so it needs PR 2's server, which is live |
+> | PR 4 to PR 6 (display, form, suggestions) | not started |
+>
+> Since PR 3 the web reads and writes the maps in both modes, but every screen still SHOWS the
+> mirror `name` until PR 4. See `apps/web/src/db/CLAUDE.md` (Dexie v23, the local writers,
+> `withNames`, the local mirror rule) and `apps/web/src/hooks/CLAUDE.md`, *Catalog names*
+> (the deserializers, `newNames`, "never send a stored map").
 
 | Part | What |
 |---|---|
@@ -505,18 +517,24 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 | the migration | `20261130000000_add_catalog_names`: a constant default (`'{}'`) PLUS backfill `UPDATE`s PLUS a guard that fails and names the table when a row with a name still has `{}`. A named shape in `apps/server/prisma/CLAUDE.md` |
 | imports | a refused `names` refuses the whole batch; nothing is written. An upsert with `name` only reads the stored maps once per batch, so the other language stays |
 | E2E | `e2e/tests/catalog-names-api.spec.ts`, 7 cloud tests, no browser |
+| web (PR 3) | Dexie v23 fills the maps once; local reads go through `withNames`, local writes through `lib/catalogNameWrites.ts`; every GraphQL document selects `names { lang value }` and the unit maps; the write hooks send a map only from `newNames`; onboarding writes both template languages; a backup file stores the MAP in both modes; log rows store `vendorNames` / `recipes[].names` |
 
-**Counts after catalog names PR 2**, measured 2026-11-29 on `feature/catalog-name-i18n-server`.
-Count them again rather than quote them (the commands are in the H6b table above):
+**Counts after catalog names PR 3**, measured 2026-11-30 on `feature/catalog-name-i18n-web-data`
+after task W.7. Count them again rather than quote them (the commands are in the H6b table
+above):
 
 | Count | Value |
 |---|---|
-| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged: no new mutation) |
-| `.graphql` schema files | **15** (unchanged; the new fields are in existing files) |
-| migration folders | **24** (21 after H7b; `add_item_consumable`, `add_item_stock_is_active` and `add_catalog_names` since) |
-| server bundle | **299.9 KiB**, 15 `.graphql` files copied |
-| tests | web **4612 / 419 files**, server **3239 / 98**, `scripts/spec` **80** |
+| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged) |
+| `.graphql` schema files | **15** (unchanged) |
+| migration folders | **24** (unchanged: PR 3 has no migration) |
+| Dexie version | **23** (`grep -n "version(" apps/web/src/db/index.ts \| tail -1`) |
+| server bundle | **300.0 KiB**, 15 `.graphql` files copied |
+| tests | web **4748 / 426 files**, server **3269 / 98**, `scripts/spec` **80** |
 | cloud spec files | **46 of 50** in `e2e/tests/` |
+
+(After PR 2, on 2026-11-29: web 4612 / 419, server 3239 / 98, server bundle 299.9 KiB; the
+rest the same.)
 
 ## Live updates (cloud)
 
@@ -837,9 +855,11 @@ skips half the work. Nothing else in the gate checks `e2e/` formatting: `pnpm li
 `apps/server`'s build already carries a second pass for `scripts/`.
 
 **`pnpm test` runs both workspaces.** The root script is `pnpm -r test`, which recurses into
-every workspace package that defines a `test` script — today `apps/web` (**4612 tests**
-across 419 files) and `apps/server` (**3239** across 98). Measured 2026-11-29 on
-`feature/catalog-name-i18n-server`, after task S.7 of catalog names PR 2 (it said 4403 /
+every workspace package that defines a `test` script — today `apps/web` (**4748 tests**
+across 426 files) and `apps/server` (**3269** across 98). Measured 2026-11-30 on
+`feature/catalog-name-i18n-web-data`, after task W.7 of catalog names PR 3 (it said 4612 /
+419 and 3239 / 98 on 2026-11-29 on `feature/catalog-name-i18n-server`, after task S.7 of
+catalog names PR 2, 4403 /
 407 and 3026 / 94 on 2026-11-27 on `feature/item-stock-active-web`, after task W.7 of the
 "Active here" switch, 3899 /
 378 and 2834 / 89 on 2026-11-22 on `feature/households-h7b`, after households H7b task

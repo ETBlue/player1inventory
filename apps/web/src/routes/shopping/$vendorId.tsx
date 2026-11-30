@@ -54,6 +54,7 @@ import { isCartChangedError } from '@/hooks/useShoppingCart'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
+import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   filterItems,
   filterItemsByConsumable,
@@ -714,9 +715,16 @@ function VendorCart() {
                   // both `null` for the no-vendor cart. No `note`: the Log
                   // tab builds the label in the reader's language, with the
                   // vendor's CURRENT name while it still exists.
+                  // Catalog names (plan task W.6): `vendorName` is the name
+                  // this page shows (the mirror `name`, until PR 4), and
+                  // `vendorNames` the whole map, which a deleted vendor's
+                  // log row shows in the reader's language.
                   const logParams: PurchaseLogParams = {
                     vendorId: cartVendorId,
                     vendorName: vendor?.name ?? null,
+                    vendorNames: vendor
+                      ? namesOrLegacy(vendor.names, vendor.name)
+                      : null,
                   }
                   try {
                     await checkout.mutateAsync({

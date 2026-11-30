@@ -9,7 +9,7 @@
 // Lives outside a `.test.ts` file on purpose: `tsconfig.app.json` excludes test
 // files from the build's type-check, so a fixture shared by five specs is worth
 // having type-checked.
-import { isStockActive } from '@p1i/types'
+import { isStockActive, nameLanguageOf } from '@p1i/types'
 import {
   BootstrapCartsDocument,
   GetLocationsDocument,
@@ -85,11 +85,33 @@ export const markLocationVisitedMock = {
 // reach a test through `cloudStock`, which names its location. The `GetItems`
 // and `PantryData` selection sets this has to match live in
 // `apps/web/src/apollo/operations/`.
+// A names map as the GraphQL list of pairs (catalog names, plan task W.4). One
+// pair in the language of `value`, the same map the server's migration and
+// the "only `name`" rule give a row with one name. `null` or `''` give `[]`,
+// the server's answer for "no unit". Every catalog document selects the map
+// beside `name` (and the item unit maps beside the units), so a mock without
+// it makes Apollo write a partial row and warn "Missing field 'names'".
+export const cloudNames = (value: unknown) =>
+  typeof value === 'string' && value.trim() !== ''
+    ? [
+        {
+          __typename: 'LocalizedName' as const,
+          lang: nameLanguageOf(value),
+          value: value.trim(),
+        },
+      ]
+    : []
+
 export const cloudItem = (
   id: string,
   name: string,
   overrides: Record<string, unknown> = {},
 ) => ({
+  // The three maps follow the name and the units, also when `overrides`
+  // changes those; an override of a map itself wins.
+  names: cloudNames(overrides.name ?? name),
+  packageUnitNames: cloudNames(overrides.packageUnit),
+  measurementUnitNames: cloudNames(overrides.measurementUnit),
   __typename: 'Item' as const,
   id,
   name,
@@ -155,6 +177,7 @@ export const cloudTagType = (id: string, name: string, color = 'blue') => ({
   __typename: 'TagType' as const,
   id,
   name,
+  names: cloudNames(name),
   color,
 })
 
@@ -163,12 +186,20 @@ export const cloudTag = (
   name: string,
   typeId: string,
   parentId: string | null = null,
-) => ({ __typename: 'Tag' as const, id, name, typeId, parentId })
+) => ({
+  __typename: 'Tag' as const,
+  id,
+  name,
+  names: cloudNames(name),
+  typeId,
+  parentId,
+})
 
 export const cloudVendor = (id: string, name: string) => ({
   __typename: 'Vendor' as const,
   id,
   name,
+  names: cloudNames(name),
 })
 
 export const cloudRecipe = (
@@ -179,6 +210,7 @@ export const cloudRecipe = (
   __typename: 'Recipe' as const,
   id,
   name,
+  names: cloudNames(name),
   items: items.map((i) => ({ __typename: 'RecipeItem' as const, ...i })),
   lastCookedAt: null,
 })
@@ -191,6 +223,7 @@ export const cloudShelf = (
   __typename: 'Shelf' as const,
   id,
   name,
+  names: cloudNames(overrides.name ?? name),
   type: 'selection',
   order: 0,
   filterConfig: null,

@@ -271,7 +271,10 @@ db.version(23)
   with their own rules (D15, D26, the tag create dialog). PR 5 is one shared field used in six
   forms.
 - Between PR 3 and PR 4 the screens still show the mirror `name`. That is the same as today,
-  so no state in between is wrong. Between PR 4 and PR 5 the one name field edits the app
+  so no state in between is wrong. **This holds only with the mirror rule of `bebb9602`**
+  (see W.3, *As built*): a write that sends only the old `name` mirrors the value it sent.
+  With `mirrorName(map)` a TW user's save of 牛奶 on `{ en: 'Milk', tw: '牛奶' }` would show
+  "Milk". Between PR 4 and PR 5 the one name field edits the app
   language (design, *Release order*, step 4).
 
 ## Counts this plan uses
@@ -701,6 +704,35 @@ data boundary, so no screen can get a blank name from it.
   `useTags` (the test that reads `names.tw` goes red).
 - Gate.
 
+**As built / corrections (W.1, commits `8212e4be` and `2753df5e`):**
+
+- **`names` is OPTIONAL in the types** (`names?: LocalizedNames`), not required. Required gave
+  **1216 tsc errors in 151 files**, measured on 2026-11-30: 24 were in source files, the rest in
+  test and story fixtures. It becomes required in a later task, together with the fixtures.
+  Suggested: PR 4, with the D11 guard test.
+- `withNames` returns `T & { names: LocalizedNames }`. A names map with no name (`{}`, or only
+  unknown languages) counts as missing, and the map is built from `name` (`namesOrLegacy` in
+  `lib/catalogRows.ts`). The unit maps keep `{}`, because an empty unit map means "no unit".
+  Items use `withItemNames`, which also fills the two unit maps.
+- Reads routed through it: the 12 local reads in `db/operations.ts`, and the import's
+  existing-data reads (`fetchLocalExistingData`, and `fetchCloudExistingData` through the
+  `deserialize*` helpers). `exportData.ts:163-171` and the two `.get` calls in
+  `importData.ts` (`:2469`, `:2492`) still read Dexie directly; W.5 decides them.
+- The 3 tag lists in `useTags.ts` are memoised, so each keeps its identity while the Apollo
+  result is the same.
+- **W.3** must make the 6 local `create*` functions and `setItemRecipesBatch` return rows with
+  `names` (today they do not).
+- **W.4** must:
+  - remove the strip in `toUpdateItemInput` (`hooks/useItems.ts`), send the three maps as
+    pairs (`toNamePairs`), and change its pinning test in `useItems.test.ts`
+    ("does not send the three maps…");
+  - deserialize the cloud mutation results (createVendor, createRecipe, updateRecipe,
+    setItemRecipes, createTag, createTagType, createShelf, updateShelf, updateItem,
+    applyUnitSwitch);
+  - remove the casts in `NewVendorDialog.tsx:58` and `NewRecipeDialog.tsx:60`.
+- **W.5:** backup recipes already get `names` on a local import, because `importData.ts` runs
+  them through `deserializeRecipe`.
+
 ### W.2 Dexie v23
 
 - `apps/web/src/db/index.ts`: `db.version(23)` as in *Shared shapes*, the v22 stores restated
@@ -718,6 +750,30 @@ data boundary, so no screen can get a blank name from it.
   use `unitsTwToEn` for both directions (the `piece` row gets a TW name).
 - Gate.
 
+**As built / corrections (W.2):**
+
+- Built as in *Shared shapes*. The fixture also has "Milk" as a tag, vendor, recipe and
+  shelf name, a row with `names: { en: 'X' }` and `name: 'Y'`, an item whose
+  `packageUnitNames` is already set, `MILK` and `牛奶` + U+3000 (trim and case, the same as
+  the migration).
+- **The mutation "use `unitsTwToEn` for both directions" cannot go red.** The shape already
+  calls `fillMissingName` with `unitsTwToEn`, and that function tries BOTH directions with
+  the list it gets. It sets a language only when ONE pair matches, so "piece" (14 pairs)
+  gets no TW name with either list. The second call, with `unitsEnToTw`, changes nothing;
+  it was kept so the code reads the same lists as the migration. It is a negative control.
+  **Removed in W.3** (`293f9bf7`): the call was deleted and the comment now names the
+  one-match rule.
+  The mutation that does go red is "drop the `unitsTwToEn` call": `顆` then gets no EN name.
+- The local fill gives the same result as the migration for the fixture rows. The one known
+  difference is the Han test, already accepted in the design: the web uses
+  `/\p{Script=Han}/u`, the migration three ranges.
+- **Two older tests compare a migrated item's keys with a fresh `createItem` row**
+  (`upgradeV16.test.ts`, *a fresh database ends up with the same shape*;
+  `upgradeV17.test.ts`, *a fresh database needs no backfill*). v23 adds three keys to the
+  migrated row, and `createItem` does not write them yet, so both went red. They now leave
+  out `names`, `packageUnitNames` and `measurementUnitNames` (`withoutV23Maps`). **W.3 must
+  remove that filter** once `createItem` writes the maps; both tests then check it.
+
 ### W.3 Local writers
 
 - `db/operations.ts`: the 12 writers (*Counts*) and `seedDefaultData`. A create takes
@@ -731,6 +787,68 @@ data boundary, so no screen can get a blank name from it.
 - Mutation check: `updateTag` writes `names: namesFromLegacyName(name)` (the "keeps the other
   language" test).
 - Gate.
+
+**As built / corrections (W.3, commits `6cd53d99` and `293f9bf7`, review fix `38d63551`):**
+
+- **W.2 and W.3 must ship in the same release.** Dexie v23 runs once per database. A row
+  written by the old writers between the two releases would have no map, and only the
+  readers (`withNames`) would cover it. Both are on this branch, so PR 3 ships them together.
+- The rule is in a new file, `apps/web/src/lib/catalogNameWrites.ts` (`namesForWrite`,
+  `namesForCreate`, `unitForWrite`), the local twin of the server's
+  `apps/server/src/lib/catalogNames.ts`. `db/operations.ts` calls it from one helper,
+  `withNameUpdate`, for the 6 updates; the 6 creates call `namesForCreate`. `updateItem` and
+  `applyUnitSwitchBatch` both get it through `writeItemUpdate`.
+- The same as the server: `names` wins over `name`; an empty name map is refused (a plain
+  `Error`, "A name needs at least one non-empty value."); an empty UNIT map is allowed and
+  means "no unit"; a blank `name` keeps the stored map.
+- Where local differs from the server, on purpose:
+
+  | Case | Server | Local | Why |
+  |---|---|---|---|
+  | clear a unit | `null` or `''` | the key present with `undefined`, `null` or a blank value | the item form sets `packageUnit: undefined` (key present) to clear; Dexie deletes a key set to `undefined` |
+  | the mirror of an empty unit map | `null` | the key is missing | the local "no unit" |
+  | "only `name`" on a row with no map | reads `{}` | reads `namesOrLegacy(names, name)` | an E2E seed written after v23 has no map; its old name must stay in the other language |
+  | a create with no unit | `{}` and no mirror | the same: `{}` and no mirror key | (no difference) |
+
+- **The mirror rule (review fix, after `bebb9602` on the server, PR #460).** A write that
+  sends only the old `name` (not blank) mirrors the trimmed value it SENT, not
+  `mirrorName(map)`. The same for `packageUnit` / `measurementUnit` (not blank). A blank
+  `name` keeps the stored map and mirrors `mirrorName(map)`; a blank, `null` or `undefined`
+  unit clears it; a write with `names` mirrors `mirrorName(map)`. Without it, a TW user's
+  local save of 牛奶 on `{ en: 'Milk', tw: '牛奶' }` would write `name: 'Milk'` and
+  `packageUnit: 'bottle'`, and today's screens show the mirror. Bug doc:
+  `docs/features/items/2026-11-30-bug-name-mirror-turns-english.md` (on
+  `fix/catalog-name-mirror-language`, not on this branch). Every test before this fix
+  renamed in EN, so none could see it. New tests: a TW unchanged save and a TW rename on an
+  item with both languages (name and unit), a TW rename on each of the other 5 models, and
+  a blank name. The comment on `mirrorName` in `packages/types/src/catalogNames.ts` changes
+  on the fix branch only; it comes in with that branch.
+- `createVendor` keeps its positional first argument and now takes `string | LocalizedNames`.
+  The other 5 creates take `NameInput`: `{ name, names? }` or `{ names, name? }`.
+- `seedDefaultData` writes through `createTagType` and `createTag` with `name`, so each row
+  gets a map in ONE language (the chosen one). It does not write both languages: the mirror
+  is EN first, so a TW seed would then show English on every screen that still reads `name`
+  (all of them until PR 4). It is used only by tests and manual seeding.
+- The 6 create results and `setItemRecipesBatch` now return rows with their maps.
+  `upgradeV16.test.ts` and `upgradeV17.test.ts` compare all keys again; `withoutV23Maps` is
+  gone.
+- The second unit fill call in the v23 upgrade (`unitsEnToTw`) is deleted. It never changed
+  the result (see *As built / corrections (W.2)*). The comment now says the `piece` rule
+  comes from `fillMissingName`'s one-match rule. The store list and version are the same.
+- Mutation checks that went red: the plan's `updateTag` check (2 tests); `writeItemUpdate`
+  writing the raw `updates` (6 item tests); "only `name`" ignoring the stored map in
+  `namesForWrite` (8 tests, one family at least per model); the mirror taken from the LAST
+  language (6 create tests); a cleared unit writing `''` as its mirror (1 test). After the
+  review: the name mirror back to `mirrorName(map)` (4 tests, e.g. `expected 'Milk' to be
+  '牛奶'`); the unit mirror back to `mirrorName(map)` (3 tests, `expected 'bottle' to be
+  '瓶'`); no mirror key for an empty unit map (4 tests: 3 lib tests, now `toStrictEqual` or
+  `Object.keys`, and 1 operations test); `setItemRecipesBatch`'s remove branch without
+  `withNames` (1 new test with a recipe seed that has no map).
+- `catalogNameWrites.test.ts` uses `toStrictEqual`: `toEqual` ignores a key set to
+  `undefined`, so it cannot tell "mirror key present with `undefined`" (Dexie deletes the
+  stored key) from "no mirror key" (Dexie keeps the old value).
+- The old comment in `updateTag` ("Dexie update with undefined does not remove the key") was
+  false and is corrected: the clear-unit test shows `update` deletes such a key.
 
 ### W.4 GraphQL documents and cloud writers
 
@@ -749,6 +867,72 @@ data boundary, so no screen can get a blank name from it.
   operation name and fix them by hand; say how many in the report.
 - Tests: one cloud test per write hook family that the request carries `names` pairs.
 - Gate.
+
+**As built / corrections (W.4):**
+
+- **The plan's rule "send `names` when the hook has a map" was not safe.** After W.1 every row a
+  screen holds carries its stored maps (`deserializeItem`, `withNames`). A save built from such a
+  row (a spread of a `PantryItem`) would send the stored map with a `name` edit. With `names` the
+  server mirrors `mirrorName(map)`, EN first, and every screen still shows the mirror until PR 4,
+  so a TW user's save of 牛奶 would show "Milk" again (the bug of
+  `2026-11-30-bug-name-mirror-turns-english.md`). The local writers have the same rule (`names`
+  wins), so locally the rename itself would be lost.
+- **So a hook sends a map ONLY when the caller passes a new one on purpose.** New file
+  `apps/web/src/lib/catalogNameInput.ts`: `withoutNameMaps`, `withNewNames`, `namesVar`,
+  `itemNameMapVars` (the pairs come from `toNamePairs`).
+
+  | Hook | Sends `names` (and the unit maps) | Never from |
+  |---|---|---|
+  | `useUpdateItem` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` on the call | `updates` (dropped in both modes) |
+  | `useApplyUnitSwitch` | never in PR 3 (PR 5 task F.4 adds a field) | `updates` (dropped in both modes) |
+  | `useUpdateTag`, `useUpdateTagType`, `useUpdateVendor`, `useUpdateRecipe` (`updates`), `useUpdateShelfMutation` (`data`) | `newNames: LocalizedNames` on the call | `updates` / `data` (dropped in both modes) |
+  | `useCreateItem`, `useCreateTag`, `useCreateTagType`, `useCreateRecipe`, `useCreateShelfMutation` | the `names` (and the item unit maps) of the create input | — (a create input is built for a new row) |
+  | `useCreateVendor` | when it is called with a map instead of a string; `name` is then `mirrorName(map)` | — |
+
+  No caller passes a map yet, so every save in PR 3 sends `name`, `packageUnit` and
+  `measurementUnit` only, as before. The update types leave the maps out (`ItemUpdates` and the
+  `*UpdateVars` types), but a spread is not type-checked, so the run-time drop is what counts.
+- **The strip in `toUpdateItemInput` stays**, with a new reason: it drops the maps that came in
+  `updates`. The maps are sent from its new second argument, `newNames`. Its pinning test in
+  `useItems.test.ts` now says so ("never sends a map that came in with the update").
+- **Mutation results are deserialized**: `createItem` (already), `updateItem`, `applyUnitSwitch`,
+  `createTag`, `updateTag`, `createTagType`, `updateTagType`, `createVendor`, `updateVendor`,
+  `createRecipe`, `updateRecipe`, `setItemRecipes`, `createShelf`, `updateShelf`. The casts in
+  `NewVendorDialog.tsx` and `NewRecipeDialog.tsx` are gone. `deserializeItem` now reads the dates
+  with `parseWireDate` (epoch fallback): `UpdateItem` and `ApplyUnitSwitch` select no
+  `createdAt`, and `new Date(undefined)` is an Invalid Date.
+- **Documents**: `names { lang value }` beside every catalog `name`, and the two unit maps beside
+  the units, in `items`, `tags`, `vendors`, `recipes`, `shelves` and `itemStocks.graphql`. The 10
+  name mutations of the five models take `$names`. **`import.graphql` is not changed**: its
+  results are thrown away (`resetStore`), and its input types already carry the maps for W.5.
+  `export.graphql` selects no catalog row. `grep -c "names" apps/web/src/generated/graphql.ts`:
+  121.
+- **Mocks.** Found by running the web suite and counting Apollo's `Missing field 'names'`
+  warnings (133 `names`, 60 + 60 unit maps on the first run, in 8 files), then 0 after the fix.
+  Fixed by hand: the shared fixtures in `src/test/cloudFixtures.ts` (new `cloudNames(value)`; the
+  6 row builders), and 13 test and story files (9 tests, 4 stories). `tsc` caught only 2 more
+  files (the 6 typed fixtures in `routes/items/$id/stock.test.tsx`, the vendor hook mock in
+  `vendors.test.tsx`) and 3 row types in files already on the list. 9 more files build catalog
+  rows for `vi.mock`ed hooks or for their own queries, not for a changed document; they are left
+  as they are (`ApolloWrapper.test.tsx`, `persistence.test.ts`, `signOutCleanup.test.ts`,
+  `refetchPending.cloud.test.tsx`, `useApplyShelfFilterPicks.cloud.test.tsx`, three
+  `routes/items/$id/*.cloud.test.tsx` files and `routes/shopping/index.cloud.test.tsx`).
+  Apollo warnings in the whole web suite: 152 before, 58 after, none about a map.
+- **Review fixes (W.4).** Local tests now pin the drop in the five other update hooks and in
+  `useApplyUnitSwitch` (`hooks/catalogNameWrites.local.test.tsx`: a TW rename built from a
+  spread of a stored `{ en, tw }` row keeps the EN name and mirrors the TW name). `itemNameMapVars`
+  is now used by `toCreateItemInput` and `toUpdateItemInput`; the copy `namePairsOf` is gone. The
+  results of `useUpdateItem` and `useApplyUnitSwitch` carry an epoch `createdAt` (their documents
+  select none); a comment at each return says so.
+- **Until W.5, a cloud import drops a backup's maps.** The `to*Input` mappers in
+  `lib/importData.ts` are allow-lists, and they forward `name` only. The server then applies the
+  "only `name`" rule, so an existing row keeps its other language, and a new row gets one
+  language.
+- **`useCreateVendor` with a map mirrors the EN name first** (`mirrorName`), the same as every
+  write with `names`. Every screen shows the mirror until PR 4, so **PR 5 (the first caller that
+  passes a map) must not ship before PR 4.**
+  `useItemStockWrites.cloud.test.tsx`'s mock server merged an input key set to `undefined` over
+  the stored row; it now drops such keys, as the JSON wire does.
 
 ### W.5 Onboarding, import and export
 
@@ -774,6 +958,59 @@ data boundary, so no screen can get a blank name from it.
   import forgets `namesFromLegacyName` (the old-file test).
 - Gate.
 
+**As built / corrections (W.5):**
+
+- **The mirror rule decides what a cloud import sends.** The server ignores `name` when
+  `names` is sent, and mirrors `mirrorName(map)` (EN first). A TW user's row is often
+  `{ names: { en: 'Milk', tw: '牛奶' }, name: '牛奶' }`. Sending that map would restore it as
+  "Milk", and every screen shows the mirror until PR 4. So the mappers send the map ONLY when
+  it keeps the mirror (`nameImportFields` and `unitImportFields` in the new
+  `apps/web/src/lib/catalogNameBackup.ts`):
+
+  | The file row | The cloud import sends |
+  |---|---|
+  | no map (an old file) | `name` only. A new row gets `namesFromLegacyName(name)` from the server; a replaced row keeps its stored other language |
+  | a map whose `mirrorName` is the row's `name` | the map as pairs, and `name` |
+  | a map whose `mirrorName` is not the row's `name` (a TW mirror over an EN name) | `name` only |
+  | an empty unit map | no unit map: the old field decides, as before |
+
+  **Known gaps of the third row** (not regressions: before W.5 the cloud import sent no map
+  at all). The owner chose to close them in PR 4 task D.5 (*The cloud restore always sends
+  the names map*), not with a server change:
+
+  | Gap | What happens until PR 4 |
+  |---|---|
+  | a NEW row (a new household, `clear`) | it comes back in the mirror's language only: `{ tw: '牛奶' }`. The file's EN name is not restored. The cloud E2E test pins this |
+  | a replaced row (`replace`) | the file's other language is NEVER applied. Stored `{ en: 'Whole milk', tw: '牛奶' }` + file `{ en: 'Milk', tw: '牛奶' }`, name 牛奶: the stored row stays `{ en: 'Whole milk', tw: '牛奶' }`. An EN-mirrored row, by contrast, has its whole stored map replaced by the file's map. So the two kinds of row follow different rules |
+  | the copy after sign-in (`usePostLoginMigration.ts`, the two `fetchLocalPayload()` calls, ~:430 and ~:572, then `importCloudData`) | a TW user who onboards locally and then signs in copies every template row with `name` only, because the onboarding mirror is TW (see below). So decision D9's two languages never reach cloud for a TW user. An EN user's rows have an EN mirror, so they are copied with both languages |
+
+- **The plan's "a row with no `names` gets `namesFromLegacyName(name)` before it is sent"
+  was not safe for a cloud upsert.** With `names` the server ignores the stored map, so a
+  `replace` would drop the stored other language. The cloud import sends `name` only for such
+  a row, and the server builds the same map for a new row. The LOCAL import does fill the map
+  (`withBackupNames`, `withBackupItemNames`) before `bulkAdd` / `bulkPut`.
+- **The local write rule gained one case (onboarding, D9).** `namesForWrite` and
+  `unitForWrite` (`lib/catalogNameWrites.ts`): a write with a map AND the old field mirrors
+  the old field when it is one of the map's names (`mirrorWithMap`). Otherwise
+  `mirrorName(map)`, as before. Onboarding sends both template languages and the name in the
+  onboarding language, so a TW user sees 牛奶, 瓶, 毫升 and 類別, not Milk. This differs
+  from the server, which ignores `name` when `names` is sent. `createVendor` now also takes a
+  `NameInput` (`{ names, name }`).
+- **The file stores the MAP in both modes.** `sanitiseCloudPayload` spreads the map
+  (`backupNamesOf`, `backupUnitNamesOf`) after each mapper, so the pairs the mappers build for
+  GraphQL never reach the file. The local export (`exportData.ts` ~:217-229) now maps the 6
+  catalog lists through `withNames` / `withItemNames`, so a row stored with no map (an E2E
+  seed) gets one in the file. The file `version` stays 1.
+- **The two `.get` calls in `importData.ts`** (the shelf and recipe merges on `skip`) read
+  only `itemIds` and `items` and write only those keys, so they stay as they are.
+- `detectNamedConflicts` and `detectNamedTagConflicts`: a name conflict when ANY name of the
+  file row `namesEqual`s ANY name of an existing row.
+- Tests: `catalogNameBackup.test.ts` (new), `importData.test.ts` (*import — catalog name
+  maps*, 5 tests), `exportData.test.ts` (*export — catalog name maps*, 2),
+  `useOnboardingSetup.test.ts` (2), `catalogNameWrites.test.ts` (3). E2E: one test in each
+  of `import-export-local.spec.ts` and `import-export-cloud.spec.ts`. The cloud one pins the
+  known gap: the TW item comes back as `{ tw: '牛奶' }`, name 牛奶.
+
 ### W.6 Log snapshots
 
 - `packages/types/src/inventoryLog.ts`: `PurchaseLogParams.vendorNames: LocalizedNames | null`,
@@ -791,6 +1028,45 @@ data boundary, so no screen can get a blank name from it.
 - Mutation check: read `vendorName` before `vendorNames`.
 - Gate.
 
+**As built / corrections (W.6):**
+
+- **The server needed no change.** `checkout` (`cart.resolver.ts`), `addInventoryLog`
+  (`inventoryLog.resolver.ts`) and `consumeRecipes` (`recipe.resolver.ts`) copy `logParams`
+  as given, and the GraphQL argument is `JSON`, so `vendorNames` and `recipes[].names` pass
+  through. The local writers (`checkout`, `consumeRecipesBatch`) copy it too.
+- **The old single name is the SHOWN name, not `mirrorName(map)`** (the mirror rule,
+  `2026-11-30-bug-name-mirror-turns-english.md`). The cart page and the cooking page show
+  the mirror `name`, so `vendorName` / `recipes[].name` are `vendor.name` / `recipe.name`, as
+  before. For a TW user's vendor `{ en: 'Costco', tw: '好市多' }`, mirror 好市多, the row is
+  `vendorName: '好市多'`; `mirrorName` would give "Costco". The map is
+  `namesOrLegacy(row.names, row.name)` (`lib/catalogRows.ts`), because `names` is still
+  optional in the types (see W.1).
+- **The display helper.** `displayName` already exists (PR 1, `@p1i/types`), so PR 4's D.1
+  is not needed for this. A deleted vendor or recipe shows
+  `displayName(namesOrLegacy(map, name), language)`. `namesOrLegacy` is used instead of the
+  plan's `snapshot.names ?? namesFromLegacyName(snapshot.name)`: it also treats an empty map,
+  a map with only unknown languages, and a value that is not an object as missing. A vendor
+  or recipe that still exists shows its current name (the mirror), as before.
+- `logLabelOf` takes the reader's `language` as a fifth argument; `routes/items/$id/log.tsx`
+  passes it.
+- **One small change for old rows.** An old row (no map) of a deleted vendor or recipe now
+  shows its stored name TRIMMED: the name goes through `namesFromLegacyName`, which trims
+  it. Before W.6 it was shown as stored. A name that is only spaces still shows as no name.
+- Review fixes: a page test in `$id/log.test.tsx` (a TW app shows a deleted vendor as
+  `在 老市場 購買`) pins that the page passes the app language; the story `NamesSnapshot` in
+  `$id/log.stories.tsx` (with its smoke test) shows a names snapshot; a no-vendor checkout test
+  pins `vendorNames: null`. Mutations that went red: the page passing `"en"` (the page test);
+  `vendorNames: {}` for the no-vendor cart (the new checkout test,
+  `- "vendorNames": null / + "vendorNames": {}`); the stored name read before the map (the
+  story smoke test).
+- Tests: `inventoryLogDisplay.test.ts` (*the label of a log row, with a names snapshot*, 6
+  tests), `$vendorId.checkout.test.tsx` (the map, and a TW vendor with two names),
+  `cooking.cloud.test.tsx` (the map, and a TW recipe with two names), `cooking.test.tsx` (the
+  map, local).
+- Mutation checks that went red: the plan's "read `vendorName` before `vendorNames`" (2
+  tests, `Expected: "Bought at Old Market" / Received: "Bought at 老市場"`); the two writers
+  sending the EN name of the map instead of the shown name (1 test each, the two TW tests).
+
 ### W.7 E2E seeds, docs, gate
 
 - The 7 E2E files that seed a catalog store (*Counts*): rows may keep writing `name` only;
@@ -799,6 +1075,29 @@ data boundary, so no screen can get a blank name from it.
   (the deserializers), `apps/web/src/i18n/CLAUDE.md` (*Inventory log rows store data*: the
   names map). Design doc: *As built: PR 3*. `docs/INDEX.md`.
 - Gate, then `pnpm test:e2e:all`.
+
+**As built / corrections (W.7):**
+
+- **No E2E seed changed.** No spec checks a second language through a seed: every screen
+  still shows the mirror `name`, and `withNames` builds the map on read. The seed file count
+  is **8**, not 7: since `6525925b` `onboarding.spec.ts` also reads a catalog store (PR 1's
+  onboarding test reads the written rows back; it writes no seed). `e2e/CLAUDE.md` has a new section, *Catalog
+  names in E2E seeds and backups*, with the rule and the two W.5 round-trip tests.
+- **Stale commit ids.** The branch was rebased onto `origin/develop` twice on 2026-11-30, so
+  the ids in the W.1 and W.3 blocks above pointed at commits that are no longer on the
+  branch. They are replaced, by commit subject: `aecf3f69` → `8212e4be`, `6da9fdfd` →
+  `2753df5e`, `fc509ea7` → `293f9bf7`, `1798ba87` → `6cd53d99`. `bebb9602` is on `develop`
+  and is right.
+- Docs: `apps/web/src/db/CLAUDE.md` (*Catalog names: reads and writes*: `withNames`, the
+  writers, the local mirror rule with `mirrorWithMap`), `apps/web/src/hooks/CLAUDE.md`
+  (*Catalog names*: the deserializers, `newNames`, "never send a stored map"), root
+  `CLAUDE.md` (*Catalog names (cloud)*: the status of PR 1 to PR 3 and the counts), the
+  design's *As built: PR 3*, `docs/INDEX.md`. `apps/web/src/i18n/CLAUDE.md` was already done
+  in W.6.
+- Gate after W.7: `pnpm lint`, `pnpm check`, root `pnpm build` (0 `TS6385`), `build-storybook`
+  and `pnpm test` (web 4748 / 426, server 3269 / 98, `scripts/spec` 80) all green.
+  `pnpm test:e2e:all`: all four rows green (`local` 222 passed / 13 skipped, `cloud` 259 /
+  8, `cloud-neon` 41, `pwa` 77).
 
 ---
 
@@ -902,6 +1201,25 @@ Write it first, so it lists the work of D.3 and D.4.
   `{ en: 'Milk', tw: '牛奶' }` keeps `en`; a TW app on `{ en: 'Milk' }` shows an empty field
   with placeholder Milk and saving it unchanged sends no `tw`.
 - Mutation check: the form sends `{ [language]: value }` only (the "keeps en" test).
+- **The cloud restore always sends the names map** (owner decision 2026-11-30, option 2 of
+  the W.5 review). W.5 sends a backup row's map only when its `mirrorName` equals the row's
+  `name`, so a TW-mirrored row is sent with `name` only and a NEW row created by the
+  restore loses the file's other language. Once every screen reads `names` (this PR), the
+  mirror no longer matters to the screens: `nameImportFields` / `unitImportFields` in
+  `lib/catalogNameBackup.ts` send the map for every row that has one. No server change.
+  PR 3 and PR 4 ship in the same release, so no production restore runs in between.
+  This also closes the other two gaps of *As built / corrections (W.5)*: a `replace` of a
+  TW-mirrored row then applies the file's whole map (the same rule as an EN-mirrored row),
+  and the copy after sign-in (`usePostLoginMigration.ts`, `fetchLocalPayload` then
+  `importCloudData`) carries both onboarding languages to cloud for a TW user too.
+  Tests:
+  - a cloud `clear` restore of a TW-mirrored row `{ en: 'Milk', tw: '牛奶' }` creates a row
+    with both names;
+  - a cloud `replace` of a TW-mirrored file row over a stored `{ en: 'Whole milk', tw: '牛奶' }`
+    stores the file's `{ en: 'Milk', tw: '牛奶' }`;
+  - the copy after sign-in of a TW onboarding (`usePostLoginMigration.test.ts`): the
+    `bulkCreateItems` input of the milk row carries `names` with both languages.
+  Mutation: put back the "mirror equals name" condition → all three red.
 - Gate.
 
 ### D.6 E2E, browser check, docs, gate

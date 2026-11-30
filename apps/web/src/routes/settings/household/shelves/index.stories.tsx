@@ -19,6 +19,7 @@ import {
 import { GetShelvesDocument } from '@/generated/graphql'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { cloudNames } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
@@ -182,6 +183,7 @@ const memberShelfMocks = [
             __typename: 'Shelf',
             id: 'shelf-story-fridge',
             name: 'Fridge',
+            names: cloudNames('Fridge'),
             type: 'selection',
             order: 0,
             filterConfig: null,

@@ -13,7 +13,12 @@ import {
   CreateVendorDocument,
   VendorCartDocument,
 } from '@/generated/graphql'
-import { getLocationsMock, LOC_A, LOC_B } from '@/test/cloudFixtures'
+import {
+  cloudNames,
+  getLocationsMock,
+  LOC_A,
+  LOC_B,
+} from '@/test/cloudFixtures'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
 import {
   ActiveLocationProvider,
@@ -170,6 +175,7 @@ const createVendorMock = (locationId: string) => ({
           __typename: 'Vendor',
           id,
           name: vars.name as string,
+          names: cloudNames(vars.name as string),
         },
       },
     }

@@ -12,6 +12,7 @@ import { createVendor } from '@/db/operations'
 import { GetVendorsDocument } from '@/generated/graphql'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { cloudNames } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
@@ -120,8 +121,18 @@ const memberVendorMocks = [
     result: {
       data: {
         vendors: [
-          { __typename: 'Vendor', id: 'vendor-story-iherb', name: 'iHerb' },
-          { __typename: 'Vendor', id: 'vendor-story-costco', name: 'Costco' },
+          {
+            __typename: 'Vendor',
+            id: 'vendor-story-iherb',
+            name: 'iHerb',
+            names: cloudNames('iHerb'),
+          },
+          {
+            __typename: 'Vendor',
+            id: 'vendor-story-costco',
+            name: 'Costco',
+            names: cloudNames('Costco'),
+          },
         ],
       },
     },

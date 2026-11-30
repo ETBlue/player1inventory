@@ -1,3 +1,4 @@
+import type { ApolloClient } from '@apollo/client'
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
@@ -12,6 +13,7 @@ import {
   checkImportIds,
   detectConflicts,
   type ExistingData,
+  fetchExistingData,
   fetchImportTargetLocations,
   hasConflicts,
   ImportRefusedError,
@@ -6687,5 +6689,314 @@ describe('the Active here switch in a backup file', () => {
     expect(
       toItemStockInput({ ...stockRow('b', 5), isActive: null }).isActive,
     ).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// fetchExistingData and catalog names (plan task W.1)
+// ---------------------------------------------------------------------------
+
+// The conflict check compares an incoming row with these rows, and W.5 makes
+// it compare every name in the `names` maps. A cloud row must therefore carry a
+// MAP, not the GraphQL list of pairs. The mocks carry pairs, the way the
+// results look since task W.4 selects `names`.
+describe('fetchExistingData gives every catalog row a names map', () => {
+  const pairs = [
+    { __typename: 'LocalizedName', lang: 'en', value: 'Milk' },
+    { __typename: 'LocalizedName', lang: 'tw', value: '牛奶' },
+  ]
+
+  it('turns the GraphQL pairs of cloud rows into maps', async () => {
+    const row = { id: 'x', name: 'Milk', names: pairs }
+    const client = {
+      query: vi.fn().mockResolvedValue({
+        data: {
+          items: [
+            {
+              ...row,
+              tagIds: [],
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          tags: [{ ...row, typeId: 't' }],
+          tagTypes: [{ ...row, color: 'blue' }],
+          vendors: [row],
+          recipes: [{ ...row, items: [] }],
+          inventoryLogs: [],
+          allCarts: [],
+          allCartItems: [],
+          shelves: [{ ...row, type: 'selection', order: 0 }],
+        },
+      }),
+    }
+
+    const existing = await fetchExistingData({
+      mode: 'cloud',
+      client: client as unknown as ApolloClient,
+    })
+
+    for (const rows of [
+      existing.items,
+      existing.tags,
+      existing.tagTypes,
+      existing.vendors,
+      existing.recipes,
+      existing.shelves,
+    ]) {
+      expect(rows[0]?.names?.tw).toBe('牛奶')
+    }
+  })
+
+  it('gives local rows with no map one built from the old name', async () => {
+    // Given a tag written straight to Dexie with no map (an E2E seed)
+    await db.tags.clear()
+    await db.tags.add({ id: 'tag-1', name: '乳製品', typeId: 'tt-1' })
+
+    // When the import reads what is already there
+    const existing = await fetchExistingData({ mode: 'local' })
+
+    // Then the tag has a map
+    expect(existing.tags[0]?.names).toEqual({ tw: '乳製品' })
+    await db.tags.clear()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Catalog names in a backup file (catalog names plan, task W.5)
+// ---------------------------------------------------------------------------
+
+describe('import — catalog name maps', () => {
+  beforeEach(clearAllTables)
+  afterEach(clearAllTables)
+
+  it('user can import an old backup with no names maps, and every row gets a map from its name', async () => {
+    // Given a file from before names maps: `name` and units only
+    const payload = emptyPayload({
+      items: [{ ...makeItem('item-1', '牛奶'), packageUnit: 'bottle' }],
+      tagTypes: [makeTagType('type-1', 'Category')],
+      tags: [makeTag('tag-1', '冷藏', 'type-1')],
+      vendors: [makeVendor('vendor-1', 'Costco')],
+      shelves: [
+        {
+          id: 'shelf-1',
+          name: 'Breakfast',
+          type: 'selection',
+          order: 0,
+          itemIds: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    })
+
+    for (const strategy of ['skip', 'replace', 'clear'] as const) {
+      // When importing it locally
+      await clearAllTables()
+      await importLocalData(payload, strategy)
+
+      // Then the STORED rows (read without the read boundary) carry a map
+      const item = defined(await db.items.get('item-1'), 'item-1')
+      expect(item.names).toEqual({ tw: '牛奶' })
+      expect(item.packageUnitNames).toEqual({ en: 'bottle' })
+      expect(item.measurementUnitNames).toEqual({})
+      expect((await db.tags.get('tag-1'))?.names).toEqual({ tw: '冷藏' })
+      expect((await db.tagTypes.get('type-1'))?.names).toEqual({
+        en: 'Category',
+      })
+      expect((await db.vendors.get('vendor-1'))?.names).toEqual({
+        en: 'Costco',
+      })
+      expect((await db.shelves.get('shelf-1'))?.names).toEqual({
+        en: 'Breakfast',
+      })
+      // And the old name stays the mirror
+      expect(item.name).toBe('牛奶')
+    }
+  })
+
+  it('user can replace stored rows with an old backup, and each replaced row gets a map from the file name', async () => {
+    // Given stored rows with the SAME ids as the file, and other names, so
+    // `replace` writes them in its upsert pass (`toUpsert`, `bulkPut`)
+    const old = { names: { en: 'Old' }, name: 'Old' }
+    await db.items.put({ ...makeItem('item-1', 'Old'), ...old } as never)
+    await db.tagTypes.put({ ...makeTagType('type-1', 'Old'), ...old } as never)
+    await db.tags.put({ ...makeTag('tag-1', 'Old', 'type-1'), ...old } as never)
+    await db.vendors.put({ ...makeVendor('vendor-1', 'Old'), ...old } as never)
+    await db.shelves.put({
+      id: 'shelf-1',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...old,
+    } as never)
+
+    // When an old file (no maps) with the same ids is imported with replace
+    const payload = emptyPayload({
+      items: [makeItem('item-1', '牛奶')],
+      tagTypes: [makeTagType('type-1', '類別')],
+      tags: [makeTag('tag-1', '冷藏', 'type-1')],
+      vendors: [makeVendor('vendor-1', '好市多')],
+      shelves: [
+        {
+          id: 'shelf-1',
+          name: '早餐',
+          type: 'selection',
+          order: 0,
+          itemIds: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    })
+    await importLocalData(payload, 'replace')
+
+    // Then each STORED row holds a map built from the file's name, not the
+    // old map and not no map at all
+    expect((await db.items.get('item-1'))?.names).toEqual({ tw: '牛奶' })
+    expect((await db.tagTypes.get('type-1'))?.names).toEqual({ tw: '類別' })
+    expect((await db.tags.get('tag-1'))?.names).toEqual({ tw: '冷藏' })
+    expect((await db.vendors.get('vendor-1'))?.names).toEqual({ tw: '好市多' })
+    expect((await db.shelves.get('shelf-1'))?.names).toEqual({ tw: '早餐' })
+  })
+
+  it('user sees 牛奶 after restoring a TW backup locally: the map and the TW mirror are kept', async () => {
+    // Given a TW user's backup row with both names and the TW mirror
+    const payload = emptyPayload({
+      items: [
+        {
+          ...makeItem('item-1', '牛奶'),
+          names: { en: 'Milk', tw: '牛奶' },
+          packageUnit: '瓶',
+          packageUnitNames: { en: 'bottle', tw: '瓶' },
+        },
+      ],
+    })
+
+    // When importing it locally
+    await importLocalData(payload, 'clear')
+
+    // Then both names are stored, and the mirror the screens show is 牛奶
+    const item = defined(await db.items.get('item-1'), 'item-1')
+    expect(item.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    expect(item.name).toBe('牛奶')
+    expect(item.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(item.packageUnit).toBe('瓶')
+  })
+
+  it('user gets a name conflict when a TW name in the file matches the TW name of an existing EN row', () => {
+    // Given an existing item stored as "Milk" with both names
+    const existing = emptyExisting({
+      items: [
+        {
+          ...makeItem('item-existing', 'Milk'),
+          names: { en: 'Milk', tw: '牛奶' },
+        },
+      ],
+    })
+
+    // When a file holds another item named 牛奶 only (no map)
+    const payload = emptyPayload({ items: [makeItem('item-new', ' 牛奶 ')] })
+    const summary = detectConflicts(payload, existing)
+
+    // Then it is a name conflict
+    expect(summary.items).toHaveLength(1)
+    expect(rowAt(summary.items).matchReasons).toEqual(['name'])
+  })
+
+  it('user gets a name conflict when any name in the file map matches an existing name', () => {
+    // Given an existing tag stored with its EN name only, no map
+    const existing = emptyExisting({ tags: [makeTag('tag-old', 'dairy')] })
+
+    // When the file's tag is shown as 乳製品, with "Dairy" in its map
+    const payload = emptyPayload({
+      tags: [
+        {
+          ...makeTag('tag-new', '乳製品'),
+          names: { en: 'Dairy', tw: '乳製品' },
+        },
+      ],
+    })
+    const summary = detectConflicts(payload, existing)
+
+    // Then it is a name conflict (case is ignored)
+    expect(summary.tags).toHaveLength(1)
+    expect(rowAt(summary.tags).matchReasons).toEqual(['name'])
+  })
+
+  it('user sees 牛奶 after a cloud restore: the import sends a map only when it keeps the mirror', async () => {
+    // Given a backup with an EN-mirrored item, a TW-mirrored item and an
+    // old item with no map
+    const payload = emptyPayload({
+      items: [
+        {
+          ...makeItem('item-en', 'Eggs'),
+          names: { en: 'Eggs', tw: '雞蛋' },
+          packageUnit: 'box',
+          packageUnitNames: { en: 'box', tw: '盒' },
+        },
+        {
+          ...makeItem('item-tw', '牛奶'),
+          names: { en: 'Milk', tw: '牛奶' },
+        },
+        makeItem('item-old', 'Rice'),
+      ],
+    })
+    const mutate = vi.fn().mockResolvedValue({})
+    const client = {
+      mutate,
+      resetStore: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue({
+        data: {
+          items: [],
+          tags: [],
+          tagTypes: [],
+          vendors: [],
+          recipes: [],
+          inventoryLogs: [],
+          shoppingCarts: [],
+          allCartItems: [],
+          importCheck: CLEAN_IMPORT_CHECK,
+          shelves: [],
+        },
+      }),
+    }
+
+    // When importing it into cloud
+    await importCloudData(payload, 'skip', client as never)
+
+    // Then the items batch carries the map only for the EN-mirrored row
+    const itemsCall = defined(
+      mutate.mock.calls.find(
+        (c) => (c[0] as { variables?: { items?: unknown } }).variables?.items,
+      ),
+      'the items batch',
+    )
+    const items = (itemsCall[0] as { variables: { items: unknown[] } })
+      .variables.items as Array<Record<string, unknown>>
+    const byId = new Map(items.map((i) => [i.id, i]))
+    expect(byId.get('item-en')).toMatchObject({
+      name: 'Eggs',
+      names: [
+        { lang: 'en', value: 'Eggs' },
+        { lang: 'tw', value: '雞蛋' },
+      ],
+      packageUnit: 'box',
+      packageUnitNames: [
+        { lang: 'en', value: 'box' },
+        { lang: 'tw', value: '盒' },
+      ],
+    })
+    // The TW row sends `name` only, so the server keeps 牛奶 as the mirror
+    expect(byId.get('item-tw')?.name).toBe('牛奶')
+    expect(Object.keys(defined(byId.get('item-tw'), 'item-tw'))).not.toContain(
+      'names',
+    )
+    // The old row sends `name` only, so a replaced row keeps its other language
+    expect(
+      Object.keys(defined(byId.get('item-old'), 'item-old')),
+    ).not.toContain('names')
   })
 })

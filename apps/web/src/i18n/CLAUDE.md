@@ -168,8 +168,8 @@ snapshot. The Log tab builds the label when it shows the row, in the reader's la
 
 | `logKey` (`@p1i/types`) | `logParams` | Written by |
 |---|---|---|
-| `purchase` (`PURCHASE_LOG_KEY`) | `{ vendorId, vendorName }`, both `null` for the no-vendor cart | checkout (`routes/shopping/$vendorId.tsx`), both modes |
-| `cooking` (`COOKING_LOG_KEY`) | `{ recipes: [{ id, name }] }`, maybe empty | cooking (`routes/cooking.tsx`), both modes |
+| `purchase` (`PURCHASE_LOG_KEY`) | `{ vendorId, vendorName, vendorNames }`, all three `null` for the no-vendor cart (`vendorNames` since catalog names task W.6) | checkout (`routes/shopping/$vendorId.tsx`), both modes |
+| `cooking` (`COOKING_LOG_KEY`) | `{ recipes: [{ id, name, names }] }`, maybe empty (`names` since catalog names task W.6) | cooking (`routes/cooking.tsx`), both modes |
 | `stockCount` (`STOCK_COUNT_LOG_KEY`) | none | the server's `upsertItemStock` and local `updateItem` |
 
 `logParams` is `Record<string, unknown>` (it holds an array for cooking), not
@@ -181,6 +181,14 @@ snapshot. The Log tab builds the label when it shows the row, in the reader's la
 `items.history.when` (the order of date, weekday and time per language) and
 `items.history.afterLabel` (screen readers only). A vendor or recipe that still exists shows
 its CURRENT name; a deleted one shows the stored snapshot.
+
+**The names snapshot (catalog names, plan task W.6).** `vendorNames` and `recipes[].names`
+hold the whole names map of the vendor or recipe. `vendorName` and `recipes[].name` stay,
+for old bundles, and hold the name the screen SHOWED when the row was written (the mirror
+`name`, until PR 4), not `mirrorName(map)`. A deleted vendor or recipe shows
+`displayName(namesOrLegacy(map, name), language)`: the map in the reader's language, or the
+stored name when the row has no usable map (an old row). The server stores `logParams` as
+given (GraphQL `JSON`), so it needed no change.
 
 **Old rows still show.** `shopping.log.purchasedAt` reads as a purchase with
 `logParams.vendor` (the translated "No vendor" text of either language reads as "Bought");

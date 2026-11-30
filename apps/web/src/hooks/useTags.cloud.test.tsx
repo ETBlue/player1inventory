@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApolloClient, createApolloClientForE2E } from '@/apollo/client'
 import { cloudCache } from '@/apollo/cloudCache'
+import { cloudNames } from '@/test/cloudFixtures'
 import * as dataModeHooks from './useDataMode'
 import { useCreateTagType, useTagTypes } from './useTags'
 
@@ -32,6 +33,7 @@ type TagTypeRow = {
   __typename: 'TagType'
   id: string
   name: string
+  names: ReturnType<typeof cloudNames>
   color: string
 }
 
@@ -79,6 +81,7 @@ function fakeServer() {
         __typename: 'TagType',
         id: `tt-${saved.length + 1}`,
         name: body.variables.name ?? '',
+        names: cloudNames(body.variables.name ?? ''),
         color: body.variables.color ?? 'teal',
       }
       saved.push(row)

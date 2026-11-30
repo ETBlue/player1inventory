@@ -325,6 +325,53 @@ describe('toUpdateItemInput', () => {
 
 // ─── the "Active here" switch in the two stock input builders ─────────────────
 
+describe('toUpdateItemInput and the catalog name maps (plan task W.4)', () => {
+  it('never sends a map that came in with the update, only the old fields', () => {
+    // Given an update built from a row read through `deserializeItem`, which
+    // fills `names`, `packageUnitNames` and `measurementUnitNames` as maps,
+    // and a TW user's save of the TW name and unit
+    const updates: ItemUpdate = {
+      name: '牛奶',
+      packageUnit: '瓶',
+      names: { en: 'Milk', tw: '牛奶' },
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+      measurementUnitNames: {},
+    }
+
+    // When it is turned into the GraphQL input with no `newNames`
+    const input = toUpdateItemInput(updates)
+
+    // Then no map is sent. With `names` the server would mirror the EN name,
+    // and every screen still shows the mirror (catalog names PR 4 changes
+    // that): 牛奶 would become "Milk". With only `name` the server keeps the
+    // stored EN name and mirrors 牛奶.
+    expect(Object.keys(input)).not.toContain('names')
+    expect(Object.keys(input)).not.toContain('packageUnitNames')
+    expect(Object.keys(input)).not.toContain('measurementUnitNames')
+    expect(input.name).toBe('牛奶')
+    expect(input.packageUnit).toBe('瓶')
+  })
+
+  it('sends the maps passed in `newNames` as pairs', () => {
+    const input = toUpdateItemInput(
+      { name: 'Milk' },
+      {
+        names: { tw: '牛奶', en: 'Milk' },
+        packageUnitNames: { en: 'bottle' },
+        measurementUnitNames: {},
+      },
+    )
+
+    // In NAME_LANGUAGES order; an empty unit map is `[]`, which clears it
+    expect(input.names).toEqual([
+      { lang: 'en', value: 'Milk' },
+      { lang: 'tw', value: '牛奶' },
+    ])
+    expect(input.packageUnitNames).toEqual([{ lang: 'en', value: 'bottle' }])
+    expect(input.measurementUnitNames).toEqual([])
+  })
+})
+
 describe('toStockInput and the "Active here" switch', () => {
   it('sends isActive false, and keeps the target the person set', () => {
     // Given a save that turns the item off here and keeps target 5

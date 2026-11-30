@@ -27,6 +27,7 @@ import {
   bootstrapCartsMock,
   type CloudStock,
   cloudItem,
+  cloudNames,
   cloudStock,
   getLocationsMock,
   LOC_A,
@@ -106,6 +107,7 @@ const BREAD = {
   __typename: 'Recipe' as const,
   id: 'recipe-bread',
   name: 'Bread',
+  names: cloudNames('Bread'),
   items: [
     {
       __typename: 'RecipeItem' as const,

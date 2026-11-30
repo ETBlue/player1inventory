@@ -9,15 +9,17 @@
 //
 // | Shape | `logKey` | `logParams` |
 // |---|---|---|
-// | new | `purchase`, `cooking`, `stockCount` | ids plus a name snapshot |
+// | new | `purchase`, `cooking`, `stockCount` | ids plus a name snapshot (since catalog names PR 3, also the whole names map) |
 // | old (before 2026-11-25) | `shopping.log.purchasedAt`, `cooking.log.consumedVia`, `cooking.log.consumedViaRecipe` | plain names, `{ vendor }` or `{ recipes }` as one string |
 // | oldest | none | none; only `note`, a sentence translated when it was written |
 
 import type { TFunction } from 'i18next'
+import { namesOrLegacy } from '@/lib/catalogRows'
 import { LANGUAGE_LOCALE, type Language } from '@/lib/language'
 import {
   COOKING_LOG_KEY,
   DEFAULT_PACKAGE_UNIT,
+  displayName,
   type InventoryLog,
   type Item,
   PURCHASE_LOG_KEY,
@@ -128,14 +130,47 @@ function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null
 }
 
+/**
+ * The name of a vendor or recipe that no longer exists, from the log's
+ * snapshot, in the reader's language (catalog names, plan task W.6).
+ *
+ * A new row stores the whole map (`vendorNames`, `recipes[].names`) and the
+ * name the screen showed (`vendorName`, `recipes[].name`). The map wins. An
+ * old row has no map, and a map with no usable name (`{}`, only unknown
+ * languages, not an object) counts as missing: the stored name is then read
+ * as a one-language map, so it is shown as it was stored.
+ */
+function snapshotName(
+  storedNames: unknown,
+  storedName: unknown,
+  language: Language,
+): string | null {
+  const map =
+    storedNames !== null &&
+    typeof storedNames === 'object' &&
+    !Array.isArray(storedNames)
+      ? (storedNames as Record<string, unknown>)
+      : null
+  return stringOf(
+    displayName(
+      namesOrLegacy(map, typeof storedName === 'string' ? storedName : null),
+      language,
+    ),
+  )
+}
+
 function purchaseVendor(
   params: Record<string, unknown>,
   names: LogNameLookup,
   noVendorNames: ReadonlyArray<string>,
+  language: Language,
 ): string | null {
   const id = stringOf(params.vendorId)
   if (id !== null) {
-    return names.vendorName(id) ?? stringOf(params.vendorName)
+    return (
+      names.vendorName(id) ??
+      snapshotName(params.vendorNames, params.vendorName, language)
+    )
   }
   if ('vendorName' in params) return stringOf(params.vendorName)
   // An old row: `{ vendor: name }`, where the no-vendor cart stored the
@@ -149,6 +184,7 @@ function cookingRecipes(
   params: Record<string, unknown>,
   names: LogNameLookup,
   separator: string,
+  language: Language,
 ): string | null {
   const recipes = params.recipes
   // An old row: one string, already joined.
@@ -156,9 +192,13 @@ function cookingRecipes(
   if (!Array.isArray(recipes)) return null
   const list = recipes.flatMap((entry) => {
     if (entry === null || typeof entry !== 'object') return []
-    const { id, name } = entry as { id?: unknown; name?: unknown }
+    const {
+      id,
+      name,
+      names: storedNames,
+    } = entry as { id?: unknown; name?: unknown; names?: unknown }
     const current = typeof id === 'string' ? names.recipeName(id) : undefined
-    const shown = current ?? stringOf(name)
+    const shown = current ?? snapshotName(storedNames, name, language)
     return shown ? [shown] : []
   })
   return list.length > 0 ? list.join(separator) : null
@@ -166,6 +206,8 @@ function cookingRecipes(
 
 /**
  * The label of a row, in the reader's language, or `null` for none.
+ * `language` picks the name of a deleted vendor or recipe from the row's
+ * names snapshot.
  *
  * A row with no kind shows its `note` (the oldest rows, and any key this
  * bundle does not know). The raw key is never shown.
@@ -175,11 +217,12 @@ export function logLabelOf(
   t: TFunction,
   names: LogNameLookup,
   noVendorNames: ReadonlyArray<string>,
+  language: Language,
 ): string | null {
   const params = (log.logParams ?? {}) as Record<string, unknown>
   switch (logKindOf(log)) {
     case 'purchase': {
-      const vendor = purchaseVendor(params, names, noVendorNames)
+      const vendor = purchaseVendor(params, names, noVendorNames, language)
       return vendor
         ? t('items.history.kind.purchaseAt', { vendor })
         : t('items.history.kind.purchase')
@@ -189,6 +232,7 @@ export function logLabelOf(
         params,
         names,
         t('items.history.listSeparator'),
+        language,
       )
       return recipes
         ? t('items.history.kind.cookingIn', { recipes })

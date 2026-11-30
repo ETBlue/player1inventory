@@ -90,7 +90,7 @@ function ItemHistory() {
       >
         {[...logs].reverse().map((log) => {
           const amounts = logAmountsOf(log, item)
-          const label = logLabelOf(log, t, names, noVendorNames)
+          const label = logLabelOf(log, t, names, noVendorNames, language)
           return (
             <li key={log.id}>
               <Card className="bg-background-surface">

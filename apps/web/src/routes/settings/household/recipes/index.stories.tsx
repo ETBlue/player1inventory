@@ -12,6 +12,7 @@ import { createRecipe } from '@/db/operations'
 import { GetRecipesDocument } from '@/generated/graphql'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { cloudNames } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
@@ -123,6 +124,7 @@ const memberRecipeMocks = [
             __typename: 'Recipe',
             id: 'recipe-story-pancakes',
             name: 'Pancakes',
+            names: cloudNames('Pancakes'),
             items: [],
             lastCookedAt: null,
           },

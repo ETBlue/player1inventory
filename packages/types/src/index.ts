@@ -1,3 +1,5 @@
+import type { LocalizedNames } from './catalogNames'
+
 export const DEFAULT_PACKAGE_UNIT = 'pack'
 
 export type ExpirationMode = 'disabled' | 'date' | 'days from purchase'
@@ -9,7 +11,22 @@ export type ExpirationMode = 'disabled' | 'date' | 'days from purchase'
 // ItemStock.
 export interface Item {
   id: string
+  // The mirror of `names` for old web bundles only: the first name in
+  // NAME_LANGUAGES order (`mirrorName`). New code reads `names`.
   name: string
+  // The name in each language (design 2026-11-28, catalog names). Optional in
+  // the type for now: old Dexie rows, E2E seeds and test fixtures have no map.
+  //
+  // READS fill it: the local reads in db/operations.ts (`withNames`), the cloud
+  // query hooks and the import's existing-data fetch (the `deserialize*`
+  // helpers in lib/deserialization.ts). The local WRITERS write it, and their
+  // results carry it (apps/web/src/lib/catalogNameWrites.ts). Since task W.4
+  // the cloud write hooks deserialize their mutation results too.
+  //
+  // A write hook SENDS a map only from its own `newNames` field (or the
+  // `names` of a create input), never from a map inside `updates`: see
+  // apps/web/src/lib/catalogNameInput.ts.
+  names?: LocalizedNames
   // Full URL to the Wikidata entity (e.g. https://www.wikidata.org/wiki/Q...);
   // future source for name internationalization. Optional, non-indexed.
   wikidataUrl?: string
@@ -18,9 +35,15 @@ export interface Item {
   tagIds: string[]
   vendorIds?: string[]
 
-  // Dual-unit tracking (global configuration)
+  // Dual-unit tracking (global configuration). `packageUnit` and
+  // `measurementUnit` are mirrors of the two maps below, for old web bundles
+  // only (`mirrorName`; missing when the map is empty). New code reads the
+  // maps. The maps are optional for the same reason as `names`, and they are
+  // filled in the same places (`withItemNames`, `deserializeItem`).
   packageUnit?: string
   measurementUnit?: string
+  packageUnitNames?: LocalizedNames
+  measurementUnitNames?: LocalizedNames
   amountPerPackage?: number
 
   // Which unit quantities are tracked in (global configuration)
@@ -151,7 +174,9 @@ export type PantryItem = Item &
 
 export interface Tag {
   id: string
+  // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
+  names?: LocalizedNames
   typeId: string
   parentId?: string
 }
@@ -171,7 +196,9 @@ export enum TagColor {
 
 export interface TagType {
   id: string
+  // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
+  names?: LocalizedNames
   color: TagColor
 }
 
@@ -272,7 +299,9 @@ export function isBeingBought(cartItem: { quantity: number }): boolean {
 
 export interface Vendor {
   id: string
+  // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
+  names?: LocalizedNames
   createdAt: Date
 }
 
@@ -283,7 +312,9 @@ export interface RecipeItem {
 
 export interface Recipe {
   id: string
+  // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
+  names?: LocalizedNames
   items: RecipeItem[]
   createdAt: Date
   updatedAt: Date
@@ -298,7 +329,9 @@ export interface FilterConfig {
 
 export interface Shelf {
   id: string
+  // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
+  names?: LocalizedNames
   type: 'filter' | 'selection' | 'system'
   order: number
   filterConfig?: FilterConfig

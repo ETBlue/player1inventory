@@ -364,7 +364,7 @@ describe('Use (Cooking) Page', () => {
       // and the recipe's id plus a name snapshot, and no note.
       expect(elementAt(logs, 0).logKey).toBe('cooking')
       expect(elementAt(logs, 0).logParams).toEqual({
-        recipes: [{ id: pasta.id, name: 'Pasta' }],
+        recipes: [{ id: pasta.id, name: 'Pasta', names: { en: 'Pasta' } }],
       })
       expect(elementAt(logs, 0).note).toBeUndefined()
       expect(elementAt(logs, 0).delta).toBeLessThan(0)
@@ -1725,7 +1725,13 @@ describe('Use (Cooking) Page', () => {
         .toArray()
       expect(logs.length).toBeGreaterThan(0)
       expect(elementAt(logs, 0).logParams).toEqual({
-        recipes: [{ id: recipe.id, name: 'Pasta Bolognese' }],
+        recipes: [
+          {
+            id: recipe.id,
+            name: 'Pasta Bolognese',
+            names: { en: 'Pasta Bolognese' },
+          },
+        ],
       })
     })
   })

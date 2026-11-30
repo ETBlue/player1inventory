@@ -11,12 +11,20 @@
 //
 // Nothing here may import from `apps/web` or `apps/server`.
 
+import type { LocalizedNames } from './catalogNames'
 import { getPackedTotal } from './quantity'
 
-/** A purchase. `logParams`: `{ vendorId, vendorName }`, both `null` for the no-vendor cart. */
+/**
+ * A purchase. `logParams`: `{ vendorId, vendorName, vendorNames }`, all three
+ * `null` for the no-vendor cart. Rows written before catalog names PR 3 have
+ * no `vendorNames`.
+ */
 export const PURCHASE_LOG_KEY = 'purchase'
 
-/** A cook. `logParams`: `{ recipes: [{ id, name }] }`, maybe empty. */
+/**
+ * A cook. `logParams`: `{ recipes: [{ id, name, names }] }`, maybe empty.
+ * Rows written before catalog names PR 3 have no `names`.
+ */
 export const COOKING_LOG_KEY = 'cooking'
 
 /**
@@ -26,15 +34,26 @@ export const COOKING_LOG_KEY = 'cooking'
  */
 export const STOCK_COUNT_LOG_KEY = 'stockCount'
 
-/** `logParams` of a new purchase row. */
+/**
+ * `logParams` of a new purchase row.
+ *
+ * `vendorNames` is the vendor's whole names map (catalog names, plan task
+ * W.6). `vendorName` stays for old bundles and is the name the screen SHOWED
+ * when the row was written (the mirror `name`), not `mirrorName(map)`. The
+ * server stores `logParams` as given (GraphQL `JSON`).
+ */
 export type PurchaseLogParams = {
   vendorId: string | null
   vendorName: string | null
+  vendorNames: LocalizedNames | null
 }
 
-/** `logParams` of a new cooking row. */
+/**
+ * `logParams` of a new cooking row. Each recipe keeps its whole names map
+ * (`names`) beside the name the screen showed (`name`), as for a purchase.
+ */
 export type CookingLogParams = {
-  recipes: Array<{ id: string; name: string }>
+  recipes: Array<{ id: string; name: string; names: LocalizedNames }>
 }
 
 type StockAmounts = { packedQuantity: number; unpackedQuantity: number }

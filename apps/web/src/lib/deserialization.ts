@@ -1,12 +1,56 @@
-import type {
-  Item,
-  ItemStock,
-  Location,
-  Recipe,
-  Shelf,
-  ShoppingCart,
-  Vendor,
+import { namesOrLegacy } from '@/lib/catalogRows'
+import {
+  fromNamePairs,
+  type Item,
+  type ItemStock,
+  type LocalizedNames,
+  type Location,
+  type NamePair,
+  namesFromLegacyName,
+  normaliseNames,
+  type Recipe,
+  type Shelf,
+  type ShoppingCart,
+  type Tag,
+  type TagType,
+  type Vendor,
 } from '@/types'
+
+// Catalog names (design 2026-11-28; plan task W.1). GraphQL answers a names
+// map as a list of `{ lang, value }` pairs, and the web keeps a map
+// (`LocalizedNames`). This turns one field into a map:
+//
+// | The field holds | The map |
+// |---|---|
+// | a list of pairs (a GraphQL result) | `fromNamePairs` |
+// | a map (a backup file row: `importData.ts` runs those through `deserializeRecipe`) | `normaliseNames` |
+// | nothing (a cache entry saved before task W.4, or a document that does not select the map, such as `CreateItem` for the units) | `namesFromLegacyName` of the old field |
+//
+// Every catalog deserializer below calls it, so a cloud row a QUERY hook
+// returns always has its maps, the same as a local row read through
+// `lib/catalogRows.ts`. Since task W.4 the cloud write hooks run their
+// mutation results through them too.
+export function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
+  if (Array.isArray(value)) return fromNamePairs(value as NamePair[])
+  if (value != null && typeof value === 'object') {
+    return normaliseNames(value as Record<string, unknown>)
+  }
+  return namesFromLegacyName(typeof legacy === 'string' ? legacy : undefined)
+}
+
+// For `names` only: a map with no name counts as missing, the same rule as
+// `namesOrLegacy` in lib/catalogRows.ts. The unit maps call `namesFromWire`
+// directly, because an empty unit map is valid and means "no unit".
+export function withWireNames(raw: Record<string, unknown>): {
+  names: LocalizedNames
+} {
+  return {
+    names: namesOrLegacy(
+      namesFromWire(raw.names, raw.name),
+      typeof raw.name === 'string' ? raw.name : undefined,
+    ),
+  }
+}
 
 // GraphQL returns createdAt/updatedAt as ISO strings; convert to Date.
 //
@@ -19,8 +63,17 @@ import type {
 export function deserializeItem(raw: Record<string, unknown>): Item {
   return {
     ...raw,
-    createdAt: new Date(raw.createdAt as string),
-    updatedAt: new Date(raw.updatedAt as string),
+    ...withWireNames(raw),
+    packageUnitNames: namesFromWire(raw.packageUnitNames, raw.packageUnit),
+    measurementUnitNames: namesFromWire(
+      raw.measurementUnitNames,
+      raw.measurementUnit,
+    ),
+    // `parseWireDate`, not `new Date(raw)`: the `UpdateItem` and
+    // `ApplyUnitSwitch` results select no `createdAt`, and `new Date(undefined)`
+    // is an Invalid Date (issue #263). Epoch is the fallback, as for the others.
+    createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
+    updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
   } as Item
 }
 
@@ -52,6 +105,7 @@ export function deserializeItemStock(raw: Record<string, unknown>): ItemStock {
 export function deserializeVendor(raw: Record<string, unknown>): Vendor {
   return {
     ...raw,
+    ...withWireNames(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
   } as Vendor
 }
@@ -63,6 +117,7 @@ export function deserializeVendor(raw: Record<string, unknown>): Vendor {
 export function deserializeRecipe(raw: Record<string, unknown>): Recipe {
   return {
     ...raw,
+    ...withWireNames(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
     updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
     lastCookedAt: raw.lastCookedAt
@@ -86,6 +141,7 @@ export function deserializeShelf(raw: Record<string, unknown>): Shelf {
 
   return {
     ...raw,
+    ...withWireNames(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
     updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
     ...(filterConfig != null && {
@@ -97,6 +153,18 @@ export function deserializeShelf(raw: Record<string, unknown>): Shelf {
       },
     }),
   } as Shelf
+}
+
+// GraphQL Tag and TagType carry no dates, so the names map is the only field
+// to convert. Before these existed `useTags.ts` cast the result straight to
+// `Tag[]` / `TagType[]`, so `names` would have been a list of pairs at run time
+// while `tsc` saw a map.
+export function deserializeTag(raw: Record<string, unknown>): Tag {
+  return { ...raw, ...withWireNames(raw) } as Tag
+}
+
+export function deserializeTagType(raw: Record<string, unknown>): TagType {
+  return { ...raw, ...withWireNames(raw) } as TagType
 }
 
 // GraphQL Location declares createdAt/updatedAt as `String!`

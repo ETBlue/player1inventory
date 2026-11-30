@@ -14,6 +14,7 @@ import {
   ItemStocksForItemDocument,
   PantryDataDocument,
 } from '@/generated/graphql'
+import { cloudNames } from '@/test/cloudFixtures'
 import {
   ActiveLocationProvider,
   activeLocationStorageKey,
@@ -83,6 +84,11 @@ const cloudItem = (
   __typename: 'Item' as const,
   id,
   name,
+  // The catalog name maps (catalog names task W.4), following the name and
+  // the units also when `overrides` changes them
+  names: cloudNames(overrides.name ?? name),
+  packageUnitNames: cloudNames(overrides.packageUnit),
+  measurementUnitNames: cloudNames(overrides.measurementUnit),
   // Both selected by `GetItem` and by `PantryData`'s `items` since issue #335.
   // A fixture without them makes Apollo write a partial `Item` and warn.
   wikidataUrl: null,
