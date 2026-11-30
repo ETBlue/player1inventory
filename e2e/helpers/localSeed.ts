@@ -109,6 +109,7 @@ export async function seedLocalFixture(
       fixture.items.map((item) => ({
         id: item.id,
         name: item.name,
+        ...(item.names === undefined ? {} : { names: item.names }),
         tagIds: item.tagIds ?? [],
         vendorIds: item.vendorIds ?? [],
         // These two are global item CONFIGURATION, not per-location state, so

@@ -187,6 +187,9 @@ const CLOUD_SPECS = [
   // Stock settings in the quick edit dialog, task Q.9 (2026-11-30). Runs in
   // local too; its member and grams tests are cloud only.
   '**/quick-edit-stock-settings.spec.ts',
+  // Catalog names in two languages, PR 4 task D.6 (2026-11-30). Runs in local
+  // too; its Dexie upgrade test is local only.
+  '**/catalog-names.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
