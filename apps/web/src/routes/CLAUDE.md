@@ -247,6 +247,15 @@ const filteredItems = filterItemsByConsumable(
 const sortedItems = sortItems(search.trim() ? searchedItems : filteredItems, ...)
 ```
 
+**`sortItems` gives equal items one fixed order: by name, then by id** (since 2026-11-30).
+Before, equal items kept the order they arrived in. In cloud that is the server's row
+order, and the `items` query has no `ORDER BY`, so a refetch could list the same items in
+another order. With the default `expiring` sort every item with no expiry date is equal,
+so the cards moved, and Chrome's scroll anchoring moved the scroll with them (a list
+restored to the bottom jumped to the top). Local mode changes too: equal items were in
+Dexie id order and are now in name order. See
+`docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md`.
+
 **Shopping page exception:** The vendor single-select (dropdown in toolbar) is a pre-scope applied to `filteredItems` only. Branch A (search) always runs against all items regardless of the selected vendor.
 
 **ItemCard active filter badges:** `ItemCard` accepts `activeVendorIds?: string[]`, `activeRecipeIds?: string[]`, and `activeTagIds?: string[]`. When a badge's ID is in the active set, it renders highlighted. All item list pages that show tags (pantry, tag/vendor/recipe items tabs) pass all three props derived from `selectedVendorIds`, `selectedRecipeIds`, and `Object.values(filterState).flat()`.
