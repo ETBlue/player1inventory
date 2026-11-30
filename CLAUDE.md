@@ -2701,22 +2701,45 @@ Earlier work on the same problem:
 - 2026-09-20 <what changed> — <link to the design, plan or commit>
 
 ## 3. Before and after
+One small table per stakeholder group. One row per place.
+
+### App UI (household owner)
 | Where | Before this PR | After this PR (merged AND deployed) |
 |---|---|---|
-| <an app page, e.g. Pantry › quick edit dialog> | … | … |
-| <a repo doc, e.g. root `CLAUDE.md`> | … | … |
-| <a developer interface, e.g. the terminal, VS Code, CI> | … | … |
+| <a page or dialog, e.g. Pantry › quick edit dialog> | … | … |
+
+### Frontend code (developer)
+| Where | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
+| <a file or module, e.g. `apps/web/src/lib/catalogNames.ts`> | … | … |
+
+### Repo docs (developer)
+| Where | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
+| <a doc, e.g. root `CLAUDE.md`> | … | … |
 
 ## 4. Implementation
+One small table (or bullet list) per problem type, under a `####` heading.
+Only the types that have entries.
+
 ### Problems and solutions
+#### User flow
+| Problem | Chosen | Rejected, and why |
+|---|---|---|
+#### Data structure
 | Problem | Chosen | Rejected, and why |
 |---|---|---|
 ### Bugs found and fixed
+(defects that existed before this work, or that this work added and then fixed)
+#### i18n
 | Bug | Cause | Fix |
 |---|---|---|
-(defects that existed before this work, or that this work added and then fixed)
 ### Traps discovered and avoided
+#### Tests
+- …
 ### Known gaps
+#### User flow
+- …
 ### What the plan got wrong
 | The plan, design or brief said | What was true | What was done instead |
 |---|---|---|
@@ -2751,15 +2774,22 @@ household manager, household member, location organizer, location participant, l
 viewer, product owner, app coder (a person or an AI agent), app maintainer, site
 administrator. Name only the ones this PR touches.
 
-**Before and after is grouped by WHERE the change happens**, not by stakeholder. One row
-per place:
+**Before and after is split by stakeholder.** One small table per stakeholder group,
+under a short heading that names the kind of place and the stakeholder, for example
+`### App UI (household owner)`. Inside a table, one row per place (a page, a dialog, a
+file, a command). Leave out a group with no change. (Owner rule, 2026-12-01. Until then
+this was one big table grouped by place.)
 
-| Kind of place | Examples |
+| Heading | Places in its rows |
 |---|---|
-| a page or dialog in the app UI | Pantry, item Info tab, quick edit dialog, Settings › Tags |
-| a doc in the repo | root `CLAUDE.md`, a design doc, the design guide site |
-| a developer interface | the terminal (`pnpm test`, E2E gate), VS Code (types, `tsc`), CI, Storybook |
-| a data store or API | Dexie, the GraphQL schema, a backup file |
+| `### App UI (household owner)`, `(household manager)`, `(household member)`, `(location viewer)`, … | a page or dialog: Pantry, item Info tab, quick edit dialog, Settings › Tags |
+| `### Frontend code (developer)` | a web file, hook, component, Dexie, a backup file |
+| `### Server and data (developer)` | a resolver, the GraphQL schema, a Prisma migration |
+| `### Repo docs (developer)` | root `CLAUDE.md`, a design doc, the design guide site |
+| `### Developer tools (developer)` | the terminal (`pnpm test`, E2E gate), VS Code (types, `tsc`), CI, Storybook |
+
+When several stakeholders see the same change on the same page, use one table and name
+them all in the heading, for example `### App UI (household owner, manager)`.
 
 **Before and after is the honest test.**
 
@@ -2774,6 +2804,13 @@ per place:
   put it in the "after" cell too, and say why it was worth it.
 - "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
   nothing. *Positioning* says which has happened.
+
+**The four lists of *Implementation* are split by problem type.** Under *Problems and
+solutions*, *Bugs found and fixed*, *Traps discovered and avoided* and *Known gaps*, give
+one small table (or bullet list) per type, each under a short `####` heading. Only the
+types that have entries. Common types: `#### User flow`, `#### Data structure`, `#### DX`,
+`#### Performance`, `#### A11y`, `#### i18n`, `#### Tests`. Traps and known gaps may be
+tables or bullets. (Owner rule, 2026-12-01.)
 
 **Bugs found and fixed** lists real defects: ones that existed before this work, and ones
 this work added and then fixed before the PR. Give each its cause and its fix. A bug
@@ -2798,12 +2835,25 @@ command, the exact failure text. See *Proving a Test Works* above. "I added test
 verified these tests fail without the behaviour" are different claims; only the second
 one means anything.
 
+**No commit list in a PR body.** The PR's *Commits* tab already shows it. A single sha
+may still be named where it is evidence, for example "fixed in `abc123`". (Owner rule,
+2026-12-01.)
+
+**Do not copy a committed doc into a PR body. Link to it.** If a table or a section is
+already in a repo doc (a plan, a design doc, a bug doc, a `CLAUDE.md`), the PR names the
+doc and the section instead. Check that the doc really holds it first. The test plan keeps
+its commands and real numbers, and names the mutations that were run in one short line,
+or links to the full mutation table in the plan or design doc. A table that lives ONLY in
+the PR body stays there, kept short. (Owner rule, 2026-12-01.)
+
 **Design docs and plans** still carry *What the user gets* and *What the developer gets*.
 They may use the same user story table and before/after table instead.
 
 History: until 2026-11-30 the first section was a four-part *Summary* (where it sits,
 relations, UX, DX), followed by *Solutions*, *Bugs found and fixed*, *Traps*, *Other
 insights*, *Test Plan* and *Known gaps*. The same facts now live in the five sections.
+2026-12-01: *Before and after* and the four *Implementation* lists are split by
+stakeholder and by problem type, in small tables; no commit list; no copies of repo docs.
 
 After creating the PR, attach it to the relevant milestone. **Use `gh api` — `gh milestone` is not a valid subcommand and `gh pr edit --milestone` does not work here:**
 
