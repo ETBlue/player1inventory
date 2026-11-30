@@ -12,7 +12,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
 import { useItems, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
@@ -21,6 +21,7 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { isInactive } from '@/lib/quantityUtils'
 import { cookingRecipe, nonConsumableItemIds } from '@/lib/recipeConsumables'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
@@ -33,6 +34,7 @@ interface RecipeDetailViewProps {
 export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = recipeId === 'unsorted'
 
@@ -100,6 +102,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
       purchaseDates ?? new Map(),
       sortBy,
       sortDirection,
+      language,
     )
   }, [
     inScopeItems,
@@ -108,15 +111,14 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
     purchaseDates,
     sortBy,
     sortDirection,
+    language,
   ])
 
   const trimmedSearch = search.trim()
 
   const displayedItems = useMemo(() => {
     if (!trimmedSearch) return sortedItems
-    return sortedItems.filter((item) =>
-      item.name.toLowerCase().includes(trimmedSearch.toLowerCase()),
-    )
+    return sortedItems.filter((item) => rowNameIncludes(item, trimmedSearch))
   }, [sortedItems, trimmedSearch])
 
   // Sourced from `inScopeItems`, the PRE-search location-scoped list, because
@@ -254,6 +256,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
         purchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(!isUnsorted && recipe
       ? {

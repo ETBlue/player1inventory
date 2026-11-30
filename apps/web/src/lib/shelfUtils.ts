@@ -1,4 +1,5 @@
-import type { NamedRow } from '@/hooks/useDisplayName'
+import { type NamedRow, shownName } from '@/lib/catalogNameRows'
+import type { Language } from '@/lib/language'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { FilterConfig, Item, Tag, TagType } from '@/types'
 
@@ -156,10 +157,10 @@ export function isFilterConfigSatisfiable(
  * descendant-met) — not just the all-met case, which an always-`metBy` implementation
  * would also satisfy without actually mirroring anything.
  *
- * `nameOf` gives the name to show for a tag type, tag, vendor or recipe. The
- * caller passes `useDisplayName()`'s function, so the dialog shows names in
- * the app language (catalog names, plan task D.3). This file cannot call a
- * hook, so the function comes in as an argument.
+ * `language` is the app language. The dialog shows tag type, tag, vendor and
+ * recipe names in it (catalog names, plan task D.3), and the tag options are
+ * sorted by those names (task D.4). This file cannot call a hook, so the
+ * caller passes `useAppLanguage()`.
  */
 export function deriveFilterAxes(
   item: Item,
@@ -168,8 +169,9 @@ export function deriveFilterAxes(
   tagTypes: TagType[],
   vendors: Array<{ id: string } & NamedRow>,
   recipes: Array<{ id: string; items: { itemId: string }[] } & NamedRow>,
-  nameOf: (row: NamedRow) => string,
+  language: Language,
 ): FilterAxis[] {
+  const nameOf = (row: NamedRow) => shownName(row, language)
   const { tagIds = [], vendorIds = [], recipeIds = [] } = filterConfig
   const safeTagIds = tagIds ?? []
   const safeVendorIds = vendorIds ?? []
@@ -187,7 +189,8 @@ export function deriveFilterAxes(
     ])
   }
   // The whole tag tree, built once, and only when there is a tag axis.
-  const tree = tagIdsByType.size > 0 ? buildDepthFirstTagList(tags) : []
+  const tree =
+    tagIdsByType.size > 0 ? buildDepthFirstTagList(tags, language) : []
   for (const [typeId, typeTagIds] of tagIdsByType) {
     const metBy = typeTagIds.find((id) =>
       getTagAndDescendantIds(id, tags).some((expanded) =>
@@ -252,7 +255,7 @@ export function deriveFilterAxes(
  * A named tag that is also a descendant of another named tag of the same axis is listed
  * once, under its ancestor, not again as its own top entry.
  *
- * `tree` is `buildDepthFirstTagList(tags)`: every tag, parent before children, with its
+ * `tree` is `buildDepthFirstTagList(tags, language)`: every tag, parent before children, with its
  * depth from the top of the tree. A subtree is the named tag's row plus the rows after it
  * that are deeper than it.
  */

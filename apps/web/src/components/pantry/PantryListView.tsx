@@ -17,6 +17,7 @@ import {
   useActiveLocationRights,
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -26,6 +27,7 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import {
   filterItems,
   filterItemsByConsumable,
@@ -39,6 +41,7 @@ import type { PantryItem, Recipe, Vendor } from '@/types'
 
 export function PantryListView() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -119,9 +122,7 @@ export function PantryListView() {
     return map
   }, [recipes])
 
-  const searchedItems = items.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
-  )
+  const searchedItems = items.filter((item) => rowNameIncludes(item, search))
 
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
@@ -143,6 +144,7 @@ export function PantryListView() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   const activeItems = sortedItems.filter((item) => !isInactive(item))
@@ -248,6 +250,7 @@ export function PantryListView() {
         allPurchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
   })
 

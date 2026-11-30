@@ -1,3 +1,4 @@
+import type { Language } from '@/lib/language'
 import type { Tag } from '@/types'
 import { sortTagsByName } from './tagSortUtils'
 
@@ -28,18 +29,23 @@ function collectDepthFirst(
   allTags: Tag[],
   depth: number,
   result: Array<Tag & { depth: number }>,
+  language: Language,
 ): void {
   result.push({ ...tag, depth })
-  const children = sortTagsByName(allTags.filter((t) => t.parentId === tag.id))
+  const children = sortTagsByName(
+    allTags.filter((t) => t.parentId === tag.id),
+    language,
+  )
   for (const child of children) {
-    collectDepthFirst(child, allTags, depth + 1, result)
+    collectDepthFirst(child, allTags, depth + 1, result, language)
   }
 }
 
 /**
  * Returns tags in depth-first order (parent before its children, recursively),
  * with each tag annotated with its depth (0 = top-level).
- * Tags are sorted alphabetically (case-insensitive) at each level.
+ * Tags are sorted by their shown names in `language` (the app language) at
+ * each level, then by id.
  *
  * If `typeId` is provided, only tags with that typeId are included.
  * Top-level tags are those with no parentId (or whose parent is outside the
@@ -47,6 +53,7 @@ function collectDepthFirst(
  */
 export function buildDepthFirstTagList(
   allTags: Tag[],
+  language: Language,
   typeId?: string,
 ): Array<Tag & { depth: number }> {
   const filteredTags = typeId
@@ -57,11 +64,12 @@ export function buildDepthFirstTagList(
   const filteredIds = new Set(filteredTags.map((t) => t.id))
   const topLevel = sortTagsByName(
     filteredTags.filter((t) => !t.parentId || !filteredIds.has(t.parentId)),
+    language,
   )
 
   const result: Array<Tag & { depth: number }> = []
   for (const tag of topLevel) {
-    collectDepthFirst(tag, filteredTags, 0, result)
+    collectDepthFirst(tag, filteredTags, 0, result, language)
   }
   return result
 }

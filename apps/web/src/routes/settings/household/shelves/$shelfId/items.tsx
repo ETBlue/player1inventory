@@ -6,6 +6,7 @@ import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
 import { useCreateItem, useItems, useTagTypes } from '@/hooks'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -15,6 +16,7 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameEquals, rowNameIncludes } from '@/lib/catalogNameRows'
 import {
   filterItems,
   filterItemsByConsumable,
@@ -33,6 +35,7 @@ export const Route = createFileRoute(
 
 function ShelfItemsTab() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const { shelfId } = Route.useParams()
   const { data: shelf } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
@@ -204,11 +207,9 @@ function ShelfItemsTab() {
   }
 
   // Branch A: search only
-  const searchedItems = items.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
-  )
-  const hasExactMatch = searchedItems.some(
-    (item) => item.name.toLowerCase() === search.trim().toLowerCase(),
+  const searchedItems = items.filter((item) => rowNameIncludes(item, search))
+  const hasExactMatch = searchedItems.some((item) =>
+    rowNameEquals(item, search),
   )
 
   // Branch B: all filters
@@ -227,6 +228,7 @@ function ShelfItemsTab() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   // Two-bucket ordering: assigned before unassigned, each keeping the sort

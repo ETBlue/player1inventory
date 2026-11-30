@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { NamedRow } from '@/hooks/useDisplayName'
-import { namesOrLegacy } from '@/lib/catalogRows'
 import type { FilterConfig, Item, Tag } from '@/types'
-import { displayName, TagColor } from '@/types'
+import { TagColor } from '@/types'
 import {
   countSelectedFilters,
   defaultPicksFor,
@@ -10,10 +8,6 @@ import {
   isFilterConfigSatisfiable,
   matchesFilterConfig,
 } from './shelfUtils'
-
-// The shown name. These tests check the axes, not the language, so the
-// mirror is enough. ShelfDetailView passes `useDisplayName()`'s function.
-const shown = (row: { name?: string | null }) => row.name ?? ''
 
 function makeItem(overrides: Partial<Item> = {}): Item {
   return {
@@ -172,7 +166,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     expect(axes).toHaveLength(2)
     expect(axes.map((a) => a.typeName).sort()).toEqual(['Category', 'Storage'])
@@ -189,7 +183,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     expect(axes[0]?.metBy).toBe('frozen')
   })
@@ -212,7 +206,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     // metBy names the CONFIGURED id, not the descendant the item actually carries —
     // the configured id is what a write would have to add, and it is already implied.
@@ -227,7 +221,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     expect(axes[0]?.metBy).toBeUndefined()
   })
@@ -240,7 +234,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     expect(axes[0]?.options).toEqual([{ id: 'v1', name: 'Costco', depth: 0 }])
   })
@@ -253,7 +247,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     expect(axes[0]?.metBy).toBe('v2')
   })
@@ -267,7 +261,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       held,
-      shown,
+      'en',
     )
     expect(axes[0]?.metBy).toBe('r1')
   })
@@ -280,14 +274,14 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
-      shown,
+      'en',
     )
     expect(axes.map((a) => a.kind)).toEqual(['tag', 'vendor', 'recipe'])
   })
 
   it('returns no axes for an empty config', () => {
     expect(
-      deriveFilterAxes(item(), {}, tags, tagTypes, vendors, recipes, shown),
+      deriveFilterAxes(item(), {}, tags, tagTypes, vendors, recipes, 'en'),
     ).toEqual([])
   })
 
@@ -313,7 +307,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
-        shown,
+        'en',
       )
         .find((a) => a.key === 'tt-cat')
         ?.options.map((o) => `${o.id}@${o.depth}`)
@@ -367,7 +361,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
-        shown,
+        'en',
       )
       expect(axes[0]?.metBy).toBe('dairy')
     })
@@ -380,7 +374,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
-        shown,
+        'en',
       )
       expect(axes.map((a) => a.options)).toEqual([
         [
@@ -402,7 +396,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
-        shown,
+        'en',
       )[0]
       expect(axis?.options.length).toBe(5)
       for (const option of axis?.options ?? []) {
@@ -490,7 +484,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
-        shown,
+        'en',
       )
       expect(axes.every((a) => a.metBy !== undefined)).toBe(
         matchesFilterConfig(testItem, config, recipes, tagSet),
@@ -643,10 +637,8 @@ describe('countSelectedFilters', () => {
 })
 
 describe('deriveFilterAxes names (catalog names D.3)', () => {
-  it('builds every shown name with the function the caller passes', () => {
-    // Given rows with both names, the mirror EN, and the TW display function
-    const tw = (row: NamedRow) =>
-      displayName(namesOrLegacy(row.names, row.name), 'tw')
+  it('builds every shown name in the language the caller passes', () => {
+    // Given rows with both names, the mirror EN, and a TW app
     const axes = deriveFilterAxes(
       {
         id: 'milk',
@@ -684,7 +676,7 @@ describe('deriveFilterAxes names (catalog names D.3)', () => {
           items: [],
         },
       ],
-      tw,
+      'tw',
     )
 
     // Then the tag type, tag, vendor and recipe names are the TW ones

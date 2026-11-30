@@ -12,7 +12,7 @@ describe('sortTagsByName', () => {
       { id: '3', name: 'Mango', typeId: 'type1' },
     ]
 
-    const result = sortTagsByName(tags)
+    const result = sortTagsByName(tags, 'en')
 
     expect(elementAt(result, 0).name).toBe('Apple')
     expect(elementAt(result, 1).name).toBe('Mango')
@@ -26,7 +26,7 @@ describe('sortTagsByName', () => {
       { id: '3', name: 'Cherry', typeId: 'type1' },
     ]
 
-    const result = sortTagsByName(tags)
+    const result = sortTagsByName(tags, 'en')
 
     expect(elementAt(result, 0).name).toBe('Apple')
     expect(elementAt(result, 1).name).toBe('banana')
@@ -34,7 +34,7 @@ describe('sortTagsByName', () => {
   })
 
   it('handles empty array', () => {
-    const result = sortTagsByName([])
+    const result = sortTagsByName([], 'en')
     expect(result).toEqual([])
   })
 
@@ -44,7 +44,7 @@ describe('sortTagsByName', () => {
       { id: '2', name: 'Apple', typeId: 'type1' },
     ]
 
-    const result = sortTagsByName(tags)
+    const result = sortTagsByName(tags, 'en')
 
     expect(result).not.toBe(tags)
     expect(elementAt(tags, 0).name).toBe('Zebra') // Original unchanged
@@ -65,7 +65,7 @@ describe('sortTagsByTypeAndName', () => {
       { id: '4', name: 'Fruit', typeId: 'type2' },
     ]
 
-    const result = sortTagsByTypeAndName(tags, tagTypes)
+    const result = sortTagsByTypeAndName(tags, tagTypes, 'en')
 
     // Category comes before Storage alphabetically
     expect(elementAt(result, 0).name).toBe('Fruit') // Category type
@@ -86,7 +86,7 @@ describe('sortTagsByTypeAndName', () => {
       { id: '3', name: 'Fridge', typeId: 'type1' },
     ]
 
-    const result = sortTagsByTypeAndName(tags, tagTypes)
+    const result = sortTagsByTypeAndName(tags, tagTypes, 'en')
 
     // Category before storage (case-insensitive)
     expect(elementAt(result, 0).name).toBe('Vegetable')
@@ -104,7 +104,7 @@ describe('sortTagsByTypeAndName', () => {
       { id: '2', name: 'Invalid', typeId: 'nonexistent' },
     ]
 
-    const result = sortTagsByTypeAndName(tags, tagTypes)
+    const result = sortTagsByTypeAndName(tags, tagTypes, 'en')
 
     // Valid type should come first
     expect(elementAt(result, 0).name).toBe('Valid')
@@ -112,7 +112,7 @@ describe('sortTagsByTypeAndName', () => {
   })
 
   it('handles empty arrays', () => {
-    const result = sortTagsByTypeAndName([], [])
+    const result = sortTagsByTypeAndName([], [], 'en')
     expect(result).toEqual([])
   })
 
@@ -126,7 +126,7 @@ describe('sortTagsByTypeAndName', () => {
       { id: '2', name: 'Apple', typeId: 'type1' },
     ]
 
-    const result = sortTagsByTypeAndName(tags, tagTypes)
+    const result = sortTagsByTypeAndName(tags, tagTypes, 'en')
 
     expect(result).not.toBe(tags)
     expect(elementAt(tags, 0).name).toBe('Zebra') // Original unchanged

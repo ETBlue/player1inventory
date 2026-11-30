@@ -17,7 +17,7 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useApplyShelfFilterPicks } from '@/hooks/useApplyShelfFilterPicks'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -31,6 +31,7 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import {
   filterItems,
   filterItemsByConsumable,
@@ -55,6 +56,7 @@ interface ShelfDetailViewProps {
 export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -160,6 +162,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
       purchaseDates ?? new Map(),
       sortBy,
       sortDirection,
+      language,
     )
   }, [
     inShelfItems,
@@ -168,6 +171,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     quantities,
     expiryDates,
     purchaseDates,
+    language,
   ])
 
   const trimmedSearch = search.trim()
@@ -175,7 +179,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const displayedInShelfItems = useMemo(() => {
     if (trimmedSearch) {
       return sortedInShelfItems.filter((item) =>
-        item.name.toLowerCase().includes(trimmedSearch.toLowerCase()),
+        rowNameIncludes(item, trimmedSearch),
       )
     }
     if (!isUnsorted) return sortedInShelfItems
@@ -245,7 +249,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           tagTypes,
           vendors,
           recipes,
-          displayName,
+          language,
         )
       : []
 
@@ -343,6 +347,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         purchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(shelf?.type === 'selection'
       ? {

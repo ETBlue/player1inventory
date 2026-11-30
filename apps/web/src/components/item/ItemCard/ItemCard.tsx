@@ -15,7 +15,7 @@ import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { computeExpiryDate, inferExpirationMode } from '@/lib/expiration'
 import {
   getCurrentQuantity,
@@ -126,6 +126,7 @@ export function ItemCard({
   highlightedName,
 }: ItemCardProps) {
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   // The item's name in the app language (catalog names, D.3).
   const itemName = displayName(item)
   const estimatedDueDate = computeExpiryDate(
@@ -399,7 +400,7 @@ export function ItemCard({
         </div>
         {tags.length > 0 && showTags && (
           <div className="flex flex-wrap gap-1 mt-1">
-            {sortTagsByTypeAndName(tags, tagTypes).map((tag) => {
+            {sortTagsByTypeAndName(tags, tagTypes, language).map((tag) => {
               const tagType = tagTypes.find((t) => t.id === tag.typeId)
               const bgColor = tagType?.color
               const tagVariant = bgColor

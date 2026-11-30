@@ -7,7 +7,8 @@ import { sortItems } from './sortUtils'
 // predates the v15/v16 split and let each one leave out whichever stock field
 // it liked.
 //
-// `sortItems` reads exactly FOUR fields off an item: `id`, `name`,
+// `sortItems` reads exactly FOUR fields off an item: `id`, `name` (and
+// `names`, since catalog names task D.4),
 // `targetQuantity` and `refillThreshold` (`sortUtils.ts` lines 20, 32-33 and
 // 38-50). The quantities, expiry dates and purchase dates all arrive in the
 // three `Map`s, not on the item. So those four are REQUIRED here, and the rest
@@ -84,6 +85,7 @@ describe('sortItems', () => {
       new Map(),
       'name',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.name)).toEqual(['Apples', 'Pasta', 'Tomatoes'])
   })
@@ -96,6 +98,7 @@ describe('sortItems', () => {
       new Map(),
       'name',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.name)).toEqual(['Tomatoes', 'Pasta', 'Apples'])
   })
@@ -108,6 +111,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['3', '1', '2'])
   })
@@ -120,6 +124,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['2', '1', '3'])
   })
@@ -132,6 +137,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'asc',
+      'en',
     )
     expect(sorted[0]?.id).toBe('3')
   })
@@ -144,6 +150,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'desc',
+      'en',
     )
     expect(sorted[sorted.length - 1]?.id).toBe('3')
   })
@@ -156,6 +163,7 @@ describe('sortItems', () => {
       new Map(),
       'expiring',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['1', '2', '3'])
   })
@@ -168,6 +176,7 @@ describe('sortItems', () => {
       new Map(),
       'expiring',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['2', '1', '3'])
   })
@@ -181,6 +190,7 @@ describe('sortItems', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
     expect(sorted).toHaveLength(3)
   })
@@ -194,6 +204,7 @@ describe('sortItems', () => {
       new Map(),
       'expiring',
       'asc',
+      'en',
     )
     expect(sorted).toHaveLength(3)
   })
@@ -232,6 +243,7 @@ describe('sortItems - stock by progress', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
 
     // Should sort by percentage: 40%, 50%, 80%
@@ -259,6 +271,7 @@ describe('sortItems - stock by progress', () => {
       new Map(),
       'stock',
       'desc',
+      'en',
     )
 
     // Should sort by percentage: 80%, 50%, 40%
@@ -284,6 +297,7 @@ describe('sortItems - stock by progress', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
 
     // Items with 0 target should sort as if 100% full
@@ -323,6 +337,7 @@ describe('sortItems - stock by status group', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['A', 'B', 'C'])
   })
@@ -335,6 +350,7 @@ describe('sortItems - stock by status group', () => {
       new Map(),
       'stock',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['C', 'B', 'A'])
   })
@@ -353,6 +369,7 @@ describe('sortItems - stock by status group', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['E', 'D']) // 10% before 20%
   })
@@ -383,6 +400,7 @@ describe('sortItems - stock sort for inactive items', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
 
     // Then: empty (0%) sorts before stocked (100%)
@@ -405,6 +423,7 @@ describe('sortItems - stock sort for inactive items', () => {
       new Map(),
       'stock',
       'desc',
+      'en',
     )
 
     // Then: stocked (100%) sorts before empty (0%)
@@ -453,6 +472,7 @@ describe('sortItems - equal items', () => {
           new Map(),
           sortBy,
           direction,
+          'en',
         )
         const second = sortItems(
           serverOrderTwo,
@@ -461,6 +481,7 @@ describe('sortItems - equal items', () => {
           new Map(),
           sortBy,
           direction,
+          'en',
         )
 
         // Then both come out in one fixed order: by name, then by id
@@ -484,6 +505,7 @@ describe('sortItems - equal items', () => {
         new Map(),
         'name',
         'asc',
+        'en',
       )
       // Then the id decides
       expect(sorted.map((i) => i.id)).toEqual(['a-1', 'a-2'])
@@ -504,9 +526,59 @@ describe('sortItems - equal items', () => {
       new Map(),
       'expiring',
       'asc',
+      'en',
     )
 
     // Then Banana is first, and the equal apples follow by id
     expect(sorted.map((i) => i.id)).toEqual(['b-1', 'a-1', 'a-2'])
+  })
+})
+
+describe('sortItems by name in the app language (catalog names D.4)', () => {
+  const row = (id: string, en: string, tw: string) =>
+    makePantryItem({
+      id,
+      name: en,
+      names: { en, tw },
+      targetQuantity: 1,
+      refillThreshold: 0,
+    })
+
+  it('sorts a TW list by the shown names in Zhuyin order', () => {
+    // By the EN mirror: Eggs, Milk, Rice. By Zhuyin: 米 ㄇ, 牛奶 ㄋ, 雞蛋 ㄐ.
+    const sorted = sortItems(
+      [
+        row('a', 'Eggs', '雞蛋'),
+        row('b', 'Milk', '牛奶'),
+        row('c', 'Rice', '米'),
+      ],
+      new Map(),
+      new Map(),
+      new Map(),
+      'name',
+      'asc',
+      'tw',
+    )
+    expect(sorted.map((i) => i.id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('breaks a tie between equal shown names by id, in either input order', () => {
+    const z = row('z', 'Milk', '牛奶')
+    const a = row('a', 'milk', '牛奶')
+    for (const input of [
+      [z, a],
+      [a, z],
+    ]) {
+      const sorted = sortItems(
+        input,
+        new Map(),
+        new Map(),
+        new Map(),
+        'name',
+        'asc',
+        'tw',
+      )
+      expect(sorted.map((i) => i.id)).toEqual(['a', 'z'])
+    }
   })
 })

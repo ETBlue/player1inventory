@@ -34,6 +34,7 @@ import { deserializeTag, deserializeTagType } from '@/lib/deserialization'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { LocalizedNames, Tag, TagColor, TagType } from '@/types'
 import { useDataMode } from './useDataMode'
+import { useAppLanguage } from './useDisplayName'
 
 export function useTagTypes() {
   const { mode } = useDataMode()
@@ -298,8 +299,11 @@ export function useTags() {
  */
 export function useTagsWithDepth(typeId?: string) {
   const { data, isLoading, isError } = useTags()
+  const language = useAppLanguage()
 
-  const sorted = data ? buildDepthFirstTagList(data, typeId) : undefined
+  const sorted = data
+    ? buildDepthFirstTagList(data, language, typeId)
+    : undefined
 
   return { data: sorted, isLoading, isError }
 }

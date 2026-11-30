@@ -47,7 +47,7 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -56,6 +56,7 @@ import { isCartChangedError } from '@/hooks/useShoppingCart'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   filterItems,
@@ -90,6 +91,7 @@ function VendorCartRoute() {
 function VendorCart() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -215,7 +217,7 @@ function VendorCart() {
   )
 
   const searchedItems = vendorScopedItems.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
+    rowNameIncludes(item, search),
   )
 
   // The ids this page ALREADY renders — already location-scoped. An item
@@ -242,6 +244,7 @@ function VendorCart() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   const pendingItems = sortItems(
@@ -251,6 +254,7 @@ function VendorCart() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   // Bucket 2's action on a real vendor cart. The no-vendor cart gets a NOTE
@@ -334,6 +338,7 @@ function VendorCart() {
         allPurchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(cartVendorId !== null && vendor
       ? {
