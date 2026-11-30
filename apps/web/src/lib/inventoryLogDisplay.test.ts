@@ -24,14 +24,12 @@ const NAMES: LogNameLookup = {
 }
 
 // 500 g per bag, tracked in grams.
-const FLOUR = {
-  targetUnit: 'measurement' as const,
-  measurementUnit: 'g',
-  amountPerPackage: 500,
-  packageUnit: 'bag',
-}
+const FLOUR = { targetUnit: 'measurement' as const, amountPerPackage: 500 }
+// Its units as the screen shows them (`useUnitName`)
+const FLOUR_UNITS = { measurementLabel: 'g', packageLabel: 'bag' }
 // Tracked in bottles.
-const JUICE = { targetUnit: 'package' as const, packageUnit: 'bottle' }
+const JUICE = { targetUnit: 'package' as const }
+const JUICE_UNITS = { measurementLabel: '', packageLabel: 'bottle' }
 
 describe('the kind of a log row', () => {
   it.each([
@@ -50,17 +48,22 @@ describe('the kind of a log row', () => {
 
 describe('the unit and the amounts of a log row', () => {
   it('an item tracked in measurement shows grams; one tracked in packages its package unit', () => {
-    expect(logUnitOf(FLOUR)).toEqual({ unit: 'g', perPackage: 500 })
-    expect(logUnitOf(JUICE)).toEqual({ unit: 'bottle', perPackage: 1 })
+    expect(logUnitOf(FLOUR, FLOUR_UNITS)).toEqual({
+      unit: 'g',
+      perPackage: 500,
+    })
+    expect(logUnitOf(JUICE, JUICE_UNITS)).toEqual({
+      unit: 'bottle',
+      perPackage: 1,
+    })
   })
 
   it('an item set to measurement but with no amountPerPackage falls back to packages, as consumeItem does', () => {
     expect(
-      logUnitOf({
-        targetUnit: 'measurement',
-        measurementUnit: 'g',
-        packageUnit: 'bag',
-      }),
+      logUnitOf(
+        { targetUnit: 'measurement' },
+        { measurementLabel: 'g', packageLabel: 'bag' },
+      ),
     ).toEqual({ unit: 'bag', perPackage: 1 })
   })
 
@@ -69,6 +72,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'stockCount', delta: -0.06, quantity: 0.94 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('−30 g')
     expect(formatLogNumber(amounts.quantity)).toBe('470')
@@ -78,6 +82,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'purchase', delta: 2, quantity: 3 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('+1000 g')
     expect(formatLogNumber(amounts.quantity)).toBe('1500')
@@ -87,6 +92,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'cooking', delta: -200, quantity: 2.6 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('−200 g')
     expect(formatLogNumber(amounts.quantity)).toBe('1300')
@@ -96,6 +102,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'cooking.log.consumedVia', delta: -200, quantity: 2.6 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(amounts.delta).toBe(-200)
   })
@@ -104,6 +111,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'stockCount', delta: 3, quantity: 5 },
       JUICE,
+      JUICE_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('+3 bottle')
     expect(formatLogNumber(amounts.quantity)).toBe('5')

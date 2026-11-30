@@ -18,7 +18,6 @@ import { namesOrLegacy } from '@/lib/catalogRows'
 import { LANGUAGE_LOCALE, type Language } from '@/lib/language'
 import {
   COOKING_LOG_KEY,
-  DEFAULT_PACKAGE_UNIT,
   displayName,
   type InventoryLog,
   type Item,
@@ -50,10 +49,18 @@ export function logKindOf(log: Pick<InventoryLog, 'logKey'>): LogKind | null {
   }
 }
 
-type UnitFields = Pick<
-  Item,
-  'targetUnit' | 'measurementUnit' | 'amountPerPackage' | 'packageUnit'
->
+type UnitFields = Pick<Item, 'targetUnit' | 'amountPerPackage'>
+
+/**
+ * The item's two units as the screen shows them, in the app language
+ * (`useUnitName`; catalog names, plan task D.5). `packageLabel` is never
+ * blank: with no unit the caller passes the translated default ("pack" /
+ * 包). `measurementLabel` is `''` when the item has none.
+ */
+export interface ShownUnits {
+  packageLabel: string
+  measurementLabel: string
+}
 
 /**
  * The item's tracking unit, and the factor from packages to it.
@@ -62,19 +69,22 @@ type UnitFields = Pick<
  * item tracks in measurement only when it has a measurement unit AND an
  * `amountPerPackage`. Otherwise the unit is the package unit, factor 1.
  */
-export function logUnitOf(item: UnitFields | undefined): {
+export function logUnitOf(
+  item: UnitFields | undefined,
+  shown: ShownUnits,
+): {
   unit: string
   perPackage: number
 } {
   if (
     item?.targetUnit === 'measurement' &&
-    item.measurementUnit &&
+    shown.measurementLabel &&
     item.amountPerPackage &&
     item.amountPerPackage > 0
   ) {
-    return { unit: item.measurementUnit, perPackage: item.amountPerPackage }
+    return { unit: shown.measurementLabel, perPackage: item.amountPerPackage }
   }
-  return { unit: item?.packageUnit || DEFAULT_PACKAGE_UNIT, perPackage: 1 }
+  return { unit: shown.packageLabel, perPackage: 1 }
 }
 
 /**
@@ -96,8 +106,9 @@ export function logUnitOf(item: UnitFields | undefined): {
 export function logAmountsOf(
   log: Pick<InventoryLog, 'logKey' | 'delta' | 'quantity'>,
   item: UnitFields | undefined,
+  shown: ShownUnits,
 ): { delta: number; quantity: number; unit: string } {
-  const { unit, perPackage } = logUnitOf(item)
+  const { unit, perPackage } = logUnitOf(item, shown)
   const deltaInTrackingUnit = logKindOf(log) === 'cooking'
   return {
     delta: deltaInTrackingUnit ? log.delta : log.delta * perPackage,

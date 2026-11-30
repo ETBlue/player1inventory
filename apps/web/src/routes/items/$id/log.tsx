@@ -5,8 +5,9 @@ import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent } from '@/components/ui/card'
 import { useItem, useItemLogs, useVendors } from '@/hooks'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { useRecipes } from '@/hooks/useRecipes'
+import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
   formatLogDelta,
   formatLogNumber,
@@ -14,6 +15,7 @@ import {
   type LogNameLookup,
   logAmountsOf,
   logLabelOf,
+  type ShownUnits,
 } from '@/lib/inventoryLogDisplay'
 import { convertDetectedLanguage } from '@/lib/language'
 
@@ -48,6 +50,12 @@ function ItemHistory() {
   const { data: vendors } = useVendors()
   const { data: recipes } = useRecipes()
   const language = convertDetectedLanguage(i18n.language)
+  const { unit, packageUnit } = useUnitName()
+  // The item's units in the app language (catalog names, plan task D.5)
+  const shownUnits: ShownUnits = {
+    packageLabel: packageUnit(item ?? {}),
+    measurementLabel: item ? unit(rowUnitNames(item, 'measurementUnit')) : '',
+  }
 
   // Current names, so a renamed vendor or recipe shows its new name. A
   // deleted one falls back to the name the row stored.
@@ -95,7 +103,7 @@ function ItemHistory() {
         className="space-y-px -m-4"
       >
         {[...logs].reverse().map((log) => {
-          const amounts = logAmountsOf(log, item)
+          const amounts = logAmountsOf(log, item, shownUnits)
           const label = logLabelOf(log, t, names, noVendorNames, language)
           return (
             <li key={log.id}>

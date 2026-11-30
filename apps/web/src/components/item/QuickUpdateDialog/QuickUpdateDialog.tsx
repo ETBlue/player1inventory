@@ -36,7 +36,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
+import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
   changedStockSettings,
   consumeAmountStep,
@@ -57,7 +58,7 @@ import {
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
 import type { PantryItem } from '@/types'
-import { DEFAULT_PACKAGE_UNIT, isConsumable, isStockActive } from '@/types'
+import { isConsumable, isStockActive } from '@/types'
 
 // `dueDate` is deliberately OPTIONAL, not always-present: the field only
 // renders when `item.expirationMode === 'date'` (see the render block below),
@@ -112,6 +113,8 @@ export function QuickUpdateDialog({
 }: QuickUpdateDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const { unit, defaultPackageUnit } = useUnitName()
+  const shownMeasurementUnit = unit(rowUnitNames(item, 'measurementUnit'))
   const [localPacked, setLocalPacked] = useState(item.packedQuantity)
   const [localUnpacked, setLocalUnpacked] = useState(item.unpackedQuantity)
   const [localTarget, setLocalTarget] = useState(item.targetQuantity)
@@ -274,14 +277,15 @@ export function QuickUpdateDialog({
   const step = item.consumeAmount > 0 ? item.consumeAmount : 1
 
   // Labels — matches item info tab format exactly. They read the LOCAL
-  // package unit, so a new one shows before Update (decision 4).
-  const packedUnit = localPackageUnit || DEFAULT_PACKAGE_UNIT
+  // package unit, so a new one shows before Update (decision 4). With no
+  // package unit: the translated default ("pack" / 包; catalog names, D.5).
+  const packedUnit = localPackageUnit || defaultPackageUnit
   // A non-consumable item counts whole pieces in the package unit, so its
   // target and refill threshold are in the package unit too, whatever the
   // measurement settings say (owner decision 2026-11-26).
   const unpackedUnit =
     consumable && item.targetUnit === 'measurement'
-      ? item.measurementUnit
+      ? shownMeasurementUnit || packedUnit
       : packedUnit
   // A non-consumable item has ONE stock field, "Amount", in whole pieces. It
   // edits `packedQuantity`; `unpackedQuantity` is saved as 0.
@@ -330,10 +334,10 @@ export function QuickUpdateDialog({
   const preview = getStockPreview(
     {
       targetUnit: item.targetUnit,
-      ...(item.measurementUnit
-        ? { measurementUnit: item.measurementUnit }
+      ...(shownMeasurementUnit
+        ? { measurementUnit: shownMeasurementUnit }
         : {}),
-      ...(localPackageUnit ? { packageUnit: localPackageUnit } : {}),
+      packageUnit: packedUnit,
       ...(item.amountPerPackage
         ? { amountPerPackage: item.amountPerPackage }
         : {}),
@@ -692,8 +696,8 @@ export function QuickUpdateDialog({
                   targetUnit={item.targetUnit}
                   packed={localDisplayPacked}
                   unpacked={localUnpacked}
-                  {...(item.measurementUnit
-                    ? { measurementUnit: item.measurementUnit }
+                  {...(shownMeasurementUnit
+                    ? { measurementUnit: shownMeasurementUnit }
                     : {})}
                   {...(item.amountPerPackage
                     ? { amountPerPackage: item.amountPerPackage }

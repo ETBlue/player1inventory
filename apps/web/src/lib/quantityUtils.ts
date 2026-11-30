@@ -390,11 +390,13 @@ export function getStockPreview(
   // Built once, so both branches below read the same switch.
   const inactive = isInactive({ targetQuantity, isActive })
 
-  // The package unit as the card shows it (`ItemStockSummary`:
-  // `item.packageUnit || DEFAULT_PACKAGE_UNIT`). `||`, not `??`: an item
-  // created with just a name stores `''`. Until 2026-11-26 this fell back to
-  // the literal word 'unit', so the stock row said "3 / 5 unit" where the card
-  // said "3 / 5 pack" (owner decision 2026-11-26).
+  // The package unit as the card shows it. Both callers (`ItemForm`,
+  // `QuickUpdateDialog`) pass the unit in the app language, with the
+  // translated default ("pack" / 包) when the item has none (catalog names,
+  // plan task D.5), so this fallback is only for a caller that passes
+  // nothing (tests). `||`, not `??`: a blank unit is `''`. Until 2026-11-26
+  // this fell back to the literal word 'unit', so the stock row said
+  // "3 / 5 unit" where the card said "3 / 5 pack" (owner decision 2026-11-26).
   const packageWord = packageUnit || DEFAULT_PACKAGE_UNIT
 
   const isAtZero = packedQuantity === 0 && unpackedQuantity === 0

@@ -22,6 +22,7 @@ import {
   displayName,
   type LocalizedNames,
   namesEqual,
+  namesFromLegacyName,
   namesInclude,
 } from '@/types'
 
@@ -35,6 +36,28 @@ export interface NamedRow {
 /** The name map of a row, filled from the old `name` when it has none. */
 export function rowNames(row: NamedRow): LocalizedNames {
   return namesOrLegacy(row.names, row.name)
+}
+
+/** The unit fields of an item as `rowUnitNames` reads them. */
+export interface UnitRow {
+  packageUnitNames?: LocalizedNames | null
+  packageUnit?: string | null
+  measurementUnitNames?: LocalizedNames | null
+  measurementUnit?: string | null
+}
+
+/**
+ * The map of one unit of an item. A MISSING map is filled from the old field;
+ * an EMPTY map means "no unit" and stays empty (the rule of `withItemNames`).
+ */
+export function rowUnitNames(
+  row: UnitRow,
+  field: 'packageUnit' | 'measurementUnit',
+): LocalizedNames {
+  const map =
+    field === 'packageUnit' ? row.packageUnitNames : row.measurementUnitNames
+  const legacy = field === 'packageUnit' ? row.packageUnit : row.measurementUnit
+  return map ?? namesFromLegacyName(legacy)
 }
 
 /** The name to show for a row in `language` (decision 6). */

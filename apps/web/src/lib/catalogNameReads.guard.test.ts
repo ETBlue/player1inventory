@@ -196,20 +196,8 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
  */
 const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'components/item/ItemForm/ItemForm.tsx': { name: 3, unit: 6, task: 'D.5' },
-  'components/item/ItemStockSummary/ItemStockSummary.tsx': {
-    unit: 6,
-    task: 'D.5',
-  },
-  'components/item/QuickUpdateDialog/QuickUpdateDialog.tsx': {
-    unit: 9,
-    task: 'D.5',
-  },
   'components/recipe/RecipeInfoForm/RecipeInfoForm.tsx': {
     name: 2,
-    task: 'D.5',
-  },
-  'components/shopping/CartAmountDialog/CartAmountDialog.tsx': {
-    unit: 1,
     task: 'D.5',
   },
   'components/tag/TagInfoForm/TagInfoForm.tsx': { name: 2, task: 'D.5' },
@@ -221,7 +209,6 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     name: 2,
     task: 'D.5',
   },
-  'lib/inventoryLogDisplay.ts': { unit: 3, task: 'D.5' },
   'routes/items/$id/index.tsx': { name: 2, unit: 10, task: 'D.5' },
   'routes/items/$id/stock.tsx': { name: 1, unit: 2, task: 'D.5' },
   'routes/settings/household/shelves/$shelfId/index.tsx': {
@@ -231,7 +218,6 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
   'routes/settings/household/shelves/index.tsx': { name: 1, task: 'D.5' },
   'routes/settings/household/tags/$id/index.tsx': { name: 1, task: 'D.5' },
   'routes/settings/household/tags/index.tsx': { name: 1, task: 'D.5' },
-  'routes/shopping/$vendorId.tsx': { unit: 1, task: 'D.5' },
 }
 
 function sourceFiles(): string[] {

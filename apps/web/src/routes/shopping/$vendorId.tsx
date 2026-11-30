@@ -47,7 +47,11 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
-import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -67,7 +71,6 @@ import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import {
-  DEFAULT_PACKAGE_UNIT,
   isBeingBought,
   type PantryItem,
   PURCHASE_LOG_KEY,
@@ -91,6 +94,8 @@ function VendorCartRoute() {
 function VendorCart() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  // A cart row's unit in the app language; with none, "pack" / 包
+  const { packageUnit: packageUnitOf } = useUnitName()
   const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
@@ -472,7 +477,7 @@ function VendorCart() {
           isPending={pendingItemIds.has(item.id)}
           {...(ci ? { controlAmount: ci.quantity } : {})}
           onCheckboxToggle={() => handleToggleCart(item)}
-          amountUnit={item.packageUnit || DEFAULT_PACKAGE_UNIT}
+          amountUnit={packageUnitOf(item)}
           onAmountEdit={() => {
             if (!ci) return
             setAmountDialog({

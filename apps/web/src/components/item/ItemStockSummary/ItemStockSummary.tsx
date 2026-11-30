@@ -2,7 +2,8 @@ import type React from 'react'
 import { ItemCountBar } from '@/components/item/ItemCountBar'
 import { ItemProgressBar } from '@/components/item/ItemProgressBar'
 import { CardTitle } from '@/components/ui/card'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
+import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
   getCurrentQuantity,
   getPieceCounts,
@@ -10,7 +11,7 @@ import {
   isInactive,
 } from '@/lib/quantityUtils'
 import type { PantryItem } from '@/types'
-import { DEFAULT_PACKAGE_UNIT, isConsumable } from '@/types'
+import { isConsumable } from '@/types'
 
 export interface ItemStockSummaryProps {
   // The joined per-location row, so the numbers and the bar are the active
@@ -44,6 +45,11 @@ export function ItemStockSummary({
   nameAs = 'h3',
 }: ItemStockSummaryProps) {
   const displayName = useDisplayName()
+  const { unit, packageUnit } = useUnitName()
+  // The units in the app language (catalog names, plan task D.5). With no
+  // package unit: the translated default ("pack" / 包).
+  const shownPackageUnit = packageUnit(item)
+  const shownMeasurementUnit = unit(rowUnitNames(item, 'measurementUnit'))
   const currentQuantity = getCurrentQuantity(item)
   // Convert packed quantity to measurement units for display when tracking in measurement
   const displayPacked =
@@ -52,11 +58,9 @@ export function ItemStockSummary({
       : item.packedQuantity
 
   const unitLabel =
-    item.targetUnit === 'measurement' && item.measurementUnit
-      ? item.measurementUnit
-      : // `||`, not `??`: an item created with just a name stores `''`.
-        // `getStockPreview` (the stock row) uses the same fallback.
-        item.packageUnit || DEFAULT_PACKAGE_UNIT
+    item.targetUnit === 'measurement' && shownMeasurementUnit
+      ? shownMeasurementUnit
+      : shownPackageUnit
 
   // A non-consumable item (cups, slippers) counts whole pieces in the package
   // unit: one square per piece (`ItemCountBar`), no opened packs, no expiry.
@@ -95,7 +99,7 @@ export function ItemStockSummary({
           // — see docs/global/bugs/2026-08-29-bug-unit-badge-contrast.md.
           <span className="text-xs font-normal text-foreground-muted whitespace-nowrap">
             {!consumable
-              ? `${pieces.inStock} / ${pieces.wanted} ${item.packageUnit || DEFAULT_PACKAGE_UNIT}`
+              ? `${pieces.inStock} / ${pieces.wanted} ${shownPackageUnit}`
               : item.unpackedQuantity > 0
                 ? `${displayPacked} (+${item.unpackedQuantity}) / ${item.targetQuantity} ${unitLabel}`
                 : `${currentQuantity} / ${item.targetQuantity} ${unitLabel}`}
@@ -118,8 +122,8 @@ export function ItemStockSummary({
           targetUnit={item.targetUnit}
           packed={displayPacked}
           unpacked={item.unpackedQuantity}
-          {...(item.measurementUnit
-            ? { measurementUnit: item.measurementUnit }
+          {...(shownMeasurementUnit
+            ? { measurementUnit: shownMeasurementUnit }
             : {})}
           {...(item.amountPerPackage
             ? { amountPerPackage: item.amountPerPackage }

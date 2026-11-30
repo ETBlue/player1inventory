@@ -143,4 +143,36 @@ describe('item page in a TW app (D.3)', APP_TEST_TIMEOUT, () => {
       await screen.findByText('在 好市多 購買', {}, APP_LOAD_WAIT),
     ).toBeInTheDocument()
   })
+
+  it('user sees the TW unit on the Log tab (D.5)', async () => {
+    // Given an item in bottles; the old single field holds another word, so
+    // a tab that reads it shows "OLD"
+    const item = await createItem({
+      name: 'Juice',
+      names: { en: 'Juice', tw: '果汁' },
+      tagIds: [],
+      packageUnit: 'bottle',
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 0,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+    })
+    await db.items.update(item.id, { packageUnit: 'OLD' })
+    await addInventoryLog({
+      itemId: item.id,
+      delta: 3,
+      quantity: 5,
+      occurredAt: new Date(2026, 10, 24, 9, 5),
+      logKey: 'stockCount',
+    })
+
+    renderAt(`/items/${item.id}/log`)
+
+    // Then the amounts carry the TW unit
+    expect(
+      await screen.findByText('+3 瓶', {}, APP_LOAD_WAIT),
+    ).toBeInTheDocument()
+  })
 })
