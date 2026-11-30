@@ -97,8 +97,9 @@ export function useCreateVendor() {
   // was sent here, and even the owner got FORBIDDEN.
   //
   // `nameOrNames`: a names map (the web's create paths, catalog names PR 5)
-  // or one old name (only tests still pass one). A map is sent as `names`, with `mirrorName(map)` as the
-  // `name` GraphQL still requires; the server ignores `name` then.
+  // or one old name (only tests still pass one). A map is sent as `names`,
+  // with `mirrorName(map)` as the `name` GraphQL still requires; the server
+  // ignores `name` then.
   const cloudMutate = async (nameOrNames: string | LocalizedNames) => {
     const locationId = await resolveCloudLocationId()
     const nameVars =

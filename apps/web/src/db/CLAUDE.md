@@ -218,8 +218,8 @@ required in PR 4; PR 4 left it optional, because every display helper reads
 the server's `apps/server/src/lib/catalogNames.ts`. The 6 creates call `namesForCreate`; the
 6 updates call `withNameUpdate`, which calls `namesForWrite` and, for items, `unitForWrite`.
 `updateItem` and `applyUnitSwitchBatch` both reach it through `writeItemUpdate`. A create
-takes `{ name }` (today's callers) or `{ names }` (`NameInput`); `createVendor` also takes a
-plain string. The 6 creates and `setItemRecipesBatch` return rows with their maps.
+takes `{ names }` (the web's create paths, since catalog names PR 5) or `{ name }` alone
+(imports and tests) (`NameInput`); `createVendor` also takes a plain string. The 6 creates and `setItemRecipesBatch` return rows with their maps.
 
 **The local mirror rule.** The old `name`, `packageUnit` and `measurementUnit` are mirrors.
 Since catalog names PR 4 no screen of this bundle reads them (`useDisplayName`,

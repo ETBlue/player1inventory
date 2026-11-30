@@ -1520,9 +1520,18 @@ more component and its story.
 - "piece" in EN lists 14 rows: correct (`templateUnits` has 14 rows with EN "piece"). Table
   order puts "piece · 個" first, then "piece · 顆".
 - Not in the plan: no row is highlighted until an arrow key, so Enter on typed text still
-  submits the form; the list floats over the fields (an inline list that closes on blur
-  moved a button between the press and the release of a click); a Radix dialog closes on
-  Escape in the capture phase, so the two dialogs pass `keepDialogOpenForSuggestions`.
+  submits the form; a key pressed while an IME composes is left to the IME (also in
+  `NewItemDialog`'s name field, where Enter creates).
+- Review fixes: the list is a Radix Popover (new dependency `@radix-ui/react-popover`), in a
+  portal, so the quick edit dialog's accordion (`overflow-hidden`) does not cut it off. The
+  popover is its own Radix layer, so Escape closes the list first and the dialog second
+  with no dialog-side code (the first version's `keepDialogOpenForSuggestions` is gone).
+  The listbox, not each row, prevents `mousedown`, so its scrollbar keeps the focus.
+- Review fix, `fold: false` (the Add dialog): after a pick, typing kept the hidden other
+  language, so "tin" was saved as `{ en: 'tin', tw: '瓶' }`. Now typing in a field with no
+  fold keeps only the app language. The other create dialogs' NAME fields hold a plain
+  string, so they cannot keep a hidden language.
+- `StockSettingsFields`' `packageUnitPlaceholder` prop is removed (no caller passed it).
 - The measurement unit list is on only while the item tracks in measurement (the field is
   disabled otherwise).
 
