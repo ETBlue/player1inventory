@@ -171,7 +171,9 @@ export interface NavigationEntry {
 ### `recordVisit(history, visit, { firstInDocument })` — what the tracker does
 
 `visit = { url, index, key }` from `router.state.location` (`pathname + searchStr`,
-`state.__TSR_index`, `state.__TSR_key ?? state.key`). Rules, first match wins:
+`state.__TSR_index`, `state.__TSR_key ?? state.key`). A missing index or key is stored as
+`null` (`recordVisit` does this itself). The rules keep these numbers, but run in this
+**order: R1, R2, R3, R6, R4, R5, R7**. The first match wins:
 
 | # | When | Then | Why |
 |---|---|---|---|
@@ -179,8 +181,8 @@ export interface NavigationEntry {
 | R2 | `visit.key` is not null and an OLDER entry has it | cut the list right after it, set its `url` | the browser's Back / Go to an entry we still hold (design decision 7) |
 | R3 | `firstInDocument` | append | a new document entry: its index restarted at 0, so the index says nothing |
 | R4 | last entry's `index` equals `visit.index` | replace the last entry with the visit | a TanStack `replace`: `<Navigate replace>` on desktop `/settings`, the `relation/` redirects, `useUrlSearchAndFilters`' `router.history.replace` |
-| R5 | last entry's `index` is a number and `visit.index` is smaller | keep the entries whose `index` ≤ `visit.index` up to the newest one; if that one has the same index, set its url and key; else append the visit. No such entry: the list becomes `[visit]` | the browser's Back to an entry the list no longer holds (it was cut by an in-app Back) |
-| R6 | last entry's pathname equals the visit's | set the last entry's url, index and key | a push that changes only the search (today's rule); also the push of an in-app Back to the URL it just cut to |
+| R5 | last entry's `index` is a number and `visit.index` is smaller | keep the entries up to the newest one whose `index` ≤ `visit.index`, or up to the newest one with NO index (an old entry is older than every entry with one); if that one has the same index, set its url and key; else append the visit. No such entry: the list becomes `[visit]` | the browser's Back to an entry the list no longer holds (it was cut by an in-app Back) |
+| R6 | last entry's pathname equals the visit's | set the last entry's url, index and key | a push that changes only the search (today's rule); also the push of an in-app Back to the URL it just cut to. **Runs before R4 and R5** (B.2 review, 2026-11-30): the entry an in-app Back cut to may carry an index from an OLDER document, so by index the push looks like a browser Back, and R5 cut the opener away. Example: `[/ (0,a), milk(1,b), tags(2,c)]` + push `tags(1,e)` gave `[/, tags]`; now `[/, milk, tags(1,e)]` |
 | R7 | otherwise | append (drop the oldest above 50) | a link, or the browser's Forward |
 
 `firstInDocument` is `true` for the first effect run of the tracker's mount (a `useRef`).
@@ -365,15 +367,35 @@ Tests (plain arrays, one per rule, plus the cases that matter):
 - `R6: the push of an in-app Back does not add the page again` (`[/, milk]` + visit
   `milk(5, new key)` → `[/, milk(5)]`)
 - `R7: a new page is appended, and the list keeps the newest 50`
-- `old entries with no index never trigger R4 or R5`
+- `a last entry with no index never triggers R4 or R5: the visit is appended` (was `old
+  entries with no index never trigger R4 or R5`; a negative control for the
+  `last.index !== null` check, which no test can fail: JavaScript gives the same answer)
+- added in B.2 and its review: `R1: a reload (first in document) with the same key adds
+  nothing`, `R2: the browser's Back into an earlier document finds the entry by its key`,
+  `R2: the entry it cuts to takes the url of the visit`, `R3: a first visit to a full list
+  also keeps the newest 50`, `R5: a smaller index whose entry has another key takes the
+  visit in its place`, `R5 keeps old entries with no index, because they are older than
+  every entry with one`, `R5 keeps old entries with no index also for a visit at index 0`,
+  `R6 runs before R5: an in-app Back to a page from an older document keeps its opener`, `a
+  visit with no key and no index never matches an old entry, and does not cut the list`, `a
+  missing index or key in the visit is stored as null`, `does not change the list it is
+  given`
 
-Mutations (each must turn at least the named test red):
-- remove R2 → `R2: the browser's Back from the Tags list to Milk leaves [Pantry, Milk]`
-- remove R3 → `R3: the first location of a new document is appended even with index 0`
+Mutations (each must turn at least the named test red; corrected after B.2 was built):
+- remove R2 → red: ONLY `R2: the browser's Back into an earlier document finds the entry by
+  its key`. The Tags/Milk test stays green: with indexes from one document, R5 gives the
+  same answer as R2. R2 differs only after a new document restarted the index at 0
+- remove R3 (this is also "the design's rule": a first load with index 0 falls to R5 and
+  cuts) → red: `R3: the first location of a new document is appended even with index 0`
+  and `R3: a first visit to a full list also keeps the newest 50`
 - R5 "set" instead of "append" (overwrite the older entry) → `R5: a smaller index with an
   unknown key keeps the older entries and appends the visit`
-- the design's rule (remove R3, so a first load with index 0 falls to R5 and cuts) → red:
-  `R3: the first location of a new document is appended even with index 0`
+- R6 moved back after R5 → `R6 runs before R5: an in-app Back to a page from an older
+  document keeps its opener`
+- an old entry with no index skipped in R5 → `R5 keeps old entries with no index, because
+  they are older than every entry with one`; the `null` branch deleted → `R5 keeps old
+  entries with no index also for a visit at index 0` (JavaScript reads `null < 2` as true,
+  so only the index-0 test can tell)
 
 Commit: `feat(navigation): a pure rule for recording visits with TanStack's index and key`.
 
@@ -413,6 +435,13 @@ test of B.2 cannot):
   after the page it lands on` OR `user's push adds the page with its index and key`
   (whichever R1/R2 change hits first; R1 and R2 must ignore a `null` key, so with the bug
   every visit falls to R4–R7). Report which went red.
+
+Notes from the B.2 review:
+- `recordVisit` already stores a missing index or key as `null`, so the tracker may pass
+  `state.__TSR_index` and the key as read.
+- The back/forward cache: see *Known gaps*. Check whether a browser Back that restores a
+  cached page runs the tracker at all. If not, add a `pageshow` listener (`event.persisted`)
+  or record it as a gap with what you measured.
 
 Commit: `feat(navigation): the tracker cuts the page history on the browser's Back`.
 
@@ -851,6 +880,23 @@ Then `git status` must be clean.
   of restoring it) is matched by key (R2), so it cuts. A first load whose key we never stored
   appends (R3). Not tested in E2E.
 - **The route test catches a missing row, not a wrong level.**
+- **Indexes from two documents are compared as if they were one** (B.2 review finding 5;
+  next to decision 11). R6 sets an entry's index to the new document's index (for example
+  0 → 3 after a search change). A later R5 in that document can then stop at an entry of
+  an OLDER document with a smaller index, and put a page right before the current one that
+  the user did not come from. The opener exception of `backTarget` may then go there. A
+  fix: a document id per entry (a random id made once per page load, passed in with the
+  visit), and R4 and R5 compare indexes only within one document. Not done in B.2: it
+  changes the stored format again (a fourth field, read as `null` from older lists), and
+  B.3 to B.5 would need to make and pass the id. It needs a new document, then an in-app
+  Back, then a browser Back to an entry the list no longer holds. The result is a wrong
+  Back target, not a loop.
+- **The back/forward cache** (B.2 review). A browser Back across documents that restores a
+  page from the browser's back/forward cache runs no new React effect, and TanStack may
+  not report a new location. Then the tracker records nothing and the list is not cut (no
+  R2). A `pageshow` listener that checks `event.persisted` could read the location again
+  and call `recordVisit`. Task B.3 should check this and say what it saw. Not tested in
+  E2E.
 
 ## What the design got wrong or left unclear
 
