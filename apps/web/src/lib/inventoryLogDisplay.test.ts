@@ -124,7 +124,7 @@ describe('number formatting', () => {
 
 describe('the label of a log row, in English', () => {
   const label = (log: Parameters<typeof logLabelOf>[0]) =>
-    logLabelOf(log, en, NAMES, NO_VENDOR)
+    logLabelOf(log, en, NAMES, NO_VENDOR, 'en')
 
   it('user sees the CURRENT vendor name when the vendor still exists', () => {
     expect(
@@ -221,7 +221,7 @@ describe('the label of a log row, in English', () => {
 
 describe('the label of a log row, in Traditional Chinese', () => {
   const label = (log: Parameters<typeof logLabelOf>[0]) =>
-    logLabelOf(log, tw, NAMES, NO_VENDOR)
+    logLabelOf(log, tw, NAMES, NO_VENDOR, 'tw')
 
   it('user reads every kind in Chinese', () => {
     expect(
@@ -260,6 +260,90 @@ describe('the label of a log row, in Traditional Chinese', () => {
         logParams: { vendor: 'No vendor' },
       }),
     ).toBe('購買')
+  })
+})
+
+// Catalog names (plan task W.6): a new log row keeps the whole name map of
+// the vendor or recipe (`vendorNames`, `recipes[].names`) beside the old
+// single name (`vendorName`, `recipes[].name`), which holds the name the
+// screen showed. A DELETED vendor or recipe shows the map in the reader's
+// language. One that still exists shows its current name.
+describe('the label of a log row, with a names snapshot', () => {
+  const enLabel = (log: Parameters<typeof logLabelOf>[0]) =>
+    logLabelOf(log, en, NAMES, NO_VENDOR, 'en')
+  const twLabel = (log: Parameters<typeof logLabelOf>[0]) =>
+    logLabelOf(log, tw, NAMES, NO_VENDOR, 'tw')
+
+  // A TW user bought at the vendor; the screen showed the TW name.
+  const deletedVendorLog = {
+    logKey: 'purchase',
+    logParams: {
+      vendorId: 'v-gone',
+      vendorName: '老市場',
+      vendorNames: { en: 'Old Market', tw: '老市場' },
+    },
+  }
+
+  it('user sees a deleted vendor in their own language', () => {
+    expect(enLabel(deletedVendorLog)).toBe('Bought at Old Market')
+    expect(twLabel(deletedVendorLog)).toBe('在 老市場 購買')
+  })
+
+  it('user sees an old log of a deleted vendor (no names map) by its stored name', () => {
+    const old = {
+      logKey: 'purchase',
+      logParams: { vendorId: 'v-gone', vendorName: 'Old Market' },
+    }
+    expect(twLabel(old)).toBe('在 Old Market 購買')
+    expect(enLabel(old)).toBe('Bought at Old Market')
+  })
+
+  it('a names map with no usable name falls back to the stored name', () => {
+    for (const vendorNames of [{}, { fr: 'Marché' }, 'Old Market', null]) {
+      expect(
+        enLabel({
+          logKey: 'purchase',
+          logParams: { vendorId: 'v-gone', vendorName: '老市場', vendorNames },
+        }),
+      ).toBe('Bought at 老市場')
+    }
+  })
+
+  it('user sees the CURRENT name of a vendor that still exists, not the snapshot', () => {
+    expect(
+      twLabel({
+        logKey: 'purchase',
+        logParams: {
+          vendorId: 'v-costco',
+          vendorName: '好市多',
+          vendorNames: { en: 'Costco', tw: '好市多' },
+        },
+      }),
+    ).toBe('在 Costco Wholesale 購買')
+  })
+
+  it('user sees the no-vendor cart as "Bought" with a null names map', () => {
+    expect(
+      twLabel({
+        logKey: 'purchase',
+        logParams: { vendorId: null, vendorName: null, vendorNames: null },
+      }),
+    ).toBe('購買')
+  })
+
+  it('user sees a deleted recipe in their own language, and an existing one by its current name', () => {
+    const log = {
+      logKey: 'cooking',
+      logParams: {
+        recipes: [
+          { id: 'r-bread', name: '麵包', names: { en: 'Bread', tw: '麵包' } },
+          { id: 'r-gone', name: '披薩', names: { en: 'Pizza', tw: '披薩' } },
+          { id: 'r-old', name: 'Soup' },
+        ],
+      },
+    }
+    expect(enLabel(log)).toBe('Used in Sourdough, Pizza, Soup')
+    expect(twLabel(log)).toBe('用於 Sourdough、披薩、Soup')
   })
 })
 

@@ -34,6 +34,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
+import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   getCurrentQuantity,
   isEmptyStock,
@@ -444,7 +445,13 @@ function CookingPage() {
       if (!recipe) continue
       for (const itemId of itemSet) {
         const list = recipesByItemId.get(itemId) ?? []
-        list.push({ id: recipe.id, name: recipe.name })
+        // `name` is the name this page shows (the mirror, until PR 4);
+        // `names` the whole map (catalog names, plan task W.6).
+        list.push({
+          id: recipe.id,
+          name: recipe.name,
+          names: namesOrLegacy(recipe.names, recipe.name),
+        })
         recipesByItemId.set(itemId, list)
       }
     }

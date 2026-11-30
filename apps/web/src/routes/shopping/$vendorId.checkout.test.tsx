@@ -81,8 +81,10 @@ describe('Vendor cart page checkout', () => {
     )
   }
 
-  async function seedCart() {
-    const vendor = await createVendor('Costco')
+  async function seedCart(
+    vendorName: Parameters<typeof createVendor>[0] = 'Costco',
+  ) {
+    const vendor = await createVendor(vendorName)
     const base = {
       tagIds: [],
       vendorIds: [vendor.id],
@@ -140,11 +142,40 @@ describe('Vendor cart page checkout', () => {
 
     await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
     const args = mockCheckoutAsync.mock.calls[0]?.[0]
-    expect(args).toMatchObject({
-      logKey: 'purchase',
-      logParams: { vendorId: vendor.id, vendorName: 'Costco' },
+    expect(args).toMatchObject({ logKey: 'purchase' })
+    // Catalog names (plan task W.6): the whole names map too.
+    expect(args.logParams).toEqual({
+      vendorId: vendor.id,
+      vendorName: 'Costco',
+      vendorNames: { en: 'Costco' },
     })
     expect(Object.keys(args)).not.toContain('note')
+  })
+
+  // The mirror rule (`2026-11-30-bug-name-mirror-turns-english.md`): until
+  // PR 4 every screen shows the mirror `name`. So `vendorName` is the name
+  // the cart page SHOWED (here the TW mirror 好市多), not `mirrorName(map)`,
+  // which would be "Costco". `vendorNames` holds the whole map.
+  it('user checking out at a vendor with two names logs the shown name and the whole map', async () => {
+    // Given a TW user's vendor { en: 'Costco', tw: '好市多' }, mirror 好市多
+    const { vendor } = await seedCart({
+      names: { en: 'Costco', tw: '好市多' },
+      name: '好市多',
+    })
+    expect(vendor.name).toBe('好市多')
+    mockCheckoutAsync.mockResolvedValue(undefined)
+    renderVendorCart(vendor.id)
+
+    // When the user confirms checkout
+    await confirmCheckout()
+
+    // Then the log snapshot has the shown name and both names
+    await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+    expect(mockCheckoutAsync.mock.calls[0]?.[0].logParams).toEqual({
+      vendorId: vendor.id,
+      vendorName: '好市多',
+      vendorNames: { en: 'Costco', tw: '好市多' },
+    })
   })
 
   it('user whose cart changed sees a message, and the dialog closes so they can check the cart', async () => {
