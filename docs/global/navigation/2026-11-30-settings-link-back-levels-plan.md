@@ -902,6 +902,21 @@ passed / skipped counts and time, and the load average. Any failure is a hard st
 
 Then `git status` must be clean.
 
+As built (B.11, 2026-11-30):
+- Rebased onto `develop` at `f2b39590`. One conflict, in
+  `routes/items/$id/log.stories.test.tsx`: `develop` added the `NamesSnapshot` test and this
+  branch added the "no manage link" test at the same place. Both kept.
+- `pnpm --filter server e2e:db:status` was not run: the task rules forbid it. The E2E run's
+  `globalSetup` checks that the local E2E database is migrated.
+- Unit tests: web **4819 / 431 files** (`develop` at `f2b39590`: 4748 / 426), server
+  **3269 / 98** (unchanged), `scripts/spec` **80**. Under load average 100 to 150 two full
+  runs each had one different failing file (`routes/index.stories.test.tsx`, then
+  `routes/shopping/$vendorId.test.tsx`); each passed alone (24 / 24 and 42 / 42).
+- `pnpm test:e2e:all`, all four rows green: `local` 229 passed / 14 skipped in 8m32s, `cloud`
+  264 / 9 in 8m29s, `cloud-neon` 41 in 12m03s, `pwa` 79 in 1m53s. `settings-link-back.spec.ts`
+  took 7.4 s in `local` and 4.9 s in `cloud`. Load average fell from about 100 to 7 during the
+  run.
+
 ## Known gaps
 
 - **A window resized across the desktop width** can leave `/settings` (the mobile menu) in
