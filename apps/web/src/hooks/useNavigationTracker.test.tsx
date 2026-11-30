@@ -264,6 +264,83 @@ describe('useNavigationTracker (real router)', () => {
     expect(stored()).toEqual([pantry, item])
   })
 
+  it("user's browser Forward to a cached page of a later document keeps the earlier pages", async () => {
+    // Given document A: Pantry (index 0), then an item (index 1)
+    const a = await openDocument(createMemoryHistory({ initialEntries: ['/'] }))
+    await go(a.router, () => a.router.history.push('/items/i1'))
+    const [pantry, item] = stored()
+
+    // In a real browser only the RESTORED document hears its pageshow; the
+    // other one is frozen. jsdom has one window, so a listener added after
+    // A's and before B's stops B's listener while A is the one restored.
+    // Listeners on one target run in the order they were added.
+    let restoring: 'A' | 'B' = 'A'
+    const onlyA = (event: Event) => {
+      if (restoring === 'A') event.stopImmediatePropagation()
+    }
+    window.addEventListener('pageshow', onlyA)
+
+    // And a full load opens document B (index 0 again); A stays in the cache
+    const b = await openDocument(
+      createMemoryHistory({ initialEntries: ['/settings/household/tags'] }),
+    )
+    const tags = current(b.router)
+    expect(stored()).toEqual([pantry, item, tags])
+
+    // And the browser's Back restores A from the cache: B's page is cut
+    await act(async () => {
+      window.dispatchEvent(pageShow({ persisted: true }))
+    })
+    expect(stored()).toEqual([pantry, item])
+
+    // When the browser's Forward restores B from the cache. (A's listener
+    // runs too, first; it finds the item last in the list and changes nothing.)
+    restoring = 'B'
+    await act(async () => {
+      window.dispatchEvent(pageShow({ persisted: true }))
+    })
+    window.removeEventListener('pageshow', onlyA)
+
+    // Then B's page is added after A's pages. B's index 0 says nothing about
+    // A's entries, so it must not cut Pantry and the item away.
+    expect(stored()).toEqual([pantry, item, tags])
+  })
+
+  it('a push of the URL already shown stores the newest key', async () => {
+    // Given Pantry, then an item
+    const { router } = await openDocument(
+      createMemoryHistory({ initialEntries: ['/'] }),
+    )
+    const pantry = current(router)
+    await go(router, () => router.history.push('/items/i1'))
+    const firstKey = current(router).key
+
+    // When the same URL is pushed again (a new entry: new index, new key)
+    await go(router, () => router.history.push('/items/i1'))
+
+    // Then the item is stored once, with the newest index and key
+    expect(current(router).key).not.toBe(firstKey)
+    expect(stored()).toEqual([pantry, current(router)])
+  })
+
+  it('a replace of the URL already shown stores the newest key', async () => {
+    // Given Pantry, then an item
+    const { router } = await openDocument(
+      createMemoryHistory({ initialEntries: ['/'] }),
+    )
+    const pantry = current(router)
+    await go(router, () => router.history.push('/items/i1'))
+    const before = current(router)
+
+    // When the same URL replaces the entry (the same index, a new key)
+    await go(router, () => router.history.replace('/items/i1'))
+
+    // Then the item is stored once, with the new key
+    expect(current(router).index).toBe(before.index)
+    expect(current(router).key).not.toBe(before.key)
+    expect(stored()).toEqual([pantry, current(router)])
+  })
+
   it('a pageshow that is not from the cache changes nothing', async () => {
     // Given document A, then document B added a page to the list
     const a = await openDocument(createMemoryHistory({ initialEntries: ['/'] }))

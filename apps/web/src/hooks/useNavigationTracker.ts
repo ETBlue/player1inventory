@@ -48,7 +48,8 @@ function record(visit: NavigationEntry, firstInDocument: boolean) {
  * JavaScript, so no new location and no effect runs. Another document may
  * have added pages to the list in the meantime (sessionStorage belongs to the
  * tab). A `pageshow` event with `persisted: true` records the shown location
- * again, so the list is cut by its key (R2).
+ * again, as the first location of a document: the list is cut by its key
+ * when it holds the page (R2), or the page is appended (R3).
  */
 export function useNavigationTracker() {
   const router = useRouter()
@@ -63,8 +64,10 @@ export function useNavigationTracker() {
   const key = useRouterState({
     select: (state) => visitOf(state.location).key,
   })
-  // True until the first effect run of this mount: the first location of
-  // this document (a new tab, a typed URL, a reload, a full redirect).
+  // True until the first effect run of this mount. The tracker is mounted
+  // once per document today (in `__root.tsx`), so that run sees the first
+  // location of this document (a new tab, a typed URL, a reload, a full
+  // redirect). A second mount in one document would count as a new one.
   const firstInDocument = useRef(true)
 
   useEffect(() => {
@@ -76,7 +79,10 @@ export function useNavigationTracker() {
   useEffect(() => {
     const onPageShow = (event: Event) => {
       if (!(event as PageTransitionEvent).persisted) return
-      record(visitOf(router.state.location), false)
+      // `true`: another document may have written the list since this page
+      // was cached, so this page's index cannot be compared with the stored
+      // ones (the R3 case). R2 still cuts by key when the list holds it.
+      record(visitOf(router.state.location), true)
     }
     window.addEventListener('pageshow', onPageShow)
     return () => window.removeEventListener('pageshow', onPageShow)
