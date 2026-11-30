@@ -17,7 +17,10 @@ export class TagsPage {
     // Name input inside the New/Edit Tag Type dialog (TagTypeInfoForm, label "Name")
     // The dialog must be open before calling this method.
     // (src/routes/settings/household/tags/index.tsx — TagTypeInfoForm inside Dialog)
-    await this.page.getByRole('dialog').getByLabel('Name').fill(name)
+    await this.page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill(name)
   }
 
   async clickNewTagType() {
@@ -56,7 +59,10 @@ export class TagsPage {
     // TagInfoForm Name input: label htmlFor="tag-name", label text "Name"
     // Scoped to the open dialog to avoid conflict with other "Name" inputs on the page.
     // (src/components/tag/TagInfoForm/index.tsx:82-90)
-    await this.page.getByRole('dialog').getByLabel('Name').fill(name)
+    await this.page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill(name)
   }
 
   async selectTagParent(parentName: string) {

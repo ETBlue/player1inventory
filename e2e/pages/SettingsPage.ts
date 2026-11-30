@@ -16,7 +16,7 @@ export class SettingsPage {
     await this.page.getByRole('button', { name: /new tag type/i }).click()
     // Name field inside the dialog — label from t('settings.tags.tagType.nameLabel') = "Name"
     // (src/components/tag/TagTypeInfoForm/TagTypeInfoForm.tsx)
-    await this.page.getByLabel('Name').fill(name)
+    await this.page.getByLabel('Name', { exact: true }).fill(name)
     // Save button submits the form
     await this.page
       .getByRole('dialog')

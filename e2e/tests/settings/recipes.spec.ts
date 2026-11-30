@@ -451,7 +451,7 @@ test('user can edit recipe name on Info tab', async ({ page, baseURL }) => {
   // Then: re-navigate to detail to verify persistence
   await detail.navigateTo(recipeId)
   await page.waitForURL((url) => url.pathname.includes(recipeId))
-  await expect(page.getByLabel('Name')).toHaveValue('Waffles')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Waffles')
 })
 
 test.describe('recipe item count after item assignment', () => {

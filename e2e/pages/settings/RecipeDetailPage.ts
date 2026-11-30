@@ -19,7 +19,7 @@ export class RecipeDetailPage {
 
   async fillName(name: string) {
     // Name input: label htmlFor="recipe-name" (src/components/recipe/RecipeNameForm/index.tsx:29)
-    await this.page.getByLabel('Name').fill(name)
+    await this.page.getByLabel('Name', { exact: true }).fill(name)
   }
 
   async clickSave() {

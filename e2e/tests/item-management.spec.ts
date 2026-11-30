@@ -105,7 +105,7 @@ test('user can view item details after navigating from pantry', async ({
 
   // Then the item detail page loads correctly (not "Item not found")
   await expect(page.getByText('Item not found')).not.toBeVisible()
-  await expect(page.getByLabel('Name')).toBeVisible()
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
 })
 
 test('user can edit an item name', async ({ page }) => {
@@ -156,7 +156,7 @@ test('user can save the Info tab by pressing Enter', async ({ page }) => {
 
   // When the user renames it and presses Enter in the name field
   await item.fillName('Entered Name')
-  await page.getByLabel('Name').press('Enter')
+  await page.getByLabel('Name', { exact: true }).press('Enter')
 
   // Then it saves and stays on the page
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()

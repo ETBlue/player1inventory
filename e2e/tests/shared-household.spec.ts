@@ -347,7 +347,10 @@ test.describe('two people in one household', () => {
     const memberMain = member.page.getByRole('main')
     await expect(memberMain.getByText('Fridge')).toBeVisible()
     await member.page.getByRole('button', { name: 'Add location' }).click()
-    await member.page.getByRole('dialog').getByLabel('Name').fill('Shed')
+    await member.page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill('Shed')
     await member.page
       .getByRole('dialog')
       .getByRole('button', { name: /^add$/i })

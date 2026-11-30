@@ -111,7 +111,10 @@ async function seedOfficeLocation(page: Page, home: string) {
   const list = page.getByRole('main')
   await expect(list.getByText(home, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Add location' }).click()
-  await page.getByRole('dialog').getByLabel('Name').fill('Office')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(list.getByText('Office')).toBeVisible()
 }
