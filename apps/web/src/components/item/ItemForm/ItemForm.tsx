@@ -23,11 +23,19 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useAppLanguage, useUnitName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
 import { consumeAmountStep } from '@/lib/itemSettingsChange'
+import {
+  hasAnyName,
+  nameFieldPlaceholder,
+  nameFieldText,
+  sameNames,
+  withNameFieldText,
+} from '@/lib/nameField'
 import {
   computeFillToFull,
   computePack,
@@ -35,7 +43,7 @@ import {
   getStockPreview,
   roundToStep,
 } from '@/lib/quantityUtils'
-import type { ExpirationMode } from '@/types'
+import type { ExpirationMode, LocalizedNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
 // per-location quantity labels need the global units, for instance) — but each
@@ -50,15 +58,18 @@ export type ItemFormValues = {
   // here; the target and refill keep their values (owner answer 2).
   isActive: boolean
   dueDate: string
-  // Item identity (rendered by the 'info' section)
-  name: string
+  // Item identity (rendered by the 'info' section). The name and the two
+  // units are MAPS, one value per language (catalog names, plan task D.5).
+  // The field shows and edits the value in the app language only, so a save
+  // keeps the other language (`lib/nameField.ts`).
+  names: LocalizedNames
   wikidataUrl: string
   note: string
   // Global stock CONFIGURATION (rendered by the 'info' section since v16)
-  packageUnit: string
+  packageUnitNames: LocalizedNames
   consumeAmount: number
   targetUnit: 'package' | 'measurement'
-  measurementUnit: string
+  measurementUnitNames: LocalizedNames
   amountPerPackage: string | number
   expirationMode: ExpirationMode
   estimatedDueDays: string | number
@@ -90,10 +101,10 @@ const DEFAULT_VALUES: ItemFormValues = {
   unpackedQuantity: 0,
   dueDate: '',
   estimatedDueDays: '',
-  name: '',
+  names: {},
   wikidataUrl: '',
   note: '',
-  packageUnit: '',
+  packageUnitNames: {},
   targetQuantity: 0,
   refillThreshold: 0,
   // A new item opens active (owner question 2).
@@ -102,7 +113,7 @@ const DEFAULT_VALUES: ItemFormValues = {
   expirationMode: 'disabled',
   expirationThreshold: '',
   targetUnit: 'package',
-  measurementUnit: '',
+  measurementUnitNames: {},
   amountPerPackage: '',
   consumable: true,
 }
@@ -179,6 +190,8 @@ export function ItemForm({
   onSaveControlChange,
 }: ItemFormProps) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
+  const { unit: unitName, defaultPackageUnit } = useUnitName()
   const formId = useId()
   const merged = { ...DEFAULT_VALUES, ...initialValues }
 
@@ -191,10 +204,12 @@ export function ItemForm({
     merged.estimatedDueDays,
   )
 
-  const [name, setName] = useState(merged.name)
+  const [names, setNames] = useState(merged.names)
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
   const [note, setNote] = useState(merged.note)
-  const [packageUnit, setPackageUnit] = useState(merged.packageUnit)
+  const [packageUnitNames, setPackageUnitNames] = useState(
+    merged.packageUnitNames,
+  )
   const [targetQuantity, setTargetQuantity] = useState(merged.targetQuantity)
   const [refillThreshold, setRefillThreshold] = useState(merged.refillThreshold)
   const [isActive, setIsActive] = useState(merged.isActive)
@@ -209,7 +224,13 @@ export function ItemForm({
   const [targetUnit, setTargetUnit] = useState<'package' | 'measurement'>(
     merged.targetUnit,
   )
-  const [measurementUnit, setMeasurementUnit] = useState(merged.measurementUnit)
+  const [measurementUnitNames, setMeasurementUnitNames] = useState(
+    merged.measurementUnitNames,
+  )
+  // The units as shown (the app language, else the other one), for the
+  // labels and the checks below. `''` when the item has no such unit.
+  const packageUnit = unitName(packageUnitNames)
+  const measurementUnit = unitName(measurementUnitNames)
   const [amountPerPackage, setAmountPerPackage] = useState(
     merged.amountPerPackage,
   )
@@ -237,10 +258,10 @@ export function ItemForm({
     unpackedQuantity,
     dueDate,
     estimatedDueDays,
-    name,
+    names,
     wikidataUrl,
     note,
-    packageUnit,
+    packageUnitNames,
     targetQuantity,
     refillThreshold,
     isActive,
@@ -248,7 +269,7 @@ export function ItemForm({
     expirationMode,
     expirationThreshold,
     targetUnit,
-    measurementUnit,
+    measurementUnitNames,
     amountPerPackage,
     consumable,
   }
@@ -259,10 +280,11 @@ export function ItemForm({
     unpackedQuantity !== baseValues.unpackedQuantity ||
     dueDate !== baseValues.dueDate ||
     estimatedDueDays !== baseValues.estimatedDueDays ||
-    name !== baseValues.name ||
+    // Every language of each map counts (design *Other rules*)
+    !sameNames(names, baseValues.names) ||
     wikidataUrl !== baseValues.wikidataUrl ||
     note !== baseValues.note ||
-    packageUnit !== baseValues.packageUnit ||
+    !sameNames(packageUnitNames, baseValues.packageUnitNames) ||
     targetQuantity !== baseValues.targetQuantity ||
     refillThreshold !== baseValues.refillThreshold ||
     isActive !== baseValues.isActive ||
@@ -270,7 +292,7 @@ export function ItemForm({
     expirationMode !== baseValues.expirationMode ||
     expirationThreshold !== baseValues.expirationThreshold ||
     targetUnit !== baseValues.targetUnit ||
-    measurementUnit !== baseValues.measurementUnit ||
+    !sameNames(measurementUnitNames, baseValues.measurementUnitNames) ||
     amountPerPackage !== baseValues.amountPerPackage ||
     consumable !== baseValues.consumable
 
@@ -295,18 +317,25 @@ export function ItemForm({
     prevInitialValuesRef.current = initialValues
     const next = { ...DEFAULT_VALUES, ...initialValues }
     const prevNext = { ...DEFAULT_VALUES, ...prev }
+    // The three name maps are new objects on every call, so they are
+    // compared by value
     const unchanged = (Object.keys(next) as (keyof ItemFormValues)[]).every(
-      (k) => next[k] === prevNext[k],
+      (k) =>
+        k === 'names' ||
+        k === 'packageUnitNames' ||
+        k === 'measurementUnitNames'
+          ? sameNames(next[k], prevNext[k])
+          : next[k] === prevNext[k],
     )
     if (unchanged) return
     setPackedQuantity(next.packedQuantity)
     setUnpackedQuantity(next.unpackedQuantity)
     setDueDate(next.dueDate)
     setEstimatedDueDays(next.estimatedDueDays)
-    setName(next.name)
+    setNames(next.names)
     setWikidataUrl(next.wikidataUrl)
     setNote(next.note)
-    setPackageUnit(next.packageUnit)
+    setPackageUnitNames(next.packageUnitNames)
     setTargetQuantity(next.targetQuantity)
     setRefillThreshold(next.refillThreshold)
     setIsActive(next.isActive)
@@ -314,7 +343,7 @@ export function ItemForm({
     setExpirationMode(next.expirationMode)
     setExpirationThreshold(next.expirationThreshold)
     setTargetUnit(next.targetUnit)
-    setMeasurementUnit(next.measurementUnit)
+    setMeasurementUnitNames(next.measurementUnitNames)
     setAmountPerPackage(next.amountPerPackage)
     setConsumable(next.consumable)
     setBaseValues({ ...next })
@@ -406,7 +435,9 @@ export function ItemForm({
   const showStock = sections.includes('stock')
   const showInfo = sections.includes('info')
 
-  const nameError = !name.trim() ? t('items.form.name.error') : undefined
+  // Required only when the item has no name in ANY language (decision D5):
+  // an empty app-language field is fine while the other language has one.
+  const nameError = !hasAnyName(names) ? t('items.form.name.error') : undefined
   // Light, non-blocking URL validation: empty is allowed; if present, expect an
   // http(s):// URL. Does not contribute to hasFieldError (submission stays open).
   const isValidHttpUrl = (value: string) => {
@@ -485,12 +516,11 @@ export function ItemForm({
     {
       targetUnit,
       measurementUnit,
-      // Conditional, not bare `packageUnit`: an item created with just a name
-      // defaults this to `''`, and getStockPreview's own `packageUnit ?? 'unit'`
-      // fallback does not fire for `''` (only for `undefined`) — passing the
-      // empty string through rendered a bordered, empty UnitBadge on the Stock
-      // tab. Mirrors QuickUpdateDialog's identical conditional spread below.
-      ...(packageUnit ? { packageUnit } : {}),
+      // Never `''`: an item created with just a name has no package unit, and
+      // an empty string rendered a bordered, empty UnitBadge on the Stock tab.
+      // The translated default ("pack" / 包) instead, the same as
+      // QuickUpdateDialog (catalog names, plan task D.5).
+      packageUnit: packageUnit || defaultPackageUnit,
       // `> 0`, not bare truthiness: the raw string '0' is truthy but its
       // coerced number isn't — the caller-side test and getStockPreview's
       // internal test must agree, or a measurement item saved with
@@ -585,8 +615,11 @@ export function ItemForm({
             <Input
               id="name"
               readOnly={readOnly}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={nameFieldText(names, language)}
+              placeholder={nameFieldPlaceholder(names, language)}
+              onChange={(e) =>
+                setNames(withNameFieldText(names, language, e.target.value))
+              }
               required
               autoFocus
               className="capitalize"
@@ -647,8 +680,18 @@ export function ItemForm({
             }}
             consumable={consumable}
             onConsumableChange={handleConsumableChange}
-            packageUnit={packageUnit}
-            onPackageUnitChange={setPackageUnit}
+            // The app-language field of the package unit map (catalog
+            // names, plan task D.5). The other language is kept.
+            packageUnit={nameFieldText(packageUnitNames, language)}
+            packageUnitPlaceholder={
+              nameFieldPlaceholder(packageUnitNames, language) ??
+              t('items.form.packageUnit.placeholder')
+            }
+            onPackageUnitChange={(value) =>
+              setPackageUnitNames(
+                withNameFieldText(packageUnitNames, language, value),
+              )
+            }
             consumeAmount={consumeAmount}
             // From the LIVE form state, so the step follows "Track in
             // measurement" and "Amount per Package" before Save (owner
@@ -717,8 +760,20 @@ export function ItemForm({
                   <Input
                     id="measurementUnit"
                     readOnly={readOnly}
-                    value={measurementUnit}
-                    onChange={(e) => setMeasurementUnit(e.target.value)}
+                    value={nameFieldText(measurementUnitNames, language)}
+                    placeholder={nameFieldPlaceholder(
+                      measurementUnitNames,
+                      language,
+                    )}
+                    onChange={(e) =>
+                      setMeasurementUnitNames(
+                        withNameFieldText(
+                          measurementUnitNames,
+                          language,
+                          e.target.value,
+                        ),
+                      )
+                    }
                     disabled={targetUnit !== 'measurement'}
                     error={
                       targetUnit === 'measurement'

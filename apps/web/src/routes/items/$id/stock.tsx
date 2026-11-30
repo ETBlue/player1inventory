@@ -28,6 +28,7 @@ import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
+import { rowNames, rowUnitNames } from '@/lib/catalogNameRows'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { showSaveError } from '@/lib/saveError'
 import type { ItemStock, Location, PantryItem, StockFields } from '@/types'
@@ -45,11 +46,11 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
       ? (item.dueDate.toISOString().split('T')[0] ?? '')
       : '',
     estimatedDueDays: item.estimatedDueDays ?? '',
-    name: item.name,
+    names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
     note: item.note ?? '',
-    packageUnit: item.packageUnit ?? '',
-    measurementUnit: item.measurementUnit ?? '',
+    packageUnitNames: rowUnitNames(item, 'packageUnit'),
+    measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
     targetUnit: item.targetUnit,
     targetQuantity: item.targetQuantity,

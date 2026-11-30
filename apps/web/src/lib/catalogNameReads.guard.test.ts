@@ -195,7 +195,6 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
  * this list empty, and deletes it.
  */
 const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
-  'components/item/ItemForm/ItemForm.tsx': { name: 3, unit: 6, task: 'D.5' },
   'components/recipe/RecipeInfoForm/RecipeInfoForm.tsx': {
     name: 2,
     task: 'D.5',
@@ -209,8 +208,6 @@ const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
     name: 2,
     task: 'D.5',
   },
-  'routes/items/$id/index.tsx': { name: 2, unit: 10, task: 'D.5' },
-  'routes/items/$id/stock.tsx': { name: 1, unit: 2, task: 'D.5' },
   'routes/settings/household/shelves/$shelfId/index.tsx': {
     name: 2,
     task: 'D.5',

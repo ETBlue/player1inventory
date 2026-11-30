@@ -20,6 +20,7 @@ import {
   GetRecipesDocument,
   ItemStocksForItemDocument,
   PantryDataDocument,
+  UpdateItemDocument,
 } from '@/generated/graphql'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
@@ -617,5 +618,83 @@ describe('Item info tab Save waits for recipes and stock — cloud mode', () => 
     // And Save stays off after an edit
     await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+  })
+
+  // Catalog names, plan task D.5: the Info tab edits the name in the app
+  // language and sends the WHOLE map, so the other language is kept. The
+  // item has a TW name the form does not show in an EN app.
+  const bilingual = () => ({
+    ...FLOUR,
+    names: [
+      {
+        __typename: 'LocalizedName' as const,
+        lang: 'en' as const,
+        value: 'Flour',
+      },
+      {
+        __typename: 'LocalizedName' as const,
+        lang: 'tw' as const,
+        value: '麵粉',
+      },
+    ],
+  })
+
+  it('user renames an item in a unit switch, and the TW name travels with it', async () => {
+    const user = userEvent.setup()
+    item = bilingual()
+    renderInfoTab()
+    const name = await screen.findByDisplayValue('Flour')
+
+    // When the user renames it, switches to packages and confirms
+    await user.clear(name)
+    await user.type(name, 'Bread flour')
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then the ONE applyUnitSwitch carries both names and both unit maps
+    await waitFor(() => expect(sentSwitches).toHaveLength(1))
+    const updates = (sentSwitches[0] as { updates: Record<string, unknown> })
+      .updates
+    expect(updates.names).toEqual([
+      { lang: 'en', value: 'Bread flour' },
+      { lang: 'tw', value: '麵粉' },
+    ])
+    expect(updates.packageUnitNames).toEqual([{ lang: 'en', value: 'pack' }])
+    expect(updates.measurementUnitNames).toEqual([{ lang: 'en', value: 'g' }])
+  })
+
+  it('user renames an item, and updateItem sends the TW name it did not show', async () => {
+    const user = userEvent.setup()
+    item = bilingual()
+    const sentUpdates: Record<string, unknown>[] = []
+    const updateItemMock: MockedResponse = {
+      request: { query: UpdateItemDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (vars: Record<string, unknown>) => {
+        const input = vars.input as Record<string, unknown>
+        sentUpdates.push(input)
+        return { data: { updateItem: item } }
+      },
+    }
+    renderInfoTab([...MOCKS, updateItemMock])
+    const name = await screen.findByDisplayValue('Flour')
+
+    // When the user renames it and saves, with no unit change
+    await user.clear(name)
+    await user.type(name, 'Bread flour')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the update carries the whole map: the TW name is kept
+    await waitFor(() => expect(sentUpdates).toHaveLength(1))
+    expect(sentUpdates[0]?.names).toEqual([
+      { lang: 'en', value: 'Bread flour' },
+      { lang: 'tw', value: '麵粉' },
+    ])
   })
 })
