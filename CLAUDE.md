@@ -2644,93 +2644,97 @@ Apply the **Commit Splitting** rule — one commit per logical concern. See `###
 
 ### Pull Requests and Agent Reports
 
-**One structure, two audiences.** The same shape applies to a PR description and to
-what an agent reports back — a subagent to the main session, or the main session to
-the user. Both are read by someone deciding whether to trust the work.
+**One structure, two audiences.** A PR description and an agent report (a subagent to
+the main session, or the main session to the user) use the same shape. Both are read
+by someone who decides whether to trust the work. A subagent's report often becomes
+the PR description. (Owner format, 2026-11-30.)
 
-Use these sections, in this order. **Omit a section that would be empty.** An empty
-heading is worse than no heading: it reads as "nothing went wrong" when it means
-"nothing was written".
+**Five sections, in this order.** Omit a section, or a part, that would be empty. An
+empty heading reads as "nothing went wrong" when it means "nothing was written".
 
 ```
-## Summary
-Four things, in this order:
-1. Where this sits in the bigger picture, and what problem it solves.
-2. How it relates to other branches and PRs — what blocks it, what it blocks,
-   what must merge or deploy first.
-3. **What the user gets (UX)** once this is merged AND deployed.
-4. **What the developer gets (DX)** — see below.
+## 1. Goals
+The high-level problem, feature or need. One or two short sentences.
 
-## Solutions
-What was explored, what was adopted, what was abandoned — and why each.
-
-## Bugs found and fixed
-Defects that existed before this work, or that this work introduced and then fixed.
-
-## Traps discovered and avoided
-Things that would have been wrong, caught before they shipped.
-
-## Other insights
-Anything a future reader needs that fits nowhere above.
-
-## Test Plan
-- [ ] <verification steps, with real numbers>
-
-## Known gaps
-What is still missing, still owed, or still unproven.
-```
-
-**Why the Summary has those four parts.** A reader who was not in the session
-cannot reconstruct any of them from a diff. "What changed" is visible in the files;
-where it sits, what it depends on, and what the two audiences gain are not.
-
-**Point 3 is the one most often skipped, and it is the honest test.** If a PR
-gives the user nothing yet — groundwork, a column nothing reads, a fake that only
-tests can see — say exactly that. "Nothing user-visible; it unblocks X" is a
-complete and useful answer. Inventing a user benefit is worse than admitting there
-is none.
-
-**Point 4 — what the developer gets (DX) — is required, not optional.** The
-developer is a stakeholder of this project too, and most work in this repo changes
-their day more than it changes the end user's. A PR with "nothing user-visible" is
-very often the PR with the largest DX gain, so stopping at point 3 makes the work
-look empty when it is not.
-
-Say which of these the change gives, with the specifics:
-
-| DX gain | What to write |
+| Stakeholder | User story |
 |---|---|
-| Less to remember | the rule or count that no longer has to be carried in someone's head |
-| Fewer ways to get it wrong | the mistake that is now impossible, or now caught |
-| Faster feedback | the command, and the before/after time |
-| Less code to maintain | files, call sites or markers deleted, with counts |
-| A failure that now has a name | the error text or test that replaces a silent wrong answer |
-| Honest documentation | the stale claim that was corrected, and where it had been copied to |
+| household owner | As a household owner, I want <what they want>, so that I can <their need>. |
+| app coder (also an AI agent) | As an app coder, I want …, so that I can … |
 
-The same honesty rule as point 3 applies in reverse: if a change **costs** DX —
-one more hand-maintained list, one more thing to keep in sync, a slower gate —
-say that too, and say why it was worth it. A section that only ever reports gains
-stops being read.
+## 2. Positioning
+| | |
+|---|---|
+| Upper-level design / plan | <links to the design doc and plan> |
+| Done before this PR | <tasks or PRs already merged / deployed> |
+| This PR | <tasks it covers> |
+| Left after this PR | <tasks or PRs still to come> |
+| Order rules | <what must merge or deploy first; what this blocks> |
 
-**This applies to design docs and plans as well as PRs.** Both carry a *What the
-user gets* section and a *What the developer gets* section, for the same reason.
+## 3. Before and after
+| Stakeholder | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
 
-**"Merged AND deployed" is deliberate.** A merged PR that has not been deployed
-gives the user nothing. Say which of the two has happened.
+## 4. Implementation
+### Problems and solutions
+| Problem | Chosen | Rejected, and why |
+|---|---|---|
+### Bugs found and fixed
+### Traps discovered and avoided
+### Known gaps
+### Other notes
+(an agent report also says here what the plan, the design or the brief got wrong)
 
-**Distinguish Solutions from Traps.** A *solution* is a choice between workable
-options — say what you picked, what you rejected, and why. A *trap* is something
-that would have been wrong: a test that could not fail, a fixture that could not
-tell two implementations apart, a comment asserting something untrue. Traps are
-worth their own section because they are the part nobody can see in the diff.
+## 5. Test plan
+- [ ] <command> — <real numbers: counts before and after, exact failure text>
+```
 
-**Test Plan carries real numbers**, not "tests pass". Counts before and after,
-the exact command, the exact failure text. See *Proving a Test Works* above — "I
-added tests" and "I verified these tests fail without the behaviour" are different
-claims, and only the second one means anything.
+**Writing rules for every section:**
 
-**Known gaps is not optional when gaps exist.** A PR that says nothing is missing,
-when something is, has made its reviewer's job harder rather than easier.
+- Use a table when you can. Else use bullets. Use a plain paragraph only for a short
+  description or an extra note.
+- Use the shortest sentence that keeps the facts.
+- Keep exact names, numbers, error texts and warnings.
+
+**Stakeholders.** List everyone the result affects. Common ones in this repo: user,
+household owner, household manager, household member, location organizer, location
+participant, location viewer, product owner, app coder (a person or an AI agent), app
+maintainer, site administrator. Name only the ones this PR touches. Each gets one user
+story: "As a …, I want …, so that I can …".
+
+**Before and after is the honest test.** It has one row per stakeholder in *Goals*.
+
+- If a PR gives a user nothing yet (groundwork, a column nothing reads, a fake only tests
+  see), the user's "after" cell says exactly that: "No change yet; it unblocks X". Never
+  invent a benefit.
+- The developer rows (app coder, app maintainer) are required. A PR with nothing
+  user-visible is often the one with the biggest developer gain. Name it: less to
+  remember, fewer ways to get it wrong, faster feedback, less code (with counts), a
+  failure that now has a name, an honest doc.
+- If a change COSTS the developer something (one more list to keep in sync, a slower
+  gate), put it in the "after" cell too, and say why it was worth it.
+- "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
+  nothing. *Positioning* says which has happened.
+
+**Problems and solutions vs traps.** A *solution* is a choice between workable options:
+what you picked, what you rejected, and why. A *trap* is something that would have been
+wrong: a test that could not fail, a fixture that could not tell two implementations
+apart, a comment that said something untrue. Traps get their own heading because nobody
+can see them in the diff.
+
+**Known gaps is required when gaps exist.** A PR that says nothing is missing, when
+something is, makes the reviewer's job harder.
+
+**Test plan carries real numbers**, not "tests pass": counts before and after, the exact
+command, the exact failure text. See *Proving a Test Works* above. "I added tests" and "I
+verified these tests fail without the behaviour" are different claims; only the second
+one means anything.
+
+**Design docs and plans** still carry *What the user gets* and *What the developer gets*.
+They may use the same stakeholder table and before/after table instead.
+
+History: until 2026-11-30 the first section was a four-part *Summary* (where it sits,
+relations, UX, DX), followed by *Solutions*, *Bugs found and fixed*, *Traps*, *Other
+insights*, *Test Plan* and *Known gaps*. The same facts now live in the five sections.
 
 After creating the PR, attach it to the relevant milestone. **Use `gh api` — `gh milestone` is not a valid subcommand and `gh pr edit --milestone` does not work here:**
 
