@@ -5,7 +5,7 @@
 ```
 src/components/
   global/         — one-time structural components: Layout, Navigation, Sidebar, PostLoginMigrationDialog
-  shared/         — reusable across features: AddNameDialog, DeleteButton, EmptyState, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListSectionDivider, LoadingSpinner, Toolbar, UnsavedChangesDialog, ViewToggle
+  shared/         — reusable across features: AddNameDialog, DeleteButton, EmptyState, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListSectionDivider, LoadingSpinner, LocalizedNameField, Toolbar, UnsavedChangesDialog, ViewToggle
   pantry/         — pantry group-by views: PantryListView, ShelfGroupView, ShelfDetailView, VendorGroupView, VendorDetailView, RecipeGroupView, RecipeDetailView
   item/           — item-specific: ConsumableFilterDropdown, ItemCard, ItemCountBar, ItemStockSummary, ItemFilters, ItemForm, ItemListToolbar, ItemProgressBar, ItemSettingsChangeSummary, NewItemDialog, QuickUpdateDialog, StockSettingsFields, UnitSuggestions
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTypeDropdown, TagTypeInfoForm
@@ -95,7 +95,26 @@ Reusable across multiple features and pages.
 
 **`Toolbar`** (`src/components/shared/Toolbar/index.tsx`) — shared wrapper for list-page toolbars. Provides `bg-background-surface`, `border-b-2 border-accessory-default`, `px-3 py-2`, `flex items-center gap-2`. Used by shopping (cart toolbar), vendor list, and tags pages. Accepts optional `className` for layout overrides (e.g. `justify-between`, `flex-wrap`).
 
-**`AddNameDialog`** (`src/components/shared/AddNameDialog/index.tsx`) — generic name-input dialog used by Tags, Vendors, and Recipes tabs for inline entity creation. Props: `open`, `title`, `submitLabel`, `name`, `placeholder?`, `onNameChange`, `onAdd`, `onClose`, `isPending?`, `inputClassName?` (tag, tag type and recipe callers pass `capitalize`; vendor and location callers pass nothing, so those names keep their casing). Cancel button uses `neutral-outline`. Name input is `autoFocus`. Submit button shows a loading spinner and is disabled when `isPending` is true or when `name` is empty; Enter key is also blocked in both states.
+**`AddNameDialog`** (`src/components/shared/AddNameDialog/AddNameDialog.tsx`) — generic name-input dialog used by Tags, Vendors, and Recipes tabs for inline entity creation. Props: `open`, `title`, `submitLabel`, `name`, `placeholder?`, `onNameChange`, `onAdd`, `onClose`, `isPending?`, `inputClassName?` (tag, tag type and recipe callers pass `capitalize`; vendor and location callers pass nothing, so those names keep their casing). Cancel button uses `neutral-outline`. Name input is `autoFocus`. Submit button shows a loading spinner and is disabled when `isPending` is true or when `name` is empty; Enter key is also blocked in both states. **Since catalog names PR 5 (task F.2) it renders a `LocalizedNameField` with `fold={false}`**, but keeps its string API: `name` is the app-language text, and `onNameChange` gets the app-language text back. The caller stores the name under the app language (`withNameFieldText({}, language, name)`), not under a language guessed from the text.
+
+**`LocalizedNameField`** (`src/components/shared/LocalizedNameField/`, catalog names PR 5 task F.1; design decisions D3, D5, D17) — one name field for a catalog row (or a unit), in every name language. It holds no state: `value` is the whole map, and `onChange` gets the whole map back with only the edited language changed.
+
+| Prop | What |
+|---|---|
+| `id` | the app-language input's id. Callers pass the old input id (`name`, `tag-name`, `tag-type-name`, `packageUnit`, …), so E2E selectors did not change. A fold input's id is `${id}-${lang}` |
+| `label` | the visible label, already translated |
+| `required` (default `true`) | required only when NO language has a name (D5). Unit fields pass `false` |
+| `fold` (default `true`) | the closed **Other languages** fold (`<details>`), one input per other language. Create dialogs pass `false` (see the rule below) |
+| `error`, `placeholder`, `suggestions`, `readOnly`, `disabled`, `autoFocus`, `inputClassName`, `onKeyDown`, `inputProps`, `ref` | `placeholder` shows only when the other language has no name; the other name wins. `suggestions` is a slot under the app-language input (`UnitSuggestions`). `inputProps` and the ref reach the app-language input only (combobox attributes) |
+
+- **The app-language input** shows the name in the app language. When it is missing, the other name shows as a grey placeholder. The placeholder is not a value: it is not sent and it does not make the form dirty.
+- **The fold summary** says `common.otherLanguages` ("Other languages", 其他語言) plus " · {other name}" when there is one (D3). The fold is closed by default. Each fold input's visible label is the language (`common.nameLanguages.en` / `.tw`: "English", 英文 / "Traditional Chinese", 繁體中文), and its accessible name says the field too (`common.nameInLanguage`: "Name (Traditional Chinese)", 「名稱（英文）」), because the item Info tab has three folds. **Query a name field exactly** in tests (`/^name$/i`, `getByLabel('Name', { exact: true })`): `/name/i` also matches the fold inputs.
+- **The error** shows under the app-language input with the id `${id}-error`, and the input names it in `aria-describedby`.
+- **The dirty check** of each form compares the whole map (`sameNames`), so an edit in the fold alone is unsaved too.
+- **The `fold={false}` rule:** a create dialog shows the app-language input only, and the new row stores the typed text under the APP language. Every create path follows it (owner decision 2026-12-01): 17 paths, 6 of them creates from a search row with no dialog (the four Settings Items tabs, the pantry shelf view and the cart page), which send `names` built from the search text. Whether the 6 search creates should follow this rule is not yet confirmed by the owner. Until PR 5 a create sent `name` only, and the write rule guessed the language from the text.
+- **jsdom keeps a closed `<details>` child in the DOM and in the a11y tree.** Test the `open` attribute, not whether the fold input is present.
+- Stories: TW app with both names, TW app with EN only (the placeholder), EN app, create mode (no fold), read only. The smoke tests call `i18n.changeLanguage` themselves: a composed story gets no `globals.locale`.
+- Users: `ItemForm` (name; measurement unit), `StockSettingsFields` (package unit), `NewItemDialog` (name and package unit, `fold={false}`), `AddNameDialog`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm`, `TagTypeInfoForm`, the shelf Info page, and the create dialogs (`NewVendorDialog`, `NewRecipeDialog`, `AddShelfDialog`, the Add Tag dialog through `TagInfoForm fold={false}`).
 
 **`LoadingSpinner`** (`src/components/shared/LoadingSpinner/LoadingSpinner.tsx`) — centered animated spinner for page-level loading states. No props. Renders `Loader2` icon (`size-8 animate-spin [transform-box:fill-box] text-foreground-muted`) inside a `flex min-h-[50cqh] items-center justify-center` container (half the height of Layout's `<main>`; it was `min-h-[50vh]` until 2026-11-24). `[transform-box:fill-box]` is required on all `animate-spin` SVG icons — without it Firefox rotates on the Y axis instead of Z when an ancestor has `container-type:size`. Used in pantry page, item detail, and item log tab.
 
@@ -487,6 +506,7 @@ shadcn/ui `Dialog` uses a three-zone layout: `DialogHeader` → `DialogMain` →
 Entity form components (`TagInfoForm`, `RecipeInfoForm`, `VendorInfoForm`, `TagTypeInfoForm`) own their local state and expose a flat callback API:
 
 - **Props**: `entity?` (initial values), `onSave(data)` (called with trimmed values on submit), `isPending?`, `onDirtyChange?(isDirty)`, plus entity-specific options (e.g. `typeReadonly?` on TagInfoForm)
+- **The name field** (since catalog names PR 5, task F.2) is a `LocalizedNameField`. The form keeps the whole map, its dirty check compares the whole map (`sameNames`), and `onSave` gets the map, which the route sends in `newNames`. `TagInfoForm` takes `fold?` (default `true`); the Add Tag dialog passes `fold={false}`, so a new tag stores the typed name under the app language. `TagTypeInfoForm` passes `placeholder={t('settings.tags.tagType.namePlaceholder')}`; the other language's name wins over it
 - **State**: all field values are internal; parent never needs to track them
 - **Dirty**: edit mode compares current values to initial; create mode is dirty as soon as any field is filled
 - **Validation**: inline error messages (not toast), submit/Enter blocked when invalid

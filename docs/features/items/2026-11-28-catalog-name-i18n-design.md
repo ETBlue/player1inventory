@@ -1174,6 +1174,72 @@ hand.
 - `names` is still optional in the types (the plan made it required in PR 4).
 - Real Safari (macOS and iOS) is not checked.
 
+## As built: PR 5 (web form)
+
+Built on `feature/catalog-name-i18n-form`, from `develop` at `0295794d` (PR 4 merged as #469).
+**Not merged, not deployed.** Owner decision: PR 3 to PR 6 and #460 ship in ONE release.
+Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks F.1 to F.5; each task has an *As built /
+corrections* block there.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| the field | F.1 | `components/shared/LocalizedNameField/`: the app-language input, then a closed **Other languages** `<details>` fold with one input per other language; the summary shows the other name (D3). Required only when no language has a name (D5). The placeholder (the other name) is not a value |
+| the edit forms | F.2 | `ItemForm` (name), `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm`, `TagTypeInfoForm`, the shelf Info page. Each dirty check compares the whole map (`sameNames`) |
+| the create paths | F.2 | owner decision 2026-12-01: every create shows the app-language field only (`fold={false}`) and stores the typed text under the APP language. 17 paths: the create dialogs (`NewItemDialog`, `NewVendorDialog`, `NewRecipeDialog`, `AddShelfDialog`, `AddNameDialog` for the item tabs' New buttons, the Add Tag and New Tag Type dialogs) and 6 creates from a search row (the four Settings Items tabs, the pantry shelf view, the cart page). Before, a create sent `name` only and the server or the local writer guessed the language from the script |
+| the unit fields | F.3 | Package Unit (`StockSettingsFields`, so the Info tab AND the quick edit dialog) and Measurement Unit (`ItemForm`) are `LocalizedNameField`s with `UnitSuggestions`: the 44 rows of the unit table whose names contain the text, as "app name · other name"; a pick sets both languages. `NewItemDialog`'s package unit too (`fold={false}`) |
+| the unit switch | F.4 | no code change: PR 4 task D.5 already sends the maps through `newNames`, and the server's `applyUnitSwitch` writes them with `unitNamesForWrite`. Tests added |
+| E2E, a11y, docs | F.5 | 5 tests in `e2e/tests/catalog-names.spec.ts`, 4 axe scans in `a11y.spec.ts`; the recipe Items tab waits for the recipe (the flaky search test) |
+
+**Details worth knowing:**
+
+- **The unit list is a Radix Popover in a portal** (`@radix-ui/react-popover`, a new
+  dependency). So the quick edit dialog's accordion (`overflow-hidden`) does not cut it off,
+  and opening it never moves the fields below. The popover is its own Radix layer: inside a
+  dialog, the first Escape closes the list and the second the dialog. The focus stays on the
+  input (an ARIA combobox). No row is highlighted until an arrow key, so Enter on typed text
+  still submits the form.
+- **The IME guard.** A key pressed while an IME composes (Zhuyin, Pinyin: `isComposing`, or
+  `keyCode` 229) is left to the IME, in the unit list and in `NewItemDialog`'s name field,
+  where Enter creates. Without it, the Enter that ends a Zhuyin word created the item.
+- **`fold={false}` and a hidden language.** In a field with no fold, typing after a pick
+  keeps only the app language, so "tin" typed after picking "bottle · 瓶" is not saved as
+  `{ en: 'tin', tw: '瓶' }`.
+- **The fold inputs' accessible names say the field**: "Name (Traditional Chinese)",
+  「名稱（英文）」 (`common.nameInLanguage`), because the item Info tab has three folds. Tests
+  must query a name field exactly (`/^name$/i`): `/name/i` also matches the fold inputs.
+
+**What the user gets** once merged and deployed (with PR 3, PR 4 and #460):
+
+- every edit form shows the app-language name first and the other language folded under
+  **Other languages**, with the other name in the summary line; a name can be typed in both
+  languages;
+- the two unit fields suggest units from the built-in table ("bottle · 瓶"); a pick fills
+  both languages, on the Info tab and in the pantry's quick edit dialog;
+- a new tag, vendor, recipe, shelf or item stores the name under the app language, whatever
+  script was typed: "Milk" typed in a TW app is the TW name.
+
+**What the developer gets:** one field component for 6 forms, the create dialogs and 3 unit
+fields, with one rule for "required" and one for "dirty". **Cost:** one more component and
+a popover dependency; the item Info tab is taller (three folds).
+
+**Known gaps:**
+
+- In the pantry Add dialog the open unit list can cover the footer's **Create** button; a
+  press there picks a list row instead (owner may want the list above the field there).
+- Whether the 6 creates from a search row should follow the "store under the app language"
+  rule is not yet confirmed by the owner. They follow it now.
+- The TW drafts 其他語言, 英文, 繁體中文, 「{{label}}（{{language}}）」 and 「建議單位」 need the
+  owner's check on the screen (D23).
+- No form-level test that a household member's fold input is read only (the component test
+  covers it).
+- `routes/items/$id/unitSuggestions.test.tsx` prints React `act(...)` warnings.
+- `ImportCard/index.test.tsx` › *user in a TW app sees the TW name of a conflicting item*
+  failed twice in whole web runs under load (`Unable to find role="dialog"` after the
+  1000 ms default wait). It passed 8 of 8 alone, 6 of 6 as a whole file and 20 of 20 with
+  10 copies at once, so the cause is not proved; not changed.
+
 ## Appendix A: the unit table (decision D20)
 
 44 rows. `Shared EN` marks a row whose EN name another row also uses: the one-time fill

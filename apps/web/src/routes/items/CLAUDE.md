@@ -58,6 +58,7 @@ Tests: `routes/items/$id.tabs.test.tsx`.
 **1. Item Info (default tab, `/items/$id`, `Info` icon)** — everything global about the item
 
 - Identity: name + `wikidataUrl` + `note`
+  - **The name and the two units are `LocalizedNameField`s** (catalog names PR 5, tasks F.2 and F.3; see `components/CLAUDE.md`). Each shows the app-language name and folds the other language under **Other languages**, so the tab has three folds. The name is required only when no language has one; the units are never required. Package Unit (in `StockSettingsFields`) and Measurement Unit (in `ItemForm`, on only while tracking in measurement) suggest units from the built-in table (`UnitSuggestions`): a pick sets both languages. The dirty check compares the whole maps. Save sends the three maps in `newNames` (`infoNameMaps`), plus the name and units as shown in the app language for the mirror
   - **`wikidataUrl` and `note` work in cloud mode since 2026-10-08** (cloud-parity PR B, issue
     #335) — saving **and** clearing. Before that date a cloud save of either one failed: the
     cloud GraphQL `Item` type declared neither field, so the client sent a key the schema did
@@ -104,6 +105,8 @@ One confirmation covers everything a save on this tab would rewrite outside the 
 - **It is well defined only since v16.** `amountPerPackage` is global now, so one factor applies to every location. While it was per-location there was no single correct factor — which is why PR #248 shipped the switch without this and the ruling followed.
 - **A row that would not move is skipped** (all-zero quantities, or a 1:1 package size), and the whole conversion bails when `amountPerPackage` is missing / zero / negative — the same bail as the recipe branch.
 - **Both modes since PR 3c.** `buildStockConversions` used to gate on `isLocal`, because cloud had no mutation to apply a conversion with. It no longer does: the dialog lists the same per-location rows in cloud, built from the `itemStocksForItem` rows.
+
+**The unit switch sends the name and unit maps through `newNames`** (catalog names PR 4 task D.5; checked in PR 5 task F.4). The Info tab passes `infoNameMaps(pending.values)` to `useApplyUnitSwitch`, so a unit picked from the list is stored in both languages with the conversion. A map inside `updates` is dropped on purpose in both modes (`withoutNameMaps`, `toConfigInput`): only `newNames` carries a map. E2E: `catalog-names.spec.ts`, *user can pick a measurement unit and switch to it on the Info tab*.
 
 **Confirming is one atomic write.** All three groups — the `Item`'s configuration, every location's converted quantities, every affected recipe's `defaultAmount` — go through `useApplyUnitSwitch()` → `applyUnitSwitchBatch` (`db/operations.ts`), a single Dexie transaction over `items` + `itemStocks` + `recipes`. It replaced 1 + N + M independent writes, each its own transaction: a failure partway left the item on the **new** unit while some locations and recipes still held **old**-unit numbers, silently and with nothing surfaced. The route resolves the replacement recipe item arrays *before* calling the mutation — the transaction may not await anything of its own (see `db/CLAUDE.md`, "Transactional batches").
 
