@@ -10,41 +10,24 @@
 // A row of an old file has no map. It is read as `namesFromLegacyName(name)`
 // (no template fill, decision D6).
 //
-// THE MIRROR RULE DECIDES WHAT A CLOUD IMPORT SENDS. Until catalog names PR 4
-// every screen shows the mirror (`name`, `packageUnit`, `measurementUnit`).
-// The server's write rule (`apps/server/src/lib/catalogNames.ts`) is:
-//
-// | The import sends | The stored mirror |
-// |---|---|
-// | `names` (with or without `name`) | `mirrorName(map)`: the EN name first. The sent `name` is IGNORED |
-// | only `name` | the `name` that was sent |
-//
-// A TW user's row is often `{ names: { en: 'Milk', tw: '牛奶' }, name: '牛奶' }`
-// (the mirror rule of bug docs/features/items/2026-11-30-bug-name-mirror-turns-english.md).
-// If the import sent that map, the restored row would show "Milk". So:
+// A CLOUD IMPORT SENDS EVERY MAP THE FILE ROW HOLDS (catalog names PR 4
+// task D.5, owner decision 2026-11-30). The server writes the whole map, and
+// its mirror becomes `mirrorName(map)` (EN first). Since PR 4 every screen
+// reads `names`, so the mirror no longer decides what a person sees.
 //
 // | The file row | The import sends |
 // |---|---|
-// | no map | `name` only. A new row gets `namesFromLegacyName(name)`; a replaced row keeps its stored other language |
-// | a map whose `mirrorName` IS the row's `name` | the map as pairs, and `name` |
-// | a map whose `mirrorName` is NOT the row's `name` (a TW name over an EN one) | `name` only. The other language of the file is NOT sent |
+// | no map (an old file) | `name` only. A new row gets `namesFromLegacyName(name)`; a replaced row keeps its stored other language |
+// | a map | the map as pairs, and `name` (or `mirrorName(map)` when the row has no name) |
+// | an empty unit map | no unit map: the old field decides, as before |
 //
-// KNOWN GAPS of that last row, until catalog names PR 4 task D.5 sends every
-// map (plan, *As built / corrections (W.5)*). They are not regressions:
-// before W.5 no map was sent at all.
-// - A NEW row comes back in the mirror's language only ({ tw: '牛奶' }).
-// - A `replace` never applies the file's other language. Stored
-//   { en: 'Whole milk', tw: '牛奶' } + file { en: 'Milk', tw: '牛奶' }, name
-//   牛奶: the row stays 'Whole milk' in EN. An EN-mirrored row instead has its
-//   whole map replaced by the file's map.
-// - The copy after sign-in (`usePostLoginMigration.ts`: `fetchLocalPayload`,
-//   then `importCloudData`) sends a TW onboarding's rows with `name` only, so
-//   their EN names (decision D9) never reach cloud. An EN user's rows are
-//   sent with both languages.
-//
-// The units of an item follow the same rule, with one more case: an EMPTY
-// unit map is not sent, so the old field (`packageUnit`, maybe `null`) decides,
-// as before this task.
+// Until D.5 a map was sent only when its `mirrorName` was the row's `name`,
+// so the mirror the screens showed stayed. That left three gaps for a row
+// with a TW mirror (plan, *As built / corrections (W.5)*), all closed now:
+// a NEW row came back in the mirror's language only; a `replace` never
+// applied the file's other language; and the copy after sign-in
+// (`usePostLoginMigration.ts`) sent a TW onboarding's rows without their EN
+// names.
 import {
   withWireNames as backupNames,
   namesFromWire,
@@ -110,27 +93,24 @@ function trimmed(value: unknown): string {
 }
 
 /**
- * `name` and (when safe, see the header) `names` of a cloud import input.
- * `name` is required on every catalog input, so a row with a map but no
- * `name` gets `mirrorName(map)` as its name.
+ * `name` and `names` of a cloud import input: the map whenever the row has
+ * one (see the header). `name` is required on every catalog input, so a row
+ * with a map but no `name` gets `mirrorName(map)` as its name.
  */
 export function nameImportFields(row: Record<string, unknown>): {
   name: string
   names?: NamePair[]
 } {
   const map = storedMap(row.names)
-  const name = trimmed(row.name)
   if (map === undefined) return { name: row.name as string }
-  if (name === '') return { name: mirrorName(map), names: toNamePairs(map) }
-  if (mirrorName(map) === name) {
-    return { name: row.name as string, names: toNamePairs(map) }
-  }
-  return { name: row.name as string }
+  const name = trimmed(row.name) === '' ? mirrorName(map) : (row.name as string)
+  return { name, names: toNamePairs(map) }
 }
 
 /**
- * The unit map inputs of a cloud item import, only where it is safe (see the
- * header). The old fields are sent by `toItemInput` as before.
+ * The unit map inputs of a cloud item import: each unit map the row holds
+ * that is not empty (see the header). The old fields are sent by
+ * `toItemInput` as before.
  */
 export function unitImportFields(row: Record<string, unknown>): {
   packageUnitNames?: NamePair[]
@@ -142,7 +122,7 @@ export function unitImportFields(row: Record<string, unknown>): {
   } = {}
   for (const field of UNIT_FIELDS) {
     const map = storedMap(row[`${field}Names`])
-    if (map !== undefined && mirrorName(map) === trimmed(row[field])) {
+    if (map !== undefined) {
       out[`${field}Names`] = toNamePairs(map)
     }
   }

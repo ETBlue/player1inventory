@@ -6962,31 +6962,19 @@ describe('import — catalog name maps', () => {
     )
   })
 
-  it('user sees 牛奶 after a cloud restore: the import sends a map only when it keeps the mirror', async () => {
-    // Given a backup with an EN-mirrored item, a TW-mirrored item and an
-    // old item with no map
-    const payload = emptyPayload({
-      items: [
-        {
-          ...makeItem('item-en', 'Eggs'),
-          names: { en: 'Eggs', tw: '雞蛋' },
-          packageUnit: 'box',
-          packageUnitNames: { en: 'box', tw: '盒' },
-        },
-        {
-          ...makeItem('item-tw', '牛奶'),
-          names: { en: 'Milk', tw: '牛奶' },
-        },
-        makeItem('item-old', 'Rice'),
-      ],
-    })
+  // Catalog names task D.5 (owner decision 2026-11-30): a cloud import sends
+  // EVERY map the file row holds. Until D.5 a row whose mirror was TW went
+  // with `name` only, so its EN name was lost (plan, *As built (W.5)*).
+  function cloudClient(existingItems: unknown[] = []) {
     const mutate = vi.fn().mockResolvedValue({})
     const client = {
       mutate,
       resetStore: vi.fn().mockResolvedValue(undefined),
       query: vi.fn().mockResolvedValue({
         data: {
-          items: [],
+          items: existingItems,
+          // The "Home" a `clear` makes (`fetchHomeAfterClear`)
+          locations: [{ id: 'home', name: 'Home', order: 0 }],
           tags: [],
           tagTypes: [],
           vendors: [],
@@ -6999,40 +6987,95 @@ describe('import — catalog name maps', () => {
         },
       }),
     }
+    return { mutate, client }
+  }
 
-    // When importing it into cloud
-    await importCloudData(payload, 'skip', client as never)
-
-    // Then the items batch carries the map only for the EN-mirrored row
-    const itemsCall = defined(
-      mutate.mock.calls.find(
-        (c) => (c[0] as { variables?: { items?: unknown } }).variables?.items,
-      ),
-      'the items batch',
+  // Every item input the import sent, by id, from every items batch
+  function sentItems(mutate: ReturnType<typeof vi.fn>) {
+    const rows = mutate.mock.calls.flatMap(
+      (c) =>
+        ((c[0] as { variables?: { items?: unknown[] } }).variables?.items ??
+          []) as Array<Record<string, unknown>>,
     )
-    const items = (itemsCall[0] as { variables: { items: unknown[] } })
-      .variables.items as Array<Record<string, unknown>>
-    const byId = new Map(items.map((i) => [i.id, i]))
+    return new Map(rows.map((row) => [row.id, row]))
+  }
+
+  const twMirroredMilk = {
+    ...makeItem('item-tw', '牛奶'),
+    names: { en: 'Milk', tw: '牛奶' },
+    packageUnit: '瓶',
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
+  }
+
+  it('user restores a row with a TW mirror into cloud and keeps both names (clear)', async () => {
+    // Given a backup with a TW-mirrored item, an EN-mirrored item and an old
+    // item with no map
+    const payload = emptyPayload({
+      items: [
+        twMirroredMilk,
+        {
+          ...makeItem('item-en', 'Eggs'),
+          names: { en: 'Eggs', tw: '雞蛋' },
+        },
+        makeItem('item-old', 'Rice'),
+      ],
+    })
+    const { mutate, client } = cloudClient()
+
+    // When importing it into an emptied cloud household
+    await importCloudData(payload, 'clear', client as never)
+
+    // Then the new rows carry both names and both unit names
+    const byId = sentItems(mutate)
+    expect(byId.get('item-tw')).toMatchObject({
+      name: '牛奶',
+      names: [
+        { lang: 'en', value: 'Milk' },
+        { lang: 'tw', value: '牛奶' },
+      ],
+      packageUnit: '瓶',
+      packageUnitNames: [
+        { lang: 'en', value: 'bottle' },
+        { lang: 'tw', value: '瓶' },
+      ],
+    })
     expect(byId.get('item-en')).toMatchObject({
-      name: 'Eggs',
       names: [
         { lang: 'en', value: 'Eggs' },
         { lang: 'tw', value: '雞蛋' },
       ],
-      packageUnit: 'box',
-      packageUnitNames: [
-        { lang: 'en', value: 'box' },
-        { lang: 'tw', value: '盒' },
-      ],
     })
-    // The TW row sends `name` only, so the server keeps 牛奶 as the mirror
-    expect(byId.get('item-tw')?.name).toBe('牛奶')
-    expect(Object.keys(defined(byId.get('item-tw'), 'item-tw'))).not.toContain(
-      'names',
-    )
     // The old row sends `name` only, so a replaced row keeps its other language
     expect(
       Object.keys(defined(byId.get('item-old'), 'item-old')),
     ).not.toContain('names')
+  })
+
+  it('user replaces a stored row with a TW mirror, and the file map is applied', async () => {
+    // Given a cloud row with the same id, stored as { en: 'Whole milk', tw: '牛奶' }
+    const stored = {
+      ...makeItem('item-tw', '牛奶'),
+      names: [
+        { lang: 'en', value: 'Whole milk' },
+        { lang: 'tw', value: '牛奶' },
+      ],
+    }
+    const { mutate, client } = cloudClient([stored])
+
+    // When the file row { en: 'Milk', tw: '牛奶' } replaces it
+    await importCloudData(
+      emptyPayload({ items: [twMirroredMilk] }),
+      'replace',
+      client as never,
+    )
+
+    // Then the write carries the file's whole map, so the server stores
+    // { en: 'Milk', tw: '牛奶' } (it writes the whole map it is sent)
+    expect(sentItems(mutate).get('item-tw')).toMatchObject({
+      names: [
+        { lang: 'en', value: 'Milk' },
+        { lang: 'tw', value: '牛奶' },
+      ],
+    })
   })
 })

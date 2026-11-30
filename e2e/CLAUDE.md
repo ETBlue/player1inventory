@@ -1909,7 +1909,7 @@ changed no seed. Count the files with the command in the plan's *Counts* table (
 | Spec | Test | What it pins |
 |---|---|---|
 | `settings/import-export-local.spec.ts` | *user can export and re-import an item with both names, and sees its name in the app language* | the file stores the map, and a local import keeps both names and the TW mirror. The pantry (EN app) shows "Milk", not the mirror 牛奶 (since PR 4 task D.3) |
-| `settings/import-export-cloud.spec.ts` | *user can export and re-import cloud items with both names, and a TW name stays TW* | an EN-mirrored item comes back with both names; a TW-mirrored item comes back as `{ tw: '牛奶' }` only. That second half is a KNOWN GAP, pinned on purpose; PR 4 task D.5 closes it (the plan, W.5 *As built*) |
+| `settings/import-export-cloud.spec.ts` | *user can export and re-import cloud items with both names, also an item whose mirror is TW* | both items come back with both names. Until PR 4 task D.5 a TW-mirrored item came back as `{ tw: '牛奶' }` only, and this test pinned that gap. Since D.5 its mirror is the EN name. Not yet run in Playwright after the change (D.6's gate is its first run) |
 
 ### Location order is assigned differently in the two modes — keep the default first
 

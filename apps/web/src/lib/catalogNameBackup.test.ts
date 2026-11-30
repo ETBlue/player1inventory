@@ -39,7 +39,7 @@ describe('nameImportFields', () => {
     expect(nameImportFields({ name: 'Milk' })).toStrictEqual({ name: 'Milk' })
   })
 
-  it('sends the map as pairs when its mirror is the row name', () => {
+  it('sends the map as pairs with the row name', () => {
     expect(
       nameImportFields({ name: 'Milk', names: { en: 'Milk', tw: '牛奶' } }),
     ).toStrictEqual({
@@ -51,15 +51,22 @@ describe('nameImportFields', () => {
     })
   })
 
-  it('user sees the TW name after a cloud restore: a TW mirror sends no map', () => {
+  it('user keeps both names after a cloud restore of a row with a TW mirror', () => {
     // Given a TW user's row: both names, the mirror in TW
     const row = { name: '牛奶', names: { en: 'Milk', tw: '牛奶' } }
 
     // When the import input is built
     const fields = nameImportFields(row)
 
-    // Then only `name` is sent, so the server mirrors 牛奶, not Milk
-    expect(fields).toStrictEqual({ name: '牛奶' })
+    // Then the whole map is sent (catalog names task D.5). Until D.5 only
+    // `name` was sent, so the EN name of the file was lost
+    expect(fields).toStrictEqual({
+      name: '牛奶',
+      names: [
+        { lang: 'en', value: 'Milk' },
+        { lang: 'tw', value: '牛奶' },
+      ],
+    })
   })
 
   it('uses the mirror of the map when the row has no name', () => {
@@ -73,18 +80,23 @@ describe('nameImportFields', () => {
 })
 
 describe('unitImportFields', () => {
-  it('sends a unit map only when its mirror is the row unit', () => {
+  it('sends every unit map the row holds, whatever its mirror', () => {
     const row = {
       packageUnit: 'bottle',
       packageUnitNames: { en: 'bottle', tw: '瓶' },
       measurementUnit: '毫升',
       measurementUnitNames: { en: 'mL', tw: '毫升' },
     }
-    // The package unit mirror is EN: safe. The measurement unit mirror is TW.
+    // The package unit mirror is EN, the measurement unit mirror is TW:
+    // both maps are sent (catalog names task D.5)
     expect(unitImportFields(row)).toStrictEqual({
       packageUnitNames: [
         { lang: 'en', value: 'bottle' },
         { lang: 'tw', value: '瓶' },
+      ],
+      measurementUnitNames: [
+        { lang: 'en', value: 'mL' },
+        { lang: 'tw', value: '毫升' },
       ],
     })
   })
