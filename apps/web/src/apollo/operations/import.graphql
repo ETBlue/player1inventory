@@ -6,6 +6,11 @@
 # empties the Apollo cache. Adding the fields would put two more strings per
 # imported item on the wire for nothing. `expirationMode` is absent from both
 # of these sets too.
+#
+# The same reason for `names`, `packageUnitNames` and `measurementUnitNames`
+# (catalog names, plan task W.4): no result of this file selects them. The
+# INPUT types carry them already (`ItemInput`, `TagInput`, ...), so task W.5
+# can send them with no change here.
 mutation BulkCreateItems($items: [ItemInput!]!) {
   bulkCreateItems(items: $items) {
     id

@@ -11,6 +11,7 @@ import {
   type GetRecipesQuery,
   UpdateRecipeDocument,
 } from '@/generated/graphql'
+import { cloudNames } from '@/test/cloudFixtures'
 import * as dataModeHooks from './useDataMode'
 import { useUpdateRecipe } from './useRecipes'
 
@@ -33,6 +34,7 @@ type CloudRecipe = {
   __typename: 'Recipe'
   id: string
   name: string
+  names: ReturnType<typeof cloudNames>
   items: { __typename: 'RecipeItem'; itemId: string; defaultAmount: number }[]
   lastCookedAt: string | null
 }
@@ -118,6 +120,7 @@ describe('useUpdateRecipe (cloud) when the refresh after the save fails', () => 
         __typename: 'Recipe',
         id: 'r-1',
         name: 'Pancakes',
+        names: cloudNames('Pancakes'),
         items: [],
         lastCookedAt: null,
       },

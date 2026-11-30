@@ -25,6 +25,7 @@ import {
   bootstrapCartsMock,
   type CloudStock,
   cloudItem,
+  cloudNames,
   cloudStock,
   getLocationsMock,
   LOC_A,
@@ -188,6 +189,22 @@ const upsertMock = (locationId: string) => ({
 // a mock the server could never produce. Both lists also held `userId` until
 // issue #359 dropped that field from every web document; `cloudItem` no longer
 // carries it, so there is nothing left to drop.
+// The input as the server reads it: a key set to `undefined` is not sent
+// (Apollo sends variables as JSON). And the names map the way the server
+// writes it for these one-language fixtures: the pairs sent, or else one
+// pair for the name (catalog names task W.4). Without this a merged row
+// carries `names: undefined`, and Apollo warns "Missing field 'names'".
+function asServerWrites(
+  row: Record<string, unknown>,
+  input: Record<string, unknown>,
+) {
+  const sent = Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  )
+  const next = { ...row, ...sent }
+  return { ...next, names: sent.names ?? cloudNames(next.name) }
+}
+
 function pick<T extends Record<string, unknown>>(source: T, drop: string[]) {
   const out = { ...source } as Record<string, unknown>
   for (const key of drop) delete out[key]
@@ -201,7 +218,7 @@ const updateItemMock = {
     count('UpdateItem')
     const id = vars.id as string
     const input = vars.input as Record<string, unknown>
-    const next = { ...catalog.find((i) => i.id === id), ...input }
+    const next = asServerWrites(catalog.find((i) => i.id === id) ?? {}, input)
     catalog = catalog.map((i) => (i.id === id ? (next as typeof i) : i))
     return { data: { updateItem: pick(next, ['createdAt']) } }
   },
@@ -215,7 +232,7 @@ const createItemMock = {
   result: (vars: Record<string, unknown>) => {
     count('CreateItem')
     const input = vars.input as Record<string, unknown>
-    const created = { ...NEW_ITEM, ...input } as typeof NEW_ITEM
+    const created = asServerWrites(NEW_ITEM, input) as typeof NEW_ITEM
     catalog = [...catalog, created]
     return {
       data: {
@@ -224,6 +241,9 @@ const createItemMock = {
           'packageUnit',
           'measurementUnit',
           'amountPerPackage',
+          // `CreateItem` selects `names` but not the two unit maps
+          'packageUnitNames',
+          'measurementUnitNames',
         ]),
       },
     }

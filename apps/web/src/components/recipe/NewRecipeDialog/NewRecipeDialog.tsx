@@ -57,11 +57,11 @@ export function NewRecipeDialog({
     if (!recipe) return
     handleClose()
     if (onSuccess) {
-      onSuccess(recipe as Recipe)
+      onSuccess(recipe)
     } else {
       navigate({
         to: '/settings/household/recipes/$id',
-        params: { id: (recipe as Recipe).id },
+        params: { id: recipe.id },
       })
     }
   }

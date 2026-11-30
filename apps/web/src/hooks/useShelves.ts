@@ -18,8 +18,9 @@ import {
   useReorderShelvesMutation as useReorderShelvesMutationGql,
   useUpdateShelfMutation as useUpdateShelfMutationGql,
 } from '@/generated/graphql'
+import { namesVar, withNewNames } from '@/lib/catalogNameInput'
 import { deserializeShelf } from '@/lib/deserialization'
-import type { FilterConfig, Shelf } from '@/types'
+import type { FilterConfig, LocalizedNames, NamePair, Shelf } from '@/types'
 import { useDataMode } from './useDataMode'
 
 export function useShelvesQuery() {
@@ -122,13 +123,25 @@ function toGqlFilterConfig(filterConfig: FilterConfig): {
   return gql
 }
 
+type CreateShelfVars = Omit<Shelf, 'id' | 'createdAt' | 'updatedAt'>
+// An update takes a names map only in `newNames`, never inside `data` (see
+// lib/catalogNameInput.ts for why). A create may carry a map the caller
+// chose for the NEW shelf (catalog names PR 5); it is sent as pairs.
+type ShelfUpdateVars = {
+  id: string
+  data: Partial<Omit<Shelf, 'id' | 'createdAt' | 'names'>>
+  newNames?: LocalizedNames
+}
+
+const deserializeShelfResult = (raw: unknown): Shelf | undefined =>
+  raw ? deserializeShelf(raw as Record<string, unknown>) : undefined
+
 export function useCreateShelfMutation() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: (data: Omit<Shelf, 'id' | 'createdAt' | 'updatedAt'>) =>
-      createShelf(data),
+    mutationFn: (data: CreateShelfVars) => createShelf(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shelves'] })
     },
@@ -140,37 +153,30 @@ export function useCreateShelfMutation() {
     })
 
   if (mode === 'cloud') {
+    const toVars = (data: CreateShelfVars) => ({
+      name: data.name,
+      ...namesVar(data.names),
+      type: data.type,
+      ...(data.filterConfig
+        ? { filterConfig: toGqlFilterConfig(data.filterConfig) }
+        : {}),
+      ...(data.itemIds ? { itemIds: data.itemIds } : {}),
+    })
     return {
       mutate: (
-        data: Omit<Shelf, 'id' | 'createdAt' | 'updatedAt'>,
+        data: CreateShelfVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudCreate({
-          variables: {
-            name: data.name,
-            type: data.type,
-            ...(data.filterConfig
-              ? { filterConfig: toGqlFilterConfig(data.filterConfig) }
-              : {}),
-            ...(data.itemIds ? { itemIds: data.itemIds } : {}),
-          },
-        }).then(
+        cloudCreate({ variables: toVars(data) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (data: Omit<Shelf, 'id' | 'createdAt' | 'updatedAt'>) =>
-        cloudCreate({
-          variables: {
-            name: data.name,
-            type: data.type,
-            ...(data.filterConfig
-              ? { filterConfig: toGqlFilterConfig(data.filterConfig) }
-              : {}),
-            ...(data.itemIds ? { itemIds: data.itemIds } : {}),
-          },
-        }).then((r) => r.data?.createShelf),
+      mutateAsync: (data: CreateShelfVars) =>
+        cloudCreate({ variables: toVars(data) }).then((r) =>
+          deserializeShelfResult(r.data?.createShelf),
+        ),
       isPending: cloudCreateLoading,
     }
   }
@@ -183,13 +189,8 @@ export function useUpdateShelfMutation() {
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: string
-      data: Partial<Omit<Shelf, 'id' | 'createdAt'>>
-    }) => updateShelf(id, data),
+    mutationFn: ({ id, data, newNames }: ShelfUpdateVars) =>
+      updateShelf(id, withNewNames(data, newNames)),
     // RETURNED, not fire-and-forget: `mutateAsync` awaits what `onSuccess`
     // returns, so returning the invalidation makes the caller's `await`
     // resolve only once the refetch has landed. The search tail's group action
@@ -207,13 +208,11 @@ export function useUpdateShelfMutation() {
     })
 
   if (mode === 'cloud') {
-    const toVars = (
-      id: string,
-      data: Partial<Omit<Shelf, 'id' | 'createdAt'>>,
-    ) => {
+    const toVars = ({ id, data, newNames }: ShelfUpdateVars) => {
       const vars: {
         id: string
         name?: string
+        names?: NamePair[]
         type?: string
         order?: number
         filterConfig?: {
@@ -222,7 +221,7 @@ export function useUpdateShelfMutation() {
           recipeIds?: string[]
         }
         itemIds?: string[]
-      } = { id }
+      } = { id, ...namesVar(newNames) }
       if (data.name !== undefined) vars.name = data.name
       if (data.type !== undefined) vars.type = data.type
       if (data.order !== undefined) vars.order = data.order
@@ -234,27 +233,18 @@ export function useUpdateShelfMutation() {
     }
     return {
       mutate: (
-        {
-          id,
-          data,
-        }: { id: string; data: Partial<Omit<Shelf, 'id' | 'createdAt'>> },
+        vars: ShelfUpdateVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudUpdate({ variables: toVars(id, data) }).then(
+        cloudUpdate({ variables: toVars(vars) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: ({
-        id,
-        data,
-      }: {
-        id: string
-        data: Partial<Omit<Shelf, 'id' | 'createdAt'>>
-      }) =>
-        cloudUpdate({ variables: toVars(id, data) }).then(
-          (r) => r.data?.updateShelf,
+      mutateAsync: (vars: ShelfUpdateVars) =>
+        cloudUpdate({ variables: toVars(vars) }).then((r) =>
+          deserializeShelfResult(r.data?.updateShelf),
         ),
       isPending: cloudUpdateLoading,
     }

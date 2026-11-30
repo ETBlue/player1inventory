@@ -6,12 +6,24 @@ query PantryData($locationId: ID!) {
   items {
     id
     name
+    names {
+      lang
+      value
+    }
     wikidataUrl
     note
     tagIds
     vendorIds
     packageUnit
+    packageUnitNames {
+      lang
+      value
+    }
     measurementUnit
+    measurementUnitNames {
+      lang
+      value
+    }
     amountPerPackage
     targetUnit
     consumeAmount
@@ -100,12 +112,24 @@ mutation ApplyUnitSwitch($input: ApplyUnitSwitchInput!) {
   applyUnitSwitch(input: $input) {
     id
     name
+    names {
+      lang
+      value
+    }
     wikidataUrl
     note
     tagIds
     vendorIds
     packageUnit
+    packageUnitNames {
+      lang
+      value
+    }
     measurementUnit
+    measurementUnitNames {
+      lang
+      value
+    }
     amountPerPackage
     targetUnit
     consumeAmount

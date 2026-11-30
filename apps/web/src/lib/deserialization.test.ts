@@ -367,9 +367,10 @@ describe('deserializeItemStock', () => {
 })
 
 // Catalog names plan task W.1. GraphQL answers each names map as a list of
-// `{ lang, value }` pairs; the web keeps a map. Until the documents select
-// `names` (task W.4) a result has no pairs at all, so the map is built from the
-// old `name`, the same as a Dexie row with no map (`lib/catalogRows.ts`).
+// `{ lang, value }` pairs; the web keeps a map. A result with no pairs (a
+// cache entry saved before task W.4 made the documents select `names`) gets
+// a map built from the old `name`, the same as a Dexie row with no map
+// (`lib/catalogRows.ts`).
 describe('catalog names from GraphQL', () => {
   const pairs = [
     { __typename: 'LocalizedName', lang: 'en', value: 'Milk' },

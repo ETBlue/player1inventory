@@ -14,8 +14,9 @@ import {
   useItemCountByVendorQuery,
   useUpdateVendorMutation,
 } from '@/generated/graphql'
+import { namesVar, withNewNames } from '@/lib/catalogNameInput'
 import { deserializeVendor } from '@/lib/deserialization'
-import type { Vendor } from '@/types'
+import { type LocalizedNames, mirrorName, type Vendor } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useCloudLocationId } from './useCloudLocationId'
 import { useDataMode } from './useDataMode'
@@ -75,7 +76,8 @@ export function useCreateVendor() {
   const resolveCloudLocationId = useCloudLocationId()
 
   const localMutation = useMutation({
-    mutationFn: (name: string) => createVendor(name, activeLocationId),
+    mutationFn: (name: string | LocalizedNames) =>
+      createVendor(name, activeLocationId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendors'] })
       queryClient.invalidateQueries({ queryKey: ['cart'] })
@@ -93,17 +95,26 @@ export function useCreateVendor() {
   // gives `undefined`, and no `locationId` is sent: the server then writes
   // the vendor with no cart. Before the review of F.7 the `'local'` sentinel
   // was sent here, and even the owner got FORBIDDEN.
-  const cloudMutate = async (name: string) => {
+  //
+  // `nameOrNames`: one old name (today's callers) or a new names map (catalog
+  // names PR 5). A map is sent as `names`, with `mirrorName(map)` as the
+  // `name` GraphQL still requires; the server ignores `name` then.
+  const cloudMutate = async (nameOrNames: string | LocalizedNames) => {
     const locationId = await resolveCloudLocationId()
+    const nameVars =
+      typeof nameOrNames === 'string'
+        ? { name: nameOrNames }
+        : { name: mirrorName(nameOrNames), ...namesVar(nameOrNames) }
     return cloudCreate({
-      variables: locationId === undefined ? { name } : { name, locationId },
+      variables:
+        locationId === undefined ? nameVars : { ...nameVars, locationId },
     })
   }
 
   if (mode === 'cloud') {
     return {
       mutate: (
-        name: string,
+        name: string | LocalizedNames,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
         cloudMutate(name).then(
@@ -112,8 +123,13 @@ export function useCreateVendor() {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (name: string) =>
-        cloudMutate(name).then((r) => r.data?.createVendor),
+      // The names pairs as a map, the same `Vendor` the local branch gives
+      mutateAsync: (name: string | LocalizedNames) =>
+        cloudMutate(name).then((r) =>
+          r.data?.createVendor
+            ? deserializeVendor(r.data.createVendor as Record<string, unknown>)
+            : undefined,
+        ),
       isPending: cloudCreateLoading,
     }
   }
@@ -121,18 +137,21 @@ export function useCreateVendor() {
   return localMutation
 }
 
+// The update without its names map. A map arrives only through `newNames`
+// (see lib/catalogNameInput.ts for why).
+type VendorUpdateVars = {
+  id: string
+  updates: Partial<Omit<Vendor, 'id' | 'names'>>
+  newNames?: LocalizedNames
+}
+
 export function useUpdateVendor() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: ({
-      id,
-      updates,
-    }: {
-      id: string
-      updates: Partial<Omit<Vendor, 'id'>>
-    }) => updateVendor(id, updates),
+    mutationFn: ({ id, updates, newNames }: VendorUpdateVars) =>
+      updateVendor(id, withNewNames(updates, newNames)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendors'] })
     },
@@ -144,37 +163,27 @@ export function useUpdateVendor() {
     })
 
   if (mode === 'cloud') {
-    const toVars = (id: string, updates: Partial<Omit<Vendor, 'id'>>) => {
-      const vars: { id: string; name?: string } = { id }
-      if (updates.name !== undefined) vars.name = updates.name
-      return vars
-    }
+    const toVars = ({ id, updates, newNames }: VendorUpdateVars) => ({
+      id,
+      ...(updates.name !== undefined && { name: updates.name }),
+      ...namesVar(newNames),
+    })
     return {
       mutate: (
-        {
-          id,
-          updates,
-        }: {
-          id: string
-          updates: Partial<Omit<Vendor, 'id'>>
-        },
+        vars: VendorUpdateVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudUpdate({ variables: toVars(id, updates) }).then(
+        cloudUpdate({ variables: toVars(vars) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: ({
-        id,
-        updates,
-      }: {
-        id: string
-        updates: Partial<Omit<Vendor, 'id'>>
-      }) =>
-        cloudUpdate({ variables: toVars(id, updates) }).then(
-          (r) => r.data?.updateVendor,
+      mutateAsync: (vars: VendorUpdateVars) =>
+        cloudUpdate({ variables: toVars(vars) }).then((r) =>
+          r.data?.updateVendor
+            ? deserializeVendor(r.data.updateVendor as Record<string, unknown>)
+            : undefined,
         ),
       isPending: cloudUpdateLoading,
     }

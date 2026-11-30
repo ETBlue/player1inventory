@@ -20,12 +20,12 @@ export interface Item {
   // READS fill it: the local reads in db/operations.ts (`withNames`), the cloud
   // query hooks and the import's existing-data fetch (the `deserialize*`
   // helpers in lib/deserialization.ts). The local WRITERS write it, and their
-  // results carry it (apps/web/src/lib/catalogNameWrites.ts).
+  // results carry it (apps/web/src/lib/catalogNameWrites.ts). Since task W.4
+  // the cloud write hooks deserialize their mutation results too.
   //
-  // NOT YET filled (catalog names plan, PR 3): cloud MUTATION results
-  // (createVendor, createRecipe, updateRecipe, setItemRecipes, createTag,
-  // createTagType, createShelf, updateShelf, updateItem, applyUnitSwitch) and
-  // the casts in NewVendorDialog and NewRecipeDialog: task W.4.
+  // A write hook SENDS a map only from its own `newNames` field (or the
+  // `names` of a create input), never from a map inside `updates`: see
+  // apps/web/src/lib/catalogNameInput.ts.
   names?: LocalizedNames
   // Full URL to the Wikidata entity (e.g. https://www.wikidata.org/wiki/Q...);
   // future source for name internationalization. Optional, non-indexed.

@@ -29,9 +29,10 @@ import {
   useUpdateTagMutation,
   useUpdateTagTypeMutation,
 } from '@/generated/graphql'
+import { namesVar, withNewNames } from '@/lib/catalogNameInput'
 import { deserializeTag, deserializeTagType } from '@/lib/deserialization'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
-import type { Tag, TagColor, TagType } from '@/types'
+import type { LocalizedNames, Tag, TagColor, TagType } from '@/types'
 import { useDataMode } from './useDataMode'
 
 export function useTagTypes() {
@@ -84,13 +85,26 @@ export function useTagTypes() {
   }
 }
 
+// A create may carry a names map the caller chose for the NEW row (catalog
+// names PR 5); it is sent as pairs. An update takes a map only in
+// `newNames`, never inside `updates` (see lib/catalogNameInput.ts for why).
+type CreateTagTypeVars = {
+  name: string
+  names?: LocalizedNames
+  color?: TagColor
+}
+type TagTypeUpdateVars = {
+  id: string
+  updates: Partial<Omit<TagType, 'names'>>
+  newNames?: LocalizedNames
+}
+
 export function useCreateTagType() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: (input: { name: string; color?: TagColor }) =>
-      createTagType(input),
+    mutationFn: (input: CreateTagTypeVars) => createTagType(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tagTypes'] })
     },
@@ -102,23 +116,30 @@ export function useCreateTagType() {
     })
 
   if (mode === 'cloud') {
+    const toVars = (input: CreateTagTypeVars) => ({
+      name: input.name,
+      ...namesVar(input.names),
+      color: input.color ?? 'teal',
+    })
     return {
       mutate: (
-        input: { name: string; color?: TagColor },
+        input: CreateTagTypeVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudCreate({
-          variables: { name: input.name, color: input.color ?? 'teal' },
-        }).then(
+        cloudCreate({ variables: toVars(input) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (input: { name: string; color?: TagColor }) =>
-        cloudCreate({
-          variables: { name: input.name, color: input.color ?? 'teal' },
-        }).then((r) => r.data?.createTagType),
+      mutateAsync: (input: CreateTagTypeVars) =>
+        cloudCreate({ variables: toVars(input) }).then((r) =>
+          r.data?.createTagType
+            ? deserializeTagType(
+                r.data.createTagType as Record<string, unknown>,
+              )
+            : undefined,
+        ),
       isPending: cloudCreateLoading,
     }
   }
@@ -131,8 +152,8 @@ export function useUpdateTagType() {
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: ({ id, updates }: { id: string; updates: Partial<TagType> }) =>
-      updateTagType(id, updates),
+    mutationFn: ({ id, updates, newNames }: TagTypeUpdateVars) =>
+      updateTagType(id, withNewNames(updates, newNames)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tagTypes'] })
     },
@@ -144,32 +165,30 @@ export function useUpdateTagType() {
     })
 
   if (mode === 'cloud') {
-    const toVars = (id: string, updates: Partial<TagType>) => {
-      const vars: { id: string; name?: string; color?: string } = { id }
-      if (updates.name !== undefined) vars.name = updates.name
-      if (updates.color !== undefined) vars.color = updates.color
-      return vars
-    }
+    const toVars = ({ id, updates, newNames }: TagTypeUpdateVars) => ({
+      id,
+      ...(updates.name !== undefined && { name: updates.name }),
+      ...namesVar(newNames),
+      ...(updates.color !== undefined && { color: updates.color }),
+    })
     return {
       mutate: (
-        { id, updates }: { id: string; updates: Partial<TagType> },
+        vars: TagTypeUpdateVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudUpdate({ variables: toVars(id, updates) }).then(
+        cloudUpdate({ variables: toVars(vars) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: ({
-        id,
-        updates,
-      }: {
-        id: string
-        updates: Partial<TagType>
-      }) =>
-        cloudUpdate({ variables: toVars(id, updates) }).then(
-          (r) => r.data?.updateTagType,
+      mutateAsync: (vars: TagTypeUpdateVars) =>
+        cloudUpdate({ variables: toVars(vars) }).then((r) =>
+          r.data?.updateTagType
+            ? deserializeTagType(
+                r.data.updateTagType as Record<string, unknown>,
+              )
+            : undefined,
         ),
       isPending: cloudUpdateLoading,
     }
@@ -354,6 +373,8 @@ export function useCreateTag() {
   if (mode === 'cloud') {
     const toVars = (input: Omit<Tag, 'id'>) => ({
       name: input.name,
+      // A map the caller chose for the NEW tag (none does yet)
+      ...namesVar(input.names),
       typeId: input.typeId,
       ...(input.parentId !== undefined && { parentId: input.parentId }),
     })
@@ -369,8 +390,10 @@ export function useCreateTag() {
           },
         ),
       mutateAsync: (input: Omit<Tag, 'id'>) =>
-        cloudCreate({ variables: toVars(input) }).then(
-          (r) => r.data?.createTag,
+        cloudCreate({ variables: toVars(input) }).then((r) =>
+          r.data?.createTag
+            ? deserializeTag(r.data.createTag as Record<string, unknown>)
+            : undefined,
         ),
       isPending: cloudCreateLoading,
     }
@@ -379,13 +402,19 @@ export function useCreateTag() {
   return localMutation
 }
 
+type TagUpdateVars = {
+  id: string
+  updates: Partial<Omit<Tag, 'names'>>
+  newNames?: LocalizedNames
+}
+
 export function useUpdateTag() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: ({ id, updates }: { id: string; updates: Partial<Tag> }) =>
-      updateTag(id, updates),
+    mutationFn: ({ id, updates, newNames }: TagUpdateVars) =>
+      updateTag(id, withNewNames(updates, newNames)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] })
     },
@@ -396,32 +425,29 @@ export function useUpdateTag() {
   })
 
   if (mode === 'cloud') {
-    const toVars = (id: string, updates: Partial<Tag>) => {
-      const vars: {
-        id: string
-        name?: string
-        typeId?: string
-        parentId?: string
-      } = { id }
-      if (updates.name !== undefined) vars.name = updates.name
-      if (updates.typeId !== undefined) vars.typeId = updates.typeId
-      if (updates.parentId !== undefined) vars.parentId = updates.parentId
-      return vars
-    }
+    const toVars = ({ id, updates, newNames }: TagUpdateVars) => ({
+      id,
+      ...(updates.name !== undefined && { name: updates.name }),
+      ...namesVar(newNames),
+      ...(updates.typeId !== undefined && { typeId: updates.typeId }),
+      ...(updates.parentId !== undefined && { parentId: updates.parentId }),
+    })
     return {
       mutate: (
-        { id, updates }: { id: string; updates: Partial<Tag> },
+        vars: TagUpdateVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudUpdate({ variables: toVars(id, updates) }).then(
+        cloudUpdate({ variables: toVars(vars) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: ({ id, updates }: { id: string; updates: Partial<Tag> }) =>
-        cloudUpdate({ variables: toVars(id, updates) }).then(
-          (r) => r.data?.updateTag,
+      mutateAsync: (vars: TagUpdateVars) =>
+        cloudUpdate({ variables: toVars(vars) }).then((r) =>
+          r.data?.updateTag
+            ? deserializeTag(r.data.updateTag as Record<string, unknown>)
+            : undefined,
         ),
       isPending: cloudUpdateLoading,
     }

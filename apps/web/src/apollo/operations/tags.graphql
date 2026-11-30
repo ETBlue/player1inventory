@@ -2,6 +2,10 @@ query GetTagTypes {
   tagTypes {
     id
     name
+    names {
+      lang
+      value
+    }
     color
   }
 }
@@ -10,6 +14,10 @@ query GetTags {
   tags {
     id
     name
+    names {
+      lang
+      value
+    }
     typeId
     parentId
   }
@@ -19,23 +27,35 @@ query GetTagsByType($typeId: String!) {
   tagsByType(typeId: $typeId) {
     id
     name
+    names {
+      lang
+      value
+    }
     typeId
     parentId
   }
 }
 
-mutation CreateTagType($name: String!, $color: String!) {
-  createTagType(name: $name, color: $color) {
+mutation CreateTagType($name: String!, $names: [LocalizedNameInput!], $color: String!) {
+  createTagType(name: $name, names: $names, color: $color) {
     id
     name
+    names {
+      lang
+      value
+    }
     color
   }
 }
 
-mutation UpdateTagType($id: ID!, $name: String, $color: String) {
-  updateTagType(id: $id, name: $name, color: $color) {
+mutation UpdateTagType($id: ID!, $name: String, $names: [LocalizedNameInput!], $color: String) {
+  updateTagType(id: $id, name: $name, names: $names, color: $color) {
     id
     name
+    names {
+      lang
+      value
+    }
     color
   }
 }
@@ -44,19 +64,27 @@ mutation DeleteTagType($id: ID!) {
   deleteTagType(id: $id)
 }
 
-mutation CreateTag($name: String!, $typeId: String!, $parentId: String) {
-  createTag(name: $name, typeId: $typeId, parentId: $parentId) {
+mutation CreateTag($name: String!, $names: [LocalizedNameInput!], $typeId: String!, $parentId: String) {
+  createTag(name: $name, names: $names, typeId: $typeId, parentId: $parentId) {
     id
     name
+    names {
+      lang
+      value
+    }
     typeId
     parentId
   }
 }
 
-mutation UpdateTag($id: ID!, $name: String, $typeId: String, $parentId: String) {
-  updateTag(id: $id, name: $name, typeId: $typeId, parentId: $parentId) {
+mutation UpdateTag($id: ID!, $name: String, $names: [LocalizedNameInput!], $typeId: String, $parentId: String) {
+  updateTag(id: $id, name: $name, names: $names, typeId: $typeId, parentId: $parentId) {
     id
     name
+    names {
+      lang
+      value
+    }
     typeId
     parentId
   }

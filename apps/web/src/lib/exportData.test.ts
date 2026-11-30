@@ -20,6 +20,7 @@ import {
   InventoryLogsDocument,
   ShoppingCartsDocument,
 } from '@/generated/graphql'
+import { cloudNames } from '@/test/cloudFixtures'
 import {
   buildExportPayload,
   fetchCloudPayload,
@@ -254,6 +255,9 @@ describe('sanitiseCloudPayload — strip Apollo/server fields from cloud export'
       __typename: 'Item',
       id: 'item-1',
       name: 'Apple',
+      names: cloudNames('Apple'),
+      packageUnitNames: cloudNames(null),
+      measurementUnitNames: cloudNames(null),
       tagIds: ['tag-1'],
       vendorIds: ['vendor-1'],
       packageUnit: null,
@@ -306,6 +310,7 @@ describe('sanitiseCloudPayload — strip Apollo/server fields from cloud export'
       __typename: 'Tag',
       id: 'tag-child',
       name: 'Whole Milk',
+      names: cloudNames('Whole Milk'),
       typeId: 'type-1',
       parentId: 'tag-parent',
       userId: 'u1',
@@ -337,19 +342,27 @@ describe('sanitiseCloudPayload — strip Apollo/server fields from cloud export'
       __typename: 'Tag',
       id: 'tag-1',
       name: 'Dairy',
+      names: cloudNames('Dairy'),
       typeId: 'type-1',
     }
     const rawTagType = {
       __typename: 'TagType',
       id: 'type-1',
       name: 'Category',
+      names: cloudNames('Category'),
       color: 'blue',
     }
-    const rawVendor = { __typename: 'Vendor', id: 'vendor-1', name: 'Costco' }
+    const rawVendor = {
+      __typename: 'Vendor',
+      id: 'vendor-1',
+      name: 'Costco',
+      names: cloudNames('Costco'),
+    }
     const rawRecipe = {
       __typename: 'Recipe',
       id: 'recipe-1',
       name: 'Smoothie',
+      names: cloudNames('Smoothie'),
       items: [],
       lastCookedAt: null,
     }
@@ -533,6 +546,9 @@ const NOTED_CLOUD_ITEM = {
   __typename: 'Item',
   id: 'item-noted',
   name: 'Oat Milk',
+  names: cloudNames('Oat Milk'),
+  packageUnitNames: cloudNames(null),
+  measurementUnitNames: cloudNames(null),
   wikidataUrl: 'https://www.wikidata.org/wiki/Q1125341',
   note: 'barista edition, the blue carton',
   tagIds: [],

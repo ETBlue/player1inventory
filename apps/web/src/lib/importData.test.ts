@@ -6698,8 +6698,8 @@ describe('the Active here switch in a backup file', () => {
 
 // The conflict check compares an incoming row with these rows, and W.5 makes
 // it compare every name in the `names` maps. A cloud row must therefore carry a
-// MAP, not the GraphQL list of pairs. The mocks carry pairs on purpose, the way
-// results will look after task W.4 selects `names`.
+// MAP, not the GraphQL list of pairs. The mocks carry pairs, the way the
+// results look since task W.4 selects `names`.
 describe('fetchExistingData gives every catalog row a names map', () => {
   const pairs = [
     { __typename: 'LocalizedName', lang: 'en', value: 'Milk' },

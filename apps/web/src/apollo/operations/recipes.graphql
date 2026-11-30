@@ -2,6 +2,10 @@ query GetRecipes {
   recipes {
     id
     name
+    names {
+      lang
+      value
+    }
     items {
       itemId
       defaultAmount
@@ -14,6 +18,10 @@ query GetRecipe($id: ID!) {
   recipe(id: $id) {
     id
     name
+    names {
+      lang
+      value
+    }
     items {
       itemId
       defaultAmount
@@ -22,10 +30,14 @@ query GetRecipe($id: ID!) {
   }
 }
 
-mutation CreateRecipe($name: String!, $items: [RecipeItemInput!]) {
-  createRecipe(name: $name, items: $items) {
+mutation CreateRecipe($name: String!, $names: [LocalizedNameInput!], $items: [RecipeItemInput!]) {
+  createRecipe(name: $name, names: $names, items: $items) {
     id
     name
+    names {
+      lang
+      value
+    }
     items {
       itemId
       defaultAmount
@@ -33,10 +45,14 @@ mutation CreateRecipe($name: String!, $items: [RecipeItemInput!]) {
   }
 }
 
-mutation UpdateRecipe($id: ID!, $name: String, $items: [RecipeItemInput!]) {
-  updateRecipe(id: $id, name: $name, items: $items) {
+mutation UpdateRecipe($id: ID!, $name: String, $names: [LocalizedNameInput!], $items: [RecipeItemInput!]) {
+  updateRecipe(id: $id, name: $name, names: $names, items: $items) {
     id
     name
+    names {
+      lang
+      value
+    }
     items {
       itemId
       defaultAmount
@@ -52,6 +68,10 @@ mutation SetItemRecipes($itemId: ID!, $recipeIds: [ID!]!) {
   setItemRecipes(itemId: $itemId, recipeIds: $recipeIds) {
     id
     name
+    names {
+      lang
+      value
+    }
     lastCookedAt
     items {
       itemId

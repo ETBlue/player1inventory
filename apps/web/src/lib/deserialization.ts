@@ -24,12 +24,12 @@ import {
 // |---|---|
 // | a list of pairs (a GraphQL result) | `fromNamePairs` |
 // | a map (a backup file row: `importData.ts` runs those through `deserializeRecipe`) | `normaliseNames` |
-// | nothing (a document that does not select `names` yet, until task W.4) | `namesFromLegacyName` of the old field |
+// | nothing (a cache entry saved before task W.4, or a document that does not select the map, such as `CreateItem` for the units) | `namesFromLegacyName` of the old field |
 //
 // Every catalog deserializer below calls it, so a cloud row a QUERY hook
 // returns always has its maps, the same as a local row read through
-// `lib/catalogRows.ts`. Mutation results do not go through these yet
-// (task W.4).
+// `lib/catalogRows.ts`. Since task W.4 the cloud write hooks run their
+// mutation results through them too.
 function namesFromWire(value: unknown, legacy: unknown): LocalizedNames {
   if (Array.isArray(value)) return fromNamePairs(value as NamePair[])
   if (value != null && typeof value === 'object') {
@@ -69,8 +69,11 @@ export function deserializeItem(raw: Record<string, unknown>): Item {
       raw.measurementUnitNames,
       raw.measurementUnit,
     ),
-    createdAt: new Date(raw.createdAt as string),
-    updatedAt: new Date(raw.updatedAt as string),
+    // `parseWireDate`, not `new Date(raw)`: the `UpdateItem` and
+    // `ApplyUnitSwitch` results select no `createdAt`, and `new Date(undefined)`
+    // is an Invalid Date (issue #263). Epoch is the fallback, as for the others.
+    createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
+    updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
   } as Item
 }
 

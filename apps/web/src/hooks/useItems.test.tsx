@@ -1056,3 +1056,65 @@ describe('useApplyUnitSwitch invalidates every affected query family', () => {
     })
   })
 })
+
+// Catalog names (plan task W.4). The local writer applies the same rule as
+// the server: `names` wins over `name`. So a stored map that came in with a
+// spread of the row would make a TW name edit write the EN mirror, or lose
+// the edit. The hook drops every map from `updates`; only `newNames` sends one.
+describe('useUpdateItem and the catalog name maps (local mode)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    localStorage.removeItem('data-mode')
+    localStorage.removeItem(activeLocationStorageKey('local'))
+  })
+
+  it('user in TW can rename 牛奶 to 鮮奶 on an item with both names, from a spread of the stored row', async () => {
+    // Given an item with { en: 'Milk', tw: '牛奶' } and the unit { en: 'bottle', tw: '瓶' }
+    const milk = await createItem(
+      {
+        name: '牛奶',
+        names: { en: 'Milk', tw: '牛奶' },
+        packageUnit: '瓶',
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+        tagIds: [],
+      },
+      DEFAULT_LOCATION_ID,
+    )
+    const { result } = renderHook(() => useUpdateItem(), {
+      wrapper: createWrapper(),
+    })
+
+    // When the save is built from the stored row with a new TW name
+    await result.current.mutateAsync({
+      id: milk.id,
+      updates: { ...milk, name: '鮮奶', packageUnit: '瓶' },
+    })
+
+    // Then the TW name is the new mirror and the EN name stays
+    const stored = await getItem(milk.id)
+    expect(stored?.name).toBe('鮮奶')
+    expect(stored?.names).toEqual({ en: 'Milk', tw: '鮮奶' })
+    expect(stored?.packageUnit).toBe('瓶')
+    expect(stored?.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+  })
+
+  it('user can save a new names map passed in `newNames`', async () => {
+    const milk = await createItem(
+      { name: 'Milk', tagIds: [] },
+      DEFAULT_LOCATION_ID,
+    )
+    const { result } = renderHook(() => useUpdateItem(), {
+      wrapper: createWrapper(),
+    })
+
+    await result.current.mutateAsync({
+      id: milk.id,
+      updates: {},
+      newNames: { names: { en: 'Milk', tw: '牛奶' } },
+    })
+
+    const stored = await getItem(milk.id)
+    expect(stored?.names).toEqual({ en: 'Milk', tw: '牛奶' })
+  })
+})

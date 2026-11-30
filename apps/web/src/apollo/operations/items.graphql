@@ -1,13 +1,32 @@
+# Catalog names (plan task W.4). Every selection of `name`, `packageUnit` or
+# `measurementUnit` of a catalog row also selects its map (`names`,
+# `packageUnitNames`, `measurementUnitNames`) as `{ lang value }` pairs, here
+# and in tags, vendors, recipes, shelves and itemStocks.graphql. The old
+# fields stay selected: they are the mirror every screen still shows until
+# catalog names PR 4. `lib/deserialization.ts` turns the pairs into a map.
+
 query GetItem($id: ID!) {
   item(id: $id) {
     id
     name
+    names {
+      lang
+      value
+    }
     wikidataUrl
     note
     tagIds
     vendorIds
     packageUnit
+    packageUnitNames {
+      lang
+      value
+    }
     measurementUnit
+    measurementUnitNames {
+      lang
+      value
+    }
     amountPerPackage
     targetUnit
     consumeAmount
@@ -24,12 +43,24 @@ query GetItems {
   items {
     id
     name
+    names {
+      lang
+      value
+    }
     wikidataUrl
     note
     tagIds
     vendorIds
     packageUnit
+    packageUnitNames {
+      lang
+      value
+    }
     measurementUnit
+    measurementUnitNames {
+      lang
+      value
+    }
     amountPerPackage
     targetUnit
     consumeAmount
@@ -52,6 +83,10 @@ mutation CreateItem($input: CreateItemInput!) {
   createItem(input: $input) {
     id
     name
+    names {
+      lang
+      value
+    }
     tagIds
     targetUnit
     consumeAmount
@@ -68,12 +103,24 @@ mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
   updateItem(id: $id, input: $input) {
     id
     name
+    names {
+      lang
+      value
+    }
     wikidataUrl
     note
     tagIds
     vendorIds
     packageUnit
+    packageUnitNames {
+      lang
+      value
+    }
     measurementUnit
+    measurementUnitNames {
+      lang
+      value
+    }
     amountPerPackage
     targetUnit
     consumeAmount

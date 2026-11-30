@@ -484,9 +484,8 @@ describe('useTagCountByType (cloud mode)', () => {
 // ─── Catalog names (plan task W.1) ────────────────────────────────────────────
 
 // GraphQL answers a names map as `{ lang, value }` pairs. The three cloud tag
-// reads must turn them into a map. Until task W.4 the documents do not select
-// `names`, so a real result has no pairs; these mocks carry them on purpose,
-// the way the result will look after W.4.
+// reads must turn them into a map. The documents select `names` since task
+// W.4, so a real result carries these pairs.
 describe('cloud tag reads give a names map, not GraphQL pairs', () => {
   const pairs = [
     { __typename: 'LocalizedName', lang: 'en', value: 'Dairy' },

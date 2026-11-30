@@ -2,6 +2,10 @@ query GetShelves {
   shelves {
     id
     name
+    names {
+      lang
+      value
+    }
     type
     order
     filterConfig {
@@ -17,6 +21,10 @@ query GetShelf($id: ID!) {
   shelf(id: $id) {
     id
     name
+    names {
+      lang
+      value
+    }
     type
     order
     filterConfig {
@@ -28,10 +36,14 @@ query GetShelf($id: ID!) {
   }
 }
 
-mutation CreateShelf($name: String!, $type: String!, $filterConfig: FilterConfigInput, $itemIds: [String!]) {
-  createShelf(name: $name, type: $type, filterConfig: $filterConfig, itemIds: $itemIds) {
+mutation CreateShelf($name: String!, $names: [LocalizedNameInput!], $type: String!, $filterConfig: FilterConfigInput, $itemIds: [String!]) {
+  createShelf(name: $name, names: $names, type: $type, filterConfig: $filterConfig, itemIds: $itemIds) {
     id
     name
+    names {
+      lang
+      value
+    }
     type
     order
     filterConfig {
@@ -43,10 +55,14 @@ mutation CreateShelf($name: String!, $type: String!, $filterConfig: FilterConfig
   }
 }
 
-mutation UpdateShelf($id: ID!, $name: String, $type: String, $order: Int, $filterConfig: FilterConfigInput, $itemIds: [String!]) {
-  updateShelf(id: $id, name: $name, type: $type, order: $order, filterConfig: $filterConfig, itemIds: $itemIds) {
+mutation UpdateShelf($id: ID!, $name: String, $names: [LocalizedNameInput!], $type: String, $order: Int, $filterConfig: FilterConfigInput, $itemIds: [String!]) {
+  updateShelf(id: $id, name: $name, names: $names, type: $type, order: $order, filterConfig: $filterConfig, itemIds: $itemIds) {
     id
     name
+    names {
+      lang
+      value
+    }
     type
     order
     filterConfig {
