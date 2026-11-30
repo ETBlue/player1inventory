@@ -231,6 +231,10 @@ export function ItemForm({
   // labels and the checks below. `''` when the item has no such unit.
   const packageUnit = unitName(packageUnitNames)
   const measurementUnit = unitName(measurementUnitNames)
+  // What a unit label shows when the item has no such unit: the translated
+  // default ("pack" / 包). `UnitInline`'s own fallback is the English word.
+  const packageUnitLabel = packageUnit || defaultPackageUnit
+  const measurementUnitLabel = measurementUnit || defaultPackageUnit
   const [amountPerPackage, setAmountPerPackage] = useState(
     merged.amountPerPackage,
   )
@@ -495,8 +499,8 @@ export function ItemForm({
   // `getPieceCounts`), and every label shows the package unit.
   const stockUnit =
     consumable && targetUnit === 'measurement'
-      ? measurementUnit || undefined
-      : packageUnit || undefined
+      ? measurementUnitLabel
+      : packageUnitLabel
   const targetStepValue: number | 'any' =
     !consumable || targetUnit === 'package' ? 1 : quantityStep
   const targetStepperStep =
@@ -708,10 +712,12 @@ export function ItemForm({
               consumeAmount,
               setConsumeAmount,
             )}
+            // With no unit: the translated default ("pack" / 包), never
+            // `UnitInline`'s hard-coded 'pack' (catalog names, D.5).
             consumeAmountUnit={
               targetUnit === 'measurement'
-                ? measurementUnit || undefined
-                : packageUnit || undefined
+                ? measurementUnitLabel
+                : packageUnitLabel
             }
             consumeAmountError={consumeAmountError}
             readOnly={readOnly}
@@ -937,7 +943,7 @@ export function ItemForm({
               {consumable
                 ? t('items.form.packedQuantity.label')
                 : t('items.form.amount.label')}{' '}
-              <UnitInline unit={packageUnit || undefined} />
+              <UnitInline unit={packageUnitLabel} />
             </Label>
             <div className="grid grid-cols-[auto_8rem] gap-2">
               <QuantityStepper
@@ -1008,8 +1014,8 @@ export function ItemForm({
                 <UnitInline
                   unit={
                     targetUnit === 'measurement'
-                      ? measurementUnit || undefined
-                      : packageUnit || undefined
+                      ? measurementUnitLabel
+                      : packageUnitLabel
                   }
                 />
               </Label>

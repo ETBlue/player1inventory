@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import { elementAt } from '@/test/narrow'
 import { expectDocumentOrder, sizeClasses } from '@/test/utils'
 import { ItemForm, type ItemFormValues } from '.'
@@ -1392,6 +1393,37 @@ describe('ItemForm — stock tab unit falls back honestly when unconfigured', ()
     )
 
     expect(screen.getByText('0 / 4 pack')).toBeInTheDocument()
+  })
+})
+
+describe('ItemForm — unit labels in a TW app (catalog names D.5 review)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user in a TW app sees 包, not "pack", beside the fields of an item with no package unit', async () => {
+    // Given a TW app and an item with no package or measurement unit
+    await i18n.changeLanguage('tw')
+    render(
+      <ItemForm
+        initialValues={{
+          packedQuantity: 0,
+          unpackedQuantity: 0,
+          targetQuantity: 4,
+          refillThreshold: 1,
+          consumeAmount: 1,
+          names: { tw: '牛奶' },
+        }}
+        sections={['info', 'stock']}
+        onSubmit={vi.fn()}
+        onDirtyChange={vi.fn()}
+      />,
+    )
+
+    // Then every unit label shows the translated default unit
+    expect(screen.queryByText('(pack)')).toBeNull()
+    // consume amount, packed, unpacked, target and refill threshold
+    expect(screen.getAllByText('(包)').length).toBeGreaterThanOrEqual(5)
   })
 })
 
