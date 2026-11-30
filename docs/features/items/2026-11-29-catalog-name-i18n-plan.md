@@ -1228,6 +1228,34 @@ Write it first, so it lists the work of D.3 and D.4.
 - Mutation check per family: put `item.name` back in `ItemCard` (the TW item-card test).
 - Gate after each family; commit per family.
 
+**As built / corrections (D.3):**
+
+- Five commits, one per area: cards, badges, filter menus and pantry views (`89fbf015`);
+  settings (`a964a8dc`); the item page (`f93ed8c5`); shopping and cooking (`4fa80d83`); the
+  two lib builders (`9ce79f29`). Each lowers its own `NOT_MOVED_YET` entries.
+- The work list was the guard, not "279 lines". After D.3 `NOT_MOVED_YET` holds no entry
+  tagged D.3: 39 entries, 78 name reads and 38 unit reads, all D.4 or D.5 (it was 62
+  entries and 227 reads).
+- A component gets `const displayName = useDisplayName()` at its top, before any early
+  return, and calls `displayName(row)` where it read `row.name`. `data-testid`s that hold a
+  name (`tag-badge-…`, `vendor-badge-…`, `recipe-badge-…`) use the shown name too.
+- **The two lib builders.** `deriveFilterAxes` (`lib/shelfUtils.ts`) takes a REQUIRED
+  `nameOf` function as its last argument; `ShelfDetailView` passes `useDisplayName()`'s
+  function. `detectConflicts` (`lib/importData.ts`) takes a REQUIRED `language`;
+  `ImportCard` passes `useAppLanguage()`, and the two import paths that read only the
+  ids of the conflicts pass `'en'`. `ConflictEntry.name` and `FilterAxisOption.name` stay
+  plain strings, so the dialogs' own reads stay in `NOT_CATALOG`.
+- **The log snapshots changed meaning.** `vendorName` (checkout) and `recipes[].name`
+  (cooking) are "the name the screen showed" (W.6). So they now hold the name in the app
+  language, not the mirror. Two W.6 tests expected the TW mirror in an EN app; they now
+  expect the EN name (`$vendorId.checkout.test.tsx`, `cooking.cloud.test.tsx`).
+- Tests: one file per area, `catalogNames.display.test.tsx` (in `components/`,
+  `components/pantry/`, `routes/settings/household/`, `routes/items/$id/`, `routes/`),
+  plus tests in `ItemCard.test.tsx`, `NewItemDialog.test.tsx`, `shelfUtils.test.ts` and
+  `importData.test.ts`. Every fixture's mirror differs from the name the test expects, so
+  a screen that shows the mirror fails. The fallback tests (a name in one language) are
+  negative controls for the mirror mutation: the mirror IS that one name.
+
 ### D.4 Search, exact match, sort
 
 - The search sites of the design's *Search* table → `namesInclude`; the exact-match sites →
