@@ -53,8 +53,9 @@ function SettingsAccordion() {
   // The same Back as the desktop household sidebar's: this page is the mobile
   // copy of that sidebar, and mobile settings pages have no bottom bar (owner
   // request, 2026-11-23), so this is the way out of settings. It follows the
-  // one Back rule (`lib/backTarget.ts`): the page the user came from, skipping
-  // pages at the same level or lower, or `/`.
+  // one Back rule (`lib/backTarget.ts`): the page the user came from (also a
+  // lower one, when it opened this page), else the first higher page in the
+  // history, else `/`.
   const { goBack } = useAppNavigation('/')
 
   return (

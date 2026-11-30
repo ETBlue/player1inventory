@@ -128,6 +128,23 @@ describe('Settings page (/settings)', () => {
       })
     })
 
+    it('user who opened the settings menu from a link goes Back to the pantry', async () => {
+      // Given the user opened the settings menu straight from a link, so the
+      // history holds no other page
+      mockScreen({ desktop: false })
+      const router = renderSettings()
+
+      // When the user presses Back
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Back' }, APP_LOAD_WAIT),
+      )
+
+      // Then they are on the pantry (the fallback)
+      await waitFor(() => {
+        expect(router.state.location.href).toBe('/')
+      })
+    })
+
     it('user stays on /settings and sees the two accordion items', async () => {
       // Given a mobile screen
       mockScreen({ desktop: false })

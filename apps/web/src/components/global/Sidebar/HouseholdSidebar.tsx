@@ -101,10 +101,11 @@ const householdLinks = [
  * own `<nav>`, on `/settings/household` and the household list pages.
  *
  * Back follows the one Back rule (`useAppNavigation`, `lib/backTarget.ts`):
- * the page the user came from, skipping pages at the same level or lower.
- * Settings is lower than every other page, so Back leaves settings, also to
- * an item page. The fallback is `/`. Not `/settings`: on desktop that page
- * redirects to General, so Back from General would go nowhere.
+ * the page the user came from (also a lower one, when it opened this page),
+ * else the first higher page in the history, else `/`. An item page is higher
+ * than settings, so Back can return to it. The fallback is `/`, not
+ * `/settings`: on desktop that page redirects to General, so Back from
+ * General would go nowhere.
  */
 export function HouseholdSidebar() {
   const { t } = useTranslation()
