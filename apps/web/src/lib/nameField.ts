@@ -75,6 +75,23 @@ export function hasAnyName(names: LocalizedNames | null | undefined): boolean {
   return Object.keys(normaliseNames(names)).length > 0
 }
 
+/** What a form's `onSave` gets: the whole map, and the name it shows. */
+export interface NameSave {
+  /** The shown name of `names` in the app language (the old single name) */
+  name: string
+  /** The whole map: the field's language set, the others kept */
+  names: LocalizedNames
+}
+
+/** The `NameSave` of an edited map: trimmed, with its shown name. */
+export function nameSave(
+  edited: LocalizedNames,
+  language: NameLanguage,
+): NameSave {
+  const names = normaliseNames(edited)
+  return { name: displayName(names, language), names }
+}
+
 /** The map a new row gets from one field: `{ [language]: text }`, trimmed. */
 export function namesFromField(
   text: string,

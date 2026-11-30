@@ -126,9 +126,10 @@ function TagInfoTab() {
             updateTag
               .mutateAsync({
                 id: tag.id,
+                // The whole names map: the form edited one language of it
+                newNames: data.names,
                 updates: {
-                  name: data.name,
-                  typeId: data.typeId,
+                  ...data,
                   // Using type assertion: DB layer supports parentId even though
                   // shared Tag type doesn't declare it on updates shape
                   ...(data.parentId !== undefined

@@ -545,12 +545,18 @@ export function TagSettings() {
           <DialogMain>
             <TagTypeInfoForm
               onSave={(data) => {
-                createTagType.mutate(data, {
-                  onSuccess: () => setNewTagTypeDialog(false),
-                  // The dialog stays open with the name. Before, a failed
-                  // save showed nothing.
-                  onError: (err) => showSaveError(err),
-                })
+                // A new tag type gets its language from the typed text, like
+                // every create (catalog names task D.5 keeps creates as they
+                // were): `name` only, no map
+                createTagType.mutate(
+                  { name: data.name, color: data.color },
+                  {
+                    onSuccess: () => setNewTagTypeDialog(false),
+                    // The dialog stays open with the name. Before, a failed
+                    // save showed nothing.
+                    onError: (err) => showSaveError(err),
+                  },
+                )
               }}
               isPending={createTagType.isPending}
             />
@@ -610,7 +616,8 @@ export function TagSettings() {
         tagType={editTagType}
         onSave={(data) =>
           updateTagType.mutate(
-            { id: editTagType?.id ?? '', updates: data },
+            // The whole names map: the form edited one language of it
+            { id: editTagType?.id ?? '', updates: data, newNames: data.names },
             // Before, a failed save showed nothing
             { onError: (err) => showSaveError(err) },
           )

@@ -4,13 +4,23 @@ import { ColorSelect } from '@/components/tag/ColorSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
+import { rowNames } from '@/lib/catalogNameRows'
+import {
+  hasAnyName,
+  type NameSave,
+  nameFieldPlaceholder,
+  nameFieldText,
+  nameSave,
+  withNameFieldText,
+} from '@/lib/nameField'
 import type { TagType } from '@/types'
 import { TagColor } from '@/types'
 
 interface TagTypeInfoFormProps {
   /** undefined = create mode; defined = edit mode */
   tagType?: TagType
-  onSave: (data: { name: string; color: TagColor }) => void
+  onSave: (data: NameSave & { color: TagColor }) => void
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
 }
@@ -23,16 +33,23 @@ export function TagTypeInfoForm({
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
 
-  const [name, setName] = useState(tagType?.name ?? '')
+  const language = useAppLanguage()
+  // The field edits the name in the app language only (catalog names, plan
+  // task D.5); the other language is kept (`lib/nameField.ts`)
+  const stored = tagType ? rowNames(tagType) : {}
+  const storedText = nameFieldText(stored, language)
+  const [name, setName] = useState(storedText)
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  const edited = withNameFieldText(stored, language, name)
+  // Required only when no language has a name (decision D5)
+  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
 
   // Dirty tracking:
   // Edit mode: changed from original tagType values
   // Create mode: name filled in or non-default color selected
   const isDirty = tagType
-    ? name !== tagType.name || color !== tagType.color
+    ? name !== storedText || color !== tagType.color
     : name.trim() !== '' || color !== TagColor.blue
 
   // Notify parent when dirty state changes
@@ -43,7 +60,7 @@ export function TagTypeInfoForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (nameError || !isDirty || isPending) return
-    onSave({ name: name.trim(), color })
+    onSave({ ...nameSave(edited, language), color })
   }
 
   return (
@@ -57,7 +74,10 @@ export function TagTypeInfoForm({
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t('settings.tags.tagType.namePlaceholder')}
+          placeholder={
+            nameFieldPlaceholder(edited, language) ??
+            t('settings.tags.tagType.namePlaceholder')
+          }
           className="capitalize"
           error={nameError}
         />

@@ -15,7 +15,15 @@ import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
-import { sortRowsByName } from '@/lib/catalogNameRows'
+import { rowNames, sortRowsByName } from '@/lib/catalogNameRows'
+import {
+  hasAnyName,
+  type NameSave,
+  nameFieldPlaceholder,
+  nameFieldText,
+  nameSave,
+  withNameFieldText,
+} from '@/lib/nameField'
 import type { Tag, TagType } from '@/types'
 
 // Sentinel value used in the Select to represent "no parent" (top-level).
@@ -32,11 +40,12 @@ interface TagInfoFormProps {
    * is enabled. The form swallows the rejection; the caller shows the
    * message (see docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
    */
-  onSave: (data: {
-    name: string
-    typeId: string
-    parentId?: string
-  }) => void | Promise<void>
+  onSave: (
+    data: NameSave & {
+      typeId: string
+      parentId?: string
+    },
+  ) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -78,14 +87,19 @@ export function TagInfoForm({
   const displayName = useDisplayName()
   const language = useAppLanguage()
 
-  const [name, setName] = useState(tag.name)
+  // The field edits the name in the app language only (catalog names, plan
+  // task D.5); the other language is kept (`lib/nameField.ts`)
+  const stored = rowNames(tag)
+  const [name, setName] = useState(() => nameFieldText(stored, language))
   const [typeId, setTypeId] = useState(tag.typeId)
   // Represent "no parent" with sentinel; convert undefined/missing parentId to NO_PARENT
   const [parentId, setParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
   // Track the "committed" baseline — starts from the incoming tag prop but updates on save
   // so isDirty can collapse to false immediately after onSave() is called.
-  const [committedName, setCommittedName] = useState(tag.name)
+  const [committedName, setCommittedName] = useState(() =>
+    nameFieldText(stored, language),
+  )
   const [committedTypeId] = useState(tag.typeId)
   const [committedParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
@@ -94,7 +108,9 @@ export function TagInfoForm({
     typeId !== committedTypeId ||
     parentId !== committedParentId
 
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  const edited = withNameFieldText(stored, language, name)
+  // Required only when no language has a name (decision D5)
+  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -111,7 +127,7 @@ export function TagInfoForm({
     const resolvedParentId = parentId === NO_PARENT ? undefined : parentId
     const previousName = committedName
     const result = onSave({
-      name: trimmedName,
+      ...nameSave(edited, language),
       typeId,
       ...(resolvedParentId !== undefined ? { parentId: resolvedParentId } : {}),
     })
@@ -146,6 +162,7 @@ export function TagInfoForm({
           autoFocus={!readOnly}
           readOnly={readOnly}
           value={name}
+          placeholder={nameFieldPlaceholder(edited, language)}
           onChange={(e) => setName(e.target.value)}
           className="capitalize"
           error={nameError}

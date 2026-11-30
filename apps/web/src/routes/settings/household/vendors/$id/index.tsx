@@ -65,7 +65,12 @@ function VendorInfoTab() {
           vendor={vendor}
           onSave={(data) =>
             updateVendor
-              .mutateAsync({ id: vendor.id, updates: data })
+              // The whole names map: the form edited one language of it
+              .mutateAsync({
+                id: vendor.id,
+                updates: data,
+                newNames: data.names,
+              })
               // A failed save shows a toast and keeps the page, so the
               // person can try again. The error is passed on so the form
               // knows the save failed; the form catches it.

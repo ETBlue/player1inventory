@@ -42,7 +42,10 @@ describe('VendorInfoForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     // Then onSave is called with name exactly as typed (no casing change)
-    expect(onSave).toHaveBeenCalledWith({ name: 'iHerb' })
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'iHerb',
+      names: { en: 'iHerb' },
+    })
   })
 
   it('calls onDirtyChange when dirty state changes', async () => {

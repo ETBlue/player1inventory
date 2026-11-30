@@ -84,14 +84,16 @@ describe(
 
       // When the user changes it and saves
       await user.clear(name)
-      await user.type(name, '低脂牛奶')
+      // A Latin name in the TW field: with `name` only, the local write rule
+      // would take it for EN and replace "Milk"
+      await user.type(name, 'Oat milk')
       await user.click(screen.getByRole('button', { name: SAVE }))
 
       // Then the TW name changed and the EN name stayed
       await waitFor(async () => {
         expect((await getItem(item.id))?.names).toEqual({
           en: 'Milk',
-          tw: '低脂牛奶',
+          tw: 'Oat milk',
         })
       })
     })
@@ -201,14 +203,14 @@ describe(
 
       // When the user changes it and saves
       await user.clear(unit)
-      await user.type(unit, '罐')
+      await user.type(unit, 'can')
       await user.click(screen.getByRole('button', { name: SAVE }))
 
       // Then the TW unit changed and the EN unit stayed
       await waitFor(async () => {
         expect((await getItem(item.id))?.packageUnitNames).toEqual({
           en: 'bottle',
-          tw: '罐',
+          tw: 'can',
         })
       })
     })

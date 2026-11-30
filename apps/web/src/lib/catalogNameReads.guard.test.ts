@@ -9,16 +9,15 @@
 //
 // This test reads the text of every web source file and finds every `.name`,
 // `.packageUnit` and `.measurementUnit` read. Each read must be counted in one
-// of three lists below:
+// of two lists below:
 //
 // - `HELPER_FILES`: the helpers that turn a row into names. Every read there
 //   is allowed.
 // - `NOT_CATALOG`: per file, how many reads are NOT the name of a catalog row
 //   for display: a location, a household, a person, an error's `this.name`,
 //   a writer that forwards a write input or writes a log snapshot.
-// - `NOT_MOVED_YET`: per file, the catalog reads that tasks D.3, D.4 and D.5
-//   of the plan still have to move. Each of those tasks lowers its entries.
-//   After D.5 this list is empty and is deleted.
+// (A third list, `NOT_MOVED_YET`, held the reads that tasks D.3, D.4 and
+// D.5 still had to move. D.5 emptied it and deleted it.)
 //
 // A file with MORE reads than its entries fails, and the message names the
 // file and every line. A file with FEWER reads fails too, so a list never
@@ -183,38 +182,20 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     unit: 2,
     reason: 'location names, error names, and the units an import writes',
   },
+  // The typed text of a create dialog, not a stored row. A new row gets its
+  // language from the text (`namesFromLegacyName`), like every create path
+  // (catalog names task D.5 left the creates as they were).
+  'routes/settings/household/shelves/index.tsx': {
+    name: 1,
+    reason: 'the typed name of a new shelf',
+  },
+  'routes/settings/household/tags/index.tsx': {
+    name: 2,
+    reason: 'the typed names of a new tag and a new tag type',
+  },
   // A log snapshot stores the whole map: `namesOrLegacy(x.names, x.name)`.
   'routes/cooking.tsx': { name: 1, reason: 'log snapshot map' },
   'routes/shopping/$vendorId.tsx': { name: 1, reason: 'log snapshot map' },
-}
-
-/**
- * Catalog reads that task D.5 still moves: units and the one name field of
- * each form. D.3 (names shown on screen) and D.4 (search, exact match and
- * sort) moved theirs. Each commit lowers or deletes entries. D.5 ends with
- * this list empty, and deletes it.
- */
-const NOT_MOVED_YET: Record<string, Counts & { task: string }> = {
-  'components/recipe/RecipeInfoForm/RecipeInfoForm.tsx': {
-    name: 2,
-    task: 'D.5',
-  },
-  'components/tag/TagInfoForm/TagInfoForm.tsx': { name: 2, task: 'D.5' },
-  'components/tag/TagTypeInfoForm/TagTypeInfoForm.tsx': {
-    name: 2,
-    task: 'D.5',
-  },
-  'components/vendor/VendorInfoForm/VendorInfoForm.tsx': {
-    name: 2,
-    task: 'D.5',
-  },
-  'routes/settings/household/shelves/$shelfId/index.tsx': {
-    name: 2,
-    task: 'D.5',
-  },
-  'routes/settings/household/shelves/index.tsx': { name: 1, task: 'D.5' },
-  'routes/settings/household/tags/$id/index.tsx': { name: 1, task: 'D.5' },
-  'routes/settings/household/tags/index.tsx': { name: 1, task: 'D.5' },
 }
 
 function sourceFiles(): string[] {
@@ -341,7 +322,7 @@ function findReads(text: string): { line: number; kind: Kind }[] {
 }
 
 function allowed(path: string, kind: Kind): number {
-  return (NOT_CATALOG[path]?.[kind] ?? 0) + (NOT_MOVED_YET[path]?.[kind] ?? 0)
+  return NOT_CATALOG[path]?.[kind] ?? 0
 }
 
 /** One line per file whose reads do not match its list entries. */
@@ -362,7 +343,7 @@ function mismatches(): string[] {
               `Use displayName / useUnitName, or add the read to NOT_CATALOG ` +
               `with a reason. Reads: ${lines}`
           : `${path}: ${found.length} ${what} reads, the lists allow ${limit}. ` +
-              `Lower its NOT_MOVED_YET or NOT_CATALOG entry (delete the ` +
+              `Lower its NOT_CATALOG entry (delete the ` +
               `entry when it reaches 0). Reads: ${lines || 'none'}`,
       )
     }
@@ -426,20 +407,12 @@ describe('catalog name reads guard (D11)', () => {
 
   it('every list entry names a source file once, with a count above 0', () => {
     const files = new Set(sourceFiles())
-    const lists = [
-      Object.keys(HELPER_FILES),
-      Object.keys(NOT_CATALOG),
-      Object.keys(NOT_MOVED_YET),
-    ]
+    const lists = [Object.keys(HELPER_FILES), Object.keys(NOT_CATALOG)]
     for (const path of lists.flat()) expect(files).toContain(path)
     for (const path of Object.keys(HELPER_FILES)) {
       expect(NOT_CATALOG).not.toHaveProperty([path])
-      expect(NOT_MOVED_YET).not.toHaveProperty([path])
     }
-    for (const [path, entry] of [
-      ...Object.entries(NOT_CATALOG),
-      ...Object.entries(NOT_MOVED_YET),
-    ]) {
+    for (const [path, entry] of Object.entries(NOT_CATALOG)) {
       expect((entry.name ?? 0) + (entry.unit ?? 0), path).toBeGreaterThan(0)
     }
   })

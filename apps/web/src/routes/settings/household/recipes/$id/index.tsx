@@ -62,7 +62,12 @@ function RecipeInfoTab() {
           recipe={recipe}
           onSave={(data) =>
             updateRecipe
-              .mutateAsync({ id: recipe.id, updates: data })
+              // The whole names map: the form edited one language of it
+              .mutateAsync({
+                id: recipe.id,
+                updates: data,
+                newNames: data.names,
+              })
               // A failed save shows a toast and keeps the page, so the
               // person can try again. Before, it was an unhandled rejection
               // with nothing on screen. The error is passed on so the form
