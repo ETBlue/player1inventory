@@ -1547,6 +1547,26 @@ more component and its story.
   and stores the unit map.
 - Gate.
 
+**As built / corrections (F.4):**
+
+- No code change was needed. PR 4 task D.5 had already added `newNames` to
+  `useApplyUnitSwitch`, and the Info tab passes `infoNameMaps(pending.values)` there. The unit
+  maps travel in `newNames`, NOT in `updates` as this task said: a map inside `updates` is still
+  dropped in both modes on purpose (`withoutNameMaps`, `toConfigInput`).
+- The server needed nothing. `ApplyUnitSwitchInput.updates` is `UpdateItemInput`, which has
+  `packageUnitNames` and `measurementUnitNames`, and the resolver writes the item through
+  `buildItemUpdateData`, which calls `unitNamesForWrite` for both units.
+- Tests added: local and cloud route tests (switch to measurement with a picked unit, and back
+  to packages with a picked package unit, both with stock at two locations), and one server
+  test (`applyUnitSwitch` writes both unit maps and their mirrors).
+- Mutation checks, each red:
+
+  | Mutation | Red tests |
+  |---|---|
+  | local `useApplyUnitSwitch`: `updates` without `...newNames` | 3 in `routes/items/$id/unitSuggestions.test.tsx` (the 2 new, and F.3's TW keyboard pick) |
+  | cloud `useApplyUnitSwitch`: `toConfigInput(input.updates, undefined)` | 3 in `routes/items/$id/index.cloud.test.tsx` (the 2 new, and D.5's rename in a switch) |
+  | server `applyUnitSwitch`: both unit maps set to `undefined` before `buildItemUpdateData` | 1 in `catalog-names.resolver.test.ts` (the new one) |
+
 ### F.5 E2E, a11y, docs, gate
 
 - `catalog-names.spec.ts`: `user can type a name in the other language` (open the fold, type,
