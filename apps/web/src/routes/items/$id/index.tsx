@@ -28,11 +28,11 @@ import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
-import type { TrackedQuantities } from '@/lib/quantityUtils'
+import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import {
-  convertTrackedQuantities,
-  toNonConsumableQuantities,
-} from '@/lib/quantityUtils'
+  planItemSettingsChange,
+  recipeUpdatesFor,
+} from '@/lib/itemSettingsChange'
 import { showSaveError } from '@/lib/saveError'
 import type { Item, PantryItem, StockConfigFields, StockFields } from '@/types'
 import { DEFAULT_PACKAGE_UNIT, isConsumable, isStockActive } from '@/types'
@@ -153,67 +153,12 @@ function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
   return updates
 }
 
-type Adjustment = {
-  recipeId: string
-  recipeName: string
-  oldAmount: number
-  newAmount: number
-}
-
-// One location's tracked quantities before and after a unit switch. Every
-// location the item is stocked in gets one, because the conversion factor
-// (`amountPerPackage`) is global — see convertTrackedQuantities.
-type StockConversion = {
-  locationId: string
-  locationName: string
-  before: TrackedQuantities
-  after: TrackedQuantities
-}
-
 // Everything the confirm dialog previews, captured at submit time so what it
 // shows is exactly what it will write: the first write invalidates the stock
 // queries, and a preview recomputed from those must not shift under the user.
-type PendingSave = {
+// The plan's fields are explained in `lib/itemSettingsChange.ts`.
+type PendingSave = ItemSettingsPlan & {
   values: ItemFormValues
-  adjustments: Adjustment[]
-  conversions: StockConversion[]
-  // The save turns Consumable off: the dialog says opened stock is removed,
-  // not "now tracking in {unit}".
-  toNonConsumable: boolean
-  // How many recipes the item leaves. Only consumable items can be in a
-  // recipe (owner decision 2026-11-26), so turning Consumable off removes
-  // the item from every recipe that holds it, in both modes. The dialog says
-  // so before the save; 0 says nothing.
-  removedFromRecipes: number
-}
-
-function calcNewDefault(oldDefault: number, newConsumeAmount: number): number {
-  if (oldDefault === 0) return 0
-  const nearest = Math.round(oldDefault / newConsumeAmount) * newConsumeAmount
-  return nearest === 0 ? newConsumeAmount : nearest
-}
-
-function calcRecipeDefaultAfterUnitSwitch(
-  oldDefault: number,
-  amountPerPackage: number,
-  newTargetUnit: 'measurement' | 'package',
-  newConsumeAmount: number,
-): number {
-  if (oldDefault === 0) return 0
-  const ratio =
-    newTargetUnit === 'measurement'
-      ? oldDefault * amountPerPackage
-      : oldDefault / amountPerPackage
-  const nearest = Math.round(ratio / newConsumeAmount) * newConsumeAmount
-  return nearest === 0 ? newConsumeAmount : nearest
-}
-
-function sameQuantities(a: TrackedQuantities, b: TrackedQuantities): boolean {
-  return (
-    a.unpackedQuantity === b.unpackedQuantity &&
-    a.targetQuantity === b.targetQuantity &&
-    a.refillThreshold === b.refillThreshold
-  )
 }
 
 function ItemInfoTab() {
@@ -237,8 +182,8 @@ function ItemInfoTab() {
 
   // Every location's stock row for this item, plus the locations to name and
   // order them by. Both hooks are dual-mode since PR 2, and since PR 3c so is
-  // `useApplyUnitSwitch` — so `buildStockConversions` runs in BOTH modes and
-  // the dialog lists the same conversions either way.
+  // `useApplyUnitSwitch` — so `planItemSettingsChange` builds the stock
+  // conversions in BOTH modes and the dialog lists the same rows either way.
   const { data: stocks, isError: stocksFailed } = useItemStocks(id)
   const { data: locations } = useLocations()
 
@@ -324,126 +269,16 @@ function ItemInfoTab() {
   const handleSubmit = async (values: ItemFormValues): Promise<boolean> => {
     // A second line of defense: Save is already off (`submitBlocked`).
     if (readsMissing) return false
-    const oldConsumeAmount = item.consumeAmount ?? 0
-    const newConsumeAmount = values.consumeAmount
-    const targetUnitChanged = item.targetUnit !== values.targetUnit
-    // Turning Consumable off (owner decision 2026-11-26): at EVERY location
-    // opened stock is dropped, and the target and the refill threshold become
-    // whole packs. Turning it on again changes no stock.
-    const toNonConsumable = isConsumable(item) && !values.consumable
-
-    // Recipes the item leaves. The write deletes the links itself (local
-    // `applyUnitSwitchBatch` / `updateItem`, the server's `applyUnitSwitch` /
-    // `updateItem`); this count is only for the warning.
-    const removedFromRecipes = toNonConsumable
-      ? (allRecipes ?? []).filter((r) => r.items.some((ri) => ri.itemId === id))
-          .length
-      : 0
-
-    const buildAdjustments = (): Adjustment[] => {
-      // The item leaves every recipe, so no recipe amount is adjusted.
-      if (!allRecipes || toNonConsumable) return []
-      const affectedRecipes = allRecipes.filter((r) =>
-        r.items.some((ri) => ri.itemId === id),
-      )
-      if (targetUnitChanged) {
-        const amountPerPackage = Number(values.amountPerPackage)
-        if (!amountPerPackage || amountPerPackage <= 0) return []
-        return affectedRecipes.flatMap((r) => {
-          const ri = r.items.find((ri) => ri.itemId === id)
-          if (!ri) return []
-          const newDefault = calcRecipeDefaultAfterUnitSwitch(
-            ri.defaultAmount,
-            amountPerPackage,
-            values.targetUnit,
-            newConsumeAmount,
-          )
-          if (newDefault === ri.defaultAmount) return []
-          return [
-            {
-              recipeId: r.id,
-              recipeName: r.name,
-              oldAmount: ri.defaultAmount,
-              newAmount: newDefault,
-            },
-          ]
-        })
-      }
-      // When targetUnit also changed, the unit-switch branch above already snaps
-      // to newConsumeAmount, so a separate consume-amount adjustment is not needed.
-      if (oldConsumeAmount !== newConsumeAmount) {
-        return affectedRecipes.flatMap((r) => {
-          const ri = r.items.find((ri) => ri.itemId === id)
-          if (!ri) return []
-          const newDefault = calcNewDefault(ri.defaultAmount, newConsumeAmount)
-          if (newDefault === ri.defaultAmount) return []
-          return [
-            {
-              recipeId: r.id,
-              recipeName: r.name,
-              oldAmount: ri.defaultAmount,
-              newAmount: newDefault,
-            },
-          ]
-        })
-      }
-      return []
-    }
-
-    // One entry per stocked location whose numbers actually move. Built from
-    // each ItemStock row's OWN stored values, never from the form: the form
-    // holds the ACTIVE location's quantities (already rescaled in its local
-    // state by the toggle), which are the wrong numbers for every other row.
-    const buildStockConversions = (): StockConversion[] => {
-      if ((!targetUnitChanged && !toNonConsumable) || !stocks) return []
-      const amountPerPackage = Number(values.amountPerPackage)
-      const order = new Map(locations?.map((l, i) => [l.id, i]))
-      return stocks
-        .flatMap((stock) => {
-          const before: TrackedQuantities = {
-            unpackedQuantity: stock.unpackedQuantity,
-            targetQuantity: stock.targetQuantity,
-            refillThreshold: stock.refillThreshold,
-          }
-          // To non-consumable: the stored numbers are in the item's OLD unit
-          // (`item.targetUnit`), and the switch to packages (the form turns
-          // "Track in measurement" off with it) is folded into the same
-          // divide-by-amountPerPackage rule. Even an item already tracked in
-          // packages gets a row when it holds opened stock or a fraction.
-          const after = toNonConsumable
-            ? toNonConsumableQuantities(before, {
-                targetUnit: item.targetUnit,
-                ...(amountPerPackage > 0 ? { amountPerPackage } : {}),
-              })
-            : convertTrackedQuantities(
-                before,
-                amountPerPackage,
-                values.targetUnit,
-              )
-          // No usable factor (missing / zero / negative amountPerPackage), or
-          // nothing actually moves (all-zero row, 1:1 package size): leave the
-          // row alone rather than list a no-op for the user to reason about.
-          if (!after || sameQuantities(before, after)) return []
-          return [
-            {
-              locationId: stock.locationId,
-              locationName:
-                locations?.find((l) => l.id === stock.locationId)?.name ??
-                stock.locationId,
-              before,
-              after,
-            },
-          ]
-        })
-        .sort(
-          (a, b) =>
-            (order.get(a.locationId) ?? Number.MAX_SAFE_INTEGER) -
-            (order.get(b.locationId) ?? Number.MAX_SAFE_INTEGER),
-        )
-    }
-
-    const adjustments = buildAdjustments()
-    const conversions = buildStockConversions()
+    // What else the save rewrites: the recipe amounts, every location's
+    // numbers and the recipes the item leaves (`lib/itemSettingsChange.ts`).
+    const { adjustments, conversions, toNonConsumable, removedFromRecipes } =
+      planItemSettingsChange({
+        item,
+        next: values,
+        recipes: allRecipes,
+        stocks,
+        locations,
+      })
     // The dialog also opens when only the recipe warning has something to
     // say: an item with no stock to convert must still warn before it leaves
     // its recipes.
@@ -490,18 +325,7 @@ function ItemInfoTab() {
     // Resolved up front, outside any transaction: the Dexie batch must be
     // handed finished rows (see applyUnitSwitchBatch on why it may not await
     // anything of its own).
-    const recipeUpdates = pending.adjustments.flatMap((adj) => {
-      const recipe = allRecipes?.find((r) => r.id === adj.recipeId)
-      if (!recipe) return []
-      return [
-        {
-          recipeId: adj.recipeId,
-          items: recipe.items.map((ri) =>
-            ri.itemId === id ? { ...ri, defaultAmount: adj.newAmount } : ri,
-          ),
-        },
-      ]
-    })
+    const recipeUpdates = recipeUpdatesFor(pending, allRecipes, id)
 
     // A failure is caught and shown: this runs straight off the dialog's
     // button. The dialog has already closed (`AlertDialogAction` closes it on
