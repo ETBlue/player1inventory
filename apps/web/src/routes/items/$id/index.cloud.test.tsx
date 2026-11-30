@@ -698,3 +698,124 @@ describe('Item info tab Save waits for recipes and stock — cloud mode', () => 
     ])
   })
 })
+
+// Catalog names, plan task F.4: a unit picked from the list travels in the
+// SAME applyUnitSwitch call as the conversions, as pairs in both languages.
+// The item is stocked in two locations with different numbers, so "every
+// location converted" cannot pass by converting one.
+describe('Item info tab unit switch with a picked unit — cloud mode', () => {
+  beforeEach(() => {
+    localStorage.setItem('data-mode', 'cloud')
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_A)
+    sessionStorage.clear()
+    stocks = [FLOUR_A, FLOUR_B]
+    recipes = [BREAD]
+    sentSwitches = []
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('data-mode')
+  })
+
+  type SentSwitch = {
+    updates: Record<string, unknown>
+    stockConversions: {
+      locationId: string
+      quantities: Record<string, number>
+    }[]
+  }
+
+  it('user switches to a picked measurement unit, and both locations and both unit names are sent', async () => {
+    const user = userEvent.setup()
+    // Given an item tracked in packages (500 per pack), with no measurement
+    // unit, stocked in two locations
+    item = cloudItem('item-flour', 'Flour', {
+      packageUnit: 'pack',
+      amountPerPackage: 500,
+      targetUnit: 'package',
+      consumeAmount: 1,
+    })
+    stocks = [
+      { ...FLOUR_A, targetQuantity: 2, refillThreshold: 1 },
+      { ...FLOUR_B, targetQuantity: 6, refillThreshold: 3 },
+    ]
+    renderInfoTab()
+    await screen.findByDisplayValue('Flour')
+
+    // When the user tracks in a measurement unit, picks "mL · 毫升", and
+    // confirms the conversion
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    const field = screen.getByRole('combobox', {
+      name: /^measurement unit$/i,
+    })
+    await user.type(field, 'mL')
+    await user.click(await screen.findByRole('option', { name: 'mL · 毫升' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then ONE applyUnitSwitch carries the unit in both languages
+    await waitFor(() => expect(sentSwitches).toHaveLength(1))
+    const sent = sentSwitches[0] as SentSwitch
+    expect(sent.updates.measurementUnitNames).toEqual([
+      { lang: 'en', value: 'mL' },
+      { lang: 'tw', value: '毫升' },
+    ])
+    expect(sent.updates.packageUnitNames).toEqual([
+      { lang: 'en', value: 'pack' },
+    ])
+    // And both locations, each converted from its own numbers
+    const byLocation = new Map(
+      sent.stockConversions.map((c) => [c.locationId, c.quantities]),
+    )
+    expect(byLocation.get(LOC_A)).toMatchObject({
+      targetQuantity: 1000,
+      refillThreshold: 500,
+    })
+    expect(byLocation.get(LOC_B)).toMatchObject({
+      targetQuantity: 3000,
+      refillThreshold: 1500,
+    })
+  })
+
+  it('user switches back to packages with a new picked package unit, and the new unit map is sent', async () => {
+    const user = userEvent.setup()
+    // Given flour tracked in grams, with the package unit "pack" (EN only)
+    item = FLOUR
+    renderInfoTab()
+    await screen.findByDisplayValue('Flour')
+
+    // When the user tracks in packages and picks "bottle · 瓶" as the
+    // package unit, then confirms
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    const field = screen.getByRole('combobox', { name: /^package unit$/i })
+    await user.clear(field)
+    await user.type(field, 'bottle')
+    await user.click(await screen.findByRole('option', { name: 'bottle · 瓶' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then the switch carries the new package unit in both languages
+    await waitFor(() => expect(sentSwitches).toHaveLength(1))
+    const sent = sentSwitches[0] as SentSwitch
+    expect(sent.updates.packageUnitNames).toEqual([
+      { lang: 'en', value: 'bottle' },
+      { lang: 'tw', value: '瓶' },
+    ])
+    // And both locations, converted from grams to packages
+    const byLocation = new Map(
+      sent.stockConversions.map((c) => [c.locationId, c.quantities]),
+    )
+    expect(byLocation.get(LOC_A)).toMatchObject({ targetQuantity: 2 })
+    expect(byLocation.get(LOC_B)).toMatchObject({ targetQuantity: 6 })
+  })
+})
