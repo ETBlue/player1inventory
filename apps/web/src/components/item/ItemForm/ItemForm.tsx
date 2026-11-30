@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -614,22 +615,18 @@ export function ItemForm({
     >
       {showInfo && (
         <div className="space-y-2">
-          <div>
-            <Label htmlFor="name">{t('common.nameLabel')}</Label>
-            <Input
-              id="name"
-              readOnly={readOnly}
-              value={nameFieldText(names, language)}
-              placeholder={nameFieldPlaceholder(names, language)}
-              onChange={(e) =>
-                setNames(withNameFieldText(names, language, e.target.value))
-              }
-              required
-              autoFocus
-              className="capitalize"
-              error={nameError}
-            />
-          </div>
+          {/* The app-language name, then the other languages in a fold
+              (catalog names, plan task F.2) */}
+          <LocalizedNameField
+            id="name"
+            label={t('common.nameLabel')}
+            value={names}
+            onChange={setNames}
+            readOnly={readOnly}
+            autoFocus
+            inputClassName="capitalize"
+            error={nameError}
+          />
 
           <div>
             <Label htmlFor="wikidataUrl">

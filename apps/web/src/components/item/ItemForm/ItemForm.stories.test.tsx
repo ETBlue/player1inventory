@@ -23,7 +23,7 @@ const {
 describe('ItemForm stories smoke tests', () => {
   it('CreateMode renders without error', () => {
     render(<CreateMode />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('InfoSection shows the note and wikidata fields plus the global stock settings', () => {
@@ -60,17 +60,17 @@ describe('ItemForm stories smoke tests', () => {
 
   it('EditMode renders without error', () => {
     render(<EditMode />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('EditMeasurementMode renders without error', () => {
     render(<EditMeasurementMode />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('EditValidationError renders without error', () => {
     render(<EditValidationError />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('CreateModeEmptyError shows name validation error', () => {

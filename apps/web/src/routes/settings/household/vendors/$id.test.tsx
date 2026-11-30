@@ -144,11 +144,11 @@ describe('Vendor Detail - Info Tab', () => {
     renderInfoTab(vendor.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user changes vendor name
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Updated Vendor')
 
@@ -197,17 +197,17 @@ describe('Vendor Detail - Info Tab', () => {
       const user = userEvent.setup()
 
       await waitFor(() =>
-        expect(screen.getByLabelText(/name/i)).toBeInTheDocument(),
+        expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument(),
       )
-      await user.clear(screen.getByLabelText(/name/i))
-      await user.type(screen.getByLabelText(/name/i), 'New Name')
+      await user.clear(screen.getByLabelText(/^name$/i))
+      await user.type(screen.getByLabelText(/^name$/i), 'New Name')
       await user.click(screen.getByRole('button', { name: /save/i }))
 
       // Then navigation does NOT happen (goBack() inside onSuccess was never called)
       expect(
         screen.queryByRole('heading', { name: /vendors/i }),
       ).not.toBeInTheDocument()
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     it('user is navigated back after saving when mutateAsync resolves (fixed cloud mode)', async () => {
@@ -228,10 +228,10 @@ describe('Vendor Detail - Info Tab', () => {
       const user = userEvent.setup()
 
       await waitFor(() =>
-        expect(screen.getByLabelText(/name/i)).toBeInTheDocument(),
+        expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument(),
       )
-      await user.clear(screen.getByLabelText(/name/i))
-      await user.type(screen.getByLabelText(/name/i), 'New Name')
+      await user.clear(screen.getByLabelText(/^name$/i))
+      await user.type(screen.getByLabelText(/^name$/i), 'New Name')
       await user.click(screen.getByRole('button', { name: /save/i }))
 
       // Then navigates back to the vendors list once onSuccess fires
@@ -252,11 +252,11 @@ describe('Vendor Detail - Info Tab', () => {
     renderInfoTab(vendor.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user edits name
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -295,14 +295,14 @@ describe('Vendor Detail - Info Tab', () => {
 
     // Then no discard dialog appears
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
     expect(
       screen.queryByRole('heading', { name: /unsaved changes/i }),
     ).not.toBeInTheDocument()
 
     // And name input shows original value
-    expect(screen.getByLabelText(/name/i)).toHaveValue('Test Vendor')
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Test Vendor')
   })
 })
 

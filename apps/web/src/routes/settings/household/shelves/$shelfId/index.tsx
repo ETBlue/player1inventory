@@ -3,10 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -18,14 +17,9 @@ import {
   useUpdateShelfMutation,
 } from '@/hooks/useShelves'
 import { rowNames } from '@/lib/catalogNameRows'
-import {
-  hasAnyName,
-  nameFieldPlaceholder,
-  nameFieldText,
-  nameSave,
-  withNameFieldText,
-} from '@/lib/nameField'
+import { hasAnyName, nameSave, sameNames } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
+import type { LocalizedNames } from '@/types'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
   component: ShelfInfoTab,
@@ -45,8 +39,9 @@ function ShelfInfoTab() {
   // A household member sees this page read only (households H5 task F.5)
   const { canEditCatalog, roleKnown } = usePermissions()
 
-  // Flat state for editable fields
-  const [name, setName] = useState('')
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2)
+  const [names, setNames] = useState<LocalizedNames>({})
 
   // Track whether the form has been initialized from shelf data
   const initializedRef = useRef(false)
@@ -55,22 +50,18 @@ function ShelfInfoTab() {
   useEffect(() => {
     if (!shelf || initializedRef.current) return
     initializedRef.current = true
-    setName(nameFieldText(rowNames(shelf), language))
-  }, [shelf, language])
-
-  // The field edits the name in the app language only (catalog names, plan
-  // task D.5); the other language is kept (`lib/nameField.ts`)
-  const stored = shelf ? rowNames(shelf) : {}
-  const edited = withNameFieldText(stored, language, name)
+    setNames(rowNames(shelf))
+  }, [shelf])
 
   // nameError — required only when no language has a name (decision D5)
-  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
-  // isDirty — compare current state vs saved shelf data
+  // isDirty — compare current state vs saved shelf data. Every language
+  // counts, so a change in the fold alone is unsaved too.
   const isDirty = useMemo(() => {
     if (!shelf) return false
-    return name.trim() !== nameFieldText(rowNames(shelf), language)
-  }, [name, shelf, language])
+    return !sameNames(names, rowNames(shelf))
+  }, [names, shelf])
 
   // Notify parent layout of dirty state
   useEffect(() => {
@@ -86,7 +77,7 @@ function ShelfInfoTab() {
   // pressed (design 2026-11-25).
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
-    const saved = nameSave(edited, language)
+    const saved = nameSave(names, language)
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
       const base = shelf.filterConfig ?? {}
@@ -144,18 +135,17 @@ function ShelfInfoTab() {
         />
       )}
       {/* Name */}
-      <div className="space-y-2">
-        <Label>Name</Label>
-        <Input
-          value={name}
-          placeholder={nameFieldPlaceholder(edited, language)}
-          onChange={(e) => setName(e.target.value)}
-          readOnly={!canEditCatalog}
-          className="capitalize"
-          aria-label="Shelf name"
-          error={nameError}
-        />
-      </div>
+      <LocalizedNameField
+        id="shelf-name"
+        label={t('common.nameLabel')}
+        value={names}
+        onChange={setNames}
+        readOnly={!canEditCatalog}
+        inputClassName="capitalize"
+        error={nameError}
+        // Kept: tests and E2E find the input by this name
+        inputProps={{ 'aria-label': 'Shelf name' }}
+      />
 
       {/* Save and Delete: not for a household member */}
       {canEditCatalog && (

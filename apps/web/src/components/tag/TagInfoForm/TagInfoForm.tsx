@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -16,15 +16,13 @@ import {
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
 import { rowNames, sortRowsByName } from '@/lib/catalogNameRows'
+import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
 import {
-  hasAnyName,
-  type NameSave,
-  nameFieldPlaceholder,
-  nameFieldText,
-  nameSave,
-  withNameFieldText,
-} from '@/lib/nameField'
-import type { Tag, TagType } from '@/types'
+  type LocalizedNames,
+  normaliseNames,
+  type Tag,
+  type TagType,
+} from '@/types'
 
 // Sentinel value used in the Select to represent "no parent" (top-level).
 // Must not be empty string — Radix UI Select disallows empty string as SelectItem value.
@@ -64,6 +62,12 @@ interface TagInfoFormProps {
   /** When true, the type Select is disabled — used in dialogs where the type is pre-set. */
   typeReadonly?: boolean
   /**
+   * `false` hides the "Other languages" fold. The Add Tag dialog passes it:
+   * a create shows the app-language field only, so the typed name is stored
+   * under the app language (catalog names, plan task F.2; decision D3).
+   */
+  fold?: boolean
+  /**
    * For a household member (households H5 task F.5): the inputs are
    * `readOnly` (the text can still be selected), selects are disabled, and
    * there is no Save button.
@@ -81,36 +85,36 @@ export function TagInfoForm({
   onSaved,
   onSaveControlChange,
   typeReadonly,
+  fold = true,
   readOnly = false,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const language = useAppLanguage()
 
-  // The field edits the name in the app language only (catalog names, plan
-  // task D.5); the other language is kept (`lib/nameField.ts`)
-  const stored = rowNames(tag)
-  const [name, setName] = useState(() => nameFieldText(stored, language))
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2)
+  const [names, setNames] = useState<LocalizedNames>(() => rowNames(tag))
   const [typeId, setTypeId] = useState(tag.typeId)
   // Represent "no parent" with sentinel; convert undefined/missing parentId to NO_PARENT
   const [parentId, setParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
   // Track the "committed" baseline — starts from the incoming tag prop but updates on save
   // so isDirty can collapse to false immediately after onSave() is called.
-  const [committedName, setCommittedName] = useState(() =>
-    nameFieldText(stored, language),
+  const [committedNames, setCommittedNames] = useState<LocalizedNames>(() =>
+    rowNames(tag),
   )
   const [committedTypeId] = useState(tag.typeId)
   const [committedParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
   const isDirty =
-    name !== committedName ||
+    // Every language counts, so a change in the fold alone is unsaved too
+    !sameNames(names, committedNames) ||
     typeId !== committedTypeId ||
     parentId !== committedParentId
 
-  const edited = withNameFieldText(stored, language, name)
   // Required only when no language has a name (decision D5)
-  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -123,23 +127,23 @@ export function TagInfoForm({
   // whether it worked.
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
-    const trimmedName = name.trim()
+    const trimmed = normaliseNames(names)
     const resolvedParentId = parentId === NO_PARENT ? undefined : parentId
-    const previousName = committedName
+    const previousNames = committedNames
     const result = onSave({
-      ...nameSave(edited, language),
+      ...nameSave(names, language),
       typeId,
       ...(resolvedParentId !== undefined ? { parentId: resolvedParentId } : {}),
     })
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
-    setName(trimmedName)
-    setCommittedName(trimmedName)
+    setNames(trimmed)
+    setCommittedNames(trimmed)
     try {
       await result
       return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
-      setCommittedName(previousName)
+      setCommittedNames(previousNames)
       return false
     }
   }
@@ -155,19 +159,17 @@ export function TagInfoForm({
 
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      <div className="space-y-2">
-        <Label htmlFor="tag-name">{t('settings.tags.tag.nameLabel')}</Label>
-        <Input
-          id="tag-name"
-          autoFocus={!readOnly}
-          readOnly={readOnly}
-          value={name}
-          placeholder={nameFieldPlaceholder(edited, language)}
-          onChange={(e) => setName(e.target.value)}
-          className="capitalize"
-          error={nameError}
-        />
-      </div>
+      <LocalizedNameField
+        id="tag-name"
+        label={t('settings.tags.tag.nameLabel')}
+        value={names}
+        onChange={setNames}
+        fold={fold}
+        autoFocus={!readOnly}
+        readOnly={readOnly}
+        inputClassName="capitalize"
+        error={nameError}
+      />
 
       <div className="space-y-2">
         <Label htmlFor="tag-type">{t('settings.tags.tag.typeLabel')}</Label>

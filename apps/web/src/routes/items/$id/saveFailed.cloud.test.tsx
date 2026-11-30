@@ -151,7 +151,7 @@ describe('Item pages - a failed cloud save', () => {
     const router = renderPage('/items/item-flour')
 
     // When the user renames the item and saves
-    const nameInput = await screen.findByRole('textbox', { name: /^name/i })
+    const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Rye flour')
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -161,7 +161,7 @@ describe('Item pages - a failed cloud save', () => {
     expect(cloudServer.calls.useUpdateItemMutation).toHaveLength(1)
     // And the page stays, with the typed name and Save enabled again
     expect(router.state.location.pathname).toBe('/items/item-flour')
-    expect(screen.getByRole('textbox', { name: /^name/i })).toHaveValue(
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toHaveValue(
       'Rye flour',
     )
     await waitFor(() =>
@@ -256,14 +256,14 @@ describe('Item pages - a failed cloud save', () => {
 
       // When the user adds a tag named "dairy"
       await user.click(await screen.findByRole('button', { name: /new tag$/i }))
-      await user.type(screen.getByLabelText(/name/i), 'dairy')
+      await user.type(screen.getByLabelText(/^name$/i), 'dairy')
       await user.click(screen.getByRole('button', { name: /^add tag$/i }))
 
       // Then the write was sent, a message says why, and the dialog stays open
       await expectSaveFailedAndNoRejection(CATALOG_FORBIDDEN)
       expect(cloudServer.calls.useCreateTagMutation).toHaveLength(1)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(screen.getByLabelText(/name/i)).toHaveValue('dairy')
+      expect(screen.getByLabelText(/^name$/i)).toHaveValue('dairy')
       await waitFor(() =>
         expect(
           screen.getByRole('button', { name: /^add tag$/i }),
@@ -284,14 +284,14 @@ describe('Item pages - a failed cloud save', () => {
       await user.click(
         await screen.findByRole('button', { name: /new tag type/i }),
       )
-      await user.type(screen.getByLabelText(/name/i), 'Season')
+      await user.type(screen.getByLabelText(/^name$/i), 'Season')
       await user.click(screen.getByRole('button', { name: /^add$/i }))
 
       // Then the write was sent, a message says why, and the dialog stays open
       await expectSaveFailedAndNoRejection(CATALOG_FORBIDDEN)
       expect(cloudServer.calls.useCreateTagTypeMutation).toHaveLength(1)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(screen.getByLabelText(/name/i)).toHaveValue('Season')
+      expect(screen.getByLabelText(/^name$/i)).toHaveValue('Season')
     })
 
     it('user sees a message when the server refuses the Vendors Save, and the press is kept', async () => {
@@ -356,7 +356,7 @@ describe('Item pages - a failed cloud save', () => {
       await user.click(
         await screen.findByRole('button', { name: /new recipe/i }),
       )
-      await user.type(screen.getByLabelText(/name/i), 'Soup')
+      await user.type(screen.getByLabelText(/^name$/i), 'Soup')
       await user.click(screen.getByRole('button', { name: /add recipe/i }))
 
       // Then the write was sent, a message says why, and the dialog stays open
@@ -365,7 +365,7 @@ describe('Item pages - a failed cloud save', () => {
         { name: 'Soup', items: [] },
       ])
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(screen.getByLabelText(/name/i)).toHaveValue('Soup')
+      expect(screen.getByLabelText(/^name$/i)).toHaveValue('Soup')
       await waitFor(() =>
         expect(
           screen.getByRole('button', { name: /add recipe/i }),

@@ -1,23 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
 import { rowNames } from '@/lib/catalogNameRows'
-import {
-  hasAnyName,
-  type NameSave,
-  nameFieldPlaceholder,
-  nameFieldText,
-  nameSave,
-  withNameFieldText,
-} from '@/lib/nameField'
-import type { Vendor } from '@/types'
+import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import type { LocalizedNames, Vendor } from '@/types'
 
 interface VendorInfoFormProps {
   vendor: Vendor
@@ -60,15 +52,14 @@ export function VendorInfoForm({
 }: VendorInfoFormProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
-  // The field edits the name in the app language only (catalog names, plan
-  // task D.5); the other language is kept (`lib/nameField.ts`)
-  const stored = rowNames(vendor)
-  const [name, setName] = useState(() => nameFieldText(stored, language))
-  const edited = withNameFieldText(stored, language, name)
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2)
+  const [names, setNames] = useState<LocalizedNames>(() => rowNames(vendor))
 
-  const isDirty = name.trim() !== nameFieldText(stored, language)
+  // Every language counts, so a change in the fold alone is unsaved too
+  const isDirty = !sameNames(names, rowNames(vendor))
   // Required only when no language has a name (decision D5)
-  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -82,7 +73,7 @@ export function VendorInfoForm({
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
     try {
-      await onSave(nameSave(edited, language))
+      await onSave(nameSave(names, language))
       return true
     } catch {
       return false
@@ -101,18 +92,16 @@ export function VendorInfoForm({
         })
       }}
     >
-      <div className="space-y-2">
-        <Label htmlFor="vendor-name">{t('common.nameLabel')}</Label>
-        <Input
-          id="vendor-name"
-          value={name}
-          placeholder={nameFieldPlaceholder(edited, language)}
-          autoFocus={!readOnly}
-          readOnly={readOnly}
-          onChange={(e) => setName(e.target.value)}
-          error={nameError}
-        />
-      </div>
+      {/* No `capitalize`: vendor names keep their own casing */}
+      <LocalizedNameField
+        id="vendor-name"
+        label={t('common.nameLabel')}
+        value={names}
+        onChange={setNames}
+        autoFocus={!readOnly}
+        readOnly={readOnly}
+        error={nameError}
+      />
       {!readOnly && (
         <Button
           type="submit"

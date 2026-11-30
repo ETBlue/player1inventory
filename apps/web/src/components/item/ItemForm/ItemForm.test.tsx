@@ -21,7 +21,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
 
     // Then info fields (Name, and the global stock settings) are shown and
     // per-location stock fields (Packed) are not
-    expect(screen.getByLabelText(/Name/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Package Unit/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
   })
@@ -94,7 +94,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
     render(<ItemForm onSubmit={vi.fn()} />)
 
     // When user types a name
-    const nameInput = screen.getByLabelText(/Name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.type(nameInput, 'Milk')
 
     // Then the submit button is enabled
@@ -108,7 +108,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
     render(<ItemForm onSubmit={handleSubmit} />)
 
     // When user fills the name and submits
-    await user.type(screen.getByLabelText(/Name/i), 'Milk')
+    await user.type(screen.getByLabelText(/^name$/i), 'Milk')
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     // Then onSubmit is called once with correct values
@@ -143,7 +143,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
       name: /track in measurement/i,
     })
     await user.click(switchEl)
-    await user.type(screen.getByLabelText(/Name/i), 'Milk')
+    await user.type(screen.getByLabelText(/^name$/i), 'Milk')
 
     // When user attempts to submit
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -244,7 +244,7 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
     render(<ItemForm onSubmit={handleSubmit} sections={['info']} />)
 
     // When user fills name and a valid wikidataUrl
-    await user.type(screen.getByRole('textbox', { name: /name/i }), 'Milk')
+    await user.type(screen.getByRole('textbox', { name: /^name$/i }), 'Milk')
     await user.type(
       screen.getByRole('textbox', { name: /wikidata/i }),
       'https://www.wikidata.org/wiki/Q8495',
@@ -449,7 +449,7 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     )
 
     // When user changes the name
-    const nameInput = screen.getByLabelText(/Name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Oat Milk')
 
@@ -471,7 +471,7 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     )
 
     // When user changes the name
-    const nameInput = screen.getByLabelText(/Name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Oat Milk')
 
@@ -1624,7 +1624,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     expect(save).toBeDisabled()
 
     // When the user changes the name and presses Save
-    const name = screen.getByRole('textbox', { name: /^name/i })
+    const name = screen.getByRole('textbox', { name: /^name$/i })
     await user.clear(name)
     await user.type(name, 'Oat milk')
     expect(save).toBeEnabled()
@@ -1663,7 +1663,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
       />,
     )
     // Present first: the form rendered
-    expect(screen.getByRole('textbox', { name: /^name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
     slot.remove()
   })
@@ -1676,7 +1676,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
         submitSlot={null}
       />,
     )
-    expect(screen.getByRole('textbox', { name: /^name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
   })
 })
