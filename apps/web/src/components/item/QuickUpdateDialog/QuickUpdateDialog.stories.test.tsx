@@ -15,6 +15,9 @@ const {
   NearRefillThreshold,
   WithExpirationDate,
   NotConsumable,
+  SettingsOpen,
+  SettingsReadOnly,
+  SettingsMeasurementLocked,
 } = composeStories(stories)
 
 // Default story: mockItem — targetUnit:'package', packageUnit:'gallon',
@@ -348,5 +351,47 @@ describe('QuickUpdateDialog — NotConsumable story', () => {
     expect(
       screen.getByRole('spinbutton', { name: 'Amount (cup)' }),
     ).toBeInTheDocument()
+  })
+})
+
+// `.run()` runs each story's `play`, which opens the section.
+describe('QuickUpdateDialog — stock settings stories', () => {
+  it('Default shows the Stock settings section closed', () => {
+    render(<Default />)
+    expect(
+      screen.getByRole('button', { name: 'Stock settings' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Package Unit')).not.toBeInTheDocument()
+  })
+
+  it('SettingsOpen shows the three fields, editable', async () => {
+    await SettingsOpen.run()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).toBeEnabled()
+    expect(screen.getByLabelText('Package Unit')).toHaveValue('gallon')
+    expect(screen.getByLabelText(/amount per consume/i)).toHaveValue(1)
+  })
+
+  it('SettingsReadOnly shows the fields read only, with the note', async () => {
+    await SettingsReadOnly.run()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).toBeDisabled()
+    expect(screen.getByLabelText('Package Unit')).toHaveAttribute('readonly')
+    expect(
+      screen.getByText('Only a household owner or manager can change this.'),
+    ).toBeInTheDocument()
+  })
+
+  it('SettingsMeasurementLocked shows Consumable off limits and the Info tab line', async () => {
+    await SettingsMeasurementLocked.run()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).toBeDisabled()
+    expect(screen.getByText(/use the item's Info tab/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
+      'readonly',
+    )
   })
 })

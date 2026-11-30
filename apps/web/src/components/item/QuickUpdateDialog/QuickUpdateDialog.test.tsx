@@ -1,7 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type {
+  QuickUpdateSettingsAccess,
+  QuickUpdateSettingsChange,
+} from '@/lib/itemSettingsChange'
 import { elementAt } from '@/test/narrow'
+import {
+  EDITABLE_SETTINGS,
+  LOADING_SETTINGS,
+  READ_ONLY_SETTINGS,
+} from '@/test/quickUpdateSettings'
 import { expectDocumentOrder, sizeClasses } from '@/test/utils'
 import type { PantryItem } from '@/types'
 import { QuickUpdateDialog } from '.'
@@ -63,7 +72,11 @@ const submitSpy = () =>
 
 const renderDialog = (
   item: PantryItem,
-  onSubmit: (updates: QuickUpdatePayload) => Promise<void> = async () => {},
+  onSubmit: (
+    updates: QuickUpdatePayload,
+    settings?: QuickUpdateSettingsChange,
+  ) => Promise<void> = async () => {},
+  settingsAccess: QuickUpdateSettingsAccess = EDITABLE_SETTINGS,
 ) =>
   render(
     <QuickUpdateDialog
@@ -71,6 +84,7 @@ const renderDialog = (
       isOpen={true}
       onClose={() => {}}
       onSubmit={onSubmit}
+      settingsAccess={settingsAccess}
     />,
   )
 
@@ -448,6 +462,7 @@ describe('QuickUpdateDialog — reopening the dialog', () => {
         isOpen={true}
         onClose={() => {}}
         onSubmit={async () => {}}
+        settingsAccess={EDITABLE_SETTINGS}
       />,
     )
     await user.click(
@@ -466,6 +481,7 @@ describe('QuickUpdateDialog — reopening the dialog', () => {
         isOpen={false}
         onClose={() => {}}
         onSubmit={async () => {}}
+        settingsAccess={EDITABLE_SETTINGS}
       />,
     )
     rerender(
@@ -474,6 +490,7 @@ describe('QuickUpdateDialog — reopening the dialog', () => {
         isOpen={true}
         onClose={() => {}}
         onSubmit={async () => {}}
+        settingsAccess={EDITABLE_SETTINGS}
       />,
     )
 
@@ -1104,5 +1121,518 @@ describe('QuickUpdateDialog — the Active here switch', () => {
       ['Target', targetInput()],
       ['Refill below', refillInput()],
     ])
+  })
+})
+
+// The spy for the tests below: the dialog hands the stock values and, only
+// when a setting changed, the settings change as a second argument.
+const settingsSubmitSpy = () =>
+  vi.fn<
+    (
+      updates: QuickUpdatePayload,
+      settings?: QuickUpdateSettingsChange,
+    ) => Promise<void>
+  >(async () => {})
+
+const settingsToggle = () =>
+  screen.getByRole('button', { name: 'Stock settings' })
+
+const openSettings = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(settingsToggle())
+}
+
+const consumableSwitch = () =>
+  screen.getByRole('switch', { name: 'Consumable' })
+const packageUnitInput = () => screen.getByLabelText('Package Unit')
+const consumeAmountInput = () => screen.getByLabelText(/amount per consume/i)
+const updateButton = () => screen.getByRole('button', { name: 'Update' })
+
+describe('QuickUpdateDialog — stock settings section', () => {
+  it('user sees the Stock settings section closed when the dialog opens, and again closed after close and reopen', async () => {
+    // Given the dialog open on an item
+    const user = userEvent.setup()
+    const item = makeItem({ consumeAmount: 1 })
+    const props = {
+      item,
+      onClose: () => {},
+      onSubmit: async () => {},
+      settingsAccess: EDITABLE_SETTINGS,
+    }
+    const { rerender } = render(<QuickUpdateDialog {...props} isOpen />)
+
+    // Then the section is closed, and its fields are not rendered
+    expect(settingsToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Package Unit')).not.toBeInTheDocument()
+
+    // When the user opens it
+    await openSettings(user)
+    expect(settingsToggle()).toHaveAttribute('aria-expanded', 'true')
+
+    // And closes and reopens the dialog
+    rerender(<QuickUpdateDialog {...props} isOpen={false} />)
+    rerender(<QuickUpdateDialog {...props} isOpen />)
+
+    // Then the section is closed again
+    expect(settingsToggle()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('user can open the section and see the three fields with the stored values', async () => {
+    // Given a consumable item with a package unit and a consume amount
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 2, packageUnit: 'gallon' }))
+
+    // When the user opens the section
+    await openSettings(user)
+
+    // Then the three fields show the stored values
+    expect(consumableSwitch()).toBeChecked()
+    expect(packageUnitInput()).toHaveValue('gallon')
+    expect(consumeAmountInput()).toHaveValue(2)
+  })
+
+  it('user sees the Opened row and Expires on hidden as soon as Consumable is turned off, and back with their values when it is turned on again', async () => {
+    // Given a consumable item in date mode with opened stock and a due date
+    const user = userEvent.setup()
+    renderDialog(
+      makeItem({
+        consumeAmount: 1,
+        unpackedQuantity: 1,
+        expirationMode: 'date',
+        dueDate: new Date('2026-09-15'),
+      }),
+    )
+    await openSettings(user)
+
+    // When the user turns Consumable off
+    await user.click(consumableSwitch())
+
+    // Then the Unpacked row and Expires on are gone, and Packed reads Amount
+    expect(
+      screen.queryByRole('spinbutton', { name: 'Unpacked (gallon)' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Expires on')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('spinbutton', { name: 'Amount (gallon)' }),
+    ).toBeInTheDocument()
+
+    // When the user turns it on again
+    await user.click(consumableSwitch())
+
+    // Then both rows are back with their values
+    expect(unpackedInput()).toHaveValue(1)
+    expect(screen.getByLabelText('Expires on')).toHaveValue('2026-09-15')
+  })
+
+  it('user sees the target and refill rounded up when Consumable is turned off', async () => {
+    // Given a package item with a fractional target and refill threshold
+    const user = userEvent.setup()
+    renderDialog(
+      makeItem({
+        consumeAmount: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 0.5,
+      }),
+    )
+    await openSettings(user)
+
+    // When the user turns Consumable off
+    await user.click(consumableSwitch())
+
+    // Then the target and refill are whole pieces, rounded up
+    expect(targetInput()).toHaveValue(3)
+    expect(refillInput()).toHaveValue(1)
+
+    // And turning it on again puts the typed numbers back
+    await user.click(consumableSwitch())
+    expect(targetInput()).toHaveValue(2.5)
+    expect(refillInput()).toHaveValue(0.5)
+  })
+
+  it('user sees the new package unit in the Packed label before saving', async () => {
+    // Given an item counted in gallons
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+    await openSettings(user)
+
+    // When the user types a new package unit
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'bottle')
+
+    // Then the Packed label and its field name use it at once
+    expect(
+      screen.getByRole('spinbutton', { name: 'Packed (bottle)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user can save a stock change with no settings, and no settings are handed over', async () => {
+    // Given the dialog
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+
+    // When the user changes only the packed amount and presses Update
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await user.click(updateButton())
+
+    // Then no settings change is handed over
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(elementAt(onSubmit.mock.calls, 0)[1]).toBeUndefined()
+  })
+
+  it('user sees Update stay off when a setting is typed back to its stored value', async () => {
+    // Given the dialog with the section open
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+    await openSettings(user)
+
+    // When the user changes the package unit and then types the old one back
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'bottle')
+    expect(updateButton()).toBeEnabled()
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'gallon')
+
+    // Then Update is off: nothing changed
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user sees Update stay off after typing 1.0 over a stored 1', async () => {
+    // Given an item with a consume amount of 1
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+    await openSettings(user)
+
+    // When the user types 1.0 into Amount per Consume. `fireEvent.change`
+    // sets the whole text at once: user-event types it key by key, and
+    // jsdom drops the half-typed '1.' of a number field.
+    fireEvent.change(consumeAmountInput(), { target: { value: '1.0' } })
+
+    // Then the field keeps the typed text, and Update stays off
+    expect(consumeAmountInput()).toHaveDisplayValue('1.0')
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user sees Update off while the consume amount is empty or not valid', async () => {
+    // Given an item with a consume amount of 1
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+    await openSettings(user)
+
+    // When the user empties Amount per Consume
+    await user.clear(consumeAmountInput())
+
+    // Then Update is off and the field says why
+    expect(updateButton()).toBeDisabled()
+    expect(screen.getByText('Must be greater than 0.')).toBeInTheDocument()
+
+    // When the user types 0
+    await user.type(consumeAmountInput(), '0')
+
+    // Then Update is still off
+    expect(updateButton()).toBeDisabled()
+
+    // When the user types a valid amount
+    await user.clear(consumeAmountInput())
+    await user.type(consumeAmountInput(), '2')
+
+    // Then Update is on
+    expect(updateButton()).toBeEnabled()
+  })
+
+  it('user can save a stock change on an item stored with consume amount 0', async () => {
+    // Given an old item stored with consume amount 0 (shows the error)
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 0 }), onSubmit)
+
+    // When the user changes only the packed amount
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+
+    // Then Update is on, and no setting is handed over
+    expect(updateButton()).toBeEnabled()
+    await user.click(updateButton())
+    expect(elementAt(onSubmit.mock.calls, 0)[1]).toBeUndefined()
+  })
+
+  it('user sees only the changed setting handed over', async () => {
+    // Given the dialog with the section open
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit)
+    await openSettings(user)
+
+    // When the user changes only the package unit and presses Update
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'bottle')
+    await user.click(updateButton())
+
+    // Then only the package unit is handed over, with a plan
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({ packageUnit: 'bottle' })
+    expect(settings?.plan).toEqual({
+      adjustments: [],
+      conversions: [],
+      toNonConsumable: false,
+      removedFromRecipes: 0,
+    })
+  })
+
+  it("user sees a member's fields read only, with the note, and can still open the section", async () => {
+    // Given a household member
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }), undefined, READ_ONLY_SETTINGS)
+
+    // When the member opens the section
+    await openSettings(user)
+
+    // Then the three fields cannot be changed, and the note says why
+    expect(consumableSwitch()).toBeDisabled()
+    expect(packageUnitInput()).toHaveAttribute('readonly')
+    expect(consumeAmountInput()).toHaveAttribute('readonly')
+    expect(
+      screen.getByRole('button', { name: 'Increase consume amount' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByText('Only a household owner or manager can change this.'),
+    ).toBeInTheDocument()
+  })
+
+  it('user does not see the read-only note while the role loads', async () => {
+    // Given a person whose role is not known yet (canEdit false, no note)
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }), undefined, {
+      ...READ_ONLY_SETTINGS,
+      showReadOnlyNote: false,
+    })
+    await openSettings(user)
+
+    // Then the fields are read only, with no note
+    expect(consumableSwitch()).toBeDisabled()
+    expect(
+      screen.queryByText('Only a household owner or manager can change this.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user cannot turn Consumable off on a measurement item here, and sees why', async () => {
+    // Given a consumable item tracked in litres
+    const user = userEvent.setup()
+    renderDialog(makeMeasurementItem())
+    await openSettings(user)
+
+    // Then the switch is on and off limits, and the line names the Info tab
+    expect(consumableSwitch()).toBeChecked()
+    expect(consumableSwitch()).toBeDisabled()
+    expect(consumableSwitch()).toHaveAccessibleDescription(
+      expect.stringContaining("use the item's Info tab"),
+    )
+    // And the other two fields can still be changed
+    expect(packageUnitInput()).not.toHaveAttribute('readonly')
+  })
+
+  it('user can turn Consumable off on a package item here', async () => {
+    // Given a consumable item tracked in packages (the control)
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+    await openSettings(user)
+
+    // When the user turns Consumable off
+    await user.click(consumableSwitch())
+
+    // Then it is off, and no Info tab line shows
+    expect(consumableSwitch()).not.toBeChecked()
+    expect(
+      screen.queryByText(/use the item's Info tab/),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user can turn Consumable on again for a non-consumable item here', async () => {
+    // Given a non-consumable item (the control)
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1, consumable: false }), onSubmit)
+    await openSettings(user)
+
+    // When the user turns Consumable on and presses Update
+    expect(consumableSwitch()).not.toBeChecked()
+    await user.click(consumableSwitch())
+    await user.click(updateButton())
+
+    // Then only Consumable is handed over
+    expect(elementAt(onSubmit.mock.calls, 0)[1]?.updates).toEqual({
+      consumable: true,
+    })
+  })
+
+  it('user can step the consume amount by 0.1 in the dialog, and only it is handed over', async () => {
+    // Given a package item with a consume amount of 0.2
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 0.2 }), onSubmit)
+    await openSettings(user)
+
+    // When the user presses + once and Update
+    await user.click(
+      screen.getByRole('button', { name: 'Increase consume amount' }),
+    )
+    expect(consumeAmountInput()).toHaveValue(0.3)
+    await user.click(updateButton())
+
+    // Then exactly 0.3 is handed over, and nothing else
+    expect(elementAt(onSubmit.mock.calls, 0)[1]?.updates).toEqual({
+      consumeAmount: 0.3,
+    })
+  })
+
+  it('user steps the consume amount by a tenth of a package in the dialog for a measurement item', async () => {
+    // Given an item tracked in ml, 500 ml per bottle, consume amount 100
+    const user = userEvent.setup()
+    renderDialog(
+      makeMeasurementItem({
+        measurementUnit: 'ml',
+        amountPerPackage: 500,
+        consumeAmount: 100,
+      }),
+    )
+    await openSettings(user)
+
+    // When the user presses − once
+    await user.click(
+      screen.getByRole('button', { name: 'Decrease consume amount' }),
+    )
+
+    // Then the amount moves by 50 (a tenth of a bottle)
+    expect(consumeAmountInput()).toHaveValue(50)
+  })
+
+  it('user sees − off when the consume amount is below one step', async () => {
+    // Given an item tracked in ml, 500 ml per bottle, consume amount 30
+    const user = userEvent.setup()
+    renderDialog(
+      makeMeasurementItem({
+        measurementUnit: 'ml',
+        amountPerPackage: 500,
+        consumeAmount: 30,
+      }),
+    )
+    await openSettings(user)
+
+    // Then − is off (30 − 50 is below 0.01), and + is on
+    expect(
+      screen.getByRole('button', { name: 'Decrease consume amount' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Increase consume amount' }),
+    ).toBeEnabled()
+  })
+
+  it('user sees Update off again after stepping the consume amount up and back down', async () => {
+    // Given a package item with a consume amount of 0.2
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 0.2 }))
+    await openSettings(user)
+
+    // When the user presses + and then −
+    await user.click(
+      screen.getByRole('button', { name: 'Increase consume amount' }),
+    )
+    expect(updateButton()).toBeEnabled()
+    await user.click(
+      screen.getByRole('button', { name: 'Decrease consume amount' }),
+    )
+
+    // Then the value is 0.2 again, and Update is off
+    expect(consumeAmountInput()).toHaveValue(0.2)
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user sees Update off while a setting changed and the recipes are not read yet', async () => {
+    // Given the recipes and the stock rows are still loading
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }), undefined, LOADING_SETTINGS)
+    await openSettings(user)
+
+    // When the user changes the package unit
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'bottle')
+
+    // Then Update is off
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user can still save a stock-only change while the recipes are not read yet', async () => {
+    // Given the recipes and the stock rows are still loading
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(makeItem({ consumeAmount: 1 }), onSubmit, LOADING_SETTINGS)
+
+    // When the user changes only the packed amount
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+
+    // Then Update is on and saves the stock
+    expect(updateButton()).toBeEnabled()
+    await user.click(updateButton())
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('user sees why the settings cannot be saved when a read failed', async () => {
+    // Given a read the plan needs failed
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }), undefined, {
+      ...LOADING_SETTINGS,
+      readsFailed: true,
+    })
+    await openSettings(user)
+
+    // Then the section says so
+    expect(
+      screen.getByText(/Could not load this item's recipes or stock/),
+    ).toBeInTheDocument()
+  })
+
+  it('user keeps typed values when the item changes while the dialog is open', async () => {
+    // Given the dialog open, with a typed packed amount and package unit
+    const user = userEvent.setup()
+    const props = {
+      onClose: () => {},
+      onSubmit: async () => {},
+      settingsAccess: EDITABLE_SETTINGS,
+      isOpen: true,
+    }
+    const { rerender } = render(
+      <QuickUpdateDialog {...props} item={makeItem({ consumeAmount: 1 })} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await openSettings(user)
+    await user.clear(packageUnitInput())
+    await user.type(packageUnitInput(), 'bottle')
+
+    // When the item changes underneath (a live update from another tab)
+    rerender(
+      <QuickUpdateDialog
+        {...props}
+        item={makeItem({ consumeAmount: 1, packedQuantity: 5 })}
+      />,
+    )
+
+    // Then what the user typed stays
+    expect(
+      screen.getByRole('spinbutton', { name: 'Packed (bottle)' }),
+    ).toHaveValue(2)
+    expect(packageUnitInput()).toHaveValue('bottle')
+  })
+
+  it('user sees the consume amount stepper the same size as the other steppers', async () => {
+    // Given the dialog with the section open
+    const user = userEvent.setup()
+    renderDialog(makeItem({ consumeAmount: 1 }))
+    await openSettings(user)
+
+    // Then its buttons match the Packed stepper's, and so does the input
+    const plus = screen.getByRole('button', { name: 'Increase consume amount' })
+    const packedPlus = screen.getByRole('button', { name: 'Increase packed' })
+    expect(sizeClasses(plus)).toEqual(sizeClasses(packedPlus))
+    expect(sizeClasses(consumeAmountInput())).toEqual(
+      sizeClasses(packedInput()),
+    )
   })
 })

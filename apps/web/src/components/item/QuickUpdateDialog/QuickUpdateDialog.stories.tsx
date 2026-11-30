@@ -1,5 +1,10 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, userEvent } from 'storybook/test'
+import {
+  EDITABLE_SETTINGS,
+  READ_ONLY_SETTINGS,
+} from '@/test/quickUpdateSettings'
 import {
   mockDualUnitItem,
   mockItem,
@@ -21,6 +26,7 @@ const meta: Meta<typeof QuickUpdateDialog> = {
   args: {
     onSubmit: async () => {},
     onClose: () => {},
+    settingsAccess: EDITABLE_SETTINGS,
   },
 }
 
@@ -161,4 +167,52 @@ export const NotConsumable: Story = {
     },
     isOpen: true,
   },
+}
+
+// Opens the folded Stock settings section, the way a person does.
+const openSettings = async () => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Stock settings' }),
+  )
+}
+
+// The Stock settings section opened: Consumable, Package Unit and Amount per
+// Consume, with the step buttons. A person who may change them.
+export const SettingsOpen: Story = {
+  name: 'Stock settings — open',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+    },
+    isOpen: true,
+  },
+  play: openSettings,
+}
+
+// A household member: the three fields are read only, with the note.
+export const SettingsReadOnly: Story = {
+  name: 'Stock settings — read only (member)',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+    },
+    isOpen: true,
+    settingsAccess: READ_ONLY_SETTINGS,
+  },
+  play: openSettings,
+}
+
+// An item tracked in a measurement unit: Consumable cannot be turned off
+// here, and a line says to use the Info tab (owner decision P1).
+export const SettingsMeasurementLocked: Story = {
+  name: 'Stock settings — Consumable locked (measurement item)',
+  args: {
+    item: mockDualUnitItem,
+    isOpen: true,
+  },
+  play: openSettings,
 }

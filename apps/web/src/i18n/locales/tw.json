@@ -239,7 +239,11 @@
       "decreaseRefill": "減少補貨門檻",
       "increaseRefill": "增加補貨門檻",
       "refillHint": "庫存偏低時提醒",
-      "submit": "更新"
+      "submit": "更新",
+      "settings": {
+        "toggle": "庫存設定",
+        "consumableOnInfoTab": "這個品項以計量單位追蹤。要改成非消耗品，請到品項的「基本資訊」分頁。"
+      }
     }
   },
   "navigation": {

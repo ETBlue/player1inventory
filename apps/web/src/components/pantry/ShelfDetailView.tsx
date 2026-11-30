@@ -11,7 +11,7 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ShelfFilterPicksDialog } from '@/components/shelf/ShelfFilterPicksDialog'
 import { Button } from '@/components/ui/button'
-import { useCreateItem, useStockedItems, useUpdateItem } from '@/hooks'
+import { useCreateItem, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -45,7 +45,7 @@ import {
   matchesFilterConfig,
 } from '@/lib/shelfUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import { isConsumable, type PantryItem, type StockFields } from '@/types'
+import { isConsumable, type PantryItem } from '@/types'
 
 interface ShelfDetailViewProps {
   shelfId: string
@@ -72,7 +72,6 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { data: recipes = [] } = useRecipes()
 
   const updateShelf = useUpdateShelfMutation()
-  const updateItem = useUpdateItem()
   const createItem = useCreateItem()
   const showStock = useShowStock()
   const applyPicks = useApplyShelfFilterPicks()
@@ -103,6 +102,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   )
   const quickUpdateItem =
     allItems.find((i) => i.id === quickUpdateItemId) ?? null
+  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
 
   const { quantities, expiryDates, purchaseDates } = useItemSortData(allItems)
 
@@ -630,20 +630,13 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           item={quickUpdateItem}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
-          onSubmit={async (updates) => {
-            // Forwarded as-is: `updates` carries a `dueDate` key only when the
-            // dialog actually rendered that field (expirationMode === 'date'),
-            // and the mutation must see that same absence — see the doc
-            // comment on `QuickUpdateDialogProps.onSubmit`.
+          settingsAccess={quickUpdateSave.settingsAccess}
+          onSubmit={async (updates, settings) => {
+            // `useQuickUpdateSave` writes the stock, and the stock settings
+            // when the dialog hands a change over (plan task Q.6).
             setPendingItemIds((prev) => new Set(prev).add(quickUpdateItem.id))
             try {
-              await updateItem.mutateAsync({
-                id: quickUpdateItem.id,
-                // `dueDate?: Date | undefined` (the dialog's conditional
-                // presence) vs `StockFields`' `dueDate?: Date` — see the
-                // same cast in `routes/items/$id/stock.tsx`.
-                updates: updates as Partial<StockFields>,
-              })
+              await quickUpdateSave.save(updates, settings)
               setQuickUpdateItemId(null)
             } finally {
               setPendingItemIds((prev) => {

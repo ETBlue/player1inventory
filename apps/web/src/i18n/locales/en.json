@@ -239,7 +239,11 @@
       "decreaseRefill": "Decrease refill threshold",
       "increaseRefill": "Increase refill threshold",
       "refillHint": "Warns on low stock",
-      "submit": "Update"
+      "submit": "Update",
+      "settings": {
+        "toggle": "Stock settings",
+        "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab."
+      }
     }
   },
   "navigation": {
