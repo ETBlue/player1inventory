@@ -536,6 +536,26 @@ Run every test named in *Tests that must STAY green*: all green, unchanged.
 
 Commit: `feat(navigation): every in-app Back uses the level rule and cuts the history`.
 
+As built (B.5, 2026-11-30):
+- The integration file has 5 tests, not 3. Added: `user goes Back from the Vendors list to the
+  item, past the Tags list at the same level` (the only one of the plan's tests that the OLD hook
+  fails, with the fallback test), and `user who used the browser's Back into an earlier page load
+  and then the app's Back lands on Pantry` (a new document, then the browser's Back into the old
+  one). The tests also check the stored list after each Back, so a push that adds the page again
+  fails them.
+- **The plan's second mutation was wrong.** Removing R2 leaves `user who used the browser's Back
+  from the Tags list…` GREEN: in one document R5 gives the same cut by index (the B.3 note says
+  the same). Only the new cross-document test goes red without R2. The test the plan named goes
+  red when the tracker stores no index and no key (the tracker before B.3).
+- The mocked-router file has 2 new tests: `saves the cut history before it pushes the target`
+  (call order) and `pushes a fallback with its search string`.
+- `src/test/setup.ts` removes `app-navigation-history` before EVERY web test, instead of a
+  `beforeEach` in each file that presses Back (B.3 review note). A test that needs a history
+  seeds it after that hook runs.
+- The 3 Back tests in `routes/items/$id.test.tsx` were listed under *must STAY green, do not
+  edit*. They could not fail on history reading (the opener was `/`, also the fallback). They now
+  seed `/?q=milk` and check the pathname AND the search string (B.1 review, finding 1).
+
 Then the Verification Gate.
 
 ---

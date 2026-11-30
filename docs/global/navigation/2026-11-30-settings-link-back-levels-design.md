@@ -176,6 +176,7 @@ call the new `goBack` after the user confirms.
 | 11 | Accepted gap (owner, 2026-11-30): after an in-app Back (for example Tags list → Milk), the browser's Back lands on the Tags list again, because the in-app Back is a push. The list no longer holds that entry, so the app's Back there goes to Pantry, not to Milk. Milk is "forward" in browser terms |
 | 12 | Out of scope, unchanged: the pantry group views' Back (same page `/`), the onboarding step Backs (steps inside one page), the user sidebar's Back (closes a panel), the Activity page's no-access link (a fixed link to General), and the dialog Cancel buttons named "Back" (close a dialog). The plan lists each with its reason (owner, 2026-11-30) |
 | 13 | The design guide gets a page about Back, *Patterns › Back Navigation* (`apps/design/src/content/docs/patterns/back-navigation.mdx`), written for designers: the page levels, the rule, the history cut (in-app Back and the browser's Back), the examples, and the Backs that do not follow the rule. A static page, no live demo (owner, 2026-11-30; plan task B.10) |
+| 14 | On desktop, a list opened from the sidebar while on a detail page (for example Tags list → tag "Dairy" → sidebar Vendors): Back returns to the detail page (the opener rule, owner answer 5). Kept as built; revisit after user feedback (owner, 2026-11-30). No code change |
 
 ## Open points for the owner
 
