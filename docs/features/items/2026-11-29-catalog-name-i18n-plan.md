@@ -1428,6 +1428,15 @@ Write it first, so it lists the work of D.3 and D.4.
   the log snapshot names are not mirrors), six stale code comments.
 - **Not done, against the plan:** `names` stays optional in the types (see the design's
   Known gaps).
+- **Gate**, 2026-11-30: `pnpm lint`, `pnpm build` (no `TS6385`), `build-storybook`,
+  `pnpm check` all exit 0. `pnpm test`: web 4945 in 445 files (4819 in 431 on `develop` at
+  `fb1f6859`), server 3269 in 98, `scripts/spec` 80 (one web test failed once under load and
+  passed alone and in a second whole run). `pnpm test:e2e:all`: `local` 233 passed / 14
+  skipped, `cloud` 266 passed / 10 skipped / 1 failed, `cloud-neon` 41 passed, `pwa` 79
+  passed. The cloud failure, `item-list-state-restore.spec.ts:470` (scroll restored with the
+  filter panel open: `scrollTop` 0 where at least 2692 was expected), passed 4 of 4 when its
+  file ran alone. Its 40 items are named Item 01 … Item 40 (zero-padded), so their name order is
+  the same with the old and the new collator.
 
 ---
 
