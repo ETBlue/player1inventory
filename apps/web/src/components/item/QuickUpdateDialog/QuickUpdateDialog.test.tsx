@@ -1249,6 +1249,42 @@ describe('QuickUpdateDialog — stock settings section', () => {
     expect(refillInput()).toHaveValue(0.5)
   })
 
+  it('user gets the numbers they typed back, not the stored ones, when Consumable is turned off and on again', async () => {
+    // Given a package item stored with target 2 and refill 1
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(
+      makeItem({
+        consumeAmount: 0.5,
+        targetQuantity: 2,
+        refillThreshold: 1,
+      }),
+      onSubmit,
+    )
+
+    // When the user raises both, then turns Consumable off and on again
+    await user.click(
+      screen.getByRole('button', { name: 'Increase target quantity' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Increase refill threshold' }),
+    )
+    await openSettings(user)
+    await user.click(consumableSwitch())
+    await user.click(consumableSwitch())
+
+    // Then the typed numbers are back (3 and 1.5, not the stored 2 and 1)
+    expect(targetInput()).toHaveValue(3)
+    expect(refillInput()).toHaveValue(1.5)
+
+    // And Update hands over those numbers and no setting
+    await user.click(updateButton())
+    const [stock, settings] = elementAt(onSubmit.mock.calls, 0)
+    expect(stock.targetQuantity).toBe(3)
+    expect(stock.refillThreshold).toBe(1.5)
+    expect(settings).toBeUndefined()
+  })
+
   it('user sees the new package unit in the Packed label before saving', async () => {
     // Given an item counted in gallons
     const user = userEvent.setup()
