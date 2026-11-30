@@ -1,0 +1,145 @@
+import type { Meta, StoryObj } from '@storybook/react'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
+import {
+  ItemSettingsChangeLines,
+  type ItemSettingsChangeLinesProps,
+  ItemSettingsChangeTables,
+} from './ItemSettingsChangeSummary'
+
+// The summary is always shown inside an open dialog, so each story mounts the
+// REAL two components inside a real, open `AlertDialog`, the same way the
+// item Info tab does. The title and the footer are the caller's, so the story
+// gives its own.
+function SummaryInDialog(props: ItemSettingsChangeLinesProps) {
+  return (
+    <AlertDialog open>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Change settings?</AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogDescription>
+          <ItemSettingsChangeLines {...props} />
+        </AlertDialogDescription>
+        <ItemSettingsChangeTables plan={props.plan} />
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+const meta = {
+  title: 'Components/Item/ItemSettingsChangeSummary',
+  component: SummaryInDialog,
+} satisfies Meta<typeof SummaryInDialog>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+// Consumable goes off: opened packs are removed at two locations, and the
+// item leaves two recipes.
+const nonConsumablePlan: ItemSettingsPlan = {
+  adjustments: [],
+  conversions: [
+    {
+      locationId: 'loc-home',
+      locationName: 'home',
+      before: {
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 1.2,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 2 },
+    },
+    {
+      locationId: 'loc-office',
+      locationName: 'office',
+      before: {
+        unpackedQuantity: 0.3,
+        targetQuantity: 1,
+        refillThreshold: 0.5,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 1, refillThreshold: 1 },
+    },
+  ],
+  toNonConsumable: true,
+  removedFromRecipes: 2,
+}
+
+export const NonConsumableWithRecipes: Story = {
+  args: {
+    plan: nonConsumablePlan,
+    fromConsumeAmount: 1,
+    toConsumeAmount: 1,
+    switchedToUnit: 'bottle',
+  },
+}
+
+// The consume amount goes from 1 to 0.5: two recipe amounts snap to it.
+const recipeAmountsPlan: ItemSettingsPlan = {
+  adjustments: [
+    {
+      recipeId: 'recipe-pancakes',
+      recipeName: 'pancakes',
+      oldAmount: 3,
+      newAmount: 3,
+    },
+    {
+      recipeId: 'recipe-omelette',
+      recipeName: 'omelette',
+      oldAmount: 1.3,
+      newAmount: 1.5,
+    },
+  ],
+  conversions: [],
+  toNonConsumable: false,
+  removedFromRecipes: 0,
+}
+
+export const RecipeAmounts: Story = {
+  args: {
+    plan: recipeAmountsPlan,
+    fromConsumeAmount: 1,
+    toConsumeAmount: 0.5,
+    switchedToUnit: 'pack',
+  },
+}
+
+// "Track in measurement" turns on (500 g per pack): every location's
+// numbers move from packs to grams.
+const unitSwitchPlan: ItemSettingsPlan = {
+  adjustments: [],
+  conversions: [
+    {
+      locationId: 'loc-home',
+      locationName: 'home',
+      before: { unpackedQuantity: 0.5, targetQuantity: 2, refillThreshold: 1 },
+      after: {
+        unpackedQuantity: 250,
+        targetQuantity: 1000,
+        refillThreshold: 500,
+      },
+    },
+  ],
+  toNonConsumable: false,
+  removedFromRecipes: 0,
+}
+
+export const UnitSwitch: Story = {
+  args: {
+    plan: unitSwitchPlan,
+    fromConsumeAmount: 1,
+    toConsumeAmount: 1,
+    switchedToUnit: 'g',
+  },
+}

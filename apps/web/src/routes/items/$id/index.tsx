@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { ItemFormValues } from '@/components/item/ItemForm'
 import { ItemForm } from '@/components/item/ItemForm'
+import {
+  ItemSettingsChangeLines,
+  ItemSettingsChangeTables,
+} from '@/components/item/ItemSettingsChangeSummary'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
@@ -367,8 +371,6 @@ function ItemInfoTab() {
   }
 
   const hasConversions = (pending?.conversions.length ?? 0) > 0
-  const hasAdjustments = (pending?.adjustments.length ?? 0) > 0
-  const removedFromRecipes = pending?.removedFromRecipes ?? 0
   const switchedToUnit =
     pending?.values.targetUnit === 'measurement'
       ? pending.values.measurementUnit
@@ -422,115 +424,20 @@ function ItemInfoTab() {
             </AlertDialogTitle>
           </AlertDialogHeader>
           {/* Exactly one description element: Radix points the dialog's
-              aria-describedby at it, so a second would duplicate the id. */}
+              aria-describedby at it, so a second would duplicate the id.
+              `ItemSettingsChangeLines` renders only spans for it. */}
           <AlertDialogDescription>
-            {/* Turning Consumable off: the recipe line comes FIRST, then the
-                conversion line (owner request 2026-11-26). */}
-            {pending?.toNonConsumable && removedFromRecipes > 0 && (
-              <span className="block">
-                {t('items.detail.unitSwitchDialog.removedFromRecipes', {
-                  count: removedFromRecipes,
-                })}
-              </span>
-            )}
-            {hasConversions && (
-              <span
-                className={
-                  pending?.toNonConsumable && removedFromRecipes > 0
-                    ? 'mt-2 block'
-                    : 'block'
-                }
-              >
-                {pending?.toNonConsumable
-                  ? t(
-                      'items.detail.unitSwitchDialog.nonConsumableDescription',
-                      {
-                        unit: switchedToUnit,
-                      },
-                    )
-                  : t('items.detail.unitSwitchDialog.description', {
-                      unit: switchedToUnit,
-                    })}
-              </span>
-            )}
-            {hasAdjustments && pending && (
-              <span className={hasConversions ? 'mt-2 block' : 'block'}>
-                {t('items.detail.recipeAdjustDialog.description', {
-                  from: item.consumeAmount,
-                  to: pending.values.consumeAmount,
-                })}
-              </span>
+            {pending && (
+              <ItemSettingsChangeLines
+                plan={pending}
+                fromConsumeAmount={item.consumeAmount}
+                toConsumeAmount={pending.values.consumeAmount}
+                switchedToUnit={switchedToUnit}
+              />
             )}
           </AlertDialogDescription>
 
-          {/* Grouped one row per location: three fields × N locations listed
-              field-by-field would be an unreadable wall, and the location is
-              the thing the user needs to recognise. */}
-          {hasConversions && pending && (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-foreground-muted">
-                    <th className="pb-1 pr-2">
-                      {t('items.detail.unitSwitchDialog.locationHeader')}
-                    </th>
-                    <th className="pb-1 pr-2">
-                      {t('items.detail.unitSwitchDialog.unpackedHeader')}
-                    </th>
-                    <th className="pb-1 pr-2">
-                      {t('items.detail.unitSwitchDialog.targetHeader')}
-                    </th>
-                    <th className="pb-1">
-                      {t('items.detail.unitSwitchDialog.refillHeader')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pending.conversions.map((c) => (
-                    <tr key={c.locationId}>
-                      <td className="capitalize pr-2">{c.locationName}</td>
-                      <td className="pr-2 whitespace-nowrap">
-                        {c.before.unpackedQuantity} → {c.after.unpackedQuantity}
-                      </td>
-                      <td className="pr-2 whitespace-nowrap">
-                        {c.before.targetQuantity} → {c.after.targetQuantity}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {c.before.refillThreshold} → {c.after.refillThreshold}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {hasAdjustments && pending && (
-            <table className="w-full text-sm mt-2">
-              <thead>
-                <tr className="text-left text-foreground-muted">
-                  <th className="pb-1">
-                    {t('items.detail.recipeAdjustDialog.recipeHeader')}
-                  </th>
-                  <th className="pb-1">
-                    {t('items.detail.recipeAdjustDialog.currentHeader')}
-                  </th>
-                  <th className="pb-1">
-                    {t('items.detail.recipeAdjustDialog.newHeader')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pending.adjustments.map((adj) => (
-                  <tr key={adj.recipeId}>
-                    <td className="capitalize">{adj.recipeName}</td>
-                    <td>{adj.oldAmount}</td>
-                    <td>{adj.newAmount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          {pending && <ItemSettingsChangeTables plan={pending} />}
 
           <AlertDialogFooter>
             <AlertDialogCancel onClick={handleCancelAdjustments}>
