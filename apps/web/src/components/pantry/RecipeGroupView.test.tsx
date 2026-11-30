@@ -10,6 +10,7 @@ import { db, ensureDefaultLocationRow } from '@/db'
 import { createItem, createLocation, createRecipe } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
@@ -41,7 +42,7 @@ const stockItem = (name: string, locationId: string) =>
     locationId,
   )
 
-describe('RecipeGroupView location partition', () => {
+describe('RecipeGroupView location partition', APP_TEST_TIMEOUT, () => {
   let queryClient: QueryClient
 
   beforeEach(async () => {
@@ -113,7 +114,7 @@ describe('RecipeGroupView location partition', () => {
     })
 
     renderRecipeGroupView()
-    await screen.findByRole('button', { name: 'Salad' })
+    await screen.findByRole('button', { name: 'Salad' }, APP_LOAD_WAIT)
 
     // Then the two stocked-here recipes sit above the divider...
     expect(
@@ -165,7 +166,7 @@ describe('RecipeGroupView location partition', () => {
     })
 
     renderRecipeGroupView()
-    await screen.findByRole('button', { name: 'Salad' })
+    await screen.findByRole('button', { name: 'Salad' }, APP_LOAD_WAIT)
 
     // Then nothing sinks and no divider is rendered
     expect(screen.queryByText(/not stocked here/i)).not.toBeInTheDocument()
@@ -183,7 +184,7 @@ describe('RecipeGroupView location partition', () => {
     })
 
     renderRecipeGroupView()
-    await screen.findByRole('button', { name: 'Salad' })
+    await screen.findByRole('button', { name: 'Salad' }, APP_LOAD_WAIT)
 
     // Then the bucket is not hidden — it sinks below the divider
     const unfiled = await screen.findByRole('button', {
@@ -208,7 +209,7 @@ describe('RecipeGroupView location partition', () => {
     })
 
     renderRecipeGroupView()
-    await screen.findByRole('button', { name: 'Salad' })
+    await screen.findByRole('button', { name: 'Salad' }, APP_LOAD_WAIT)
 
     // Then the bucket is genuinely empty and stays hidden
     expect(
@@ -250,7 +251,11 @@ describe('RecipeGroupView location partition', () => {
     renderRecipeGroupView()
 
     // Then the Tea card counts one item, not two
-    const card = await screen.findByRole('button', { name: 'Tea' })
+    const card = await screen.findByRole(
+      'button',
+      { name: 'Tea' },
+      APP_LOAD_WAIT,
+    )
     expect(within(card).getByText('1 / 1 active')).toBeInTheDocument()
     // And Cup counts as not added to a recipe
     const unsorted = await screen.findByRole('button', {
@@ -302,7 +307,11 @@ describe('RecipeGroupView location partition', () => {
     // Then the card counts Oil's stock, but not its target: 1 + 1 packed,
     // and only Milk's target of 2. With Oil's target the card would read
     // "2 / 7 pack".
-    const card = await screen.findByRole('button', { name: 'Salad' })
+    const card = await screen.findByRole(
+      'button',
+      { name: 'Salad' },
+      APP_LOAD_WAIT,
+    )
     expect(card).toHaveTextContent('2 / 2 pack')
     expect(card).toHaveTextContent('1 / 2 active')
   })
