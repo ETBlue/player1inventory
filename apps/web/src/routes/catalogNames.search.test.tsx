@@ -207,7 +207,9 @@ describe('search by every name in a TW app (D.4)', APP_TEST_TIMEOUT, () => {
     renderAt('/cooking?q=Pancake')
     const main = await mainArea()
     await main.findByRole('checkbox', { name: '鬆餅' }, APP_LOAD_WAIT)
-    expect(main.getByRole('button', { name: /Create/ })).toBeInTheDocument()
+    expect(
+      await main.findByRole('button', { name: /Create/ }, APP_LOAD_WAIT),
+    ).toBeInTheDocument()
   })
 
   const itemsTab = {
@@ -228,7 +230,11 @@ describe('search by every name in a TW app (D.4)', APP_TEST_TIMEOUT, () => {
       expect(main.queryByText('雞蛋')).not.toBeInTheDocument()
       // A control for the next test: "mil" is no item's whole name, so
       // Create is offered, and the check below can see the button
-      expect(main.getByRole('button', { name: '新增品項' })).toBeInTheDocument()
+      // `findByRole`: the button can render after the list (it failed 2 of
+      // about 9 runs with `getByRole`)
+      expect(
+        await main.findByRole('button', { name: '新增品項' }, APP_LOAD_WAIT),
+      ).toBeInTheDocument()
     })
 
     it(`user is not offered Create for "Milk" on the ${tab} Items tab`, async () => {
