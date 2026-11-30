@@ -116,13 +116,14 @@ export const RecipeAmounts: Story = {
 }
 
 // "Track in measurement" turns on (500 g per pack): every location's
-// numbers move from packs to grams.
+// numbers move from packs to grams. The location name has mixed casing on
+// purpose: it must show as stored (root CLAUDE.md, Name Display Convention).
 const unitSwitchPlan: ItemSettingsPlan = {
   adjustments: [],
   conversions: [
     {
-      locationId: 'loc-home',
-      locationName: 'home',
+      locationId: 'loc-garage',
+      locationName: 'my Garage',
       before: { unpackedQuantity: 0.5, targetQuantity: 2, refillThreshold: 1 },
       after: {
         unpackedQuantity: 250,

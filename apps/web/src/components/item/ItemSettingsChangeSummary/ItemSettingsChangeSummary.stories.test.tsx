@@ -54,11 +54,27 @@ describe('ItemSettingsChangeSummary stories smoke tests', () => {
     expect(
       screen.getByRole('columnheader', { name: 'Location' }),
     ).toBeInTheDocument()
-    expect(rowCells('home')).toEqual([
-      'home',
+    expect(rowCells('my Garage')).toEqual([
+      'my Garage',
       '0.5 → 250',
       '2 → 1000',
       '1 → 500',
     ])
+  })
+
+  it('user sees a location name as stored, with no capitalize class', () => {
+    // Given a location stored with mixed casing
+    render(<UnitSwitch />)
+
+    // Then its cell keeps the stored casing and carries no capitalize class
+    const cell = screen.getByRole('cell', { name: 'my Garage' })
+    expect(cell.className).not.toMatch(/capitalize/)
+  })
+
+  it('user sees a recipe name in title case, as every recipe name is', () => {
+    render(<RecipeAmounts />)
+    expect(screen.getByRole('cell', { name: 'omelette' }).className).toMatch(
+      /capitalize/,
+    )
   })
 })

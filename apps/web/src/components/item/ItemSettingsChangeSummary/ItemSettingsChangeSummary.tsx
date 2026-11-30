@@ -6,8 +6,10 @@ import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 // amounts that change. The item Info tab's converted amounts dialog uses it,
 // and so will the quick edit dialog's confirm (plan
 // `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`, task
-// Q.2). The markup was moved here from `routes/items/$id/index.tsx` without
-// change.
+// Q.2). The markup was moved here from `routes/items/$id/index.tsx`, with one
+// change: the location cell no longer has `capitalize`. A location name is
+// shown as stored ("my Garage"), the root CLAUDE.md's Name Display
+// Convention. A recipe name keeps `capitalize`, like every recipe name.
 //
 // Two parts, because a dialog may hold only ONE description element: Radix
 // points the dialog's `aria-describedby` at it, so a second would duplicate
@@ -108,7 +110,7 @@ export function ItemSettingsChangeTables({
             <tbody>
               {plan.conversions.map((c) => (
                 <tr key={c.locationId}>
-                  <td className="capitalize pr-2">{c.locationName}</td>
+                  <td className="pr-2">{c.locationName}</td>
                   <td className="pr-2 whitespace-nowrap">
                     {c.before.unpackedQuantity} → {c.after.unpackedQuantity}
                   </td>
