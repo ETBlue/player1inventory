@@ -1965,6 +1965,41 @@ describe('targetUnit change — per-location stock conversion', () => {
     expect((await getItem(item.id))?.targetUnit).toBe('package')
   })
 
+  it('user sees the unit they switch to named in the tracking unit dialog', async () => {
+    const user = userEvent.setup()
+
+    // Given an item tracked in grams, with "bag" as its package unit (not the
+    // default "pack", so a line that drops the package unit is seen)
+    const item = await createItem({
+      name: 'Rice',
+      tagIds: [],
+      packageUnit: 'bag',
+      measurementUnit: 'g',
+      amountPerPackage: 500,
+      targetUnit: 'measurement',
+      consumeAmount: 100,
+      targetQuantity: 1000,
+      refillThreshold: 200,
+      packedQuantity: 2,
+      unpackedQuantity: 250,
+    })
+
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+
+    // When the user switches tracking to packages and saves
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the dialog says the item is now tracked in bags
+    const dialog = await screen.findByRole('alertdialog')
+    expect(
+      within(dialog).getByText(/^Now tracking in bag\./),
+    ).toBeInTheDocument()
+  })
+
   it('user turning Consumable off drops opened stock and rounds target and refill up to whole packs in every location', async () => {
     const user = userEvent.setup()
 
