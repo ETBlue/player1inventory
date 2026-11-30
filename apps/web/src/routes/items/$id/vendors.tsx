@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useItem, useUpdateItem, useVendors } from '@/hooks'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
@@ -23,6 +24,7 @@ export const Route = createFileRoute('/items/$id/vendors')({
 
 function VendorsTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const { data: vendors } = useVendors()
@@ -145,7 +147,7 @@ function VendorsTab() {
                   : undefined
               }
             >
-              {vendor.name}
+              {displayName(vendor)}
               {isAssigned && <X className="ml-1 h-3 w-3" />}
             </Badge>
           )

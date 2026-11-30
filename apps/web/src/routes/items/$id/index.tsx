@@ -27,6 +27,7 @@ import {
   useUpdateItem,
 } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
@@ -168,6 +169,7 @@ type PendingSave = ItemSettingsPlan & {
 
 function ItemInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const updateItem = useUpdateItem()
@@ -459,7 +461,7 @@ function ItemInfoTab() {
             buttonClassName="w-full max-w-2xl mt-4"
             dialogTitle={t('items.detail.deleteDialog.title')}
             dialogDescription={t('items.detail.deleteDialog.description', {
-              name: item.name,
+              name: displayName(item),
             })}
             onDelete={handleDelete}
           />

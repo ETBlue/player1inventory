@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useItem } from '@/hooks'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   useCreateRecipe,
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/items/$id/recipes')({
 
 function RecipesTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const { data: recipesData } = useRecipes()
@@ -166,7 +168,7 @@ function RecipesTab() {
                   : undefined
               }
             >
-              {recipe.name}
+              {displayName(recipe)}
               {isAssigned && <X className="ml-1 h-3 w-3" />}
             </Badge>
           )

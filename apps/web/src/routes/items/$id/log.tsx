@@ -5,6 +5,7 @@ import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent } from '@/components/ui/card'
 import { useItem, useItemLogs, useVendors } from '@/hooks'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
   formatLogDelta,
@@ -40,6 +41,7 @@ function ItemHistoryRoute() {
 // `lib/inventoryLogDisplay.ts`; this component only lays it out.
 function ItemHistory() {
   const { t, i18n } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const { data: logs = [], isLoading } = useItemLogs(id)
@@ -50,13 +52,17 @@ function ItemHistory() {
   // Current names, so a renamed vendor or recipe shows its new name. A
   // deleted one falls back to the name the row stored.
   const names = useMemo<LogNameLookup>(() => {
-    const vendorById = new Map((vendors ?? []).map((v) => [v.id, v.name]))
-    const recipeById = new Map((recipes ?? []).map((r) => [r.id, r.name]))
+    const vendorById = new Map(
+      (vendors ?? []).map((v) => [v.id, displayName(v)]),
+    )
+    const recipeById = new Map(
+      (recipes ?? []).map((r) => [r.id, displayName(r)]),
+    )
     return {
       vendorName: (vendorId) => vendorById.get(vendorId),
       recipeName: (recipeId) => recipeById.get(recipeId),
     }
-  }, [vendors, recipes])
+  }, [vendors, recipes, displayName])
 
   // Older purchase rows of the no-vendor cart stored the translated text
   // "No vendor" as the vendor name, in the language of the day.
