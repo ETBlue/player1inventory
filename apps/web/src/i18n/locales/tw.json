@@ -49,7 +49,26 @@
       "en": "英文",
       "tw": "繁體中文"
     },
-    "nameInLanguage": "{{label}}（{{language}}）"
+    "nameInLanguage": "{{label}}（{{language}}）",
+    "templateApply": {
+      "title": "套用範本：{{name}}",
+      "description": "選擇要帶入表單的項目。按下「套用」之前，不會有任何變更。",
+      "namesHeading": "名稱",
+      "tagsHeading": "標籤",
+      "unitsLabel": "單位",
+      "consumeLabel": "每次消耗量",
+      "empty": "空白",
+      "change": "{{from}} → {{to}}",
+      "line": "{{label}}：{{value}}",
+      "alreadySet": "{{value}}（已設定）",
+      "alreadyAdded": "{{name}}（已加入）",
+      "missingTag": "{{name}}（此家庭還沒有這個標籤）",
+      "linkedNote": "需要同時套用上面的單位。",
+      "apply": "套用",
+      "appliedSummary": "範本帶入：{{list}}",
+      "listSeparator": "；",
+      "nameSeparator": "、"
+    }
   },
   "shopping": {
     "title": "購物",

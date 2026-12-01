@@ -49,7 +49,26 @@
       "en": "English",
       "tw": "Traditional Chinese"
     },
-    "nameInLanguage": "{{label}} ({{language}})"
+    "nameInLanguage": "{{label}} ({{language}})",
+    "templateApply": {
+      "title": "Use template: {{name}}",
+      "description": "Choose what to copy into the form. Nothing changes until you press Apply.",
+      "namesHeading": "Name",
+      "tagsHeading": "Tags",
+      "unitsLabel": "Units",
+      "consumeLabel": "Amount per consume",
+      "empty": "empty",
+      "change": "{{from}} → {{to}}",
+      "line": "{{label}}: {{value}}",
+      "alreadySet": "{{value}} (already set)",
+      "alreadyAdded": "{{name}} (already added)",
+      "missingTag": "{{name}} (not in this household yet)",
+      "linkedNote": "Needs the units above.",
+      "apply": "Apply",
+      "appliedSummary": "From the template: {{list}}",
+      "listSeparator": "; ",
+      "nameSeparator": ", "
+    }
   },
   "shopping": {
     "title": "Shopping",
