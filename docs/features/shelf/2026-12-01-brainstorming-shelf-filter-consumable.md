@@ -1,0 +1,95 @@
+# Brainstorming: a Consumable rule on filter shelves
+
+Date: 2026-12-01. Owner and main session. Branch `feature/shelf-filter-consumable`, from
+`origin/develop` at `1967380b`.
+
+Design: `2026-12-01-shelf-filter-consumable-design.md`. Plan:
+`2026-12-01-shelf-filter-consumable-plan.md`.
+
+## The request (owner)
+
+A filter shelf can filter by tags, vendors and recipes. The owner wants it to filter by
+**Consumable** too, so a shelf can hold, for example, only the cups and plates (not
+consumable) or only the food (consumable).
+
+## What the code does today (checked)
+
+| Part | Today |
+|---|---|
+| Shelf rule | `FilterConfig` (`packages/types/src/index.ts:324`): `tagIds`, `vendorIds`, `recipeIds`. Stored as a JSON column in cloud (`Shelf.filterConfig Json?`, `apps/server/prisma/schema.prisma:291`) and inside the Dexie row in local |
+| Matching | web only: `matchesFilterConfig` (`apps/web/src/lib/shelfUtils.ts:14`) |
+| Item flag | `Item.consumable?: boolean`, read through `isConsumable` (`packages/types/src/index.ts:65-80`) |
+| Item list filter | `ConsumableFilter` = `'all' \| 'consumable' \| 'notConsumable'`, URL `f_consumable=yes\|no` (`lib/filterUtils.ts:95-110`) |
+| Recipes | only consumable items can be in a recipe. The server refuses a new link with `NOT_CONSUMABLE` (`apps/server/src/lib/consumable.ts`); turning an item non-consumable deletes its recipe links (`updateItem`, `item.resolver.ts:358-359`; local `updateItem`, `db/operations.ts:532`) |
+| Add to shelf | `ShelfFilterPicksDialog` asks one question per unmet axis; the write is one transaction (`applyShelfFilterPicksBatch`, `db/operations.ts:702`; `applyShelfFilterPicks`, `shelf.resolver.ts:154`) |
+
+## Decisions
+
+### Q1. What values does the rule take?
+
+**Answer (owner, 2026-12-01):** an optional `consumable` rule with the values
+`consumable` and `notConsumable`. No value means "Any". These are the same three states as
+the item list's Consumable filter (`f_consumable=yes|no`). A shelf whose ONLY rule is
+Consumable is a valid filter shelf.
+
+**Why:** one set of words and values for "consumable" across the app. The item list
+filter already uses `'consumable' | 'notConsumable'`, so the shelf rule can reuse the type.
+
+### Q2. What happens when a searched item has the other value?
+
+**Answer (owner, 2026-12-01):**
+
+- In the "Add to shelf" dialog (`ShelfFilterPicksDialog`), the item gets a **Consumable**
+  row: "Mark as consumable" or "Mark as not consumable", already picked.
+- Turning an item non-consumable removes it from its recipes. The row says how many.
+- A new item created from that search gets the shelf's value directly.
+- The flag change and the other picks are saved in ONE write: local
+  `applyShelfFilterPicksBatch`, cloud `applyShelfFilterPicks` with a new optional
+  `consumable` input. The cloud write deletes the recipe links with the same rule as
+  `updateItem`, inside its transaction.
+
+**Why:** the dialog already exists to confirm what will be written to the item. A change
+that also removes recipe links must be seen before it happens, the same as on the item
+page ("Mark as not consumable?", "It will be removed from N recipes").
+
+### Q3. What about "Not consumable" plus a recipe rule?
+
+"Not consumable" and a recipe rule can never both match: a recipe holds consumable items
+only (`NOT_CONSUMABLE`).
+
+**Answer (owner, 2026-12-01):** the settings page blocks it.
+
+- While "Not consumable" is chosen, the Recipes section is disabled, with the note
+  "Recipes hold consumable items only".
+- Choosing "Not consumable" while recipes are selected asks first, then clears the
+  recipes.
+- The same in `AddShelfDialog`.
+
+**Why:** a shelf that can never hold an item is a mistake the person cannot see. Asking
+first keeps the person in control of the recipe filters they set.
+
+### Q4. Technical shape (proposed by the main session, approved by the owner)
+
+- Server GraphQL: an optional field on `FilterConfig` and `FilterConfigInput`, as a
+  nullable enum `ConsumableRule { consumable notConsumable }`; an optional
+  `consumable: Boolean` on `ApplyShelfFilterPicksInput`.
+- No Prisma migration: `filterConfig` is a JSON column.
+- The web selects a new field, so it ships in TWO releases: PR A server first (wait for
+  Railway), then PR B web.
+- Matching stays web-only.
+- Backups keep the field.
+- Every place that copies `filterConfig` key by key must keep the new key, with a test that
+  fails if it is dropped.
+
+## Points the design added while checking the code
+
+These were not asked. The design records each as a decision (C-numbers), and the plan's
+owner questions list the ones that need an answer.
+
+| Point | What was found | Design decision |
+|---|---|---|
+| A measurement item | the item page turns "Track in measurement" off when Consumable goes off, and the quick edit dialog blocks it for a measurement item (`pantry.quickUpdate.settings.consumableOnInfoTab`). A flag-only write would leave a non-consumable item tracked in grams | C11: the search row shows that same note instead of **Add to shelf** |
+| Opened stock | the item page and the quick edit dialog also drop opened stock and round target and refill up at every location when Consumable goes off (`lib/itemSettingsChange.ts`). The picks write is flag-only | C12: accepted for PR B, the read side already handles it (non-consumable amount design, *Old data*). Owner question 1 |
+| An old web bundle | an old bundle's `updateShelf` sends `filterConfig` without the new key, which would erase the rule | C6: the server keeps the stored rule when the key is absent |
+| The shelf page's own Consumable filter | the brief said it "keeps narrowing further". On a real shelf the filter row is hidden (`hideFiltersToggle={!isUnsorted}`, `ShelfDetailView.tsx:485`); only the Unsorted shelf shows it | no change; the design says so |
+| Create from search | on a filter shelf today, a created item gets NO tags, vendor or recipe from the rule (`handleCreateFromSearch`, `ShelfDetailView.tsx`). Only the Consumable value is new | C14; a known gap |
