@@ -1699,6 +1699,50 @@ keep tested.
   with `targetUnit: 'measurement'` as empty.
 - Gate.
 
+**As built / corrections (P.3):**
+
+- `lib/applyTemplate.ts`: `templateRows(current, entry, tagMatches?)`, `defaultChoices`,
+  `applyChoices`, `withUnitsChoice` / `withConsumeChoice` (a checkbox press, with the D26 link),
+  `matchTemplateTags(keys, tags, tagTypes)` and `unitNames(key)`. The household tags are a third
+  argument (`tagMatches`), not part of `current`. `current` holds `names`, and for items
+  `settings` (the units, the amount per package, the consume amount, `targetUnit`, `consumable`)
+  and `tagIds`. A caller with no such fields leaves them out, and the dialog shows no such rows.
+- A unit field that holds only part of the template unit (`{ tw: '瓶' }` for the bottle) counts as
+  "empty": nothing is lost, and Apply adds the other language. A name or unit equal in a
+  different case counts as "same" and is not re-applied.
+- **The D26 link is a little wider than the design:** the consume row is linked when the template
+  consumes in its measurement unit and the item does not already have that measurement unit AND
+  that amount per package. The item form also needs the amount per package to track in a
+  measurement unit (`amountPerPackageError`), and `NewItemDialog` has no check at all, so
+  without it a create could get "consume 250 mL" with no amount per package.
+- A non-consumable item (`consumable: false`) gets no consume row: it counts whole pieces.
+- `components/item/ApplyTemplateDialog/`: `ApplyTemplateDialog` (draws the rule) and
+  `ApplyItemTemplateDialog` (reads `useTags` / `useTagTypes` and passes `matchTemplateTags`;
+  mounted only while a template is picked, and opens once both lists have loaded, so the
+  default choices see the real tags).
+- **The item Info tab offers no tag rows.** `ItemForm` has no tag field (the item Tags tab edits
+  tags and writes them on its own Save), so Apply could not put a tag into the form as an
+  unsaved change. The item Info tab passes no `tagIds`, and the dialog lists no tags there.
+  `NewItemDialog` does offer them: the create sends the applied `tagIds`.
+- **A template tag the household does not have** is listed ("not in this household yet") with no
+  checkbox. `TODO(P.4)` comments mark the two places P.4 changes: the "missing" row in
+  `ApplyTemplateDialog.tsx` and the header of `ApplyItemTemplateDialog.tsx`. `applyChoices`
+  skips a "missing" row.
+- `NewItemDialog` keeps the applied names, measurement unit, amount per package, consume amount
+  and tags in state, lists the ones it has no field for under its fields ("From the template:
+  …"), and passes them to `useCreateItem`. It still sends no `consumeAmount` when no template
+  gave one.
+- `AddNameDialog` hosts the apply dialog itself. Its `templateSuggestions` prop is now
+  `{ kind, appliedNames, onApply }` (it was `{ kind, onPick }`): Apply sets the app-language text
+  through `onNameChange` and gives the whole map to `onApply`; the caller creates with
+  `namesFromField(name, language, appliedNames)` (`namesFromField` takes a third argument).
+- On the item Info tab a new `targetUnit` from Apply is the same change as the switch: Save runs
+  the same converted amounts dialog (tested in `routes/templateSuggestions.fields.test.tsx`, a
+  target of 2 packages becomes 1872 mL).
+- Review fixes from P.2: one test per member guard (`ItemForm.templates.test.tsx`);
+  `NewItemDialog` keeps the highlighted option by identity (kind + id or key), not by place;
+  `NewVendorDialog` "Enter with no highlighted row saves".
+
 ### P.4 Tags that do not exist yet
 
 - A chosen tag "exists" when a household tag `namesEqual`s either template name; with several,
