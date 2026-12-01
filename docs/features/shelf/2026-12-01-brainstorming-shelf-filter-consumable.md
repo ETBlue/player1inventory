@@ -138,3 +138,49 @@ turned off. (C13.)
 
 **Answer (owner):** recommended option A. Reuse the item filter's labels: "All",
 "Consumable", "Not consumable". (C17, C20.)
+
+## Third round (owner, 2026-12-01)
+
+### Q9. Can the person change the new numbers?
+
+**Answer (owner):** yes. In the "Mark as not consumable" summary, the new **Target** and
+**Refill** of each location are number fields, filled with the suggested values. Opened stays
+fixed at 0. Whole numbers, 0 or more; an error turns Add off. The quick edit confirm
+"Change settings for all locations?" gets the SAME editable table, so the app has one
+behaviour everywhere. The quick edit change is its own small web-only PR.
+
+**Why (owner):** the rounded-up number is only a suggestion. The person knows how many
+pieces they want at each location.
+
+**How the design does it** (decisions C29 to C32; the plan's PR E):
+
+| Choice | Picked | Rejected, and why |
+|---|---|---|
+| Where the editable table is built | once, in PR E, as a part of `ItemSettingsChangeSummary`; PR B reuses it | built in PR B and copied into quick edit later: two copies, and quick edit would wait for the shelf feature |
+| PR order | PR E before PR B. PR E needs no server change, so it can be built while PR A waits for its release | PR E after PR B: PR B would build the component inside the shelf code, and PR E would move it |
+| Which rows are editable | the Target and Refill cells of a location row in a change that makes the item NOT consumable. Everything else stays text: Opened (always 0), the recipe amount table, the lines above the tables, and the rows of a plain unit switch on the Info tab (measurement ↔ package with Consumable unchanged) | editable unit-switch rows: the owner asked about the non-consumable change only, and a unit switch may give decimals in a measurement unit, which needs another rule |
+| Which surfaces | the shelf picks dialog (PR B), the quick edit confirm and the Info tab's "Mark as not consumable?" dialog (PR E). The Info tab uses the same component and the same plan, so leaving it out would break "one behaviour everywhere" | quick edit only |
+| Server | PR A checks every stock conversion it writes: each number finite and 0 or more; when the write leaves the item not consumable, Opened 0 and Target and Refill whole numbers (`BAD_USER_INPUT`). The check sits in the shared `lib/stockConversions.ts`, so `applyUnitSwitch` gets it too | no server check: a value typed by a person now reaches the server, and today neither `applyUnitSwitch` nor `upsertItemStock` checks any number |
+
+### Q10. The loading text
+
+**Answer (owner):** EN "Loading data…", TW 「正在讀取資料…」. The key is renamed from
+`loadingChanges` to `loadingData`.
+
+### Q11. A location the person can only view
+
+**Answer (owner):** a manager who is only a `viewer` (or has no write role) at a location
+where the item is stocked sees that location's row read-only, with the note
+`common.locationViewOnly` ("You can view this location, but not change it."), and Add is off
+BEFORE any save. Not the server's `FORBIDDEN` after Add. Use the web's location roles
+(`Location.myRole`, `usePermissions().canEditLocation`). The same rule in quick edit's confirm
+if it has the same gap. The server refusal stays as the guard.
+
+**Checked:** quick edit has the same gap. `useQuickUpdateSave` builds the plan from
+`useItemStocks(itemId)`, which lists the item's rows at every location the person has ANY
+role on (`itemStocksForItem` uses `locationIdsWithRole(ctx, 'viewer', …)`), and
+`applyUnitSwitch` refuses the whole write when one named location is below `participant`.
+The Info tab's dialog has it too. PR E fixes both; PR B uses the same rule.
+
+**Related work (planned, not part of this plan):** a "Permissions and read-only" pattern page
+in the design guide (`apps/design`), a separate docs PR by another agent.

@@ -1,22 +1,32 @@
 # Plan: a Consumable rule on filter shelves
 
 Date: 2026-12-01. Design: `2026-12-01-shelf-filter-consumable-design.md` (decisions C1 to
-C23). Brainstorming: `2026-12-01-brainstorming-shelf-filter-consumable.md`.
+C34). Brainstorming: `2026-12-01-brainstorming-shelf-filter-consumable.md`.
 
-Two PRs, in two releases, because the web selects a field and sends an argument that
-today's server does not know (root `CLAUDE.md`, *When the web needs a server change
-first*; `docs/global/ai-sop/2026-11-30-git-flow.md`, *Two releases when the web needs the
-server first*).
+Three PRs. PR A and PR B are in two releases, because PR B's web selects a field and sends
+an argument that today's server does not know (root `CLAUDE.md`, *When the web needs a
+server change first*; `docs/global/ai-sop/2026-11-30-git-flow.md`, *Two releases when the
+web needs the server first*). PR E is web only and needs no server change.
 
 | PR | Branch | From | Into | Release |
 |---|---|---|---|---|
 | A, server | `feature/shelf-filter-consumable` (this branch: the three docs, then tasks A.1 to A.7) | `origin/develop` at `1967380b` | `develop` | its own release, first |
-| B, web | `feature/shelf-filter-consumable-web` | `origin/develop` AFTER step 4 of *Deploy PR A* | `develop` | after Railway shows PR A active |
+| E, web: the editable conversion table and the view-only rows (quick edit confirm and Info tab) | `feature/stock-conversion-edit` | `origin/develop` (any time; it does not wait for PR A) | `develop` | with any batch; it needs no server change |
+| B, web: the shelf rule | `feature/shelf-filter-consumable-web` | `origin/develop` AFTER step 4 of *Deploy PR A* AND after PR E is merged into `develop` | `develop` | after Railway shows PR A active |
+
+**The order is A and E (in either order, or at the same time), then B.** PR B reuses the
+component and the helpers PR E builds (C30, C33), so PR E must be in `develop` first. PR E
+does not wait for PR A: it sends `applyUnitSwitch`, which exists today. The server check of
+numbers (C32) arrives with PR A; until then PR E's own field check is the only check, the
+same as today, when the server checks no number at all.
+
+(PR E is named "E" for "editable", not "Q": the quick edit plan already uses task names
+Q.1 to Q.10.)
 
 **Read the design first**, especially C6 (absent vs `null`), C10 (the order inside the
-transaction), C11, C12 and C24 to C28 (the stock conversion). The owner answered the four
-open questions on 2026-12-01 (brainstorming log, Q5 to Q8); the tasks below follow those
-answers.
+transaction), C11, C12 and C24 to C34 (the stock conversion, the editable table, the
+view-only rows). The owner's answers of 2026-12-01 are in the brainstorming log, Q1 to Q11;
+the tasks below follow them.
 
 **Every task:**
 
@@ -131,6 +141,8 @@ answers.
   - BEFORE the transaction, after the `requireCatalogIds` checks:
     - `stockConversions` non-empty and `input.consumable !== false` → `BAD_USER_INPUT`
       (C27), before any read;
+    - `checkStockConversions(stockConversions, { leavesNonConsumable: input.consumable ===
+      false })` (C32, built in A.4b);
     - `requireStockConversions(ctx, itemId, stockConversions)` when non-empty.
   - INSIDE the transaction, right after the `item` read and its `NOT_FOUND`
     (`:171-177`), in C10's order:
@@ -197,6 +209,32 @@ answers.
   - drop the `publishChange` call → stock test 4 red;
   - drop the C27 check → flag test 6 red.
 
+### A.4b The number check (C32), for both mutations
+
+- `lib/stockConversions.ts`: `checkStockConversions(conversions, { leavesNonConsumable })`.
+  Every given `targetQuantity`, `refillThreshold`, `packedQuantity` and `unpackedQuantity`
+  must be finite and 0 or more. With `leavesNonConsumable`: `unpackedQuantity` must be 0 or
+  absent, and `targetQuantity` and `refillThreshold` (when given) whole numbers
+  (`Number.isInteger`). Else `GraphQLError` with `code: 'BAD_USER_INPUT'`,
+  `reason: 'INVALID_STOCK_CONVERSION'`, and the location id in `extensions`.
+- `applyUnitSwitch` calls it before the transaction, with `leavesNonConsumable` = the item
+  ends not consumable: `updates.consumable === false`, or `updates.consumable` absent and
+  the stored item is not consumable (read the item's `consumable` with the scoped read the
+  resolver already makes, or one `findFirst` before the transaction; say which).
+- `applyShelfFilterPicks` calls it (A.4).
+- Before writing it, check that no current web path sends a value it refuses: the Info
+  tab's and quick edit's conversions come from `toNonConsumableQuantities` (whole numbers,
+  `Math.ceil`) or `convertTrackedQuantities` (a plain unit switch, decimals allowed:
+  `leavesNonConsumable` is false then). Write the finding in the report.
+- Tests (`lib/stockConversions.test.ts`, and one resolver test per mutation):
+  `-1` refused; `NaN` / `Infinity` cannot arrive through GraphQL `Float` (check, and test
+  what can); `2.5` target refused with `leavesNonConsumable`, accepted without; `unpacked
+  0.5` refused with it; `0` accepted; nothing written on a refusal (the stock rows and the
+  item unchanged).
+- Mutation checks: drop the `Number.isInteger` check → the `2.5` test red; drop the `>= 0`
+  check → the `-1` test red; call it after the transaction instead of before → the "nothing
+  written" test red.
+
 ### A.5 Imports keep the rule
 
 - `resolvers/import.resolver.ts`: `ImportedFilterConfig` (`:707-711`) gains
@@ -234,9 +272,11 @@ answers.
      The first real-SQL run of the shared `writeStockConversions` from this mutation;
   7. the same as 6, plus `addRecipeId`: `NOT_CONSUMABLE`, and both stock rows are unchanged
      (real SQL rolls the conversions back).
+  8. `consumable: false` with a conversion whose `targetQuantity` is `2.5` →
+     `INVALID_STOCK_CONVERSION`, nothing written.
 - Mutation checks (in `cloud`): A.2's helper removed → test 2 red; the `recipeItem.deleteMany`
   removed → test 3 red; `writeStockConversions` given the global `prisma` instead of `tx` →
-  test 7 red.
+  test 7 red; `checkStockConversions` not called → test 8 red.
 - `e2e/CLAUDE.md`: a short section for the spec (tests, why not in `NEON_SPECS`, the
   mutation results), and the new `CLOUD_SPECS` count, measured with
   `awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts | grep -c "spec\.ts'"`.
@@ -265,9 +305,109 @@ answers.
 5. On the deployed server, a quick check: the GraphQL schema has `ConsumableRule` (any
    introspection client, or open a shelf in today's web: it still works).
 
+## PR E: web, the editable conversion table and the view-only rows
+
+Branch `feature/stock-conversion-edit` from `origin/develop`. Web only. Decisions C29 to
+C34. It changes two dialogs that exist today: the quick edit confirm "Change settings for
+all locations?" (`components/item/QuickUpdateDialog/QuickUpdateDialog.tsx:962-1040`) and the
+Info tab's "Mark as not consumable?" dialog (`routes/items/$id/index.tsx`, the
+`ItemSettingsChangeTables plan={pending}` at `:483`). Plan and design for it live here,
+because the shelf feature caused it; the quick edit design
+(`docs/features/pantry/2026-11-30-quick-edit-stock-settings-design.md`) gets a short
+*Follow-up* section that links here.
+
+### E.1 The pure helpers
+
+- `lib/itemSettingsChange.ts`:
+  - `type ConversionEdits = Record<string, { targetQuantity: string; refillThreshold:
+    string }>` (by location id; strings, because a field holds text while typed);
+  - `editsFromPlan(plan)`: the suggested values (`after`) as strings;
+  - `conversionEditErrors(plan, edits)`: per location and field, `'wholeNumber'` when the
+    text is empty, not a number, negative or not whole. Only for a plan with
+    `toNonConsumable`; else `{}`;
+  - `conversionsWithEdits(plan, edits)`: `plan.conversions` with each `after.targetQuantity`
+    and `after.refillThreshold` replaced by the edited number. `unpackedQuantity` stays as
+    planned (0). A row with no edit keeps its planned values;
+  - `lockedConversionLocations(plan, canEditLocation)`: the ids in `plan.conversions` the
+    person may not write (C33).
+- Tests (`lib/itemSettingsChange.test.ts`): each error case (`''`, `'-1'`, `'1.5'`, `'abc'`,
+  `'0'` accepted, `'3'` accepted); edits change only the two fields; a plain unit switch
+  plan gives no errors and is not edited; the locked list holds only rows in
+  `plan.conversions` (a viewer location with no conversion is not listed).
+- Mutation checks: accept `'1.5'` → its test red; `conversionsWithEdits` also replaces
+  `unpackedQuantity` → its test red; `lockedConversionLocations` lists every viewer location
+  → its test red.
+
+### E.2 The table
+
+- `components/item/ItemSettingsChangeSummary/ItemSettingsChangeSummary.tsx`:
+  `ItemSettingsChangeTables` gains optional `edits`, `onEditsChange`, `errors`,
+  `lockedLocationIds`, `readOnlyRows` (location ids shown as text with a note, for C34).
+  With `edits` and a `toNonConsumable` plan: Target and Refill are `<Input type="number"
+  inputMode="numeric" min=0 step=1>` with `aria-label` `targetField` / `refillField`
+  (naming the location), `aria-invalid` and the error (`wholeNumberError`) named by
+  `aria-describedby`. A locked row: text, and `common.locationViewOnly` under it. Unpacked
+  stays text. Without `edits`: exactly today's markup.
+- Stories: `NonConsumableEditable`, `NonConsumableWithError`, `NonConsumableViewOnlyRow`.
+  Smoke tests read the inputs' values and the note, not only a header.
+- Tests (`ItemSettingsChangeSummary.test.tsx`, new): typing changes only that cell; an
+  error shows under its field; a locked row has no input; no `edits` → no input (today's
+  table).
+- Keys: `items.detail.unitSwitchDialog.wholeNumberError`, `.targetField`, `.refillField` in
+  `en.json` and `tw.json` (design section 11).
+- Mutation: render inputs for a plain unit switch plan → the "no input" test red.
+
+### E.3 The quick edit confirm
+
+- `QuickUpdateDialog`: the confirm keeps `edits` in state, set from `editsFromPlan` when it
+  opens; passes `edits`, `onEditsChange`, `errors`, `lockedLocationIds` (from
+  `usePermissions().canEditLocation`) and `readOnlyRows: [activeLocationId]`; **Apply** is
+  off when an error or a locked row exists. The note for a locked row tells the person why.
+- C34, first as a failing test: with stored target 2.5 at the active location and 5 typed
+  in the dialog, today's confirm shows `2.5 → 3` for that row while the save writes 5.
+  After the fix the active row shows `→ 5` (the dialog's values) as text with
+  `activeRowNote`. If the test does NOT fail on today's code, the design's C34 is wrong:
+  stop and report.
+- `useQuickUpdateSave`: `QuickUpdateSettingsChange` carries the edited conversions; the
+  `stockConversions` it sends are `conversionsWithEdits(plan, edits)`, without the active
+  location's row (the second write sets that row, as today).
+- Tests (`QuickUpdateDialog.test.tsx`, `hooks/useQuickUpdateSave.test.tsx` and its
+  `.cloud.test.tsx`): an edited Target is sent; Apply off on an error; a viewer location in
+  the plan (cloud) makes Apply off and no write is sent; the active row is text with the
+  note.
+- `pantry.quickUpdate.settings.activeRowNote` in both locale files.
+- Mutation checks: send `plan.conversions` instead of the edited ones → the "edited Target
+  is sent" test red; drop the locked-row rule → the viewer test red (a write is sent).
+
+### E.4 The Info tab dialog
+
+- `routes/items/$id/index.tsx`: the dialog that shows `ItemSettingsChangeTables
+  plan={pending}` (`:483`) passes the same edit props when `pending.toNonConsumable`; Save
+  in the dialog is off on an error or a locked row; the `applyUnitSwitch` call sends the
+  edited conversions. A plain unit switch: no change.
+- Tests (`routes/items/$id.test.tsx`, local and cloud): an edited refill is written; a
+  plain unit switch shows no input; a viewer location (cloud) turns Save off.
+- Mutation: ignore the edits in the write → the "edited refill is written" test red.
+
+### E.5 E2E, docs and the gate
+
+- Extend `e2e/tests/quick-edit-stock-settings.spec.ts` (in `CLOUD_SPECS` already): test 3
+  (Consumable off, two locations) also edits the OTHER location's Target in the confirm and
+  reads it back with `readStockAt`; a cloud-only test where `E2E_USER_ID` is a household
+  `manager` and a `viewer` at the other location (`addHouseholdMember` before the page
+  opens; give the role with `setLocationRole`): Apply is off and the note shows. Axe scans
+  of the confirm with the inputs and with an error, light and dark (`checkDialogA11y`).
+- Extend `e2e/tests/consumable-items.spec.ts` for the Info tab: an edited refill in "Mark as
+  not consumable?" is stored.
+- Docs: `components/CLAUDE.md` (`ItemSettingsChangeSummary`'s edit props),
+  `routes/items/CLAUDE.md` and `hooks/CLAUDE.md` (`useQuickUpdateSave`), the quick edit
+  design's *Follow-up* section, `e2e/CLAUDE.md` (the new tests), `docs/INDEX.md`.
+- Gate (all six), then `pnpm test:e2e:all`.
+
 ## PR B: web
 
-Branch from `origin/develop` after step 4. **Do not merge before Railway shows PR A active.**
+Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is merged into
+`develop`. **Do not merge before Railway shows PR A active.**
 
 ### B.1 `shelfUtils` and the types
 
@@ -395,7 +535,11 @@ Branch from `origin/develop` after step 4. **Do not merge before Railway shows P
   `components/item/ItemSettingsChangeSummary/`, reused as they are) with
   `aria-describedby`, Add off while the plan is `null` or `'failed'`, `consumable` in
   `handleConfirm`'s `FilterPicks`. Keys `items.searchTail.filterPicks.consumableAxis`,
-  `.markConsumable`, `.markNotConsumable`, `.loadingChanges` in both locale files.
+  `.markConsumable`, `.markNotConsumable`, `.loadingData` in both locale files (EN "Loading
+  data…", TW 「正在讀取資料…」, owner answer Q10). The table gets PR E's edit props
+  (`edits` from `editsFromPlan` when the plan is first built, `errors`,
+  `lockedLocationIds` from `usePermissions().canEditLocation`); Add is also off on an error
+  or a locked row (C29, C33). No `readOnlyRows`: the shelf dialog edits no stock of its own.
   `ItemSettingsChangeLines` was written to sit inside an `AlertDialogDescription`; check its
   markup is valid inside the picks dialog's `DialogMain` (spans in a `<p>` or `<div>`), and
   say in the report if a wrapper was needed.
@@ -403,14 +547,16 @@ Branch from `origin/develop` after step 4. **Do not merge before Railway shows P
   C28): `useItemStocks(livePicksItem?.id ?? '')` and `useLocations()` only while the dialog
   is open for a consumable item on a Not consumable shelf, then `planItemSettingsChange`
   with the inputs in design section 6; `applyFilterPicks` passes `consumable` and the
-  `stockConversions` mapped from `plan.conversions` (the mapping of
+  `stockConversions` mapped from `conversionsWithEdits(plan, edits)` (the mapping of
   `hooks/useQuickUpdateSave.ts:150-153`); `handleCreateFromSearch` (C14).
 - Tests:
   - `ShelfFilterPicksDialog.test.tsx`: the row is first and picked; Add sends
     `consumable: false`; with a plan of two conversions the table shows both locations in
-    order, each with `before → after` (read one full row, not only a header); the recipe
-    line shows for N > 0 and not for 0; `null` shows "Loading…" and Add is off; `'failed'`
-    shows the read error and Add is off; the met line.
+    order, Unpacked as `before → 0` and Target and Refill as fields holding the suggested
+    values (read one full row, not only a header); an edited Target is sent; a `1.5` turns
+    Add off; a locked location row is text with the view-only note and Add is off; the
+    recipe line shows for N > 0 and not for 0; `null` shows "Loading data…" and Add is off;
+    `'failed'` shows the read error and Add is off; the met line.
   - `ShelfDetailView.test.tsx` (local, two locations with different numbers): Add sends
     `stockConversions` with each location's own `after`; a plan made while the stock rows
     are still loading is never sent (Add is off).
@@ -425,7 +571,9 @@ Branch from `origin/develop` after step 4. **Do not merge before Railway shows P
 - Mutation checks: C16's rule removed → its test red; the dialog does not send `consumable`
   → its test red; `handleCreateFromSearch` without the flag → its test red; the stock
   conversions built from the ACTIVE location only (one row) → the two-location
-  `ShelfDetailView` test red; Add enabled while the plan is `null` → its test red.
+  `ShelfDetailView` test red; Add enabled while the plan is `null` → its test red; the
+  edits ignored in `applyFilterPicks` → the "edited Target is sent" test red; the locked
+  row rule dropped → its test red.
 
 ### B.7 E2E (local and cloud)
 
@@ -454,6 +602,13 @@ Branch from `origin/develop` after step 4. **Do not merge before Railway shows P
   3. A Consumable + Breakfast shelf; search Cups; the row shows **Add to shelf** (not the
      #437 note); Add; Cups is consumable and in Breakfast. In `cloud` this is the first
      real-SQL run of C10's order through the UI.
+  2b. The same, but change Office's Target from 2 to 4 in the dialog before Add; read back
+     Office `target 4`.
+  2c. Cloud only: `E2E_USER_ID` is a household `manager` who is a `viewer` at Office (make
+     the owner another user; `addHouseholdMember` before the page opens, then
+     `setLocationRole`). The dialog shows Office's row read-only with "You can view this
+     location, but not change it.", Add is off, and nothing is written (read back: Mug
+     still consumable, Home still holds 0.5 opened).
   4. A Not consumable shelf; search Flour: the row shows the Info tab note, no button.
   5. A Not consumable shelf; create "Plates" from the search; the stored item is not
      consumable and shows on the shelf.
@@ -465,8 +620,10 @@ Branch from `origin/develop` after step 4. **Do not merge before Railway shows P
   to `a11y.spec.ts` is needed.
 - Mutation checks (each in `local` and `cloud`): `matchesFilterConfig` without the clause →
   test 1 red (Milk shows); the dialog not sending `consumable` → test 2 red (Mug still
-  consumable); `stockConversions` not sent → test 2 red (Home still holds 0.5 opened); C16
-  removed → test 3 red (no button).
+  consumable); `stockConversions` not sent → test 2 red (Home still holds 0.5 opened); the
+  edits ignored → test 2b red (Office target 2); the locked-row rule dropped → test 2c red
+  (`FORBIDDEN` shows after Add instead of Add being off); C16 removed → test 3 red (no
+  button).
 - `e2e/CLAUDE.md`: a section for the spec, the new `CLOUD_SPECS` count, and the
   `FixtureFilterConfig.consumable` field.
 
@@ -497,9 +654,17 @@ Branch from `origin/develop` after step 4. **Do not merge before Railway shows P
 | 2 | A consumable item tracked in a measurement unit (C11) | the note, no **Add to shelf** |
 | 3 | The Consumable row (C13) | one radio, already picked, cannot be turned off |
 | 4 | Wording | "All", "Consumable", "Not consumable" |
+| 5 | Editable amounts (Q9) | Target and Refill per location are number fields (whole numbers, 0 or more), in the shelf dialog AND in quick edit's confirm (and the Info tab's dialog, same component). Built once in PR E, before PR B |
+| 6 | Loading text (Q10) | "Loading data…" / 「正在讀取資料…」, key `loadingData` |
+| 7 | A view-only location (Q11) | the row is read-only with `common.locationViewOnly` and Add / Apply / Save is off before any write; the server's `FORBIDDEN` stays as the guard. Also in quick edit and the Info tab (PR E) |
+
+Related work, planned, not part of this plan: a "Permissions and read-only" pattern page in
+the design guide (`apps/design`), a separate docs PR by another agent.
 
 ## Owner questions
 
-None open. The new known gaps (design section 14) follow rules the owner already set for
-the item page's unit switch: a `viewer` location refuses the whole write, and a location
-with no role is not converted.
+1. **The Info tab is in PR E too.** The owner named the quick edit confirm. The Info tab's
+   "Mark as not consumable?" dialog shows the same table from the same plan, so PR E
+   makes its rows editable and its view-only rows read-only as well ("one behaviour
+   everywhere"). **A (recommended):** yes, include it. **B:** quick edit only; the Info tab
+   keeps the text table and the refusal after Save.
