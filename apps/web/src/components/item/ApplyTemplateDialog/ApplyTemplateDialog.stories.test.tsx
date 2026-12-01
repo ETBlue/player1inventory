@@ -32,7 +32,7 @@ describe('ApplyTemplateDialog stories smoke tests', () => {
     ).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Units' })).not.toBeChecked()
     expect(
-      screen.getByRole('checkbox', { name: 'Amount per consume' }),
+      screen.getByRole('checkbox', { name: 'Amount per Consume' }),
     ).not.toBeChecked()
   })
 
@@ -40,7 +40,7 @@ describe('ApplyTemplateDialog stories smoke tests', () => {
     render(<AlreadySet />)
     expect(screen.getByText('Units (already set)')).toBeInTheDocument()
     expect(
-      screen.getByText('Amount per consume (already set)'),
+      screen.getByText('Amount per Consume (already set)'),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
   })

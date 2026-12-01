@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
@@ -71,6 +71,8 @@ export function VendorInfoForm({
   // names into this form as unsaved changes. Cancel changes nothing.
   const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'vendor'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'vendor',
     value: names,
@@ -117,6 +119,7 @@ export function VendorInfoForm({
     >
       {/* No `capitalize`: vendor names keep their own casing */}
       <LocalizedNameField
+        ref={nameInputRef}
         id="vendor-name"
         label={t('common.nameLabel')}
         value={names}
@@ -137,6 +140,7 @@ export function VendorInfoForm({
         </Button>
       )}
       <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
         entry={pickedTemplate}
         current={{ names }}
         onApply={(next) => {

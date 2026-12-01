@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useAppLanguage } from '@/hooks/useDisplayName'
-import { nameFieldText, withNameFieldText } from '@/lib/nameField'
+import { fieldNames, nameFieldText } from '@/lib/nameField'
 import type {
   TemplateKind,
   TemplateSuggestion,
@@ -79,14 +79,12 @@ export function AddNameDialog({
   const language = useAppLanguage()
   const nameError = !name.trim() ? t('validation.required') : undefined
   // The field's map: the typed text, plus what an applied template gave
-  const names = withNameFieldText(
-    templateSuggestions?.appliedNames,
-    language,
-    name,
-  )
+  const names = fieldNames(name, language, templateSuggestions?.appliedNames)
   // The picked template; the apply dialog is open while it is set
   const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
   const nameSuggestions = useTemplateSuggestions<TemplateKind>({
     // Any kind works with no list: `onPick` is left out then
     kind: templateSuggestions?.kind ?? 'tag',
@@ -111,6 +109,7 @@ export function AddNameDialog({
               is stored under the app language (plus the names an applied
               template gave, task P.3). */}
           <LocalizedNameField
+            ref={nameInputRef}
             id="entityName"
             label={t('common.nameLabel')}
             value={names}
@@ -137,6 +136,7 @@ export function AddNameDialog({
         </DialogFooter>
       </DialogContent>
       <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
         entry={pickedTemplate}
         current={{ names }}
         onApply={(next) => {

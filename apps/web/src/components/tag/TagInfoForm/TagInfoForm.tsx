@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
@@ -111,6 +111,8 @@ export function TagInfoForm({
   // names into this form as unsaved changes. Cancel changes nothing.
   const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'tag'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tag',
     value: names,
@@ -183,6 +185,7 @@ export function TagInfoForm({
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
+        ref={nameInputRef}
         id="tag-name"
         label={t('settings.tags.tag.nameLabel')}
         value={names}
@@ -259,6 +262,7 @@ export function TagInfoForm({
         </Button>
       )}
       <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
         entry={pickedTemplate}
         current={{ names }}
         onApply={(next) => {

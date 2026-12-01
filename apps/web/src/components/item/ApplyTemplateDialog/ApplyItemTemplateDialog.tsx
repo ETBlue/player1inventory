@@ -13,7 +13,7 @@
 // Mount it only while a template is picked: it reads the tag lists, so a
 // form that never picks a template never reads them. The dialog opens once
 // both lists have loaded, so the default choices see the real tags.
-import { useMemo } from 'react'
+import { type RefObject, useMemo } from 'react'
 import { useTags, useTagTypes } from '@/hooks'
 import {
   type ApplyCurrent,
@@ -32,6 +32,8 @@ export interface ApplyItemTemplateDialogProps {
    */
   onApply: (next: ApplyCurrent, tagMatches: TemplateTagMatch[]) => void
   onCancel: () => void
+  /** Where the focus goes when the dialog closes (the name input) */
+  returnFocusRef?: RefObject<HTMLElement | null> | undefined
 }
 
 export function ApplyItemTemplateDialog({
@@ -39,18 +41,24 @@ export function ApplyItemTemplateDialog({
   current,
   onApply,
   onCancel,
+  returnFocusRef,
 }: ApplyItemTemplateDialogProps) {
   const tags = useTags()
   const tagTypes = useTagTypes()
   const ready = !tags.isLoading && !tagTypes.isLoading
+  // A list that failed: no tag is offered (an empty list would wrongly say
+  // every tag is "not in this household yet")
+  const tagsFailed = tags.isError || tagTypes.isError
   const tagMatches = useMemo(
     () =>
-      matchTemplateTags(
-        entry.template.tagKeys,
-        tags.data ?? [],
-        tagTypes.data ?? [],
-      ),
-    [entry, tags.data, tagTypes.data],
+      tagsFailed
+        ? []
+        : matchTemplateTags(
+            entry.template.tagKeys,
+            tags.data ?? [],
+            tagTypes.data ?? [],
+          ),
+    [entry, tags.data, tagTypes.data, tagsFailed],
   )
   return (
     <ApplyTemplateDialog
@@ -59,6 +67,8 @@ export function ApplyItemTemplateDialog({
       tagMatches={tagMatches}
       onApply={(next) => onApply(next, tagMatches)}
       onCancel={onCancel}
+      returnFocusRef={returnFocusRef}
+      tagsUnavailable={tagsFailed}
     />
   )
 }

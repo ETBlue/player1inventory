@@ -298,7 +298,7 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
     // The values the dialog has no field for are listed
     expect(
       screen.getByText(
-        'From the template: Measurement Unit: mL; Amount per Package: 936; Amount per consume: 250 mL; Tags: Refrigerated',
+        'From the template: Measurement Unit: mL; Amount per Package: 936; Amount per Consume: 250 mL; Tags: Refrigerated',
       ),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
@@ -315,6 +315,20 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
       targetUnit: 'measurement',
       tagIds: [fridge.id],
     })
+  })
+
+  it('an edited name after Apply drops the template other name', async () => {
+    const { user, box } = await pickMilk()
+    // Apply keeps "milk" and adds 牛奶; then the person types another name
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(box).toHaveValue('milk')
+    await user.clear(box)
+    await user.type(box, 'Oat milk')
+    await user.click(screen.getByRole('button', { name: 'Create "Oat milk"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    // 牛奶 was the name of milk, not of oat milk
+    expect(item?.names).toEqual({ en: 'Oat milk' })
   })
 
   it('Cancel changes nothing', async () => {
@@ -344,5 +358,14 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
     expect(item?.names).toEqual({ en: 'milk' })
     expect(item?.targetUnit).toBe('package')
     expect(item?.consumeAmount).toBe(1)
+  })
+
+  it.each([
+    'Apply',
+    'Cancel',
+  ])('focus goes back to the name after %s', async (button) => {
+    const { user, box } = await pickMilk()
+    await user.click(screen.getByRole('button', { name: button }))
+    await waitFor(() => expect(box).toHaveFocus())
   })
 })

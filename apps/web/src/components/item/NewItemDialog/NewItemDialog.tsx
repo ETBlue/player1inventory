@@ -25,6 +25,7 @@ import {
   rowNameIncludes,
 } from '@/lib/catalogNameRows'
 import {
+  fieldNames,
   hasAnyName,
   nameFieldText,
   namesFromField,
@@ -210,7 +211,7 @@ export function NewItemDialog({
   // What the apply dialog compares the template with: the typed name, the
   // package unit field and what an earlier Apply gave
   const templateCurrent: ApplyCurrent = {
-    names: withNameFieldText(appliedNames, language, name),
+    names: fieldNames(name, language, appliedNames),
     tagIds: applied.tagIds,
     settings: {
       packageUnitNames,
@@ -521,7 +522,7 @@ export function NewItemDialog({
         : shownUnit(packageUnitNames) || t('common.defaultPackageUnit')
     appliedParts.push(
       labelled(
-        t('common.templateApply.consumeLabel'),
+        t('items.form.consumeAmount.label'),
         `${applied.consumeAmount} ${unit}`,
       ),
     )
@@ -758,6 +759,7 @@ export function NewItemDialog({
           current={templateCurrent}
           onApply={applyTemplate}
           onCancel={() => setPickedTemplate(null)}
+          returnFocusRef={inputRef}
         />
       )}
     </Dialog>

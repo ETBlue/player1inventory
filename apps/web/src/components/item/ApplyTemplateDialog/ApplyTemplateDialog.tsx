@@ -21,7 +21,7 @@
 // **Apply** hands the new values to `onApply`; the caller writes them into
 // its form (a create dialog: part of the create; an edit form: unsaved
 // changes). **Cancel** (and Escape) calls `onCancel` and changes nothing.
-import { useId, useState } from 'react'
+import { type RefObject, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -70,6 +70,17 @@ export interface ApplyTemplateDialogProps {
   onApply: (next: ApplyCurrent) => void
   /** Cancel or Escape. Nothing changes. */
   onCancel: () => void
+  /**
+   * Where the focus goes when the dialog closes: the name input the pick
+   * came from. The dialog has no Radix trigger, so without it the focus
+   * would land on the page body.
+   */
+  returnFocusRef?: RefObject<HTMLElement | null> | undefined
+  /**
+   * Items only: the household tags could not be read. No tag row is
+   * offered, and one line says why.
+   */
+  tagsUnavailable?: boolean | undefined
 }
 
 export function ApplyTemplateDialog({
@@ -78,18 +89,27 @@ export function ApplyTemplateDialog({
   tagMatches,
   onApply,
   onCancel,
+  returnFocusRef,
+  tagsUnavailable = false,
 }: ApplyTemplateDialogProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const idPrefix = useId()
 
-  // The choices start from `defaultChoices` each time a new entry is shown
-  // (state set during render, so no frame shows the old choices).
+  // The choices start from `defaultChoices` each time the dialog OPENS,
+  // also on a second pick of the same entry (`suggest` returns the same
+  // object every time, so "a new entry" is not enough). State set during
+  // render, so no frame shows the old choices.
+  const [openedFor, setOpenedFor] = useState<TemplateSuggestion | null>(null)
+  // The last entry shown: drawn while the dialog closes
   const [shownEntry, setShownEntry] = useState<TemplateSuggestion | null>(null)
   const [choices, setChoices] = useState<ApplyChoices | null>(null)
-  if (entry !== null && entry !== shownEntry) {
-    setShownEntry(entry)
-    setChoices(defaultChoices(current, entry, tagMatches))
+  if (entry !== openedFor) {
+    setOpenedFor(entry)
+    if (entry !== null) {
+      setShownEntry(entry)
+      setChoices(defaultChoices(current, entry, tagMatches))
+    }
   }
   // While the dialog closes, it keeps drawing the last entry
   const drawn = entry ?? shownEntry
@@ -166,7 +186,16 @@ export function ApplyTemplateDialog({
 
   return (
     <Dialog open={entry !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(e) => {
+          // Back to the name input (the same fix as the quick edit
+          // confirm, a25efaa8). When it is gone, Radix's own close focus runs.
+          const target = returnFocusRef?.current
+          if (!target?.isConnected) return
+          e.preventDefault()
+          target.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t('common.templateApply.title', {
@@ -224,7 +253,18 @@ export function ApplyTemplateDialog({
                 })}
               </section>
 
-              {rows.tags.length > 0 && (
+              {tagsUnavailable && current.tagIds !== undefined && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-medium">
+                    {t('common.templateApply.tagsHeading')}
+                  </h3>
+                  <p className="text-sm text-foreground-muted">
+                    {t('common.templateApply.tagsLoadFailed')}
+                  </p>
+                </section>
+              )}
+
+              {!tagsUnavailable && rows.tags.length > 0 && (
                 <section className="space-y-2">
                   <h3 className="text-sm font-medium">
                     {t('common.templateApply.tagsHeading')}
@@ -288,19 +328,24 @@ export function ApplyTemplateDialog({
                     onCheckedChange={(checked) =>
                       setChoices(withUnitsChoice(choices, rows, checked))
                     }
-                    lines={rows.units.lines.map(lineText)}
+                    lines={[
+                      ...rows.units.lines.map(lineText),
+                      ...(rows.consume?.linked
+                        ? [t('common.templateApply.unitsLinkedNote')]
+                        : []),
+                    ]}
                   />
                 ))}
 
               {rows.consume &&
                 (rows.consume.status === 'same' ? (
                   <p className="text-sm text-foreground-muted">
-                    {alreadySet(t('common.templateApply.consumeLabel'))}
+                    {alreadySet(t('items.form.consumeAmount.label'))}
                   </p>
                 ) : (
                   <ChoiceRow
                     id={`${idPrefix}-consume`}
-                    label={t('common.templateApply.consumeLabel')}
+                    label={t('items.form.consumeAmount.label')}
                     checked={choices.consume}
                     onCheckedChange={(checked) =>
                       setChoices(withConsumeChoice(choices, rows, checked))

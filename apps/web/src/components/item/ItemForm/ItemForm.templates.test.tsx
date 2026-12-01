@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { elementAt } from '@/test/narrow'
@@ -122,7 +122,16 @@ describe('ItemForm apply dialog', () => {
     await pickMilk({ consumable: false })
     expect(screen.getByRole('checkbox', { name: 'Units' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('checkbox', { name: 'Amount per consume' }),
+      screen.queryByRole('checkbox', { name: 'Amount per Consume' }),
     ).toBeNull()
+  })
+
+  it.each([
+    'Apply',
+    'Cancel',
+  ])('focus goes back to the name after %s', async (button) => {
+    const { user, name } = await pickMilk()
+    await user.click(screen.getByRole('button', { name: button }))
+    await waitFor(() => expect(name).toHaveFocus())
   })
 })

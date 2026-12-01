@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -125,5 +125,32 @@ describe('AddNameDialog template list (P.2)', () => {
     // Enter still adds
     await user.keyboard('{Enter}')
     expect(onAdd).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['Apply', 'Apply'],
+    ['Cancel', 'Cancel'],
+  ])('focus goes back to the name after %s', async (_, button) => {
+    const user = userEvent.setup()
+    render(<Harness kind="tag" />)
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.type(box, '冷凍')
+    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
+    await screen.findByRole('dialog', { name: /use template/i })
+    await user.click(screen.getByRole('button', { name: button }))
+    await waitFor(() => expect(box).toHaveFocus())
+  })
+
+  it('focus goes back to the name after Escape', async () => {
+    const user = userEvent.setup()
+    render(<Harness kind="tag" />)
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.type(box, '冷凍')
+    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
+    await screen.findByRole('dialog', { name: /use template/i })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(box).toHaveFocus())
+    // Only the apply dialog closed
+    expect(screen.getByRole('dialog', { name: 'Add Tag' })).toBeInTheDocument()
   })
 })

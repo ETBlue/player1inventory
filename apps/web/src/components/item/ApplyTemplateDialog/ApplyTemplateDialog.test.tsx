@@ -66,11 +66,11 @@ describe('ApplyTemplateDialog', () => {
     const units = within(dialog).getByRole('checkbox', { name: 'Units' })
     expect(units).toBeChecked()
     expect(units).toHaveAccessibleDescription(
-      'Package Unit: empty → bottle · 瓶 Measurement Unit: empty → mL · 毫升 Amount per Package: empty → 936',
+      'Package Unit: empty → bottle · 瓶 Measurement Unit: empty → mL · 毫升 Amount per Package: empty → 936 Unchecking the units also unchecks Amount per Consume.',
     )
     // The consume row, linked to the unit group
     const consume = within(dialog).getByRole('checkbox', {
-      name: 'Amount per consume',
+      name: 'Amount per Consume',
     })
     expect(consume).toBeChecked()
     expect(consume).toHaveAccessibleDescription(
@@ -100,7 +100,7 @@ describe('ApplyTemplateDialog', () => {
     // Unchecking the unit group also unchecks the linked consume row
     await user.click(screen.getByRole('checkbox', { name: 'Units' }))
     expect(
-      screen.getByRole('checkbox', { name: 'Amount per consume' }),
+      screen.getByRole('checkbox', { name: 'Amount per Consume' }),
     ).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Apply' }))
     expect(onApply).toHaveBeenCalledWith({
@@ -114,7 +114,7 @@ describe('ApplyTemplateDialog', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('checkbox', { name: 'Units' }))
     await user.click(
-      screen.getByRole('checkbox', { name: 'Amount per consume' }),
+      screen.getByRole('checkbox', { name: 'Amount per Consume' }),
     )
     expect(screen.getByRole('checkbox', { name: 'Units' })).toBeChecked()
   })
@@ -133,6 +133,30 @@ describe('ApplyTemplateDialog', () => {
     await user.keyboard('{Escape}')
     expect(onCancel).toHaveBeenCalled()
     expect(onApply).not.toHaveBeenCalled()
+  })
+
+  it('a second pick of the same entry starts from new default choices', async () => {
+    // Given the dialog opened on Milk for an item named "milk" (TW empty,
+    // so TW starts checked), then closed
+    const props = { onApply: vi.fn(), onCancel: vi.fn() }
+    const { rerender } = render(
+      <ApplyTemplateDialog entry={MILK} current={NEW_ITEM} {...props} />,
+    )
+    expect(
+      screen.getByRole('checkbox', { name: 'Name (Traditional Chinese)' }),
+    ).toBeChecked()
+    rerender(<ApplyTemplateDialog entry={null} current={NEW_ITEM} {...props} />)
+
+    // When the person types a TW name and picks the SAME entry again
+    const withTw = { ...NEW_ITEM, names: { en: 'milk', tw: '鮮奶' } }
+    rerender(<ApplyTemplateDialog entry={MILK} current={withTw} {...props} />)
+
+    // Then the TW row starts unchecked: it now differs
+    expect(
+      await screen.findByRole('checkbox', {
+        name: 'Name (Traditional Chinese)',
+      }),
+    ).not.toBeChecked()
   })
 
   it('a vendor template offers names only', () => {
@@ -176,7 +200,7 @@ describe('ApplyTemplateDialog', () => {
     expect(
       screen.getByRole('checkbox', { name: '單位' }),
     ).toHaveAccessibleDescription(
-      '包裝單位：空白 → 瓶 · bottle 計量單位：空白 → 毫升 · mL 每包容量：空白 → 936',
+      '包裝單位：未設定 → 瓶 · bottle 計量單位：未設定 → 毫升 · mL 每包容量：未設定 → 936 取消勾選單位，也會取消勾選每次消耗量。',
     )
   })
 })

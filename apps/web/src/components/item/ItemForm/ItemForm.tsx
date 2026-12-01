@@ -218,6 +218,8 @@ export function ItemForm({
   // values into this form as unsaved changes (see `applyTemplate` below).
   const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'item'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'item',
     value: names,
@@ -688,6 +690,7 @@ export function ItemForm({
           {/* The app-language name, then the other languages in a fold
               (catalog names, plan task F.2) */}
           <LocalizedNameField
+            ref={nameInputRef}
             id="name"
             label={t('common.nameLabel')}
             value={names}
@@ -1308,6 +1311,7 @@ export function ItemForm({
           submitSlot,
         )}
       <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
         entry={pickedTemplate}
         current={templateCurrent}
         onApply={applyTemplate}
