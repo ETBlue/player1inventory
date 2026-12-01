@@ -1710,11 +1710,11 @@ keep tested.
 - A unit field that holds only part of the template unit (`{ tw: '瓶' }` for the bottle) counts as
   "empty": nothing is lost, and Apply adds the other language. A name or unit equal in a
   different case counts as "same" and is not re-applied.
-- **The D26 link is a little wider than the design:** the consume row is linked when the template
-  consumes in its measurement unit and the item does not already have that measurement unit AND
-  that amount per package. The item form also needs the amount per package to track in a
-  measurement unit (`amountPerPackageError`), and `NewItemDialog` has no check at all, so
-  without it a create could get "consume 250 mL" with no amount per package.
+- **The D26 link** (after the P.3 review): the consume row is linked when the template consumes
+  in its measurement unit and the item lacks that unit (no unit, or another one; a unit in one
+  language only counts as having it) OR has no amount per package. The item form needs an amount
+  per package to track in a measurement unit, and `NewItemDialog` has no check. The item's OWN
+  amount per package (500 mL a bottle) does not link: "consume 250 mL" works with it.
 - A non-consumable item (`consumable: false`) gets no consume row: it counts whole pieces.
 - `components/item/ApplyTemplateDialog/`: `ApplyTemplateDialog` (draws the rule) and
   `ApplyItemTemplateDialog` (reads `useTags` / `useTagTypes` and passes `matchTemplateTags`;
@@ -1732,6 +1732,15 @@ keep tested.
   and tags in state, lists the ones it has no field for under its fields ("From the template:
   …"), and passes them to `useCreateItem`. It still sends no `consumeAmount` when no template
   gave one.
+- **Review fixes (P.3 review):** the dialog resets its choices on every open (a second pick of
+  the same entry reused the old ones: `suggest` returns the same object); a create field keeps the
+  applied other language only while its text is still the applied name (`fieldNames` /
+  `namesFromField` in `lib/nameField.ts`; "Milk" edited to "Oat milk" no longer creates
+  `{ en: 'Oat milk', tw: '牛奶' }`); the focus goes back to the name input after Apply, Cancel or
+  Escape (`returnFocusRef`, the same fix as the quick edit confirm, `a25efaa8`); a failed tag
+  list shows "The tags could not be loaded, so none are offered."; `applyChoices` adds a tag
+  once; the consume row reuses `items.form.consumeAmount.label`; the unit group says
+  "Unchecking the units also unchecks Amount per Consume." when linked.
 - `AddNameDialog` hosts the apply dialog itself. Its `templateSuggestions` prop is now
   `{ kind, appliedNames, onApply }` (it was `{ kind, onPick }`): Apply sets the app-language text
   through `onNameChange` and gives the whole map to `onApply`; the caller creates with
