@@ -155,6 +155,43 @@ describe('item templates in the pantry Add dialog (P.2)', () => {
     expect(screen.queryByRole('option', { name: 'Milk · 牛奶' })).toBeNull()
   })
 
+  it('the highlighted row stays the same row when the list changes', async () => {
+    // Given two items that match "m", and one of them also matches "mi"
+    await createItem({ name: 'Mango', tagIds: [] }, 'another-location')
+    await createItem({ name: 'Milk tea', tagIds: [] }, 'another-location')
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'm')
+    await screen.findByRole('option', { name: 'Mango' })
+
+    // When the person arrows to the Create row
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(box).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: 'Create "m"' }).id,
+    )
+
+    // And types one more letter: one fewer item matches, so the Create
+    // row moves up one place and a template row takes its old place
+    await user.type(box, 'i')
+
+    // Then the Create row is still the highlighted one
+    expect(box).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: 'Create "mi"' }).id,
+    )
+
+    // And Enter creates the typed name; no apply dialog opens
+    await user.keyboard('{Enter}')
+    await vi.waitFor(async () => {
+      const names = (await db.items.toArray()).map((i) => i.names)
+      expect(names).toContainEqual({ en: 'mi' })
+    })
+    expect(screen.queryByRole('dialog', { name: /template/i })).toBeNull()
+  })
+
   it('household member sees no item templates', async () => {
     asHouseholdMember()
     renderDialog()

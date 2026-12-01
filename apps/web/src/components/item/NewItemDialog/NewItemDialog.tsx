@@ -42,6 +42,19 @@ import {
   type PantryItem,
 } from '@/types'
 
+// One row of the dialog's list
+type Option =
+  | { kind: 'item'; item: PantryItem }
+  | { kind: 'create'; name: string }
+  | { kind: 'template'; entry: TemplateSuggestion<'item'> }
+
+// An option's identity across lists: its kind, and its id or key
+function optionKey(opt: Option): string {
+  if (opt.kind === 'item') return `item:${opt.item.id}`
+  if (opt.kind === 'template') return `template:${opt.entry.key}`
+  return 'create'
+}
+
 interface NewItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -184,12 +197,8 @@ export function NewItemDialog({
       ? exactMatchItem
       : undefined
 
-  // Flattened option list for keyboard navigation. The create row (if present)
-  // is always last.
-  type Option =
-    | { kind: 'item'; item: PantryItem }
-    | { kind: 'create'; name: string }
-    | { kind: 'template'; entry: TemplateSuggestion<'item'> }
+  // Flattened option list for keyboard navigation: the matching items, then
+  // the create row (if present), then the template rows.
   const options = useMemo<Option[]>(() => {
     const opts: Option[] = matches.map((item) => ({ kind: 'item', item }))
     if (showCreate) opts.push({ kind: 'create', name: trimmed })
@@ -204,17 +213,29 @@ export function NewItemDialog({
     [],
   )
 
-  // Keep the highlighted index on a selectable option whenever the option set
-  // changes. Without this, a disabled (already-stocked) option sorted first —
-  // or left over from a previous, now-stale query — could sit at index 0 with
+  // Keep the highlight on the SAME option whenever the option set changes,
+  // by its identity, not its place. Typing one more letter can drop an item
+  // above the Create row, and a template row then takes the Create row's old
+  // place: keeping the place would make Enter open the apply dialog by
+  // surprise (review of catalog names task P.2). When the highlighted option
+  // is gone, the first selectable option is highlighted. Without that, a
+  // disabled (already-stocked) option sorted first could sit at index 0 with
   // no selectable option ever highlighted, making Enter (and the missing
   // Create button) a dead key even when a Create option is available further
   // down the list (PR D review 3.3).
+  const prevOptionsRef = useRef<Option[]>(options)
   useEffect(() => {
+    const prevOptions = prevOptionsRef.current
+    prevOptionsRef.current = options
     setActiveIndex((prev) => {
       if (options.length === 0) return 0
-      const prevOpt = options[prev]
-      if (prevOpt && isSelectable(prevOpt)) return prev
+      const prevOpt = prevOptions[prev]
+      if (prevOpt) {
+        const key = optionKey(prevOpt)
+        const same = options.findIndex((opt) => optionKey(opt) === key)
+        const sameOpt = options[same]
+        if (sameOpt && isSelectable(sameOpt)) return same
+      }
       const firstSelectable = options.findIndex((opt) => isSelectable(opt))
       return firstSelectable === -1
         ? Math.min(prev, options.length - 1)
