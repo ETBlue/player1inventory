@@ -19,7 +19,8 @@ interface ReadOnlyNoteProps {
  * A household `member` sees it above a catalog list (households H5 task F.5):
  * "Only a household owner or manager can add or change these."
  *
- * The page decides when to show it (`!usePermissions().canEditCatalog`). It
+ * The page decides when to show it (`roleKnown && !canEditCatalog` from
+ * `usePermissions()`). It
  * appears only once the role has loaded, so it also tells a test that the
  * missing buttons are the member rule and not the loading state.
  */
