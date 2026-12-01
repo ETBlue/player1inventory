@@ -272,6 +272,31 @@ describe('the link between the consume row and the unit group (D26)', () => {
     expect(next.settings?.packageUnitNames).toEqual({ en: 'carton' })
   })
 
+  it('an item with mL and 500 per package is not linked', () => {
+    // The item has the unit (in one language) and its own amount per
+    // package: "consume 250 mL" works without the units
+    const current = item(
+      {},
+      { measurementUnitNames: { en: 'mL' }, amountPerPackage: 500 },
+    )
+    const rows = templateRows(current, MILK)
+    expect(rows.units?.status).toBe('different')
+    expect(rows.consume?.linked).toBe(false)
+  })
+
+  it('an item with mL but no amount per package is linked', () => {
+    const current = item({}, { measurementUnitNames: { en: 'mL' } })
+    expect(templateRows(current, MILK).consume?.linked).toBe(true)
+  })
+
+  it('an item with another measurement unit is linked', () => {
+    const current = item(
+      {},
+      { measurementUnitNames: { en: 'g' }, amountPerPackage: 936 },
+    )
+    expect(templateRows(current, MILK).consume?.linked).toBe(true)
+  })
+
   it('a linked consume row starts unchecked when the unit group does', () => {
     // The measurement unit differs, so the group is unchecked
     const current = item({}, { measurementUnitNames: { en: 'g' } })
@@ -392,6 +417,21 @@ describe('tags', () => {
       matches,
     )
     expect(next.tagIds).toEqual(['t-1', 't-2'])
+  })
+
+  it('two template tags that match one household tag add it once', () => {
+    const matches = [
+      { key: 'refrigerated', names: { en: 'R', tw: 'R' }, tagId: 't-1' },
+      { key: 'drinks', names: { en: 'D', tw: 'D' }, tagId: 't-1' },
+    ]
+    const current = { names: {}, tagIds: [] }
+    const next = applyChoices(
+      current,
+      MILK,
+      defaultChoices(current, MILK, matches),
+      matches,
+    )
+    expect(next.tagIds).toEqual(['t-1'])
   })
 
   it('no tag rows when the caller gives no tag list', () => {

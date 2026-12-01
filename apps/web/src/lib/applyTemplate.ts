@@ -119,7 +119,7 @@ export interface ConsumeRow {
   /**
    * `true` when the consume row can be checked only together with the
    * unit group (D26): the template consumes in its measurement unit, and
-   * the item does not already have that unit and that amount per package.
+   * the item lacks that unit, or has no amount per package.
    */
   linked: boolean
   current: { amount: number; targetUnit: 'package' | 'measurement' }
@@ -152,6 +152,9 @@ export function unitNames(key: UnitKey): Required<LocalizedNames> {
   if (!row) throw new Error(`Unknown unit key: ${key}`)
   return { ...row.names }
 }
+
+const hasNames = (names: LocalizedNames | undefined) =>
+  Object.keys(normaliseNames(names)).length > 0
 
 const sameText = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -257,15 +260,23 @@ function consumeRow(
           current.targetUnit === DEFAULT_TARGET_UNIT
         ? 'empty'
         : 'different'
-  // D26: "consume 250 mL" needs the measurement unit, and the item form
-  // also needs the amount per package to track in it. So the row is linked
-  // to the unit group unless both are already set.
-  const needs = (field: UnitField) =>
-    units?.lines.some((line) => line.field === field && line.status !== 'same')
+  // D26: "consume 250 mL" needs the template's measurement unit, and the
+  // item form also needs an amount per package to track in it. So the row
+  // is linked to the unit group when the item lacks the unit (no unit, or
+  // another one; a unit in one language only counts as having it), or has
+  // no amount per package. Its OWN amount per package (500 mL a bottle)
+  // works with "consume 250 mL", so it does not link.
+  const line = (field: UnitField) =>
+    units?.lines.find((candidate) => candidate.field === field)
+  const measurement = line('measurementUnit')
+  const lacksUnit =
+    !!measurement &&
+    (measurement.status === 'different' || !hasNames(measurement.currentNames))
+  const lacksAmount = line('amountPerPackage')?.status === 'empty'
   const linked =
     status !== 'same' &&
     template.targetUnit === 'measurement' &&
-    !!(needs('measurementUnit') || needs('amountPerPackage'))
+    (lacksUnit || lacksAmount)
   return { status, linked, current, template }
 }
 
@@ -378,7 +389,8 @@ export function applyChoices(
     const added = rows.tags
       .filter((row) => row.status === 'new' && choices.tags[row.key])
       .map((row) => row.tagId as string)
-    next.tagIds = [...current.tagIds, ...added]
+    // Two template tags can match one household tag: add it once
+    next.tagIds = [...new Set([...current.tagIds, ...added])]
   }
 
   if (current.settings && entry.kind === 'item') {
