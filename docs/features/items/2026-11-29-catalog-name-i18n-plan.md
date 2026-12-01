@@ -1638,6 +1638,13 @@ keep tested.
 - Tests: "Snacks" in an item field suggests no tag; "milk" suggests 牛奶 in a TW app.
 - Gate.
 
+**As built / corrections (P.1):**
+
+- `suggest(kind, text)` returns `TemplateSuggestion<K>` entries: `{ kind, key, names, template }`, so
+  the apply dialog (P.3) gets the whole template row. Kinds: `item`, `tag`, `tagType`, `vendor`.
+  Template order; nothing for a blank text. `suggestionText(names, language)` is the row text
+  ("牛奶 · Milk"), with one name when both are the same ("IKEA").
+
 ### P.2 The list in the name fields
 
 - The fields of the design's *Which name fields get it* table: item (`NewItemDialog`, Info
@@ -1647,6 +1654,25 @@ keep tested.
 - A pick does not change the field; it opens the apply dialog.
 - Tests: the list shows in each field; not in the pantry search; not for a member.
 - Gate.
+
+**As built / corrections (P.2):**
+
+- The combobox of the unit list moved into a shared `components/shared/SuggestionList`
+  (`useSuggestionCombobox`), with no change in the unit list's behaviour. The template list
+  (`components/shared/TemplateSuggestions`, `useTemplateSuggestions`) uses it.
+- **`NewItemDialog` is different:** its name field already had its own inline list, so item
+  templates join that list in a "Suggested names" group after the Create row, only while the
+  Create row shows, and without a template whose name an item already has. So the name list and
+  the unit list are never two popovers.
+- Wired fields and their pick placeholders for P.3 (each a `_picked…Template` state with a
+  `TODO(P.3)` comment): `ItemForm` (item Info tab), `NewItemDialog`, `TagInfoForm` (tag Info page
+  and the Settings › Tags Add Tag dialog), `TagTypeInfoForm` (its create dialog and
+  `EditTagTypeDialog`), `VendorInfoForm`, `NewVendorDialog`, and in the routes
+  `routes/items/$id/tags.tsx` (New Tag, New Tag Type) and `routes/items/$id/vendors.tsx`
+  (New Vendor) for their `AddNameDialog`s.
+- Added beyond the design's table: the item Vendors tab's New Vendor dialog (a vendor name field,
+  like the item Tags tab's New Tag).
+- A manager's name input is a combobox now: 25 test queries changed from `textbox` to `combobox`.
 
 ### P.3 The apply dialog and its rule
 
