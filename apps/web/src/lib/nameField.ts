@@ -93,14 +93,33 @@ export function nameSave(
 }
 
 /**
- * The map a new row gets from one field: `{ [language]: text }`, trimmed.
- * `others` are names an applied template gave (catalog names task P.3);
- * they are kept, but the field's text always wins for `language`.
+ * The map of a create field (no fold), not trimmed: the text under
+ * `language`, plus the names an applied template gave (catalog names task
+ * P.3). The applied names stay only while the text is still the applied
+ * name in `language` (ignoring case and spaces at the ends). Once the person
+ * types another name, the other languages belonged to the old name, and the
+ * field has no fold to show them, so they are dropped.
+ */
+export function fieldNames(
+  text: string,
+  language: NameLanguage,
+  applied: LocalizedNames = {},
+): LocalizedNames {
+  const appliedText = applied[language]
+  const stillApplied =
+    appliedText !== undefined &&
+    appliedText.trim().toLowerCase() === text.trim().toLowerCase()
+  return withNameFieldText(stillApplied ? applied : {}, language, text)
+}
+
+/**
+ * The map a new row gets from one field: `{ [language]: text }`, trimmed,
+ * plus the applied template names while `fieldNames` keeps them.
  */
 export function namesFromField(
   text: string,
   language: NameLanguage,
-  others: LocalizedNames = {},
+  applied: LocalizedNames = {},
 ): LocalizedNames {
-  return normaliseNames({ ...others, [language]: text })
+  return normaliseNames(fieldNames(text, language, applied))
 }
