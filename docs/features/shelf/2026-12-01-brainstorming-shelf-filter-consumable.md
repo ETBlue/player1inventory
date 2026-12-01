@@ -89,7 +89,52 @@ owner questions list the ones that need an answer.
 | Point | What was found | Design decision |
 |---|---|---|
 | A measurement item | the item page turns "Track in measurement" off when Consumable goes off, and the quick edit dialog blocks it for a measurement item (`pantry.quickUpdate.settings.consumableOnInfoTab`). A flag-only write would leave a non-consumable item tracked in grams | C11: the search row shows that same note instead of **Add to shelf** |
-| Opened stock | the item page and the quick edit dialog also drop opened stock and round target and refill up at every location when Consumable goes off (`lib/itemSettingsChange.ts`). The picks write is flag-only | C12: accepted for PR B, the read side already handles it (non-consumable amount design, *Old data*). Owner question 1 |
+| Opened stock | the item page and the quick edit dialog also drop opened stock and round target and refill up at every location when Consumable goes off (`lib/itemSettingsChange.ts`). The first design made the picks write flag-only | first C12: flag only. Replaced by the owner's answer Q5 below: full conversion |
 | An old web bundle | an old bundle's `updateShelf` sends `filterConfig` without the new key, which would erase the rule | C6: the server keeps the stored rule when the key is absent |
 | The shelf page's own Consumable filter | the brief said it "keeps narrowing further". On a real shelf the filter row is hidden (`hideFiltersToggle={!isUnsorted}`, `ShelfDetailView.tsx:485`); only the Unsorted shelf shows it | no change; the design says so |
 | Create from search | on a filter shelf today, a created item gets NO tags, vendor or recipe from the rule (`handleCreateFromSearch`, `ShelfDetailView.tsx`). Only the Consumable value is new | C14; a known gap |
+
+## Second round: the four open questions (owner, 2026-12-01)
+
+The first design ended with four owner questions. The owner answered them the same day.
+
+### Q5. Opened stock when an item is marked not consumable from a shelf
+
+**Options offered:** A, change the flag only (the read side already shows whole packed
+pieces); B, do the same stock changes as the item page and the quick edit dialog.
+
+**Answer (owner): B, full conversion.** The same stock changes as the item page and the
+quick edit dialog: opened stock goes to 0 and the target and refill are rounded up to whole
+packs at every location, plus whatever else they do. The picks dialog shows the same kind of
+summary (each location `before → after`) before saving. Reuse the existing conversion code;
+keep it one write if possible, and say so plainly if it cannot be.
+
+**Why (owner):** one item, one rule. An item made non-consumable from a shelf must end in the
+same state as one made non-consumable on the item page.
+
+**How the design does it** (decisions C12, C24 to C28):
+
+| Choice | Picked | Rejected, and why |
+|---|---|---|
+| Where the write happens | extend `applyShelfFilterPicks` with an optional `stockConversions` (the input type `applyUnitSwitch` takes), and `applyShelfFilterPicksBatch` with the same, so it stays ONE transaction in both modes | (a) call `applyUnitSwitch`, then `applyShelfFilterPicks`: two transactions. If the second failed, the item would be non-consumable with converted stock but without the shelf's tags or vendor, so not on the shelf, and a retry would try the conversion again. (b) add the tag, vendor and recipe picks to `applyUnitSwitch`: it would mix the shelf write into the unit switch, and the shelf's recipe rule (refuse a non-consumable item) would have to move with it |
+| The conversion code | move the location checks and the `writeStock` loop out of `applyUnitSwitch` into `lib/stockConversions.ts`; both resolvers call them. Local: the same with the `upsertItemStock` loop of `applyUnitSwitchBatch` | a second copy in `shelf.resolver.ts`, which could drift from the first |
+| Who computes the numbers | the web, with `planItemSettingsChange`, as the Info tab and the quick edit dialog do; the server writes finished rows | the server computes them: a second copy of `toNonConsumableQuantities` on the server |
+| Where the summary shows | inside the picks dialog, under the Consumable row, with `ItemSettingsChangeLines` and `ItemSettingsChangeTables` | a second confirm on top of the picks dialog: the picks dialog already is the confirm step, so it would ask twice |
+
+Result: one write in both modes. No gap about a failed second write.
+
+### Q6. A consumable item tracked in a measurement unit
+
+**Answer (owner):** recommended option A. The search row shows "This item is tracked in a
+measurement unit. To make it not consumable, use the item's Info tab." in place of **Add to
+shelf**. (C11.) So a shelf write never changes the unit.
+
+### Q7. The Consumable row in the picks dialog
+
+**Answer (owner):** recommended option A. A one-option radio, already picked; it cannot be
+turned off. (C13.)
+
+### Q8. Wording
+
+**Answer (owner):** recommended option A. Reuse the item filter's labels: "All",
+"Consumable", "Not consumable". (C17, C20.)

@@ -4,7 +4,8 @@ Date: 2026-12-01. Branch `feature/shelf-filter-consumable`, from `origin/develop
 `1967380b`. Brainstorming: `2026-12-01-brainstorming-shelf-filter-consumable.md`. Plan:
 `2026-12-01-shelf-filter-consumable-plan.md`.
 
-Status: designed, not built.
+Status: designed, not built. Owner answers to the four open questions (2026-12-01) are in
+the brainstorming log, Q5 to Q8; this version of the design follows them.
 
 ## 1. Goals
 
@@ -32,20 +33,25 @@ flag, alone or with the tag, vendor and recipe rules.
 | C7 | `createShelf`, `bulkCreateShelves`, `bulkUpsertShelves`: write what the input says. No key means no rule | a create has nothing stored to keep. An import restores the file as it was, the same rule as `Item.consumable` in a backup (a file with no value writes the default) |
 | C8 | A `FilterConfig.consumable` field resolver answers `null` for any stored value that is not one of the two enum names | the column has no schema. A hand-edited row would otherwise make the enum serializer throw, and one bad row would fail the whole `shelves` query |
 | C9 | The server does NOT refuse "Not consumable" plus recipe ids | owner answer Q3 puts the block in the web. A rule that matches nothing harms no data; refusing it would also refuse an import of such a file |
-| C10 | `applyShelfFilterPicks(input.consumable)`: inside the existing transaction, after reading the item and BEFORE the tag, vendor and recipe writes: when the value is given and differs from the stored one, write it; when it is `false`, `tx.recipeItem.deleteMany({ where: { itemId } })`. The recipe check then reads the NEW value. So `consumable: true` with `addRecipeId` lets a non-consumable item join a recipe, and `consumable: false` with `addRecipeId` is refused with `NOT_CONSUMABLE` and nothing is written | owner answer Q2. The same delete rule as `updateItem` (`item.resolver.ts:358-359`). One transaction, so a refusal rolls back the flag too |
-| C11 | A consumable item tracked in a measurement unit (`targetUnit === 'measurement'`) cannot be marked not consumable from a shelf. Its search row shows the note `pantry.quickUpdate.settings.consumableOnInfoTab` ("This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.") in place of **Add to shelf**, through the existing `blockedNote` | the item page turns "Track in measurement" off with Consumable, and the quick edit dialog blocks the same case (quick edit design, owner decision P1). The server does not refuse it (`updateItem` does not either) |
-| C12 | The picks write changes the flag only. It does NOT drop opened stock or round the target and refill to whole packs at each location, as the item page and the quick edit dialog do | that needs every location's stock rows and `applyUnitSwitch`, a much larger write. The read side already counts a non-consumable item in whole packed pieces and rounds up (`getPieceCounts`; non-consumable amount design, *Old data*), and the next stock save writes `unpackedQuantity: 0`. Owner question 1 |
-| C13 | The picks dialog shows Consumable as one more axis, FIRST, with `kind: 'consumable'`: a met line "Already set: Consumable" when the item has the shelf's value; otherwise a radio group with one option, "Mark as consumable" or "Mark as not consumable", picked by default (`defaultPicksFor`), and, for "not consumable", the recipe line when the item is in at least one recipe | owner answer Q2 ("pre-checked"). A one-option radio group is what a one-vendor axis already shows, so the dialog keeps one pattern and Add keeps one rule ("every open axis is picked"). A checkbox could be unchecked, and the item would then be written but still not match. First, because it decides whether a recipe axis below it can be written |
+| C10 | `applyShelfFilterPicks` order, inside its ONE transaction, after reading the item: (1) the flag (`input.consumable`, when given and different from the stored value); (2) the stock conversions (C25); (3) when the flag became `false`, `tx.recipeItem.deleteMany({ where: { itemId } })`; (4) tags; (5) vendor; (6) recipe, whose check reads the NEW value. So `consumable: true` with `addRecipeId` lets a non-consumable item join a recipe, and `consumable: false` with `addRecipeId` is refused with `NOT_CONSUMABLE` and nothing is written | owner answer Q2. The same delete rule as `updateItem` (`item.resolver.ts:358-359`) and `applyUnitSwitch` (the delete after the recipe writes). One transaction, so a refusal rolls back the flag and the stock too |
+| C11 | A consumable item tracked in a measurement unit (`targetUnit === 'measurement'`) cannot be marked not consumable from a shelf. Its search row shows the note `pantry.quickUpdate.settings.consumableOnInfoTab` ("This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.") in place of **Add to shelf**, through the existing `blockedNote`. The server does not refuse it (`updateItem` and `applyUnitSwitch` do not either) | owner answer Q6 (2026-12-01). The item page turns "Track in measurement" off with Consumable, and the quick edit dialog blocks the same case (quick edit design, owner decision P1). Because of this rule, a shelf write never changes the unit, so the stock conversion of C12 is always "package item → non-consumable" |
+| C12 | Marking an item not consumable from a shelf does the SAME stock changes as the item page and the quick edit dialog: at every location the item is stocked in, opened stock goes to 0 and the target and the refill threshold are rounded UP to whole packs; the item leaves every recipe. The web builds the change with the existing planner, `planItemSettingsChange` (`lib/itemSettingsChange.ts:132`), with `next.consumable: false` and the item's stored unit and package size, exactly as `useQuickUpdateSave` does (`hooks/useQuickUpdateSave.ts:72-87`). Packed stock is never changed | owner answer Q5 (2026-12-01): full conversion, not flag only. Reusing the planner means the three surfaces cannot drift: the Info tab, the quick edit dialog and the shelf dialog read one rule |
+| C13 | The picks dialog shows Consumable as one more axis, FIRST, with `kind: 'consumable'`: a met line "Already set: Consumable" when the item has the shelf's value; otherwise a radio group with ONE option, "Mark as consumable" or "Mark as not consumable", picked by default (`defaultPicksFor`). It cannot be turned off. For "not consumable" the row also shows the change summary (C24) | owner answer Q7 (2026-12-01). A one-option radio group is what a one-vendor axis already shows, so the dialog keeps one pattern and Add keeps one rule ("every open axis is picked"). First, because it decides whether a recipe axis below it can be written |
 | C14 | Create from search on a filter shelf writes `consumable: false` when the rule is Not consumable. Nothing else of the rule is written, as today | owner answer Q2. A shelf whose only rule is Consumable then shows the new item at once |
 | C15 | `isFilterConfigSatisfiable` answers `false` for Not consumable plus any recipe id. Such a shelf (made by an import, an old bundle or another tab) keeps the inert "Doesn't match this shelf's filters" note | no press can make an item match it |
 | C16 | The existing `blockedNote` for a non-consumable item with an unmet recipe axis (#437) does NOT apply when the rule is Consumable: the dialog marks the item consumable first, so the recipe link is allowed | without this the row would say "cannot be added to a recipe" when the dialog could add it |
-| C17 | Settings › Shelves › Filters: a **Consumable** section, FIRST, as a Radix `RadioGroup` with three options, "All (N)", "Consumable (N)", "Not consumable (N)", saved at once like the badges. A member sees it disabled | three choices, one at a time: a radio group says that to a screen reader without new keyboard code. First, because it is short and decides whether the Recipes section is enabled |
+| C17 | Settings › Shelves › Filters: a **Consumable** section, FIRST, as a Radix `RadioGroup` with three options, "All (N)", "Consumable (N)", "Not consumable (N)", saved at once like the badges. A member sees it disabled | owner answer Q8 (2026-12-01) for the labels: the item filter's "All / Consumable / Not consumable". Three choices, one at a time: a radio group says that to a screen reader without new keyboard code. First, because it is short and decides whether the Recipes section is enabled |
 | C18 | While Not consumable is chosen, the Recipes section's unselected badges are `aria-disabled`, with the note "Recipes hold consumable items only." under the heading, named by each badge's `aria-describedby`. A recipe that is still selected (old data) stays pressable, so it can be removed | owner answer Q3. "Removable but not addable" is the rule the recipe editor and the item Recipes tab already follow for an old link |
 | C19 | Choosing Not consumable while recipes are selected opens an `AlertDialog`: "Remove the recipe filters?", with **Cancel** and **Remove and continue**. Confirm saves ONE `filterConfig` with the rule and no `recipeIds`. Cancel changes nothing | owner answer Q3. One write, so another tab never sees the half state |
 | C20 | `AddShelfDialog`: a `ConsumableFilterDropdown` after the recipe dropdown; the same block and the same question as C18 and C19. `RecipeFilterDropdown` gets a `disabled` prop and the note | owner answer Q3 ("Same in AddShelfDialog"). The dialog already uses filter dropdowns, so it reuses the item list's Consumable dropdown |
 | C21 | One pure builder, `buildFilterConfig(base, patch)` in `lib/shelfUtils.ts`, used by `filters.tsx`, `$shelfId/index.tsx` and `AddShelfDialog`. Empty arrays are left out, as today; `consumable` is kept unless the patch names it | today `filters.tsx:46-81` and `$shelfId/index.tsx:83-95` each rebuild the object key by key, and both would drop a new key |
 | C22 | `countSelectedFilters` counts a set Consumable rule as 1 | the settings list says "N filters"; a consumable-only shelf would read "0 filters" |
-| C23 | No new live event and no change to the live-publish guard | `updateShelf`, `createShelf` and `applyShelfFilterPicks` already publish household-level `CATALOG`, which refetches `GetShelves`, `GetShelf`, `GetItems` and `GetRecipes` |
+| C23 | `applyShelfFilterPicks` publishes `STOCK` at every location it converted (`publishChange`), as well as the household-level `CATALOG` it publishes today. The live-publish guard entry becomes `applyShelfFilterPicks: { kinds: ['CATALOG', 'STOCK'] }`; the field counts (78 and 7) do not change. `createShelf` and `updateShelf` keep `CATALOG` only | `applyUnitSwitch` publishes `STOCK` for its conversions for the same reason: the web refetches `PantryData` and `ItemStocksForItem` only on `STOCK`, so without it other tabs keep showing the opened stock. `publishChange` also sets `Location.dataUpdatedAt` for `STOCK` (households H7b), which is right: the stock did change |
+| C24 | The change summary is shown INSIDE the picks dialog, under the Consumable row, before Add: the existing `ItemSettingsChangeLines` (the recipes the item leaves, "It will be removed from N recipes…") and `ItemSettingsChangeTables` (one row per location: `Location \| Unpacked \| Target Quantity \| Refill When Below`, each cell `before → after`), from `components/item/ItemSettingsChangeSummary/`. No second confirm dialog | owner answer Q5 asks for "the same kind of confirm/summary … in the picks dialog before saving". The picks dialog already IS a confirm step (designer ruling 2026-08-28: it always opens, to double-confirm what will be written), so a second dialog on top would ask twice. The two components are the ones the Info tab and the quick edit confirm show, so the text and the table are the same in all three places |
+| C25 | One write in both modes. Cloud: `ApplyShelfFilterPicksInput` gains `stockConversions: [UnitSwitchStockConversionInput!]` (optional; the SAME input type `applyUnitSwitch` takes, `schema/itemStock.graphql:60-63`). Local: `applyShelfFilterPicksBatch` gains `stockConversions` and its transaction grows from `[db.items, db.recipes]` to `[db.items, db.itemStocks, db.recipes]` | owner answer Q5: one write if possible. Extending `applyShelfFilterPicks` keeps ONE transaction. The rejected options are in the brainstorming log, Q5 |
+| C26 | No second copy of the conversion code. Server: the two parts of `applyUnitSwitch` that handle `stockConversions` move into `apps/server/src/lib/stockConversions.ts` and both resolvers call them: `requireStockConversions(ctx, householdId, itemId, conversions)` (today's loop at `itemStock.resolver.ts:389-392`: `participant` on every named location, and the location in the item's household, BEFORE the transaction) and `writeStockConversions(tx, itemId, conversions)` (today's loop at `:486-489`, `writeStock(…, tx)`). Local: the same split inside `db/operations.ts` (`writeStockConversions(itemId, conversions)`, the `upsertItemStock` loop of `applyUnitSwitchBatch`). Web: `planItemSettingsChange` and the two summary components are reused as they are | owner: "prefer reusing the existing conversion code over a second copy". The extraction changes no behaviour of `applyUnitSwitch`; its existing tests must stay green unchanged, which proves that |
+| C27 | `applyShelfFilterPicks` refuses `stockConversions` unless `consumable` is `false` (`BAD_USER_INPUT`, before any read). The same rule in `applyShelfFilterPicksBatch` (throws) | the shelf write must not become a second, general stock writer. Turning an item consumable changes no stock (`planItemSettingsChange`, "Turning it on again changes no stock") |
+| C28 | The dialog needs three reads for the plan: the item's stock rows at every location (`useItemStocks(itemId)`), the recipes (already loaded by `ShelfDetailView`) and the locations (`useLocations`, names and order only). While the stock rows or the recipes are not loaded, Add is off and the row says "Loading…"; when a read failed with nothing cached, Add is off and the row shows `items.detail.readsFailed`. The plan is computed when Add is pressed, from the data on screen | the quick edit dialog's rule (quick edit design, step 6; bug `docs/features/items/2026-11-26-bug-save-before-recipes-load.md`): a plan made before the reads land counts no location and no recipe, and would write a non-consumable item that keeps its opened stock |
 
 ## 3. Data shape
 
@@ -92,6 +98,9 @@ input ApplyShelfFilterPicksInput {
   addRecipeId: ID
   "Set the item's Consumable flag first. false also removes it from every recipe."
   consumable: Boolean
+  "Only with consumable: false. Each location's numbers after the change (the
+   input applyUnitSwitch takes). Absent or empty: no stock row is written."
+  stockConversions: [UnitSwitchStockConversionInput!]
 }
 ```
 
@@ -182,13 +191,17 @@ The name save rebuilds `filterConfig` key by key (`:83-95`). It uses `buildFilte
 - Met: "Already set: Consumable" / "Already set: Not consumable" (the existing `met` key,
   with the name from `itemFilters.consumable.consumable` / `.notConsumable`).
 - Open: one radio, "Mark as consumable" or "Mark as not consumable", picked by default.
-- When the option is "Mark as not consumable" and the item is in N > 0 recipes, a line
-  under it: the existing `items.detail.unitSwitchDialog.removedFromRecipes` ("It will be
-  removed from N recipes, because only consumable items can be in a recipe."), named by the
-  radio's `aria-describedby`. N comes from a new prop, `recipeCount`, which
-  `ShelfDetailView` counts from the recipes it has loaded (`recipes.filter(r =>
-  r.items.some(ri => ri.itemId === item.id)).length`).
-- `handleConfirm` sends `consumable` in `FilterPicks`.
+- When the option is "Mark as not consumable", the change summary under it (C24): a new prop
+  `consumablePlan: ItemSettingsPlan | null | 'failed'`, which `ShelfDetailView` builds (C28).
+  - a plan: `ItemSettingsChangeLines` (it shows the existing
+    `items.detail.unitSwitchDialog.removedFromRecipes` line when N > 0, and the
+    `nonConsumableDescription` line when a location converts) and, when
+    `plan.conversions` is not empty, `ItemSettingsChangeTables` (one row per location,
+    `before → after`). The lines are named by the radio's `aria-describedby`;
+  - `null`: "Loading…" and Add off;
+  - `'failed'`: `items.detail.readsFailed` and Add off.
+- `handleConfirm` sends `consumable` in `FilterPicks`. The plan itself is not sent: the
+  caller turns `plan.conversions` into `stockConversions` (below).
 - `axisSignature` already includes `key`, `metBy` and the option ids, so a changed rule
   resets the picks.
 
@@ -197,38 +210,51 @@ The name save rebuilds `filterConfig` key by key (`:83-95`). It uses `buildFilte
 | Place | Change |
 |---|---|
 | `blockedNote` | (a) C16: the #437 note applies only when the rule is NOT Consumable. (b) C11: rule Not consumable, item consumable, `targetUnit === 'measurement'` → the Info tab note |
-| `applyFilterPicks` | passes `consumable: picks.consumable` |
+| `applyFilterPicks` | passes `consumable: picks.consumable` and, when it is `false`, `stockConversions: plan.conversions.map(c => ({ locationId: c.locationId, quantities: c.after }))`, the mapping `useQuickUpdateSave` uses (`hooks/useQuickUpdateSave.ts:150-153`) |
+| the plan (C12, C28) | for `livePicksItem` when the shelf's rule is Not consumable and the item is consumable: `useItemStocks(item.id)` (an empty id turns the read off), `useLocations()`, and the `recipes` it has; then `planItemSettingsChange({ item, next: { consumable: false, consumeAmount: item.consumeAmount, targetUnit: item.targetUnit, amountPerPackage: item.amountPerPackage }, recipes, stocks, locations, language })`. Recomputed on every render from the data on screen, read once on Add |
 | `handleCreateFromSearch` | C14: `consumable: false` when the rule is Not consumable |
-| the dialog | gets `recipeCount` for `livePicksItem` |
+| the dialog | gets `consumablePlan` for `livePicksItem` |
 
 ### `useApplyShelfFilterPicks`
 
-- `ApplyShelfFilterPicksVars.consumable?: boolean`.
-- Local: `applyShelfFilterPicksBatch({ …, consumable })`.
-- Cloud: `input.consumable: vars.consumable ?? null`. The `ApplyShelfFilterPicks` document
-  also selects `consumable` in its answer, so the item's cache entry changes at once (the
-  hook already refetches `GetItems` and `GetRecipes`).
+- `ApplyShelfFilterPicksVars.consumable?: boolean` and
+  `stockConversions?: { locationId: string; quantities: Partial<StockFields> }[]` (the shape
+  of `UnitSwitchBatchInput.stockConversions`).
+- Local: `applyShelfFilterPicksBatch({ …, consumable, stockConversions })`. The local
+  `onSuccess` also invalidates `['itemStocks']` and `['items', itemId]`, the keys
+  `useApplyUnitSwitch` invalidates (`hooks/useItems.ts:1268-1274`).
+- Cloud: `input.consumable: vars.consumable ?? null`, `input.stockConversions` when given.
+  The `ApplyShelfFilterPicks` document also selects `consumable` in its answer, so the item's
+  cache entry changes at once. `refetchAfterWrite` adds the stock reads (`PantryData` for
+  the active location and `ItemStocksForItem` for the item) to `GetItems` and `GetRecipes`.
 
 ### `applyShelfFilterPicksBatch` (local, `db/operations.ts:702`)
 
-`ShelfFilterPicksInput.consumable?: boolean`. Inside the existing `[db.items, db.recipes]`
-transaction: the flag goes into the same `writeItemUpdate` call as the tag and vendor ids;
-when it is `false`, `removeItemFromRecipes(itemId, now)` (`db/operations.ts:98`); the recipe
-check reads `input.consumable ?? isConsumable(item)`. The same order and answers as C10.
+`ShelfFilterPicksInput` gains `consumable?: boolean` and `stockConversions?` (C25, C27).
+The transaction grows to `[db.items, db.itemStocks, db.recipes]`. In it, in C10's order:
+the flag goes into the same `writeItemUpdate` call as the tag and vendor ids;
+`writeStockConversions(itemId, stockConversions)` (the loop moved out of
+`applyUnitSwitchBatch`, `db/operations.ts:659`, C26); when the flag is `false`,
+`removeItemFromRecipes(itemId, now)` (`db/operations.ts:98`); the recipe check reads
+`input.consumable ?? isConsumable(item)`. The conversion rows are finished rows from the
+caller, so nothing non-Dexie is awaited inside the transaction (`db/CLAUDE.md`,
+*Transactional batches*).
 
 ## 7. Server
 
 | Place | Change |
 |---|---|
 | `schema/shelf.graphql` | the enum and the three fields (section 3) |
-| `resolvers/shelf.resolver.ts` | `FilterConfig: { consumable }` field resolver (C8); `updateShelf` keeps a stored rule when the key is absent and drops the key for `null` (C6); `createShelf` drops a `null` key (C7); `applyShelfFilterPicks` as C10 |
+| `resolvers/shelf.resolver.ts` | `FilterConfig: { consumable }` field resolver (C8); `updateShelf` keeps a stored rule when the key is absent and drops the key for `null` (C6); `createShelf` drops a `null` key (C7); `applyShelfFilterPicks` as C10, C25, C27, with `requireStockConversions` before the transaction and `writeStockConversions` inside it, and `publishChange(ctx, ['STOCK'], …)` for the converted locations after the commit (C23) |
+| new `lib/stockConversions.ts` | `requireStockConversions` and `writeStockConversions`, moved out of `applyUnitSwitch` (C26). `applyUnitSwitch` calls them; no behaviour change |
+| `schema/shelf.graphql` and `schema/itemStock.graphql` | `ApplyShelfFilterPicksInput.stockConversions` names `UnitSwitchStockConversionInput`, which is declared in `itemStock.graphql`. The schema files are joined into one schema (`schema/index.ts`), so a type of one file can be used in another |
 | `resolvers/import.resolver.ts` | no code change expected: `ImportedFilterConfig` (`:707`) gains `consumable?` for the type, and `householdShelfRefs` already spreads `...fc`. A `null` from the file is dropped on write, the same as `createShelf` |
 | `lib/consumable.ts` | the comment table gains the `applyShelfFilterPicks(consumable: false)` row |
-| authorization | none new. `createShelf`, `updateShelf` and `applyShelfFilterPicks` already start with `requireCatalogRole(ctx, 'manager')`; `Item.consumable` is a catalog field |
+| authorization | `createShelf`, `updateShelf` and `applyShelfFilterPicks` already start with `requireCatalogRole(ctx, 'manager')`; `Item.consumable` is a catalog field. NEW for `applyShelfFilterPicks`: with `stockConversions`, the caller also needs `participant` on every named location (the `applyUnitSwitch` rule of 2026-09-20, through the shared `requireStockConversions`). One location below `participant` refuses the whole write with `FORBIDDEN`, before anything is written |
 
 **Why two releases are really needed.** PR B's documents select `filterConfig { consumable }`
 in `GetShelves`, `GetShelf`, `CreateShelf` and `UpdateShelf`, and send
-`ApplyShelfFilterPicksInput.consumable`. Today's server does not know either, so PR B's web
+`ApplyShelfFilterPicksInput.consumable` and `.stockConversions`. Today's server does not know either, so PR B's web
 against today's server would fail GraphQL validation on every shelf query. So PR A (server)
 is released first, then PR B. The rule in the root `CLAUDE.md` (*When the web needs a server
 change first*) applies.
@@ -251,9 +277,12 @@ selections alike.
 
 ## 9. Live updates
 
-No change (C23). The picks write already publishes `CATALOG`, which covers the item flag and
-the recipe links it deletes. The live-publish guard (`live-publish.guard.test.ts:168-174`)
-keeps its counts.
+`applyShelfFilterPicks` publishes `STOCK` at each converted location, plus the `CATALOG` it
+publishes today (C23). `CATALOG` covers the item flag and the recipe links it deletes;
+`STOCK` makes other tabs refetch `PantryData` and `ItemStocksForItem`. The live-publish guard
+(`live-publish.guard.test.ts:174`) changes the kinds of that one entry to
+`['CATALOG', 'STOCK']`; both list counts stay. A picks write with no conversion publishes no
+`STOCK` (`publishChange` with an empty list sends nothing).
 
 ## 10. A11y
 
@@ -262,11 +291,13 @@ keeps its counts.
 - Disabled recipe badges: `aria-disabled` plus `aria-describedby` the note, the pattern of
   the recipe editor (#437).
 - The question: a Radix `AlertDialog` (`role="alertdialog"`), focus starts on Cancel.
-- The picks dialog: the consumable radio group is labelled by its axis label; the recipe
-  line is named by `aria-describedby`.
+- The picks dialog: the consumable radio group is labelled by its axis label; the summary
+  lines are named by the radio's `aria-describedby`; the location table is a real `<table>`
+  with header cells (`ItemSettingsChangeTables` already is). The dialog scrolls inside
+  `DialogMain` when the table is long, as the quick edit confirm does.
 - Axe scans: light and dark, in `local` and `cloud`, of the Filters page with Not consumable
   chosen, the question dialog, `AddShelfDialog` with the dropdown open, and the picks dialog
-  with the recipe line. Dialogs use `checkDialogA11y` (`e2e/helpers/axe.ts`).
+  with the summary and a two-row location table. Dialogs use `checkDialogA11y` (`e2e/helpers/axe.ts`).
 
 ## 11. i18n keys
 
@@ -287,6 +318,9 @@ TW drafts need the owner's check in the UI.
 | `items.searchTail.filterPicks.markNotConsumable` | Mark as not consumable | 標記為非消耗品 |
 | (recipe line) | reuse `items.detail.unitSwitchDialog.removedFromRecipes_one` / `_other` | existing |
 | (measurement note) | reuse `pantry.quickUpdate.settings.consumableOnInfoTab` | existing |
+| (summary) | reuse `ItemSettingsChangeLines` and `ItemSettingsChangeTables` texts (`items.detail.unitSwitchDialog.*`) | existing |
+| (a read failed) | reuse `items.detail.readsFailed` | existing |
+| `items.searchTail.filterPicks.loadingChanges` | Loading the changes… | 正在讀取變更… |
 
 `settings.shelves` already exists in `en.json` (`label`, `description`, `manage`), so the
 new keys go under a new child, `settings.shelves.filters`. `items.searchTail.filterPicks`
@@ -302,7 +336,9 @@ exists too (`title`, `vendorAxis`, `recipeAxis`, `met`, `error`, `confirm`, `can
 | Settings › Shelves › Create Shelf | tag, vendor and recipe dropdowns | also the Consumable dropdown, with the same block |
 | Settings › Shelves list | "N filters" counted tags, vendors and recipes | counts a Consumable rule too |
 | Pantry › a filter shelf | items that match the tags, vendors and recipes | also by Consumable. A consumable-only shelf holds every item with that value |
-| Pantry › a filter shelf › search › Add to shelf | asks for tags, vendor and recipe | also "Mark as (not) consumable", picked by default, with "It will be removed from N recipes"; saved in the same one write |
+| Pantry › a filter shelf › search › Add to shelf | asks for tags, vendor and recipe | also "Mark as (not) consumable", picked by default. For "not consumable" the dialog shows what else changes, the same summary as the item page: the recipes the item leaves, and each location's Unpacked, Target and Refill `before → after`. Add saves all of it in one write |
+| Pantry and the item Stock tab, after "Mark as not consumable" | — | the item has no opened stock at any location, and whole-pack targets, the same result as turning Consumable off on the item page |
+| Pantry › a Not consumable shelf › a consumable item tracked in grams | — | the note "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab." in place of **Add to shelf** |
 | Pantry › a filter shelf › search › create | the new item gets nothing of the rule | it gets the shelf's Consumable value |
 | Pantry › a "Consumable" + recipe shelf › a non-consumable item | "Not consumable, so it cannot be added to a recipe." | **Add to shelf**; the dialog marks it consumable, then adds it to the recipe |
 
@@ -321,13 +357,17 @@ After PR A alone: no visible change.
 | `filterConfig` copies | 7 places copy it key by key (`useShelves.ts` `toGqlFilterConfig`, `importData.ts` `toShelfInput`, `deserializeShelf`, `filters.tsx`, `$shelfId/index.tsx`, `AddShelfDialog`, the cloud export through `toShelfInput`); a new key is lost in silence | one builder, `buildFilterConfig`, for the three UI copies; each copier has a test that fails when `consumable` is dropped |
 | `ConsumableFilter` | its own union | `'all' \| ConsumableRule`, one source of the two values |
 | `shelfUtils` | three axis kinds | four; the "agrees with `matchesFilterConfig`" block covers the new one |
+| "what turning Consumable off rewrites" | used by the Info tab and the quick edit dialog | used by the shelf dialog too, with no second copy: `planItemSettingsChange`, `ItemSettingsChangeLines`, `ItemSettingsChangeTables` |
+| local stock conversion loop | inside `applyUnitSwitchBatch` | one helper, `writeStockConversions`, used by `applyUnitSwitchBatch` and `applyShelfFilterPicksBatch` |
+| Cost | — | `ShelfDetailView` reads the picked item's stock rows and the locations while the dialog is open (two more reads) |
 
 ### Server and data (developer)
 
 | Where | Before | After |
 |---|---|---|
 | `updateShelf` | replaces the whole `filterConfig` | the same, but keeps a stored `consumable` when the input has no key; so an old bundle cannot erase a rule it does not know |
-| `applyShelfFilterPicks` | tags, vendor, recipe | also the Consumable flag, with the recipe link delete, in the same transaction |
+| `applyShelfFilterPicks` | tags, vendor, recipe | also the Consumable flag, the stock conversions at every location and the recipe link delete, in the same transaction; it publishes `STOCK` too |
+| `applyUnitSwitch` | holds its own location checks and conversion loop | calls `requireStockConversions` and `writeStockConversions` (`lib/stockConversions.ts`), shared with `applyShelfFilterPicks`; no behaviour change |
 | Cost | — | one more rule to remember: in `FilterConfigInput`, an absent `consumable` and a `null` one mean different things |
 
 ## 13. Risks
@@ -337,7 +377,8 @@ After PR A alone: no visible change.
 | A consumable-only shelf empties the Unsorted shelf of every consumable item | correct, but a person may not expect it | none in code; the shelf card counts show it |
 | An old web bundle edits a shelf | keeps the rule (C6) | tested in PR A |
 | An old web bundle IMPORTS a new cloud backup (its `toShelfInput` drops the key) | the rule is lost on that import | accepted; a device updates on the next service-worker prompt |
-| A picks write marks an item not consumable that still holds opened stock | the item shows whole packed pieces; the opened stock stays stored until the next stock save (C12) | the read side handles it; owner question 1 |
+| A manager who is only a `viewer` (or has no role) at one location where the item is stocked | `ItemStocksForItem` lists rows at every location the caller has any role on, so a `viewer` row is in `stockConversions`, and the server refuses the whole write with `FORBIDDEN` (C26). The dialog shows its inline error | the same rule and the same refusal as the item page's unit switch and the quick edit dialog today. Known gap |
+| The stock changes at another location while the dialog is open | the write sets that location's Unpacked, Target and Refill to the values computed when Add was pressed, so a change made in between is overwritten (Packed is never touched) | the same as the item page and the quick edit dialog: `stockConversions` carry final values, not changes. Known gap |
 | A stale tab offers "Mark as consumable" plus a recipe for an item another tab already changed | the server reads the item inside the transaction and writes the asked value; the result is still a consumable item in the recipe | none needed |
 | A stale tab picks a recipe on a shelf that another tab turned into Not consumable | the dialog sends `consumable: false` with `addRecipeId` → `NOT_CONSUMABLE`, nothing written, the dialog's inline error | the existing error path (`items.searchTail.filterPicks.error`) |
 
@@ -345,7 +386,15 @@ After PR A alone: no visible change.
 
 - The server does not refuse a measurement item in `applyShelfFilterPicks(consumable:
   false)`; only the web blocks it (C11). `updateItem` does not refuse it either.
-- C12: no stock conversion on a picks write.
+- C12, cloud: a location the caller can see but not write (a `viewer` row) makes the whole
+  "Mark as not consumable" write fail with `FORBIDDEN`; there is no way to convert only the
+  writable locations. This is the `applyUnitSwitch` rule (decided 2026-09-20: mixed units
+  across locations are worse than a refusal).
+- C12: a location the caller has NO role on is not in `ItemStocksForItem`, so its row is not
+  converted. It keeps its opened stock and its fractional target, which the read side shows
+  as whole packed pieces (`getPieceCounts`). The same is true of the item page today.
+- C12: the stock values are final values computed when Add is pressed; a stock change made at
+  the same moment in another tab is overwritten (see *Risks*).
 - Create from search still writes no tags, vendor or recipe from the rule (today's
   behaviour, unchanged).
 - The Filters page's older texts ("Vendors", "Recipes", "No tags", "Not applicable") are not
