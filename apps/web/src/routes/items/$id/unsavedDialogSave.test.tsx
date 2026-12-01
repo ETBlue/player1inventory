@@ -80,7 +80,7 @@ describe(
       user: ReturnType<typeof userEvent.setup>,
       name: string,
     ) {
-      const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
+      const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
       await user.clear(nameInput)
       if (name) await user.type(nameInput, name)
     }
@@ -156,7 +156,7 @@ describe(
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
       )
       expect(router.state.location.pathname).toBe(`/items/${item.id}`)
-      expect(screen.getByRole('textbox', { name: /^name$/i })).toHaveValue(
+      expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
         'Oat milk',
       )
 

@@ -76,7 +76,7 @@ describe(
 
       // Then the field shows the TW name, not the mirror
       const name = await screen.findByRole(
-        'textbox',
+        'combobox',
         { name: /^名稱$/ },
         APP_LOAD_WAIT,
       )
@@ -112,7 +112,7 @@ describe(
 
       // Then the field is empty, with "Milk" as its placeholder
       const name = await screen.findByRole(
-        'textbox',
+        'combobox',
         { name: /^名稱$/ },
         APP_LOAD_WAIT,
       )
@@ -145,7 +145,7 @@ describe(
       })
       renderPage(`/items/${item.id}`)
       const name = await screen.findByRole(
-        'textbox',
+        'combobox',
         { name: /^名稱$/ },
         APP_LOAD_WAIT,
       )
@@ -174,7 +174,7 @@ describe(
       })
       renderPage(`/items/${item.id}`)
       const name = await screen.findByRole(
-        'textbox',
+        'combobox',
         { name: /^名稱$/ },
         APP_LOAD_WAIT,
       )
@@ -195,7 +195,7 @@ describe(
         tagIds: [],
       })
       renderPage(`/items/${item.id}`)
-      await screen.findByRole('textbox', { name: /^名稱$/ }, APP_LOAD_WAIT)
+      await screen.findByRole('combobox', { name: /^名稱$/ }, APP_LOAD_WAIT)
 
       // Then the unit field shows the TW unit
       const unit = field('packageUnit')
@@ -228,7 +228,7 @@ describe(
         tagIds: [],
       })
       renderPage(`/items/${item.id}`)
-      await screen.findByRole('textbox', { name: /^名稱$/ }, APP_LOAD_WAIT)
+      await screen.findByRole('combobox', { name: /^名稱$/ }, APP_LOAD_WAIT)
       expect(field('packageUnit')).toHaveValue('')
       expect(field('packageUnit')).toHaveAttribute('placeholder', 'bottle')
       expect(field('measurementUnit')).toHaveValue('')

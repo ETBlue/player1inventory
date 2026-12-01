@@ -25,6 +25,7 @@ import { sortRowsByName } from '@/lib/catalogNameRows'
 import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { TagColor } from '@/types'
 
 export const Route = createFileRoute('/items/$id/tags')({
@@ -156,6 +157,14 @@ function TagsTab() {
   const createTag = useCreateTag()
   const [newTagTypeOpen, setNewTagTypeOpen] = useState(false)
   const [newTagTypeName, setNewTagTypeName] = useState('')
+  // The picked templates of the two dialogs (catalog names task P.2). A
+  // pick does not change the name.
+  // TODO(P.3): open the apply dialog with the entry; Apply sets the chosen
+  // names for the create (and P.4 creates a missing tag type or parent).
+  const [_pickedTagTemplate, setPickedTagTemplate] =
+    useState<TemplateSuggestion<'tag'> | null>(null)
+  const [_pickedTagTypeTemplate, setPickedTagTypeTemplate] =
+    useState<TemplateSuggestion<'tagType'> | null>(null)
   const createTagType = useCreateTagType()
   // A press changes only the screen; the top bar Save writes the list (item
   // relations Save, design
@@ -285,6 +294,12 @@ function TagsTab() {
         isPending={createTag.isPending}
         onNameChange={setNewTagName}
         onAdd={handleAddTag}
+        // Template names while typing; not for a household member (P.2)
+        templateSuggestions={
+          canEditCatalog
+            ? { kind: 'tag', onPick: setPickedTagTemplate }
+            : undefined
+        }
         onClose={() => setAddTagDialog(null)}
       />
       <AddNameDialog
@@ -295,6 +310,11 @@ function TagsTab() {
         inputClassName="capitalize"
         isPending={createTagType.isPending}
         onNameChange={setNewTagTypeName}
+        templateSuggestions={
+          canEditCatalog
+            ? { kind: 'tagType', onPick: setPickedTagTypeTemplate }
+            : undefined
+        }
         onAdd={async () => {
           if (!newTagTypeName.trim()) return
           try {

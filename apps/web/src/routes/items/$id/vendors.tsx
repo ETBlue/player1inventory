@@ -18,6 +18,7 @@ import { sortRowsByName } from '@/lib/catalogNameRows'
 import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
 
 export const Route = createFileRoute('/items/$id/vendors')({
@@ -39,6 +40,12 @@ function VendorsTab() {
   const { canEditCatalog } = usePermissions()
   const [showDialog, setShowDialog] = useState(false)
   const [newVendorName, setNewVendorName] = useState('')
+  // The picked template (catalog names task P.2). A pick does not change
+  // the name.
+  // TODO(P.3): open the apply dialog with the entry; Apply sets the chosen
+  // names for the create.
+  const [_pickedVendorTemplate, setPickedVendorTemplate] =
+    useState<TemplateSuggestion<'vendor'> | null>(null)
   // A press changes only the screen; the top bar Save writes the list (item
   // relations Save, design
   // `docs/features/items/2026-11-27-item-relations-save-design.md`). The
@@ -185,6 +192,12 @@ function VendorsTab() {
         isPending={createVendor.isPending}
         onNameChange={setNewVendorName}
         onAdd={handleAddVendor}
+        // Template names while typing; not for a household member (P.2)
+        templateSuggestions={
+          canEditCatalog
+            ? { kind: 'vendor', onPick: setPickedVendorTemplate }
+            : undefined
+        }
         onClose={() => {
           setNewVendorName('')
           setShowDialog(false)

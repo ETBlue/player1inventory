@@ -18,6 +18,11 @@ interface EditTagTypeDialogProps {
   onSave: (data: NameSave & { color: TagColor }) => void
   onClose: () => void
   isPending?: boolean
+  /**
+   * Show the tag type template list under the name (catalog names task
+   * P.2). The caller passes `usePermissions().canEditCatalog`.
+   */
+  templateSuggestions?: boolean
 }
 
 export function EditTagTypeDialog({
@@ -25,6 +30,7 @@ export function EditTagTypeDialog({
   onSave,
   onClose,
   isPending,
+  templateSuggestions = false,
 }: EditTagTypeDialogProps) {
   const { t } = useTranslation()
 
@@ -39,6 +45,7 @@ export function EditTagTypeDialog({
             <TagTypeInfoForm
               tagType={tagType}
               onSave={onSave}
+              templateSuggestions={templateSuggestions}
               {...(isPending !== undefined && { isPending })}
             />
           )}

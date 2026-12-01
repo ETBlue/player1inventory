@@ -43,6 +43,7 @@
     "expiresOnHint": "這個據點的庫存到期時間",
     "refillWhenBelow": "低於 {{value}} 時補貨",
     "notConsumable": "這裡有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
+    "templateSuggestions": "建議名稱",
     "otherLanguages": "其他語言",
     "nameLanguages": {
       "en": "英文",

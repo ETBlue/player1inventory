@@ -43,6 +43,7 @@
     "expiresOnHint": "When the stock in this location expires",
     "refillWhenBelow": "Refill when below {{value}}",
     "notConsumable": "An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.",
+    "templateSuggestions": "Suggested names",
     "otherLanguages": "Other languages",
     "nameLanguages": {
       "en": "English",

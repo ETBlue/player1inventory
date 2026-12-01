@@ -13,6 +13,7 @@ import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,6 +40,7 @@ import {
   getStockPreview,
   roundToStep,
 } from '@/lib/quantityUtils'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { ExpirationMode, LocalizedNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
@@ -171,6 +173,13 @@ interface ItemFormProps {
    * it worked. The form gives `null` when it unmounts.
    */
   onSaveControlChange?: RegisterSaveControl
+  /**
+   * Show the item template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * Off on a read-only form. A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function ItemForm({
@@ -185,6 +194,7 @@ export function ItemForm({
   readOnly = false,
   submitSlot,
   onSaveControlChange,
+  templateSuggestions = false,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
@@ -201,6 +211,19 @@ export function ItemForm({
   )
 
   const [names, setNames] = useState(merged.names)
+  // The picked template (catalog names task P.2). A pick does not change
+  // the name.
+  // TODO(P.3): open the apply dialog with this entry; Apply writes the
+  // chosen values into this form as unsaved changes.
+  const [_pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'item'> | null>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'item',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    enabled: !readOnly,
+  })
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
   const [note, setNote] = useState(merged.note)
   const [packageUnitNames, setPackageUnitNames] = useState(
@@ -621,11 +644,12 @@ export function ItemForm({
             id="name"
             label={t('common.nameLabel')}
             value={names}
-            onChange={setNames}
             readOnly={readOnly}
             autoFocus
             inputClassName="capitalize"
             error={nameError}
+            // `onChange`, the combobox props and the template list
+            {...nameSuggestions}
           />
 
           <div>

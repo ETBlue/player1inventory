@@ -544,6 +544,8 @@ export function TagSettings() {
           </DialogHeader>
           <DialogMain>
             <TagTypeInfoForm
+              // Template names while typing; not for a household member (P.2)
+              templateSuggestions={canEditCatalog}
               onSave={(data) => {
                 // `data` is `{ name, names, color }`. The map comes from the
                 // field, so the typed name is stored under the app language
@@ -584,6 +586,8 @@ export function TagSettings() {
                 )}
                 typeReadonly={true}
                 fold={false}
+                // Template names while typing; not for a household member (P.2)
+                templateSuggestions={canEditCatalog}
                 // The dialog closes only once the tag is saved. Before, it
                 // closed at once and a failed save lost the name with no
                 // message. The error is passed on so `TagInfoForm` marks the
@@ -611,6 +615,8 @@ export function TagSettings() {
       {/* Edit TagType Dialog */}
       <EditTagTypeDialog
         tagType={editTagType}
+        // Template names while typing; not for a household member (P.2)
+        templateSuggestions={canEditCatalog}
         onSave={(data) =>
           updateTagType.mutate(
             // The whole names map: the form edited one language of it

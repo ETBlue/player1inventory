@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/hooks/useSaveControl'
 import { rowNames, sortRowsByName } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import {
   type LocalizedNames,
   normaliseNames,
@@ -73,6 +75,13 @@ interface TagInfoFormProps {
    * there is no Save button.
    */
   readOnly?: boolean
+  /**
+   * Show the tag template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * Off on a read-only form. A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function TagInfoForm({
@@ -87,6 +96,7 @@ export function TagInfoForm({
   typeReadonly,
   fold = true,
   readOnly = false,
+  templateSuggestions = false,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -95,6 +105,19 @@ export function TagInfoForm({
   // The whole name map: the app-language field and the "Other languages"
   // fold both edit it (catalog names, plan task F.2)
   const [names, setNames] = useState<LocalizedNames>(() => rowNames(tag))
+  // The picked template (catalog names task P.2). A pick does not change
+  // the name.
+  // TODO(P.3): open the apply dialog with this entry; Apply writes the chosen names into
+  // this form (and P.4 creates missing tags).
+  const [_pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'tag'> | null>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'tag',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    enabled: !readOnly,
+  })
   const [typeId, setTypeId] = useState(tag.typeId)
   // Represent "no parent" with sentinel; convert undefined/missing parentId to NO_PARENT
   const [parentId, setParentId] = useState<string>(tag.parentId ?? NO_PARENT)
@@ -163,12 +186,13 @@ export function TagInfoForm({
         id="tag-name"
         label={t('settings.tags.tag.nameLabel')}
         value={names}
-        onChange={setNames}
         fold={fold}
         autoFocus={!readOnly}
         readOnly={readOnly}
         inputClassName="capitalize"
         error={nameError}
+        // `onChange`, the combobox props and the template list
+        {...nameSuggestions}
       />
 
       <div className="space-y-2">

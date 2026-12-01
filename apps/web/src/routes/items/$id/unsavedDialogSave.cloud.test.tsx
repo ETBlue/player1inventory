@@ -119,7 +119,7 @@ describe('Item page - Save in the unsaved-changes dialog (cloud)', () => {
   }
 
   async function openDialogFromInfo(user: ReturnType<typeof userEvent.setup>) {
-    const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
+    const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Rye flour')
     await user.click(screen.getByRole('link', { name: /^stock$/i }))

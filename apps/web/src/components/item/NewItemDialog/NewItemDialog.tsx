@@ -28,9 +28,15 @@ import {
   namesFromField,
   withNameFieldText,
 } from '@/lib/nameField'
+import {
+  suggest,
+  suggestionText,
+  type TemplateSuggestion,
+} from '@/lib/templateSuggestions'
 import { cn } from '@/lib/utils'
 import {
   type LocalizedNames,
+  NAME_LANGUAGES,
   displayName as nameIn,
   normaliseNames,
   type PantryItem,
@@ -132,6 +138,35 @@ export function NewItemDialog({
   const showCreateReadOnly =
     roleKnown && !canEditCatalog && trimmed.length > 0 && !hasExactMatch
 
+  // Item templates whose names contain the text (catalog names task P.2,
+  // design *Template suggestions*). They join this dialog's own list, after
+  // the Create row, in a "Suggested names" group: the name field already
+  // has a list, so a second popover would cover it. So there is never a
+  // second popover next to the package unit list. Shown only with the
+  // Create row: it needs `canEditCatalog` (not for a household member) and
+  // a name no item has. A template with the name of an item the household
+  // already has is left out: that item is in the list above.
+  const templateRows = useMemo(
+    () =>
+      showCreate
+        ? suggest('item', trimmed).filter(
+            (entry) =>
+              !allItems.some((item) =>
+                NAME_LANGUAGES.some((lang) =>
+                  rowNameEquals(item, entry.names[lang]),
+                ),
+              ),
+          )
+        : [],
+    [showCreate, trimmed, allItems],
+  )
+  // The picked template. A pick does not change the name and does not
+  // create the item.
+  // TODO(P.3): open the apply dialog with this entry; Apply keeps the
+  // chosen names, units and consume amount for the create.
+  const [_pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'item'> | null>(null)
+
   // When the query exactly matches an item already stocked in the active
   // location, the sole matching option renders disabled and no Create
   // option is offered — Enter is a dead key with no visible explanation.
@@ -154,16 +189,18 @@ export function NewItemDialog({
   type Option =
     | { kind: 'item'; item: PantryItem }
     | { kind: 'create'; name: string }
+    | { kind: 'template'; entry: TemplateSuggestion<'item'> }
   const options = useMemo<Option[]>(() => {
     const opts: Option[] = matches.map((item) => ({ kind: 'item', item }))
     if (showCreate) opts.push({ kind: 'create', name: trimmed })
+    for (const entry of templateRows) opts.push({ kind: 'template', entry })
     return opts
-  }, [matches, showCreate, trimmed])
+  }, [matches, showCreate, trimmed, templateRows])
 
   // Selectable options exclude items already stocked in the active location —
   // in both modes, since `stockId` now means the same thing in both.
   const isSelectable = useCallback(
-    (opt: Option) => opt.kind === 'create' || !opt.item.stockId,
+    (opt: Option) => opt.kind !== 'item' || !opt.item.stockId,
     [],
   )
 
@@ -290,6 +327,10 @@ export function NewItemDialog({
 
   const handleSelectOption = (opt: Option) => {
     if (!isSelectable(opt)) return
+    if (opt.kind === 'template') {
+      setPickedTemplate(opt.entry)
+      return
+    }
     if (opt.kind === 'create') {
       void handleCreate()
     } else {
@@ -391,6 +432,8 @@ export function NewItemDialog({
                     </div>
                   )}
                   {options.map((opt, index) => {
+                    // Template rows are drawn in their own group below
+                    if (opt.kind === 'template') return null
                     const id = `${listboxId}-opt-${index}`
                     const active = index === activeIndex
                     if (opt.kind === 'create') {
@@ -454,6 +497,43 @@ export function NewItemDialog({
                       </div>
                     )
                   })}
+                  {templateRows.length > 0 && (
+                    // biome-ignore lint/a11y/useSemanticElements: an ARIA group of options inside a listbox; a fieldset is not allowed there
+                    <div
+                      role="group"
+                      aria-label={t('common.templateSuggestions')}
+                      className="divide-y divide-accessory-default"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="px-3 py-1 text-xs text-foreground-muted"
+                      >
+                        {t('common.templateSuggestions')}
+                      </div>
+                      {options.map((opt, index) => {
+                        if (opt.kind !== 'template') return null
+                        const active = index === activeIndex
+                        return (
+                          // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+                          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                          <div
+                            key={`template-${opt.entry.key}`}
+                            id={`${listboxId}-opt-${index}`}
+                            role="option"
+                            aria-selected={active}
+                            className={cn(
+                              'px-3 py-2 text-sm cursor-pointer capitalize',
+                              active && 'bg-background-elevated',
+                            )}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            onClick={() => handleSelectOption(opt)}
+                          >
+                            {suggestionText(opt.entry.names, language)}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               }
             />
