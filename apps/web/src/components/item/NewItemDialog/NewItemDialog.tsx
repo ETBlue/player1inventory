@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyItemTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
+import type { ApplyCurrent, TemplateTagMatch } from '@/lib/applyTemplate'
 import {
   compareRowsByName,
   rowNameEquals,
@@ -41,6 +43,28 @@ import {
   normaliseNames,
   type PantryItem,
 } from '@/types'
+
+// What an applied template gave beyond the name and the package unit
+// (catalog names task P.3)
+interface AppliedTemplateValues {
+  tagIds: string[]
+  /** The applied tags' names, to list them under the fields */
+  tagNames: Required<LocalizedNames>[]
+  measurementUnitNames: LocalizedNames
+  amountPerPackage: number | undefined
+  consumeAmount: number
+  targetUnit: 'package' | 'measurement'
+}
+
+// The create defaults: nothing applied
+const NOTHING_APPLIED: AppliedTemplateValues = {
+  tagIds: [],
+  tagNames: [],
+  measurementUnitNames: {},
+  amountPerPackage: undefined,
+  consumeAmount: 1,
+  targetUnit: 'package',
+}
 
 // One row of the dialog's list
 type Option =
@@ -104,6 +128,12 @@ export function NewItemDialog({
     // The field has no fold, so typing keeps only the app language
     fold: false,
   })
+  // What an applied template gave (catalog names task P.3). The dialog has
+  // fields for the name and the package unit only; the rest is kept here,
+  // listed under the fields, and passed to the create. The defaults are the
+  // create's own: consume 1 package, no measurement unit, no tags.
+  const [appliedNames, setAppliedNames] = useState<LocalizedNames>({})
+  const [applied, setApplied] = useState<AppliedTemplateValues>(NOTHING_APPLIED)
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -174,11 +204,44 @@ export function NewItemDialog({
     [showCreate, trimmed, allItems],
   )
   // The picked template. A pick does not change the name and does not
-  // create the item.
-  // TODO(P.3): open the apply dialog with this entry; Apply keeps the
-  // chosen names, units and consume amount for the create.
-  const [_pickedTemplate, setPickedTemplate] =
+  // create the item: it opens the apply dialog (catalog names task P.3).
+  const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'item'> | null>(null)
+  // What the apply dialog compares the template with: the typed name, the
+  // package unit field and what an earlier Apply gave
+  const templateCurrent: ApplyCurrent = {
+    names: withNameFieldText(appliedNames, language, name),
+    tagIds: applied.tagIds,
+    settings: {
+      packageUnitNames,
+      measurementUnitNames: applied.measurementUnitNames,
+      amountPerPackage: applied.amountPerPackage,
+      consumeAmount: applied.consumeAmount,
+      targetUnit: applied.targetUnit,
+    },
+  }
+  const applyTemplate = (
+    next: ApplyCurrent,
+    tagMatches: readonly TemplateTagMatch[],
+  ) => {
+    setName(nameFieldText(next.names, language))
+    setAppliedNames(next.names)
+    if (next.settings) {
+      const tagIds = [...(next.tagIds ?? [])]
+      setPackageUnitNames(next.settings.packageUnitNames)
+      setApplied({
+        tagIds,
+        tagNames: tagMatches
+          .filter((match) => match.tagId && tagIds.includes(match.tagId))
+          .map((match) => match.names),
+        measurementUnitNames: next.settings.measurementUnitNames,
+        amountPerPackage: next.settings.amountPerPackage,
+        consumeAmount: next.settings.consumeAmount,
+        targetUnit: next.settings.targetUnit,
+      })
+    }
+    setPickedTemplate(null)
+  }
 
   // When the query exactly matches an item already stocked in the active
   // location, the sole matching option renders disabled and no Create
@@ -246,6 +309,9 @@ export function NewItemDialog({
   const resetForm = () => {
     setName(initialName)
     setPackageUnitNames({})
+    setAppliedNames({})
+    setApplied(NOTHING_APPLIED)
+    setPickedTemplate(null)
     setActiveIndex(0)
     setSaveError(undefined)
   }
@@ -264,11 +330,32 @@ export function NewItemDialog({
       item = await createItem.mutateAsync({
         name: trimmed,
         // The name and the unit are stored under the app language, not
-        // guessed from the text (catalog names, plan task F.2)
-        names: namesFromField(trimmed, language),
-        tagIds: [],
+        // guessed from the text (catalog names, plan task F.2). An applied
+        // template adds its other language (task P.3).
+        names: namesFromField(trimmed, language, appliedNames),
+        tagIds: applied.tagIds,
         vendorIds: [],
-        targetUnit: 'package',
+        // The create defaults, or what an applied template gave (P.3).
+        // No `consumeAmount` unless a template gave one: the item then gets
+        // the shared create default of 1.
+        targetUnit: applied.targetUnit,
+        ...(applied.consumeAmount !== NOTHING_APPLIED.consumeAmount
+          ? { consumeAmount: applied.consumeAmount }
+          : {}),
+        ...(hasAnyName(applied.measurementUnitNames)
+          ? {
+              measurementUnit: nameIn(
+                normaliseNames(applied.measurementUnitNames),
+                language,
+              ),
+              measurementUnitNames: normaliseNames(
+                applied.measurementUnitNames,
+              ),
+            }
+          : {}),
+        ...(applied.amountPerPackage !== undefined
+          ? { amountPerPackage: applied.amountPerPackage }
+          : {}),
         targetQuantity: 0,
         refillThreshold: 0,
         packedQuantity: 0,
@@ -400,6 +487,55 @@ export function NewItemDialog({
 
   const activeOptionId =
     options.length > 0 ? `${listboxId}-opt-${activeIndex}` : undefined
+
+  // The applied values this dialog has no field for, listed under the
+  // fields so the person sees what the create will hold (task P.3)
+  const shownUnit = (names: LocalizedNames) =>
+    nameIn(normaliseNames(names), language)
+  const labelled = (label: string, value: string) =>
+    t('common.templateApply.line', { label, value })
+  const appliedParts: string[] = []
+  if (hasAnyName(applied.measurementUnitNames)) {
+    appliedParts.push(
+      labelled(
+        t('items.form.measurementUnit.label'),
+        shownUnit(applied.measurementUnitNames),
+      ),
+    )
+  }
+  if (applied.amountPerPackage !== undefined) {
+    appliedParts.push(
+      labelled(
+        t('items.form.amountPerPackage.label'),
+        String(applied.amountPerPackage),
+      ),
+    )
+  }
+  if (
+    applied.consumeAmount !== NOTHING_APPLIED.consumeAmount ||
+    applied.targetUnit !== NOTHING_APPLIED.targetUnit
+  ) {
+    const unit =
+      applied.targetUnit === 'measurement'
+        ? shownUnit(applied.measurementUnitNames)
+        : shownUnit(packageUnitNames) || t('common.defaultPackageUnit')
+    appliedParts.push(
+      labelled(
+        t('common.templateApply.consumeLabel'),
+        `${applied.consumeAmount} ${unit}`,
+      ),
+    )
+  }
+  if (applied.tagNames.length > 0) {
+    appliedParts.push(
+      labelled(
+        t('common.templateApply.tagsHeading'),
+        applied.tagNames
+          .map((names) => nameIn(names, language))
+          .join(t('common.templateApply.nameSeparator')),
+      ),
+    )
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
@@ -590,6 +726,15 @@ export function NewItemDialog({
               {...packageUnitSuggestions}
             />
           )}
+          {showCreate && appliedParts.length > 0 && (
+            <p className="text-sm text-foreground-muted">
+              {t('common.templateApply.appliedSummary', {
+                list: appliedParts.join(
+                  t('common.templateApply.listSeparator'),
+                ),
+              })}
+            </p>
+          )}
         </DialogMain>
         <DialogFooter>
           <Button variant="neutral-outline" onClick={handleClose}>
@@ -606,6 +751,15 @@ export function NewItemDialog({
           )}
         </DialogFooter>
       </DialogContent>
+      {/* Mounted only while a template is picked: it reads the tag lists */}
+      {pickedTemplate && (
+        <ApplyItemTemplateDialog
+          entry={pickedTemplate}
+          current={templateCurrent}
+          onApply={applyTemplate}
+          onCancel={() => setPickedTemplate(null)}
+        />
+      )}
     </Dialog>
   )
 }

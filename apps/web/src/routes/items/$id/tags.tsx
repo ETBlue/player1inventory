@@ -25,8 +25,7 @@ import { sortRowsByName } from '@/lib/catalogNameRows'
 import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
-import type { TemplateSuggestion } from '@/lib/templateSuggestions'
-import type { TagColor } from '@/types'
+import type { LocalizedNames, TagColor } from '@/types'
 
 export const Route = createFileRoute('/items/$id/tags')({
   component: TagsTab,
@@ -157,14 +156,11 @@ function TagsTab() {
   const createTag = useCreateTag()
   const [newTagTypeOpen, setNewTagTypeOpen] = useState(false)
   const [newTagTypeName, setNewTagTypeName] = useState('')
-  // The picked templates of the two dialogs (catalog names task P.2). A
-  // pick does not change the name.
-  // TODO(P.3): open the apply dialog with the entry; Apply sets the chosen
-  // names for the create (and P.4 creates a missing tag type or parent).
-  const [_pickedTagTemplate, setPickedTagTemplate] =
-    useState<TemplateSuggestion<'tag'> | null>(null)
-  const [_pickedTagTypeTemplate, setPickedTagTypeTemplate] =
-    useState<TemplateSuggestion<'tagType'> | null>(null)
+  // The names an applied template gave each dialog (catalog names tasks
+  // P.2 and P.3). A pick opens the apply dialog inside `AddNameDialog`;
+  // Apply sets the name there and the whole map here, for the create.
+  const [newTagNames, setNewTagNames] = useState<LocalizedNames>({})
+  const [newTagTypeNames, setNewTagTypeNames] = useState<LocalizedNames>({})
   const createTagType = useCreateTagType()
   // A press changes only the screen; the top bar Save writes the list (item
   // relations Save, design
@@ -216,7 +212,7 @@ function TagsTab() {
         name: newTagName.trim(),
         // Stored under the app language, not guessed from the text
         // (catalog names, plan task F.2)
-        names: namesFromField(newTagName, language),
+        names: namesFromField(newTagName, language, newTagNames),
         typeId: addTagDialog,
       })
     } catch (err) {
@@ -226,6 +222,7 @@ function TagsTab() {
       return
     }
     setNewTagName('')
+    setNewTagNames({})
     setAddTagDialog(null)
     // The tag is created at once (owner answer 1A), but only Save gives it
     // to the item. Until then it is shown as selected. Discard keeps the
@@ -297,10 +294,17 @@ function TagsTab() {
         // Template names while typing; not for a household member (P.2)
         templateSuggestions={
           canEditCatalog
-            ? { kind: 'tag', onPick: setPickedTagTemplate }
+            ? {
+                kind: 'tag',
+                appliedNames: newTagNames,
+                onApply: setNewTagNames,
+              }
             : undefined
         }
-        onClose={() => setAddTagDialog(null)}
+        onClose={() => {
+          setNewTagNames({})
+          setAddTagDialog(null)
+        }}
       />
       <AddNameDialog
         open={newTagTypeOpen}
@@ -312,7 +316,11 @@ function TagsTab() {
         onNameChange={setNewTagTypeName}
         templateSuggestions={
           canEditCatalog
-            ? { kind: 'tagType', onPick: setPickedTagTypeTemplate }
+            ? {
+                kind: 'tagType',
+                appliedNames: newTagTypeNames,
+                onApply: setNewTagTypeNames,
+              }
             : undefined
         }
         onAdd={async () => {
@@ -321,7 +329,7 @@ function TagsTab() {
             await createTagType.mutateAsync({
               name: newTagTypeName.trim(),
               // Stored under the app language (catalog names, plan task F.2)
-              names: namesFromField(newTagTypeName, language),
+              names: namesFromField(newTagTypeName, language, newTagTypeNames),
             })
           } catch (err) {
             // The dialog stays open with the name, so the user can try again
@@ -329,10 +337,12 @@ function TagsTab() {
             return
           }
           setNewTagTypeName('')
+          setNewTagTypeNames({})
           setNewTagTypeOpen(false)
         }}
         onClose={() => {
           setNewTagTypeName('')
+          setNewTagTypeNames({})
           setNewTagTypeOpen(false)
         }}
       />

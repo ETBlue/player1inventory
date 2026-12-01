@@ -8,6 +8,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
@@ -31,6 +32,7 @@ import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import type { ApplyCurrent } from '@/lib/applyTemplate'
 import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
@@ -211,11 +213,10 @@ export function ItemForm({
   )
 
   const [names, setNames] = useState(merged.names)
-  // The picked template (catalog names task P.2). A pick does not change
-  // the name.
-  // TODO(P.3): open the apply dialog with this entry; Apply writes the
-  // chosen values into this form as unsaved changes.
-  const [_pickedTemplate, setPickedTemplate] =
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // values into this form as unsaved changes (see `applyTemplate` below).
+  const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'item'> | null>(null)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'item',
@@ -458,6 +459,52 @@ export function ItemForm({
         if (settled !== value) setValue(settled)
       },
     }
+  }
+
+  // What the apply dialog compares the template with. No tags: this form
+  // has none (the item Tags tab edits them).
+  const templateCurrent: ApplyCurrent = {
+    names,
+    settings: {
+      packageUnitNames,
+      measurementUnitNames,
+      amountPerPackage:
+        Number(amountPerPackage) > 0 ? Number(amountPerPackage) : undefined,
+      consumeAmount,
+      targetUnit,
+      consumable,
+    },
+  }
+
+  // Apply: the chosen values become unsaved changes. A field is set only
+  // when it changed, so a value the template left alone keeps its raw text.
+  // A new `targetUnit` is the same change as moving "Track in measurement"
+  // by hand: the Info tab's Save sees it and runs the same unit switch
+  // checks and stock conversion (design *The apply dialog*). The consume
+  // amount comes with it in the template's unit, so it is set, not
+  // converted.
+  const applyTemplate = (next: ApplyCurrent) => {
+    setNames(next.names)
+    const settings = next.settings
+    const before = templateCurrent.settings
+    if (settings && before) {
+      if (settings.packageUnitNames !== before.packageUnitNames) {
+        setPackageUnitNames(settings.packageUnitNames)
+      }
+      if (settings.measurementUnitNames !== before.measurementUnitNames) {
+        setMeasurementUnitNames(settings.measurementUnitNames)
+      }
+      if (settings.amountPerPackage !== before.amountPerPackage) {
+        setAmountPerPackage(settings.amountPerPackage ?? '')
+      }
+      if (settings.consumeAmount !== before.consumeAmount) {
+        setConsumeAmount(settings.consumeAmount)
+      }
+      if (settings.targetUnit !== before.targetUnit) {
+        setTargetUnit(settings.targetUnit)
+      }
+    }
+    setPickedTemplate(null)
   }
 
   const showStock = sections.includes('stock')
@@ -1260,6 +1307,12 @@ export function ItemForm({
           </Button>,
           submitSlot,
         )}
+      <ApplyTemplateDialog
+        entry={pickedTemplate}
+        current={templateCurrent}
+        onApply={applyTemplate}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

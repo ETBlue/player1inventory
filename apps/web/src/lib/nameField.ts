@@ -92,10 +92,15 @@ export function nameSave(
   return { name: displayName(names, language), names }
 }
 
-/** The map a new row gets from one field: `{ [language]: text }`, trimmed. */
+/**
+ * The map a new row gets from one field: `{ [language]: text }`, trimmed.
+ * `others` are names an applied template gave (catalog names task P.3);
+ * they are kept, but the field's text always wins for `language`.
+ */
 export function namesFromField(
   text: string,
   language: NameLanguage,
+  others: LocalizedNames = {},
 ): LocalizedNames {
-  return normaliseNames({ [language]: text })
+  return normaliseNames({ ...others, [language]: text })
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { ColorSelect } from '@/components/tag/ColorSelect'
@@ -45,11 +46,10 @@ export function TagTypeInfoForm({
     tagType ? rowNames(tagType) : {},
   )
   const [names, setNames] = useState<LocalizedNames>(stored)
-  // The picked template (catalog names task P.2). A pick does not change
-  // the name.
-  // TODO(P.3): open the apply dialog with this entry; Apply writes the chosen names into
-  // this form.
-  const [_pickedTemplate, setPickedTemplate] =
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // names into this form as unsaved changes. Cancel changes nothing.
+  const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'tagType'> | null>(null)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tagType',
@@ -112,6 +112,15 @@ export function TagTypeInfoForm({
       >
         {t('common.save')}
       </Button>
+      <ApplyTemplateDialog
+        entry={pickedTemplate}
+        current={{ names }}
+        onApply={(next) => {
+          setNames(next.names)
+          setPickedTemplate(null)
+        }}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

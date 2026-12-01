@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
@@ -14,14 +15,10 @@ import {
 } from '@/components/ui/dialog'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useCreateVendor } from '@/hooks/useVendors'
-import {
-  nameFieldText,
-  namesFromField,
-  withNameFieldText,
-} from '@/lib/nameField'
+import { nameFieldText, withNameFieldText } from '@/lib/nameField'
 import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
-import type { Vendor } from '@/types'
+import { type LocalizedNames, normaliseNames, type Vendor } from '@/types'
 
 interface NewVendorDialogProps {
   open: boolean
@@ -46,18 +43,22 @@ export function NewVendorDialog({
   const createVendor = useCreateVendor()
   const language = useAppLanguage()
   const [name, setName] = useState('')
+  // The names an applied template gave (catalog names task P.3). The typed
+  // text stays the app-language name; the template's other language is kept
+  // from here for the create.
+  const [appliedNames, setAppliedNames] = useState<LocalizedNames>({})
+  const names = withNameFieldText(appliedNames, language, name)
 
   const nameError = !name.trim() ? t('validation.required') : undefined
 
-  // The picked template (catalog names task P.2). A pick does not change
-  // the name and does not create the vendor.
-  // TODO(P.3): open the apply dialog with this entry; Apply sets the chosen
-  // names for the create.
-  const [_pickedTemplate, setPickedTemplate] =
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name and does not create the vendor: it opens the apply
+  // dialog, and Apply sets the chosen names for the create.
+  const [pickedTemplate, setPickedTemplate] =
     useState<TemplateSuggestion<'vendor'> | null>(null)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'vendor',
-    value: withNameFieldText({}, language, name),
+    value: names,
     onChange: (next) => setName(nameFieldText(next, language)),
     onPick: templateSuggestions ? setPickedTemplate : undefined,
     // Enter saves, unless it picks a highlighted row
@@ -68,7 +69,10 @@ export function NewVendorDialog({
       handleSubmit(),
   })
 
-  const resetForm = () => setName('')
+  const resetForm = () => {
+    setName('')
+    setAppliedNames({})
+  }
 
   const handleClose = () => {
     onOpenChange(false)
@@ -81,8 +85,9 @@ export function NewVendorDialog({
     let vendor: Awaited<ReturnType<typeof createVendor.mutateAsync>>
     try {
       // The typed name is stored under the app language (catalog names,
-      // plan task F.2), not guessed from the text
-      vendor = await createVendor.mutateAsync(namesFromField(name, language))
+      // plan task F.2), not guessed from the text. An applied template adds
+      // its other language (task P.3).
+      vendor = await createVendor.mutateAsync(normaliseNames(names))
     } catch (err) {
       // The dialog stays open, so the user can try again.
       showVendorCreateError(err, trimmed)
@@ -112,7 +117,7 @@ export function NewVendorDialog({
           <LocalizedNameField
             id="new-vendor-name"
             label={t('common.nameLabel')}
-            value={withNameFieldText({}, language, name)}
+            value={names}
             fold={false}
             autoFocus
             error={nameError}
@@ -133,6 +138,16 @@ export function NewVendorDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ApplyTemplateDialog
+        entry={pickedTemplate}
+        current={{ names }}
+        onApply={(next) => {
+          setName(nameFieldText(next.names, language))
+          setAppliedNames(next.names)
+          setPickedTemplate(null)
+        }}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </Dialog>
   )
 }

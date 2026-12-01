@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
@@ -16,17 +18,25 @@ import type {
   TemplateKind,
   TemplateSuggestion,
 } from '@/lib/templateSuggestions'
+import type { LocalizedNames } from '@/types'
 
 /**
- * The template list for the name (catalog names, plan task P.2): which
- * kind to suggest and what a pick does. A pick does not change the name.
+ * The template list for the name (catalog names, plan tasks P.2 and P.3).
+ * A pick does not change the name: it opens the apply dialog. Apply sets
+ * the app-language text through `onNameChange` and hands the whole name
+ * map to `onApply`, so the caller can create the row with both languages.
  */
-export type AddNameTemplateSuggestions = {
-  [K in TemplateKind]: {
-    kind: K
-    onPick: (entry: TemplateSuggestion<K>) => void
-  }
-}[TemplateKind]
+export interface AddNameTemplateSuggestions {
+  /** Which template rows to suggest: the field's own kind */
+  kind: TemplateKind
+  /**
+   * The names the last Apply gave (`{}` before any). The caller keeps them
+   * and creates the row with `namesFromField(name, language, appliedNames)`.
+   */
+  appliedNames: LocalizedNames
+  /** Apply: the whole new name map */
+  onApply: (names: LocalizedNames) => void
+}
 
 interface AddNameDialogProps {
   open: boolean
@@ -68,14 +78,21 @@ export function AddNameDialog({
   const { t } = useTranslation()
   const language = useAppLanguage()
   const nameError = !name.trim() ? t('validation.required') : undefined
+  // The field's map: the typed text, plus what an applied template gave
+  const names = withNameFieldText(
+    templateSuggestions?.appliedNames,
+    language,
+    name,
+  )
+  // The picked template; the apply dialog is open while it is set
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion | null>(null)
   const nameSuggestions = useTemplateSuggestions<TemplateKind>({
     // Any kind works with no list: `onPick` is left out then
     kind: templateSuggestions?.kind ?? 'tag',
-    value: withNameFieldText({}, language, name),
+    value: names,
     onChange: (next) => onNameChange(nameFieldText(next, language)),
-    onPick: templateSuggestions?.onPick as
-      | ((entry: TemplateSuggestion) => void)
-      | undefined,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
     // Enter adds, unless it picks a highlighted row
     onKeyDown: (e) => e.key === 'Enter' && !nameError && !isPending && onAdd(),
   })
@@ -91,11 +108,12 @@ export function AddNameDialog({
               task F.2; decision D3). The dialog keeps a plain string, so a
               location dialog works the same. A catalog caller turns the text
               into a map with `namesFromField(name, language)`, so the name
-              is stored under the app language. */}
+              is stored under the app language (plus the names an applied
+              template gave, task P.3). */}
           <LocalizedNameField
             id="entityName"
             label={t('common.nameLabel')}
-            value={withNameFieldText({}, language, name)}
+            value={names}
             fold={false}
             autoFocus
             placeholder={placeholder}
@@ -118,6 +136,16 @@ export function AddNameDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ApplyTemplateDialog
+        entry={pickedTemplate}
+        current={{ names }}
+        onApply={(next) => {
+          onNameChange(nameFieldText(next.names, language))
+          templateSuggestions?.onApply(next.names)
+          setPickedTemplate(null)
+        }}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </Dialog>
   )
 }

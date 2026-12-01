@@ -55,4 +55,47 @@ describe('NewVendorDialog template list', () => {
     const vendors = await db.vendors.toArray()
     expect(vendors.map((v) => v.names)).toEqual([{ en: 'costco' }])
   })
+
+  it('user can apply a template: the vendor gets both names', async () => {
+    const onSuccess = renderDialog()
+    const user = userEvent.setup()
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'costco')
+
+    // When the person picks the row with the keyboard
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onSuccess).not.toHaveBeenCalled()
+    const apply = screen.getByRole('dialog', {
+      name: 'Use template: Costco · 好市多',
+    })
+    // EN is already set (case does not count); TW is empty and checked
+    expect(
+      screen.getByRole('checkbox', { name: 'Name (Traditional Chinese)' }),
+    ).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(apply).not.toBeInTheDocument()
+
+    // Then the typed EN text stays, and the create sends both names
+    expect(box).toHaveValue('costco')
+    await user.click(screen.getByRole('button', { name: /new vendor/i }))
+    await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled())
+    const vendors = await db.vendors.toArray()
+    expect(vendors.map((v) => v.names)).toEqual([
+      { en: 'costco', tw: '好市多' },
+    ])
+  })
+
+  it('Cancel in the apply dialog changes nothing', async () => {
+    const onSuccess = renderDialog()
+    const user = userEvent.setup()
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'costco')
+    await user.keyboard('{ArrowDown}{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: /new vendor/i }))
+    await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled())
+    const vendors = await db.vendors.toArray()
+    expect(vendors.map((v) => v.names)).toEqual([{ en: 'costco' }])
+  })
 })

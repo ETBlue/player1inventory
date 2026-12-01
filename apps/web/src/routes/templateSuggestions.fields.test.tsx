@@ -126,10 +126,13 @@ describe('household manager: the template list on each name field (P.2)', () => 
     // When the person types the TW name of a template
     const user = await expectTemplateRow(name, '牛奶', 'Milk · 牛奶')
 
-    // Then a pick does not change the name (the apply dialog is task P.3)
+    // Then a pick does not change the name: it opens the apply dialog
     await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
     expect(name).toHaveValue('牛奶')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' }),
+    ).toBeInTheDocument()
   })
 
   it('user sees tag templates on the tag Info page', async () => {
@@ -307,5 +310,179 @@ describe('household member: no template list (P.2)', () => {
     expect(name).toHaveAttribute('readonly')
     expect(name).not.toHaveAttribute('role', 'combobox')
     expect(screen.queryByRole('combobox', { name: /^name$/i })).toBeNull()
+  })
+})
+
+// Catalog names task P.3: Apply on the real pages. An edit form gets the
+// chosen values as unsaved changes, saved with Save; a create dialog creates
+// the row with them.
+describe('household manager: apply a template on each form (P.3)', () => {
+  beforeEach(() => {
+    asHouseholdManager()
+  })
+
+  /** Picks `row` after typing `text`, checks the EN name, and applies. */
+  async function applyBothNames(input: HTMLElement, text: string, row: string) {
+    const user = await expectTemplateRow(input, text, row)
+    await user.click(screen.getByRole('option', { name: row }))
+    await screen.findByRole('dialog', { name: `Use template: ${row}` })
+    // The typed TW text in an EN app sits under EN, so EN differs and
+    // starts unchecked; TW is empty and starts checked
+    await user.click(screen.getByRole('checkbox', { name: 'Name (English)' }))
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /use template/i }),
+      ).toBeNull(),
+    )
+    return user
+  }
+
+  it('user can apply a vendor template on the vendor Info page, then save', async () => {
+    const vendor = await createVendor('Big store')
+    renderAt(`/settings/household/vendors/${vendor.id}`)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    const user = await applyBothNames(name, '好市多', 'Costco · 好市多')
+
+    // An unsaved change until Save
+    expect(name).toHaveValue('Costco')
+    expect((await db.vendors.get(vendor.id))?.names).toEqual({
+      en: 'Big store',
+    })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () =>
+      expect((await db.vendors.get(vendor.id))?.names).toEqual({
+        en: 'Costco',
+        tw: '好市多',
+      }),
+    )
+  })
+
+  it('user can apply a tag template on the tag Info page, then save', async () => {
+    const type = await createTagType({ name: 'Storage' })
+    const tag = await createTag({ name: 'Cold', typeId: type.id })
+    renderAt(`/settings/household/tags/${tag.id}`)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    const user = await applyBothNames(name, '冷凍', 'Frozen · 冷凍')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () =>
+      expect((await db.tags.get(tag.id))?.names).toEqual({
+        en: 'Frozen',
+        tw: '冷凍',
+      }),
+    )
+  })
+
+  it('user can apply a tag type template when creating a tag type', async () => {
+    renderAt('/settings/household/tags')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'New Tag Type' }),
+    )
+    await applyBothNames(
+      await dialogNameField(),
+      '保存',
+      'Preservation · 保存方式',
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /^(add|save|create)/i }),
+    )
+    await waitFor(async () =>
+      expect((await db.tagTypes.toArray()).map((t) => t.names)).toEqual([
+        { en: 'Preservation', tw: '保存方式' },
+      ]),
+    )
+  })
+
+  it('user can apply a tag template in the New Tag dialog of the item Tags tab', async () => {
+    await createTagType({ name: 'Storage' })
+    const item = await createItem({ name: 'Dairy drink', tagIds: [] })
+    renderAt(`/items/${item.id}/tags`)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'New Tag' }))
+    await applyBothNames(await dialogNameField(), '冷凍', 'Frozen · 冷凍')
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Add Tag' }))
+    await waitFor(async () =>
+      expect((await db.tags.toArray()).map((t) => t.names)).toEqual([
+        { en: 'Frozen', tw: '冷凍' },
+      ]),
+    )
+  })
+
+  it('user can apply a vendor template in the New Vendor dialog of the item Vendors tab', async () => {
+    const item = await createItem({ name: 'Dairy drink', tagIds: [] })
+    renderAt(`/items/${item.id}/vendors`)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'New Vendor' }))
+    await applyBothNames(await dialogNameField(), '好市多', 'Costco · 好市多')
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /^(add|create)/i }),
+    )
+    await waitFor(async () =>
+      expect((await db.vendors.toArray()).map((v) => v.names)).toEqual([
+        { en: 'Costco', tw: '好市多' },
+      ]),
+    )
+  })
+
+  it('user can apply an item template on the item Info tab, then save', async () => {
+    const item = await createItem({ name: 'Dairy drink', tagIds: [] })
+    renderAt(`/items/${item.id}`)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    const user = await applyBothNames(name, '牛奶', 'Milk · 牛奶')
+
+    // The units and the consume amount are unsaved changes too
+    expect(screen.getByLabelText(/^package unit$/i)).toHaveValue('bottle')
+    expect(screen.getByLabelText(/amount per consume/i)).toHaveValue(250)
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+    // The item's stock row holds no amount, so there is nothing to convert
+    // and Save writes at once
+    await waitFor(async () =>
+      expect(await db.items.get(item.id)).toMatchObject({
+        names: { en: 'Milk', tw: '牛奶' },
+        packageUnitNames: { en: 'bottle', tw: '瓶' },
+        measurementUnitNames: { en: 'mL', tw: '毫升' },
+        amountPerPackage: 936,
+        consumeAmount: 250,
+        targetUnit: 'measurement',
+      }),
+    )
+  })
+
+  it('a template that changes the tracked unit takes the unit switch path', async () => {
+    // Given an item with a target of 2 packages in its stock row
+    const item = await createItem({ name: 'Dairy drink', tagIds: [] })
+    await db.itemStocks
+      .where('itemId')
+      .equals(item.id)
+      .modify({ targetQuantity: 2 })
+    renderAt(`/items/${item.id}`)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    const user = await applyBothNames(name, '牛奶', 'Milk · 牛奶')
+
+    // When the person saves the applied "consume 250 mL"
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+
+    // Then the same converted amounts dialog as a switch by hand asks
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Update & Save' }),
+    )
+
+    // And the stock row's target is converted: 2 packages of 936 mL
+    await waitFor(async () => {
+      const [stock] = await db.itemStocks
+        .where('itemId')
+        .equals(item.id)
+        .toArray()
+      expect(stock?.targetQuantity).toBe(1872)
+    })
+    expect(await db.items.get(item.id)).toMatchObject({
+      consumeAmount: 250,
+      targetUnit: 'measurement',
+    })
   })
 })
