@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
@@ -12,12 +11,11 @@ import { rowNames } from '@/lib/catalogNameRows'
 import {
   hasAnyName,
   type NameSave,
-  nameFieldPlaceholder,
-  nameFieldText,
   nameSave,
+  sameNames,
   withNameFieldText,
 } from '@/lib/nameField'
-import type { Recipe } from '@/types'
+import { type LocalizedNames, normaliseNames, type Recipe } from '@/types'
 
 interface RecipeInfoFormProps {
   recipe: Recipe
@@ -67,23 +65,24 @@ export function RecipeInfoForm({
 }: RecipeInfoFormProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
-  // The field edits the name in the app language only (catalog names, plan
-  // task D.5); the other language is kept (`lib/nameField.ts`)
-  const stored = rowNames(recipe)
-
-  const [name, setName] = useState(
-    () => initialValue ?? nameFieldText(stored, language),
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2). `initialValue` fills
+  // the app-language name only.
+  const [names, setNames] = useState<LocalizedNames>(() =>
+    initialValue === undefined
+      ? rowNames(recipe)
+      : withNameFieldText(rowNames(recipe), language, initialValue),
   )
 
   // Track the committed baseline so isDirty collapses to false immediately after save
-  const [committedName, setCommittedName] = useState(() =>
-    nameFieldText(stored, language),
+  const [committedNames, setCommittedNames] = useState<LocalizedNames>(() =>
+    rowNames(recipe),
   )
 
-  const edited = withNameFieldText(stored, language, name)
-  const isDirty = name !== committedName
+  // Every language counts, so a change in the fold alone is unsaved too
+  const isDirty = !sameNames(names, committedNames)
   // Required only when no language has a name (decision D5)
-  const nameError = hasAnyName(edited) ? undefined : t('validation.required')
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -96,18 +95,18 @@ export function RecipeInfoForm({
   // whether it worked.
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
-    const trimmedName = name.trim()
-    const previousName = committedName
-    const result = onSave(nameSave(edited, language))
+    const trimmed = normaliseNames(names)
+    const previousNames = committedNames
+    const result = onSave(nameSave(names, language))
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
-    setName(trimmedName)
-    setCommittedName(trimmedName)
+    setNames(trimmed)
+    setCommittedNames(trimmed)
     try {
       await result
       return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
-      setCommittedName(previousName)
+      setCommittedNames(previousNames)
       return false
     }
   }
@@ -123,19 +122,16 @@ export function RecipeInfoForm({
 
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      <div className="space-y-2">
-        <Label htmlFor="recipe-name">{t('common.nameLabel')}</Label>
-        <Input
-          id="recipe-name"
-          value={name}
-          placeholder={nameFieldPlaceholder(edited, language)}
-          autoFocus={!readOnly}
-          readOnly={readOnly}
-          onChange={(e) => setName(e.target.value)}
-          className="capitalize"
-          error={nameError}
-        />
-      </div>
+      <LocalizedNameField
+        id="recipe-name"
+        label={t('common.nameLabel')}
+        value={names}
+        onChange={setNames}
+        autoFocus={!readOnly}
+        readOnly={readOnly}
+        inputClassName="capitalize"
+        error={nameError}
+      />
       {!readOnly && (
         <Button
           type="submit"

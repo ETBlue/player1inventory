@@ -135,7 +135,7 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     // When user opens the New Tag Type dialog and types a name
     await user.click(screen.getByRole('button', { name: /new tag type/i }))
     const dialog = screen.getByRole('dialog')
-    const input = within(dialog).getByLabelText(/name/i)
+    const input = within(dialog).getByLabelText(/^name$/i)
     await user.type(input, 'Produce')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
@@ -166,7 +166,7 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     // When user opens dialog, types a tag type name and presses Enter
     await user.click(screen.getByRole('button', { name: /new tag type/i }))
     const dialog = screen.getByRole('dialog')
-    const input = within(dialog).getByLabelText(/name/i)
+    const input = within(dialog).getByLabelText(/^name$/i)
     await user.type(input, 'Dairy')
     await user.keyboard('{Enter}')
 
@@ -208,7 +208,7 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     // When user opens the dialog, types a tag type name, and submits
     await user.click(screen.getByRole('button', { name: /new tag type/i }))
     const dialog = screen.getByRole('dialog')
-    const input = within(dialog).getByLabelText(/name/i)
+    const input = within(dialog).getByLabelText(/^name$/i)
     await user.type(input, 'Produce')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
@@ -270,7 +270,7 @@ describe('TagSettings — tag creation dialog (cloud mode bug)', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog).toBeInTheDocument()
 
-    await user.type(within(dialog).getByLabelText(/name/i), 'Apples')
+    await user.type(within(dialog).getByLabelText(/^name$/i), 'Apples')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
     // Then the create was called with the correct input
@@ -298,7 +298,7 @@ describe('TagSettings — tag creation dialog (cloud mode bug)', () => {
     // When user opens dialog, types a tag name, and clicks Save
     await user.click(screen.getByRole('button', { name: /^New Tag$/i }))
     const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByLabelText(/name/i), 'Apples')
+    await user.type(within(dialog).getByLabelText(/^name$/i), 'Apples')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
     // Then the dialog closes

@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,9 +11,13 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useCreateVendor } from '@/hooks/useVendors'
+import {
+  nameFieldText,
+  namesFromField,
+  withNameFieldText,
+} from '@/lib/nameField'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
 import type { Vendor } from '@/types'
 
@@ -30,6 +35,7 @@ export function NewVendorDialog({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const createVendor = useCreateVendor()
+  const language = useAppLanguage()
   const [name, setName] = useState('')
 
   const nameError = !name.trim() ? t('validation.required') : undefined
@@ -46,7 +52,9 @@ export function NewVendorDialog({
     const trimmed = name.trim()
     let vendor: Awaited<ReturnType<typeof createVendor.mutateAsync>>
     try {
-      vendor = await createVendor.mutateAsync(trimmed)
+      // The typed name is stored under the app language (catalog names,
+      // plan task F.2), not guessed from the text
+      vendor = await createVendor.mutateAsync(namesFromField(name, language))
     } catch (err) {
       // The dialog stays open, so the user can try again.
       showVendorCreateError(err, trimmed)
@@ -71,22 +79,23 @@ export function NewVendorDialog({
           <DialogTitle>{t('settings.vendors.newButton')}</DialogTitle>
         </DialogHeader>
         <DialogMain>
-          <div className="space-y-2">
-            <Label htmlFor="new-vendor-name">{t('common.nameLabel')}</Label>
-            <Input
-              id="new-vendor-name"
-              value={name}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) =>
-                e.key === 'Enter' &&
-                !nameError &&
-                !createVendor.isPending &&
-                handleSubmit()
-              }
-              error={nameError}
-            />
-          </div>
+          {/* The app-language field only, no fold (decision D3). No
+              `capitalize`: vendor names keep their own casing. */}
+          <LocalizedNameField
+            id="new-vendor-name"
+            label={t('common.nameLabel')}
+            value={withNameFieldText({}, language, name)}
+            onChange={(next) => setName(nameFieldText(next, language))}
+            fold={false}
+            autoFocus
+            onKeyDown={(e) =>
+              e.key === 'Enter' &&
+              !nameError &&
+              !createVendor.isPending &&
+              handleSubmit()
+            }
+            error={nameError}
+          />
         </DialogMain>
         <DialogFooter>
           <Button variant="neutral-outline" onClick={handleClose}>

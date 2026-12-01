@@ -1508,6 +1508,33 @@ more component and its story.
 - Mutation check: a pick sets only the app language.
 - Gate.
 
+**As built / corrections (F.3):**
+
+- The package unit changed in `StockSettingsFields`, so the Info tab AND the quick edit dialog
+  have the field and the list. Its props are now `packageUnitNames` /
+  `onPackageUnitNamesChange` (the whole map). `NewItemDialog`'s package unit got the same
+  field (`fold={false}`) and list, so a create sends both languages after a pick.
+- `UnitSuggestions/` exports a hook, `useUnitSuggestions`, that gives a `LocalizedNameField`
+  its `onChange`, `inputProps` and `suggestions`; plus `matchUnits`, `unitRowText`,
+  `keepDialogOpenForSuggestions` and the listbox component `UnitSuggestions`.
+- "piece" in EN lists 14 rows: correct (`templateUnits` has 14 rows with EN "piece"). Table
+  order puts "piece · 個" first, then "piece · 顆".
+- Not in the plan: no row is highlighted until an arrow key, so Enter on typed text still
+  submits the form; a key pressed while an IME composes is left to the IME (also in
+  `NewItemDialog`'s name field, where Enter creates).
+- Review fixes: the list is a Radix Popover (new dependency `@radix-ui/react-popover`), in a
+  portal, so the quick edit dialog's accordion (`overflow-hidden`) does not cut it off. The
+  popover is its own Radix layer, so Escape closes the list first and the dialog second
+  with no dialog-side code (the first version's `keepDialogOpenForSuggestions` is gone).
+  The listbox, not each row, prevents `mousedown`, so its scrollbar keeps the focus.
+- Review fix, `fold: false` (the Add dialog): after a pick, typing kept the hidden other
+  language, so "tin" was saved as `{ en: 'tin', tw: '瓶' }`. Now typing in a field with no
+  fold keeps only the app language. The other create dialogs' NAME fields hold a plain
+  string, so they cannot keep a hidden language.
+- `StockSettingsFields`' `packageUnitPlaceholder` prop is removed (no caller passed it).
+- The measurement unit list is on only while the item tracks in measurement (the field is
+  disabled otherwise).
+
 ### F.4 Unit switch with a new unit map
 
 - On the item Info page a changed `targetUnit` still goes through the unit-switch dialog and
@@ -1520,6 +1547,26 @@ more component and its story.
   and stores the unit map.
 - Gate.
 
+**As built / corrections (F.4):**
+
+- No code change was needed. PR 4 task D.5 had already added `newNames` to
+  `useApplyUnitSwitch`, and the Info tab passes `infoNameMaps(pending.values)` there. The unit
+  maps travel in `newNames`, NOT in `updates` as this task said: a map inside `updates` is still
+  dropped in both modes on purpose (`withoutNameMaps`, `toConfigInput`).
+- The server needed nothing. `ApplyUnitSwitchInput.updates` is `UpdateItemInput`, which has
+  `packageUnitNames` and `measurementUnitNames`, and the resolver writes the item through
+  `buildItemUpdateData`, which calls `unitNamesForWrite` for both units.
+- Tests added: local and cloud route tests (switch to measurement with a picked unit, and back
+  to packages with a picked package unit, both with stock at two locations), and one server
+  test (`applyUnitSwitch` writes both unit maps and their mirrors).
+- Mutation checks, each red:
+
+  | Mutation | Red tests |
+  |---|---|
+  | local `useApplyUnitSwitch`: `updates` without `...newNames` | 3 in `routes/items/$id/unitSuggestions.test.tsx` (the 2 new, and F.3's TW keyboard pick) |
+  | cloud `useApplyUnitSwitch`: `toConfigInput(input.updates, undefined)` | 3 in `routes/items/$id/index.cloud.test.tsx` (the 2 new, and D.5's rename in a switch) |
+  | server `applyUnitSwitch`: both unit maps set to `undefined` before `buildItemUpdateData` | 1 in `catalog-names.resolver.test.ts` (the new one) |
+
 ### F.5 E2E, a11y, docs, gate
 
 - `catalog-names.spec.ts`: `user can type a name in the other language` (open the fold, type,
@@ -1531,6 +1578,42 @@ more component and its story.
   `apps/web/src/routes/items/CLAUDE.md` (the Info page fields), the settings `CLAUDE.md`
   files for the four edit pages. Design doc *As built: PR 5*. `docs/INDEX.md`.
 - Gate, then `pnpm test:e2e:all`.
+
+**As built / corrections (F.5, and F.1 and F.2, which had no block):**
+
+- **F.1** (`7b6f9088`, review fixes `37bd4fca`): as planned. Added in review: `inputProps`
+  and a forwarded ref reach the app-language input (for the F.3 combobox); the error has
+  the id `${id}-error` and the input names it in `aria-describedby`; the summary value
+  carries the input classes (`capitalize`). The fold inputs' accessible names are
+  `common.nameInLanguage` ("Name (Traditional Chinese)").
+- **F.2** (`7ea5574d`, `5a2ae23f`, `82a99030`, `8cd7d9cb`): the six edit forms as planned.
+  **Changed by the owner (2026-12-01):** every create uses the app-language field and stores
+  the typed text under the app language, in this PR: 17 paths, 6 of them creates from a
+  search row (the four Settings Items tabs, the pantry shelf view, the cart page). Whether
+  the search creates should follow the rule is an open owner question. `AddNameDialog` keeps
+  its string API (locations use it) and gained `inputClassName`, so vendor and location
+  names keep their casing. 34 E2E `getByLabel('Name')` lines became exact.
+- **F.5 E2E**: 5 tests in `e2e/tests/catalog-names.spec.ts` (own fixture, every write read
+  back from the backend) and 4 axe scans in `a11y.spec.ts`. The table, with the mutation
+  that turned each red in `local` and `cloud`, is in `e2e/CLAUDE.md`. The scans open the
+  fold FIRST: a click outside the unit list closes it. A scan with the list's rows made
+  `role="presentation"` failed with `aria-required-children`, so the scan reaches the portal.
+- **The flaky search test was a page bug.** `catalogNames.search.test.tsx` › *user finds 牛奶
+  by "mil" on the recipes Items tab* failed about 1 run in 3: the recipe Items tab drew its
+  rows before `useRecipe` answered, so every item showed unchecked, then the assigned ones
+  were mounted again in their own group and the row the test held left the page. Probed: it
+  failed in each run where the items loaded first (4 of 4) and passed in each other run.
+  Fix: the rows wait for the recipe (`e7bc269e`); new test `items.recipeLoad.test.tsx` (red
+  before, green after); the old test passed 12 of 12 runs.
+- **Not fixed:** `ImportCard/index.test.tsx` › *user in a TW app sees the TW name of a
+  conflicting item* (`Unable to find role="dialog"` in two whole web runs under load). It
+  passed 8 of 8 alone, 6 of 6 as a file, 20 of 20 with 10 copies at once; no cause proved.
+- **Stale carry note:** `NewItemDialog`'s Escape guard was removed in the F.3 review (the
+  popover is its own Radix layer), and `NewItemDialog.cloud.test.tsx` tests Escape on the
+  open list.
+- **Gate**, 2026-12-01: `pnpm lint`, `pnpm build` (no `TS6385`), `build-storybook`,
+  `pnpm check` all exit 0. `pnpm test`: web 5209 in 463 files (5208 in 462 before F.5),
+  server 3270 in 98, `scripts/spec` 80. `pnpm test:e2e:all`: `local` 250 passed / 17 skipped (5m39s), `cloud` 283 passed / 10 skipped (5m24s), `cloud-neon` 41 passed (12m11s), `pwa` 83 passed (1m56s); all four green on the first run, no retry. The 34 exact `getByLabel('Name')` lines of `82a99030` ran here for the first time.
 
 ---
 

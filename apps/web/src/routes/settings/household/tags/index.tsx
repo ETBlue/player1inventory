@@ -545,18 +545,16 @@ export function TagSettings() {
           <DialogMain>
             <TagTypeInfoForm
               onSave={(data) => {
-                // A new tag type gets its language from the typed text, like
-                // every create (catalog names task D.5 keeps creates as they
-                // were): `name` only, no map
-                createTagType.mutate(
-                  { name: data.name, color: data.color },
-                  {
-                    onSuccess: () => setNewTagTypeDialog(false),
-                    // The dialog stays open with the name. Before, a failed
-                    // save showed nothing.
-                    onError: (err) => showSaveError(err),
-                  },
-                )
+                // `data` is `{ name, names, color }`. The map comes from the
+                // field, so the typed name is stored under the app language
+                // (catalog names task F.2, owner decision 2026-12-01), not
+                // guessed from the text.
+                createTagType.mutate(data, {
+                  onSuccess: () => setNewTagTypeDialog(false),
+                  // The dialog stays open with the name. Before, a failed
+                  // save showed nothing.
+                  onError: (err) => showSaveError(err),
+                })
               }}
               isPending={createTagType.isPending}
             />
@@ -585,17 +583,16 @@ export function TagSettings() {
                   (t) => t.typeId === addTagDialog,
                 )}
                 typeReadonly={true}
+                fold={false}
                 // The dialog closes only once the tag is saved. Before, it
                 // closed at once and a failed save lost the name with no
                 // message. The error is passed on so `TagInfoForm` marks the
                 // edit as unsaved again; the form catches it.
                 onSave={(data) =>
                   createTag
-                    .mutateAsync({
-                      name: data.name,
-                      typeId: data.typeId,
-                      ...(data.parentId ? { parentId: data.parentId } : {}),
-                    })
+                    // `data` holds the name, the map (stored under the app
+                    // language, catalog names F.2), the type and the parent
+                    .mutateAsync(data)
                     .then(
                       () => setAddTagDialog(null),
                       (err: unknown) => {

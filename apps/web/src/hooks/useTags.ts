@@ -377,7 +377,8 @@ export function useCreateTag() {
   if (mode === 'cloud') {
     const toVars = (input: Omit<Tag, 'id'>) => ({
       name: input.name,
-      // A map the caller chose for the NEW tag (none does yet)
+      // A map the caller chose for the NEW tag. The web's create paths send
+      // one (catalog names PR 5); `name` alone is for old callers and tests.
       ...namesVar(input.names),
       typeId: input.typeId,
       ...(input.parentId !== undefined && { parentId: input.parentId }),

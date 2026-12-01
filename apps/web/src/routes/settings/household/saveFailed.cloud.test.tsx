@@ -300,7 +300,7 @@ describe('Household settings - a failed cloud save', () => {
       // When the user adds a shelf named "Snacks"
       await user.click(await screen.findByRole('button', { name: 'Add shelf' }))
       const dialog = await screen.findByRole('dialog')
-      await user.type(within(dialog).getByLabelText(/name/i), 'Snacks')
+      await user.type(within(dialog).getByLabelText(/^name$/i), 'Snacks')
       await user.click(
         within(dialog).getByRole('button', { name: 'Create Shelf' }),
       )
@@ -309,7 +309,7 @@ describe('Household settings - a failed cloud save', () => {
       await expectSaveFailedAndNoRejection()
       expect(cloudServer.calls.useCreateShelfMutation).toHaveLength(1)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(within(dialog).getByLabelText(/name/i)).toHaveValue('Snacks')
+      expect(within(dialog).getByLabelText(/^name$/i)).toHaveValue('Snacks')
     })
 
     it.each([
@@ -393,14 +393,14 @@ describe('Household settings - a failed cloud save', () => {
         await screen.findByRole('button', { name: 'New Tag Type' }),
       )
       const dialog = await screen.findByRole('dialog')
-      await user.type(within(dialog).getByLabelText(/name/i), 'Storage')
+      await user.type(within(dialog).getByLabelText(/^name$/i), 'Storage')
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
       // Then the write was sent, a message shows, and the dialog stays open
       await expectSaveFailedAndNoRejection()
       expect(cloudServer.calls.useCreateTagTypeMutation).toHaveLength(1)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(within(dialog).getByLabelText(/name/i)).toHaveValue('Storage')
+      expect(within(dialog).getByLabelText(/^name$/i)).toHaveValue('Storage')
     })
 
     it('user sees a message when the server refuses a new tag, and the dialog keeps the name', async () => {
@@ -414,7 +414,7 @@ describe('Household settings - a failed cloud save', () => {
         await screen.findByRole('button', { name: /^new tag$/i }),
       )
       const dialog = await screen.findByRole('dialog')
-      await user.type(within(dialog).getByLabelText(/name/i), 'Apples')
+      await user.type(within(dialog).getByLabelText(/^name$/i), 'Apples')
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
       // Then the write was sent, a message shows, and the dialog stays open
@@ -422,7 +422,7 @@ describe('Household settings - a failed cloud save', () => {
       await expectSaveFailedAndNoRejection()
       expect(cloudServer.calls.useCreateTagMutation).toHaveLength(1)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(within(dialog).getByLabelText(/name/i)).toHaveValue('Apples')
+      expect(within(dialog).getByLabelText(/^name$/i)).toHaveValue('Apples')
       await waitFor(() =>
         expect(
           within(dialog).getByRole('button', { name: /^save$/i }),
@@ -439,7 +439,7 @@ describe('Household settings - a failed cloud save', () => {
       // When the user renames the tag type "Food" to "Fruit"
       await user.click(await screen.findByRole('button', { name: /^edit$/i }))
       const dialog = await screen.findByRole('dialog')
-      const input = within(dialog).getByLabelText(/name/i)
+      const input = within(dialog).getByLabelText(/^name$/i)
       await user.clear(input)
       await user.type(input, 'Fruit')
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))

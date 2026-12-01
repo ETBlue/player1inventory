@@ -561,7 +561,7 @@ test.describe('household switch', () => {
     // And this tab, still showing A, creates a tag type
     await page.getByRole('button', { name: /new tag type/i }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Name').fill('Stale Kind')
+    await dialog.getByLabel('Name', { exact: true }).fill('Stale Kind')
     const answer = operationResponse(page, 'CreateTagType', 15_000)
     await dialog.getByRole('button', { name: /save/i }).click()
 

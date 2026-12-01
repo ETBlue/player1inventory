@@ -177,7 +177,7 @@ describe('Item page - one flat tab row', { timeout: 15_000 }, () => {
     const row = await tabRow()
 
     // Given an unsaved rename on the Info tab, discarded on the way to Tags
-    const nameInput = await screen.findByRole('textbox', { name: /^name/i })
+    const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Oat milk')
     await user.click(row.getByRole('link', { name: 'Tags' }))
@@ -205,7 +205,7 @@ describe('Item page - one flat tab row', { timeout: 15_000 }, () => {
     sessionStorage.setItem('app-navigation-history', JSON.stringify(['/']))
     const row = await tabRow()
 
-    const nameInput = await screen.findByRole('textbox', { name: /^name/i })
+    const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Oat milk')
     await user.click(row.getByRole('link', { name: 'Recipes' }))

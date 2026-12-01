@@ -42,7 +42,13 @@
     "expiresOn": "到期日",
     "expiresOnHint": "這個據點的庫存到期時間",
     "refillWhenBelow": "低於 {{value}} 時補貨",
-    "notConsumable": "這裡有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。"
+    "notConsumable": "這裡有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
+    "otherLanguages": "其他語言",
+    "nameLanguages": {
+      "en": "英文",
+      "tw": "繁體中文"
+    },
+    "nameInLanguage": "{{label}}（{{language}}）"
   },
   "shopping": {
     "title": "購物",
@@ -370,6 +376,7 @@
         "label": "以計量單位追蹤",
         "hint": "開啟後可精確追蹤計量單位"
       },
+      "unitSuggestions": "建議單位",
       "measurementUnit": {
         "label": "計量單位",
         "hint": "精確單位，例如 g / lb / ml",

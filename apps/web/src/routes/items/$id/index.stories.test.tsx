@@ -32,7 +32,9 @@ describe('Item detail info tab stories smoke tests', () => {
 
   it('WithGlobalStockSettings renders the global measurement settings', async () => {
     render(<WithGlobalStockSettings />)
-    expect(await screen.findByLabelText(/measurement unit/i)).toHaveValue('ml')
+    expect(await screen.findByLabelText(/^measurement unit$/i)).toHaveValue(
+      'ml',
+    )
     expect(screen.getByLabelText(/amount per package/i)).toHaveValue(750)
   })
 

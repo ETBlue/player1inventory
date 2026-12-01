@@ -219,7 +219,7 @@ describe('Tag settings page - a failed save', () => {
         await screen.findByRole('button', { name: 'New Tag Type' }),
       )
       const dialog = await screen.findByRole('dialog')
-      await user.type(within(dialog).getByLabelText(/name/i), 'Storage')
+      await user.type(within(dialog).getByLabelText(/^name$/i), 'Storage')
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
       // Then a message says the change was not saved
@@ -228,7 +228,7 @@ describe('Tag settings page - a failed save', () => {
       ).toBeInTheDocument()
       // And the dialog stays open with the name
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(within(dialog).getByLabelText(/name/i)).toHaveValue('Storage')
+      expect(within(dialog).getByLabelText(/^name$/i)).toHaveValue('Storage')
       expect(await db.tagTypes.count()).toBe(0)
       await rejections.settle()
       expect(rejections.list).toEqual([])
@@ -252,7 +252,7 @@ describe('Tag settings page - a failed save', () => {
         await screen.findByRole('button', { name: /^new tag$/i }),
       )
       const dialog = await screen.findByRole('dialog')
-      await user.type(within(dialog).getByLabelText(/name/i), 'Apples')
+      await user.type(within(dialog).getByLabelText(/^name$/i), 'Apples')
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
       // Then a message says the change was not saved
@@ -261,7 +261,7 @@ describe('Tag settings page - a failed save', () => {
       ).toBeInTheDocument()
       // And the dialog stays open with the name, and Save can be pressed again
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(within(dialog).getByLabelText(/name/i)).toHaveValue('Apples')
+      expect(within(dialog).getByLabelText(/^name$/i)).toHaveValue('Apples')
       await waitFor(() =>
         expect(
           within(dialog).getByRole('button', { name: /^save$/i }),
@@ -293,7 +293,7 @@ describe('Tag settings page - a failed save', () => {
       // When the user renames it to "Fruit"
       await user.click(await screen.findByRole('button', { name: /^edit$/i }))
       const dialog = await screen.findByRole('dialog')
-      const input = within(dialog).getByLabelText(/name/i)
+      const input = within(dialog).getByLabelText(/^name$/i)
       await user.clear(input)
       await user.type(input, 'Fruit')
       await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
@@ -303,7 +303,7 @@ describe('Tag settings page - a failed save', () => {
         await screen.findByText('Could not save the change. Please try again.'),
       ).toBeInTheDocument()
       // And the dialog stays open with the name
-      expect(within(dialog).getByLabelText(/name/i)).toHaveValue('Fruit')
+      expect(within(dialog).getByLabelText(/^name$/i)).toHaveValue('Fruit')
       expect((await db.tagTypes.get(tagType.id))?.name).toBe('Produce')
       await rejections.settle()
       expect(rejections.list).toEqual([])

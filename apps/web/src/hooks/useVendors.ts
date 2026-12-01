@@ -96,9 +96,10 @@ export function useCreateVendor() {
   // the vendor with no cart. Before the review of F.7 the `'local'` sentinel
   // was sent here, and even the owner got FORBIDDEN.
   //
-  // `nameOrNames`: one old name (today's callers) or a new names map (catalog
-  // names PR 5). A map is sent as `names`, with `mirrorName(map)` as the
-  // `name` GraphQL still requires; the server ignores `name` then.
+  // `nameOrNames`: a names map (the web's create paths, catalog names PR 5)
+  // or one old name (only tests still pass one). A map is sent as `names`,
+  // with `mirrorName(map)` as the `name` GraphQL still requires; the server
+  // ignores `name` then.
   const cloudMutate = async (nameOrNames: string | LocalizedNames) => {
     const locationId = await resolveCloudLocationId()
     const nameVars =

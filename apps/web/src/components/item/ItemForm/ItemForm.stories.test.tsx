@@ -23,7 +23,7 @@ const {
 describe('ItemForm stories smoke tests', () => {
   it('CreateMode renders without error', () => {
     render(<CreateMode />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('InfoSection shows the note and wikidata fields plus the global stock settings', () => {
@@ -34,7 +34,7 @@ describe('ItemForm stories smoke tests', () => {
       screen.getByRole('textbox', { name: /wikidata/i }),
     ).toBeInTheDocument()
     // Package unit is a GLOBAL setting since v16, so it lives here
-    expect(screen.getByLabelText(/package unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
     // …and the per-location numbers do not
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
   })
@@ -45,7 +45,7 @@ describe('ItemForm stories smoke tests', () => {
     expect(
       screen.getByRole('spinbutton', { name: /target quantity/i }),
     ).toBeInTheDocument()
-    expect(screen.queryByLabelText(/package unit/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
   })
 
   it('StockSectionDateMode shows the "Expires on" row with its stored date', () => {
@@ -60,17 +60,17 @@ describe('ItemForm stories smoke tests', () => {
 
   it('EditMode renders without error', () => {
     render(<EditMode />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('EditMeasurementMode renders without error', () => {
     render(<EditMeasurementMode />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('EditValidationError renders without error', () => {
     render(<EditValidationError />)
-    expect(screen.getByRole('textbox', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
   it('CreateModeEmptyError shows name validation error', () => {

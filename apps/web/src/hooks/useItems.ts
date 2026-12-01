@@ -148,9 +148,10 @@ function toCreateItemInput(input: ItemMutationInput): CreateItemInput {
   // exactly how the old version compiled while sending five undeclared fields.
   // Catalog names (plan task W.4). A create input is built by its caller for
   // a NEW row, so a map in it is a map the caller chose: it is sent as pairs,
-  // and the server then writes `mirrorName(map)` as the mirror. No create
-  // call site passes a map yet (catalog names PR 5 will). The three keys stay
-  // written out below, so the excess-property check still covers them.
+  // and the server then writes `mirrorName(map)` as the mirror. The web's
+  // create paths send a map (catalog names PR 5); `name` alone is only for
+  // old bundles, imports and tests. The three keys stay written out below,
+  // so the excess-property check still covers them.
   const maps = itemNameMapVars({
     names: input.names,
     packageUnitNames: input.packageUnitNames,

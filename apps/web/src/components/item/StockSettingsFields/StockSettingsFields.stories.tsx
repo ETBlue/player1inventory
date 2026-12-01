@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useUnitName } from '@/hooks/useDisplayName'
+import type { LocalizedNames } from '@/types'
 import { StockSettingsFields } from './StockSettingsFields'
 
 // The fields hold no state, so each story mounts the REAL component under a
@@ -8,7 +10,7 @@ import { StockSettingsFields } from './StockSettingsFields'
 // the consume amount stepper can be used in Storybook.
 interface HarnessProps {
   consumable: boolean
-  packageUnit: string
+  packageUnitNames: LocalizedNames
   consumeAmount: string
   // The size of one press. The real callers work it out with
   // `consumeAmountStep(…)`; 0.1 is the step of an item tracked in packages.
@@ -28,8 +30,12 @@ function StockSettingsFieldsHarness({
   ...initial
 }: HarnessProps) {
   const [consumable, setConsumable] = useState(initial.consumable)
-  const [packageUnit, setPackageUnit] = useState(initial.packageUnit)
+  const [packageUnitNames, setPackageUnitNames] = useState(
+    initial.packageUnitNames,
+  )
   const { t } = useTranslation()
+  const { unit } = useUnitName()
+  const packageUnit = unit(packageUnitNames)
   // The typed text, and the last number it held: the buttons step from the
   // number, never from a draft such as '' or '-'.
   const [consumeAmountText, setConsumeAmountText] = useState(
@@ -53,8 +59,8 @@ function StockSettingsFieldsHarness({
         onConsumableChange={setConsumable}
         consumableDisabled={consumableDisabled}
         consumableNote={consumableNote}
-        packageUnit={packageUnit}
-        onPackageUnitChange={setPackageUnit}
+        packageUnitNames={packageUnitNames}
+        onPackageUnitNamesChange={setPackageUnitNames}
         consumeAmount={consumeAmount}
         consumeAmountStep={consumeAmountStep}
         onConsumeAmountStep={(next) => {
@@ -92,9 +98,14 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// A consumable item packed in bottles.
+// A consumable item packed in bottles. Type "pie" in the Package Unit field
+// to see the unit suggestions ("piece · 個", …); a pick sets both languages.
 export const Editable: Story = {
-  args: { consumable: true, packageUnit: 'bottle', consumeAmount: '1' },
+  args: {
+    consumable: true,
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
+    consumeAmount: '1',
+  },
 }
 
 // A location viewer or a household member: nothing can be changed, but the
@@ -102,7 +113,7 @@ export const Editable: Story = {
 export const ReadOnly: Story = {
   args: {
     consumable: true,
-    packageUnit: 'bottle',
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
     consumeAmount: '0.5',
     readOnly: true,
   },
@@ -110,12 +121,20 @@ export const ReadOnly: Story = {
 
 // Cups: the switch is off.
 export const NotConsumable: Story = {
-  args: { consumable: false, packageUnit: 'cup', consumeAmount: '1' },
+  args: {
+    consumable: false,
+    packageUnitNames: { en: 'cup', tw: '杯' },
+    consumeAmount: '1',
+  },
 }
 
 // A consume amount of 0 shows the error under the field.
 export const ConsumeAmountError: Story = {
-  args: { consumable: true, packageUnit: 'bag', consumeAmount: '0' },
+  args: {
+    consumable: true,
+    packageUnitNames: { en: 'bag', tw: '袋' },
+    consumeAmount: '0',
+  },
 }
 
 // Tracked in grams with 500 g per package: one press moves 50 g (a tenth of
@@ -123,7 +142,7 @@ export const ConsumeAmountError: Story = {
 export const MeasuredStep: Story = {
   args: {
     consumable: true,
-    packageUnit: 'bag',
+    packageUnitNames: { en: 'bag', tw: '袋' },
     consumeAmount: '100',
     consumeAmountStep: 50,
     consumeAmountUnit: 'g',
@@ -135,7 +154,7 @@ export const MeasuredStep: Story = {
 export const ConsumableBlocked: Story = {
   args: {
     consumable: true,
-    packageUnit: 'bottle',
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
     consumeAmount: '50',
     consumeAmountUnit: 'ml',
     consumableDisabled: true,

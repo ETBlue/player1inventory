@@ -88,7 +88,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'two location names; the Create option holds the typed text',
   },
   'components/item/StockSettingsFields/StockSettingsFields.tsx': {
-    unit: 2,
+    unit: 1,
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
   'components/location/LocationList/LocationList.tsx': {
@@ -188,17 +188,6 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 7,
     unit: 2,
     reason: 'location names, error names, and the units an import writes',
-  },
-  // The typed text of a create dialog, not a stored row. A new row gets its
-  // language from the text (`namesFromLegacyName`), like every create path
-  // (catalog names task D.5 left the creates as they were).
-  'routes/settings/household/shelves/index.tsx': {
-    name: 1,
-    reason: 'the typed name of a new shelf',
-  },
-  'routes/settings/household/tags/index.tsx': {
-    name: 2,
-    reason: 'the typed names of a new tag and a new tag type',
   },
   // A log snapshot stores the whole map: `namesOrLegacy(x.names, x.name)`.
   'routes/cooking.tsx': { name: 1, reason: 'log snapshot map' },

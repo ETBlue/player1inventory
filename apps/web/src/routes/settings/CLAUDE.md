@@ -102,6 +102,22 @@ edits, by a tab or Back: **Cancel** (`neutral-outline`), **Discard** (`destructi
 - Tests: `settings/household/unsavedDialogSave.cloud.test.tsx`, 6 tests × the 4 pages (the
   tab, Back, a held write, a failed write, an empty name, Cancel and Discard).
 
+### The name field on the detail pages (catalog names PR 5, 2026-12-01)
+
+The tag, vendor and recipe Info tabs, the tag type edit dialog and the shelf Info page show
+the name as a `LocalizedNameField` (`components/CLAUDE.md`): the app-language name first,
+the other language folded under **Other languages** (closed; the summary shows the other
+name). The dirty check compares the whole map, so an edit in the fold alone opens the
+unsaved-changes dialog. Save sends the whole map in `newNames`. On the shelf page the main
+input keeps `aria-label="Shelf name"`, and its fold inputs are named "Name (…)".
+
+The create dialogs (Add Tag, New Tag Type, New Vendor, New Recipe, Add Shelf) and the four
+Items tabs' create from search show the app-language field only (`fold={false}`), and the
+new row stores the typed text under the app language. A household `member` sees every
+input read only; the fold can still be opened. Tests: `routes/settings/household/catalogNames.form.test.tsx`,
+`routes/catalogNames.create.test.tsx`; E2E axe scan of the tag page with the fold open in
+`e2e/tests/a11y.spec.ts`.
+
 ### The Items tabs are global assignment pages
 
 Settings entities (tags, vendors, recipes, shelves) are **global**, and so are the

@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,19 +25,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { useAppLanguage, useUnitName } from '@/hooks/useDisplayName'
+import { useUnitName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
 import { consumeAmountStep } from '@/lib/itemSettingsChange'
-import {
-  hasAnyName,
-  nameFieldPlaceholder,
-  nameFieldText,
-  sameNames,
-  withNameFieldText,
-} from '@/lib/nameField'
+import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
   computeFillToFull,
   computePack,
@@ -60,8 +56,9 @@ export type ItemFormValues = {
   dueDate: string
   // Item identity (rendered by the 'info' section). The name and the two
   // units are MAPS, one value per language (catalog names, plan task D.5).
-  // The field shows and edits the value in the app language only, so a save
-  // keeps the other language (`lib/nameField.ts`).
+  // Each is a `LocalizedNameField`: the app-language input, and the other
+  // language in a fold (catalog names, plan tasks F.2 and F.3). The unit
+  // fields also suggest units from the built-in table.
   names: LocalizedNames
   wikidataUrl: string
   note: string
@@ -190,7 +187,6 @@ export function ItemForm({
   onSaveControlChange,
 }: ItemFormProps) {
   const { t } = useTranslation()
-  const language = useAppLanguage()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
   const formId = useId()
   const merged = { ...DEFAULT_VALUES, ...initialValues }
@@ -230,6 +226,11 @@ export function ItemForm({
   // The units as shown (the app language, else the other one), for the
   // labels and the checks below. `''` when the item has no such unit.
   const packageUnit = unitName(packageUnitNames)
+  const measurementUnitSuggestions = useUnitSuggestions({
+    value: measurementUnitNames,
+    onChange: setMeasurementUnitNames,
+    enabled: !readOnly && targetUnit === 'measurement',
+  })
   const measurementUnit = unitName(measurementUnitNames)
   // What a unit label shows when the item has no such unit: the translated
   // default ("pack" / 包). `UnitInline`'s own fallback is the English word.
@@ -614,22 +615,18 @@ export function ItemForm({
     >
       {showInfo && (
         <div className="space-y-2">
-          <div>
-            <Label htmlFor="name">{t('common.nameLabel')}</Label>
-            <Input
-              id="name"
-              readOnly={readOnly}
-              value={nameFieldText(names, language)}
-              placeholder={nameFieldPlaceholder(names, language)}
-              onChange={(e) =>
-                setNames(withNameFieldText(names, language, e.target.value))
-              }
-              required
-              autoFocus
-              className="capitalize"
-              error={nameError}
-            />
-          </div>
+          {/* The app-language name, then the other languages in a fold
+              (catalog names, plan task F.2) */}
+          <LocalizedNameField
+            id="name"
+            label={t('common.nameLabel')}
+            value={names}
+            onChange={setNames}
+            readOnly={readOnly}
+            autoFocus
+            inputClassName="capitalize"
+            error={nameError}
+          />
 
           <div>
             <Label htmlFor="wikidataUrl">
@@ -684,18 +681,10 @@ export function ItemForm({
             }}
             consumable={consumable}
             onConsumableChange={handleConsumableChange}
-            // The app-language field of the package unit map (catalog
-            // names, plan task D.5). The other language is kept.
-            packageUnit={nameFieldText(packageUnitNames, language)}
-            packageUnitPlaceholder={
-              nameFieldPlaceholder(packageUnitNames, language) ??
-              t('items.form.packageUnit.placeholder')
-            }
-            onPackageUnitChange={(value) =>
-              setPackageUnitNames(
-                withNameFieldText(packageUnitNames, language, value),
-              )
-            }
+            // The whole package unit map, in a `LocalizedNameField` with
+            // unit suggestions (catalog names, plan task F.3)
+            packageUnitNames={packageUnitNames}
+            onPackageUnitNamesChange={setPackageUnitNames}
             consumeAmount={consumeAmount}
             // From the LIVE form state, so the step follows "Track in
             // measurement" and "Amount per Package" before Save (owner
@@ -760,32 +749,23 @@ export function ItemForm({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="measurementUnit">
-                    {t('items.form.measurementUnit.label')}
-                  </Label>
-                  <Input
+                  {/* The whole measurement unit map, with the other
+                      language in a fold and unit suggestions (catalog
+                      names, plan task F.3). Its own error: required only
+                      while the item is tracked in a measurement unit. */}
+                  <LocalizedNameField
                     id="measurementUnit"
+                    label={t('items.form.measurementUnit.label')}
+                    value={measurementUnitNames}
+                    required={false}
                     readOnly={readOnly}
-                    value={nameFieldText(measurementUnitNames, language)}
-                    placeholder={nameFieldPlaceholder(
-                      measurementUnitNames,
-                      language,
-                    )}
-                    onChange={(e) =>
-                      setMeasurementUnitNames(
-                        withNameFieldText(
-                          measurementUnitNames,
-                          language,
-                          e.target.value,
-                        ),
-                      )
-                    }
                     disabled={targetUnit !== 'measurement'}
                     error={
                       targetUnit === 'measurement'
                         ? measurementUnitError
                         : undefined
                     }
+                    {...measurementUnitSuggestions}
                   />
                   <p className="text-xs text-foreground-muted">
                     {t('items.form.measurementUnit.hint')}

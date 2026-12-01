@@ -36,11 +36,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import {
-  useAppLanguage,
-  useDisplayName,
-  useUnitName,
-} from '@/hooks/useDisplayName'
+import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
   changedStockSettings,
@@ -52,11 +48,6 @@ import {
   type StockSettingsValues,
   switchedToUnitOf,
 } from '@/lib/itemSettingsChange'
-import {
-  nameFieldPlaceholder,
-  nameFieldText,
-  withNameFieldText,
-} from '@/lib/nameField'
 import {
   computeFillToFull,
   computePack,
@@ -122,11 +113,10 @@ export function QuickUpdateDialog({
 }: QuickUpdateDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const language = useAppLanguage()
   const { unit, defaultPackageUnit } = useUnitName()
   const shownMeasurementUnit = unit(rowUnitNames(item, 'measurementUnit'))
   // The stored package unit as a map of names (catalog names, D.5). The
-  // field edits the app language only; the other language is kept.
+  // field edits one language at a time; a unit suggestion sets both (F.3).
   const storedPackageUnitNames = rowUnitNames(item, 'packageUnit')
   const [localPacked, setLocalPacked] = useState(item.packedQuantity)
   const [localUnpacked, setLocalUnpacked] = useState(item.unpackedQuantity)
@@ -877,20 +867,10 @@ export function QuickUpdateDialog({
                     consumableNote={t(
                       'pantry.quickUpdate.settings.consumableOnInfoTab',
                     )}
-                    packageUnit={nameFieldText(localPackageUnitNames, language)}
-                    packageUnitPlaceholder={nameFieldPlaceholder(
-                      localPackageUnitNames,
-                      language,
-                    )}
-                    onPackageUnitChange={(value) =>
-                      setLocalPackageUnitNames(
-                        withNameFieldText(
-                          localPackageUnitNames,
-                          language,
-                          value,
-                        ),
-                      )
-                    }
+                    // The whole map: the field edits one language, a unit
+                    // suggestion sets both (catalog names, plan task F.3)
+                    packageUnitNames={localPackageUnitNames}
+                    onPackageUnitNamesChange={setLocalPackageUnitNames}
                     consumeAmount={localConsumeAmount}
                     // The dialog cannot change the unit or the package size,
                     // so the step reads the item's STORED values (decision 1c).

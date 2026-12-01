@@ -771,4 +771,43 @@ describe('catalog names: the units of an item', () => {
     expect(row.names).toEqual({ en: 'Milk', tw: '鮮奶' })
     expect(row.name).toBe('鮮奶')
   })
+
+  it('user picks both units in a unit switch, and both unit maps are written with their mirrors', async () => {
+    // The web's Info tab sends a picked unit as a map (catalog names task F.4).
+    // `applyUnitSwitch` writes it through `unitNamesForWrite`, like `updateItem`.
+    const result = await exec(
+      `mutation M($p: [LocalizedNameInput!], $m: [LocalizedNameInput!]) {
+        applyUnitSwitch(input: {
+          itemId: "item-1"
+          updates: { targetUnit: "measurement", packageUnitNames: $p, measurementUnitNames: $m }
+          stockConversions: []
+          recipeUpdates: []
+        }) ${UNIT_FIELDS}
+      }`,
+      {
+        p: [
+          { lang: 'en', value: 'carton' },
+          { lang: 'tw', value: '盒' },
+        ],
+        m: [
+          { lang: 'en', value: 'L' },
+          { lang: 'tw', value: '公升' },
+        ],
+      },
+    )
+
+    expect(result.errors).toBeUndefined()
+    const row = rowOf('item', 'item-1')
+    expect(row.packageUnitNames).toEqual({ en: 'carton', tw: '盒' })
+    expect(row.packageUnit).toBe('carton')
+    expect(row.measurementUnitNames).toEqual({ en: 'L', tw: '公升' })
+    expect(row.measurementUnit).toBe('L')
+    expect(row.targetUnit).toBe('measurement')
+    expect(result.data?.applyUnitSwitch).toMatchObject({
+      measurementUnitNames: [
+        { lang: 'en', value: 'L' },
+        { lang: 'tw', value: '公升' },
+      ],
+    })
+  })
 })

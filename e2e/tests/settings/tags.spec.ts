@@ -261,7 +261,7 @@ test('user can edit tag name and type on Info tab', async ({
   await detail.navigateTo(tagId)
 
   // The Name field shows "Turkey"
-  await expect(page.getByLabel('Name')).toHaveValue('Turkey')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Turkey')
 })
 
 test('user can assign and unassign an item on Items tab', async ({
@@ -441,7 +441,10 @@ test.describe('tag type creation via Enter key', () => {
     // Press Enter to submit the dialog form — tests that the form's onSubmit handler fires
     // and does NOT cause a page reload (a reload would navigate away from the SPA)
     // (TagTypeInfoForm — <form onSubmit={...}>)
-    await page.getByRole('dialog').getByLabel('Name').press('Enter')
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .press('Enter')
 
     // Then: the "Produce" heading appears — proving mutation completed and dialog closed
     await expect(tags.getTagTypeCard('Produce')).toBeVisible()
@@ -528,7 +531,10 @@ test.describe('new tag from item tags tab', () => {
       .first()
       .click()
     // AddNameDialog input: label "Name" (src/components/AddNameDialog/index.tsx:41)
-    await page.getByRole('dialog').getByLabel('Name').fill('Fresh')
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill('Fresh')
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /add tag/i })
@@ -808,7 +814,10 @@ test('user can create a tag with a parent tag', async ({ page, baseURL }) => {
     // (src/routes/settings/household/tags/index.tsx — Dialog with TagTypeInfoForm)
     await tagsPage.navigateTo()
     await tagsPage.clickNewTagType()
-    await page.getByRole('dialog').getByLabel('Name').fill('Protein')
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill('Protein')
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /save/i })
@@ -859,7 +868,10 @@ test('user can delete a parent tag with cascade (deletes child tags too)', async
     // Cloud: UI-driven setup — create tag type, parent tag "Chicken", child tag "Grilled Chicken"
     await tagsPage.navigateTo()
     await tagsPage.clickNewTagType()
-    await page.getByRole('dialog').getByLabel('Name').fill('Protein')
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill('Protein')
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /save/i })

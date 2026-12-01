@@ -922,7 +922,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 49 files today, of 53 spec files** (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 49 files today, of 53 spec files** (unchanged by catalog names PR 5, measured 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -1939,6 +1939,32 @@ search on the mirror only (`rowNameIncludes`) turns test 2 red. First run: `loca
 **The init script of test 4 runs on every page load.** It builds the database once, guarded
 by a `localStorage` key, and closes its connection in `onsuccess`, so the app's own open at
 version 230 can upgrade it.
+
+### `catalog-names.spec.ts` — the form (catalog names PR 5, 2026-12-01)
+
+Task F.5 added 5 tests to the same spec, with their own fixture (`FORM_FIXTURE`: two
+locations; Tofu with an EN name only, Jam with no package unit, Flour 500 per pack stocked
+at both locations with different numbers). Every write is read back from the BACKEND
+(`readItemNames`: IndexedDB in `local`, the `item` query in `cloud`), because a field shows
+typed or picked text before anything is saved.
+
+| Test | What it proves | Mutation that turned it red |
+|---|---|---|
+| *user can type a name in the other language* | the fold's TW input is saved with the EN name, and the TW app shows 豆腐 | Info save sends only the EN name (`infoNameMaps`), `local` and `cloud` |
+| *user can pick a unit from the list in the quick edit dialog* | the list opens outside the dialog's section (a portal), a pick fills the field, Update and Apply store `{ en: 'bottle', tw: '瓶' }` | a pick sets only the app language (`UnitSuggestions` `pick`), `local` and `cloud` |
+| *user can pick a unit from the list on the Info tab* | the same on the Info tab, and the fold summary shows 盒 before Save | the same |
+| *user can pick a measurement unit and switch to it on the Info tab* | a pick saved through the converted amounts dialog (`applyUnitSwitch`) stores the unit map, and both locations convert from their own numbers | the same; and `useApplyUnitSwitch` without `newNames` (both branches), `local` and `cloud` |
+| *… without accessibility violations in cloud* | axe on the Info tab with the name fold and the unit list open, cloud only (`a11y.spec.ts` does not run in `cloud`) | — |
+
+`a11y.spec.ts` gained 4 scans (`local` and `pwa`): the item Info tab with the name fold
+AND the unit list open, and the tag page with the fold open, light and dark. Open the fold
+FIRST: a click outside the list closes it. The list is in a portal under `document.body`,
+so a whole-page scan covers it; proved by turning the rows' `role="option"` into
+`presentation`, which failed with `aria-required-children`. A list with no accessible name
+passed (a negative control: no WCAG rule asks for one).
+
+**Find a fold by the id of its TW input** (`details` filtered by `#name-tw`): the Info tab
+has three folds. A fold is a `<details>`: check its `open` attribute.
 
 ### Location order is assigned differently in the two modes — keep the default first
 

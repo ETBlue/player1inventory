@@ -22,6 +22,7 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { namesFromField } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import type { Recipe, Vendor } from '@/types'
@@ -211,6 +212,9 @@ function TagItemsTab() {
     try {
       const newItem = await createItem.mutateAsync({
         name: trimmed,
+        // The search text is stored under the app language, not guessed
+        // from the text (catalog names, plan task F.2)
+        names: namesFromField(trimmed, language),
         tagIds: [],
         vendorIds: [],
         targetUnit: 'package',

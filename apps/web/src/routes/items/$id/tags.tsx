@@ -22,6 +22,7 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
 import { sortRowsByName } from '@/lib/catalogNameRows'
+import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import type { TagColor } from '@/types'
@@ -204,6 +205,9 @@ function TagsTab() {
     try {
       newTag = await createTag.mutateAsync({
         name: newTagName.trim(),
+        // Stored under the app language, not guessed from the text
+        // (catalog names, plan task F.2)
+        names: namesFromField(newTagName, language),
         typeId: addTagDialog,
       })
     } catch (err) {
@@ -277,6 +281,7 @@ function TagsTab() {
         submitLabel={t('items.tags.newTag.submitLabel')}
         name={newTagName}
         placeholder={t('items.tags.newTag.placeholder')}
+        inputClassName="capitalize"
         isPending={createTag.isPending}
         onNameChange={setNewTagName}
         onAdd={handleAddTag}
@@ -287,12 +292,17 @@ function TagsTab() {
         title={t('items.tags.newTagType.dialogTitle')}
         submitLabel={t('common.add')}
         name={newTagTypeName}
+        inputClassName="capitalize"
         isPending={createTagType.isPending}
         onNameChange={setNewTagTypeName}
         onAdd={async () => {
           if (!newTagTypeName.trim()) return
           try {
-            await createTagType.mutateAsync({ name: newTagTypeName.trim() })
+            await createTagType.mutateAsync({
+              name: newTagTypeName.trim(),
+              // Stored under the app language (catalog names, plan task F.2)
+              names: namesFromField(newTagTypeName, language),
+            })
           } catch (err) {
             // The dialog stays open with the name, so the user can try again
             showSaveError(err, { catalog: true })

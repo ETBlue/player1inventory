@@ -1,12 +1,14 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
+import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { UnitInline } from '@/components/shared/UnitInline'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { CONSUME_AMOUNT_MIN, stepConsumeAmount } from '@/lib/itemSettingsChange'
 import { cn } from '@/lib/utils'
+import type { LocalizedNames } from '@/types'
 
 // The three stock settings an item shares across every location: Consumable,
 // Package Unit and Amount per Consume. Used by `ItemForm`'s Info section, and
@@ -28,12 +30,14 @@ export interface StockSettingsFieldsProps {
   // `consumableNote`. The note shows only while the switch is blocked.
   consumableDisabled?: boolean | undefined
   consumableNote?: string | undefined
-  packageUnit: string
-  // The field's placeholder. `ItemForm` passes the item's unit in the OTHER
-  // language when the app language has none (catalog names, plan task D.5).
-  // Without it: the translated example placeholder.
-  packageUnitPlaceholder?: string | undefined
-  onPackageUnitChange: (value: string) => void
+  // The package unit as a map of names (catalog names, plan task F.3). The
+  // field is a `LocalizedNameField`: the app-language input, then the other
+  // language in an "Other languages" fold. It suggests units from the
+  // built-in table (`UnitSuggestions`); a pick sets the whole map.
+  packageUnitNames: LocalizedNames
+  // Gets the whole map, with only the edited language changed, or the
+  // picked row's names.
+  onPackageUnitNamesChange: (next: LocalizedNames) => void
   // The consume amount as a NUMBER: the value the buttons step from. The
   // input's text (`consumeAmountInputProps.value`) can be a draft such as
   // '', '1.' or '-', so the buttons never read it.
@@ -66,9 +70,8 @@ export function StockSettingsFields({
   onConsumableChange,
   consumableDisabled = false,
   consumableNote,
-  packageUnit,
-  packageUnitPlaceholder,
-  onPackageUnitChange,
+  packageUnitNames,
+  onPackageUnitNamesChange,
   consumeAmount,
   consumeAmountStep,
   onConsumeAmountStep,
@@ -84,6 +87,11 @@ export function StockSettingsFields({
   const noteId = `${baseId}-consumable-note`
   const consumeAmountErrorId = `${baseId}-consume-amount-error`
   const showNote = consumableDisabled && !!consumableNote
+  const packageUnitSuggestions = useUnitSuggestions({
+    value: packageUnitNames,
+    onChange: onPackageUnitNamesChange,
+    enabled: !readOnly,
+  })
 
   return (
     <>
@@ -110,20 +118,18 @@ export function StockSettingsFields({
         )}
       </div>
 
-      <div>
-        <Label htmlFor={ids.packageUnit}>
-          {t('items.form.packageUnit.label')}
-        </Label>
-        <Input
-          id={ids.packageUnit}
-          readOnly={readOnly}
-          value={packageUnit}
-          placeholder={
-            packageUnitPlaceholder ?? t('items.form.packageUnit.placeholder')
-          }
-          onChange={(e) => onPackageUnitChange(e.target.value)}
-        />
-      </div>
+      <LocalizedNameField
+        id={ids.packageUnit}
+        label={t('items.form.packageUnit.label')}
+        value={packageUnitNames}
+        // An item may have no unit: the translated default is shown then
+        required={false}
+        readOnly={readOnly}
+        // The example ("default: pack"), when the other language has no
+        // unit to show as the placeholder
+        placeholder={t('items.form.packageUnit.placeholder')}
+        {...packageUnitSuggestions}
+      />
 
       <div>
         <Label htmlFor={ids.consumeAmount}>

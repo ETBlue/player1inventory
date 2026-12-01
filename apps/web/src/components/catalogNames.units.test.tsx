@@ -342,4 +342,93 @@ describe('stock settings in the quick update dialog (catalog names)', () => {
     expect(confirm).toHaveTextContent('瓶')
     expect(confirm).not.toHaveTextContent('OLD')
   })
+
+  // Unit suggestions (catalog names, plan task F.3)
+  it('user picks a suggested package unit and Update saves both languages', async () => {
+    // Given an EN app and an item with no package unit
+    const user = userEvent.setup()
+    const { onSubmit, view } = renderSettings(noUnit)
+    await view
+    await openSettings(user)
+
+    // When the user types "bott" and picks "bottle · 瓶"
+    await user.type(packageUnitField(), 'bott')
+    await user.click(screen.getByRole('option', { name: 'bottle · 瓶' }))
+
+    // Then the field shows the EN unit, and the Packed field is named with it
+    expect(packageUnitField()).toHaveValue('bottle')
+
+    // And Update hands over the map with BOTH languages
+    await user.click(
+      screen.getByRole('button', { name: t('pantry.quickUpdate.submit') }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: t('pantry.quickUpdate.settings.apply'),
+      }),
+    )
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+    })
+  })
+
+  it('user picks a suggested package unit with the keyboard in a TW app', async () => {
+    // Given a TW app and an item with no package unit
+    await inLanguage('tw')
+    const user = userEvent.setup()
+    const { onSubmit, view } = renderSettings(noUnit)
+    await view
+    await openSettings(user)
+
+    // When the user types 瓶, presses ArrowDown and Enter
+    await user.type(packageUnitField(), '瓶')
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    // Then the dialog is still open, and Update saves both languages
+    expect(packageUnitField()).toHaveValue('瓶')
+    await user.click(
+      screen.getByRole('button', { name: t('pantry.quickUpdate.submit') }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: t('pantry.quickUpdate.settings.apply'),
+      }),
+    )
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+    })
+  })
+
+  it('user presses Escape on the open unit list and the dialog stays open', async () => {
+    // Given the list open under the Package Unit field. The dialog is open
+    // by prop, so "closed" is seen as a call of onClose.
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    await renderWithRouter(
+      <QuickUpdateDialog
+        item={noUnit}
+        isOpen
+        onClose={onClose}
+        onSubmit={vi.fn(async () => {})}
+        settingsAccess={EDITABLE_SETTINGS}
+      />,
+    )
+    await openSettings(user)
+    await user.type(packageUnitField(), 'piece')
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+    // When the user presses Escape once
+    await user.keyboard('{Escape}')
+
+    // Then only the list closes; the dialog does not close
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(packageUnitField()).toHaveValue('piece')
+
+    // When the user presses Escape again, the dialog closes
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalled()
+  })
 })

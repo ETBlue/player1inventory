@@ -806,7 +806,11 @@ describe('Item Recipes tab - the Save (cloud)', () => {
     // Then the recipe was created with NO items (owner answer 1A), and there
     // is something to save before the badge is even there
     expect(cloudServer.calls.useCreateRecipeMutation).toEqual([
-      { name: 'Omelette', items: [] },
+      {
+        name: 'Omelette',
+        names: [{ lang: 'en', value: 'Omelette' }],
+        items: [],
+      },
     ])
     expect(screen.queryByRole('button', { name: 'Omelette' })).toBeNull()
     expect(saveButton()).toBeEnabled()

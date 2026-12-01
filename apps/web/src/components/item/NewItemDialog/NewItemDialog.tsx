@@ -2,6 +2,8 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,8 +13,6 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
@@ -22,8 +22,19 @@ import {
   rowNameEquals,
   rowNameIncludes,
 } from '@/lib/catalogNameRows'
+import {
+  hasAnyName,
+  nameFieldText,
+  namesFromField,
+  withNameFieldText,
+} from '@/lib/nameField'
 import { cn } from '@/lib/utils'
-import type { PantryItem } from '@/types'
+import {
+  type LocalizedNames,
+  displayName as nameIn,
+  normaliseNames,
+  type PantryItem,
+} from '@/types'
 
 interface NewItemDialogProps {
   open: boolean
@@ -65,7 +76,15 @@ export function NewItemDialog({
   const { data: allItems = [] } = useItems()
 
   const [name, setName] = useState(initialName)
-  const [packageUnit, setPackageUnit] = useState('')
+  // The package unit as a map: typing sets the app language, a unit
+  // suggestion sets both languages (catalog names, plan task F.3)
+  const [packageUnitNames, setPackageUnitNames] = useState<LocalizedNames>({})
+  const packageUnitSuggestions = useUnitSuggestions({
+    value: packageUnitNames,
+    onChange: setPackageUnitNames,
+    // The field has no fold, so typing keeps only the app language
+    fold: false,
+  })
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -168,7 +187,7 @@ export function NewItemDialog({
 
   const resetForm = () => {
     setName(initialName)
-    setPackageUnit('')
+    setPackageUnitNames({})
     setActiveIndex(0)
     setSaveError(undefined)
   }
@@ -186,6 +205,9 @@ export function NewItemDialog({
     try {
       item = await createItem.mutateAsync({
         name: trimmed,
+        // The name and the unit are stored under the app language, not
+        // guessed from the text (catalog names, plan task F.2)
+        names: namesFromField(trimmed, language),
         tagIds: [],
         vendorIds: [],
         targetUnit: 'package',
@@ -193,7 +215,12 @@ export function NewItemDialog({
         refillThreshold: 0,
         packedQuantity: 0,
         unpackedQuantity: 0,
-        ...(packageUnit.trim() ? { packageUnit: packageUnit.trim() } : {}),
+        ...(hasAnyName(packageUnitNames)
+          ? {
+              packageUnit: nameIn(normaliseNames(packageUnitNames), language),
+              packageUnitNames: normaliseNames(packageUnitNames),
+            }
+          : {}),
       })
     } catch {
       // A failed save: say so and keep the dialog open with the name typed.
@@ -284,6 +311,9 @@ export function NewItemDialog({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // An IME (Zhuyin, Pinyin) is composing: its Enter picks a character, it
+    // must not create the item or pick an option
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (options.length === 0) return
@@ -317,104 +347,116 @@ export function NewItemDialog({
         </DialogHeader>
         <DialogMain className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor={inputId}>{t('common.nameLabel')}</Label>
-            <Input
+            {/* The app-language field only, no fold (catalog names, plan
+                task F.2; decision D3). Not required: the field is a search
+                too, and an empty search shows the whole catalog. The list of
+                matches sits in the `suggestions` slot, right under it. */}
+            <LocalizedNameField
               id={inputId}
               ref={inputRef}
-              value={name}
-              autoFocus
-              className="capitalize"
-              role="combobox"
-              aria-expanded={options.length > 0}
-              aria-controls={listboxId}
-              aria-autocomplete="list"
-              {...(activeOptionId
-                ? { 'aria-activedescendant': activeOptionId }
-                : {})}
-              placeholder={t('items.addDialog.searchPlaceholder')}
-              onChange={(e) => {
-                setName(e.target.value)
+              label={t('common.nameLabel')}
+              value={withNameFieldText({}, language, name)}
+              onChange={(next) => {
+                setName(nameFieldText(next, language))
                 setSaveError(undefined)
               }}
+              required={false}
+              fold={false}
+              autoFocus
+              inputClassName="capitalize"
+              placeholder={t('items.addDialog.searchPlaceholder')}
               onKeyDown={handleKeyDown}
-            />
-            {/* Listbox of matches. Focus stays on the combobox input above;
+              inputProps={{
+                role: 'combobox',
+                'aria-expanded': options.length > 0,
+                'aria-controls': listboxId,
+                'aria-autocomplete': 'list',
+                ...(activeOptionId
+                  ? { 'aria-activedescendant': activeOptionId }
+                  : {}),
+              }}
+              suggestions={
+                /* Listbox of matches. Focus stays on the combobox input above;
                 options are virtually highlighted via aria-activedescendant, and
-                all keyboard interaction is handled by the input's onKeyDown. */}
-            <div
-              id={listboxId}
-              role="listbox"
-              aria-label={t('items.addDialog.title')}
-              className="max-h-64 overflow-y-auto rounded-sm border border-accessory divide-y divide-accessory-default"
-            >
-              {options.length === 0 && (
-                <div className="px-3 py-2 text-sm text-foreground-muted">
-                  {t('items.addDialog.noResults')}
-                </div>
-              )}
-              {options.map((opt, index) => {
-                const id = `${listboxId}-opt-${index}`
-                const active = index === activeIndex
-                if (opt.kind === 'create') {
-                  return (
-                    // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
-                    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
-                    <div
-                      key="__create__"
-                      id={id}
-                      role="option"
-                      aria-selected={active}
-                      className={cn(
-                        'flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-importance-primary-foreground',
-                        active && 'bg-background-elevated',
-                      )}
-                      onMouseEnter={() => {
-                        if (isSelectable(opt)) setActiveIndex(index)
-                      }}
-                      onClick={() => handleSelectOption(opt)}
-                    >
-                      <Plus className="h-4 w-4 shrink-0" />
-                      <span className="truncate">
-                        {t('items.addDialog.createOption', {
-                          name: opt.name,
-                        })}
-                      </span>
+                all keyboard interaction is handled by the input's onKeyDown. */
+                <div
+                  id={listboxId}
+                  role="listbox"
+                  aria-label={t('items.addDialog.title')}
+                  className="max-h-64 overflow-y-auto rounded-sm border border-accessory divide-y divide-accessory-default"
+                >
+                  {options.length === 0 && (
+                    <div className="px-3 py-2 text-sm text-foreground-muted">
+                      {t('items.addDialog.noResults')}
                     </div>
-                  )
-                }
-                const stocked = !!opt.item.stockId
-                return (
-                  // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
-                  // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
-                  <div
-                    key={opt.item.id}
-                    id={id}
-                    role="option"
-                    aria-selected={active}
-                    aria-disabled={stocked}
-                    className={cn(
-                      'flex items-center justify-between gap-2 px-3 py-2 text-sm capitalize',
-                      stocked
-                        ? 'text-foreground-muted cursor-not-allowed'
-                        : 'cursor-pointer',
-                      active && !stocked && 'bg-background-elevated',
-                    )}
-                    onMouseEnter={() => {
-                      if (isSelectable(opt)) setActiveIndex(index)
-                    }}
-                    onClick={() => handleSelectOption(opt)}
-                  >
-                    <span className="truncate">{displayName(opt.item)}</span>
-                    {stocked && (
-                      <span className="flex items-center gap-1 text-xs normal-case shrink-0">
-                        <Check className="h-3 w-3" />
-                        {t('items.addDialog.alreadyStocked')}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
+                  )}
+                  {options.map((opt, index) => {
+                    const id = `${listboxId}-opt-${index}`
+                    const active = index === activeIndex
+                    if (opt.kind === 'create') {
+                      return (
+                        // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+                        // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                        <div
+                          key="__create__"
+                          id={id}
+                          role="option"
+                          aria-selected={active}
+                          className={cn(
+                            'flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-importance-primary-foreground',
+                            active && 'bg-background-elevated',
+                          )}
+                          onMouseEnter={() => {
+                            if (isSelectable(opt)) setActiveIndex(index)
+                          }}
+                          onClick={() => handleSelectOption(opt)}
+                        >
+                          <Plus className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            {t('items.addDialog.createOption', {
+                              name: opt.name,
+                            })}
+                          </span>
+                        </div>
+                      )
+                    }
+                    const stocked = !!opt.item.stockId
+                    return (
+                      // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+                      // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                      <div
+                        key={opt.item.id}
+                        id={id}
+                        role="option"
+                        aria-selected={active}
+                        aria-disabled={stocked}
+                        className={cn(
+                          'flex items-center justify-between gap-2 px-3 py-2 text-sm capitalize',
+                          stocked
+                            ? 'text-foreground-muted cursor-not-allowed'
+                            : 'cursor-pointer',
+                          active && !stocked && 'bg-background-elevated',
+                        )}
+                        onMouseEnter={() => {
+                          if (isSelectable(opt)) setActiveIndex(index)
+                        }}
+                        onClick={() => handleSelectOption(opt)}
+                      >
+                        <span className="truncate">
+                          {displayName(opt.item)}
+                        </span>
+                        {stocked && (
+                          <span className="flex items-center gap-1 text-xs normal-case shrink-0">
+                            <Check className="h-3 w-3" />
+                            {t('items.addDialog.alreadyStocked')}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              }
+            />
             {showCreateReadOnly && (
               <p className="text-sm text-foreground-muted">
                 {t('items.createReadOnly')}
@@ -435,17 +477,17 @@ export function NewItemDialog({
             </p>
           )}
           {showCreate && (
-            <div className="space-y-2">
-              <Label htmlFor="new-item-package-unit">
-                {t('items.addDialog.packageUnitLabel')}
-              </Label>
-              <Input
-                id="new-item-package-unit"
-                value={packageUnit}
-                placeholder={t('items.addDialog.packageUnitPlaceholder')}
-                onChange={(e) => setPackageUnit(e.target.value)}
-              />
-            </div>
+            // The app-language field, no fold (a create dialog, D3), with
+            // unit suggestions. A pick still stores both languages.
+            <LocalizedNameField
+              id="new-item-package-unit"
+              label={t('items.addDialog.packageUnitLabel')}
+              value={packageUnitNames}
+              required={false}
+              fold={false}
+              placeholder={t('items.addDialog.packageUnitPlaceholder')}
+              {...packageUnitSuggestions}
+            />
           )}
         </DialogMain>
         <DialogFooter>
