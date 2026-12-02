@@ -32,3 +32,24 @@ export const Default: Story = {
 export const WithSelections: Story = {
   args: { recipes, selectedIds: ['r1'], onToggle: () => {}, onClear: () => {} },
 }
+
+// Turned off, with the note that says why: what `AddShelfDialog` shows for
+// a "Not consumable" shelf (shelf consumable decision C20)
+export const Disabled: Story = {
+  args: {
+    recipes,
+    selectedIds: [],
+    onToggle: () => {},
+    onClear: () => {},
+    disabled: true,
+    describedBy: 'recipe-filter-note',
+  },
+  render: (args) => (
+    <div>
+      <RecipeFilterDropdown {...args} />
+      <p id="recipe-filter-note" className="text-sm text-foreground-muted">
+        Recipes hold consumable items only.
+      </p>
+    </div>
+  ),
+}

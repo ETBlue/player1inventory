@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ConsumableFilterDropdown } from '@/components/item/ConsumableFilterDropdown'
 import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { ClearRecipeFiltersDialog } from '@/components/shelf/ClearRecipeFiltersDialog'
 import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,11 +22,13 @@ import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { sortRowsByName } from '@/lib/catalogNameRows'
+import type { ConsumableFilter } from '@/lib/filterUtils'
 import {
   nameFieldText,
   namesFromField,
   withNameFieldText,
 } from '@/lib/nameField'
+import { buildFilterConfig } from '@/lib/shelfUtils'
 import type { FilterConfig, LocalizedNames } from '@/types'
 
 export interface CreateShelfInput {
@@ -65,6 +70,12 @@ export function AddShelfDialog({
   >({})
   const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([])
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<string[]>([])
+  // The Consumable rule; 'all' is no rule (shelf consumable decision C20)
+  const [consumable, setConsumable] = useState<ConsumableFilter>('all')
+  // The question of decision C19 is open
+  const [askClearRecipes, setAskClearRecipes] = useState(false)
+  const recipesNoteId = useId()
+  const { t } = useTranslation()
 
   const { data: tagTypes = [] } = useTagTypes()
   const language = useAppLanguage()
@@ -81,6 +92,24 @@ export function AddShelfDialog({
     setTagFilterState({})
     setSelectedVendorIds([])
     setSelectedRecipeIds([])
+    setConsumable('all')
+    setAskClearRecipes(false)
+  }
+
+  // Recipes hold consumable items only: with recipes chosen, Not consumable
+  // asks first (decision C19)
+  const chooseConsumable = (value: ConsumableFilter) => {
+    if (value === 'notConsumable' && selectedRecipeIds.length > 0) {
+      setAskClearRecipes(true)
+      return
+    }
+    setConsumable(value)
+  }
+
+  const confirmClearRecipes = () => {
+    setAskClearRecipes(false)
+    setSelectedRecipeIds([])
+    setConsumable('notConsumable')
   }
 
   const handleClose = () => {
@@ -98,13 +127,14 @@ export function AddShelfDialog({
     }
 
     if (type === 'filter') {
-      data.filterConfig = {
-        ...(Object.values(tagFilterState).flat().length > 0 && {
-          tagIds: Object.values(tagFilterState).flat(),
-        }),
-        ...(selectedVendorIds.length > 0 && { vendorIds: selectedVendorIds }),
-        ...(selectedRecipeIds.length > 0 && { recipeIds: selectedRecipeIds }),
-      }
+      // The one builder (decision C21): empty lists are left out, and the
+      // Consumable rule is written
+      data.filterConfig = buildFilterConfig(undefined, {
+        tagIds: Object.values(tagFilterState).flat(),
+        vendorIds: selectedVendorIds,
+        recipeIds: selectedRecipeIds,
+        consumable: consumable === 'all' ? undefined : consumable,
+      })
     }
 
     try {
@@ -230,8 +260,29 @@ export function AddShelfDialog({
                   }
                   onClear={() => setSelectedRecipeIds([])}
                   showManageLink={false}
+                  disabled={consumable === 'notConsumable'}
+                  describedBy={
+                    consumable === 'notConsumable' ? recipesNoteId : undefined
+                  }
                 />
               )}
+
+              <ConsumableFilterDropdown
+                value={consumable}
+                onChange={chooseConsumable}
+              />
+
+              {/* Why the recipe dropdown is off (decision C20) */}
+              {consumable === 'notConsumable' &&
+                recipes &&
+                recipes.length > 0 && (
+                  <p
+                    id={recipesNoteId}
+                    className="basis-full text-sm text-foreground-muted"
+                  >
+                    {t('settings.shelves.filters.recipesNeedConsumable')}
+                  </p>
+                )}
             </div>
           )}
         </DialogMain>
@@ -248,6 +299,13 @@ export function AddShelfDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      {/* Opened on top of this dialog; Cancel keeps the old choice */}
+      <ClearRecipeFiltersDialog
+        open={askClearRecipes}
+        recipeCount={selectedRecipeIds.length}
+        onCancel={() => setAskClearRecipes(false)}
+        onConfirm={confirmClearRecipes}
+      />
     </Dialog>
   )
 }

@@ -870,7 +870,20 @@
     "shelves": {
       "label": "貨架",
       "description": "管理貨架與設定篩選條件",
-      "manage": "管理貨架"
+      "manage": "管理貨架",
+      "filters": {
+        "consumable": {
+          "heading": "消耗品"
+        },
+        "recipesNeedConsumable": "食譜只能放消耗品。",
+        "clearRecipes": {
+          "title": "要移除食譜篩選嗎？",
+          "description_one": "這個貨架依 1 個食譜篩選。食譜只能放消耗品，所以「非消耗品」貨架不能用食譜篩選。",
+          "description_other": "這個貨架依 {{count}} 個食譜篩選。食譜只能放消耗品，所以「非消耗品」貨架不能用食譜篩選。",
+          "confirm": "移除並繼續",
+          "cancel": "取消"
+        }
+      }
     },
     "recipes": {
       "label": "食譜",

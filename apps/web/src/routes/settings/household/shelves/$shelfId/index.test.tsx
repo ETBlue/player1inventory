@@ -162,6 +162,40 @@ describe('Shelf Settings - Info Tab', () => {
     })
   })
 
+  // The guard for C21: the rename used to rebuild `filterConfig` key by key,
+  // which dropped the Consumable rule (in cloud the hook then sent
+  // `consumable: null`, which deletes it).
+  it('user can rename a filter shelf and its filters stay, the Consumable rule too', async () => {
+    // Given a filter shelf with a tag and the Not consumable rule
+    const shelf = await createShelf({
+      name: 'Fridge',
+      type: 'filter',
+      order: 0,
+      filterConfig: { tagIds: ['tag-1'], consumable: 'notConsumable' },
+    })
+    renderInfoTab(shelf.id)
+    const user = userEvent.setup()
+    await waitFor(() => {
+      expect(screen.getByLabelText('Shelf name')).toHaveValue('Fridge')
+    })
+
+    // When the user renames it and saves
+    const nameInput = screen.getByLabelText('Shelf name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Cleaning')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the name changed and the whole filter config is still there
+    await waitFor(async () => {
+      const updated = await db.shelves.get(shelf.id)
+      expect(updated?.name).toBe('Cleaning')
+      expect(updated?.filterConfig).toEqual({
+        tagIds: ['tag-1'],
+        consumable: 'notConsumable',
+      })
+    })
+  })
+
   describe('delete navigates to shelf list after mutation succeeds', () => {
     afterEach(() => {
       vi.restoreAllMocks()

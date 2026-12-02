@@ -193,3 +193,53 @@ function WithItemCountsStory() {
 export const WithItemCounts: Story = {
   render: () => <WithItemCountsStory />,
 }
+
+// Story 5: a "Not consumable" shelf (shelf consumable decisions C17, C18).
+// The Consumable section comes first with its counts. The recipe badge is
+// faded and cannot be added, and the note under Recipes says why.
+function NotConsumableStory() {
+  return (
+    <ShelfFiltersTabStory
+      setup={async () => {
+        const milk = await createItem({
+          name: 'Milk',
+          targetUnit: 'package',
+          targetQuantity: 2,
+          refillThreshold: 1,
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          consumeAmount: 1,
+          tagIds: [],
+          vendorIds: [],
+        })
+        await createItem({
+          name: 'Soap',
+          targetUnit: 'package',
+          targetQuantity: 1,
+          refillThreshold: 0,
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          consumeAmount: 1,
+          consumable: false,
+          tagIds: [],
+          vendorIds: [],
+        })
+        await createRecipe({
+          name: 'Pancakes',
+          items: [{ itemId: milk.id, defaultAmount: 1 }],
+        })
+        const shelf = await createShelf({
+          name: 'Cleaning',
+          type: 'filter',
+          order: 0,
+          filterConfig: { consumable: 'notConsumable' },
+        })
+        return `/settings/household/shelves/${shelf.id}/filters`
+      }}
+    />
+  )
+}
+
+export const NotConsumable: Story = {
+  render: () => <NotConsumableStory />,
+}
