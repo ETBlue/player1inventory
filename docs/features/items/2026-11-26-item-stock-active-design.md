@@ -351,7 +351,8 @@ database. `upgradeV21.test.ts` must check `verno` is at least 21, not exactly 21
 ### As built: PR 2
 
 Branch `feature/item-stock-active-web`, from `develop` at `20356e96` (after PR 1, #445, and
-the release #446 that deployed it). **Built on the branch, not merged, not deployed.**
+the release #446 that deployed it). Merged into `develop` as #447 and deployed in release #449.
+(This said "Built on the branch, not merged, not deployed." until 2026-12-03.)
 
 | Task | Commit | As built |
 |---|---|---|

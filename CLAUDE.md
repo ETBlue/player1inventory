@@ -494,17 +494,17 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 
 > Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D30,
 > and an *As built* section per PR). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
-> **Status (2026-12-02):**
+> **Status (2026-12-03):**
 >
 > | PR | State |
 > |---|---|
 > | PR 1, template | merged into `develop` (#456, merge `0d78841b`) and deployed in release #459 |
 > | PR 2, server | merged (#458) and **deployed** in release #459 (merge `eb697c3e`) |
-> | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`); **not released**. Until it is, a TW user's save of only `name` in production mirrors the EN name |
-> | PR 3, web data | merged into `develop` (#464, merge `dc4cdd2f`); not released. Its documents select `names`, so it needs PR 2's server, which is live |
-> | PR 4, web display | merged into `develop` (#469, merge `00268bbf`); not released |
-> | PR 5, web form | merged into `develop` (#471, merge `1967380b`); not released |
-> | PR 6, suggestions | built on `feature/catalog-name-i18n-suggestions` (tasks P.1 to P.5); not merged. Owner decision: PR 3 to PR 6 ship in ONE release, with #460 |
+> | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`) and **deployed** in release #476 (merge `73766876`). Since then a TW user's save of only `name` keeps the typed name in the mirror |
+> | PR 3, web data | merged into `develop` (#464, merge `dc4cdd2f`) and **deployed** in release #476 (merge `73766876`). Its documents select `names`, so it needs PR 2's server, which is live |
+> | PR 4, web display | merged into `develop` (#469, merge `00268bbf`) and **deployed** in release #476 (merge `73766876`) |
+> | PR 5, web form | merged into `develop` (#471, merge `1967380b`) and **deployed** in release #476 (merge `73766876`) |
+> | PR 6, suggestions | merged into `develop` (#473, merge `9c744a71`) and **deployed** in release #476 (merge `73766876`), with PR 3 to PR 5 and #460 (owner decision: one release) |
 >
 > Since PR 3 the web reads and writes the maps in both modes. Since PR 4 every screen SHOWS
 > them in the app language, search matches every name, and a TW app sorts names in Zhuyin

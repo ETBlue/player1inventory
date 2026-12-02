@@ -70,7 +70,8 @@ Brainstorming: `2026-11-25-brainstorming-cart-amount-dialog.md`.
 ## As built (2026-11-25)
 
 Built on `feature/cart-amount-dialog`. Web only, as designed: no server, schema or Dexie
-change. Not merged, not deployed.
+change. Merged into `develop` as #421 and deployed in release #444. (This said "Not merged,
+not deployed." until 2026-12-03.)
 
 | Part | Where |
 |---|---|
@@ -115,7 +116,8 @@ test checks both amount buttons.
 
 ### As built: a smaller amount button (2026-11-25)
 
-Built on `feature/cart-amount-compact`, after an owner request. Not merged, not deployed.
+Built on `feature/cart-amount-compact`, after an owner request. Merged into `develop` as #429 and
+deployed in release #444. (This said "Not merged, not deployed." until 2026-12-03.)
 This replaces the first bullet of *The row* above.
 
 - The amount button shows **only the number** (`10`, `0`). The unit and the pencil icon are
@@ -145,7 +147,8 @@ readers still hear it as the dialog's description. `ConflictDialog` and
 
 ### As built: a generic title, the card's stock row, and "Buy" (2026-11-26)
 
-Built on `feature/cart-dialog-layout`, after an owner request. Not merged, not deployed.
+Built on `feature/cart-dialog-layout`, after an owner request. Merged into `develop` as #432 and
+deployed in release #444. (This said "Not merged, not deployed." until 2026-12-03.)
 This replaces the section above and the title and amount rows of *As built (2026-11-25)*.
 
 | Part | Before | Now |
