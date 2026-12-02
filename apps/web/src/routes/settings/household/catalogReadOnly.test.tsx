@@ -128,11 +128,9 @@ describe.each(people)('$who on the catalog list pages', (person) => {
       if (person.canEdit) expect(control).toBeInTheDocument()
       else expect(control).not.toBeInTheDocument()
     }
-    // And so does dragging a tag to another type: a draggable badge points
-    // at the drag instructions
-    const draggable = main.querySelectorAll(
-      '[aria-describedby="dnd-instructions"]',
-    )
+    // And so does dragging a tag to another type: dnd-kit marks a draggable
+    // badge as "sortable"
+    const draggable = main.querySelectorAll('[aria-roledescription="sortable"]')
     expect(draggable).toHaveLength(person.canEdit ? 1 : 0)
   })
 
