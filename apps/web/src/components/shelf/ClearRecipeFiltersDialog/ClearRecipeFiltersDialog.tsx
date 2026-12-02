@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -22,6 +23,13 @@ interface ClearRecipeFiltersDialogProps {
   onCancel: () => void
   /** "Remove and continue": the caller saves the rule with no recipes. */
   onConfirm: () => void
+  /**
+   * Where focus goes when the question closes. Radix puts it back on the
+   * element that had it when the question opened. When that was a menu
+   * item, it is gone, and focus lands on the dialog around it. Give the
+   * menu button here (`AddShelfDialog`). Not given: Radix's own rule.
+   */
+  returnFocusTo?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -38,6 +46,7 @@ export function ClearRecipeFiltersDialog({
   recipeCount,
   onCancel,
   onConfirm,
+  returnFocusTo,
 }: ClearRecipeFiltersDialogProps) {
   const { t } = useTranslation()
   return (
@@ -47,7 +56,14 @@ export function ClearRecipeFiltersDialog({
         if (!next) onCancel()
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo?.current
+          if (!target) return
+          event.preventDefault()
+          target.focus()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('settings.shelves.filters.clearRecipes.title')}

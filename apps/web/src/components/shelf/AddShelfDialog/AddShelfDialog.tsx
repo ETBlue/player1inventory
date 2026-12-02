@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConsumableFilterDropdown } from '@/components/item/ConsumableFilterDropdown'
 import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
@@ -75,6 +75,8 @@ export function AddShelfDialog({
   // The question of decision C19 is open
   const [askClearRecipes, setAskClearRecipes] = useState(false)
   const recipesNoteId = useId()
+  // Focus goes back here after the question (the menu item is gone)
+  const consumableTriggerRef = useRef<HTMLButtonElement>(null)
   const { t } = useTranslation()
 
   const { data: tagTypes = [] } = useTagTypes()
@@ -270,6 +272,7 @@ export function AddShelfDialog({
               <ConsumableFilterDropdown
                 value={consumable}
                 onChange={chooseConsumable}
+                triggerRef={consumableTriggerRef}
               />
 
               {/* Why the recipe dropdown is off (decision C20) */}
@@ -305,6 +308,7 @@ export function AddShelfDialog({
         recipeCount={selectedRecipeIds.length}
         onCancel={() => setAskClearRecipes(false)}
         onConfirm={confirmClearRecipes}
+        returnFocusTo={consumableTriggerRef}
       />
     </Dialog>
   )

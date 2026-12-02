@@ -136,4 +136,33 @@ describe('AddShelfDialog consumable rule', () => {
       consumable: 'notConsumable',
     })
   })
+  it('user is back on the Consumable menu button after answering the question', async () => {
+    // Given a chosen recipe
+    await createRecipe({ name: 'Pancakes', items: [] })
+    renderDialog()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /recipes/i }))
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', { name: /pancakes/i }),
+    )
+    await user.keyboard('{Escape}')
+
+    // When the user chooses Not consumable and confirms the question. The
+    // menu item that opened the question is gone by then.
+    await chooseConsumable(user, 'Not consumable')
+    const question = await screen.findByRole('alertdialog')
+    await user.click(
+      within(question).getByRole('button', { name: 'Remove and continue' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+
+    // Then focus is on the Consumable menu button, which shows the choice
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Not consumable' }),
+      ).toHaveFocus(),
+    )
+  })
 })
