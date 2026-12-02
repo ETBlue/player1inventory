@@ -45,7 +45,7 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
       // And the tag badges of the milk row follow it too
       // (the checkbox sits inside the row's card)
       const milkCard = defined(
-        screen.getByRole('checkbox', { name: 'Add 牛奶' }).parentElement ??
+        screen.getByRole('checkbox', { name: '加入 牛奶' }).parentElement ??
           undefined,
         'the card of the milk row',
       )

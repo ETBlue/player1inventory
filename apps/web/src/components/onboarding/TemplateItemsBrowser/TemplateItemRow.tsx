@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -19,6 +20,7 @@ export function TemplateItemRow({
   isChecked,
   onToggle,
 }: TemplateItemRowProps) {
+  const { t } = useTranslation()
   const displayName = useDisplayName()
   return (
     <div className={isChecked ? 'bg-background-surface' : ''}>
@@ -26,7 +28,11 @@ export function TemplateItemRow({
         <Checkbox
           checked={isChecked}
           onCheckedChange={onToggle}
-          aria-label={isChecked ? `Remove ${name}` : `Add ${name}`}
+          aria-label={
+            isChecked
+              ? t('common.removeName', { name })
+              : t('common.addName', { name })
+          }
           className="absolute -ml-10 mt-[2px]"
         />
         <CardHeader className="truncate capitalize">{name}</CardHeader>
