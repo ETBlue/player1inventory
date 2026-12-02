@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
+import { consumableRuleOf } from '@p1i/types'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { notConsumableError } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
@@ -45,7 +46,44 @@ async function requireShelfIds(
   await requireCatalogIds(ctx, householdId, 'recipe', filterConfig?.recipeIds ?? [], allow)
 }
 
-export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
+/**
+ * The `filterConfig` JSON to write (design decisions C6 and C7).
+ *
+ * The `consumable` key has three cases, and graphql-js lets us tell them
+ * apart: an input field that was not sent is left out of the args object, and
+ * one sent as `null` is present with `null`.
+ *
+ * - key absent: the STORED rule is kept (when it is a rule). Old web bundles,
+ *   and today's web until it knows the rule, send `filterConfig` without the
+ *   key on every filter edit. Without this, each such save would erase it.
+ * - `null`: no rule. The key is left out. The stored JSON never holds
+ *   `consumable: null`; "Any" is a missing key.
+ * - a value: that value.
+ *
+ * A create passes no `stored`, so an absent key there means no rule.
+ */
+function filterConfigForWrite(
+  input: FilterConfigInput,
+  stored?: unknown,
+): Prisma.InputJsonObject {
+  const { consumable, ...rest } = input
+  const out: Record<string, unknown> = { ...rest }
+  if (!('consumable' in input)) {
+    const kept = consumableRuleOf((stored as { consumable?: unknown } | null | undefined)?.consumable)
+    if (kept) out.consumable = kept
+  } else if (consumable != null) {
+    out.consumable = consumable
+  }
+  return out as Prisma.InputJsonObject
+}
+
+export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'FilterConfig'> = {
+  // The column is JSON with no schema, so a hand-edited row can hold any
+  // value here. Without this, the enum serializer would throw for it, and one
+  // bad row would fail the whole `shelves` query (design decision C8).
+  FilterConfig: {
+    consumable: (fc) => consumableRuleOf((fc as { consumable?: unknown }).consumable) ?? null,
+  },
   // `names` is stored as a `Json` object and answered as a list of pairs
   // (catalog names in two languages, lib/catalogNames.ts).
   Shelf: {
@@ -78,7 +116,7 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
           ...nameData,
           type,
           order: count + 1,
-          filterConfig: filterConfig ?? undefined,
+          filterConfig: filterConfig ? filterConfigForWrite(filterConfig) : undefined,
           itemIds: itemIds ?? [],
           householdId,
         },
@@ -99,7 +137,11 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
       }
       if (type != null) data.type = type
       if (order != null) data.order = order
-      if (filterConfig != null) data.filterConfig = filterConfig
+      // `existing` is the scoped read above: an input with no `consumable` key
+      // keeps its stored rule.
+      if (filterConfig != null) {
+        data.filterConfig = filterConfigForWrite(filterConfig, existing.filterConfig)
+      }
       if (itemIds != null) data.itemIds = itemIds
       const saved = await prisma.shelf.update({ where: { id }, data })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
