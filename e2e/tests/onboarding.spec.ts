@@ -155,7 +155,7 @@ test('user gets units and amounts from a template item', async ({ page }) => {
   // And selects 牛奶 (the template row "milk": bottle, ml, 936 ml per bottle)
   // TemplateItemRow checkboxes use aria-label "Add <item name>"
   // (src/components/onboarding/TemplateItemsBrowser/TemplateItemRow.tsx)
-  await page.getByRole('checkbox', { name: 'Add 牛奶', exact: true }).check()
+  await page.getByRole('checkbox', { name: '加入 牛奶', exact: true }).check()
 
   // And goes back and confirms
   // t('onboarding.templateOverview.back') = "返回", .confirm = "確認"
