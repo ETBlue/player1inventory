@@ -42,10 +42,9 @@ import {
   type ConversionEdits,
   changedStockSettings,
   consumeAmountStep,
-  conversionEditErrors,
+  conversionEditState,
   conversionsWithEdits,
   editsFromPlan,
-  lockedConversionLocations,
   planRewritesMore,
   type QuickUpdateSettingsAccess,
   type QuickUpdateSettingsChange,
@@ -517,7 +516,6 @@ export function QuickUpdateDialog({
   // text, and they are also what the first write sends for it. A location
   // the person may not write is read-only, and Apply is off.
   const activeLocationId = item.locationId
-  const confirmPlan = confirm?.settings.plan
   const activeRowAfter: TrackedQuantities | null = confirm
     ? {
         unpackedQuantity: confirm.stock.unpackedQuantity,
@@ -525,23 +523,18 @@ export function QuickUpdateDialog({
         refillThreshold: confirm.stock.refillThreshold,
       }
     : null
-  const lockedLocationIds = confirmPlan
-    ? lockedConversionLocations(confirmPlan, settingsAccess.canEditLocation)
-    : []
-  // Only the fields the person can edit can hold an error.
-  const editErrors = confirm
-    ? Object.fromEntries(
-        Object.entries(
-          conversionEditErrors(confirm.settings.plan, confirm.edits),
-        ).filter(
-          ([locationId]) =>
-            locationId !== activeLocationId &&
-            !lockedLocationIds.includes(locationId),
-        ),
+  const {
+    lockedLocationIds,
+    errors: editErrors,
+    blocked: applyBlocked,
+  } = confirm
+    ? conversionEditState(
+        confirm.settings.plan,
+        confirm.edits,
+        settingsAccess.canEditLocation,
+        activeLocationId ? [activeLocationId] : [],
       )
-    : {}
-  const applyBlocked =
-    lockedLocationIds.length > 0 || Object.keys(editErrors).length > 0
+    : { lockedLocationIds: [], errors: {}, blocked: false }
 
   function handleApply() {
     if (!confirm || applyBlocked) return

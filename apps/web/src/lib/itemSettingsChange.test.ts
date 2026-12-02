@@ -6,6 +6,7 @@ import {
   changedStockSettings,
   consumeAmountStep,
   conversionEditErrors,
+  conversionEditState,
   conversionsWithEdits,
   editsFromPlan,
   type ItemSettingsNext,
@@ -750,6 +751,62 @@ describe('the editable conversion table', () => {
       expect(lockedConversionLocations(nonConsumablePlan, () => true)).toEqual(
         [],
       )
+    })
+  })
+
+  describe('conversionEditState', () => {
+    it('is not blocked when every row may be written and every field is whole', () => {
+      expect(
+        conversionEditState(
+          nonConsumablePlan,
+          editsFromPlan(nonConsumablePlan),
+          () => true,
+        ),
+      ).toEqual({ lockedLocationIds: [], errors: {}, blocked: false })
+    })
+
+    it('is blocked by a row the person may not write', () => {
+      const state = conversionEditState(
+        nonConsumablePlan,
+        editsFromPlan(nonConsumablePlan),
+        (id) => id !== 'loc-office',
+      )
+      expect(state.lockedLocationIds).toEqual(['loc-office'])
+      expect(state.blocked).toBe(true)
+    })
+
+    it('is blocked by a field that is not whole', () => {
+      const state = conversionEditState(
+        nonConsumablePlan,
+        {
+          ...editsFromPlan(nonConsumablePlan),
+          'loc-home': { targetQuantity: '1.5', refillThreshold: '2' },
+        },
+        () => true,
+      )
+      expect(state.errors).toEqual({
+        'loc-home': { targetQuantity: 'wholeNumber' },
+      })
+      expect(state.blocked).toBe(true)
+    })
+
+    it('ignores the fields of a read-only row', () => {
+      // A row the caller shows as text (the quick edit's active row) cannot
+      // be edited, so its stale edit text must not block the save
+      const state = conversionEditState(
+        nonConsumablePlan,
+        {
+          ...editsFromPlan(nonConsumablePlan),
+          'loc-home': { targetQuantity: '', refillThreshold: '2' },
+        },
+        () => true,
+        ['loc-home'],
+      )
+      expect(state).toEqual({
+        lockedLocationIds: [],
+        errors: {},
+        blocked: false,
+      })
     })
   })
 })

@@ -390,6 +390,42 @@ export function lockedConversionLocations(
     .filter((locationId) => !canEditLocation(locationId))
 }
 
+// The one "may this conversion be saved?" rule of the dialogs that show an
+// editable table (shelf design C29, C33): the quick edit confirm, the Info
+// tab's dialog, and the shelf "Add to shelf" dialog (PR B).
+//
+// - `lockedLocationIds`: rows the person may not write. Each one blocks.
+// - `errors`: fields that are not a whole number, 0 or more. Only the rows
+//   the person can edit count: a locked row and a row in
+//   `readOnlyLocationIds` (shown as text by the caller) are left out.
+// - `blocked`: the save button is off.
+export interface ConversionEditState {
+  lockedLocationIds: string[]
+  errors: ConversionEditErrors
+  blocked: boolean
+}
+
+export function conversionEditState(
+  plan: Pick<ItemSettingsPlan, 'conversions' | 'toNonConsumable'>,
+  edits: ConversionEdits,
+  canEditLocation: (locationId: string) => boolean,
+  readOnlyLocationIds: readonly string[] = [],
+): ConversionEditState {
+  const lockedLocationIds = lockedConversionLocations(plan, canEditLocation)
+  const errors = Object.fromEntries(
+    Object.entries(conversionEditErrors(plan, edits)).filter(
+      ([locationId]) =>
+        !lockedLocationIds.includes(locationId) &&
+        !readOnlyLocationIds.includes(locationId),
+    ),
+  )
+  return {
+    lockedLocationIds,
+    errors,
+    blocked: lockedLocationIds.length > 0 || Object.keys(errors).length > 0,
+  }
+}
+
 // The unit the item is counted in after a settings change, for the
 // conversion line of the change summary ("Now tracking in {unit}."). A
 // measurement item names its measurement unit; a package item names its

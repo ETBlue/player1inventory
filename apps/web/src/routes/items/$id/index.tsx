@@ -44,10 +44,9 @@ import type {
   ItemSettingsPlan,
 } from '@/lib/itemSettingsChange'
 import {
-  conversionEditErrors,
+  conversionEditState,
   conversionsWithEdits,
   editsFromPlan,
-  lockedConversionLocations,
   planItemSettingsChange,
   recipeUpdatesFor,
   switchedToUnitOf,
@@ -431,12 +430,13 @@ function ItemInfoTab() {
   // A location the person may not write (shelf design C33): its row is
   // read-only, and the dialog's save is off before any write. A field that
   // is not a whole number turns it off too (C29).
-  const lockedLocationIds = pending
-    ? lockedConversionLocations(pending, canEditLocation)
-    : []
-  const editErrors = pending ? conversionEditErrors(pending, pending.edits) : {}
-  const confirmBlocked =
-    lockedLocationIds.length > 0 || Object.keys(editErrors).length > 0
+  const {
+    lockedLocationIds,
+    errors: editErrors,
+    blocked: confirmBlocked,
+  } = pending
+    ? conversionEditState(pending, pending.edits, canEditLocation)
+    : { lockedLocationIds: [], errors: {}, blocked: false }
   const switchedToUnit = switchedToUnitOf({
     targetUnit: pending?.values.targetUnit ?? 'package',
     shownMeasurementUnit: unitName(pending?.values.measurementUnitNames ?? {}),
