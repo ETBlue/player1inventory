@@ -268,6 +268,128 @@ export function planItemSettingsChange({
   }
 }
 
+// The editable conversion table (shelf design C29, C30, C33; plan
+// `docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`, PR E).
+//
+// When Consumable goes off, each location's new Target and Refill are a
+// round-up (`toNonConsumableQuantities`), not a choice the person made. So the
+// dialogs that show the plan let the person type other whole numbers. Only a
+// `toNonConsumable` plan is editable: a plain unit switch can give decimals
+// in a measurement unit, and its rows stay text.
+//
+// The edits are kept as TEXT, by location id, because a field holds text
+// while it is typed ('', '1.').
+export type ConversionEdits = Record<
+  string,
+  { targetQuantity: string; refillThreshold: string }
+>
+
+export type ConversionEditField = 'targetQuantity' | 'refillThreshold'
+
+// Per location, the fields whose text is not a whole number, 0 or more.
+// A location with no error has no key.
+export type ConversionEditErrors = Record<
+  string,
+  Partial<Record<ConversionEditField, 'wholeNumber'>>
+>
+
+// The suggested values (`after`) as text: what the fields show when the
+// dialog opens. `{}` for a plan that is not editable.
+export function editsFromPlan(
+  plan: Pick<ItemSettingsPlan, 'conversions' | 'toNonConsumable'>,
+): ConversionEdits {
+  if (!plan.toNonConsumable) return {}
+  return Object.fromEntries(
+    plan.conversions.map((c) => [
+      c.locationId,
+      {
+        targetQuantity: String(c.after.targetQuantity),
+        refillThreshold: String(c.after.refillThreshold),
+      },
+    ]),
+  )
+}
+
+// The number a field's text means, or `null` when it is not a whole number,
+// 0 or more. `Number('')` is 0, so empty text is checked first.
+function wholeNumberOf(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  const n = Number(trimmed)
+  return Number.isInteger(n) && n >= 0 ? n : null
+}
+
+// The edit of one row, or the suggested values when the row has none.
+function editOf(c: StockConversion, edits: ConversionEdits) {
+  return (
+    edits[c.locationId] ?? {
+      targetQuantity: String(c.after.targetQuantity),
+      refillThreshold: String(c.after.refillThreshold),
+    }
+  )
+}
+
+// The fields that cannot be saved. `{}` for a plan that is not editable.
+export function conversionEditErrors(
+  plan: Pick<ItemSettingsPlan, 'conversions' | 'toNonConsumable'>,
+  edits: ConversionEdits,
+): ConversionEditErrors {
+  if (!plan.toNonConsumable) return {}
+  const errors: ConversionEditErrors = {}
+  for (const c of plan.conversions) {
+    const edit = editOf(c, edits)
+    const rowErrors: Partial<Record<ConversionEditField, 'wholeNumber'>> = {}
+    if (wholeNumberOf(edit.targetQuantity) === null) {
+      rowErrors.targetQuantity = 'wholeNumber'
+    }
+    if (wholeNumberOf(edit.refillThreshold) === null) {
+      rowErrors.refillThreshold = 'wholeNumber'
+    }
+    if (Object.keys(rowErrors).length > 0) errors[c.locationId] = rowErrors
+  }
+  return errors
+}
+
+// The conversions to send: `plan.conversions`, with each Target and Refill
+// replaced by the edited number. Unpacked stays as planned (0). A row with
+// no edit, or a field that is not a whole number, keeps the planned value:
+// the caller turns the save off on an error (`conversionEditErrors`), so that
+// fallback is never written. A plan that is not editable comes back as is.
+export function conversionsWithEdits(
+  plan: Pick<ItemSettingsPlan, 'conversions' | 'toNonConsumable'>,
+  edits: ConversionEdits,
+): StockConversion[] {
+  if (!plan.toNonConsumable) return plan.conversions
+  return plan.conversions.map((c) => {
+    const edit = edits[c.locationId]
+    if (!edit) return c
+    return {
+      ...c,
+      after: {
+        ...c.after,
+        targetQuantity:
+          wholeNumberOf(edit.targetQuantity) ?? c.after.targetQuantity,
+        refillThreshold:
+          wholeNumberOf(edit.refillThreshold) ?? c.after.refillThreshold,
+      },
+    }
+  })
+}
+
+// The locations of the plan the person may not write (C33): a `viewer`, or
+// a role the web does not know yet. Their rows are read-only, and the save is
+// off before any write. A location with no conversion is not listed: its row
+// does not change, so it does not block. Local mode: `canEditLocation` is
+// always true, so nothing is listed.
+export function lockedConversionLocations(
+  plan: Pick<ItemSettingsPlan, 'conversions'>,
+  canEditLocation: (locationId: string) => boolean,
+): string[] {
+  return plan.conversions
+    .map((c) => c.locationId)
+    .filter((locationId) => !canEditLocation(locationId))
+}
+
 // The unit the item is counted in after a settings change, for the
 // conversion line of the change summary ("Now tracking in {unit}."). A
 // measurement item names its measurement unit; a package item names its

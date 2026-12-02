@@ -5,7 +5,12 @@ import {
   calcRecipeDefaultAfterUnitSwitch,
   changedStockSettings,
   consumeAmountStep,
+  conversionEditErrors,
+  conversionsWithEdits,
+  editsFromPlan,
   type ItemSettingsNext,
+  type ItemSettingsPlan,
+  lockedConversionLocations,
   planItemSettingsChange,
   recipeUpdatesFor,
   settingsToItemUpdates,
@@ -577,5 +582,174 @@ describe('switchedToUnitOf', () => {
         defaultPackageUnit: '包',
       }),
     ).toBe('包')
+  })
+})
+
+// The editable conversion table (shelf design C29, C30, C33; plan PR E,
+// task E.1).
+describe('the editable conversion table', () => {
+  // Consumable goes off: two locations convert. The office row is a viewer's
+  // in the locked tests below.
+  const nonConsumablePlan: ItemSettingsPlan = {
+    adjustments: [],
+    conversions: [
+      {
+        locationId: 'loc-home',
+        locationName: 'Home',
+        before: {
+          unpackedQuantity: 0.5,
+          targetQuantity: 2.5,
+          refillThreshold: 1.2,
+        },
+        after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 2 },
+      },
+      {
+        locationId: 'loc-office',
+        locationName: 'Office',
+        before: {
+          unpackedQuantity: 0.3,
+          targetQuantity: 1,
+          refillThreshold: 0.5,
+        },
+        after: { unpackedQuantity: 0, targetQuantity: 1, refillThreshold: 1 },
+      },
+    ],
+    toNonConsumable: true,
+    removedFromRecipes: 0,
+  }
+
+  // A plain unit switch: packs to grams. Decimals are valid here.
+  const unitSwitchPlan: ItemSettingsPlan = {
+    adjustments: [],
+    conversions: [
+      {
+        locationId: 'loc-home',
+        locationName: 'Home',
+        before: {
+          unpackedQuantity: 0.5,
+          targetQuantity: 2,
+          refillThreshold: 1,
+        },
+        after: {
+          unpackedQuantity: 250,
+          targetQuantity: 1000,
+          refillThreshold: 500,
+        },
+      },
+    ],
+    toNonConsumable: false,
+    removedFromRecipes: 0,
+  }
+
+  describe('editsFromPlan', () => {
+    it('fills each field with the suggested value as text', () => {
+      expect(editsFromPlan(nonConsumablePlan)).toEqual({
+        'loc-home': { targetQuantity: '3', refillThreshold: '2' },
+        'loc-office': { targetQuantity: '1', refillThreshold: '1' },
+      })
+    })
+
+    it('gives no edits for a plain unit switch', () => {
+      expect(editsFromPlan(unitSwitchPlan)).toEqual({})
+    })
+  })
+
+  describe('conversionEditErrors', () => {
+    function errorsFor(text: string) {
+      const edits = {
+        ...editsFromPlan(nonConsumablePlan),
+        'loc-home': { targetQuantity: text, refillThreshold: '2' },
+      }
+      return conversionEditErrors(nonConsumablePlan, edits)
+    }
+
+    it.each([
+      ['', 'empty'],
+      ['-1', 'negative'],
+      ['1.5', 'not whole'],
+      ['abc', 'not a number'],
+      ['  ', 'only spaces'],
+    ])('refuses %j (%s)', (text) => {
+      expect(errorsFor(text)).toEqual({
+        'loc-home': { targetQuantity: 'wholeNumber' },
+      })
+    })
+
+    it.each([['0'], ['3'], [' 4 ']])('accepts %j', (text) => {
+      expect(errorsFor(text)).toEqual({})
+    })
+
+    it('names the refill field on its own', () => {
+      const edits = {
+        ...editsFromPlan(nonConsumablePlan),
+        'loc-office': { targetQuantity: '1', refillThreshold: '0.5' },
+      }
+      expect(conversionEditErrors(nonConsumablePlan, edits)).toEqual({
+        'loc-office': { refillThreshold: 'wholeNumber' },
+      })
+    })
+
+    it('checks a missing edit as the suggested value, which is valid', () => {
+      expect(conversionEditErrors(nonConsumablePlan, {})).toEqual({})
+    })
+
+    it('gives no errors for a plain unit switch, whatever the edits say', () => {
+      expect(
+        conversionEditErrors(unitSwitchPlan, {
+          'loc-home': { targetQuantity: '1.5', refillThreshold: '' },
+        }),
+      ).toEqual({})
+    })
+  })
+
+  describe('conversionsWithEdits', () => {
+    it('replaces only the target and the refill with the edited numbers', () => {
+      const edits = {
+        'loc-home': { targetQuantity: '5', refillThreshold: '4' },
+      }
+      expect(conversionsWithEdits(nonConsumablePlan, edits)).toEqual([
+        {
+          ...nonConsumablePlan.conversions[0],
+          // Unpacked stays as planned (0); only the two fields move.
+          after: { unpackedQuantity: 0, targetQuantity: 5, refillThreshold: 4 },
+        },
+        // A row with no edit keeps its planned values.
+        nonConsumablePlan.conversions[1],
+      ])
+    })
+
+    it('keeps a plain unit switch as planned, whatever the edits say', () => {
+      expect(
+        conversionsWithEdits(unitSwitchPlan, {
+          'loc-home': { targetQuantity: '7', refillThreshold: '7' },
+        }),
+      ).toEqual(unitSwitchPlan.conversions)
+    })
+
+    it('does not change the plan it was given', () => {
+      conversionsWithEdits(nonConsumablePlan, {
+        'loc-home': { targetQuantity: '9', refillThreshold: '9' },
+      })
+      expect(nonConsumablePlan.conversions[0]?.after.targetQuantity).toBe(3)
+    })
+  })
+
+  describe('lockedConversionLocations', () => {
+    it('lists only rows of the plan the person may not write', () => {
+      // Given a viewer at the office AND at a cabin that has no conversion
+      const viewerAt = new Set(['loc-office', 'loc-cabin'])
+      const canEditLocation = (id: string) => !viewerAt.has(id)
+
+      // Then only the office is locked: the cabin's row does not change
+      expect(
+        lockedConversionLocations(nonConsumablePlan, canEditLocation),
+      ).toEqual(['loc-office'])
+    })
+
+    it('lists nothing when every row may be written', () => {
+      expect(lockedConversionLocations(nonConsumablePlan, () => true)).toEqual(
+        [],
+      )
+    })
   })
 })
