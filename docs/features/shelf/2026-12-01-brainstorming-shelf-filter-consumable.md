@@ -184,3 +184,12 @@ The Info tab's dialog has it too. PR E fixes both; PR B uses the same rule.
 
 **Related work (planned, not part of this plan):** a "Permissions and read-only" pattern page
 in the design guide (`apps/design`), a separate docs PR by another agent.
+
+## Fourth round (owner, 2026-12-02)
+
+### Q12. Is the item Info tab's "Mark as not consumable?" dialog part of PR E?
+
+**Answer (owner): yes.** The editable Target and Refill fields and the view-only rule apply
+there too, so the shelf dialog, the quick edit confirm and the Info tab behave the same.
+
+**Why (owner):** one behaviour in all three places.

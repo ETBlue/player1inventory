@@ -25,7 +25,7 @@ Q.1 to Q.10.)
 
 **Read the design first**, especially C6 (absent vs `null`), C10 (the order inside the
 transaction), C11, C12 and C24 to C34 (the stock conversion, the editable table, the
-view-only rows). The owner's answers of 2026-12-01 are in the brainstorming log, Q1 to Q11;
+view-only rows). The owner's answers of 2026-12-01 are in the brainstorming log, Q1 to Q12;
 the tasks below follow them.
 
 **Every task:**
@@ -657,14 +657,11 @@ Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is mer
 | 5 | Editable amounts (Q9) | Target and Refill per location are number fields (whole numbers, 0 or more), in the shelf dialog AND in quick edit's confirm (and the Info tab's dialog, same component). Built once in PR E, before PR B |
 | 6 | Loading text (Q10) | "Loading data…" / 「正在讀取資料…」, key `loadingData` |
 | 7 | A view-only location (Q11) | the row is read-only with `common.locationViewOnly` and Add / Apply / Save is off before any write; the server's `FORBIDDEN` stays as the guard. Also in quick edit and the Info tab (PR E) |
+| 8 | The item Info tab's "Mark as not consumable?" dialog in PR E (Q12, 2026-12-02) | yes: editable fields and the view-only rule there too (task E.4) |
 
 Related work, planned, not part of this plan: a "Permissions and read-only" pattern page in
 the design guide (`apps/design`), a separate docs PR by another agent.
 
 ## Owner questions
 
-1. **The Info tab is in PR E too.** The owner named the quick edit confirm. The Info tab's
-   "Mark as not consumable?" dialog shows the same table from the same plan, so PR E
-   makes its rows editable and its view-only rows read-only as well ("one behaviour
-   everywhere"). **A (recommended):** yes, include it. **B:** quick edit only; the Info tab
-   keeps the text table and the refusal after Save.
+None open.
