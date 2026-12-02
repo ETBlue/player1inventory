@@ -10,7 +10,7 @@ const rows = ['bottle · 瓶', 'box · 盒', 'bag · 袋']
 
 function ListHarness({ activeIndex }: { activeIndex: number }) {
   return (
-    <div className="max-w-sm p-4 pb-40">
+    <div className="max-w-sm p-4">
       <Input aria-label="Unit" defaultValue="b" aria-controls="story-list" />
       <SuggestionList
         id="story-list"
@@ -21,7 +21,6 @@ function ListHarness({ activeIndex }: { activeIndex: number }) {
         activeIndex={activeIndex}
         onPick={() => {}}
         onHover={() => {}}
-        onClose={() => {}}
       />
     </div>
   )

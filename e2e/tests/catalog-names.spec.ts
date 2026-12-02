@@ -468,7 +468,7 @@ async function openFold(page: Page, fieldId: string) {
   await expect(fold).toHaveAttribute('open', '')
 }
 
-/** The unit list (`UnitSuggestions`, a Radix Popover in a portal). */
+/** The unit list (`UnitSuggestions`, in the page flow under the field). */
 function unitList(page: Page): Locator {
   return page.getByRole('listbox', { name: 'Suggested units' })
 }
@@ -533,8 +533,8 @@ test('user can pick a unit from the list in the quick edit dialog', async ({
   const field = pantry.getQuickUpdatePackageUnitInput()
   await field.fill('bott')
 
-  // Then the list shows "bottle · 瓶", outside the dialog's section (a
-  // portal), and the user picks it
+  // Then the list shows "bottle · 瓶" inside the open section (the open
+  // accordion does not cut it off), and the user picks it
   await expect(field).toHaveAttribute('aria-expanded', 'true')
   await unitList(page).getByRole('option', { name: 'bottle · 瓶' }).click()
   await expect(unitList(page)).toHaveCount(0)
@@ -902,6 +902,38 @@ test('user can apply a template to a new item', async ({
       targetUnit: 'measurement',
       tagIds: [],
     })
+})
+
+test('user can type a package unit in the Add item dialog and press Create', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given a household with no items, in an English app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  await seedEmpty(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await pantry.clickAddItem()
+  const addDialog = page.getByRole('dialog')
+
+  // When the user types a new name, then "bo" in the package unit field, so
+  // the unit list is open (bottle, box, bowl) right above the dialog footer
+  await addDialog.getByRole('combobox').first().fill('Granola')
+  await addDialog
+    .getByRole('combobox', { name: 'Package unit', exact: true })
+    .fill('bo')
+  await expect(unitList(page)).toBeVisible()
+
+  // And presses Create with a normal click, as a person would
+  await addDialog.getByRole('button', { name: 'Create "Granola"' }).click()
+
+  // Then the item is created with the typed unit, not a unit from the list
+  await createdItemId(page)
+  await expect(page.locator('#packageUnit')).toHaveValue('bo')
 })
 
 test('user can create missing template tags', async ({

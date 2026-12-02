@@ -223,7 +223,7 @@ describe('item templates in the pantry Add dialog (P.2)', () => {
     expect(screen.queryByText('Milk · 牛奶')).toBeNull()
   })
 
-  it('the name list and the unit list are never two popovers', async () => {
+  it('the name list and the unit list sit in the dialog, not on top of it', async () => {
     asHouseholdManager()
     renderDialog()
     const user = userEvent.setup()
@@ -234,20 +234,17 @@ describe('item templates in the pantry Add dialog (P.2)', () => {
     // When the person types a unit
     await user.type(unit, 'bot')
 
-    // Then the unit list is the only popover. The name list is part of the
-    // dialog, not a popover
+    // Then both lists are inside the dialog, and nothing is a popover that
+    // could cover the dialog's own buttons
     const unitList = await screen.findByRole('listbox', {
       name: 'Suggested units',
     })
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toContainElement(unitList)
+    expect(dialog).toContainElement(templateGroup())
     expect(
       document.querySelectorAll('[data-radix-popper-content-wrapper]'),
-    ).toHaveLength(1)
-    expect(
-      unitList.closest('[data-radix-popper-content-wrapper]'),
-    ).not.toBeNull()
-    expect(
-      templateGroup()?.closest('[data-radix-popper-content-wrapper]'),
-    ).toBeNull()
+    ).toHaveLength(0)
 
     // And the keys go to the unit list: Enter picks the unit, not a template
     await user.keyboard('{ArrowDown}{Enter}')

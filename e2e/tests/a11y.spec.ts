@@ -894,8 +894,8 @@ async function openNameFold(
 }
 
 // Open the item Info tab with the name fold open AND the unit list open
-// (`UnitSuggestions`, a Radix Popover in a portal under `document.body`, so a
-// whole-page scan covers it). The list opens on typing; a click outside it
+// (`UnitSuggestions`, the shared `SuggestionList`, in the page flow under the
+// field since 2026-12-02, so a whole-page scan covers it). The list opens on typing; a click outside it
 // closes it, so the fold is opened first.
 async function openInfoTabWithFoldAndUnitList(
   page: import('@playwright/test').Page,
@@ -957,8 +957,8 @@ async function scanTemplateDialogs(page: import('@playwright/test').Page) {
   await checkDialogA11y(page, await dialogSelector(page, tagsName))
 }
 
-// The template list of a plain name field (`TemplateSuggestions`, a Radix
-// Popover in a portal): the tag detail page, "froz" typed in the name.
+// The template list of a plain name field (`TemplateSuggestions`, in the page
+// flow under the field): the tag detail page, "froz" typed in the name.
 async function openTagNameSuggestions(
   page: import('@playwright/test').Page,
   tagId: string,
