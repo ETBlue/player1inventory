@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import type { FilterAxis } from '@/lib/shelfUtils'
 import { ShelfFilterPicksDialog } from './ShelfFilterPicksDialog'
 
@@ -107,7 +108,7 @@ describe('ShelfFilterPicksDialog', () => {
 
     // Then only the grandchild's id is sent
     await waitFor(() =>
-      expect(onConfirm).toHaveBeenCalledWith({ tagIds: ['oat-milk'] }),
+      expect(onConfirm).toHaveBeenCalledWith({ tagIds: ['oat-milk'] }, {}),
     )
   })
 
@@ -201,7 +202,7 @@ describe('ShelfFilterPicksDialog', () => {
     // Then only the open axis's pick is sent — the met one is NOT re-written, which is
     // what stops the item gaining a second Storage tag it already has.
     await waitFor(() =>
-      expect(onConfirm).toHaveBeenCalledWith({ tagIds: ['frozen'] }),
+      expect(onConfirm).toHaveBeenCalledWith({ tagIds: ['frozen'] }, {}),
     )
   })
 
@@ -231,11 +232,15 @@ describe('ShelfFilterPicksDialog', () => {
     // mapping (e.g. vendorId onto tagIds, or a dropped recipeId) would fail
     // this exact assertion.
     await waitFor(() =>
-      expect(onConfirm).toHaveBeenCalledWith({
-        tagIds: ['frozen'],
-        vendorId: 'v2',
-        recipeId: 'r2',
-      }),
+      expect(onConfirm).toHaveBeenCalledWith(
+        {
+          tagIds: ['frozen'],
+          vendorId: 'v2',
+          recipeId: 'r2',
+        },
+        // No stock table, so no edits
+        {},
+      ),
     )
   })
 
@@ -358,5 +363,402 @@ describe('ShelfFilterPicksDialog', () => {
     // pre-selected — not left showing the old ('frozen') value unchecked while
     // Add is wrongly enabled by a pick that names no current option.
     expect(screen.getByRole('radio', { name: 'Canned' })).toBeChecked()
+  })
+})
+
+// Shelf consumable plan task B.6 (design section 6, decisions C13, C24, C28,
+// C29, C33).
+describe('ShelfFilterPicksDialog consumable axis', () => {
+  const notConsumableAxis: FilterAxis = {
+    key: 'consumable',
+    kind: 'consumable',
+    options: [{ id: 'notConsumable', name: '', depth: 0 }],
+  }
+  const consumableAxis: FilterAxis = {
+    key: 'consumable',
+    kind: 'consumable',
+    options: [{ id: 'consumable', name: '', depth: 0 }],
+  }
+  const metConsumableAxis: FilterAxis = {
+    ...consumableAxis,
+    metBy: 'consumable',
+  }
+
+  // Two locations whose numbers all differ, so a swapped or a dropped row is
+  // seen. Home holds opened stock; Office's refill does not move.
+  const twoLocationPlan: ItemSettingsPlan = {
+    adjustments: [],
+    toNonConsumable: true,
+    removedFromRecipes: 1,
+    conversions: [
+      {
+        locationId: 'loc-home',
+        locationName: 'Home',
+        before: {
+          unpackedQuantity: 0.5,
+          targetQuantity: 2.5,
+          refillThreshold: 0.5,
+        },
+        after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 1 },
+      },
+      {
+        locationId: 'loc-office',
+        locationName: 'Office',
+        before: {
+          unpackedQuantity: 0.25,
+          targetQuantity: 1.5,
+          refillThreshold: 0,
+        },
+        after: { unpackedQuantity: 0, targetQuantity: 2, refillThreshold: 0 },
+      },
+    ],
+  }
+
+  const renderDialog = (
+    props: Partial<Parameters<typeof ShelfFilterPicksDialog>[0]> = {},
+  ) => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined)
+    render(
+      <ShelfFilterPicksDialog
+        open
+        itemName="Mug"
+        shelfName="Kitchenware"
+        axes={[notConsumableAxis, recipeAxis]}
+        consumablePlan={twoLocationPlan}
+        switchedToUnit="pack"
+        onConfirm={onConfirm}
+        onOpenChange={vi.fn()}
+        {...props}
+      />,
+    )
+    return { onConfirm, dialog: screen.getByRole('dialog') }
+  }
+
+  // The text of each cell of a table row, inputs read by their value.
+  const rowCells = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('cell')
+      .map((cell) => {
+        const inputs = within(cell).queryAllByRole('spinbutton')
+        return inputs.length > 0
+          ? `${cell.textContent?.trim()} ${(inputs[0] as HTMLInputElement).value}`
+          : cell.textContent?.trim()
+      })
+
+  it('user sees the Consumable row first, with its one option already picked', () => {
+    // Given a Not consumable shelf with a recipe rule, and a consumable item
+    const { dialog } = renderDialog({
+      axes: [
+        notConsumableAxis,
+        {
+          ...recipeAxis,
+          options: [recipeAxis.options[0] as FilterAxis['options'][number]],
+        },
+      ],
+    })
+
+    // Then the first radio is "Mark as not consumable", and it is checked
+    const radios = within(dialog).getAllByRole('radio')
+    expect(radios[0]).toHaveAccessibleName('Mark as not consumable')
+    expect(radios[0]).toBeChecked()
+    // And its label is "Consumable", not "Recipe"
+    expect(
+      within(dialog).getByRole('radiogroup', { name: 'Consumable' }),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled()
+  })
+
+  it('user can add with "Mark as not consumable", and the dialog sends consumable: false', async () => {
+    const { dialog, onConfirm } = renderDialog({ axes: [notConsumableAxis] })
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    expect(onConfirm.mock.calls[0]?.[0]).toEqual({
+      tagIds: [],
+      consumable: false,
+    })
+  })
+
+  it('user can add with "Mark as consumable", and the dialog sends consumable: true', async () => {
+    const { dialog, onConfirm } = renderDialog({
+      axes: [consumableAxis],
+      consumablePlan: undefined,
+    })
+
+    expect(
+      within(dialog).getByRole('radio', { name: 'Mark as consumable' }),
+    ).toBeChecked()
+    // No summary for "Mark as consumable": it changes no stock
+    expect(within(dialog).queryByRole('table')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    expect(onConfirm.mock.calls[0]?.[0]).toEqual({
+      tagIds: [],
+      consumable: true,
+    })
+  })
+
+  it('user sees the met line when the item already has the shelf value', () => {
+    const { dialog } = renderDialog({
+      axes: [metConsumableAxis],
+      consumablePlan: undefined,
+    })
+
+    expect(dialog).toHaveTextContent('Already set: Consumable')
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('user sees each location in order, with Target and Refill as fields holding the suggested values', () => {
+    const { dialog } = renderDialog({ axes: [notConsumableAxis] })
+
+    const rows = within(dialog).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(rowCells(rows[0] as HTMLElement)).toEqual([
+      'Home',
+      '0.5 → 0',
+      '2.5 → 3',
+      '0.5 → 1',
+    ])
+    expect(rowCells(rows[1] as HTMLElement)).toEqual([
+      'Office',
+      '0.25 → 0',
+      '1.5 → 2',
+      '0 → 0',
+    ])
+    // The fields are named by their location
+    expect(
+      within(dialog).getByRole('spinbutton', {
+        name: 'New target quantity at Office',
+      }),
+    ).toHaveValue(2)
+  })
+
+  it('user sees the recipe line and the stock line named by the radio', () => {
+    const { dialog } = renderDialog({ axes: [notConsumableAxis] })
+
+    const radio = within(dialog).getByRole('radio', {
+      name: 'Mark as not consumable',
+    })
+    expect(radio).toHaveAccessibleDescription(
+      /It will be removed from 1 recipe/,
+    )
+    expect(radio).toHaveAccessibleDescription(/opened packs are removed/)
+  })
+
+  it('user sees no recipe line when the item is in no recipe', () => {
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      consumablePlan: { ...twoLocationPlan, removedFromRecipes: 0 },
+    })
+
+    expect(dialog).not.toHaveTextContent(/removed from/i)
+    expect(dialog).toHaveTextContent(/opened packs are removed/)
+  })
+
+  it('user hears no empty summary when nothing else changes', () => {
+    // Given an item with no stock to convert and in no recipe
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      consumablePlan: {
+        ...twoLocationPlan,
+        removedFromRecipes: 0,
+        conversions: [],
+      },
+    })
+
+    // Then the radio names no empty summary
+    const radio = within(dialog).getByRole('radio', {
+      name: 'Mark as not consumable',
+    })
+    expect(radio).not.toHaveAttribute('aria-describedby')
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled()
+  })
+
+  it('user can edit a Target, and the edited number is sent', async () => {
+    const { dialog, onConfirm } = renderDialog({ axes: [notConsumableAxis] })
+
+    const field = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    await userEvent.clear(field)
+    await userEvent.type(field, '4')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    const edits = onConfirm.mock.calls[0]?.[1]
+    expect(edits['loc-office']).toEqual({
+      targetQuantity: '4',
+      refillThreshold: '0',
+    })
+    expect(edits['loc-home']).toEqual({
+      targetQuantity: '3',
+      refillThreshold: '1',
+    })
+  })
+
+  // A plan whose suggested numbers moved: the stock read came back fresh
+  // after a stale cached read (B.6 review). Home's target 2.5 → 5.5, so 6;
+  // Office's target 1.5 → 4.5, so 5.
+  const freshPlan: ItemSettingsPlan = {
+    ...twoLocationPlan,
+    conversions: twoLocationPlan.conversions.map((c) =>
+      c.locationId === 'loc-home'
+        ? {
+            ...c,
+            before: { ...c.before, targetQuantity: 5.5 },
+            after: { ...c.after, targetQuantity: 6 },
+          }
+        : {
+            ...c,
+            before: { ...c.before, targetQuantity: 4.5 },
+            after: { ...c.after, targetQuantity: 5 },
+          },
+    ),
+  }
+
+  const renderWithRerender = () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined)
+    const ui = (plan: ItemSettingsPlan) => (
+      <ShelfFilterPicksDialog
+        open
+        itemName="Mug"
+        shelfName="Kitchenware"
+        axes={[notConsumableAxis]}
+        consumablePlan={plan}
+        switchedToUnit="pack"
+        onConfirm={onConfirm}
+        onOpenChange={vi.fn()}
+      />
+    )
+    const { rerender } = render(ui(twoLocationPlan))
+    return {
+      onConfirm,
+      dialog: screen.getByRole('dialog'),
+      rerenderWith: (plan: ItemSettingsPlan) => rerender(ui(plan)),
+    }
+  }
+
+  it('user sees a new suggested Target when fresher stock arrives, and it is sent', async () => {
+    // Given the dialog opened on a plan built from stale stock
+    const { dialog, onConfirm, rerenderWith } = renderWithRerender()
+    const officeTarget = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    expect(officeTarget).toHaveValue(2)
+
+    // When the fresh plan arrives
+    rerenderWith(freshPlan)
+
+    // Then the untouched fields show the new suggestions, and Add sends them
+    await waitFor(() => expect(officeTarget).toHaveValue(5))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    const edits = onConfirm.mock.calls[0]?.[1]
+    expect(edits['loc-office']).toEqual({
+      targetQuantity: '5',
+      refillThreshold: '0',
+    })
+    expect(edits['loc-home']).toEqual({
+      targetQuantity: '6',
+      refillThreshold: '1',
+    })
+  })
+
+  it('user keeps a Target they typed when fresher stock arrives', async () => {
+    // Given the person typed 7 as Home's target
+    const { dialog, onConfirm, rerenderWith } = renderWithRerender()
+    const homeTarget = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Home',
+    })
+    await userEvent.clear(homeTarget)
+    await userEvent.type(homeTarget, '7')
+
+    // When the fresh plan arrives
+    rerenderWith(freshPlan)
+
+    // Then Home keeps the typed 7, and only Office's untouched field moves
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('spinbutton', {
+          name: 'New target quantity at Office',
+        }),
+      ).toHaveValue(5),
+    )
+    expect(homeTarget).toHaveValue(7)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    const edits = onConfirm.mock.calls[0]?.[1]
+    expect(edits['loc-home']).toEqual({
+      targetQuantity: '7',
+      refillThreshold: '1',
+    })
+    expect(edits['loc-office']?.targetQuantity).toBe('5')
+  })
+
+  it('user cannot add while a field holds 1.5', async () => {
+    const { dialog } = renderDialog({ axes: [notConsumableAxis] })
+
+    const field = within(dialog).getByRole('spinbutton', {
+      name: 'New refill threshold at Home',
+    })
+    await userEvent.clear(field)
+    await userEvent.type(field, '1.5')
+
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  it('location viewer sees that row read only with the reason, and Add is off before any press', () => {
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      canEditLocation: (id) => id !== 'loc-office',
+    })
+
+    const office = within(dialog).getAllByRole('row')[2] as HTMLElement
+    expect(within(office).queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(office).toHaveTextContent(
+      'You can view this location, but not change it.',
+    )
+    expect(office).toHaveTextContent('1.5 → 2')
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  it('user sees "Loading data…", not "view only", on a row while the location roles load', () => {
+    // Cloud: before `GetLocations` answers, no location can be written yet
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      canEditLocation: () => false,
+      locationRoles: 'loading',
+    })
+
+    const home = within(dialog).getAllByRole('row')[1] as HTMLElement
+    expect(home).toHaveTextContent('Loading data…')
+    expect(dialog).not.toHaveTextContent('You can view this location')
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  it('user sees "Loading data…" and cannot add while the reads load', () => {
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      consumablePlan: null,
+    })
+
+    expect(dialog).toHaveTextContent('Loading data…')
+    expect(within(dialog).queryByRole('table')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  it('user sees the read error and cannot add when a read failed', () => {
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      consumablePlan: 'failed',
+    })
+
+    expect(dialog).toHaveTextContent(
+      "Could not load this item's recipes or stock, so it cannot be saved.",
+    )
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 })

@@ -14,6 +14,7 @@ import {
   lockedConversionLocations,
   planItemSettingsChange,
   recipeUpdatesFor,
+  reseedEdits,
   settingsToItemUpdates,
   stepConsumeAmount,
   storedStockSettings,
@@ -833,5 +834,39 @@ describe('the editable conversion table', () => {
         blocked: false,
       })
     })
+  })
+})
+
+describe('reseedEdits', () => {
+  const seed = {
+    home: { targetQuantity: '3', refillThreshold: '1' },
+    office: { targetQuantity: '2', refillThreshold: '0' },
+  }
+  const fresh = {
+    home: { targetQuantity: '6', refillThreshold: '2' },
+    office: { targetQuantity: '5', refillThreshold: '1' },
+  }
+
+  it('moves every field the person has not changed to the new suggestion', () => {
+    expect(reseedEdits(seed, seed, fresh)).toEqual(fresh)
+  })
+
+  it('keeps a field the person changed, and moves the other fields', () => {
+    const edits = {
+      ...seed,
+      home: { targetQuantity: '7', refillThreshold: '1' },
+    }
+    expect(reseedEdits(edits, seed, fresh)).toEqual({
+      home: { targetQuantity: '7', refillThreshold: '2' },
+      office: { targetQuantity: '5', refillThreshold: '1' },
+    })
+  })
+
+  it('adds a new location and drops one that left the plan', () => {
+    const suggested = {
+      home: fresh.home,
+      shed: { targetQuantity: '4', refillThreshold: '0' },
+    }
+    expect(reseedEdits(seed, seed, suggested)).toEqual(suggested)
   })
 })

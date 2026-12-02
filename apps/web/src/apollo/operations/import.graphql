@@ -183,6 +183,7 @@ mutation BulkCreateShelves($shelves: [ShelfInput!]!) {
       tagIds
       vendorIds
       recipeIds
+      consumable
     }
     itemIds
   }
@@ -198,6 +199,7 @@ mutation BulkUpsertShelves($shelves: [ShelfInput!]!) {
       tagIds
       vendorIds
       recipeIds
+      consumable
     }
     itemIds
   }

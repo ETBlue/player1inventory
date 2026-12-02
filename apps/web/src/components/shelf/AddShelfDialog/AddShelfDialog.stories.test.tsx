@@ -13,6 +13,13 @@ describe('AddShelfDialog stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
+  it('FilterType renders the Consumable dropdown', () => {
+    render(<FilterType />)
+    expect(
+      screen.getByRole('button', { name: 'Consumable' }),
+    ).toBeInTheDocument()
+  })
+
   it('SelectionType renders dialog title', () => {
     render(<SelectionType />)
     expect(

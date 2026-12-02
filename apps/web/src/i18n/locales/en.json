@@ -325,6 +325,9 @@
       "catalogReadOnly": "Only an owner or manager can add it here.",
       "notMatchingShelf": "Doesn't match this shelf's filters",
       "filterPicks": {
+        "consumableAxis": "Consumable",
+        "markConsumable": "Mark as consumable",
+        "markNotConsumable": "Mark as not consumable",
         "title": "Add {{name}} to {{shelf}}",
         "vendorAxis": "Vendor",
         "recipeAxis": "Recipe",
@@ -870,7 +873,20 @@
     "shelves": {
       "label": "Shelves",
       "description": "Manage shelves and shelf filters",
-      "manage": "Manage shelves"
+      "manage": "Manage shelves",
+      "filters": {
+        "consumable": {
+          "heading": "Consumable"
+        },
+        "recipesNeedConsumable": "Recipes hold consumable items only.",
+        "clearRecipes": {
+          "title": "Remove the recipe filters?",
+          "description_one": "This shelf filters by 1 recipe. Recipes hold consumable items only, so a \"Not consumable\" shelf cannot use a recipe filter.",
+          "description_other": "This shelf filters by {{count}} recipes. Recipes hold consumable items only, so a \"Not consumable\" shelf cannot use a recipe filter.",
+          "confirm": "Remove and continue",
+          "cancel": "Cancel"
+        }
+      }
     },
     "recipes": {
       "label": "Recipes",

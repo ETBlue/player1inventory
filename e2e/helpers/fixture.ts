@@ -132,6 +132,9 @@ export type FixtureFilterConfig = {
   tagIds?: string[]
   vendorIds?: string[]
   recipeIds?: string[]
+  // The shelf's Consumable rule. No key: any item. Both seeders pass the
+  // whole object, so the rule reaches Dexie and the server unchanged.
+  consumable?: 'consumable' | 'notConsumable'
 }
 
 export type FixtureShelf = {

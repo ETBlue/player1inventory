@@ -4,9 +4,9 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import {
   createItem,
@@ -17,7 +17,26 @@ import {
   createVendor,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { asHouseholdMember, resetRole } from '@/test/rolePermissions'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
+import type { FilterConfig } from '@/types'
+
+// The role is set before the page renders and does not change, so the plain
+// `roleOverride()` read is enough (see `test/rolePermissions.ts`). With no
+// role set the real hook runs: local mode, everything allowed.
+vi.mock('@/hooks/usePermissions', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/hooks/usePermissions')>()
+  const { roleOverride } = await import('@/test/rolePermissions')
+  return {
+    ...real,
+    usePermissions: () => {
+      // The real hook always runs, so the hook order never changes
+      const live = real.usePermissions()
+      const role = roleOverride()
+      return role ? real.permissionsFor(role) : live
+    },
+  }
+})
 
 describe('Shelf Detail - Filters Tab item counts', () => {
   let queryClient: QueryClient
@@ -193,5 +212,391 @@ describe('Shelf Detail - Filters Tab item counts', () => {
       rejections.stop()
       vi.restoreAllMocks()
     }
+  })
+})
+
+// Shelf consumable decisions C17, C18, C19 and C21. Every fixture has one
+// consumable and one non-consumable item, so "Consumable" and "All" give
+// different counts.
+describe('Shelf Detail - Filters Tab consumable rule', () => {
+  let queryClient: QueryClient
+
+  beforeEach(async () => {
+    await Promise.all([
+      db.items.clear(),
+      db.itemStocks.clear(),
+      db.tags.clear(),
+      db.tagTypes.clear(),
+      db.vendors.clear(),
+      db.recipes.clear(),
+      db.shelves.clear(),
+    ])
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  })
+
+  afterEach(() => {
+    resetRole()
+    vi.restoreAllMocks()
+  })
+
+  const renderFiltersTab = (shelfId: string) => {
+    const history = createMemoryHistory({
+      initialEntries: [`/settings/household/shelves/${shelfId}/filters`],
+    })
+    const router = createRouter({ routeTree, history })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+  }
+
+  const makeItem = (name: string, consumable: boolean, tagIds: string[] = []) =>
+    createItem({
+      name,
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+      consumable,
+      tagIds,
+      vendorIds: [],
+    })
+
+  const makeShelf = (filterConfig: FilterConfig) =>
+    createShelf({ name: 'Test Shelf', type: 'filter', order: 0, filterConfig })
+
+  const storedConfig = async (id: string) =>
+    (await db.shelves.get(id))?.filterConfig
+
+  it('user sees how many items each Consumable choice keeps', async () => {
+    // Given one consumable and one non-consumable item, and no rule yet
+    await makeItem('Milk', true)
+    await makeItem('Soap', false)
+    const shelf = await makeShelf({})
+
+    // When the filters tab renders
+    renderFiltersTab(shelf.id)
+
+    // Then the three choices show their counts, and All is chosen
+    const group = await screen.findByRole('radiogroup', { name: 'Consumable' })
+    expect(
+      await within(group).findByRole('radio', { name: 'All (2)' }),
+    ).toBeChecked()
+    expect(
+      within(group).getByRole('radio', { name: 'Consumable (1)' }),
+    ).not.toBeChecked()
+    expect(
+      within(group).getByRole('radio', { name: 'Not consumable (1)' }),
+    ).not.toBeChecked()
+  })
+
+  it('user can choose Not consumable and keep the tag filters', async () => {
+    // Given a shelf that filters by one tag
+    const tagType = await createTagType({ name: 'Category' })
+    const tag = await createTag({ name: 'Cleaning', typeId: tagType.id })
+    await makeItem('Milk', true)
+    await makeItem('Soap', false, [tag.id])
+    const shelf = await makeShelf({ tagIds: [tag.id] })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+
+    // When the user chooses Not consumable
+    await user.click(
+      await screen.findByRole('radio', { name: /^not consumable/i }),
+    )
+
+    // Then the shelf has the rule AND still has its tag
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({
+        tagIds: [tag.id],
+        consumable: 'notConsumable',
+      }),
+    )
+  })
+
+  it('user can choose All to remove the Consumable rule', async () => {
+    // Given a shelf with a tag and the Consumable rule
+    const tagType = await createTagType({ name: 'Category' })
+    const tag = await createTag({ name: 'Dairy', typeId: tagType.id })
+    await makeItem('Milk', true, [tag.id])
+    await makeItem('Soap', false)
+    const shelf = await makeShelf({
+      tagIds: [tag.id],
+      consumable: 'consumable',
+    })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+
+    // When the user chooses All
+    await user.click(await screen.findByRole('radio', { name: /^all/i }))
+
+    // Then the rule is gone and the tag stays
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({ tagIds: [tag.id] }),
+    )
+  })
+
+  // The guard for C21: before `buildFilterConfig`, the badge save rebuilt the
+  // config key by key and dropped the rule.
+  it('user can turn a tag on and the Consumable rule stays', async () => {
+    // Given a shelf with the Not consumable rule and no tag
+    const tagType = await createTagType({ name: 'Category' })
+    const tag = await createTag({ name: 'Cleaning', typeId: tagType.id })
+    await makeItem('Soap', false, [tag.id])
+    await makeItem('Milk', true)
+    const shelf = await makeShelf({ consumable: 'notConsumable' })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+
+    // When the user turns the tag on
+    await user.click(
+      await screen.findByRole('button', { name: /cleaning \(1\)/i }),
+    )
+
+    // Then the shelf has the tag AND still has the rule
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({
+        tagIds: [tag.id],
+        consumable: 'notConsumable',
+      }),
+    )
+  })
+
+  describe('with recipe filters', () => {
+    const setUp = async () => {
+      const milk = await makeItem('Milk', true)
+      await makeItem('Soap', false)
+      const pancakes = await createRecipe({
+        name: 'Pancakes',
+        items: [{ itemId: milk.id, defaultAmount: 1 }],
+      })
+      const shelf = await makeShelf({ recipeIds: [pancakes.id] })
+      return { shelf, pancakes }
+    }
+
+    it('user is asked before Not consumable removes the recipe filters', async () => {
+      // Given a shelf that filters by one recipe
+      const { shelf } = await setUp()
+      renderFiltersTab(shelf.id)
+      const user = userEvent.setup()
+
+      // When the user chooses Not consumable
+      await user.click(
+        await screen.findByRole('radio', { name: /^not consumable/i }),
+      )
+
+      // Then a question asks first, with focus on Cancel
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Remove the recipe filters?',
+      })
+      expect(dialog).toHaveTextContent('This shelf filters by 1 recipe.')
+      expect(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      ).toHaveFocus()
+    })
+
+    it('user can cancel the question and nothing changes', async () => {
+      // Given a shelf that filters by one recipe, and the question open
+      const { shelf, pancakes } = await setUp()
+      renderFiltersTab(shelf.id)
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('radio', { name: /^not consumable/i }),
+      )
+      const update = vi.spyOn(db.shelves, 'update')
+      const dialog = await screen.findByRole('alertdialog')
+
+      // When the user presses Cancel
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+      // Then the question closes, All is still chosen, and nothing is written
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      )
+      expect(screen.getByRole('radio', { name: /^all/i })).toBeChecked()
+      expect(update).not.toHaveBeenCalled()
+      expect(await storedConfig(shelf.id)).toEqual({
+        recipeIds: [pancakes.id],
+      })
+    })
+
+    it('user can confirm and the rule replaces the recipes in ONE write', async () => {
+      // Given a shelf that filters by one recipe, and the question open
+      const { shelf } = await setUp()
+      renderFiltersTab(shelf.id)
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('radio', { name: /^not consumable/i }),
+      )
+      const update = vi.spyOn(db.shelves, 'update')
+      const dialog = await screen.findByRole('alertdialog')
+
+      // When the user presses Remove and continue
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Remove and continue' }),
+      )
+
+      // Then ONE write has the rule and no recipes, so no other tab can see
+      // a half state
+      await waitFor(async () =>
+        expect(await storedConfig(shelf.id)).toEqual({
+          consumable: 'notConsumable',
+        }),
+      )
+      expect(update).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('user cannot add a recipe filter to a Not consumable shelf', async () => {
+    // Given a Not consumable shelf, a recipe and a tag
+    const tagType = await createTagType({ name: 'Category' })
+    const tag = await createTag({ name: 'Cleaning', typeId: tagType.id })
+    const milk = await makeItem('Milk', true)
+    await makeItem('Soap', false, [tag.id])
+    await createRecipe({
+      name: 'Pancakes',
+      items: [{ itemId: milk.id, defaultAmount: 1 }],
+    })
+    const shelf = await makeShelf({ consumable: 'notConsumable' })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+
+    // Then the recipe badge is off and names the note
+    const badge = await screen.findByRole('button', { name: /pancakes \(1\)/i })
+    expect(badge).toHaveAttribute('aria-disabled', 'true')
+    const noteId = badge.getAttribute('aria-describedby')
+    expect(noteId).toBeTruthy()
+    expect(document.getElementById(noteId ?? '')).toHaveTextContent(
+      'Recipes hold consumable items only.',
+    )
+
+    // When the user presses the recipe, then the tag
+    await user.click(badge)
+    await user.click(screen.getByRole('button', { name: /cleaning \(1\)/i }))
+
+    // Then only the tag was added. The tag write comes after the recipe
+    // press, so a recipe write would have landed first.
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({
+        tagIds: [tag.id],
+        consumable: 'notConsumable',
+      }),
+    )
+  })
+
+  it('user can still remove an old recipe filter from a Not consumable shelf', async () => {
+    // Given a Not consumable shelf that still has a recipe (old data)
+    const milk = await makeItem('Milk', true)
+    await makeItem('Soap', false)
+    const pancakes = await createRecipe({
+      name: 'Pancakes',
+      items: [{ itemId: milk.id, defaultAmount: 1 }],
+    })
+    const shelf = await makeShelf({
+      recipeIds: [pancakes.id],
+      consumable: 'notConsumable',
+    })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+
+    // When the user presses the selected recipe
+    const badge = await screen.findByRole('button', { name: /pancakes \(1\)/i })
+    expect(badge).not.toHaveAttribute('aria-disabled')
+    await user.click(badge)
+
+    // Then the recipe is gone and the rule stays
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({
+        consumable: 'notConsumable',
+      }),
+    )
+  })
+
+  it('household member sees the Consumable choice turned off, with the note', async () => {
+    // Given a household member and a shelf with the Consumable rule
+    asHouseholdMember()
+    await makeItem('Milk', true)
+    await makeItem('Soap', false)
+    const shelf = await makeShelf({ consumable: 'consumable' })
+
+    // When the filters tab renders
+    renderFiltersTab(shelf.id)
+
+    // Then every choice shows, turned off, and the chosen one is still
+    // checked (it shows data)
+    const chosen = await screen.findByRole('radio', { name: 'Consumable (1)' })
+    expect(chosen).toBeChecked()
+    expect(chosen).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'All (2)' })).toBeDisabled()
+    expect(
+      screen.getByRole('radio', { name: 'Not consumable (1)' }),
+    ).toBeDisabled()
+    // And one line says why, named by the group
+    const note = screen.getByText(
+      'Only a household owner or manager can change this.',
+    )
+    const group = screen.getByRole('radiogroup', { name: 'Consumable' })
+    expect(group.getAttribute('aria-describedby')).toBe(note.closest('p')?.id)
+    // And each radio names the note too (design guide, *Permissions and
+    // read-only*: each disabled control names the note)
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).toHaveAccessibleDescription(
+        'Only a household owner or manager can change this.',
+      )
+    }
+  })
+
+  // B.5 review: every save builds from the cached `shelf.filterConfig`. A
+  // second press before the first write's refetch landed built from the old
+  // config, so in cloud it sent `consumable: null` and deleted the new rule.
+  // The controls are off while a write is in flight.
+  it('user cannot change a filter while the last change is still saving', async () => {
+    // Given a shelf, a tag, and a write that does not finish yet
+    await makeItem('Milk', true)
+    await makeItem('Soap', false)
+    const tagType = await createTagType({ name: 'Category' })
+    await createTag({ name: 'Dairy', typeId: tagType.id })
+    const shelf = await makeShelf({})
+    renderFiltersTab(shelf.id)
+    const notConsumable = await screen.findByRole('radio', {
+      name: 'Not consumable (1)',
+    })
+    const realUpdate = db.shelves.update.bind(db.shelves)
+    let finish: (() => void) | undefined
+    const update = vi.spyOn(db.shelves, 'update').mockImplementationOnce(
+      (...args: Parameters<typeof db.shelves.update>) =>
+        new Promise((resolve, reject) => {
+          finish = () => {
+            realUpdate(...args).then(resolve, reject)
+          }
+        }) as ReturnType<typeof db.shelves.update>,
+    )
+    const user = userEvent.setup()
+
+    // When the user chooses Not consumable
+    await user.click(notConsumable)
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+
+    // Then the choices and the tag are off until it is saved, and a press
+    // on the tag writes nothing
+    expect(screen.getByRole('radio', { name: 'All (2)' })).toBeDisabled()
+    const dairy = screen.getByRole('button', { name: /dairy/i })
+    expect(dairy).toHaveAttribute('aria-disabled', 'true')
+    await user.click(dairy)
+    expect(update).toHaveBeenCalledTimes(1)
+
+    // When the write finishes, they turn on again, and the rule is stored
+    finish?.()
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'All (2)' })).toBeEnabled(),
+    )
+    expect(await storedConfig(shelf.id)).toEqual({
+      consumable: 'notConsumable',
+    })
   })
 })

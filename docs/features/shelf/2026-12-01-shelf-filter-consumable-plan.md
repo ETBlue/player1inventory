@@ -562,6 +562,11 @@ Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is mer
   `unified-item-search.spec.ts`'s `readShelf` selects `filterConfig { … consumable }` if a
   B.7 test reads it.
 
+- **As built (B.8 note).** B.2 and B.5 must ship together. Since B.2,
+  `toGqlFilterConfig` always sends `consumable` (`null` for no rule), so a cloud save built
+  by hand, without `buildFilterConfig`, would delete a stored rule. B.5 moved every builder
+  onto `buildFilterConfig`; its rename test in `$shelfId/index.test.tsx` is the guard.
+
 ### B.3 The local write
 
 - `db/operations.ts`:
@@ -634,6 +639,10 @@ Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is mer
   confirm writes twice (rule, then recipes) → the "ONE write" test red; `toggleRecipe`
   without the guard → the add test red.
 
+- **As built (B.8 note).** `disabled` must go on the Radix `DropdownMenuTrigger`, not
+  only on the `Button` inside it: the Button's own `disabled` alone did not stop the menu
+  from opening. The TW texts use 貨架 (the app's word for shelf), not the plan's draft 層架.
+
 ### B.6 The picks dialog and `ShelfDetailView`
 
 - `components/shelf/ShelfFilterPicksDialog/ShelfFilterPicksDialog.tsx`: the consumable axis
@@ -681,6 +690,14 @@ Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is mer
   `ShelfDetailView` test red; Add enabled while the plan is `null` → its test red; the
   edits ignored in `applyFilterPicks` → the "edited Target is sent" test red; the locked
   row rule dropped → its test red.
+
+- **As built (B.8 note).** `useLocations()` is not "only while the dialog is open": it is
+  always mounted, also through `usePermissions`, so it costs no extra request. The
+  "Loading data…" text reuses `common.loadingData`; there is no
+  `items.searchTail.filterPicks.loadingData` key. `ItemSettingsChangeLines` sits in a
+  `<p id>` that the radio names (valid markup: the lines are spans). Review fixes in B.8:
+  the table's fields follow a fresher plan (`reseedEdits`), an empty summary is not named,
+  and a test covers the recipes half of C28.
 
 ### B.7 E2E (local and cloud)
 
@@ -734,6 +751,27 @@ Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is mer
 - `e2e/CLAUDE.md`: a section for the spec, the new `CLOUD_SPECS` count, and the
   `FixtureFilterConfig.consumable` field.
 
+- **As built (2026-12-03).** `e2e/tests/shelf-filter-consumable.spec.ts`, 10 tests (9 run
+  in `local`), in `CLOUD_SPECS` (50 → 51 of 55 files). The tests, the first runs and the
+  mutation table are in `e2e/CLAUDE.md`, *`shelf-filter-consumable.spec.ts`*. What differs
+  from the list above:
+  - Test 2c: the plan made `E2E_USER_ID` the manager and another user the owner.
+    `seedCloudFixture` always seeds as `E2E_USER_ID`, so `E2E_USER_ID` is the owner and a
+    second user (`MANAGER`) is a household `manager`, `participant` at My Home and `viewer`
+    at Office, in their own browser (`newUserContext`). The same rule (C33) is tested.
+  - One more test, from the B.5 review: the focus after the create shelf question. It was
+    RED on the first run: focus landed on the dialog around the menu, because the menu item
+    that opened the question is gone. Fixed in the same task (`ClearRecipeFiltersDialog`'s
+    `returnFocusTo`, `ConsumableFilterDropdown`'s `triggerRef`).
+  - The axe scan of `AddShelfDialog` with the Consumable menu open scans the menu on its
+    own (`[role="menu"]`): the menu is a portal outside `[role="dialog"]`, so a dialog scan
+    alone would not see it.
+  - Location names are "My Home" and "Office" (the fixture rule: keep the default first).
+  - The mutation "the locked-row rule dropped" was run as "`ShelfDetailView` does not pass
+    `canEditLocation` and `locationRoles`" (the B.6 review asked for that guard). The
+    dialog's own rule is pinned by its unit tests.
+  - `a11y.spec.ts`: no change; it was run once in `local` (see *As built: PR B*).
+
 ### B.8 Docs and the gate
 
 - `apps/web/src/components/CLAUDE.md`: `ShelfFilterPicksDialog` (the consumable axis,
@@ -746,12 +784,30 @@ Branch from `origin/develop` after step 4 of *Deploy PR A* and after PR E is mer
 - Design doc: *As built: PR B*. `docs/INDEX.md`: ✅ when both are released.
 - Gate (all six), then `pnpm test:e2e:all`.
 
+- **As built (2026-12-03).** The docs listed above, plus `e2e/CLAUDE.md` and the design
+  guide page `apps/design/src/content/docs/patterns/permissions.mdx` (the Add to shelf
+  dialog is built, no longer "planned"). `pnpm test:e2e:all` is run by the main session,
+  not by the B.8 task (brief). Code fixes from the reviews, each with a test seen red first
+  and a mutation check: the Filters tab turns its controls off while a save is in flight,
+  each Consumable radio names the member note, the picks dialog's fields follow a fresher
+  plan, and an empty summary is not named.
+
 ### Deploy PR B
 
 1. Check Railway shows PR A's deploy active (step 3 above).
 2. Merge PR B into `develop`; release with the next batch.
 3. After the web deploy, open a shelf's Filters tab in production and check the Consumable
    section loads (a validation error here means PR A is not live).
+
+### As built: PR B (2026-12-03)
+
+Built on `feature/shelf-filter-consumable-web` from `develop` at `73766876` (release #476:
+PR A and PR E deployed). Web tests: 5526 / 485 files after B.6, **5535 / 485** after B.8
+(B.7 and B.8 added 9 unit tests: the re-seed of the fields (2 in the dialog, 3 for
+`reseedEdits`), the focus after the question, the empty summary, the recipes half of C28,
+and the pending Filters tab; the member test got one more check). Server 3326 / 102 and
+`scripts/spec` 80, unchanged. `CLOUD_SPECS` 50 → 51 of 55. The per-task notes are the
+*As built* bullets above; the design has *As built: PR B*.
 
 ## Owner answers (2026-12-01)
 

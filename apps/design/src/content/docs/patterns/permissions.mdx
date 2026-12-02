@@ -109,7 +109,7 @@ Some dialogs can be opened by a person who may change part of them but not all o
 
 An example that follows point 1 and point 3 today: the pantry **quick edit** dialog. For a household member, its **Stock settings** section still opens, but Consumable, Package Unit and Amount per Consume are read only, with "Only a household owner or manager can change this." at the top of the section. The stock numbers stay editable where the member is a participant or higher, and no setting is ever sent.
 
-**Planned:** the first use of point 2 is the **Add to shelf** dialog of the consumable shelf filter (design: `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md` on the branch `feature/shelf-filter-consumable`, not yet in `develop`). Today that design accepts a gap: a manager who is only a viewer at a location where the item is stocked gets `FORBIDDEN` from the server after pressing Add. Under this rule the dialog says why first and turns Add off.
+**Built (shelf consumable PR B, not yet released):** point 2 in the **Add to shelf** dialog of the consumable shelf filter (design: `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md`, decision C33). When "Mark as not consumable" would convert the item's stock at a location where the person is only a viewer, that location's row is read only with "You can view this location, but not change it.", and Add is off before any press. The quick edit confirm and the item Info tab dialog follow the same rule (PR E). On a filter shelf's Filters tab a household member sees the Consumable choice turned off, and each radio names the read-only note.
 
 ---
 

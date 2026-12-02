@@ -20,6 +20,15 @@ interface RecipeFilterDropdownProps {
   onClear: () => void
   items?: Item[]
   showManageLink?: boolean
+  /**
+   * Turns the trigger off, so the menu cannot open. `AddShelfDialog` uses it
+   * for a "Not consumable" shelf: recipes hold consumable items only (shelf
+   * consumable decision C20). Pass `describedBy` with it, so the off button
+   * names the note that says why.
+   */
+  disabled?: boolean
+  /** The id of the note that says why the trigger is off. */
+  describedBy?: string | undefined
 }
 
 export function RecipeFilterDropdown({
@@ -29,17 +38,23 @@ export function RecipeFilterDropdown({
   onClear,
   items,
   showManageLink = true,
+  disabled = false,
+  describedBy,
 }: RecipeFilterDropdownProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
 
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
+      {/* On the Radix trigger, not on the Button: the trigger passes it to
+          the button, and the Button's own \`disabled\` alone did not stop
+          the menu from opening in a test */}
+      <DropdownMenuTrigger asChild disabled={disabled}>
         <Button
           variant={selectedIds.length > 0 ? 'neutral' : 'neutral-ghost'}
           size="xs"
           className="gap-1"
+          aria-describedby={describedBy}
         >
           <ChefHat />
           {t('settings.recipes.label')}

@@ -1,6 +1,10 @@
 import { Check } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  ItemSettingsChangeLines,
+  ItemSettingsChangeTables,
+} from '@/components/item/ItemSettingsChangeSummary'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,6 +16,15 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import {
+  CONVERSION_LOCK_NOTE_KEY,
+  type ConversionEdits,
+  conversionEditState,
+  editsFromPlan,
+  type ItemSettingsPlan,
+  type LocationRolesStatus,
+  reseedEdits,
+} from '@/lib/itemSettingsChange'
 import {
   defaultPicksFor,
   type FilterAxis,
@@ -35,9 +48,40 @@ export interface ShelfFilterPicksDialogProps {
    * fresh array of equal content on an unrelated re-render.
    */
   axes: FilterAxis[]
-  /** Rejects to surface an inline error and keep the dialog open. */
-  onConfirm: (picks: FilterPicks) => Promise<void>
+  /**
+   * Rejects to surface an inline error and keep the dialog open.
+   *
+   * `edits` holds the Target and Refill the person typed in the location
+   * table of a "Mark as not consumable" change, by location id (shelf
+   * consumable decision C29). `{}` when there is no table. The caller turns
+   * them into the stock rows to send with `conversionsWithEdits`.
+   */
+  onConfirm: (picks: FilterPicks, edits: ConversionEdits) => Promise<void>
+  /**
+   * What "Mark as not consumable" also changes (shelf consumable decisions
+   * C12, C24, C28), built by the caller with `planItemSettingsChange`:
+   * - a plan: the recipe line, the stock line and the location table;
+   * - `null` (or not given): the reads are still loading. "Loading data…"
+   *   shows and Add is off;
+   * - `'failed'`: a read failed with nothing cached. The read error shows
+   *   and Add is off.
+   * Read only while the Consumable row offers "Mark as not consumable".
+   */
+  consumablePlan?: ItemSettingsPlan | null | 'failed' | undefined
+  /** The unit named by the stock line ("Now counting whole {unit}."). */
+  switchedToUnit?: string
+  /**
+   * Whether the person may write a location's stock
+   * (`usePermissions().canEditLocation`). A location of the plan they may
+   * not write is a read-only row, and Add is off (C33). Default: every
+   * location (local mode).
+   */
+  canEditLocation?: (locationId: string) => boolean
+  /** Whether the location roles are known yet (`locationRolesStatus`). */
+  locationRoles?: LocationRolesStatus
 }
+
+const EVERY_LOCATION = () => true
 
 export function ShelfFilterPicksDialog({
   open,
@@ -46,6 +90,10 @@ export function ShelfFilterPicksDialog({
   shelfName,
   axes,
   onConfirm,
+  consumablePlan,
+  switchedToUnit = '',
+  canEditLocation = EVERY_LOCATION,
+  locationRoles = 'ready',
 }: ShelfFilterPicksDialogProps) {
   const { t } = useTranslation()
   const idPrefix = useId()
@@ -54,6 +102,13 @@ export function ShelfFilterPicksDialog({
   const [picks, setPicks] = useState<Record<string, string | undefined>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
+  // The Target and Refill typed in the location table. `null` until the plan
+  // is first built; then the suggested values (`editsFromPlan`).
+  const [edits, setEdits] = useState<ConversionEdits | null>(null)
+  // The suggested values the fields were last seeded with. When the plan's
+  // suggestions change (fresher stock arrived), a field the person has not
+  // changed follows them; a changed field keeps its text (`reseedEdits`).
+  const [seededFrom, setSeededFrom] = useState<ConversionEdits | null>(null)
 
   // Content-derived key for the reset effect below: `axes` is a fresh array on
   // every render for any caller that computes it inline in JSX (this is exactly
@@ -98,15 +153,67 @@ export function ShelfFilterPicksDialog({
         if (defaults.vendorId) seeded[axis.key] = defaults.vendorId
       } else if (axis.kind === 'recipe') {
         if (defaults.recipeId) seeded[axis.key] = defaults.recipeId
+      } else if (axis.kind === 'consumable') {
+        // One option, picked, and it cannot be turned off (C13). Without
+        // this seed Add would stay off for good.
+        if (defaults.consumable !== undefined) {
+          seeded[axis.key] = defaults.consumable
+            ? 'consumable'
+            : 'notConsumable'
+        }
       }
     }
     setPicks(seeded)
+    setEdits(null)
+    setSeededFrom(null)
     setError(undefined)
     setIsSubmitting(false)
   }, [open, axisSignature])
 
   const openAxes = axes.filter((axis) => axis.metBy === undefined)
-  const canConfirm = openAxes.every((axis) => !!picks[axis.key])
+
+  // "Mark as not consumable" also converts the item's stock and removes it
+  // from its recipes. The summary shows under the row, and Add waits for it.
+  const consumableAxis = openAxes.find((axis) => axis.kind === 'consumable')
+  const marksNotConsumable =
+    !!consumableAxis && picks[consumableAxis.key] === 'notConsumable'
+  const plan =
+    marksNotConsumable && consumablePlan && consumablePlan !== 'failed'
+      ? consumablePlan
+      : null
+
+  // The suggested values. The caller builds the plan again on every render,
+  // so the effect keys on the suggestions' content, not on the plan object.
+  // A stale cached stock read can give a first plan that a fresh read then
+  // replaces: the untouched fields move to the new suggestions (B.6 review).
+  const suggested = plan ? editsFromPlan(plan) : null
+  const suggestedKey = suggested ? JSON.stringify(suggested) : ''
+  // biome-ignore lint/correctness/useExhaustiveDependencies: suggestedKey is the content of `suggested`; `edits` and `seededFrom` are read, and setting them must not run this again
+  useEffect(() => {
+    if (!suggested) return
+    if (edits === null || seededFrom === null) {
+      setEdits(suggested)
+      setSeededFrom(suggested)
+      return
+    }
+    if (JSON.stringify(seededFrom) === suggestedKey) return
+    setEdits(reseedEdits(edits, seededFrom, suggested))
+    setSeededFrom(suggested)
+  }, [suggestedKey, edits === null])
+  const shownEdits = edits ?? suggested ?? {}
+
+  const editState = plan
+    ? conversionEditState(plan, shownEdits, canEditLocation, {
+        locationRoles,
+      })
+    : null
+  // Add is off while the plan is not there (loading, or a read failed), and
+  // while a field is not a whole number or a row is locked (C28, C29, C33).
+  const consumableBlocked =
+    marksNotConsumable && (plan === null || editState?.blocked === true)
+
+  const canConfirm =
+    openAxes.every((axis) => !!picks[axis.key]) && !consumableBlocked
 
   const handleClose = () => {
     onOpenChange(false)
@@ -137,9 +244,13 @@ export function ShelfFilterPicksDialog({
       const recipeId = picks[recipeAxis.key]
       if (recipeId) filterPicks.recipeId = recipeId
     }
+    if (consumableAxis) {
+      const value = picks[consumableAxis.key]
+      if (value) filterPicks.consumable = value === 'consumable'
+    }
 
     try {
-      await onConfirm(filterPicks)
+      await onConfirm(filterPicks, marksNotConsumable ? shownEdits : {})
       setIsSubmitting(false)
       onOpenChange(false)
     } catch {
@@ -167,14 +278,39 @@ export function ShelfFilterPicksDialog({
                 ? axis.typeName
                 : axis.kind === 'vendor'
                   ? t('items.searchTail.filterPicks.vendorAxis')
-                  : t('items.searchTail.filterPicks.recipeAxis')
+                  : axis.kind === 'consumable'
+                    ? t('items.searchTail.filterPicks.consumableAxis')
+                    : t('items.searchTail.filterPicks.recipeAxis')
 
             // Hoisted above the metBy early return so the met line below gets
             // the same name-casing treatment as the open-axis options: tags
             // and recipes render title-case per the project's Name Display
-            // Convention, vendors render as-stored.
+            // Convention, vendors render as-stored. The Consumable texts are
+            // sentences, so they keep their own casing too.
             const nameClassName =
-              axis.kind === 'vendor' ? 'normal-case' : 'capitalize'
+              axis.kind === 'tag' || axis.kind === 'recipe'
+                ? 'capitalize'
+                : 'normal-case'
+
+            // A Consumable option has no name of its own (`''`): its text is
+            // translated here. The met line names the value, the radio the
+            // action.
+            const metName = (option: FilterAxis['options'][number]) =>
+              axis.kind === 'consumable'
+                ? t(
+                    option.id === 'consumable'
+                      ? 'itemFilters.consumable.consumable'
+                      : 'itemFilters.consumable.notConsumable',
+                  )
+                : option.name
+            const optionName = (option: FilterAxis['options'][number]) =>
+              axis.kind === 'consumable'
+                ? t(
+                    option.id === 'consumable'
+                      ? 'items.searchTail.filterPicks.markConsumable'
+                      : 'items.searchTail.filterPicks.markNotConsumable',
+                  )
+                : option.name
 
             if (axis.metBy !== undefined) {
               const metOption = axis.options.find((o) => o.id === axis.metBy)
@@ -188,12 +324,23 @@ export function ShelfFilterPicksDialog({
                         "already satisfied" meaning via "Already set:". */}
                     <Check aria-hidden="true" className="size-3.5 shrink-0" />
                     {t('items.searchTail.filterPicks.met', {
-                      name: metOption?.name ?? '',
+                      name: metOption ? metName(metOption) : '',
                     })}
                   </p>
                 </div>
               )
             }
+
+            // The summary under "Mark as not consumable", named by its radio.
+            const summaryId = `${idPrefix}-${axis.key}-summary`
+            const showSummary = axis.kind === 'consumable' && marksNotConsumable
+            // A plan with no recipe and no stock row to convert has nothing
+            // to say: no `<p>`, and the radio names nothing (B.6 review)
+            const summaryIsEmpty =
+              !!plan &&
+              plan.removedFromRecipes === 0 &&
+              plan.conversions.length === 0
+            const describesSummary = showSummary && !summaryIsEmpty
 
             return (
               <div key={axis.key} className="space-y-2">
@@ -220,17 +367,66 @@ export function ShelfFilterPicksDialog({
                             : undefined
                         }
                       >
-                        <RadioGroupItem value={option.id} id={optionId} />
+                        <RadioGroupItem
+                          value={option.id}
+                          id={optionId}
+                          {...(describesSummary
+                            ? { 'aria-describedby': summaryId }
+                            : {})}
+                        />
                         <Label
                           htmlFor={optionId}
                           className={`font-normal cursor-pointer ${nameClassName}`}
                         >
-                          {option.name}
+                          {optionName(option)}
                         </Label>
                       </div>
                     )
                   })}
                 </RadioGroup>
+                {showSummary &&
+                  (plan ? (
+                    summaryIsEmpty ? null : (
+                      <>
+                        {/* Spans in a <p>: the markup
+                          `ItemSettingsChangeLines` was written for (it sits
+                          inside an AlertDialogDescription elsewhere). */}
+                        <p
+                          id={summaryId}
+                          className="text-sm text-foreground-muted"
+                        >
+                          <ItemSettingsChangeLines
+                            plan={plan}
+                            fromConsumeAmount={0}
+                            toConsumeAmount={0}
+                            switchedToUnit={switchedToUnit}
+                          />
+                        </p>
+                        <ItemSettingsChangeTables
+                          plan={plan}
+                          edits={shownEdits}
+                          onEditsChange={setEdits}
+                          errors={editState?.errors ?? {}}
+                          lockedLocationIds={editState?.lockedLocationIds ?? []}
+                          {...(editState?.lockedReason
+                            ? {
+                                lockedNote: t(
+                                  CONVERSION_LOCK_NOTE_KEY[
+                                    editState.lockedReason
+                                  ],
+                                ),
+                              }
+                            : {})}
+                        />
+                      </>
+                    )
+                  ) : (
+                    <p id={summaryId} className="text-sm text-foreground-muted">
+                      {consumablePlan === 'failed'
+                        ? t('items.detail.readsFailed')
+                        : t('common.loadingData')}
+                    </p>
+                  ))}
               </div>
             )
           })}

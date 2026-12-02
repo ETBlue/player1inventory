@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -24,6 +25,7 @@ import {
   createTag,
   createTagType,
   createVendor,
+  upsertItemStock,
 } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import i18n from '@/i18n'
@@ -72,10 +74,47 @@ const { shelfGate } = vi.hoisted(() => ({
   },
 }))
 
+// A gate on `getItemStocks` (the read behind `useItemStocks`), for "Add stays
+// off while the stock rows load" (shelf consumable task B.6). Off unless a
+// test turns it on.
+const { stockGate } = vi.hoisted(() => ({
+  stockGate: {
+    hold: false,
+    release: null as null | (() => void),
+  },
+}))
+
+// A gate on `getRecipes` (the read behind `useRecipes`), for "Add stays off
+// while the recipes load" (shelf consumable C28, the B.6 review). Off unless
+// a test turns it on. A test turns it on BEFORE the view renders, so the
+// FIRST read waits.
+const { recipeGate } = vi.hoisted(() => ({
+  recipeGate: {
+    hold: false,
+    release: null as null | (() => void),
+  },
+}))
+
 vi.mock('@/db/operations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/db/operations')>()
   return {
     ...actual,
+    getRecipes: async () => {
+      if (recipeGate.hold) {
+        await new Promise<void>((resolve) => {
+          recipeGate.release = resolve
+        })
+      }
+      return actual.getRecipes()
+    },
+    getItemStocks: async (itemId: string) => {
+      if (stockGate.hold) {
+        await new Promise<void>((resolve) => {
+          stockGate.release = resolve
+        })
+      }
+      return actual.getItemStocks(itemId)
+    },
     getShelf: async (id: string) => {
       if (shelfGate.hold) {
         await new Promise<void>((resolve) => {
@@ -100,6 +139,12 @@ afterEach(() => {
   shelfGate.hold = false
   shelfGate.release?.()
   shelfGate.release = null
+  stockGate.hold = false
+  stockGate.release?.()
+  stockGate.release = null
+  recipeGate.hold = false
+  recipeGate.release?.()
+  recipeGate.release = null
 })
 
 // The stored values are deliberately different from the submitted ones, and all
@@ -843,5 +888,344 @@ describe('ShelfDetailView create from search', () => {
       rejections.stop()
       vi.restoreAllMocks()
     }
+  })
+})
+
+// Shelf consumable plan task B.6 (design section 6, decisions C11, C12, C14,
+// C16, C28): a filter shelf with a Consumable rule.
+describe('ShelfDetailView consumable rule', () => {
+  const OFFICE = 'loc-office'
+
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.shelves.clear()
+    await db.recipes.clear()
+    await db.vendors.clear()
+    await db.locations.clear()
+    await db.tags.clear()
+    await db.tagTypes.clear()
+    await db.inventoryLogs.clear()
+    sessionStorage.clear()
+    localStorage.clear()
+    localStorage.removeItem(activeLocationStorageKey('local'))
+    shelfGate.hold = false
+    shelfGate.release = null
+    applyPicksSpy.mockClear()
+    // Two locations. Home is the active one.
+    const now = new Date()
+    await db.locations.bulkPut([
+      {
+        id: DEFAULT_LOCATION_ID,
+        name: 'Home',
+        order: 0,
+        createdAt: now,
+        updatedAt: now,
+      },
+      { id: OFFICE, name: 'Office', order: 1, createdAt: now, updatedAt: now },
+    ])
+  })
+
+  // Mug: consumable, in the Breakfast recipe, stocked at both locations with
+  // numbers that all differ. So "convert each row" and "convert the active
+  // row only" give different writes.
+  const seedMug = async () => {
+    const mug = await createItem(
+      {
+        name: 'Mug',
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        packedQuantity: 2,
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 0.5,
+      },
+      DEFAULT_LOCATION_ID,
+    )
+    await upsertItemStock(mug.id, OFFICE, {
+      packedQuantity: 1,
+      unpackedQuantity: 0.25,
+      targetQuantity: 1.5,
+      refillThreshold: 0,
+    })
+    await createRecipe({
+      name: 'Breakfast',
+      items: [{ itemId: mug.id, defaultAmount: 1 }],
+    })
+    return mug
+  }
+
+  const notConsumableShelf = () =>
+    createShelf({
+      name: 'Kitchenware',
+      type: 'filter',
+      order: 0,
+      filterConfig: { consumable: 'notConsumable' },
+    })
+
+  it('user who adds an item to a Not consumable shelf sends each location with its own numbers', async () => {
+    // Given a Not consumable shelf and Mug stocked at Home and Office
+    const mug = await seedMug()
+    const shelf = await notConsumableShelf()
+    const user = userEvent.setup()
+    await renderSearching(shelf.id, 'mug')
+
+    // When the user presses Add to shelf, then Add
+    await user.click(
+      await screen.findByRole('button', { name: 'Add to shelf: Mug' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByRole('radio', { name: 'Mark as not consumable' }),
+    ).toBeChecked()
+    // The table waits for the stock rows
+    await within(dialog).findByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    expect(dialog).toHaveTextContent('It will be removed from 1 recipe')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    // Then ONE write carries the flag and both locations' own numbers
+    await waitFor(() => expect(applyPicksSpy).toHaveBeenCalledTimes(1))
+    expect(applyPicksSpy.mock.calls[0]?.[0]).toMatchObject({
+      itemId: mug.id,
+      consumable: false,
+      stockConversions: [
+        {
+          locationId: DEFAULT_LOCATION_ID,
+          quantities: {
+            unpackedQuantity: 0,
+            targetQuantity: 3,
+            refillThreshold: 1,
+          },
+        },
+        {
+          locationId: OFFICE,
+          quantities: {
+            unpackedQuantity: 0,
+            targetQuantity: 2,
+            refillThreshold: 0,
+          },
+        },
+      ],
+    })
+    // And the write landed: Mug is not consumable, Office converted
+    await waitFor(async () =>
+      expect((await db.items.get(mug.id))?.consumable).toBe(false),
+    )
+    const office = await db.itemStocks
+      .where('itemId')
+      .equals(mug.id)
+      .filter((row) => row.locationId === OFFICE)
+      .first()
+    expect(office).toMatchObject({
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 0,
+    })
+  })
+
+  it('user can change a Target in the dialog, and the edited number is sent', async () => {
+    await seedMug()
+    const shelf = await notConsumableShelf()
+    const user = userEvent.setup()
+    await renderSearching(shelf.id, 'mug')
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add to shelf: Mug' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    const field = await within(dialog).findByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    await user.clear(field)
+    await user.type(field, '4')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(applyPicksSpy).toHaveBeenCalledTimes(1))
+    const sent = applyPicksSpy.mock.calls[0]?.[0].stockConversions
+    expect(sent?.[1]).toEqual({
+      locationId: OFFICE,
+      quantities: {
+        unpackedQuantity: 0,
+        targetQuantity: 4,
+        refillThreshold: 0,
+      },
+    })
+  })
+
+  it('user cannot add while the stock rows are still loading', async () => {
+    await seedMug()
+    const shelf = await notConsumableShelf()
+    const user = userEvent.setup()
+    await renderSearching(shelf.id, 'mug')
+
+    // Given the item's stock rows have not been read yet
+    stockGate.hold = true
+    await user.click(
+      await screen.findByRole('button', { name: 'Add to shelf: Mug' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+
+    // Then Add is off and the row says why
+    expect(dialog).toHaveTextContent('Loading data…')
+    const add = within(dialog).getByRole('button', { name: 'Add' })
+    expect(add).toBeDisabled()
+    await user.click(add)
+    expect(applyPicksSpy).not.toHaveBeenCalled()
+
+    // When the rows arrive, the table shows and Add turns on
+    await act(async () => {
+      stockGate.release?.()
+    })
+    await within(dialog).findByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    expect(add).toBeEnabled()
+  })
+
+  it('user cannot add while the recipes are still loading', async () => {
+    await seedMug()
+    const shelf = await notConsumableShelf()
+    const user = userEvent.setup()
+
+    // Given the recipes have not been read yet (the stock rows have)
+    recipeGate.hold = true
+    await renderSearching(shelf.id, 'mug')
+    await user.click(
+      await screen.findByRole('button', { name: 'Add to shelf: Mug' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+
+    // Then Add is off and the row says why. A plan made now would count no
+    // recipe, and Mug would stay in Breakfast as a non-consumable item.
+    expect(dialog).toHaveTextContent('Loading data…')
+    const add = within(dialog).getByRole('button', { name: 'Add' })
+    expect(add).toBeDisabled()
+
+    // When the recipes arrive, the recipe line shows and Add turns on
+    await act(async () => {
+      recipeGate.release?.()
+    })
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent('It will be removed from 1 recipe'),
+    )
+    expect(add).toBeEnabled()
+  })
+
+  it('user sees the recipe note on a recipe-only shelf, and Add to shelf on a Consumable + recipe shelf', async () => {
+    // Given a non-consumable Cup, and a recipe
+    const recipe = await createRecipe({ name: 'Hot Chocolate', items: [] })
+    const cup = await createItem({
+      name: 'Cup',
+      tagIds: [],
+      consumable: false,
+      ...itemDefaults,
+    })
+    const recipeOnly = await createShelf({
+      name: 'Hot Drinks',
+      type: 'filter',
+      order: 0,
+      filterConfig: { recipeIds: [recipe.id] },
+    })
+    const consumableAndRecipe = await createShelf({
+      name: 'Breakfast Things',
+      type: 'filter',
+      order: 1,
+      filterConfig: { consumable: 'consumable', recipeIds: [recipe.id] },
+    })
+
+    // Then the recipe-only shelf keeps the #437 note
+    await renderSearching(recipeOnly.id, 'cup')
+    expect(
+      await screen.findByText(
+        'Not consumable, so it cannot be added to a recipe.',
+      ),
+    ).toBeInTheDocument()
+    cleanup()
+
+    // And the Consumable + recipe shelf offers the button (the dialog marks
+    // Cup consumable first, so the recipe link is allowed: C16)
+    const user = userEvent.setup()
+    await renderSearching(consumableAndRecipe.id, 'cup')
+    await user.click(
+      await screen.findByRole('button', { name: 'Add to shelf: Cup' }),
+    )
+    expect(
+      screen.queryByText('Not consumable, so it cannot be added to a recipe.'),
+    ).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() =>
+      expect(applyPicksSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          itemId: cup.id,
+          consumable: true,
+          addRecipeId: recipe.id,
+        }),
+      ),
+    )
+    await waitFor(async () =>
+      expect((await db.items.get(cup.id))?.consumable).toBe(true),
+    )
+  })
+
+  it('user sees the Info tab note for a measurement item on a Not consumable shelf', async () => {
+    await createItem({
+      name: 'Flour',
+      tagIds: [],
+      ...itemDefaults,
+      targetUnit: 'measurement',
+      measurementUnit: 'g',
+      amountPerPackage: 1000,
+    })
+    const shelf = await notConsumableShelf()
+    await renderSearching(shelf.id, 'flour')
+
+    expect(
+      await screen.findByText(
+        "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Add to shelf: Flour' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user who creates an item on a Not consumable shelf gets a not consumable item that shows on the shelf', async () => {
+    const shelf = await notConsumableShelf()
+    const user = userEvent.setup()
+    await renderSearching(shelf.id, 'Plates')
+
+    await user.click(await screen.findByRole('button', { name: 'Create item' }))
+
+    await waitFor(async () => {
+      const plates = await db.items.filter((i) => i.name === 'Plates').first()
+      expect(plates?.consumable).toBe(false)
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Update quantity of Plates' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees "Doesn\'t match" on a Not consumable shelf with a recipe rule', async () => {
+    const recipe = await createRecipe({ name: 'Breakfast', items: [] })
+    const shelf = await createShelf({
+      name: 'Odd Shelf',
+      type: 'filter',
+      order: 0,
+      filterConfig: { consumable: 'notConsumable', recipeIds: [recipe.id] },
+    })
+    await createItem({ name: 'Cocoa', tagIds: [], ...itemDefaults })
+    await renderSearching(shelf.id, 'cocoa')
+
+    expect(
+      await screen.findByText(/doesn't match this shelf's filters/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /add to shelf/i }),
+    ).not.toBeInTheDocument()
   })
 })

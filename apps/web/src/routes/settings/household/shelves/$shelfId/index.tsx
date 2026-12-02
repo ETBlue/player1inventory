@@ -19,6 +19,7 @@ import {
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, nameSave, sameNames } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
+import { buildFilterConfig } from '@/lib/shelfUtils'
 import type { LocalizedNames } from '@/types'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
@@ -80,21 +81,13 @@ function ShelfInfoTab() {
     const saved = nameSave(names, language)
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
-      const base = shelf.filterConfig ?? {}
       data = {
         // The hook sends `saved.names` from `newNames` only
         ...saved,
-        filterConfig: {
-          ...(base.tagIds && base.tagIds.length > 0
-            ? { tagIds: base.tagIds }
-            : {}),
-          ...(base.vendorIds && base.vendorIds.length > 0
-            ? { vendorIds: base.vendorIds }
-            : {}),
-          ...(base.recipeIds && base.recipeIds.length > 0
-            ? { recipeIds: base.recipeIds }
-            : {}),
-        },
+        // The stored config, unchanged, through the one builder (shelf
+        // consumable decision C21). A hand-made copy dropped the Consumable
+        // rule, and in cloud the hook then sent `consumable: null`.
+        filterConfig: buildFilterConfig(shelf.filterConfig, {}),
       }
     } else {
       data = saved
