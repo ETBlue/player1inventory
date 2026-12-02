@@ -3,6 +3,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
 
@@ -56,22 +57,25 @@ const DialogHeader = ({
   className,
   children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex items-center border-b border-accessory-default px-4 py-3',
-      className,
-    )}
-    {...props}
-  >
-    {children}
-    <div className="flex-1" />
-    <DialogPrimitive.Close className="opacity-75 transition-opacity hover:opacity-100 cursor-pointer rounded-sm p-2 -m-2 ">
-      <X className="h-4 w-4" />
-      <span className="sr-only">Close</span>
-    </DialogPrimitive.Close>
-  </div>
-)
+}: React.HTMLAttributes<HTMLDivElement>) => {
+  const { t } = useTranslation()
+  return (
+    <div
+      className={cn(
+        'flex items-center border-b border-accessory-default px-4 py-3',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <div className="flex-1" />
+      <DialogPrimitive.Close className="opacity-75 transition-opacity hover:opacity-100 cursor-pointer rounded-sm p-2 -m-2 ">
+        <X className="h-4 w-4" />
+        <span className="sr-only">{t('common.close')}</span>
+      </DialogPrimitive.Close>
+    </div>
+  )
+}
 DialogHeader.displayName = 'DialogHeader'
 
 const DialogMain = ({

@@ -82,7 +82,10 @@
       "confirm": "Create tags",
       "cancel": "Leave them out",
       "createFailed": "Some tags could not be created. The item gets only the tags that were created."
-    }
+    },
+    "close": "Close",
+    "deleteConfirmTitle": "Delete?",
+    "deleteConfirmDescription": "Are you sure?"
   },
   "shopping": {
     "title": "Shopping",
@@ -248,7 +251,8 @@
       "lowStock_other": "{{count}} low stock",
       "outOfStock_one": "{{count}} out of stock",
       "outOfStock_other": "{{count}} out of stock",
-      "settings": "Shelf settings"
+      "settings": "Shelf settings",
+      "activeCount": "{{active}} / {{total}} active"
     },
     "controlBar": {
       "expandAll": "Expand All",
@@ -290,6 +294,15 @@
         "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",
         "apply": "Apply"
       }
+    },
+    "groupBy": {
+      "shelf": "Group by shelf",
+      "vendor": "Group by vendor",
+      "recipe": "Group by recipe"
+    },
+    "view": {
+      "list": "List view",
+      "group": "Group view"
     }
   },
   "navigation": {
@@ -297,7 +310,9 @@
     "shopping": "Shopping",
     "cooking": "Cooking",
     "settings": "Settings",
-    "back": "Back"
+    "back": "Back",
+    "bottomLabel": "Bottom navigation",
+    "sidebarLabel": "Sidebar navigation"
   },
   "items": {
     "createReadOnly": "Only a household owner or manager can create a new item.",

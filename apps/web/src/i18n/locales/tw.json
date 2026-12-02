@@ -82,7 +82,10 @@
       "confirm": "建立標籤",
       "cancel": "不要建立",
       "createFailed": "部分標籤無法建立。品項只會加上已建立的標籤。"
-    }
+    },
+    "close": "關閉",
+    "deleteConfirmTitle": "要刪除嗎？",
+    "deleteConfirmDescription": "確定要刪除嗎？"
   },
   "shopping": {
     "title": "購物",
@@ -248,7 +251,8 @@
       "lowStock_other": "{{count}} 項偏低",
       "outOfStock_one": "{{count}} 項缺貨",
       "outOfStock_other": "{{count}} 項缺貨",
-      "settings": "貨架設定"
+      "settings": "貨架設定",
+      "activeCount": "{{active}} / {{total}} 項使用中"
     },
     "controlBar": {
       "expandAll": "展開全部",
@@ -290,6 +294,15 @@
         "confirmLocal": "消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。",
         "apply": "套用"
       }
+    },
+    "groupBy": {
+      "shelf": "依貨架分組",
+      "vendor": "依供應商分組",
+      "recipe": "依食譜分組"
+    },
+    "view": {
+      "list": "清單檢視",
+      "group": "分組檢視"
     }
   },
   "navigation": {
@@ -297,7 +310,9 @@
     "shopping": "補貨",
     "cooking": "消耗",
     "settings": "設定",
-    "back": "返回"
+    "back": "返回",
+    "bottomLabel": "底部導覽列",
+    "sidebarLabel": "側邊導覽列"
   },
   "items": {
     "createReadOnly": "只有家庭擁有者或管理者可以建立新的品項。",
