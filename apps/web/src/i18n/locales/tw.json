@@ -169,7 +169,11 @@
       "lowStockCount_one": "{{count}} 項偏低",
       "lowStockCount_other": "{{count}} 項偏低",
       "noItems": "食譜裡還沒有任何品項喔。",
-      "unavailable": "此地點未庫存"
+      "unavailable": "此地點未庫存",
+      "collapseName": "收合 {{name}}",
+      "expandName": "展開 {{name}}",
+      "decreaseServings": "減少份數",
+      "increaseServings": "增加份數"
     },
     "log": {
       "consumedVia": "用在 {{recipes}} 上了",

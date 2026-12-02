@@ -169,7 +169,11 @@
       "lowStockCount_one": "{{count}} low stock",
       "lowStockCount_other": "{{count}} low stock",
       "noItems": "No items in this recipe.",
-      "unavailable": "Not stocked in this location"
+      "unavailable": "Not stocked in this location",
+      "collapseName": "Collapse {{name}}",
+      "expandName": "Expand {{name}}",
+      "decreaseServings": "Decrease servings",
+      "increaseServings": "Increase servings"
     },
     "log": {
       "consumedVia": "consumed via {{recipes}}",

@@ -619,7 +619,12 @@ function CookingPage() {
                   size="icon-sm"
                   variant="neutral-ghost"
                   className="shrink-0 -m-2"
-                  aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${displayName(recipe)}`}
+                  aria-label={t(
+                    isExpanded
+                      ? 'cooking.recipe.collapseName'
+                      : 'cooking.recipe.expandName',
+                    { name: displayName(recipe) },
+                  )}
                   onClick={() => handleToggleExpand(recipe.id)}
                 >
                   {isExpanded ? (
@@ -636,7 +641,7 @@ function CookingPage() {
                     variant="neutral-outline"
                     className="rounded-tr-none rounded-br-none"
                     size="icon"
-                    aria-label="Decrease servings"
+                    aria-label={t('cooking.recipe.decreaseServings')}
                     onClick={() => handleAdjustServings(recipe.id, -1)}
                     disabled={(sessionServings.get(recipe.id) ?? 1) <= 1}
                   >
@@ -649,7 +654,7 @@ function CookingPage() {
                     variant="neutral-outline"
                     className="rounded-tl-none rounded-bl-none"
                     size="icon"
-                    aria-label="Increase servings"
+                    aria-label={t('cooking.recipe.increaseServings')}
                     onClick={() => handleAdjustServings(recipe.id, 1)}
                   >
                     <Plus className="h-4 w-4" />

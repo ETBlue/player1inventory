@@ -100,7 +100,7 @@ export function CookingControlBar({
             <Button
               size="default"
               variant="neutral-ghost"
-              aria-label="Sort by criteria"
+              aria-label={t('itemListToolbar.sortByCriteria')}
               className="px-2 font-normal"
             >
               {sortLabels[sort]}
@@ -219,7 +219,7 @@ export function CookingControlBar({
                 size="icon"
                 variant="neutral-ghost"
                 className="h-6 w-6 shrink-0"
-                aria-label="Clear search"
+                aria-label={t('itemListToolbar.clearSearch')}
                 onClick={() => setParam({ q: '' })}
               >
                 <X />
@@ -230,7 +230,7 @@ export function CookingControlBar({
                   size="sm"
                   onClick={() => onCreateRecipe?.(q.trim())}
                 >
-                  <Plus /> Create
+                  <Plus /> {t('itemListToolbar.create')}
                 </Button>
               )}
             </>
