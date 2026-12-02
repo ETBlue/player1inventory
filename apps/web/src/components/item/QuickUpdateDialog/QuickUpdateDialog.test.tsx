@@ -1959,10 +1959,10 @@ describe('QuickUpdateDialog — confirm', () => {
     expect(rowText).toContainEqual(['my Garage', '0.5 → 0', '3.5 →', '0.5 →'])
     const field = (name: string) =>
       within(confirm).getByRole('spinbutton', { name })
-    expect(field('New target at Kitchen')).toHaveValue(3)
-    expect(field('New refill point at Kitchen')).toHaveValue(2)
-    expect(field('New target at my Garage')).toHaveValue(4)
-    expect(field('New refill point at my Garage')).toHaveValue(1)
+    expect(field('New target quantity at Kitchen')).toHaveValue(3)
+    expect(field('New refill threshold at Kitchen')).toHaveValue(2)
+    expect(field('New target quantity at my Garage')).toHaveValue(4)
+    expect(field('New refill threshold at my Garage')).toHaveValue(1)
   })
 
   it('user sees each recipe amount that changes in the confirm', async () => {
@@ -2252,7 +2252,7 @@ describe('QuickUpdateDialog — the editable confirm table', () => {
 
   const garageTarget = () =>
     within(confirmDialog()).getByRole('spinbutton', {
-      name: 'New target at my Garage',
+      name: 'New target quantity at my Garage',
     })
   const applyButton = () =>
     within(confirmDialog()).getByRole('button', { name: 'Apply' })
@@ -2278,7 +2278,7 @@ describe('QuickUpdateDialog — the editable confirm table', () => {
     // Then the Kitchen row shows 5, the number the save writes, as text with
     // the note
     expect(confirmRow('Kitchen')).toEqual([
-      'KitchenSet in this dialog.',
+      'KitchenSet in the quick edit.',
       '0.5 → 0',
       '2.5 → 5',
       '1.5 → 2',

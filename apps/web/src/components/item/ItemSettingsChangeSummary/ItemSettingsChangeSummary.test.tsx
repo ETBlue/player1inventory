@@ -127,13 +127,13 @@ describe('ItemSettingsChangeTables', () => {
     render(<EditableTable plan={nonConsumablePlan} />)
 
     expect(
-      screen.getByRole('spinbutton', { name: 'New target at Home' }),
+      screen.getByRole('spinbutton', { name: 'New target quantity at Home' }),
     ).toHaveValue(3)
     expect(
-      screen.getByRole('spinbutton', { name: 'New refill point at Home' }),
+      screen.getByRole('spinbutton', { name: 'New refill threshold at Home' }),
     ).toHaveValue(2)
     expect(
-      screen.getByRole('spinbutton', { name: 'New target at Office' }),
+      screen.getByRole('spinbutton', { name: 'New target quantity at Office' }),
     ).toHaveValue(1)
     // Unpacked stays text
     expect(screen.getByText('0.5 → 0')).toBeInTheDocument()
@@ -147,7 +147,9 @@ describe('ItemSettingsChangeTables', () => {
     )
 
     // When the person types 5 as the home target
-    const field = screen.getByRole('spinbutton', { name: 'New target at Home' })
+    const field = screen.getByRole('spinbutton', {
+      name: 'New target quantity at Home',
+    })
     await user.clear(field)
     await user.type(field, '5')
 
@@ -165,7 +167,7 @@ describe('ItemSettingsChangeTables', () => {
 
     // When the person types a fraction as the office refill point
     const field = screen.getByRole('spinbutton', {
-      name: 'New refill point at Office',
+      name: 'New refill threshold at Office',
     })
     await user.clear(field)
     await user.type(field, '1.5')
@@ -177,7 +179,7 @@ describe('ItemSettingsChangeTables', () => {
     )
     // And the other fields have no error
     expect(
-      screen.getByRole('spinbutton', { name: 'New target at Office' }),
+      screen.getByRole('spinbutton', { name: 'New target quantity at Office' }),
     ).not.toHaveAttribute('aria-invalid')
     expect(
       screen.getAllByText('Enter a whole number, 0 or more.'),
@@ -189,7 +191,9 @@ describe('ItemSettingsChangeTables', () => {
     // sideways for the error text, so it may not sit in a no-wrap line.
     const user = userEvent.setup()
     render(<EditableTable plan={nonConsumablePlan} />)
-    const field = screen.getByRole('spinbutton', { name: 'New target at Home' })
+    const field = screen.getByRole('spinbutton', {
+      name: 'New target quantity at Home',
+    })
     await user.clear(field)
     await user.type(field, '1.5')
 
@@ -218,7 +222,9 @@ describe('ItemSettingsChangeTables', () => {
 
     // Then the office row has no field and says why
     expect(
-      screen.queryByRole('spinbutton', { name: 'New target at Office' }),
+      screen.queryByRole('spinbutton', {
+        name: 'New target quantity at Office',
+      }),
     ).not.toBeInTheDocument()
     expect(rowCells('Office')).toEqual([
       'OfficeYou can view this location, but not change it.',
@@ -228,7 +234,7 @@ describe('ItemSettingsChangeTables', () => {
     ])
     // And the home row is still editable
     expect(
-      screen.getByRole('spinbutton', { name: 'New target at Home' }),
+      screen.getByRole('spinbutton', { name: 'New target quantity at Home' }),
     ).toBeInTheDocument()
   })
 
@@ -257,7 +263,7 @@ describe('ItemSettingsChangeTables', () => {
               targetQuantity: 5,
               refillThreshold: 4,
             },
-            note: 'Set in this dialog.',
+            note: 'Set in the quick edit.',
           },
         ]}
       />,
@@ -265,10 +271,10 @@ describe('ItemSettingsChangeTables', () => {
 
     // Then the home row shows the caller's values as text, with the note
     expect(
-      screen.queryByRole('spinbutton', { name: 'New target at Home' }),
+      screen.queryByRole('spinbutton', { name: 'New target quantity at Home' }),
     ).not.toBeInTheDocument()
     expect(rowCells('Home')).toEqual([
-      'HomeSet in this dialog.',
+      'HomeSet in the quick edit.',
       '0.5 → 0',
       '2.5 → 5',
       '1.2 → 4',

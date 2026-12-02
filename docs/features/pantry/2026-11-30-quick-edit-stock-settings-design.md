@@ -161,6 +161,6 @@ C34 of its design):
 | Before | After |
 |---|---|
 | each location `before → after` as text | when Consumable goes off, each location's new Target and Refill are number fields, whole numbers, 0 or more |
-| the active location's row showed the STORED row's suggestion, while the save wrote the numbers typed in this dialog | the active row is text, shows the dialog's numbers, with "Set in this dialog." |
+| the active location's row showed the STORED row's suggestion, while the save wrote the numbers typed in this dialog | the active row is text, shows the dialog's numbers, with "Set in the quick edit." |
 | a location the person may only view made Apply fail after the press (`FORBIDDEN`) | that row is read only with "You can view this location, but not change it.", and Apply is off |
 

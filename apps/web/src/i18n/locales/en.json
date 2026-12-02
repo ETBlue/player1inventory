@@ -282,7 +282,7 @@
       "settings": {
         "toggle": "Stock settings",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
-        "activeRowNote": "Set in this dialog.",
+        "activeRowNote": "Set in the quick edit.",
         "confirmTitle": "Change settings for all locations?",
         "confirmCloud": "Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
         "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",
@@ -512,8 +512,8 @@
         "removedFromRecipes_other": "It will be removed from {{count}} recipes, because only consumable items can be in a recipe.",
         "nonConsumableTitle": "Mark as not consumable?",
         "wholeNumberError": "Enter a whole number, 0 or more.",
-        "targetField": "New target at {{location}}",
-        "refillField": "New refill point at {{location}}"
+        "targetField": "New target quantity at {{location}}",
+        "refillField": "New refill threshold at {{location}}"
       },
       "recipeAdjustDialog": {
         "title": "Update recipe amounts?",

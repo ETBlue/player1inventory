@@ -1936,7 +1936,7 @@ describe('targetUnit change — per-location stock conversion', () => {
 
     // Then each location's new numbers are fields with the suggested values
     const refill = within(dialog).getByRole('spinbutton', {
-      name: 'New refill point at Cabin',
+      name: 'New refill threshold at Cabin',
     })
     expect(refill).toHaveValue(1)
 
@@ -1974,7 +1974,7 @@ describe('targetUnit change — per-location stock conversion', () => {
 
     // When the user types a fraction as the Cabin target
     const target = within(dialog).getByRole('spinbutton', {
-      name: 'New target at Cabin',
+      name: 'New target quantity at Cabin',
     })
     await user.clear(target)
     await user.type(target, '2.5')

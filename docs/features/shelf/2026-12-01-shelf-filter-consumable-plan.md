@@ -483,7 +483,7 @@ because the shelf feature caused it; the quick edit design
   design's *Follow-up* section, `e2e/CLAUDE.md` (the new tests), `docs/INDEX.md`.
 - Gate (all six), then `pnpm test:e2e:all`.
 - **As built (2026-12-02).** `quick-edit-stock-settings.spec.ts`: test 3 checks Office's two
-  fields (4 and 1), the active row's "Set in this dialog." and `2.5 → 3`, types 6 and reads 6
+  fields (4 and 1), the active row's "Set in the quick edit." and `2.5 → 3`, types 6 and reads 6
   back. New cloud-only test 3b: the OWNER demotes themself to `viewer` at Office with
   `setLocationRole` (through `makeGql`), not a second person made `manager` with
   `addHouseholdMember`: `canEditLocation` reads only the location role, so the household role

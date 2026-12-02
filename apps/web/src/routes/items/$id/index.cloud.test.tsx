@@ -593,7 +593,7 @@ describe('Item info tab "Mark as not consumable?" with a view-only location — 
     ).toBeInTheDocument()
     expect(
       within(dialog).queryByRole('spinbutton', {
-        name: 'New target at Cloud Garage',
+        name: 'New target quantity at Cloud Garage',
       }),
     ).not.toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: /update & save/i })

@@ -402,16 +402,16 @@ test('user can turn Consumable off and the other location is rounded up too', as
   const officeRow = confirm.getByRole('row').filter({ hasText: 'Office' })
   await expect(officeRow).toContainText('0.5 → 0')
   const officeTarget = confirm.getByRole('spinbutton', {
-    name: 'New target at Office',
+    name: 'New target quantity at Office',
   })
   await expect(officeTarget).toHaveValue('4')
   await expect(
-    confirm.getByRole('spinbutton', { name: 'New refill point at Office' }),
+    confirm.getByRole('spinbutton', { name: 'New refill threshold at Office' }),
   ).toHaveValue('1')
   // And the active location's row shows the numbers of this dialog, as text
   // (C34)
   const homeRow = confirm.getByRole('row').filter({ hasText: 'My Home' })
-  await expect(homeRow).toContainText('Set in this dialog.')
+  await expect(homeRow).toContainText('Set in the quick edit.')
   await expect(homeRow).toContainText('2.5 → 3')
 
   // When the user types 6 as Office's new target and applies
@@ -479,7 +479,7 @@ test('location viewer sees that location read only in the confirm, and Apply is 
   )
   await expect(officeRow).toContainText('3.5 → 4')
   await expect(
-    confirm.getByRole('spinbutton', { name: 'New target at Office' }),
+    confirm.getByRole('spinbutton', { name: 'New target quantity at Office' }),
   ).toHaveCount(0)
   await expect(
     confirm.getByRole('button', { name: 'Apply', exact: true }),
@@ -772,7 +772,7 @@ async function scanSettingsConfirm(
   ).toBeVisible()
   // With the number fields (shelf design C29)
   const officeTarget = confirm.getByRole('spinbutton', {
-    name: 'New target at Office',
+    name: 'New target quantity at Office',
   })
   await expect(officeTarget).toHaveValue('4')
   await injectAxe(page)

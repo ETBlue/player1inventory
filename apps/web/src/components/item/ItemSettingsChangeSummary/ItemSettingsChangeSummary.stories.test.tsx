@@ -87,17 +87,19 @@ describe('ItemSettingsChangeSummary stories smoke tests', () => {
   it('NonConsumableEditable shows the suggested numbers in fields', () => {
     render(<NonConsumableEditable />)
     expect(
-      screen.getByRole('spinbutton', { name: 'New target at home' }),
+      screen.getByRole('spinbutton', { name: 'New target quantity at home' }),
     ).toHaveValue(3)
     expect(
-      screen.getByRole('spinbutton', { name: 'New refill point at office' }),
+      screen.getByRole('spinbutton', {
+        name: 'New refill threshold at office',
+      }),
     ).toHaveValue(1)
   })
 
   it('NonConsumableWithError marks the fraction and says why', () => {
     render(<NonConsumableWithError />)
     const field = screen.getByRole('spinbutton', {
-      name: 'New refill point at office',
+      name: 'New refill threshold at office',
     })
     expect(field).toHaveValue(1.5)
     expect(field).toHaveAttribute('aria-invalid', 'true')
@@ -109,13 +111,15 @@ describe('ItemSettingsChangeSummary stories smoke tests', () => {
   it('NonConsumableViewOnlyRow shows the office as text with the reason', () => {
     render(<NonConsumableViewOnlyRow />)
     expect(
-      screen.queryByRole('spinbutton', { name: 'New target at office' }),
+      screen.queryByRole('spinbutton', {
+        name: 'New target quantity at office',
+      }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByText('You can view this location, but not change it.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('spinbutton', { name: 'New target at home' }),
+      screen.getByRole('spinbutton', { name: 'New target quantity at home' }),
     ).toHaveValue(3)
   })
 })

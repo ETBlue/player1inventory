@@ -221,10 +221,10 @@ test('user turning Consumable off on an item tracked in grams drops the opened s
   // The new target and refill are fields (shelf design C29), with the
   // suggested whole packs
   await expect(
-    dialog.getByRole('spinbutton', { name: 'New target at My Home' }),
+    dialog.getByRole('spinbutton', { name: 'New target quantity at My Home' }),
   ).toHaveValue('4')
   const refill = dialog.getByRole('spinbutton', {
-    name: 'New refill point at My Home',
+    name: 'New refill threshold at My Home',
   })
   await expect(refill).toHaveValue('1')
 
@@ -612,7 +612,7 @@ async function scanConsumableUi(
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
   const target = dialog.getByRole('spinbutton', {
-    name: 'New target at My Home',
+    name: 'New target quantity at My Home',
   })
   await expect(target).toHaveValue('4')
   await injectAxe(page)

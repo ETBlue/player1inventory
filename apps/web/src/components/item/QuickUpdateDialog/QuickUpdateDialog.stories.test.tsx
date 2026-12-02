@@ -425,16 +425,21 @@ describe('QuickUpdateDialog — confirm stories', () => {
       within(kitchenRow)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['KitchenSet in this dialog.', '0.5 → 0', '2.5 → 3', '1.5 → 2'])
+    ).toEqual([
+      'KitchenSet in the quick edit.',
+      '0.5 → 0',
+      '2.5 → 3',
+      '1.5 → 2',
+    ])
     // The garage's new numbers are fields with the suggested values
     expect(
       within(confirm).getByRole('spinbutton', {
-        name: 'New target at my Garage',
+        name: 'New target quantity at my Garage',
       }),
     ).toHaveValue(4)
     expect(
       within(confirm).getByRole('spinbutton', {
-        name: 'New refill point at my Garage',
+        name: 'New refill threshold at my Garage',
       }),
     ).toHaveValue(1)
     expect(within(confirm).getByRole('button', { name: 'Apply' })).toBeEnabled()
@@ -445,7 +450,7 @@ describe('QuickUpdateDialog — confirm stories', () => {
     const confirm = await screen.findByRole('alertdialog')
     expect(
       within(confirm).queryByRole('spinbutton', {
-        name: 'New target at my Garage',
+        name: 'New target quantity at my Garage',
       }),
     ).not.toBeInTheDocument()
     expect(

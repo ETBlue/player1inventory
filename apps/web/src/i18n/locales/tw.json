@@ -282,7 +282,7 @@
       "settings": {
         "toggle": "庫存設定",
         "consumableOnInfoTab": "這個品項以計量單位追蹤。要改成非消耗品，請到品項的「基本資訊」分頁。",
-        "activeRowNote": "已在此對話框設定。",
+        "activeRowNote": "已在快速編輯中設定。",
         "confirmTitle": "要變更所有據點的設定嗎？",
         "confirmCloud": "消耗品、包裝單位和每次消耗量由這個家庭的所有據點共用，這個變更會套用到所有據點。",
         "confirmLocal": "消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。",
@@ -512,8 +512,8 @@
         "removedFromRecipes_other": "它會從 {{count}} 個食譜中移除，因為只有消耗品可以放進食譜。",
         "nonConsumableTitle": "標記為非消耗品？",
         "wholeNumberError": "請輸入 0 或以上的整數。",
-        "targetField": "{{location}} 的新目標量",
-        "refillField": "{{location}} 的新補貨點"
+        "targetField": "{{location}} 的新目標數量",
+        "refillField": "{{location}} 的新補貨門檻"
       },
       "recipeAdjustDialog": {
         "title": "更新食譜用量？",
