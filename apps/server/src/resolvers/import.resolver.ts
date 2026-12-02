@@ -708,6 +708,9 @@ type ImportedFilterConfig = {
   tagIds?: string[] | null
   vendorIds?: string[] | null
   recipeIds?: string[] | null
+  // The Consumable rule (shelf PR A). GraphQL has already checked it is one
+  // of the two enum names, or `null`.
+  consumable?: string | null
 }
 
 /**
@@ -806,14 +809,20 @@ async function householdShelfRefs(
     ids == null ? ids : ids.filter((id) => !drop.has(id))
 
   return (shelf) => {
-    const fc = shelf.filterConfig
+    // `consumable: null` is "no rule", and "no rule" is a missing key, the
+    // same as `createShelf` (design decision C7). The stored JSON never holds
+    // `consumable: null`. An import writes the file's rule as it is: a file
+    // with no key replaces a stored rule with none.
+    const { consumable, ...fc } = shelf.filterConfig ?? {}
     return {
       itemIds: keep(shelf.itemIds, items) ?? [],
       // A key the payload left out stays out, and `null` stays `null`, so
-      // the stored JSON has the shape the client sent.
-      filterConfig: fc
+      // the stored JSON has the shape the client sent. (Not for
+      // `consumable`; see above.)
+      filterConfig: shelf.filterConfig
         ? {
             ...fc,
+            ...(consumable != null ? { consumable } : {}),
             ...(fc.tagIds !== undefined ? { tagIds: keep(fc.tagIds, tags) } : {}),
             ...(fc.vendorIds !== undefined ? { vendorIds: keep(fc.vendorIds, vendors) } : {}),
             ...(fc.recipeIds !== undefined ? { recipeIds: keep(fc.recipeIds, recipes) } : {}),
