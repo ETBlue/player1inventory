@@ -305,6 +305,42 @@ the tasks below follow them.
 5. On the deployed server, a quick check: the GraphQL schema has `ConsumableRule` (any
    introspection client, or open a shelf in today's web: it still works).
 
+### As built: PR A (2026-12-02)
+
+Built on `feature/shelf-filter-consumable`. Server tests: **3270 / 98 files before, 3326 /
+102 after** (+56). Web tests unchanged in number (no web file changed). Live guard: **78**
+in `publishes`, **7** in `publishesNothing`, before and after. Server bundle **304.5 KiB**,
+15 `.graphql` files. Root `pnpm codegen` writes both outputs against today's UNCHANGED web
+documents (`git diff 5cd7e47f -- apps/web` is empty), so every GraphQL change is additive.
+
+| Task | As built | Differs from the plan |
+|---|---|---|
+| A.1 | `ConsumableRule`, `FilterConfig.consumable`, `consumableRuleOf` in `@p1i/types`; 9 tests in `apps/server/src/lib/consumableRule.test.ts` | — |
+| A.2 | the enum and the two fields; `filterConfigForWrite` in `shelf.resolver.ts`; `FilterConfig: shelfResolvers.FilterConfig` in `resolvers/index.ts`; 8 tests in `shelf-filter-consumable.resolver.test.ts` (one more than the plan: a stored value that is not a rule is dropped by an update with no key) | the first mutation ("no helper") also turned test 4 red, not only test 3 |
+| A.3 | `lib/stockConversions.ts`: `requireStockConversions(ctx, itemId, conversions)`, `writeStockConversions(tx, itemId, conversions)`, and `toData` MOVED here as `toStockData` (`upsertItemStock` imports it). The `applyUnitSwitch`, `stock-live-publish` and `itemStock` resolver tests: **113 before, 113 after, unchanged** | the mutation "`writeStockConversions` uses the global `prisma`" left all 113 GREEN: the fake's rollback restores every store, whichever client wrote it. So that rule was never covered by the resolver tests, before or after the move. `lib/stockConversions.test.ts` covers it now (a fake `tx` and a global `prisma` that throws) |
+| A.4 | as planned; C27's refusal has `extensions.reason` `STOCK_CONVERSIONS_NEED_NOT_CONSUMABLE` and runs right after `requireCatalogRole`, before every other read. Flag tests in `recipe-consumable.resolver.test.ts` (8 new); stock tests in the new `shelf-picks-stock.resolver.test.ts`; event tests in `stock-live-publish.resolver.test.ts` (4 new). The `recipe-consumable` fake now gives the transaction its own `tx` client, and a write through the global client throws while a transaction is open | see the table below |
+| A.4b | `checkStockConversions` (reason `INVALID_STOCK_CONVERSION`, `extensions.locationId` and `.field`). `applyUnitSwitch` reads the stored flag with `nonConsumableItemIds`, only when the switch does not set `consumable` and names a conversion | — |
+| A.5 | `householdShelfRefs` drops `consumable: null`; `ImportedFilterConfig.consumable`. 4 tests. No other server copier of `filterConfig` exists (`grep filterConfig` in `apps/server/src` and `scripts`) | — |
+| A.6 | `e2e/tests/shelf-filter-consumable-api.spec.ts`, 8 tests as planned, in `CLOUD_SPECS` (49 → 50 of 53 → 54 files) and `local`'s `testIgnore`; not in `NEON_SPECS`. First run 8 passed in 6.6 s. The four planned mutations each turned the named test red (table in `e2e/CLAUDE.md`); the link-delete mutation also turned test 6 red | the full gate `pnpm test:e2e:all` was left to the main session (brief) |
+| A.7 | root `CLAUDE.md` *Live updates* `STOCK` row; `e2e/CLAUDE.md`; the caller table in `lib/itemStockWrite.ts`; `apps/web/src/routes/items/CLAUDE.md` (the `tx` rule now has a test); design *As built: PR A*; `docs/INDEX.md` | no root or server doc described the 2026-09-20 location rule except code comments, which moved with the code |
+
+A.4 mutation checks that did not go as the plan said:
+
+| The plan said | What happened |
+|---|---|
+| "the recipe check back to `item.consumable === false` → flag test 2 red and flag test 3 green (a negative control)" | flag test 3 went RED too: with the stored value (`true`) the item is not refused, so nothing rolls back |
+| "move the flag write AFTER the recipe block → flag test 2 red" | stays GREEN, and that is correct: the recipe check reads the in-memory `consumable` value, not the stored row, so the position of the WRITE inside the one transaction changes nothing a caller can see. The rule that matters ("the check reads the new value") is pinned by the mutation above |
+| stock test 3: "a recipe that does not exist → `NOT_FOUND`" | with `consumable: false` the consumable check refuses first (`NOT_CONSUMABLE`), so a missing recipe cannot be reached. The test uses an existing recipe and expects `NOT_CONSUMABLE`; the rollback is the same |
+| C27 "after the `requireCatalogIds` checks … before any read" | contradictory: `requireCatalogIds` reads. Put right after `requireCatalogRole` |
+
+A.4b finding (the plan asked for it): no current web path sends a value the check refuses.
+The "not consumable" conversions come from `toNonConsumableQuantities`
+(`apps/web/src/lib/quantityUtils.ts`): `unpackedQuantity: 0`, target and refill
+`Math.ceil(...)`. A plain unit switch (`convertTrackedQuantities`, decimals) is sent only
+for a consumable item: the item form hides the measurement settings of a non-consumable
+item (`ItemForm.tsx`, `consumable &&`). NaN and Infinity cannot reach a resolver: GraphQL's
+`Float` refuses them ("Float cannot represent …"), pinned in `shelf-picks-stock`.
+
 ## PR E: web, the editable conversion table and the view-only rows
 
 Branch `feature/stock-conversion-edit` from `origin/develop`. Web only. Decisions C29 to

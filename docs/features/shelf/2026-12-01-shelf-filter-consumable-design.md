@@ -426,3 +426,20 @@ After PR A alone: no visible change.
   translated.
 - The server accepts Not consumable plus recipe ids (C9); such a shelf shows the inert note.
 - `consumableRuleOf` hides a bad stored value; nothing reports it.
+
+## As built: PR A (server, 2026-12-02)
+
+Built on `feature/shelf-filter-consumable`. The task-by-task notes, the measured counts and
+the mutation checks are in the plan, *As built: PR A*. What differs from this design:
+
+| Design | As built |
+|---|---|
+| C26: `requireStockConversions(ctx, householdId, itemId, conversions)` | `requireStockConversions(ctx, itemId, conversions)`: the loop it replaces never used the household id. `toData` moved too, as `toStockData`, because `upsertItemStock` also uses it |
+| C27: `BAD_USER_INPUT` | also `extensions.reason` `STOCK_CONVERSIONS_NEED_NOT_CONSUMABLE`; checked right after `requireCatalogRole`, before every other read |
+| C32: `INVALID_STOCK_CONVERSION` | also `extensions.locationId` and `extensions.field` (the first bad number). `applyUnitSwitch` reads the stored flag with `nonConsumableItemIds`, only when the switch sets no `consumable` |
+| C10: the order inside the transaction | as designed. The recipe check reads the in-memory new value, so where the flag WRITE sits in the transaction cannot be seen by a caller |
+
+Measured: server tests 3270 / 98 files before, 3326 / 102 after. Live guard 78 / 7, unchanged.
+`CLOUD_SPECS` 49 → 50. Server bundle 304.5 KiB. No web file changed; root `pnpm codegen`
+writes both outputs against today's web documents.
+
