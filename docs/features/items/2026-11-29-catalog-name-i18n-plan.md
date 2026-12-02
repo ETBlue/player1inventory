@@ -1638,6 +1638,13 @@ keep tested.
 - Tests: "Snacks" in an item field suggests no tag; "milk" suggests 牛奶 in a TW app.
 - Gate.
 
+**As built / corrections (P.1):**
+
+- `suggest(kind, text)` returns `TemplateSuggestion<K>` entries: `{ kind, key, names, template }`, so
+  the apply dialog (P.3) gets the whole template row. Kinds: `item`, `tag`, `tagType`, `vendor`.
+  Template order; nothing for a blank text. `suggestionText(names, language)` is the row text
+  ("牛奶 · Milk"), with one name when both are the same ("IKEA").
+
 ### P.2 The list in the name fields
 
 - The fields of the design's *Which name fields get it* table: item (`NewItemDialog`, Info
@@ -1647,6 +1654,25 @@ keep tested.
 - A pick does not change the field; it opens the apply dialog.
 - Tests: the list shows in each field; not in the pantry search; not for a member.
 - Gate.
+
+**As built / corrections (P.2):**
+
+- The combobox of the unit list moved into a shared `components/shared/SuggestionList`
+  (`useSuggestionCombobox`), with no change in the unit list's behaviour. The template list
+  (`components/shared/TemplateSuggestions`, `useTemplateSuggestions`) uses it.
+- **`NewItemDialog` is different:** its name field already had its own inline list, so item
+  templates join that list in a "Suggested names" group after the Create row, only while the
+  Create row shows, and without a template whose name an item already has. So the name list and
+  the unit list are never two popovers.
+- Wired fields and their pick placeholders for P.3 (each a `_picked…Template` state with a
+  TODO comment for P.3, all removed in P.3): `ItemForm` (item Info tab), `NewItemDialog`, `TagInfoForm` (tag Info page
+  and the Settings › Tags Add Tag dialog), `TagTypeInfoForm` (its create dialog and
+  `EditTagTypeDialog`), `VendorInfoForm`, `NewVendorDialog`, and in the routes
+  `routes/items/$id/tags.tsx` (New Tag, New Tag Type) and `routes/items/$id/vendors.tsx`
+  (New Vendor) for their `AddNameDialog`s.
+- Added beyond the design's table: the item Vendors tab's New Vendor dialog (a vendor name field,
+  like the item Tags tab's New Tag).
+- A manager's name input is a combobox now: 25 test queries changed from `textbox` to `combobox`.
 
 ### P.3 The apply dialog and its rule
 
@@ -1673,6 +1699,59 @@ keep tested.
   with `targetUnit: 'measurement'` as empty.
 - Gate.
 
+**As built / corrections (P.3):**
+
+- `lib/applyTemplate.ts`: `templateRows(current, entry, tagMatches?)`, `defaultChoices`,
+  `applyChoices`, `withUnitsChoice` / `withConsumeChoice` (a checkbox press, with the D26 link),
+  `matchTemplateTags(keys, tags, tagTypes)` and `unitNames(key)`. The household tags are a third
+  argument (`tagMatches`), not part of `current`. `current` holds `names`, and for items
+  `settings` (the units, the amount per package, the consume amount, `targetUnit`, `consumable`)
+  and `tagIds`. A caller with no such fields leaves them out, and the dialog shows no such rows.
+- A unit field that holds only part of the template unit (`{ tw: '瓶' }` for the bottle) counts as
+  "empty": nothing is lost, and Apply adds the other language. A name or unit equal in a
+  different case counts as "same" and is not re-applied.
+- **The D26 link** (after the P.3 review): the consume row is linked when the template consumes
+  in its measurement unit and the item lacks that unit (no unit, or another one; a unit in one
+  language only counts as having it) OR has no amount per package. The item form needs an amount
+  per package to track in a measurement unit, and `NewItemDialog` has no check. The item's OWN
+  amount per package (500 mL a bottle) does not link: "consume 250 mL" works with it.
+- A non-consumable item (`consumable: false`) gets no consume row: it counts whole pieces.
+- `components/item/ApplyTemplateDialog/`: `ApplyTemplateDialog` (draws the rule) and
+  `ApplyItemTemplateDialog` (reads `useTags` / `useTagTypes` and passes `matchTemplateTags`;
+  mounted only while a template is picked, and opens once both lists have loaded, so the
+  default choices see the real tags).
+- **The item Info tab offers no tag rows.** `ItemForm` has no tag field (the item Tags tab edits
+  tags and writes them on its own Save), so Apply could not put a tag into the form as an
+  unsaved change. The item Info tab passes no `tagIds`, and the dialog lists no tags there.
+  `NewItemDialog` does offer them: the create sends the applied `tagIds`.
+- **A template tag the household does not have** is listed ("not in this household yet") with no
+  checkbox (until P.4). TODO comments for P.4 (removed in P.4) marked the two places P.4 changed: the "missing" row in
+  `ApplyTemplateDialog.tsx` and the header of `ApplyItemTemplateDialog.tsx`. `applyChoices`
+  skips a "missing" row.
+- `NewItemDialog` keeps the applied names, measurement unit, amount per package, consume amount
+  and tags in state, lists the ones it has no field for under its fields ("From the template:
+  …"), and passes them to `useCreateItem`. It still sends no `consumeAmount` when no template
+  gave one.
+- **Review fixes (P.3 review):** the dialog resets its choices on every open (a second pick of
+  the same entry reused the old ones: `suggest` returns the same object); a create field keeps the
+  applied other language only while its text is still the applied name (`fieldNames` /
+  `namesFromField` in `lib/nameField.ts`; "Milk" edited to "Oat milk" no longer creates
+  `{ en: 'Oat milk', tw: '牛奶' }`); the focus goes back to the name input after Apply, Cancel or
+  Escape (`returnFocusRef`, the same fix as the quick edit confirm, `a25efaa8`); a failed tag
+  list shows "The tags could not be loaded, so none are offered."; `applyChoices` adds a tag
+  once; the consume row reuses `items.form.consumeAmount.label`; the unit group says
+  "Unchecking the units also unchecks Amount per Consume." when linked.
+- `AddNameDialog` hosts the apply dialog itself. Its `templateSuggestions` prop is now
+  `{ kind, appliedNames, onApply }` (it was `{ kind, onPick }`): Apply sets the app-language text
+  through `onNameChange` and gives the whole map to `onApply`; the caller creates with
+  `namesFromField(name, language, appliedNames)` (`namesFromField` takes a third argument).
+- On the item Info tab a new `targetUnit` from Apply is the same change as the switch: Save runs
+  the same converted amounts dialog (tested in `routes/templateSuggestions.fields.test.tsx`, a
+  target of 2 packages becomes 1872 mL).
+- Review fixes from P.2: one test per member guard (`ItemForm.templates.test.tsx`);
+  `NewItemDialog` keeps the highlighted option by identity (kind + id or key), not by place;
+  `NewVendorDialog` "Enter with no highlighted row saves".
+
 ### P.4 Tags that do not exist yet
 
 - A chosen tag "exists" when a household tag `namesEqual`s either template name; with several,
@@ -1686,6 +1765,36 @@ keep tested.
 - Mutation check: create the child before the parent (the parent id test).
 - Gate.
 
+**As built / corrections (P.4):**
+
+- **First, the owner answer 2026-12-02:** a name row starts checked when its value equals the
+  template's name of the OTHER language (`en: '牛奶'`, `tw: 'Milk'`): a name in the wrong
+  field. `NameRow.otherLanguage`, same case and space rule as `namesEqual`. The design's
+  risk row and apply dialog table say so.
+- `lib/templateTagCreate.ts` (new): `templateTagPlan(chosenKeys, tags, tagTypes)` (pure: the
+  types and tags to create, parents first, top-down; an existing parent or type is used) and
+  `runTemplateTagPlan(plan, { createTagType, createTag })` (creates in order, passes each new
+  id on, stops at the first failure and returns the ids made and the error; never throws).
+- A created tag goes in its PARENT's type (an existing parent's type, or the planned
+  parent's). Only a tag with no parent uses the template type (matched by name, else
+  created). The plan said "its tag type and parent from the template"; with an existing
+  parent under another type that would split one tree over two types.
+- `lib/applyTemplate.ts`: a missing tag row starts CHECKED (the design's "tags: checked"), and
+  `chosenMissingTags` returns the chosen ones. `ApplyTemplateDialog`'s `onApply` gets them as a
+  second argument; `applyChoices` still leaves them out.
+- `ApplyItemTemplateDialog` opens `CreateTemplateTagsDialog` (story and smoke test) on top of
+  the apply dialog, runs the plan through `useCreateTagType` / `useCreateTag`, and calls
+  `onApply` once: with the created chosen tags (Create tags), or without the missing ones
+  (Leave them out, Escape). Focus goes back to the name input (`onCloseAutoFocus`). A new pick
+  starts with no second dialog.
+- **A failure half way:** the tags made so far stay; the item gets the chosen ones among them;
+  the rest applies; toast `common.templateTags.createFailed`.
+- Only `NewItemDialog` offers tag rows. The item Info tab offers none (owner answer
+  2026-12-02: OK as built).
+- New TW strings: 要從範本建立標籤嗎？; 此家庭還沒有這些標籤。建立後，品項會加上這些標籤。如果不建立，其他選項仍會套用。;
+  要建立的標籤; 也會一併建立（上面的標籤需要用到）; {{name}}（上層標籤）; {{name}}（標籤類型）; 建立標籤; 不要建立;
+  部分標籤無法建立。品項只會加上已建立的標籤。 (品項, not 物品, and the "also" heading, changed in the P.5 review fixes.)
+
 ### P.5 E2E, a11y, docs, gate
 
 - `catalog-names.spec.ts` (local and cloud): `user can apply a template to a new item` (type
@@ -1697,6 +1806,45 @@ keep tested.
 - Docs: `apps/web/src/components/CLAUDE.md` (the two dialogs), `apps/web/src/routes/items/CLAUDE.md`.
   Design doc *As built: PR 6*. `docs/INDEX.md` (status ✅ once released).
 - Gate, then `pnpm test:e2e:all`.
+
+**As built / corrections (P.5):**
+
+- **The P.4 review fixes first.** (a) Create tags ran twice on two presses before React
+  rendered again: the guard read the `creating` state, and both presses saw `false`. A ref
+  now guards the run; tests for it and for Escape during the run, each proved by mutation.
+  (b) The reset during render in `ApplyItemTemplateDialog` was dead code (`NewItemDialog`
+  mounts it only while a template is picked): deleted, with a comment. (c) A test for one
+  shared missing tag type (Frozen and Refrigerated plan Preservation once). (d) TW 品項, not
+  物品, and 也會一併建立（上面的標籤需要用到）. (e) The second pick test checks that Escape still
+  applied the package unit.
+- **Test 1 runs in a TW app** (the plan's 瓶, 毫升 are the TW units): "milk" typed in a TW
+  app lists 牛奶 · Milk. The household has no tags, so Apply opens the tags dialog; test 1
+  presses 不要建立. The expected values (936, 250 mL, `measurement`) match the Milk template.
+- **Test 2** checks the plan by reading the backend: three tags, two types, Drinks under Food
+  & Dining, the item with the two chosen tags only.
+- **Axe:** besides the two dialogs, the scans cover the name suggestion lists too: the Add
+  item dialog with its "Suggested names" group, and the `TemplateSuggestions` popover on the
+  tag detail page. Local in `a11y.spec.ts`; cloud in `catalog-names.spec.ts` (the dialogs,
+  `checkDialogA11y`).
+- **`pnpm test:e2e:all` is left to the main session** (one E2E run per machine). This task
+  ran `catalog-names.spec.ts` and `a11y.spec.ts` in `local`, and `catalog-names.spec.ts` in
+  `cloud`.
+- **New TW strings of PR 6, for the owner's check (D23):** 建議名稱; 套用範本：{{name}};
+  選擇要帶入表單的項目。按下「套用」之前，不會有任何變更。; 名稱; 標籤; 單位; 未設定; {{label}}：{{value}};
+  {{value}}（已設定）; {{name}}（已加入）; {{name}}（此家庭還沒有這個標籤）; 無法載入標籤，所以這裡不提供標籤。;
+  需要同時套用上面的單位。; 取消勾選單位，也會取消勾選每次消耗量。; 套用; 範本帶入：{{list}}; the separators
+  「；」 and 「、」; and the nine of P.4 above. From PR 5, still to check: 其他語言, 英文, 繁體中文,
+  「{{label}}（{{language}}）」, 建議單位.
+- **After the `pnpm test:e2e:all` gate (2026-12-02): the list is in the page flow.** The gate
+  failed 4 tests in `local` and `cloud`. Two were a real bug: the popover lay on top of the
+  button under the field, so "Costco" typed and **Add Vendor** / **New Vendor** pressed
+  pressed the row "Costco · 好市多" (`item-management.spec.ts:269`,
+  `settings/vendors.spec.ts:82`). It was the PR 5 gap too (the unit list over **Create**).
+  `SuggestionList` now renders in the flow; Escape goes through a `window` capture listener;
+  a blur while a pointer is down closes the list after the release. New E2E test *user can
+  type a package unit in the Add item dialog and press Create*. The other two were test
+  queries: `/milk/i` also matched "Soy Milk · 豆漿", and the Info tab name is a `combobox`.
+  See the design's *As built: PR 6*.
 
 ### After PR 6
 

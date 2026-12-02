@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyItemTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
@@ -17,24 +18,67 @@ import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
+import type { ApplyCurrent, TemplateTagMatch } from '@/lib/applyTemplate'
 import {
   compareRowsByName,
   rowNameEquals,
   rowNameIncludes,
 } from '@/lib/catalogNameRows'
 import {
+  fieldNames,
   hasAnyName,
   nameFieldText,
   namesFromField,
   withNameFieldText,
 } from '@/lib/nameField'
+import {
+  suggest,
+  suggestionText,
+  type TemplateSuggestion,
+} from '@/lib/templateSuggestions'
 import { cn } from '@/lib/utils'
 import {
   type LocalizedNames,
+  NAME_LANGUAGES,
   displayName as nameIn,
   normaliseNames,
   type PantryItem,
 } from '@/types'
+
+// What an applied template gave beyond the name and the package unit
+// (catalog names task P.3)
+interface AppliedTemplateValues {
+  tagIds: string[]
+  /** The applied tags' names, to list them under the fields */
+  tagNames: Required<LocalizedNames>[]
+  measurementUnitNames: LocalizedNames
+  amountPerPackage: number | undefined
+  consumeAmount: number
+  targetUnit: 'package' | 'measurement'
+}
+
+// The create defaults: nothing applied
+const NOTHING_APPLIED: AppliedTemplateValues = {
+  tagIds: [],
+  tagNames: [],
+  measurementUnitNames: {},
+  amountPerPackage: undefined,
+  consumeAmount: 1,
+  targetUnit: 'package',
+}
+
+// One row of the dialog's list
+type Option =
+  | { kind: 'item'; item: PantryItem }
+  | { kind: 'create'; name: string }
+  | { kind: 'template'; entry: TemplateSuggestion<'item'> }
+
+// An option's identity across lists: its kind, and its id or key
+function optionKey(opt: Option): string {
+  if (opt.kind === 'item') return `item:${opt.item.id}`
+  if (opt.kind === 'template') return `template:${opt.entry.key}`
+  return 'create'
+}
 
 interface NewItemDialogProps {
   open: boolean
@@ -85,6 +129,12 @@ export function NewItemDialog({
     // The field has no fold, so typing keeps only the app language
     fold: false,
   })
+  // What an applied template gave (catalog names task P.3). The dialog has
+  // fields for the name and the package unit only; the rest is kept here,
+  // listed under the fields, and passed to the create. The defaults are the
+  // create's own: consume 1 package, no measurement unit, no tags.
+  const [appliedNames, setAppliedNames] = useState<LocalizedNames>({})
+  const [applied, setApplied] = useState<AppliedTemplateValues>(NOTHING_APPLIED)
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -132,6 +182,68 @@ export function NewItemDialog({
   const showCreateReadOnly =
     roleKnown && !canEditCatalog && trimmed.length > 0 && !hasExactMatch
 
+  // Item templates whose names contain the text (catalog names task P.2,
+  // design *Template suggestions*). They join this dialog's own list, after
+  // the Create row, in a "Suggested names" group: the name field already
+  // has a list, so a second popover would cover it. So there is never a
+  // second popover next to the package unit list. Shown only with the
+  // Create row: it needs `canEditCatalog` (not for a household member) and
+  // a name no item has. A template with the name of an item the household
+  // already has is left out: that item is in the list above.
+  const templateRows = useMemo(
+    () =>
+      showCreate
+        ? suggest('item', trimmed).filter(
+            (entry) =>
+              !allItems.some((item) =>
+                NAME_LANGUAGES.some((lang) =>
+                  rowNameEquals(item, entry.names[lang]),
+                ),
+              ),
+          )
+        : [],
+    [showCreate, trimmed, allItems],
+  )
+  // The picked template. A pick does not change the name and does not
+  // create the item: it opens the apply dialog (catalog names task P.3).
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'item'> | null>(null)
+  // What the apply dialog compares the template with: the typed name, the
+  // package unit field and what an earlier Apply gave
+  const templateCurrent: ApplyCurrent = {
+    names: fieldNames(name, language, appliedNames),
+    tagIds: applied.tagIds,
+    settings: {
+      packageUnitNames,
+      measurementUnitNames: applied.measurementUnitNames,
+      amountPerPackage: applied.amountPerPackage,
+      consumeAmount: applied.consumeAmount,
+      targetUnit: applied.targetUnit,
+    },
+  }
+  const applyTemplate = (
+    next: ApplyCurrent,
+    tagMatches: readonly TemplateTagMatch[],
+  ) => {
+    setName(nameFieldText(next.names, language))
+    setAppliedNames(next.names)
+    if (next.settings) {
+      const tagIds = [...(next.tagIds ?? [])]
+      setPackageUnitNames(next.settings.packageUnitNames)
+      setApplied({
+        tagIds,
+        tagNames: tagMatches
+          .filter((match) => match.tagId && tagIds.includes(match.tagId))
+          .map((match) => match.names),
+        measurementUnitNames: next.settings.measurementUnitNames,
+        amountPerPackage: next.settings.amountPerPackage,
+        consumeAmount: next.settings.consumeAmount,
+        targetUnit: next.settings.targetUnit,
+      })
+    }
+    setPickedTemplate(null)
+  }
+
   // When the query exactly matches an item already stocked in the active
   // location, the sole matching option renders disabled and no Create
   // option is offered — Enter is a dead key with no visible explanation.
@@ -149,35 +261,45 @@ export function NewItemDialog({
       ? exactMatchItem
       : undefined
 
-  // Flattened option list for keyboard navigation. The create row (if present)
-  // is always last.
-  type Option =
-    | { kind: 'item'; item: PantryItem }
-    | { kind: 'create'; name: string }
+  // Flattened option list for keyboard navigation: the matching items, then
+  // the create row (if present), then the template rows.
   const options = useMemo<Option[]>(() => {
     const opts: Option[] = matches.map((item) => ({ kind: 'item', item }))
     if (showCreate) opts.push({ kind: 'create', name: trimmed })
+    for (const entry of templateRows) opts.push({ kind: 'template', entry })
     return opts
-  }, [matches, showCreate, trimmed])
+  }, [matches, showCreate, trimmed, templateRows])
 
   // Selectable options exclude items already stocked in the active location —
   // in both modes, since `stockId` now means the same thing in both.
   const isSelectable = useCallback(
-    (opt: Option) => opt.kind === 'create' || !opt.item.stockId,
+    (opt: Option) => opt.kind !== 'item' || !opt.item.stockId,
     [],
   )
 
-  // Keep the highlighted index on a selectable option whenever the option set
-  // changes. Without this, a disabled (already-stocked) option sorted first —
-  // or left over from a previous, now-stale query — could sit at index 0 with
+  // Keep the highlight on the SAME option whenever the option set changes,
+  // by its identity, not its place. Typing one more letter can drop an item
+  // above the Create row, and a template row then takes the Create row's old
+  // place: keeping the place would make Enter open the apply dialog by
+  // surprise (review of catalog names task P.2). When the highlighted option
+  // is gone, the first selectable option is highlighted. Without that, a
+  // disabled (already-stocked) option sorted first could sit at index 0 with
   // no selectable option ever highlighted, making Enter (and the missing
   // Create button) a dead key even when a Create option is available further
   // down the list (PR D review 3.3).
+  const prevOptionsRef = useRef<Option[]>(options)
   useEffect(() => {
+    const prevOptions = prevOptionsRef.current
+    prevOptionsRef.current = options
     setActiveIndex((prev) => {
       if (options.length === 0) return 0
-      const prevOpt = options[prev]
-      if (prevOpt && isSelectable(prevOpt)) return prev
+      const prevOpt = prevOptions[prev]
+      if (prevOpt) {
+        const key = optionKey(prevOpt)
+        const same = options.findIndex((opt) => optionKey(opt) === key)
+        const sameOpt = options[same]
+        if (sameOpt && isSelectable(sameOpt)) return same
+      }
       const firstSelectable = options.findIndex((opt) => isSelectable(opt))
       return firstSelectable === -1
         ? Math.min(prev, options.length - 1)
@@ -188,6 +310,9 @@ export function NewItemDialog({
   const resetForm = () => {
     setName(initialName)
     setPackageUnitNames({})
+    setAppliedNames({})
+    setApplied(NOTHING_APPLIED)
+    setPickedTemplate(null)
     setActiveIndex(0)
     setSaveError(undefined)
   }
@@ -206,11 +331,32 @@ export function NewItemDialog({
       item = await createItem.mutateAsync({
         name: trimmed,
         // The name and the unit are stored under the app language, not
-        // guessed from the text (catalog names, plan task F.2)
-        names: namesFromField(trimmed, language),
-        tagIds: [],
+        // guessed from the text (catalog names, plan task F.2). An applied
+        // template adds its other language (task P.3).
+        names: namesFromField(trimmed, language, appliedNames),
+        tagIds: applied.tagIds,
         vendorIds: [],
-        targetUnit: 'package',
+        // The create defaults, or what an applied template gave (P.3).
+        // No `consumeAmount` unless a template gave one: the item then gets
+        // the shared create default of 1.
+        targetUnit: applied.targetUnit,
+        ...(applied.consumeAmount !== NOTHING_APPLIED.consumeAmount
+          ? { consumeAmount: applied.consumeAmount }
+          : {}),
+        ...(hasAnyName(applied.measurementUnitNames)
+          ? {
+              measurementUnit: nameIn(
+                normaliseNames(applied.measurementUnitNames),
+                language,
+              ),
+              measurementUnitNames: normaliseNames(
+                applied.measurementUnitNames,
+              ),
+            }
+          : {}),
+        ...(applied.amountPerPackage !== undefined
+          ? { amountPerPackage: applied.amountPerPackage }
+          : {}),
         targetQuantity: 0,
         refillThreshold: 0,
         packedQuantity: 0,
@@ -290,6 +436,10 @@ export function NewItemDialog({
 
   const handleSelectOption = (opt: Option) => {
     if (!isSelectable(opt)) return
+    if (opt.kind === 'template') {
+      setPickedTemplate(opt.entry)
+      return
+    }
     if (opt.kind === 'create') {
       void handleCreate()
     } else {
@@ -338,6 +488,55 @@ export function NewItemDialog({
 
   const activeOptionId =
     options.length > 0 ? `${listboxId}-opt-${activeIndex}` : undefined
+
+  // The applied values this dialog has no field for, listed under the
+  // fields so the person sees what the create will hold (task P.3)
+  const shownUnit = (names: LocalizedNames) =>
+    nameIn(normaliseNames(names), language)
+  const labelled = (label: string, value: string) =>
+    t('common.templateApply.line', { label, value })
+  const appliedParts: string[] = []
+  if (hasAnyName(applied.measurementUnitNames)) {
+    appliedParts.push(
+      labelled(
+        t('items.form.measurementUnit.label'),
+        shownUnit(applied.measurementUnitNames),
+      ),
+    )
+  }
+  if (applied.amountPerPackage !== undefined) {
+    appliedParts.push(
+      labelled(
+        t('items.form.amountPerPackage.label'),
+        String(applied.amountPerPackage),
+      ),
+    )
+  }
+  if (
+    applied.consumeAmount !== NOTHING_APPLIED.consumeAmount ||
+    applied.targetUnit !== NOTHING_APPLIED.targetUnit
+  ) {
+    const unit =
+      applied.targetUnit === 'measurement'
+        ? shownUnit(applied.measurementUnitNames)
+        : shownUnit(packageUnitNames) || t('common.defaultPackageUnit')
+    appliedParts.push(
+      labelled(
+        t('items.form.consumeAmount.label'),
+        `${applied.consumeAmount} ${unit}`,
+      ),
+    )
+  }
+  if (applied.tagNames.length > 0) {
+    appliedParts.push(
+      labelled(
+        t('common.templateApply.tagsHeading'),
+        applied.tagNames
+          .map((names) => nameIn(names, language))
+          .join(t('common.templateApply.nameSeparator')),
+      ),
+    )
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
@@ -391,6 +590,8 @@ export function NewItemDialog({
                     </div>
                   )}
                   {options.map((opt, index) => {
+                    // Template rows are drawn in their own group below
+                    if (opt.kind === 'template') return null
                     const id = `${listboxId}-opt-${index}`
                     const active = index === activeIndex
                     if (opt.kind === 'create') {
@@ -454,6 +655,43 @@ export function NewItemDialog({
                       </div>
                     )
                   })}
+                  {templateRows.length > 0 && (
+                    // biome-ignore lint/a11y/useSemanticElements: an ARIA group of options inside a listbox; a fieldset is not allowed there
+                    <div
+                      role="group"
+                      aria-label={t('common.templateSuggestions')}
+                      className="divide-y divide-accessory-default"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="px-3 py-1 text-xs text-foreground-muted"
+                      >
+                        {t('common.templateSuggestions')}
+                      </div>
+                      {options.map((opt, index) => {
+                        if (opt.kind !== 'template') return null
+                        const active = index === activeIndex
+                        return (
+                          // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+                          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                          <div
+                            key={`template-${opt.entry.key}`}
+                            id={`${listboxId}-opt-${index}`}
+                            role="option"
+                            aria-selected={active}
+                            className={cn(
+                              'px-3 py-2 text-sm cursor-pointer capitalize',
+                              active && 'bg-background-elevated',
+                            )}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            onClick={() => handleSelectOption(opt)}
+                          >
+                            {suggestionText(opt.entry.names, language)}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               }
             />
@@ -489,6 +727,15 @@ export function NewItemDialog({
               {...packageUnitSuggestions}
             />
           )}
+          {showCreate && appliedParts.length > 0 && (
+            <p className="text-sm text-foreground-muted">
+              {t('common.templateApply.appliedSummary', {
+                list: appliedParts.join(
+                  t('common.templateApply.listSeparator'),
+                ),
+              })}
+            </p>
+          )}
         </DialogMain>
         <DialogFooter>
           <Button variant="neutral-outline" onClick={handleClose}>
@@ -505,6 +752,16 @@ export function NewItemDialog({
           )}
         </DialogFooter>
       </DialogContent>
+      {/* Mounted only while a template is picked: it reads the tag lists */}
+      {pickedTemplate && (
+        <ApplyItemTemplateDialog
+          entry={pickedTemplate}
+          current={templateCurrent}
+          onApply={applyTemplate}
+          onCancel={() => setPickedTemplate(null)}
+          returnFocusRef={inputRef}
+        />
+      )}
     </Dialog>
   )
 }

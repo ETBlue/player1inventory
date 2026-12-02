@@ -445,6 +445,8 @@ function ItemInfoTab() {
         isPending={updateItem.isPending}
         submitBlocked={readsMissing}
         readOnly={!canEditCatalog}
+        // Template names while typing, not for a household member (P.2)
+        templateSuggestions={canEditCatalog}
         submitSlot={saveSlot}
       />
 

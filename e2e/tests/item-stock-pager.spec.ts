@@ -471,7 +471,8 @@ test.describe('items stock tab — location pager', () => {
     const dialog = page.getByRole('dialog')
     // Combobox labelled "Name" (src/components/item/NewItemDialog/NewItemDialog.tsx)
     await dialog.getByRole('combobox').fill('Mil')
-    const option = dialog.getByRole('option', { name: /milk/i })
+    // Exact: the template row "Soy Milk · 豆漿" also holds "milk"
+    const option = dialog.getByRole('option', { name: 'Milk', exact: true })
     await expect(option).toBeVisible()
     // Selectable, not the disabled "already here" state
     await expect(option).not.toHaveAttribute('aria-disabled', 'true')

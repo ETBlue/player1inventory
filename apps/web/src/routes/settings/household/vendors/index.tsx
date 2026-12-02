@@ -101,7 +101,12 @@ function VendorSettings() {
           ))
         )}
       </div>
-      <NewVendorDialog open={open} onOpenChange={setOpen} />
+      <NewVendorDialog
+        open={open}
+        onOpenChange={setOpen}
+        // Template names while typing; not for a household member (P.2)
+        templateSuggestions={canEditCatalog}
+      />
     </div>
   )
 }

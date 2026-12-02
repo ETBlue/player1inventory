@@ -225,6 +225,37 @@ describe('useUnitSuggestions', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
+  it('a press on a button below keeps the list until the release, so the click lands', async () => {
+    // Given the list open, and a button below the field (a dialog's Create)
+    const user = userEvent.setup()
+    const onCreate = vi.fn()
+    render(
+      <>
+        <UnitField onChange={vi.fn()} />
+        <button type="button" onClick={onCreate}>
+          Create
+        </button>
+      </>,
+    )
+    await user.type(combobox(), 'bo')
+    const button = screen.getByRole('button', { name: 'Create' })
+
+    // When the pointer goes down on the button and the input loses the focus
+    await user.pointer({ keys: '[MouseLeft>]', target: button })
+
+    // Then the list is still there, so the button has not moved
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+    // When the pointer is released
+    await user.pointer({ keys: '[/MouseLeft]', target: button })
+
+    // Then the click reached the button, and the list closes after it
+    expect(onCreate).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+    )
+  })
+
   it('a text that matches no row shows no list', async () => {
     const user = userEvent.setup()
     renderField()

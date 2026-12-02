@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { ColorSelect } from '@/components/tag/ColorSelect'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { LocalizedNames, TagType } from '@/types'
 import { TagColor } from '@/types'
 
@@ -16,6 +19,13 @@ interface TagTypeInfoFormProps {
   onSave: (data: NameSave & { color: TagColor }) => void
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
+  /**
+   * Show the tag type template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function TagTypeInfoForm({
@@ -23,6 +33,7 @@ export function TagTypeInfoForm({
   onSave,
   isPending,
   onDirtyChange,
+  templateSuggestions = false,
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
 
@@ -35,6 +46,19 @@ export function TagTypeInfoForm({
     tagType ? rowNames(tagType) : {},
   )
   const [names, setNames] = useState<LocalizedNames>(stored)
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // names into this form as unsaved changes. Cancel changes nothing.
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'tagType'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'tagType',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+  })
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 
   // Required only when no language has a name (decision D5)
@@ -61,10 +85,12 @@ export function TagTypeInfoForm({
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
+        ref={nameInputRef}
         id="tag-type-name"
         label={t('settings.tags.tagType.nameLabel')}
         value={names}
-        onChange={setNames}
+        // `onChange`, the combobox props and the template list
+        {...nameSuggestions}
         // Create mode shows the app-language field only (D3)
         fold={tagType !== undefined}
         autoFocus
@@ -89,6 +115,16 @@ export function TagTypeInfoForm({
       >
         {t('common.save')}
       </Button>
+      <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
+        entry={pickedTemplate}
+        current={{ names }}
+        onApply={(next) => {
+          setNames(next.names)
+          setPickedTemplate(null)
+        }}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

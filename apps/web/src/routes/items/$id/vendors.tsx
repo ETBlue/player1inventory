@@ -19,6 +19,7 @@ import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
+import type { LocalizedNames } from '@/types'
 
 export const Route = createFileRoute('/items/$id/vendors')({
   component: VendorsTab,
@@ -39,6 +40,10 @@ function VendorsTab() {
   const { canEditCatalog } = usePermissions()
   const [showDialog, setShowDialog] = useState(false)
   const [newVendorName, setNewVendorName] = useState('')
+  // The names an applied template gave (catalog names tasks P.2 and P.3).
+  // A pick opens the apply dialog inside `AddNameDialog`; Apply sets the
+  // name there and the whole map here, for the create.
+  const [newVendorNames, setNewVendorNames] = useState<LocalizedNames>({})
   // A press changes only the screen; the top bar Save writes the list (item
   // relations Save, design
   // `docs/features/items/2026-11-27-item-relations-save-design.md`). The
@@ -100,7 +105,9 @@ function VendorsTab() {
     try {
       // The name is stored under the app language, not guessed from the
       // text (catalog names, plan task F.2)
-      newVendor = await createVendor.mutateAsync(namesFromField(name, language))
+      newVendor = await createVendor.mutateAsync(
+        namesFromField(name, language, newVendorNames),
+      )
     } catch (err) {
       // The dialog stays open, so the user can try again. Not
       // `showSaveError`: this one says why a FORBIDDEN was refused, and
@@ -109,6 +116,7 @@ function VendorsTab() {
       return
     }
     setNewVendorName('')
+    setNewVendorNames({})
     setShowDialog(false)
     // The vendor is created at once (owner answer 1A), but only Save gives
     // it to the item. Until then it is shown as selected. Discard keeps the
@@ -185,8 +193,19 @@ function VendorsTab() {
         isPending={createVendor.isPending}
         onNameChange={setNewVendorName}
         onAdd={handleAddVendor}
+        // Template names while typing; not for a household member (P.2)
+        templateSuggestions={
+          canEditCatalog
+            ? {
+                kind: 'vendor',
+                appliedNames: newVendorNames,
+                onApply: setNewVendorNames,
+              }
+            : undefined
+        }
         onClose={() => {
           setNewVendorName('')
+          setNewVendorNames({})
           setShowDialog(false)
         }}
       />

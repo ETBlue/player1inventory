@@ -8,11 +8,13 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +32,7 @@ import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import type { ApplyCurrent } from '@/lib/applyTemplate'
 import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
@@ -39,6 +42,7 @@ import {
   getStockPreview,
   roundToStep,
 } from '@/lib/quantityUtils'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { ExpirationMode, LocalizedNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
@@ -171,6 +175,13 @@ interface ItemFormProps {
    * it worked. The form gives `null` when it unmounts.
    */
   onSaveControlChange?: RegisterSaveControl
+  /**
+   * Show the item template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * Off on a read-only form. A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function ItemForm({
@@ -185,6 +196,7 @@ export function ItemForm({
   readOnly = false,
   submitSlot,
   onSaveControlChange,
+  templateSuggestions = false,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
@@ -201,6 +213,20 @@ export function ItemForm({
   )
 
   const [names, setNames] = useState(merged.names)
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // values into this form as unsaved changes (see `applyTemplate` below).
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'item'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'item',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    enabled: !readOnly,
+  })
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
   const [note, setNote] = useState(merged.note)
   const [packageUnitNames, setPackageUnitNames] = useState(
@@ -437,6 +463,52 @@ export function ItemForm({
     }
   }
 
+  // What the apply dialog compares the template with. No tags: this form
+  // has none (the item Tags tab edits them).
+  const templateCurrent: ApplyCurrent = {
+    names,
+    settings: {
+      packageUnitNames,
+      measurementUnitNames,
+      amountPerPackage:
+        Number(amountPerPackage) > 0 ? Number(amountPerPackage) : undefined,
+      consumeAmount,
+      targetUnit,
+      consumable,
+    },
+  }
+
+  // Apply: the chosen values become unsaved changes. A field is set only
+  // when it changed, so a value the template left alone keeps its raw text.
+  // A new `targetUnit` is the same change as moving "Track in measurement"
+  // by hand: the Info tab's Save sees it and runs the same unit switch
+  // checks and stock conversion (design *The apply dialog*). The consume
+  // amount comes with it in the template's unit, so it is set, not
+  // converted.
+  const applyTemplate = (next: ApplyCurrent) => {
+    setNames(next.names)
+    const settings = next.settings
+    const before = templateCurrent.settings
+    if (settings && before) {
+      if (settings.packageUnitNames !== before.packageUnitNames) {
+        setPackageUnitNames(settings.packageUnitNames)
+      }
+      if (settings.measurementUnitNames !== before.measurementUnitNames) {
+        setMeasurementUnitNames(settings.measurementUnitNames)
+      }
+      if (settings.amountPerPackage !== before.amountPerPackage) {
+        setAmountPerPackage(settings.amountPerPackage ?? '')
+      }
+      if (settings.consumeAmount !== before.consumeAmount) {
+        setConsumeAmount(settings.consumeAmount)
+      }
+      if (settings.targetUnit !== before.targetUnit) {
+        setTargetUnit(settings.targetUnit)
+      }
+    }
+    setPickedTemplate(null)
+  }
+
   const showStock = sections.includes('stock')
   const showInfo = sections.includes('info')
 
@@ -618,14 +690,16 @@ export function ItemForm({
           {/* The app-language name, then the other languages in a fold
               (catalog names, plan task F.2) */}
           <LocalizedNameField
+            ref={nameInputRef}
             id="name"
             label={t('common.nameLabel')}
             value={names}
-            onChange={setNames}
             readOnly={readOnly}
             autoFocus
             inputClassName="capitalize"
             error={nameError}
+            // `onChange`, the combobox props and the template list
+            {...nameSuggestions}
           />
 
           <div>
@@ -1236,6 +1310,13 @@ export function ItemForm({
           </Button>,
           submitSlot,
         )}
+      <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
+        entry={pickedTemplate}
+        current={templateCurrent}
+        onApply={applyTemplate}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

@@ -65,7 +65,7 @@ async function typeInFold(text: string, scope: HTMLElement = document.body) {
  */
 function itemNameField(): HTMLElement {
   // The nearest ancestor that holds a fold is the field's own root
-  let node = screen.getByRole('textbox', { name: /^name$/i }).parentElement
+  let node = screen.getByRole('combobox', { name: /^name$/i }).parentElement
   while (node && !node.querySelector(':scope > details')) {
     node = node.parentElement
   }

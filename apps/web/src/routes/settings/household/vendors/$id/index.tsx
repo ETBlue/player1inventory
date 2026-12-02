@@ -63,6 +63,8 @@ function VendorInfoTab() {
         )}
         <VendorInfoForm
           vendor={vendor}
+          // Template names while typing; not for a household member (P.2)
+          templateSuggestions={canEditCatalog}
           onSave={(data) =>
             updateVendor
               // The whole names map: the form edited one language of it

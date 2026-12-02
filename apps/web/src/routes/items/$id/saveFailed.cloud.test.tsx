@@ -151,7 +151,7 @@ describe('Item pages - a failed cloud save', () => {
     const router = renderPage('/items/item-flour')
 
     // When the user renames the item and saves
-    const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
+    const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Rye flour')
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -161,7 +161,7 @@ describe('Item pages - a failed cloud save', () => {
     expect(cloudServer.calls.useUpdateItemMutation).toHaveLength(1)
     // And the page stays, with the typed name and Save enabled again
     expect(router.state.location.pathname).toBe('/items/item-flour')
-    expect(screen.getByRole('textbox', { name: /^name$/i })).toHaveValue(
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
       'Rye flour',
     )
     await waitFor(() =>

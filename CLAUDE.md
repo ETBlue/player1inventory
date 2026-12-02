@@ -492,9 +492,9 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 
 ## Catalog names (cloud)
 
-> Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D27,
-> and *As built: PR 2*). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
-> **Status (2026-12-01):**
+> Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D30,
+> and an *As built* section per PR). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
+> **Status (2026-12-02):**
 >
 > | PR | State |
 > |---|---|
@@ -503,8 +503,8 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`); **not released**. Until it is, a TW user's save of only `name` in production mirrors the EN name |
 > | PR 3, web data | merged into `develop` (#464, merge `dc4cdd2f`); not released. Its documents select `names`, so it needs PR 2's server, which is live |
 > | PR 4, web display | merged into `develop` (#469, merge `00268bbf`); not released |
-> | PR 5, web form | built on `feature/catalog-name-i18n-form` (tasks F.1 to F.5); not merged. Owner decision: PR 3 to PR 6 ship in ONE release, with #460 |
-> | PR 6, suggestions | not started |
+> | PR 5, web form | merged into `develop` (#471, merge `1967380b`); not released |
+> | PR 6, suggestions | built on `feature/catalog-name-i18n-suggestions` (tasks P.1 to P.5); not merged. Owner decision: PR 3 to PR 6 ship in ONE release, with #460 |
 >
 > Since PR 3 the web reads and writes the maps in both modes. Since PR 4 every screen SHOWS
 > them in the app language, search matches every name, and a TW app sorts names in Zhuyin
@@ -523,8 +523,10 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 | web (PR 3) | Dexie v23 fills the maps once; local reads go through `withNames`, local writes through `lib/catalogNameWrites.ts`; every GraphQL document selects `names { lang value }` and the unit maps; the write hooks send a map only from `newNames`; onboarding writes both template languages; a backup file stores the MAP in both modes; log rows store `vendorNames` / `recipes[].names` |
 | web (PR 4) | every screen shows `useDisplayName()` / `useUnitName()`; search and exact match read every name (`lib/catalogNameRows.ts`); sorts use `compareNames` (`lib/nameCollator.ts`: Zhuyin in TW, numbers by value), then the id; each edit form's one name field edits the app-language name and saves the whole map in `newNames`; a cloud restore sends every row's map. The guard `lib/catalogNameReads.guard.test.ts` fails on a new raw `.name` / unit read (decision D11) |
 | E2E (PR 4) | `e2e/tests/catalog-names.spec.ts`: the name follows the app language, search by the other name, a one-language name, and (local only) a Dexie v22 database opened at v23 |
-| web (PR 5) | every edit form's name, and the item's two units, are a `LocalizedNameField` (`components/shared/`): the app-language name, then a closed **Other languages** fold. The unit fields suggest units from the built-in table (`UnitSuggestions`, a Radix Popover in a portal); a pick sets both languages. Every create (17 paths, 6 of them from a search row) shows the app-language field only and stores the typed text under the app language |
+| web (PR 5) | every edit form's name, and the item's two units, are a `LocalizedNameField` (`components/shared/`): the app-language name, then a closed **Other languages** fold. The unit fields suggest units from the built-in table (`UnitSuggestions`; since PR 6 an in-flow list under the field, not a popover, so it never covers the button below); a pick sets both languages. Every create (17 paths, 6 of them from a search row) shows the app-language field only and stores the typed text under the app language |
 | E2E (PR 5) | `catalog-names.spec.ts` (+5): type the other language in the fold, pick a unit in the quick edit dialog and on the Info tab, a pick with the unit switch, a cloud axe scan; `a11y.spec.ts` (+4): the item Info tab with the fold and the unit list open, the tag page with the fold open, light and dark |
+| web (PR 6) | while typing an item, tag, tag type or vendor name, a list suggests template entries (`lib/templateSuggestions.ts`, `TemplateSuggestions` on the shared `SuggestionList`; in `NewItemDialog` a "Suggested names" group of its own list). Not for a household `member`. A pick opens `ApplyTemplateDialog` (the pure rule `lib/applyTemplate.ts`): names, tags (only in `NewItemDialog`), the unit group and the consume amount, each a checkbox. Missing tags are created after a second dialog, `CreateTemplateTagsDialog` (`lib/templateTagCreate.ts`: types first, each parent before its child). See `apps/web/src/components/CLAUDE.md` |
+| E2E (PR 6) | `catalog-names.spec.ts` (+2, +2 cloud axe scans): apply the Milk template in a TW app, create the missing template tags; `a11y.spec.ts` (+4): the template dialogs and the tag name suggestion list, light and dark |
 
 **Counts after catalog names PR 3**, measured 2026-11-30 on `feature/catalog-name-i18n-web-data`
 after task W.7. Count them again rather than quote them (the commands are in the H6b table
@@ -553,6 +555,12 @@ after task F.5: web **5209 / 463 files** (5208 / 462 before F.5), server **3270 
 `scripts/spec` **80**, server bundle **300.0 KiB**, cloud spec files **49 of 53**, live guard
 fields **78** and **7**, `.graphql` schema files **15**, migration folders **24**, Dexie
 version **23** (unchanged; PR 5 has no migration).
+
+**Counts after catalog names PR 6**, measured 2026-12-02 on `feature/catalog-name-i18n-suggestions`
+after task P.5: web **5376 / 479 files** (5209 / 463 after PR 5; 5373 / 479 before P.5),
+server **3270 / 98**, `scripts/spec` **80**, server bundle **300.0 KiB**, cloud spec files
+**49 of 53**, migration folders **24**, Dexie version **23** (unchanged; PR 6 has no migration
+and no server change).
 
 ## Live updates (cloud)
 

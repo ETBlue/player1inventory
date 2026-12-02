@@ -83,6 +83,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 5,
     reason: 'location names',
   },
+  'components/item/ApplyTemplateDialog/ApplyTemplateDialog.tsx': {
+    unit: 2,
+    reason: 'template item unit KEYS (`units.ts`), not a stored row',
+  },
   'components/item/NewItemDialog/NewItemDialog.tsx': {
     name: 3,
     reason: 'two location names; the Create option holds the typed text',

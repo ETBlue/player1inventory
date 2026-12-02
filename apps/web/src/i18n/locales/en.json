@@ -43,12 +43,44 @@
     "expiresOnHint": "When the stock in this location expires",
     "refillWhenBelow": "Refill when below {{value}}",
     "notConsumable": "An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.",
+    "templateSuggestions": "Suggested names",
     "otherLanguages": "Other languages",
     "nameLanguages": {
       "en": "English",
       "tw": "Traditional Chinese"
     },
-    "nameInLanguage": "{{label}} ({{language}})"
+    "nameInLanguage": "{{label}} ({{language}})",
+    "templateApply": {
+      "title": "Use template: {{name}}",
+      "description": "Choose what to copy into the form. Nothing changes until you press Apply.",
+      "namesHeading": "Name",
+      "tagsHeading": "Tags",
+      "unitsLabel": "Units",
+      "empty": "empty",
+      "change": "{{from}} → {{to}}",
+      "line": "{{label}}: {{value}}",
+      "alreadySet": "{{value}} (already set)",
+      "alreadyAdded": "{{name}} (already added)",
+      "missingTag": "{{name}} (not in this household yet)",
+      "tagsLoadFailed": "The tags could not be loaded, so none are offered.",
+      "linkedNote": "Needs the units above.",
+      "unitsLinkedNote": "Unchecking the units also unchecks Amount per Consume.",
+      "apply": "Apply",
+      "appliedSummary": "From the template: {{list}}",
+      "listSeparator": "; ",
+      "nameSeparator": ", "
+    },
+    "templateTags": {
+      "title": "Create tags from the template?",
+      "description": "This household does not have these tags yet. Create them, and the item gets them. If you leave them out, your other choices are still applied.",
+      "tagsHeading": "Tags to create",
+      "alsoHeading": "Also created, because the tags above need them",
+      "parentTag": "{{name}} (parent tag)",
+      "tagType": "{{name}} (tag type)",
+      "confirm": "Create tags",
+      "cancel": "Leave them out",
+      "createFailed": "Some tags could not be created. The item gets only the tags that were created."
+    }
   },
   "shopping": {
     "title": "Shopping",

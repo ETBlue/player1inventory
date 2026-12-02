@@ -120,6 +120,8 @@ function TagInfoTab() {
         )}
         <TagInfoForm
           tag={tag}
+          // Template names while typing; not for a household member (P.2)
+          templateSuggestions={canEditCatalog}
           tagTypes={tagTypes}
           parentOptions={parentOptions}
           onSave={(data) =>

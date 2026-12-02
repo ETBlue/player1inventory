@@ -584,6 +584,7 @@ person sees suggestions and chooses what to apply.
 | tag name: the tag edit page, `AddNameDialog` for tags, "New tag" from the item Tags tab | yes | the templates hold 27 tags (decision D22) |
 | tag type name: `EditTagTypeDialog`, the create dialog for tag types | yes | the templates hold 2 tag types |
 | vendor name: the vendor edit page, `NewVendorDialog` | yes | the templates hold 19 vendors |
+| vendor name: the item Vendors tab's **New Vendor** dialog (`AddNameDialog`) | yes (added when built, plan task P.2; the owner may remove it) | the same vendor name as `NewVendorDialog`, like the item Tags tab's New Tag |
 | recipe and shelf names | no | the templates hold no recipes or shelves (issue #454) |
 | both unit fields on the item Info page | yes, from the built-in unit table | picking a unit sets both languages directly, with no dialog (see *Units*) |
 | the pantry search box and its **Create** row (`useItemSearchTail`), the cooking search | no (decision D16) | a search box is for finding rows; a second list there would mix with the search results. The owner agreed |
@@ -595,7 +596,7 @@ that choice.
 
 | Choice | Shown as | Default |
 |---|---|---|
-| the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value |
+| the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value, except a value equal to the template's name in the OTHER language (a name in the wrong field), which starts checked (owner answer 2026-12-02) |
 | the tags (item templates only) | each template tag, with its name in the app language; a tag the item already has is shown as "already added" | checked |
 | **the units** (item templates only, decision D15): package unit, measurement unit and amount per package, as ONE group with one checkbox | three lines, each with the current value (or "empty") and the template value, for example "Package unit: empty → 瓶 · bottle", "Measurement unit: empty → 毫升 · mL", "Amount per package: empty → 936" | checked when each of the three fields is empty or already has the template value; unchecked when any of them already has a different value |
 | **the consume amount** (item templates only, decision D15), with its `targetUnit` | the current value and the template value with its unit, for example "Consume amount: 1 package → 250 mL" | checked when the item still has the create defaults (`consumeAmount: 1`, `targetUnit: 'package'`) or already has the template value; unchecked when it has a different value |
@@ -645,6 +646,26 @@ that choice.
   choices still apply.
 - Creating tags needs the catalog `manager` role in cloud, the same as any tag write. A
   `member` sees the catalog read-only and gets no suggestion list.
+
+As built (plan task P.4):
+
+- A missing template tag has a checkbox, checked by default, labelled "(not in this
+  household yet)". Apply with none of them chosen applies at once.
+- The second dialog (`CreateTemplateTagsDialog`) opens on top of the apply dialog. It lists
+  the chosen tags, then the parent tags and tag types they need ("Also created").
+- A parent the household has (matched the same way as a chosen tag) is used, not created
+  again. A created tag goes in its parent's type, so a tag tree stays in one type; a tag
+  with no parent goes in the household type whose name matches the template type, else a
+  new type.
+- The creates run in order: types first, then each parent before its child. They use the
+  normal `useCreateTagType` / `useCreateTag` hooks, so local and cloud work the same.
+- **A create that fails half way** stops the run. The tags made before it stay in the
+  household (nothing is rolled back, the same as a tag made from the item Tags tab). The
+  item gets the chosen ones among them, the rest of the choices still apply, and a toast
+  says "Some tags could not be created. The item gets only the tags that were created."
+- **Where tags are offered:** only in the pantry Add dialog (`NewItemDialog`). The item
+  Info tab offers no tag rows: `ItemForm` has no tag field, and the Tags tab saves tags on
+  its own (owner answer 2026-12-02: OK as built). No other caller offers tags.
 
 ### Follow-up, out of scope
 
@@ -773,7 +794,7 @@ enough. Both come after PR B of the relations Save.
 | Risk or gap | Why | What limits it |
 |---|---|---|
 | A name in the wrong language after the sort | the rule is by script. A Japanese name with kanji goes to `tw`; "Kirkland 牛奶" goes to `tw`; a pinyin name goes to `en` | the person can move it in the form. Issue #450 will need a better rule for Japanese |
-| A typed name in the wrong language field | a TW user types "Milk" in the Name field; it is stored as `tw` | the suggestion list offers "牛奶 · Milk", and the apply dialog fixes both names |
+| A typed name in the wrong language field | a TW user types "Milk" in the Name field; it is stored as `tw` | the suggestion list offers "牛奶 · Milk", and the apply dialog fixes both names. Its name row starts CHECKED when the name equals the template's other-language name (`tw: 'Milk'`, or `en: '牛奶'`; case and spaces at the ends do not count), so Apply moves it to the right field (owner answer 2026-12-02, plan task P.4) |
 | An old bundle renames a row after the server release | it sends `name` only; the server writes that one language and keeps the other, so the two names can say different things | the window is short (the service-worker prompt), and the edit form shows both names |
 | The mirror `name` is a second source | a writer that forgets the mirror leaves the old column stale | one helper (`mirrorName`) and a test per writer; the new UI never reads `name`; the cleanup PR removes it |
 | The SQL regex and `\p{Script=Han}` differ on rare blocks | written twice | `verify-migration.ts` cases; the difference is in the SQL comment |
@@ -790,13 +811,77 @@ enough. Both come after PR B of the relations Save.
 | The template amounts come from one household | 936 mL milk, 300 g chicken breast and so on are the owner's own packs | the apply dialog shows every value before it is applied, and the person can uncheck the group |
 | The template is kept by hand | 132 rows and 44 units, with unit keys, tag keys and amounts | `UnitKey` and the tag keys are checked by `tsc` or by a test of the template data; amounts are not checked |
 
+## As built: PR 6 (template suggestions)
+
+Built on `feature/catalog-name-i18n-suggestions`, from `develop` at `1967380b` (PR 5 merged as
+#471). **Not merged, not deployed.** Owner decision: PR 3 to PR 6 and #460 ship in ONE
+release. Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks P.1 to P.5; each task has an *As
+built / corrections* block there.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| the index | P.1 | `lib/templateSuggestions.ts`: `suggest(kind, text)` gives the template entries of one kind (`item`, `tag`, `tagType`, `vendor`) whose names contain the text, in any language; `suggestionText` makes the row text ("牛奶 · Milk") |
+| the list | P.2 | `components/shared/TemplateSuggestions` (`useTemplateSuggestions`) on the shared combobox `components/shared/SuggestionList` (the unit list moved onto it too). In every field of *Which name fields get it*, plus the item Vendors tab's New Vendor dialog. `NewItemDialog` shows templates as a "Suggested names" group in its own inline list instead, so two lists never compete for one field's keys. Not for a household `member` (two guards, each tested) |
+| the apply dialog | P.3 | `lib/applyTemplate.ts` (pure: `templateRows`, `defaultChoices`, `applyChoices`, the D26 link) and `components/item/ApplyTemplateDialog` (`ApplyTemplateDialog`, `ApplyItemTemplateDialog`). Apply writes into the form; Cancel changes nothing; the focus goes back to the name input |
+| missing tags | P.4 | `lib/templateTagCreate.ts` (`templateTagPlan`, `runTemplateTagPlan`) and `components/item/CreateTemplateTagsDialog`: a second dialog that creates the chosen missing tags with their parents and types, in order. Also D29 (a name in the wrong field starts checked) |
+| E2E, a11y, docs | P.5 | 2 tests and 2 cloud axe scans in `e2e/tests/catalog-names.spec.ts` (local and cloud, backend readback), 4 axe scans in `a11y.spec.ts`; the P.4 review fixes |
+
+**Details worth knowing:**
+
+- **One create rule for every create** (D28): the create dialogs AND the 6 search-create
+  paths store the typed text under the app language. An applied template adds its other
+  language only while the field text still equals the applied name (`fieldNames` /
+  `namesFromField` in `lib/nameField.ts`).
+- **The item Info tab offers no tag rows** (D30). Only `NewItemDialog` does.
+- **A name in the wrong field** (D29): `en: '牛奶'` or `tw: 'Milk'` with the Milk template
+  starts checked, and Apply moves it.
+- **Create tags runs once.** The run is guarded by a ref, not by the `creating` state: two
+  presses before React renders again both read the same state, so the state guard let the
+  creates run twice (found and fixed in P.5). Escape during the run does nothing.
+- **The suggestion list is in the page flow, not a popover** (fixed 2026-12-02, after the
+  PR 6 E2E gate). As a Radix Popover in a portal it lay on top of the button under the
+  field: in the New Vendor dialogs, "Costco" typed and then **Add Vendor** / **New Vendor**
+  pressed the row "Costco · 好市多" instead (2 E2E tests failed in `local` and `cloud`), and
+  the PR 5 gap was the same bug for the unit list over the Add dialog's **Create**. Now the
+  list (`SuggestionList`, both lists) sits in the flow under the field and pushes the content
+  below it down, so it covers nothing. Two rules came with it: a window capture listener
+  takes Escape while the list shows (Radix dialogs listen on the document, in the capture
+  phase), so the first Escape still closes only the list; and a blur while a pointer is down
+  closes the list only after the release, because closing it on `mousedown` moved the button
+  up before the `mouseup`, and the click missed (measured: all 3 E2E tests red). The
+  `@radix-ui/react-popover` dependency is removed. Cost: opening the list moves the fields
+  below it, and the list no longer flips above the field.
+
+**What the user gets** once merged and deployed (with PR 3 to PR 5 and #460): while typing an
+item, tag, tag type or vendor name, a list suggests template entries ("牛奶 · Milk"). A pick
+opens a dialog that shows every value and lets the person choose the names, the tags, the
+unit group and the consume amount. Missing tags can be created from the template after a
+second confirmation. Nothing changes without that choice.
+
+**What the developer gets:** one index, one pure rule (`applyChoices`) tested without the UI,
+and one shared combobox for both suggestion lists. **Cost:** two dialogs and a list to keep
+tested.
+
+**Known gaps:**
+
+- Cloud: `useCreateTag` does not wait for its list refetch. A second template pick right
+  after a create could, for a moment, list a just-made tag as "not in this household yet".
+  Low risk; not changed.
+- The TW drafts of PR 5 and PR 6 need the owner's check on the screen (D23). The list is in
+  the plan, task P.5.
+- `TagInfoForm`, `TagTypeInfoForm`, `VendorInfoForm` and `NewVendorDialog` have the focus
+  return wiring but no focus test (`AddNameDialog`, `ItemForm` and `NewItemDialog` have one).
+
 ## Decisions (owner answers, 2026-11-29)
 
 The earlier draft ended with 14 open questions. The owner answered all of them. They are
 numbered D1 to D14 here so they do not mix with decisions 1 to 13 of the brainstorming log.
 D15 to D23 are the third round (2026-11-29), which also closed open points 1 and 2. D24 to
 D27 are the fourth round (2026-11-29): the owner approved the four open points that were left
-as written ("move on").
+as written ("move on"). D28 to D30 are owner answers given while PR 5 and PR 6 were built
+(2026-12-01 and 2026-12-02).
 
 | # | Question | Answer | Why |
 |---|---|---|---|
@@ -827,6 +912,9 @@ as written ("move on").
 | D25 | `targetQuantity` of an item made by onboarding? (open point 1) | **One package.** `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'` | `targetQuantity` is counted in the target unit, so `1` would mean 1 g for rice tracked in grams |
 | D26 | What counts as an "empty" consume amount in the apply dialog? (open point 2) | **The create defaults** (`consumeAmount: 1`, `targetUnit: 'package'`) count as empty. When the template consumes in the measurement unit and the item does not already have that unit, the consume row can be checked only while the unit group is checked, and checking it checks the unit group | every item has a consume amount, so "no value" never happens; without the link an item could get "consume 250 mL" with no measurement unit |
 | D27 | The EN names of the new items? (open point 4) | **Short, as in the drafts**, in title case ("King Oyster", not "King Oyster Mushroom") | the same style as today's template |
+| D28 | Do the 6 creates from a search row (the four Settings Items tabs, the pantry shelf view, the cart page) store the typed name under the app language, like the create dialogs? (owner answer 2026-12-01) | **Yes. One create rule for every create.** The typed text is stored under the APP language, whatever its script | one rule is easier to learn and to test; built in PR 5 (#471) |
+| D29 | A name row whose current value equals the template's name in the OTHER language (`en: '牛奶'`, `tw: 'Milk'`)? (owner answer 2026-12-02) | **Checked by default.** It is a name in the wrong field, so Apply moves it. Same case and space rule as `namesEqual` | a TW user who typed "Milk" gets both names right with one press |
+| D30 | The item Info tab's apply dialog has no tag rows. OK? (owner answer 2026-12-02) | **OK as built.** Only `NewItemDialog` offers tags | `ItemForm` has no tag field; the item Tags tab saves tags on its own |
 
 ## Open points
 
@@ -1195,7 +1283,7 @@ corrections* block there.
 **Details worth knowing:**
 
 - **The unit list is a Radix Popover in a portal** (`@radix-ui/react-popover`, a new
-  dependency). So the quick edit dialog's accordion (`overflow-hidden`) does not cut it off,
+  dependency; replaced by an in-flow list in PR 6, see *As built: PR 6*). So the quick edit dialog's accordion (`overflow-hidden`) does not cut it off,
   and opening it never moves the fields below. The popover is its own Radix layer: inside a
   dialog, the first Escape closes the list and the second the dialog. The focus stays on the
   input (an ARIA combobox). No row is highlighted until an arrow key, so Enter on typed text
@@ -1228,8 +1316,9 @@ a popover dependency; the item Info tab is taller (three folds).
 
 - In the pantry Add dialog the open unit list can cover the footer's **Create** button; a
   press there picks a list row instead (owner may want the list above the field there).
+  **Fixed in PR 6 (2026-12-02):** the list is in the page flow now; see *As built: PR 6*.
 - Whether the 6 creates from a search row should follow the "store under the app language"
-  rule is not yet confirmed by the owner. They follow it now.
+  rule was not yet confirmed by the owner. They follow it. (Confirmed 2026-12-01: D28.)
 - The TW drafts 其他語言, 英文, 繁體中文, 「{{label}}（{{language}}）」 and 「建議單位」 need the
   owner's check on the screen (D23).
 - No form-level test that a household member's fold input is read only (the component test

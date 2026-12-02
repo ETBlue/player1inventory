@@ -2654,7 +2654,7 @@ describe('Item detail page - a failed save', () => {
     const router = await renderPage(`/items/${item.id}`)
 
     // When the user renames it and saves
-    const nameInput = await screen.findByRole('textbox', { name: /^name$/i })
+    const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Rye flour')
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -2664,7 +2664,7 @@ describe('Item detail page - a failed save', () => {
       await screen.findByText('Could not save the change. Please try again.'),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/items/${item.id}`)
-    expect(screen.getByRole('textbox', { name: /^name$/i })).toHaveValue(
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
       'Rye flour',
     )
     expect(screen.getByRole('button', { name: /save/i })).toBeEnabled()

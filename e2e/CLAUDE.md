@@ -1951,20 +1951,59 @@ typed or picked text before anything is saved.
 | Test | What it proves | Mutation that turned it red |
 |---|---|---|
 | *user can type a name in the other language* | the fold's TW input is saved with the EN name, and the TW app shows 豆腐 | Info save sends only the EN name (`infoNameMaps`), `local` and `cloud` |
-| *user can pick a unit from the list in the quick edit dialog* | the list opens outside the dialog's section (a portal), a pick fills the field, Update and Apply store `{ en: 'bottle', tw: '瓶' }` | a pick sets only the app language (`UnitSuggestions` `pick`), `local` and `cloud` |
+| *user can pick a unit from the list in the quick edit dialog* | the list opens inside the open section (not cut off), a pick fills the field, Update and Apply store `{ en: 'bottle', tw: '瓶' }` | a pick sets only the app language (`UnitSuggestions` `pick`), `local` and `cloud` |
 | *user can pick a unit from the list on the Info tab* | the same on the Info tab, and the fold summary shows 盒 before Save | the same |
 | *user can pick a measurement unit and switch to it on the Info tab* | a pick saved through the converted amounts dialog (`applyUnitSwitch`) stores the unit map, and both locations convert from their own numbers | the same; and `useApplyUnitSwitch` without `newNames` (both branches), `local` and `cloud` |
 | *… without accessibility violations in cloud* | axe on the Info tab with the name fold and the unit list open, cloud only (`a11y.spec.ts` does not run in `cloud`) | — |
 
 `a11y.spec.ts` gained 4 scans (`local` and `pwa`): the item Info tab with the name fold
 AND the unit list open, and the tag page with the fold open, light and dark. Open the fold
-FIRST: a click outside the list closes it. The list is in a portal under `document.body`,
-so a whole-page scan covers it; proved by turning the rows' `role="option"` into
+FIRST: a click outside the list closes it. The list is part of the page (in the flow under
+the field since 2026-12-02; a portal under `document.body` before), so a whole-page scan
+covers it; proved by turning the rows' `role="option"` into
 `presentation`, which failed with `aria-required-children`. A list with no accessible name
 passed (a negative control: no WCAG rule asks for one).
 
 **Find a fold by the id of its TW input** (`details` filtered by `#name-tw`): the Info tab
 has three folds. A fold is a `<details>`: check its `open` attribute.
+
+### `catalog-names.spec.ts` — template suggestions (catalog names PR 6, 2026-12-02)
+
+Task P.5 added 2 tests and 2 cloud axe scans to the same spec. The household is EMPTY
+(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are
+missing. Every write is read back from the BACKEND with `expect.poll` (`readTemplateItem`,
+`readTags`: IndexedDB in `local`, GraphQL in `cloud`).
+
+| Test | What it proves | Mutation that turned it red (`local`) |
+|---|---|---|
+| *user can apply a template to a new item* | in a TW app, "milk" in the pantry Add dialog lists 牛奶 · Milk; the unit group and the consume row start checked; Apply, then 不要建立 at the tags dialog, then Create. The Info tab shows 瓶, 毫升, 936 and 250, and the item stores both names of the name and the two units, 936, 250, `measurement` and no tag | `NewItemDialog` create without the applied `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
+| *user can create missing template tags* | in an EN app, Apply then **Create tags**: the household gets Refrigerated, Food & Dining and Drinks with both names, Drinks under Food & Dining, the two types Category and Preservation; the item gets Refrigerated and Drinks, not the parent | the made tags not added to `tagIds` (`ApplyItemTemplateDialog`): the poll timed out; the child created with no `parentId` (`runTemplateTagPlan`): `parentIsFood` false |
+| *… without accessibility violations in cloud, light / dark mode* | axe on the Add item dialog with its "Suggested names" group, the apply dialog, then the create tags dialog, cloud only | — |
+
+`a11y.spec.ts` gained 4 scans (`local` and `pwa`), light and dark: the same three dialogs
+(`scanTemplateDialogs`), and the tag detail page with "froz" typed, so the
+`TemplateSuggestions` popover list is open. Each dialog has a filled primary button, so the
+dialog scans use `checkDialogA11y` (the known `opacity-90` contrast defect). A dialog is
+found for the scan by its id (`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
+Proved by mutation: a choice row's `Label` without `htmlFor` failed the apply dialog scan
+with five `button-name` violations.
+
+First run (2026-12-02): `local` 2 passed (the cloud scans skip), `cloud` 4 passed.
+
+**A test for the list over the button under it** (added after the PR 6 gate, 2026-12-02):
+*user can type a package unit in the Add item dialog and press Create* types "Granola", then
+"bo" in Package unit (the list shows bottle, box, bowl right above the footer), and presses
+`Create "Granola"` with a NORMAL click; the Info tab must show `bo`. Do not add `force: true`
+or an Escape first: the test is that a person can press the button. With the list as a
+popover on top of the page (or `absolute z-50` in the flow) the click times out with
+`<div role="option">bottle · 瓶</div> … intercepts pointer events`; with the in-flow list
+closing at once on blur, the button moves before the release and `waitForURL` times out.
+`item-management.spec.ts` (*user can assign a vendor to an item*) and
+`settings/vendors.spec.ts` (*user can create a vendor*) failed the gate the same way.
+
+**A manager's catalog name field is a `combobox`, and a template row can match a loose
+option query.** Query the Info tab name with `getByRole('combobox', { name: /^name$/i })`,
+and an Add dialog option by its exact name: `/milk/i` also matches "Soy Milk · 豆漿".
 
 ### Location order is assigned differently in the two modes — keep the default first
 

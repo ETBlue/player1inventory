@@ -78,13 +78,13 @@ describe.each(people)('$who in the pantry Add dialog', (person) => {
     // An existing item is offered to both (stocking it is a location right)
     await user.type(box, 'Brea')
     expect(
-      await screen.findByRole('option', { name: /Bread/ }),
+      await screen.findByRole('option', { name: 'Bread' }),
     ).toBeInTheDocument()
     // An exact name gets no note: nobody would be offered Create for it
     await user.clear(box)
     await user.type(box, 'Bread')
     expect(
-      await screen.findByRole('option', { name: /Bread/ }),
+      await screen.findByRole('option', { name: 'Bread' }),
     ).toBeInTheDocument()
     expect(
       screen.queryByText(

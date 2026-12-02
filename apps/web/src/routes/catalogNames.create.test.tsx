@@ -51,7 +51,12 @@ const HAN = '牛奶'
 async function fillDialog(submit: string | RegExp) {
   const user = userEvent.setup()
   const dialog = await screen.findByRole('dialog')
-  await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), HAN)
+  // A tag, tag type or vendor name is a combobox for a manager (the
+  // template list, catalog names task P.2); a recipe or shelf name is not
+  const field =
+    within(dialog).queryByRole('combobox', { name: 'Name' }) ??
+    within(dialog).getByRole('textbox', { name: 'Name' })
+  await user.type(field, HAN)
   await user.click(within(dialog).getByRole('button', { name: submit }))
 }
 
