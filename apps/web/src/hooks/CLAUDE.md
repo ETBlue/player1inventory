@@ -375,6 +375,7 @@ cooking page (decision D4: no hint).
   | `settingsAccess.plan` | `null` until `useRecipes()` AND `useItemStocks(item.id)` have data (the Info tab's 2026-11-26 rule; `useLocations()` only names the rows, so it is not waited for). Then a function `(next) => ItemSettingsPlan` that calls `planItemSettingsChange` with the item's STORED `targetUnit` and `amountPerPackage` (the dialog cannot change them). **It is a new function on every cloud render** (`useRecipes()` gives a new array each time): never put it in an effect's dependency list that sets state |
   | `settingsAccess.readsFailed` | a read failed with nothing cached |
   | `settingsAccess.canEditLocation` | `usePermissions().canEditLocation` (since 2026-12-02, shelf design C33). The confirm makes a view-only location's row read only and turns Apply off |
+  | `settingsAccess.locationRoles` | `locationRolesStatus(useLocations())`: `ready`, `loading` or `failed`. While not `ready`, `canEditLocation` is false everywhere, and the confirm's rows say "Loading data…" or that the locations could not be read, not "view only" |
   | `save(stock, settings?)` | rejects when a write fails, so the view's `try`/`finally` lets the dialog show `common.saveFailed`. Throws when the hook got no item |
 
   What `save` writes:

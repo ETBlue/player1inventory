@@ -496,6 +496,20 @@ because the shelf feature caused it; the quick edit design
   the save hook sends `plan.conversions` → test 3 (`toEqual`, Office target 4 instead of 6);
   the locked-row rule dropped → test 3b (`toBeDisabled`: received enabled). The full
   `pnpm test:e2e:all` is left to the main session.
+- **As built: review fixes (2026-12-02).**
+
+  | Fix | What | Proved by |
+  |---|---|---|
+  | a view-only row blocks a plain unit switch (Info tab) | new cloud test in `$id/index.cloud.test.tsx`: viewer at LOC_B, "Track in measurement" off | limiting the lock to `pending?.toNonConsumable` → red |
+  | the field error goes under the field (C29) | its own block under the field, `whitespace-normal`; the field cells lose `whitespace-nowrap` | the old layout (also with `whitespace-normal` added) → red |
+  | wording | `New target quantity at {location}` / 「{location} 的新目標數量」, `New refill threshold at {location}` / 「{location} 的新補貨門檻」, `Set in the quick edit.` / 「已在快速編輯中設定。」 | the tests with the new texts were red before the locale change |
+  | no untrue "view only" while roles load | `locationRolesStatus` and `conversionEditState(…).lockedReason`; a locked row says `common.loadingData` ("Loading data…" / 「正在讀取資料…」) or `common.locationsReadFailed`; the save stays off. **PR B: reuse `common.loadingData`** | dialog and helper tests red first; Info tab test red when the note is not passed; hook test red when `locationRoles` is always `ready` |
+  | one blocked rule | `conversionEditState` in `lib/itemSettingsChange.ts`, used by both dialogs | the existing tests passed unchanged; dropping the read-only filter → red |
+
+  Found while testing: on the Info tab, and in the quick edit settings, the "loading" case
+  cannot be reached in cloud: `usePermissions().canEditCatalog` also waits for
+  `GetLocations`, so there is no Save (and no editable setting) until it answers. Only
+  "failed" can be reached there. The loading note is still in place for PR B.
 
 ## PR B: web
 
