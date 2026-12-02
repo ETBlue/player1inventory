@@ -528,7 +528,11 @@ describe('template tags the household does not have (P.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Apply' }))
     await user.keyboard('{Escape}')
     await waitFor(() => expect(box).toHaveFocus())
-    // Escape left the tags out; pick again
+    // Escape left the tags out, and the other choices still applied
+    expect(screen.getByRole('combobox', { name: /package unit/i })).toHaveValue(
+      'bottle',
+    )
+    // Pick again
     await user.clear(box)
     await user.type(box, 'milk')
     await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))

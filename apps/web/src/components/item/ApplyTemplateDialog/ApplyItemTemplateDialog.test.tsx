@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ApplyCurrent } from '@/lib/applyTemplate'
@@ -24,6 +24,8 @@ const lists = vi.hoisted(() => ({
 const creates = vi.hoisted(() => ({
   calls: [] as { kind: string; input: Record<string, unknown> }[],
   failOn: undefined as string | undefined,
+  // While set, every create waits for this promise (a slow network)
+  hold: undefined as Promise<void> | undefined,
 }))
 
 vi.mock('@/hooks', async (importOriginal) => {
@@ -31,6 +33,7 @@ vi.mock('@/hooks', async (importOriginal) => {
   const make = (kind: string) => ({
     mutateAsync: async (input: Record<string, unknown>) => {
       creates.calls.push({ kind, input })
+      if (creates.hold) await creates.hold
       const en = (input.names as { en?: string }).en
       if (en === creates.failOn) throw new Error('boom')
       return { id: `${kind}-${creates.calls.length}` }
@@ -80,6 +83,7 @@ function renderDialog(onApply = vi.fn()) {
 beforeEach(() => {
   creates.calls = []
   creates.failOn = undefined
+  creates.hold = undefined
   toastError.mockClear()
   lists.tags = { data: [], isLoading: false, isError: false }
   lists.tagTypes = { data: [], isLoading: false, isError: false }
@@ -181,6 +185,56 @@ describe('ApplyItemTemplateDialog', () => {
       ['drinks', 'tag-5'],
     ])
     expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('Escape while the tags are being created keeps the dialog open and applies once', async () => {
+    // Given every create waits
+    let release = () => {}
+    creates.hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const user = userEvent.setup()
+    const onApply = renderDialog()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.click(await screen.findByRole('button', { name: 'Create tags' }))
+    await waitFor(() => expect(creates.calls).toHaveLength(1))
+
+    // When the person presses Escape during the run
+    await user.keyboard('{Escape}')
+
+    // Then the dialog stays open, and nothing is applied yet
+    expect(
+      screen.getByRole('dialog', { name: 'Create tags from the template?' }),
+    ).toBeInTheDocument()
+    expect(onApply).not.toHaveBeenCalled()
+
+    // And when the run ends, Apply happens once, with the created tags
+    release()
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1))
+    const [next] = onApply.mock.calls[0] as [ApplyCurrent]
+    expect(next.tagIds).toEqual(['tag-3', 'tag-5'])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onApply).toHaveBeenCalledTimes(1)
+  })
+
+  it('two presses of Create tags before a render run the creates once', async () => {
+    const user = userEvent.setup()
+    const onApply = renderDialog()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const button = await screen.findByRole('button', { name: 'Create tags' })
+
+    // When the button is pressed twice before React renders again (both
+    // presses see the button still enabled)
+    await act(async () => {
+      button.click()
+      button.click()
+    })
+
+    // Then each tag type and tag is created once, and Apply happens once
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1))
+    expect(creates.calls).toHaveLength(5)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onApply).toHaveBeenCalledTimes(1)
   })
 
   it('a create that fails half way keeps the tags made, applies the rest and says so', async () => {

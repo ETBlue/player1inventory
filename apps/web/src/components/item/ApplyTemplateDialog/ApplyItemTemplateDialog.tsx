@@ -31,7 +31,7 @@
 // Mount it only while a template is picked: it reads the tag lists, so a
 // form that never picks a template never reads them. The dialog opens once
 // both lists have loaded, so the default choices see the real tags.
-import { type RefObject, useMemo, useState } from 'react'
+import { type RefObject, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CreateTemplateTagsDialog } from '@/components/item/CreateTemplateTagsDialog'
 import { useCreateTag, useCreateTagType, useTags, useTagTypes } from '@/hooks'
@@ -67,7 +67,6 @@ export interface ApplyItemTemplateDialogProps {
 // Apply was pressed with missing tags chosen: what to apply, and what to
 // create first
 interface PendingCreate {
-  entry: TemplateSuggestion<'item'>
   next: ApplyCurrent
   missing: TagRow[]
   plan: TemplateTagPlan
@@ -101,14 +100,15 @@ export function ApplyItemTemplateDialog({
     [entry, tags.data, tagTypes.data, tagsFailed],
   )
 
+  // A new pick starts with no second dialog: the caller mounts this
+  // component only while a template is picked (`NewItemDialog` unmounts it
+  // on Apply and Cancel), so each pick starts with fresh state.
   const [pending, setPending] = useState<PendingCreate | null>(null)
   const [creating, setCreating] = useState(false)
-  // A new pick starts with no second dialog (state set during render, so no
-  // frame shows the old one)
-  if (pending && pending.entry !== entry) {
-    setPending(null)
-    setCreating(false)
-  }
+  // A run is in flight. A ref, not the `creating` state: two presses before
+  // React renders again both read the same `creating` value, so only a ref
+  // stops the second run.
+  const running = useRef(false)
 
   const handleApply = (next: ApplyCurrent, missing: TagRow[]) => {
     if (missing.length === 0) {
@@ -116,7 +116,6 @@ export function ApplyItemTemplateDialog({
       return
     }
     setPending({
-      entry,
       next,
       missing,
       plan: templateTagPlan(
@@ -135,7 +134,8 @@ export function ApplyItemTemplateDialog({
   }
 
   const create = async () => {
-    if (!pending || creating) return
+    if (!pending || running.current) return
+    running.current = true
     setCreating(true)
     const result = await runTemplateTagPlan(pending.plan, {
       createTagType: (input) => createTagType.mutateAsync(input),
@@ -164,6 +164,7 @@ export function ApplyItemTemplateDialog({
     const matches = tagMatches.map(
       (match) => made.find((row) => row.key === match.key) ?? match,
     )
+    running.current = false
     setCreating(false)
     setPending(null)
     onApply(next, matches)
