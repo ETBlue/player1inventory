@@ -475,7 +475,8 @@ non-consumable check (the remove-only test).
 ## As built: PR B (2026-11-28)
 
 Branch `feature/item-relations-save-web`, based on `develop` at `0bc5b87a` (after PR A #448,
-its release #449 and the Active switch PR 2 #447). Not merged; not deployed.
+its release #449 and the Active switch PR 2 #447). Merged into `develop` as #452 and deployed in
+release #453. (This said "Not merged; not deployed." until 2026-12-03.)
 
 | Commit | Task | What |
 |---|---|---|
