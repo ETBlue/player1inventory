@@ -82,16 +82,20 @@ describe('ApplyTemplateDialog', () => {
     const { onApply } = renderDialog()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Apply' }))
-    expect(onApply).toHaveBeenCalledWith({
-      names: { en: 'milk', tw: '牛奶' },
-      settings: {
-        packageUnitNames: { en: 'bottle', tw: '瓶' },
-        measurementUnitNames: { en: 'mL', tw: '毫升' },
-        amountPerPackage: 936,
-        consumeAmount: 250,
-        targetUnit: 'measurement',
+    expect(onApply).toHaveBeenCalledWith(
+      {
+        names: { en: 'milk', tw: '牛奶' },
+        settings: {
+          packageUnitNames: { en: 'bottle', tw: '瓶' },
+          measurementUnitNames: { en: 'mL', tw: '毫升' },
+          amountPerPackage: 936,
+          consumeAmount: 250,
+          targetUnit: 'measurement',
+        },
       },
-    })
+      // No tag rows here, so no missing tag (task P.4)
+      [],
+    )
   })
 
   it('an unchecked row is not applied', async () => {
@@ -103,10 +107,10 @@ describe('ApplyTemplateDialog', () => {
       screen.getByRole('checkbox', { name: 'Amount per Consume' }),
     ).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Apply' }))
-    expect(onApply).toHaveBeenCalledWith({
-      names: { en: 'milk', tw: '牛奶' },
-      settings: NEW_ITEM.settings,
-    })
+    expect(onApply).toHaveBeenCalledWith(
+      { names: { en: 'milk', tw: '牛奶' }, settings: NEW_ITEM.settings },
+      [],
+    )
   })
 
   it('checking the linked consume row checks the unit group', async () => {
@@ -184,11 +188,34 @@ describe('ApplyTemplateDialog', () => {
     })
     expect(screen.getByText('Refrigerated (already added)')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Drinks' })).toBeChecked()
-    // A missing tag is listed but has no checkbox until task P.4
+    // A missing tag has a checkbox too, checked (task P.4)
     expect(
-      screen.getByText('Frozen (not in this household yet)'),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'Frozen' })).toBeNull()
+      screen.getByRole('checkbox', {
+        name: 'Frozen (not in this household yet)',
+      }),
+    ).toBeChecked()
+  })
+
+  it('Apply hands the chosen missing tags over apart from the new values', async () => {
+    const { onApply } = renderDialog({
+      current: { ...NEW_ITEM, tagIds: [] },
+      tagMatches: [
+        { key: 'drinks', names: { en: 'Drinks', tw: '飲料' }, tagId: 't-d' },
+        {
+          key: 'frozen',
+          names: { en: 'Frozen', tw: '冷凍' },
+          tagId: undefined,
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const [next, missing] = onApply.mock.calls[0] as [
+      { tagIds: string[] },
+      { key: string }[],
+    ]
+    expect(next.tagIds).toEqual(['t-d'])
+    expect(missing.map((row) => row.key)).toEqual(['frozen'])
   })
 
   it('shows the names in the app language', async () => {

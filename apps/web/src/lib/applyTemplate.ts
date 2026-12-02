@@ -10,7 +10,9 @@
 // - `defaultChoices`: which rows start checked,
 // - `withUnitsChoice` / `withConsumeChoice`: a checkbox press, with the link
 //   between the consume row and the unit group (D26),
-// - `applyChoices`: the new values for the form.
+// - `applyChoices`: the new values for the form,
+// - `chosenMissingTags`: the chosen tags the household does not have yet
+//   (task P.4 creates them; `lib/templateTagCreate.ts`).
 //
 // The rule for every row is the same: checked when the field is empty,
 // unchecked when it already has a different value. A row whose value
@@ -346,7 +348,9 @@ function choicesFrom(rows: TemplateRows): ApplyChoices {
       ]),
     ),
     tags: Object.fromEntries(
-      rows.tags.map((row) => [row.key, row.status === 'new']),
+      // A missing tag starts checked too: Apply then asks to create it
+      // (plan task P.4, `CreateTemplateTagsDialog`)
+      rows.tags.map((row) => [row.key, row.status !== 'same']),
     ),
     units,
     // A linked consume row is checked only together with the unit group
@@ -437,6 +441,21 @@ export function applyChoices(
   }
 
   return next
+}
+
+/**
+ * The chosen template tags the household does not have yet (plan task
+ * P.4). `applyChoices` leaves them out; the caller asks to create them.
+ */
+export function chosenMissingTags(
+  current: ApplyCurrent,
+  entry: TemplateSuggestion,
+  choices: ApplyChoices,
+  tagMatches: readonly TemplateTagMatch[] = [],
+): TagRow[] {
+  return templateRows(current, entry, tagMatches).tags.filter(
+    (row) => row.status === 'missing' && !!choices.tags[row.key],
+  )
 }
 
 /**

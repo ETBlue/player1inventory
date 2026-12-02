@@ -3,6 +3,7 @@ import { elementAt } from '@/test/narrow'
 import {
   type ApplyCurrent,
   applyChoices,
+  chosenMissingTags,
   defaultChoices,
   type ItemSettings,
   matchTemplateTags,
@@ -418,12 +419,31 @@ describe('tags', () => {
     const current = { names: {}, tagIds: ['t-1'] }
     const rows = templateRows(current, MILK, matches)
     expect(rows.tags.map((t) => t.status)).toEqual(['same', 'new', 'missing'])
-    // Only the new one is checked
+    // The new and the missing ones start checked (P.4: Apply asks to
+    // create a missing one); the one the item has is no choice
     expect(defaultChoices(current, MILK, matches).tags).toEqual({
       refrigerated: false,
       drinks: true,
-      frozen: false,
+      frozen: true,
     })
+  })
+
+  it('chosenMissingTags gives the checked missing tags only', () => {
+    const matches = [
+      { key: 'drinks', names: { en: 'D', tw: 'D' }, tagId: 't-2' },
+      { key: 'frozen', names: { en: 'F', tw: 'F' }, tagId: undefined },
+      { key: 'refrigerated', names: { en: 'R', tw: 'R' }, tagId: undefined },
+    ]
+    const current = { names: {}, tagIds: [] }
+    const choices = {
+      names: {},
+      tags: { drinks: true, frozen: true, refrigerated: false },
+      units: false,
+      consume: false,
+    }
+    expect(
+      chosenMissingTags(current, MILK, choices, matches).map((t) => t.key),
+    ).toEqual(['frozen'])
   })
 
   it('applies a checked new tag, never a missing one', () => {

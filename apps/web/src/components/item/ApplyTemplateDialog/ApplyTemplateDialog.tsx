@@ -13,6 +13,9 @@
 //   (`settings`, `tagIds`).
 // - A row that already has the template value says "already set" and has no
 //   checkbox.
+// - A template tag the household does not have yet has a checkbox labelled
+//   "(not in this household yet)". Apply hands the chosen ones to the caller
+//   apart from the new values (task P.4).
 //
 // The rule (which rows exist, which start checked, the link between the
 // consume row and the unit group, what Apply writes) is the pure
@@ -41,7 +44,9 @@ import {
   type ApplyCurrent,
   applyChoices,
   type ConsumeRow,
+  chosenMissingTags,
   defaultChoices,
+  type TagRow,
   type TemplateRows,
   type TemplateTagMatch,
   templateRows,
@@ -66,8 +71,12 @@ export interface ApplyTemplateDialogProps {
    * (`matchTemplateTags`). Used only when `current.tagIds` is given.
    */
   tagMatches?: readonly TemplateTagMatch[] | undefined
-  /** Apply: the new values for the form. The caller closes the dialog. */
-  onApply: (next: ApplyCurrent) => void
+  /**
+   * Apply: the new values for the form. The caller closes the dialog.
+   * `missingTags`: the chosen template tags the household does not have
+   * yet (plan task P.4); they are NOT in `next.tagIds`.
+   */
+  onApply: (next: ApplyCurrent, missingTags: TagRow[]) => void
   /** Cancel or Escape. Nothing changes. */
   onCancel: () => void
   /**
@@ -119,7 +128,10 @@ export function ApplyTemplateDialog({
 
   const handleApply = () => {
     if (!entry || !choices) return
-    onApply(applyChoices(current, entry, choices, tagMatches))
+    onApply(
+      applyChoices(current, entry, choices, tagMatches),
+      chosenMissingTags(current, entry, choices, tagMatches),
+    )
   }
 
   const unitText = (names: LocalizedNames | undefined) => {
@@ -281,26 +293,20 @@ export function ApplyTemplateDialog({
                         </p>
                       )
                     }
-                    if (row.status === 'missing') {
-                      // TODO(P.4): a tag the household does not have yet is
-                      // listed but cannot be applied here. Plan task P.4
-                      // gives it a checkbox and, on Apply, a second dialog
-                      // (`CreateTemplateTagsDialog`) that creates it.
-                      // `applyChoices` skips a "missing" row.
-                      return (
-                        <p
-                          key={row.key}
-                          className="text-sm text-foreground-muted"
-                        >
-                          {t('common.templateApply.missingTag', { name })}
-                        </p>
-                      )
-                    }
+                    // A tag the household does not have yet (plan task
+                    // P.4) gets a checkbox too, labelled "(not in this
+                    // household yet)". `applyChoices` leaves it out; the
+                    // caller gets it in `onApply`'s second argument and asks
+                    // to create it (`CreateTemplateTagsDialog`).
                     return (
                       <ChoiceRow
                         key={row.key}
                         id={`${idPrefix}-tag-${row.key}`}
-                        label={name}
+                        label={
+                          row.status === 'missing'
+                            ? t('common.templateApply.missingTag', { name })
+                            : name
+                        }
                         labelClassName="capitalize"
                         checked={!!choices.tags[row.key]}
                         onCheckedChange={(checked) =>

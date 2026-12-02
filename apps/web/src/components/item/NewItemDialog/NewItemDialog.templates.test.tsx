@@ -283,11 +283,14 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
     })
     const { user, box } = await pickMilk()
 
-    // The Drinks tag is listed but cannot be applied yet (task P.4)
-    expect(
-      screen.getByText('Drinks (not in this household yet)'),
-    ).toBeInTheDocument()
+    // The Drinks tag is listed as not in this household yet. The person
+    // unchecks it here (task P.4 creates it when it stays checked)
     expect(screen.getByRole('checkbox', { name: 'Refrigerated' })).toBeChecked()
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'Drinks (not in this household yet)',
+      }),
+    )
 
     // When the person applies the defaults and creates the item
     await user.click(screen.getByRole('button', { name: 'Apply' }))
@@ -320,7 +323,7 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
   it('an edited name after Apply drops the template other name', async () => {
     const { user, box } = await pickMilk()
     // Apply keeps "milk" and adds 牛奶; then the person types another name
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await applyLeavingTagsOut(user)
     expect(box).toHaveValue('milk')
     await user.clear(box)
     await user.type(box, 'Oat milk')
@@ -351,7 +354,7 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
       screen.getByRole('checkbox', { name: 'Name (Traditional Chinese)' }),
     )
     await user.click(screen.getByRole('checkbox', { name: 'Units' }))
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await applyLeavingTagsOut(user)
     await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
     await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
     const [item] = await db.items.toArray()
@@ -365,7 +368,173 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
     'Cancel',
   ])('focus goes back to the name after %s', async (button) => {
     const { user, box } = await pickMilk()
+    // No missing tag is chosen, so Apply opens no second dialog
+    for (const name of [
+      'Refrigerated (not in this household yet)',
+      'Drinks (not in this household yet)',
+    ]) {
+      await user.click(screen.getByRole('checkbox', { name }))
+    }
     await user.click(screen.getByRole('button', { name: button }))
+    expect(
+      screen.queryByRole('dialog', { name: 'Create tags from the template?' }),
+    ).toBeNull()
     await waitFor(() => expect(box).toHaveFocus())
+  })
+})
+
+// The household in these tests has no tags, so the template's two tags are
+// "not in this household yet" and start checked: Apply opens the second
+// dialog. Leave them out applies the rest.
+async function applyLeavingTagsOut(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Apply' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Leave them out' }),
+  )
+}
+
+describe('template tags the household does not have (P.4)', () => {
+  async function pickMilk() {
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'milk')
+    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
+    await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' })
+    return { user, box }
+  }
+  const secondDialog = () =>
+    screen.findByRole('dialog', { name: 'Create tags from the template?' })
+
+  it('user can create missing template tags', async () => {
+    // Given a household with no tags and no tag types
+    const { user, box } = await pickMilk()
+    // The two template tags are choosable, and checked
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Refrigerated (not in this household yet)',
+      }),
+    ).toBeChecked()
+
+    // When the person applies, the second dialog lists what is created
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const dialog = await secondDialog()
+    expect(within(dialog).getByText('Refrigerated')).toBeInTheDocument()
+    expect(within(dialog).getByText('Drinks')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('Food & Dining (parent tag)'),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('Preservation (tag type)'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText('Category (tag type)')).toBeInTheDocument()
+
+    // And confirms
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Create tags' }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /create tags from/i }),
+      ).toBeNull(),
+    )
+    await waitFor(() => expect(box).toHaveFocus())
+
+    // Then the tags exist with both names, under their type and parent
+    const types = await db.tagTypes.toArray()
+    const tags = await db.tags.toArray()
+    const byEn = (en: string) => tags.find((tag) => tag.names?.en === en)
+    const category = types.find((type) => type.names?.en === 'Category')
+    expect(byEn('Drinks')).toMatchObject({
+      names: { en: 'Drinks', tw: '飲料' },
+      typeId: category?.id,
+      parentId: byEn('Food & Dining')?.id,
+    })
+    expect(byEn('Food & Dining')?.parentId).toBeUndefined()
+    expect(tags).toHaveLength(3)
+    expect(types).toHaveLength(2)
+
+    // And the new item gets the two chosen tags, not the parent
+    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [byEn('Refrigerated')?.id, byEn('Drinks')?.id].sort(),
+    )
+  })
+
+  it('Leave them out applies the rest and creates no tag', async () => {
+    const { user, box } = await pickMilk()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const dialog = await secondDialog()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Leave them out' }),
+    )
+    await waitFor(() => expect(box).toHaveFocus())
+    expect(await db.tags.count()).toBe(0)
+    expect(await db.tagTypes.count()).toBe(0)
+    // The units were still applied
+    expect(screen.getByRole('combobox', { name: /package unit/i })).toHaveValue(
+      'bottle',
+    )
+    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item).toMatchObject({
+      names: { en: 'milk', tw: '牛奶' },
+      tagIds: [],
+      consumeAmount: 250,
+    })
+  })
+
+  it('a tag the household has under the right type is used, the missing one created beside it', async () => {
+    // Given two tags named Refrigerated: one under another type, one under
+    // 保存方式 (Preservation)
+    const other = await createTagType({ name: 'Other', names: { en: 'Other' } })
+    const pres = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    await createTag({
+      name: 'Refrigerated',
+      names: { en: 'Refrigerated' },
+      typeId: other.id,
+    })
+    const right = await createTag({
+      name: '冷藏',
+      names: { tw: '冷藏' },
+      typeId: pres.id,
+    })
+    const { user } = await pickMilk()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const dialog = await secondDialog()
+    // Only Drinks is missing; Refrigerated is not created again
+    expect(within(dialog).queryByText('Refrigerated')).toBeNull()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Create tags' }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Create "milk"' }),
+    )
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toContain(right.id)
+    expect(item?.tagIds).toHaveLength(2)
+  })
+
+  it('a second pick starts with no second dialog', async () => {
+    const { user, box } = await pickMilk()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(box).toHaveFocus())
+    // Escape left the tags out; pick again
+    await user.clear(box)
+    await user.type(box, 'milk')
+    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
+    await screen.findByRole('dialog', { name: /use template/i })
+    expect(
+      screen.queryByRole('dialog', { name: 'Create tags from the template?' }),
+    ).toBeNull()
   })
 })

@@ -69,6 +69,17 @@
       "appliedSummary": "From the template: {{list}}",
       "listSeparator": "; ",
       "nameSeparator": ", "
+    },
+    "templateTags": {
+      "title": "Create tags from the template?",
+      "description": "This household does not have these tags yet. Create them, and the item gets them. If you leave them out, your other choices are still applied.",
+      "tagsHeading": "Tags to create",
+      "alsoHeading": "Also created, because the tags above need them",
+      "parentTag": "{{name}} (parent tag)",
+      "tagType": "{{name}} (tag type)",
+      "confirm": "Create tags",
+      "cancel": "Leave them out",
+      "createFailed": "Some tags could not be created. The item gets only the tags that were created."
     }
   },
   "shopping": {
