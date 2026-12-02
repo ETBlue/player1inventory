@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import {
   type ItemSettingsPlan,
+  locationRolesStatus,
   planItemSettingsChange,
   planRewritesMore,
   type QuickUpdateSettingsAccess,
@@ -50,7 +51,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   // The plan's recipe names and the package unit's mirror are in the app
   // language (catalog names, D.4 and D.5).
   const language = useAppLanguage()
-  const { canEditCatalog, roleKnown } = usePermissions()
+  const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
   const updateItem = useUpdateItem()
   const applyUnitSwitch = useApplyUnitSwitch()
 
@@ -60,7 +61,11 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   const { data: stocks, isError: stocksFailed } = useItemStocks(itemId)
   // Only names and orders the plan's rows; a missing name falls back to the
   // location id. So the plan does not wait for it (the Info tab's rule).
-  const { data: locations } = useLocations()
+  const { data: locations, isError: locationsFailed } = useLocations()
+  const locationRoles = locationRolesStatus({
+    data: locations,
+    isError: locationsFailed,
+  })
 
   // Keyed on `data`, not `isLoading`: a read that failed with nothing cached
   // has no data and is not loading either.
@@ -93,8 +98,18 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       scope: mode === 'cloud' ? 'household' : 'device',
       plan,
       readsFailed,
+      canEditLocation,
+      locationRoles,
     }),
-    [canEditCatalog, roleKnown, mode, plan, readsFailed],
+    [
+      canEditCatalog,
+      roleKnown,
+      mode,
+      plan,
+      readsFailed,
+      canEditLocation,
+      locationRoles,
+    ],
   )
 
   const { mutateAsync: updateItemAsync } = updateItem
@@ -147,7 +162,10 @@ export function useQuickUpdateSave(item: PantryItem | null): {
         itemId: item.id,
         updates: changed as Partial<Item>,
         ...newNames,
-        stockConversions: settings.plan.conversions.map((conversion) => ({
+        // The dialog's numbers, not the plan's: the person may have typed
+        // other whole numbers in the confirm, and the active location's row
+        // holds the numbers of the dialog itself (shelf design C29, C34).
+        stockConversions: settings.stockConversions.map((conversion) => ({
           locationId: conversion.locationId,
           quantities: conversion.after as Partial<StockFields>,
         })),

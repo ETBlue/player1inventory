@@ -6,6 +6,8 @@
   },
   "common": {
     "locationViewOnly": "You can view this location, but not change it.",
+    "loadingData": "Loading data…",
+    "locationsReadFailed": "Could not load your locations, so this cannot be saved. Reload the page to try again.",
     "lostLocationAccess": "You no longer have access to {{location}}.",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -282,6 +284,7 @@
       "settings": {
         "toggle": "Stock settings",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
+        "activeRowNote": "Set in the quick edit.",
         "confirmTitle": "Change settings for all locations?",
         "confirmCloud": "Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
         "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",
@@ -509,7 +512,10 @@
         "refillHeader": "Refill When Below",
         "removedFromRecipes_one": "It will be removed from {{count}} recipe, because only consumable items can be in a recipe.",
         "removedFromRecipes_other": "It will be removed from {{count}} recipes, because only consumable items can be in a recipe.",
-        "nonConsumableTitle": "Mark as not consumable?"
+        "nonConsumableTitle": "Mark as not consumable?",
+        "wholeNumberError": "Enter a whole number, 0 or more.",
+        "targetField": "New target quantity at {{location}}",
+        "refillField": "New refill threshold at {{location}}"
       },
       "recipeAdjustDialog": {
         "title": "Update recipe amounts?",

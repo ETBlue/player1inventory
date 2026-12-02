@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { useState } from 'react'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -8,7 +9,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
+import {
+  type ConversionEdits,
+  conversionEditErrors,
+  editsFromPlan,
+  type ItemSettingsPlan,
+} from '@/lib/itemSettingsChange'
 import {
   ItemSettingsChangeLines,
   type ItemSettingsChangeLinesProps,
@@ -19,7 +25,25 @@ import {
 // REAL two components inside a real, open `AlertDialog`, the same way the
 // item Info tab does. The title and the footer are the caller's, so the story
 // gives its own.
-function SummaryInDialog(props: ItemSettingsChangeLinesProps) {
+//
+// `editable` turns on the edit props (shelf design C29 to C33, plan PR E): the
+// story holds the edits in state, the way a dialog does, starting from the
+// plan's suggested values (or `initialEdits`).
+type SummaryInDialogProps = ItemSettingsChangeLinesProps & {
+  editable?: boolean
+  initialEdits?: ConversionEdits
+  lockedLocationIds?: string[]
+}
+
+function SummaryInDialog({
+  editable,
+  initialEdits,
+  lockedLocationIds,
+  ...props
+}: SummaryInDialogProps) {
+  const [edits, setEdits] = useState<ConversionEdits>(
+    () => initialEdits ?? editsFromPlan(props.plan),
+  )
   return (
     <AlertDialog open>
       <AlertDialogContent>
@@ -29,7 +53,17 @@ function SummaryInDialog(props: ItemSettingsChangeLinesProps) {
         <AlertDialogDescription>
           <ItemSettingsChangeLines {...props} />
         </AlertDialogDescription>
-        <ItemSettingsChangeTables plan={props.plan} />
+        <ItemSettingsChangeTables
+          plan={props.plan}
+          {...(editable
+            ? {
+                edits,
+                onEditsChange: setEdits,
+                errors: conversionEditErrors(props.plan, edits),
+              }
+            : {})}
+          {...(lockedLocationIds ? { lockedLocationIds } : {})}
+        />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
         </AlertDialogFooter>
@@ -142,5 +176,44 @@ export const UnitSwitch: Story = {
     fromConsumeAmount: 1,
     toConsumeAmount: 1,
     switchedToUnit: 'g',
+  },
+}
+
+// The same change, with the new Target and Refill of each location as number
+// fields, filled with the suggested values.
+export const NonConsumableEditable: Story = {
+  args: {
+    plan: nonConsumablePlan,
+    fromConsumeAmount: 1,
+    toConsumeAmount: 1,
+    switchedToUnit: 'bottle',
+    editable: true,
+  },
+}
+
+// A fraction typed as the office refill point: the field shows the error.
+export const NonConsumableWithError: Story = {
+  args: {
+    plan: nonConsumablePlan,
+    fromConsumeAmount: 1,
+    toConsumeAmount: 1,
+    switchedToUnit: 'bottle',
+    editable: true,
+    initialEdits: {
+      'loc-home': { targetQuantity: '3', refillThreshold: '2' },
+      'loc-office': { targetQuantity: '1', refillThreshold: '1.5' },
+    },
+  },
+}
+
+// The person can only view the office: its row is text, with the reason.
+export const NonConsumableViewOnlyRow: Story = {
+  args: {
+    plan: nonConsumablePlan,
+    fromConsumeAmount: 1,
+    toConsumeAmount: 1,
+    switchedToUnit: 'bottle',
+    editable: true,
+    lockedLocationIds: ['loc-office'],
   },
 }

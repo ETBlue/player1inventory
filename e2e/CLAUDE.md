@@ -1665,7 +1665,10 @@ square per piece on the pantry after a new page load (the item is seeded CONSUMA
 squares prove the save); a gram item shows the converted amounts dialog and ends as whole
 packs; the Not consumable filter on a cart keeps only the non-consumable item and survives a
 reload; and axe scans, light and dark, of the pantry with a count bar, the open Consumable
-menu, the Info tab with the switch off and the converted amounts dialog.
+menu, the Info tab with the switch off and the converted amounts dialog. Since 2026-12-02 (shelf plan,
+task E.5) the Flour test reads the Info tab dialog's number fields ("New target quantity at My Home"
+4, "New refill threshold at My Home" 1), types 2 as the refill point, and reads `[2, 0, 4, 2]`
+back; the axe scan of that dialog runs twice, with the fields and with a field error.
 
 Since 2026-11-26 (the Amount field) it also checks, in both projects: the gram item's switch
 drops the 250 g opened stock and stores `[packed 2, unpacked 0, target 4, refill 1]` (read
@@ -1822,18 +1825,20 @@ Added by task Q.9 of `docs/features/pantry/2026-11-30-quick-edit-stock-settings-
 Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: one write at a
 time, no lock race, the same reason as `item-stock-active.spec.ts`). Seeds through
 `helpers/fixture.ts`, two locations. In cloud, test 3 is the first real-SQL run of
-`applyUnitSwitch` from the pantry. 11 tests, 9 of them run in `local`:
+`applyUnitSwitch` from the pantry. 12 tests, 9 of them run in `local` (12 and 9 since the
+shelf plan's task E.5, 2026-12-02; 11 and 9 before):
 
 | Test | What it proves |
 |---|---|
 | 1 | change the package unit AND the packed amount, Update, the confirm is visible, Apply; after a reload the Info tab shows the new unit and `readStockAt` the new packed amount |
 | 2 | Cancel on the confirm writes nothing: the dialog still shows the typed unit (a present thing first), then the stored unit is read back unchanged |
-| 3 | Consumable off: the OTHER location's fractional target is rounded up too, read back with `readStockAt` |
+| 3 | Consumable off: the OTHER location's fractional target is rounded up too. Since 2026-12-02 (shelf plan, task E.5) the confirm shows Office's new Target and Refill as fields (`New target quantity at Office`, value 4), the active row as text with "Set in the quick edit." (`2.5 → 3`), and the test types 6 as Office's target; `readStockAt` reads 6 back |
+| 3b, cloud only | a location viewer (the owner demotes themself to `viewer` at Office with `setLocationRole`, through `makeGql`): Office's row is text with "You can view this location, but not change it.", Apply is off, and Rice and Office are read back unchanged. Shelf design C33 |
 | 4, cloud only | a household `member` (`addHouseholdMember` BEFORE `newUserContext` opens a page) sees the three settings read only, with the note |
 | 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
 | 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
 | 7, cloud only | an item tracked in grams: the Consumable switch is disabled and the Info tab line shows (owner decision P1) |
-| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844) and of the confirm with its location table, light and dark. `a11y.spec.ts` does not run in `cloud` |
+| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
 
 The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
 `getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,

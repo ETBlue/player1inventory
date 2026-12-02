@@ -39,8 +39,16 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import type { ItemNameMaps } from '@/lib/catalogNameInput'
 import { rowNames, rowUnitNames } from '@/lib/catalogNameRows'
-import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
+import type {
+  ConversionEdits,
+  ItemSettingsPlan,
+} from '@/lib/itemSettingsChange'
 import {
+  CONVERSION_LOCK_NOTE_KEY,
+  conversionEditState,
+  conversionsWithEdits,
+  editsFromPlan,
+  locationRolesStatus,
   planItemSettingsChange,
   recipeUpdatesFor,
   switchedToUnitOf,
@@ -196,8 +204,13 @@ function infoNameMaps(values: ItemFormValues): Required<ItemNameMaps> {
 // shows is exactly what it will write: the first write invalidates the stock
 // queries, and a preview recomputed from those must not shift under the user.
 // The plan's fields are explained in `lib/itemSettingsChange.ts`.
+//
+// `edits` are the new Target and Refill of each location, as typed in the
+// dialog (shelf design C29; plan PR E, task E.4). Only a change that turns
+// Consumable off has any: a plain unit switch stays text.
 type PendingSave = ItemSettingsPlan & {
   values: ItemFormValues
+  edits: ConversionEdits
 }
 
 function ItemInfoTab() {
@@ -211,7 +224,7 @@ function ItemInfoTab() {
   // A household member sees the item's catalog fields read only (households
   // H5 task F.5): readOnly fields, no Save and no Delete. The unit-switch
   // dialog is reached only through Save, so it cannot open either.
-  const { canEditCatalog, roleKnown } = usePermissions()
+  const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
   const deleteItem = useDeleteItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const { goBack } = useAppNavigation()
@@ -227,7 +240,7 @@ function ItemInfoTab() {
   // `useApplyUnitSwitch` — so `planItemSettingsChange` builds the stock
   // conversions in BOTH modes and the dialog lists the same rows either way.
   const { data: stocks, isError: stocksFailed } = useItemStocks(id)
-  const { data: locations } = useLocations()
+  const { data: locations, isError: locationsFailed } = useLocations()
 
   // `handleSubmit` decides whether the converted amounts dialog opens from
   // `allRecipes` and `stocks`. While either has not loaded it would count no
@@ -334,13 +347,13 @@ function ItemInfoTab() {
       // A save already waiting (not reachable today: the dialog is modal)
       // is answered "not saved" before a new one starts.
       answerPending(false)
-      setPending({
-        values,
+      const plan = {
         adjustments,
         conversions,
         toNonConsumable,
         removedFromRecipes,
-      })
+      }
+      setPending({ ...plan, values, edits: editsFromPlan(plan) })
       return new Promise<boolean>((resolve) => {
         pendingAnswerRef.current = resolve
       })
@@ -359,7 +372,8 @@ function ItemInfoTab() {
   // new unit while some locations and recipes still hold old-unit numbers,
   // mixed units, silently, with nothing surfaced to the user.
   const handleConfirmAdjustments = async () => {
-    if (!pending) return
+    // The button is off then; this is a second line of defense.
+    if (!pending || confirmBlocked) return
     // Taken now, before the first `await`: `AlertDialogAction` closes the
     // dialog right after this handler starts, and that close runs
     // `handleCancelAdjustments`, which would answer `false` first.
@@ -380,10 +394,13 @@ function ItemInfoTab() {
         itemId: id,
         updates: buildInfoUpdates(pending.values, language) as Partial<Item>,
         newNames: infoNameMaps(pending.values),
-        stockConversions: pending.conversions.map((conversion) => ({
-          locationId: conversion.locationId,
-          quantities: conversion.after as Partial<StockFields>,
-        })),
+        // The numbers the person accepted or typed in the dialog (C29).
+        stockConversions: conversionsWithEdits(pending, pending.edits).map(
+          (conversion) => ({
+            locationId: conversion.locationId,
+            quantities: conversion.after as Partial<StockFields>,
+          }),
+        ),
         recipeUpdates,
       })
     } catch (err) {
@@ -412,6 +429,22 @@ function ItemInfoTab() {
   }
 
   const hasConversions = (pending?.conversions.length ?? 0) > 0
+  // A location the person may not write (shelf design C33): its row is
+  // read-only, and the dialog's save is off before any write. A field that
+  // is not a whole number turns it off too (C29).
+  const {
+    lockedLocationIds,
+    lockedReason,
+    errors: editErrors,
+    blocked: confirmBlocked,
+  } = pending
+    ? conversionEditState(pending, pending.edits, canEditLocation, {
+        locationRoles: locationRolesStatus({
+          data: locations,
+          isError: locationsFailed,
+        }),
+      })
+    : { lockedLocationIds: [], lockedReason: null, errors: {}, blocked: false }
   const switchedToUnit = switchedToUnitOf({
     targetUnit: pending?.values.targetUnit ?? 'package',
     shownMeasurementUnit: unitName(pending?.values.measurementUnitNames ?? {}),
@@ -482,13 +515,31 @@ function ItemInfoTab() {
             )}
           </AlertDialogDescription>
 
-          {pending && <ItemSettingsChangeTables plan={pending} />}
+          {pending && (
+            <ItemSettingsChangeTables
+              plan={pending}
+              edits={pending.edits}
+              onEditsChange={(edits) =>
+                setPending((current) =>
+                  current ? { ...current, edits } : current,
+                )
+              }
+              errors={editErrors}
+              lockedLocationIds={lockedLocationIds}
+              {...(lockedReason
+                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                : {})}
+            />
+          )}
 
           <AlertDialogFooter>
             <AlertDialogCancel onClick={handleCancelAdjustments}>
               {t('common.cancel')}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmAdjustments}>
+            <AlertDialogAction
+              onClick={handleConfirmAdjustments}
+              disabled={confirmBlocked}
+            >
               {t('items.detail.recipeAdjustDialog.updateButton')}
             </AlertDialogAction>
           </AlertDialogFooter>

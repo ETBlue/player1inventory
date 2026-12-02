@@ -13,12 +13,14 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   changedStockSettings,
+  conversionsWithEdits,
   type QuickUpdateSettingsAccess,
   type QuickUpdateStockValues,
   storedStockSettings,
 } from '@/lib/itemSettingsChange'
 import {
   CLOUD_LOCATIONS,
+  cloudLocation,
   cloudRecipe,
   cloudStock,
   LOC_A,
@@ -168,6 +170,7 @@ describe('useQuickUpdateSave — cloud mode', () => {
       result.current.save(STOCK, {
         updates: changedStockSettings(FLOUR, local),
         plan,
+        stockConversions: plan.conversions,
       }),
     )
 
@@ -215,6 +218,7 @@ describe('useQuickUpdateSave — cloud mode', () => {
       result.current.save(STOCK, {
         updates: changedStockSettings(FLOUR, local),
         plan,
+        stockConversions: plan.conversions,
       }),
     )
 
@@ -268,6 +272,80 @@ describe('useQuickUpdateSave — cloud mode', () => {
     ])
   })
 
+  it('user sends the target edited in the confirm for another location', async () => {
+    // Given Flour stocked at both locations
+    const { result } = await renderWithPlan()
+
+    // When the user turns Consumable off and types 7 as the garage target in
+    // the confirm (the dialog hands over the edited conversions)
+    const local = { ...storedStockSettings(FLOUR), consumable: false }
+    const plan = planOf(result.current.settingsAccess)(local)
+    await act(() =>
+      result.current.save(STOCK, {
+        updates: changedStockSettings(FLOUR, local),
+        plan,
+        stockConversions: conversionsWithEdits(plan, {
+          [LOC_B]: { targetQuantity: '7', refillThreshold: '1' },
+        }),
+      }),
+    )
+
+    // Then the unit switch carries 7 for the garage, not the suggested 4
+    const sent = defined(
+      cloudServer.calls.useApplyUnitSwitchMutation?.[0],
+      'applyUnitSwitch call',
+    )
+    expect(sent).toMatchObject({
+      input: {
+        stockConversions: expect.arrayContaining([
+          {
+            locationId: LOC_B,
+            quantities: {
+              unpackedQuantity: 0,
+              targetQuantity: 7,
+              refillThreshold: 1,
+            },
+          },
+        ]),
+      },
+    })
+  })
+
+  it('location roles: loading until GetLocations has answered, then ready', async () => {
+    // Given GetLocations has not answered (the stub gives no data)
+    delete cloudServer.queries.useGetLocationsQuery
+    const { result, rerender } = await renderWithPlan()
+
+    // Then the confirm learns the roles are not known yet: a locked row will
+    // say "Loading data…", not "view only" (shelf design C33)
+    expect(result.current.settingsAccess.locationRoles).toBe('loading')
+    expect(result.current.settingsAccess.canEditLocation(LOC_B)).toBe(false)
+
+    // When the locations arrive
+    seedCloudHousehold(CLOUD_LOCATIONS)
+    rerender()
+
+    // Then the roles are known
+    await waitFor(() =>
+      expect(result.current.settingsAccess.locationRoles).toBe('ready'),
+    )
+  })
+
+  it('location viewer: canEditLocation is false at that location only', async () => {
+    // Given the caller is a viewer at the garage
+    seedCloudHousehold([
+      cloudLocation(LOC_A, 'Cloud Kitchen', 0),
+      { ...cloudLocation(LOC_B, 'Cloud Garage', 1), myRole: 'viewer' },
+    ])
+    const { result } = await renderWithPlan()
+
+    // Then the confirm learns the garage is view only (shelf design C33)
+    await waitFor(() =>
+      expect(result.current.settingsAccess.canEditLocation(LOC_A)).toBe(true),
+    )
+    expect(result.current.settingsAccess.canEditLocation(LOC_B)).toBe(false)
+  })
+
   it('a household member gets canEdit false and the read-only note', async () => {
     // Given the caller is a household member
     cloudServer.queries.useGetHouseholdQuery = {
@@ -317,6 +395,7 @@ describe('useQuickUpdateSave — cloud mode', () => {
       result.current.save(STOCK, {
         updates: changedStockSettings(FLOUR, local),
         plan,
+        stockConversions: plan.conversions,
       }),
     )
 
@@ -364,6 +443,7 @@ describe('useQuickUpdateSave — cloud mode', () => {
         await result.current.save(STOCK, {
           updates: changedStockSettings(FLOUR, local),
           plan,
+          stockConversions: plan.conversions,
         })
       } catch (err) {
         error = err

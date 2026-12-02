@@ -39,8 +39,13 @@ import { Switch } from '@/components/ui/switch'
 import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
+  CONVERSION_LOCK_NOTE_KEY,
+  type ConversionEdits,
   changedStockSettings,
   consumeAmountStep,
+  conversionEditState,
+  conversionsWithEdits,
+  editsFromPlan,
   planRewritesMore,
   type QuickUpdateSettingsAccess,
   type QuickUpdateSettingsChange,
@@ -91,11 +96,17 @@ interface QuickUpdateDialogProps {
 // is pressed and kept while the confirm is open, like the Info tab's
 // `PendingSave`: a refetch must not change what the person reads, and the
 // plan and the updates must describe the same change.
+//
+// `settings.stockConversions` is filled when Apply is pressed, from the
+// edits the person made in the confirm's table (shelf design C29).
 interface PendingConfirm {
   stock: QuickUpdateStockValues
-  settings: QuickUpdateSettingsChange
+  settings: Omit<QuickUpdateSettingsChange, 'stockConversions'>
   fromConsumeAmount: number
   switchedToUnit: string
+  // The new Target and Refill of each location, as typed in the confirm.
+  // Starts from the plan's suggested values (`editsFromPlan`).
+  edits: ConversionEdits
 }
 
 // `YYYY-MM-DD` string an `<input type="date">` needs — same conversion
@@ -487,6 +498,7 @@ export function QuickUpdateDialog({
     setConfirm({
       stock: stockValues(),
       settings: { updates: settingsChanges, plan },
+      edits: editsFromPlan(plan),
       fromConsumeAmount: item.consumeAmount,
       // The dialog cannot change the unit an item is tracked in, so only the
       // package unit can be new here.
@@ -499,9 +511,52 @@ export function QuickUpdateDialog({
     })
   }
 
+  // The confirm's table (shelf design C29, C33, C34). The ACTIVE location's
+  // row is set by the numbers typed in this dialog: the second write of
+  // `useQuickUpdateSave` writes them. So the row shows those numbers as
+  // text, and they are also what the first write sends for it. A location
+  // the person may not write is read-only, and Apply is off.
+  const activeLocationId = item.locationId
+  const activeRowAfter: TrackedQuantities | null = confirm
+    ? {
+        unpackedQuantity: confirm.stock.unpackedQuantity,
+        targetQuantity: confirm.stock.targetQuantity,
+        refillThreshold: confirm.stock.refillThreshold,
+      }
+    : null
+  const {
+    lockedLocationIds,
+    lockedReason,
+    errors: editErrors,
+    blocked: applyBlocked,
+  } = confirm
+    ? conversionEditState(
+        confirm.settings.plan,
+        confirm.edits,
+        settingsAccess.canEditLocation,
+        {
+          readOnlyLocationIds: activeLocationId ? [activeLocationId] : [],
+          locationRoles: settingsAccess.locationRoles,
+        },
+      )
+    : {
+        lockedLocationIds: [],
+        lockedReason: null,
+        errors: {},
+        blocked: false,
+      }
+
   function handleApply() {
-    if (!confirm) return
-    void save(confirm.stock, confirm.settings)
+    if (!confirm || applyBlocked) return
+    const stockConversions = conversionsWithEdits(
+      confirm.settings.plan,
+      confirm.edits,
+    ).map((conversion) =>
+      conversion.locationId === activeLocationId && activeRowAfter
+        ? { ...conversion, after: activeRowAfter }
+        : conversion,
+    )
+    void save(confirm.stock, { ...confirm.settings, stockConversions })
   }
 
   return (
@@ -1010,7 +1065,33 @@ export function QuickUpdateDialog({
             )}
           </AlertDialogDescription>
 
-          {confirm && <ItemSettingsChangeTables plan={confirm.settings.plan} />}
+          {confirm && (
+            <ItemSettingsChangeTables
+              plan={confirm.settings.plan}
+              edits={confirm.edits}
+              onEditsChange={(edits) =>
+                setConfirm((current) =>
+                  current ? { ...current, edits } : current,
+                )
+              }
+              errors={editErrors}
+              lockedLocationIds={lockedLocationIds}
+              {...(lockedReason
+                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                : {})}
+              {...(activeLocationId && activeRowAfter
+                ? {
+                    readOnlyRows: [
+                      {
+                        locationId: activeLocationId,
+                        after: activeRowAfter,
+                        note: t('pantry.quickUpdate.settings.activeRowNote'),
+                      },
+                    ],
+                  }
+                : {})}
+            />
+          )}
 
           <AlertDialogFooter>
             {/* The only AlertDialogCancel, so Radix focuses it when the
@@ -1023,7 +1104,7 @@ export function QuickUpdateDialog({
               spinner and Cancel would stay on. */}
             <Button
               isLoading={isPending}
-              disabled={isPending}
+              disabled={isPending || applyBlocked}
               onClick={handleApply}
             >
               {t('pantry.quickUpdate.settings.apply')}

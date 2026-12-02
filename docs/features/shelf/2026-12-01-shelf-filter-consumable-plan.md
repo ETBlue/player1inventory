@@ -377,6 +377,14 @@ because the shelf feature caused it; the quick edit design
 - Mutation checks: accept `'1.5'` → its test red; `conversionsWithEdits` also replaces
   `unpackedQuantity` → its test red; `lockedConversionLocations` lists every viewer location
   → its test red.
+- **As built (2026-12-02).** As planned, plus a fifth export: `ConversionEditErrors` and
+  `ConversionEditField` types. A missing edit counts as the suggested value (valid), and
+  `conversionsWithEdits` keeps the planned number for a field that is not whole (the caller
+  turns the save off then, so it is never written). Text is trimmed: `' 4 '` is 4. 18 new
+  tests. Mutations, each red: accept `'1.5'` (`Number.isFinite` for `Number.isInteger`) →
+  *refuses "1.5"* and *names the refill field on its own*; `unpackedQuantity` replaced →
+  *replaces only the target and the refill*; every viewer location listed → *lists only rows
+  of the plan the person may not write*.
 
 ### E.2 The table
 
@@ -396,6 +404,13 @@ because the shelf feature caused it; the quick edit design
 - Keys: `items.detail.unitSwitchDialog.wholeNumberError`, `.targetField`, `.refillField` in
   `en.json` and `tw.json` (design section 11).
 - Mutation: render inputs for a plain unit switch plan → the "no input" test red.
+- **As built (2026-12-02).** `readOnlyRows` carries `{ locationId, after, note }`, not only
+  ids: the quick edit confirm shows the DIALOG's numbers in the active row (C34), which are
+  not in the plan. A locked row is text in any plan, a unit switch too (the Info tab needs it
+  there, C33). The before value stays as visible text in front of each field. 8 tests in
+  `ItemSettingsChangeSummary.test.tsx` (new), 3 story smoke tests. Mutations, each red: the
+  edit check without `toNonConsumable` → *shows no input for a plain unit switch, even with
+  edits*; a locked row still gets fields → *user sees a location they can only view as text*.
 
 ### E.3 The quick edit confirm
 
@@ -418,6 +433,25 @@ because the shelf feature caused it; the quick edit design
 - `pantry.quickUpdate.settings.activeRowNote` in both locale files.
 - Mutation checks: send `plan.conversions` instead of the edited ones → the "edited Target
   is sent" test red; drop the locked-row rule → the viewer test red (a write is sent).
+- **As built (2026-12-02).** The C34 test failed on the code before the change, as the
+  design said: the Kitchen row showed `2.5 → 3` while the save wrote 5. Two choices differ
+  from this task's text:
+  - `QuickUpdateSettingsChange` gained `stockConversions` (required), built by the DIALOG
+    on Apply. The ACTIVE row is NOT left out: its `after` is set to the dialog's own numbers.
+    So the first write still holds every location (the old rule "after a failed second write
+    nothing is in mixed units" stays), and both writes send the same numbers for that row.
+  - `canEditLocation` reaches the dialog through `QuickUpdateSettingsAccess` (built by
+    `useQuickUpdateSave` from `usePermissions()`), not a `usePermissions()` call in the
+    dialog: the dialog's tests and stories use plain fixtures and no providers.
+  Tests: 5 in `QuickUpdateDialog.test.tsx` (*the editable confirm table*), 1 changed (the
+  location rows now hold fields), 1 story smoke test changed and 1 added
+  (`ConfirmViewOnlyLocation`), 1 in `useQuickUpdateSave.test.tsx`, 2 in
+  `useQuickUpdateSave.cloud.test.tsx`. Mutations, each red: send `plan.conversions` → *user
+  sends the target edited in the confirm* (cloud) and *…an edited target for another location,
+  and that number is written* (local); drop the locked rule → *location viewer sees their row
+  read only…* and the `ConfirmViewOnlyLocation` smoke test; drop the active read-only row →
+  the C34 test and the `ConfirmWithRecipes` smoke test; send the plan's numbers for the
+  active row → the C34 test.
 
 ### E.4 The Info tab dialog
 
@@ -428,6 +462,11 @@ because the shelf feature caused it; the quick edit design
 - Tests (`routes/items/$id.test.tsx`, local and cloud): an edited refill is written; a
   plain unit switch shows no input; a viewer location (cloud) turns Save off.
 - Mutation: ignore the edits in the write → the "edited refill is written" test red.
+- **As built (2026-12-02).** As planned. A view-only row also blocks a plain unit switch
+  (no fields there). Tests: 3 in `$id.test.tsx` and 1 in `$id/index.cloud.test.tsx`.
+  Mutations, each red: `conversionsWithEdits(pending, {})` → *user can type a new refill
+  point…, and it is written*; drop the locked rule → *location viewer sees that row read only
+  and "Update & Save" off*.
 
 ### E.5 E2E, docs and the gate
 
@@ -443,6 +482,34 @@ because the shelf feature caused it; the quick edit design
   `routes/items/CLAUDE.md` and `hooks/CLAUDE.md` (`useQuickUpdateSave`), the quick edit
   design's *Follow-up* section, `e2e/CLAUDE.md` (the new tests), `docs/INDEX.md`.
 - Gate (all six), then `pnpm test:e2e:all`.
+- **As built (2026-12-02).** `quick-edit-stock-settings.spec.ts`: test 3 checks Office's two
+  fields (4 and 1), the active row's "Set in the quick edit." and `2.5 → 3`, types 6 and reads 6
+  back. New cloud-only test 3b: the OWNER demotes themself to `viewer` at Office with
+  `setLocationRole` (through `makeGql`), not a second person made `manager` with
+  `addHouseholdMember`: `canEditLocation` reads only the location role, so the household role
+  does not change the result, and one browser is enough. The confirm axe scan runs twice (the
+  fields, then an error), light and dark, local and cloud. `consumable-items.spec.ts`: the
+  Flour test types 2 as the refill point and reads `[2, 0, 4, 2]`; its old `/2000\D+4/`
+  text check no longer matched (the 4 is now a field value) and was replaced; its axe scan
+  of the dialog runs with the fields and with an error. Runs: `--project=local` 18 passed,
+  4 skipped (cloud only); `--project=cloud` 22 passed. E2E mutations, both red in `cloud`:
+  the save hook sends `plan.conversions` → test 3 (`toEqual`, Office target 4 instead of 6);
+  the locked-row rule dropped → test 3b (`toBeDisabled`: received enabled). The full
+  `pnpm test:e2e:all` is left to the main session.
+- **As built: review fixes (2026-12-02).**
+
+  | Fix | What | Proved by |
+  |---|---|---|
+  | a view-only row blocks a plain unit switch (Info tab) | new cloud test in `$id/index.cloud.test.tsx`: viewer at LOC_B, "Track in measurement" off | limiting the lock to `pending?.toNonConsumable` → red |
+  | the field error goes under the field (C29) | its own block under the field, `whitespace-normal`; the field cells lose `whitespace-nowrap` | the old layout (also with `whitespace-normal` added) → red |
+  | wording | `New target quantity at {location}` / 「{location} 的新目標數量」, `New refill threshold at {location}` / 「{location} 的新補貨門檻」, `Set in the quick edit.` / 「已在快速編輯中設定。」 | the tests with the new texts were red before the locale change |
+  | no untrue "view only" while roles load | `locationRolesStatus` and `conversionEditState(…).lockedReason`; a locked row says `common.loadingData` ("Loading data…" / 「正在讀取資料…」) or `common.locationsReadFailed`; the save stays off. **PR B: reuse `common.loadingData`** | dialog and helper tests red first; Info tab test red when the note is not passed; hook test red when `locationRoles` is always `ready` |
+  | one blocked rule | `conversionEditState` in `lib/itemSettingsChange.ts`, used by both dialogs | the existing tests passed unchanged; dropping the read-only filter → red |
+
+  Found while testing: on the Info tab, and in the quick edit settings, the "loading" case
+  cannot be reached in cloud: `usePermissions().canEditCatalog` also waits for
+  `GetLocations`, so there is no Save (and no editable setting) until it answers. Only
+  "failed" can be reached there. The loading note is still in place for PR B.
 
 ## PR B: web
 

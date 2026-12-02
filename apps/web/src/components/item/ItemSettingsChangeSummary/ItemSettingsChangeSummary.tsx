@@ -1,5 +1,14 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
+import { Input } from '@/components/ui/input'
+import type {
+  ConversionEditErrors,
+  ConversionEditField,
+  ConversionEdits,
+  ItemSettingsPlan,
+  StockConversion,
+} from '@/lib/itemSettingsChange'
+import type { TrackedQuantities } from '@/lib/quantityUtils'
 
 // What else a change to an item's stock settings rewrites, shown before the
 // save: the recipes the item leaves, each location's numbers and the recipe
@@ -74,14 +83,112 @@ export function ItemSettingsChangeLines({
   )
 }
 
+// A row shown as text with a note, whatever the edits say. The quick edit
+// confirm uses it for the ACTIVE location (shelf design C34): that row is
+// written by the dialog's own stock write, so it shows the numbers typed in
+// the dialog (`after`), not the plan's.
+export interface ReadOnlyConversionRow {
+  locationId: string
+  after: TrackedQuantities
+  note: string
+}
+
 export interface ItemSettingsChangeTablesProps {
-  plan: Pick<ItemSettingsPlan, 'conversions' | 'adjustments'>
+  plan: Pick<ItemSettingsPlan, 'conversions' | 'adjustments'> &
+    Partial<Pick<ItemSettingsPlan, 'toNonConsumable'>>
+  // The editable conversion table (shelf design C29, C30). With `edits` and a
+  // `toNonConsumable` plan, each row's Target and Refill are number fields.
+  // Without `edits` the table is text only, as before. A plain unit switch
+  // stays text even with `edits`: it can give decimals in a measurement unit.
+  edits?: ConversionEdits
+  onEditsChange?: (edits: ConversionEdits) => void
+  // From `conversionEditErrors`: the fields to mark invalid.
+  errors?: ConversionEditErrors
+  // Locations the person may not write (C33, `lockedConversionLocations`).
+  // Their rows are text with `common.locationViewOnly`, in any plan.
+  lockedLocationIds?: string[]
+  // The note under a locked row. Default: `common.locationViewOnly`. The
+  // caller passes another one while the roles load or failed to load
+  // (`conversionEditState().lockedReason`).
+  lockedNote?: string
+  readOnlyRows?: ReadOnlyConversionRow[]
 }
 
 export function ItemSettingsChangeTables({
   plan,
+  edits,
+  onEditsChange,
+  errors,
+  lockedLocationIds,
+  lockedNote,
+  readOnlyRows,
 }: ItemSettingsChangeTablesProps) {
   const { t } = useTranslation()
+  const idPrefix = useId()
+  const editable = edits !== undefined && plan.toNonConsumable === true
+
+  const setField = (
+    c: StockConversion,
+    field: ConversionEditField,
+    text: string,
+  ) => {
+    const current = edits?.[c.locationId] ?? {
+      targetQuantity: String(c.after.targetQuantity),
+      refillThreshold: String(c.after.refillThreshold),
+    }
+    onEditsChange?.({
+      ...edits,
+      [c.locationId]: { ...current, [field]: text },
+    })
+  }
+
+  const renderField = (
+    c: StockConversion,
+    index: number,
+    field: ConversionEditField,
+  ) => {
+    const inputId = `${idPrefix}-${index}-${field}`
+    const errorId = `${inputId}-error`
+    const invalid = errors?.[c.locationId]?.[field] !== undefined
+    const text = edits?.[c.locationId]?.[field] ?? String(c.after[field])
+    // The error goes UNDER the field (C29), in a block that may wrap, so on
+    // a 390 px phone the table does not scroll sideways for it.
+    return (
+      <div>
+        <div className="flex items-center gap-1 whitespace-nowrap">
+          <span>{c.before[field]} →</span>
+          <div className="w-16">
+            <Input
+              id={inputId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              className="h-7 text-right"
+              value={text}
+              onChange={(e) => setField(c, field, e.target.value)}
+              aria-label={t(
+                field === 'targetQuantity'
+                  ? 'items.detail.unitSwitchDialog.targetField'
+                  : 'items.detail.unitSwitchDialog.refillField',
+                { location: c.locationName },
+              )}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? errorId : undefined}
+            />
+          </div>
+        </div>
+        {invalid && (
+          <p
+            id={errorId}
+            className="mt-1 whitespace-normal text-xs text-importance-destructive-foreground"
+          >
+            {t('items.detail.unitSwitchDialog.wholeNumberError')}
+          </p>
+        )}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -108,20 +215,51 @@ export function ItemSettingsChangeTables({
               </tr>
             </thead>
             <tbody>
-              {plan.conversions.map((c) => (
-                <tr key={c.locationId}>
-                  <td className="pr-2">{c.locationName}</td>
-                  <td className="pr-2 whitespace-nowrap">
-                    {c.before.unpackedQuantity} → {c.after.unpackedQuantity}
-                  </td>
-                  <td className="pr-2 whitespace-nowrap">
-                    {c.before.targetQuantity} → {c.after.targetQuantity}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {c.before.refillThreshold} → {c.after.refillThreshold}
-                  </td>
-                </tr>
-              ))}
+              {plan.conversions.map((c, index) => {
+                const locked = lockedLocationIds?.includes(c.locationId)
+                const readOnlyRow = readOnlyRows?.find(
+                  (r) => r.locationId === c.locationId,
+                )
+                // A locked row is text, with the plan's values. A read-only
+                // row is text, with the values its caller gives.
+                const note = locked
+                  ? (lockedNote ?? t('common.locationViewOnly'))
+                  : readOnlyRow?.note
+                const after =
+                  !locked && readOnlyRow ? readOnlyRow.after : c.after
+                const asFields = editable && !locked && !readOnlyRow
+                return (
+                  <tr key={c.locationId} className="align-top">
+                    <td className="pr-2">
+                      {c.locationName}
+                      {note && (
+                        <span className="block text-xs text-foreground-muted">
+                          {note}
+                        </span>
+                      )}
+                    </td>
+                    <td className="pr-2 whitespace-nowrap">
+                      {c.before.unpackedQuantity} → {after.unpackedQuantity}
+                    </td>
+                    <td
+                      className={
+                        asFields ? 'pr-2 align-top' : 'pr-2 whitespace-nowrap'
+                      }
+                    >
+                      {asFields
+                        ? renderField(c, index, 'targetQuantity')
+                        : `${c.before.targetQuantity} → ${after.targetQuantity}`}
+                    </td>
+                    <td
+                      className={asFields ? 'align-top' : 'whitespace-nowrap'}
+                    >
+                      {asFields
+                        ? renderField(c, index, 'refillThreshold')
+                        : `${c.before.refillThreshold} → ${after.refillThreshold}`}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

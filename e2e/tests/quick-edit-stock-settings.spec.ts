@@ -394,15 +394,28 @@ test('user can turn Consumable off and the other location is rounded up too', as
   // When the user presses Update
   await pantry.submitQuickUpdate()
 
-  // Then the confirm lists Office's numbers, before and after
+  // Then the confirm lists Office's numbers: opened stock as text, and the
+  // new Target and Refill as fields with the suggested whole numbers (shelf
+  // design C29)
   const confirm = pantry.getSettingsConfirmDialog()
   await expect(confirm).toBeVisible()
   const officeRow = confirm.getByRole('row').filter({ hasText: 'Office' })
   await expect(officeRow).toContainText('0.5 → 0')
-  await expect(officeRow).toContainText('3.5 → 4')
-  await expect(officeRow).toContainText('0.5 → 1')
+  const officeTarget = confirm.getByRole('spinbutton', {
+    name: 'New target quantity at Office',
+  })
+  await expect(officeTarget).toHaveValue('4')
+  await expect(
+    confirm.getByRole('spinbutton', { name: 'New refill threshold at Office' }),
+  ).toHaveValue('1')
+  // And the active location's row shows the numbers of this dialog, as text
+  // (C34)
+  const homeRow = confirm.getByRole('row').filter({ hasText: 'My Home' })
+  await expect(homeRow).toContainText('Set in the quick edit.')
+  await expect(homeRow).toContainText('2.5 → 3')
 
-  // When the user applies
+  // When the user types 6 as Office's new target and applies
+  await officeTarget.fill('6')
   await pantry.applySettingsChange()
 
   // Then the item is not consumable, and Office is in whole packs too
@@ -417,7 +430,7 @@ test('user can turn Consumable off and the other location is rounded up too', as
     .toEqual({
       packedQuantity: 1,
       unpackedQuantity: 0,
-      targetQuantity: 4,
+      targetQuantity: 6,
       refillThreshold: 1,
     })
   expect(await stockNumbers(page, request, baseURL, RICE, home)).toEqual({
@@ -426,6 +439,65 @@ test('user can turn Consumable off and the other location is rounded up too', as
     targetQuantity: 3,
     refillThreshold: 2,
   })
+})
+
+test('location viewer sees that location read only in the confirm, and Apply is off', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(baseURL !== CLOUD_WEB_URL, 'cloud mode only')
+  test.setTimeout(60000)
+  // Given Rice at My Home and at Office, and the owner made only a viewer at
+  // Office (an owner may change their own location role, households H5c).
+  // Before shelf design C33 the confirm let them press Apply, and the server
+  // refused the whole write with FORBIDDEN.
+  const locationIds = await seedFixture(page, request, baseURL)
+  const home = locationIds[HOME] as string
+  const office = locationIds[OFFICE] as string
+  await makeGql(request)(
+    `mutation ($locationId: ID!, $userId: ID!) {
+      setLocationRole(locationId: $locationId, userId: $userId, role: viewer) {
+        userId
+      }
+    }`,
+    { locationId: office, userId: E2E_USER_ID },
+  )
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+
+  // When the user turns Consumable off and presses Update
+  await openSettingsOf(pantry, 'Rice')
+  await pantry.getQuickUpdateConsumableSwitch().click()
+  await pantry.submitQuickUpdate()
+
+  // Then Office is text with the reason, and Apply is off
+  const confirm = pantry.getSettingsConfirmDialog()
+  const officeRow = confirm.getByRole('row').filter({ hasText: 'Office' })
+  await expect(officeRow).toContainText(
+    'You can view this location, but not change it.',
+  )
+  await expect(officeRow).toContainText('3.5 → 4')
+  await expect(
+    confirm.getByRole('spinbutton', { name: 'New target quantity at Office' }),
+  ).toHaveCount(0)
+  await expect(
+    confirm.getByRole('button', { name: 'Apply', exact: true }),
+  ).toBeDisabled()
+
+  // And nothing was written: Rice is still consumable, Office unchanged
+  expect(
+    (await readItemSettings(page, request, baseURL, RICE))?.consumable,
+  ).toBe(true)
+  expect(await stockNumbers(page, request, baseURL, RICE, office)).toEqual({
+    packedQuantity: 1,
+    unpackedQuantity: 0.5,
+    targetQuantity: 3.5,
+    refillThreshold: 0.5,
+  })
+  expect(
+    (await stockNumbers(page, request, baseURL, RICE, home))?.targetQuantity,
+  ).toBe(2.5)
 })
 
 test('household member sees the stock settings read only', async ({
@@ -698,7 +770,19 @@ async function scanSettingsConfirm(
   await expect(
     confirm.getByRole('row').filter({ hasText: 'Office' }),
   ).toBeVisible()
+  // With the number fields (shelf design C29)
+  const officeTarget = confirm.getByRole('spinbutton', {
+    name: 'New target quantity at Office',
+  })
+  await expect(officeTarget).toHaveValue('4')
   await injectAxe(page)
+  await checkDialogA11y(page, '[role="alertdialog"]')
+
+  // And with a field error
+  await officeTarget.fill('1.5')
+  await expect(
+    confirm.getByText('Enter a whole number, 0 or more.'),
+  ).toBeVisible()
   await checkDialogA11y(page, '[role="alertdialog"]')
 }
 
