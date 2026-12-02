@@ -390,17 +390,38 @@ export function lockedConversionLocations(
     .filter((locationId) => !canEditLocation(locationId))
 }
 
+// Whether the person's location roles are known. Cloud: `GetLocations` may
+// not have answered yet, or may have failed with nothing cached; then
+// `canEditLocation` is false for every location, which is not "view only".
+// Local mode: always `ready`.
+export type LocationRolesStatus = 'ready' | 'loading' | 'failed'
+
+export function locationRolesStatus(locations: {
+  data: unknown
+  isError: boolean
+}): LocationRolesStatus {
+  if (locations.data !== undefined) return 'ready'
+  return locations.isError ? 'failed' : 'loading'
+}
+
 // The one "may this conversion be saved?" rule of the dialogs that show an
 // editable table (shelf design C29, C33): the quick edit confirm, the Info
 // tab's dialog, and the shelf "Add to shelf" dialog (PR B).
 //
 // - `lockedLocationIds`: rows the person may not write. Each one blocks.
+// - `lockedReason`: what the locked rows say. `viewOnly` once the roles are
+//   known (`common.locationViewOnly`); `loading` while they load
+//   (`common.loadingData`); `readFailed` when they could not be read
+//   (`common.locationsReadFailed`). `null` when no row is locked.
 // - `errors`: fields that are not a whole number, 0 or more. Only the rows
 //   the person can edit count: a locked row and a row in
 //   `readOnlyLocationIds` (shown as text by the caller) are left out.
 // - `blocked`: the save button is off.
+export type ConversionLockReason = 'viewOnly' | 'loading' | 'readFailed'
+
 export interface ConversionEditState {
   lockedLocationIds: string[]
+  lockedReason: ConversionLockReason | null
   errors: ConversionEditErrors
   blocked: boolean
 }
@@ -409,7 +430,13 @@ export function conversionEditState(
   plan: Pick<ItemSettingsPlan, 'conversions' | 'toNonConsumable'>,
   edits: ConversionEdits,
   canEditLocation: (locationId: string) => boolean,
-  readOnlyLocationIds: readonly string[] = [],
+  {
+    readOnlyLocationIds = [],
+    locationRoles = 'ready',
+  }: {
+    readOnlyLocationIds?: readonly string[]
+    locationRoles?: LocationRolesStatus
+  } = {},
 ): ConversionEditState {
   const lockedLocationIds = lockedConversionLocations(plan, canEditLocation)
   const errors = Object.fromEntries(
@@ -419,11 +446,27 @@ export function conversionEditState(
         !readOnlyLocationIds.includes(locationId),
     ),
   )
+  const lockedReason: ConversionLockReason | null =
+    lockedLocationIds.length === 0
+      ? null
+      : locationRoles === 'loading'
+        ? 'loading'
+        : locationRoles === 'failed'
+          ? 'readFailed'
+          : 'viewOnly'
   return {
     lockedLocationIds,
+    lockedReason,
     errors,
     blocked: lockedLocationIds.length > 0 || Object.keys(errors).length > 0,
   }
+}
+
+// The key of the note a locked row shows, by `lockedReason`.
+export const CONVERSION_LOCK_NOTE_KEY: Record<ConversionLockReason, string> = {
+  viewOnly: 'common.locationViewOnly',
+  loading: 'common.loadingData',
+  readFailed: 'common.locationsReadFailed',
 }
 
 // The unit the item is counted in after a settings change, for the
@@ -643,6 +686,10 @@ export interface QuickUpdateSettingsAccess {
   // they may not write makes the confirm's row read-only and Apply off
   // (shelf design C33).
   canEditLocation: (locationId: string) => boolean
+  // Whether the location roles behind `canEditLocation` are known yet
+  // (`locationRolesStatus`). While not, a locked row says why instead of
+  // "view only".
+  locationRoles: LocationRolesStatus
 }
 
 // The plan rewrites more than the item: recipe amounts, other locations'

@@ -2368,4 +2368,32 @@ describe('QuickUpdateDialog — the editable confirm table', () => {
     await user.click(applyButton())
     expect(onSubmit).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['loading', 'Loading data…'],
+    [
+      'failed',
+      'Could not load your locations, so this cannot be saved. Reload the page to try again.',
+    ],
+  ] as const)('user sees why Apply is off while the location roles are %s, and no view-only note', async (roles, text) => {
+    // Given the location roles are not known yet (cloud: GetLocations has
+    // not answered, or failed with nothing cached): canEditLocation is false
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(
+      item,
+      onSubmit,
+      accessFor({ canEditLocation: () => false, locationRoles: roles }),
+    )
+    await turnOffAndConfirm(user)
+
+    // Then the garage row says why, not "view only", and Apply is off
+    expect(confirmRow('my Garage')[0]).toBe(`my Garage${text}`)
+    expect(
+      within(confirmDialog()).queryByText(
+        'You can view this location, but not change it.',
+      ),
+    ).not.toBeInTheDocument()
+    expect(applyButton()).toBeDisabled()
+  })
 })

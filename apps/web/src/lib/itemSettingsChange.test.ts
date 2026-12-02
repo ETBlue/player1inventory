@@ -762,7 +762,12 @@ describe('the editable conversion table', () => {
           editsFromPlan(nonConsumablePlan),
           () => true,
         ),
-      ).toEqual({ lockedLocationIds: [], errors: {}, blocked: false })
+      ).toEqual({
+        lockedLocationIds: [],
+        lockedReason: null,
+        errors: {},
+        blocked: false,
+      })
     })
 
     it('is blocked by a row the person may not write', () => {
@@ -772,6 +777,25 @@ describe('the editable conversion table', () => {
         (id) => id !== 'loc-office',
       )
       expect(state.lockedLocationIds).toEqual(['loc-office'])
+      expect(state.lockedReason).toBe('viewOnly')
+      expect(state.blocked).toBe(true)
+    })
+
+    // While the location roles load, `canEditLocation` is false everywhere.
+    // That is not "view only": the row says the data is loading, or that it
+    // could not be read. The save stays off either way.
+    it.each([
+      ['loading', 'loading'],
+      ['failed', 'readFailed'],
+    ] as const)('names the reason when the roles are %s', (roles, reason) => {
+      const state = conversionEditState(
+        nonConsumablePlan,
+        editsFromPlan(nonConsumablePlan),
+        () => false,
+        { locationRoles: roles },
+      )
+      expect(state.lockedLocationIds).toEqual(['loc-home', 'loc-office'])
+      expect(state.lockedReason).toBe(reason)
       expect(state.blocked).toBe(true)
     })
 
@@ -800,10 +824,11 @@ describe('the editable conversion table', () => {
           'loc-home': { targetQuantity: '', refillThreshold: '2' },
         },
         () => true,
-        ['loc-home'],
+        { readOnlyLocationIds: ['loc-home'] },
       )
       expect(state).toEqual({
         lockedLocationIds: [],
+        lockedReason: null,
         errors: {},
         blocked: false,
       })

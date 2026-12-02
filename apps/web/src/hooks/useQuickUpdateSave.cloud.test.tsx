@@ -311,6 +311,26 @@ describe('useQuickUpdateSave — cloud mode', () => {
     })
   })
 
+  it('location roles: loading until GetLocations has answered, then ready', async () => {
+    // Given GetLocations has not answered (the stub gives no data)
+    delete cloudServer.queries.useGetLocationsQuery
+    const { result, rerender } = await renderWithPlan()
+
+    // Then the confirm learns the roles are not known yet: a locked row will
+    // say "Loading data…", not "view only" (shelf design C33)
+    expect(result.current.settingsAccess.locationRoles).toBe('loading')
+    expect(result.current.settingsAccess.canEditLocation(LOC_B)).toBe(false)
+
+    // When the locations arrive
+    seedCloudHousehold(CLOUD_LOCATIONS)
+    rerender()
+
+    // Then the roles are known
+    await waitFor(() =>
+      expect(result.current.settingsAccess.locationRoles).toBe('ready'),
+    )
+  })
+
   it('location viewer: canEditLocation is false at that location only', async () => {
     // Given the caller is a viewer at the garage
     seedCloudHousehold([

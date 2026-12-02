@@ -39,6 +39,7 @@ import { Switch } from '@/components/ui/switch'
 import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
+  CONVERSION_LOCK_NOTE_KEY,
   type ConversionEdits,
   changedStockSettings,
   consumeAmountStep,
@@ -525,6 +526,7 @@ export function QuickUpdateDialog({
     : null
   const {
     lockedLocationIds,
+    lockedReason,
     errors: editErrors,
     blocked: applyBlocked,
   } = confirm
@@ -532,9 +534,17 @@ export function QuickUpdateDialog({
         confirm.settings.plan,
         confirm.edits,
         settingsAccess.canEditLocation,
-        activeLocationId ? [activeLocationId] : [],
+        {
+          readOnlyLocationIds: activeLocationId ? [activeLocationId] : [],
+          locationRoles: settingsAccess.locationRoles,
+        },
       )
-    : { lockedLocationIds: [], errors: {}, blocked: false }
+    : {
+        lockedLocationIds: [],
+        lockedReason: null,
+        errors: {},
+        blocked: false,
+      }
 
   function handleApply() {
     if (!confirm || applyBlocked) return
@@ -1066,6 +1076,9 @@ export function QuickUpdateDialog({
               }
               errors={editErrors}
               lockedLocationIds={lockedLocationIds}
+              {...(lockedReason
+                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                : {})}
               {...(activeLocationId && activeRowAfter
                 ? {
                     readOnlyRows: [

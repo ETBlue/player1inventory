@@ -238,6 +238,21 @@ describe('ItemSettingsChangeTables', () => {
     ).toBeInTheDocument()
   })
 
+  it("shows the caller's note on a locked row in place of the view-only one", () => {
+    // The location roles are still loading (C33): not "view only" yet
+    render(
+      <ItemSettingsChangeTables
+        plan={nonConsumablePlan}
+        lockedLocationIds={['loc-office']}
+        lockedNote="Loading data…"
+      />,
+    )
+    expect(screen.getByText('Loading data…')).toBeInTheDocument()
+    expect(
+      screen.queryByText('You can view this location, but not change it.'),
+    ).not.toBeInTheDocument()
+  })
+
   it('shows a view-only location as text in a plain unit switch too', () => {
     render(
       <ItemSettingsChangeTables

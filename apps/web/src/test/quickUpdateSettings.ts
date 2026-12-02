@@ -24,6 +24,7 @@ export const EDITABLE_SETTINGS: QuickUpdateSettingsAccess = {
   plan: () => EMPTY_PLAN,
   readsFailed: false,
   canEditLocation: () => true,
+  locationRoles: 'ready',
 }
 
 // A household member: the role is known and may not change the catalog.
@@ -34,6 +35,7 @@ export const READ_ONLY_SETTINGS: QuickUpdateSettingsAccess = {
   plan: () => EMPTY_PLAN,
   readsFailed: false,
   canEditLocation: () => true,
+  locationRoles: 'ready',
 }
 
 // The recipes or the item's stock rows are not read yet: no plan.
@@ -44,4 +46,5 @@ export const LOADING_SETTINGS: QuickUpdateSettingsAccess = {
   plan: null,
   readsFailed: false,
   canEditLocation: () => true,
+  locationRoles: 'ready',
 }

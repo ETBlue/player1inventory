@@ -6,6 +6,8 @@
   },
   "common": {
     "locationViewOnly": "You can view this location, but not change it.",
+    "loadingData": "Loading data…",
+    "locationsReadFailed": "Could not load your locations, so this cannot be saved. Reload the page to try again.",
     "lostLocationAccess": "You no longer have access to {{location}}.",
     "cancel": "Cancel",
     "delete": "Delete",

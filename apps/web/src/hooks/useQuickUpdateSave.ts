@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import {
   type ItemSettingsPlan,
+  locationRolesStatus,
   planItemSettingsChange,
   planRewritesMore,
   type QuickUpdateSettingsAccess,
@@ -60,7 +61,11 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   const { data: stocks, isError: stocksFailed } = useItemStocks(itemId)
   // Only names and orders the plan's rows; a missing name falls back to the
   // location id. So the plan does not wait for it (the Info tab's rule).
-  const { data: locations } = useLocations()
+  const { data: locations, isError: locationsFailed } = useLocations()
+  const locationRoles = locationRolesStatus({
+    data: locations,
+    isError: locationsFailed,
+  })
 
   // Keyed on `data`, not `isLoading`: a read that failed with nothing cached
   // has no data and is not loading either.
@@ -94,8 +99,17 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       plan,
       readsFailed,
       canEditLocation,
+      locationRoles,
     }),
-    [canEditCatalog, roleKnown, mode, plan, readsFailed, canEditLocation],
+    [
+      canEditCatalog,
+      roleKnown,
+      mode,
+      plan,
+      readsFailed,
+      canEditLocation,
+      locationRoles,
+    ],
   )
 
   const { mutateAsync: updateItemAsync } = updateItem

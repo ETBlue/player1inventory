@@ -44,9 +44,11 @@ import type {
   ItemSettingsPlan,
 } from '@/lib/itemSettingsChange'
 import {
+  CONVERSION_LOCK_NOTE_KEY,
   conversionEditState,
   conversionsWithEdits,
   editsFromPlan,
+  locationRolesStatus,
   planItemSettingsChange,
   recipeUpdatesFor,
   switchedToUnitOf,
@@ -238,7 +240,7 @@ function ItemInfoTab() {
   // `useApplyUnitSwitch` — so `planItemSettingsChange` builds the stock
   // conversions in BOTH modes and the dialog lists the same rows either way.
   const { data: stocks, isError: stocksFailed } = useItemStocks(id)
-  const { data: locations } = useLocations()
+  const { data: locations, isError: locationsFailed } = useLocations()
 
   // `handleSubmit` decides whether the converted amounts dialog opens from
   // `allRecipes` and `stocks`. While either has not loaded it would count no
@@ -432,11 +434,17 @@ function ItemInfoTab() {
   // is not a whole number turns it off too (C29).
   const {
     lockedLocationIds,
+    lockedReason,
     errors: editErrors,
     blocked: confirmBlocked,
   } = pending
-    ? conversionEditState(pending, pending.edits, canEditLocation)
-    : { lockedLocationIds: [], errors: {}, blocked: false }
+    ? conversionEditState(pending, pending.edits, canEditLocation, {
+        locationRoles: locationRolesStatus({
+          data: locations,
+          isError: locationsFailed,
+        }),
+      })
+    : { lockedLocationIds: [], lockedReason: null, errors: {}, blocked: false }
   const switchedToUnit = switchedToUnitOf({
     targetUnit: pending?.values.targetUnit ?? 'package',
     shownMeasurementUnit: unitName(pending?.values.measurementUnitNames ?? {}),
@@ -518,6 +526,9 @@ function ItemInfoTab() {
               }
               errors={editErrors}
               lockedLocationIds={lockedLocationIds}
+              {...(lockedReason
+                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                : {})}
             />
           )}
 

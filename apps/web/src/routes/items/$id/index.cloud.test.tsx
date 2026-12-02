@@ -573,6 +573,47 @@ describe('Item info tab "Mark as not consumable?" with a view-only location — 
     expect(sentSwitches).toHaveLength(0)
   })
 
+  // When GetLocations failed with nothing cached, `canEditLocation` is false
+  // for every location. That is not "view only", so the rows say why.
+  // (While GetLocations is only LOADING, the Info tab shows no Save at all:
+  // `usePermissions().canEditCatalog` waits for the locations too, so the
+  // dialog cannot open. The loading note is tested in the quick edit
+  // dialog's tests and in `conversionEditState`'s.)
+  it.each([
+    [
+      'failed',
+      {
+        request: getLocationsMock.request,
+        maxUsageCount: Number.POSITIVE_INFINITY,
+        error: new Error('network down'),
+      },
+      'Could not load your locations, so this cannot be saved. Reload the page to try again.',
+    ],
+  ])('user sees why "Update & Save" is off while the locations are %s', async (_state, locationsMock, text) => {
+    const user = userEvent.setup()
+    renderInfoTab(
+      MOCKS.map((m) => (m === getLocationsMock ? locationsMock : m)),
+    )
+    await screen.findByDisplayValue('Flour')
+
+    // When the user turns Consumable off and saves
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then each row says why, no row says "view only", and the save is off
+    expect(within(dialog).getAllByText(text).length).toBeGreaterThan(0)
+    expect(
+      within(dialog).queryByText(
+        'You can view this location, but not change it.',
+      ),
+    ).not.toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(sentSwitches).toHaveLength(0)
+  })
+
   it('location viewer sees that row read only and "Update & Save" off, and nothing is sent', async () => {
     const user = userEvent.setup()
 
