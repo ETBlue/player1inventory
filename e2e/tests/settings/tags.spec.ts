@@ -854,7 +854,8 @@ test('user can create a tag with a parent tag', async ({ page, baseURL }) => {
   // Then: "Grilled Chicken" badge appears in the tags list
   // Child tags (depth >= 1) are drag-disabled, so no role="button" from dnd-kit.
   // Match by text content rendered inside the Badge div: "{name} (0)"
-  // (src/routes/settings/household/tags/index.tsx — DraggableTagBadge renders TagBadge inside a div)
+  // (src/routes/settings/household/tags/index.tsx — DraggableTagBadge renders
+  // TagBadge inside a link when the tag cannot be dragged)
   await expect(page.getByText(/^Grilled Chicken \(\d+\)$/)).toBeVisible()
 })
 
@@ -960,4 +961,48 @@ test('user can delete a parent tag with cascade (deletes child tags too)', async
   // And: both "Chicken" and "Grilled Chicken" are gone
   await expect(tagsPage.getTagBadge('Chicken')).not.toBeVisible()
   await expect(page.getByText(/^Grilled Chicken \(\d+\)$/)).not.toBeVisible()
+})
+
+// A11y keyboard sweep (docs/global/bugs/2026-12-03-bug-a11y-keyboard-sweep.md).
+// The unit test runs in jsdom. This one runs in a real browser, where dnd-kit's
+// keyboard sensor also listens, so it proves Enter opens the page and does
+// not start a drag.
+test('user can open a tag from the keyboard on the tags list', async ({
+  page,
+  baseURL,
+}) => {
+  const tagsPage = new TagsPage(page)
+
+  // Given a tag type with one tag
+  if (baseURL === CLOUD_WEB_URL) {
+    await tagsPage.navigateTo()
+    await tagsPage.clickNewTagType()
+    await tagsPage.fillTagTypeName('Storage')
+    await tagsPage.submitTagTypeDialog()
+    await expect(tagsPage.getTagTypeCard('Storage')).toBeVisible()
+    await tagsPage.clickNewTag('Storage')
+    await tagsPage.fillTagName('Dairy')
+    await tagsPage.submitTagDialog()
+  } else {
+    await seedTags(
+      page,
+      [{ name: 'Storage' }],
+      [{ name: 'Dairy', typeIndex: 0 }],
+    )
+    await tagsPage.navigateTo()
+  }
+  const tag = tagsPage.getTagBadge('Dairy')
+  await expect(tag).toBeVisible()
+
+  // When the focus is on the tag (the unit test proves Tab reaches it)
+  // and the user presses Enter
+  await tag.focus()
+  await expect(tag).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  // Then the tag page opens, and no drag started
+  await expect(page).toHaveURL(/\/settings\/household\/tags\/[^/]+$/)
+  // Name input of TagInfoForm, label "Name"
+  // (src/components/tag/TagInfoForm/TagInfoForm.tsx)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Dairy')
 })
