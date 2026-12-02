@@ -1966,6 +1966,29 @@ passed (a negative control: no WCAG rule asks for one).
 **Find a fold by the id of its TW input** (`details` filtered by `#name-tw`): the Info tab
 has three folds. A fold is a `<details>`: check its `open` attribute.
 
+### `catalog-names.spec.ts` — template suggestions (catalog names PR 6, 2026-12-02)
+
+Task P.5 added 2 tests and 2 cloud axe scans to the same spec. The household is EMPTY
+(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are
+missing. Every write is read back from the BACKEND with `expect.poll` (`readTemplateItem`,
+`readTags`: IndexedDB in `local`, GraphQL in `cloud`).
+
+| Test | What it proves | Mutation that turned it red (`local`) |
+|---|---|---|
+| *user can apply a template to a new item* | in a TW app, "milk" in the pantry Add dialog lists 牛奶 · Milk; the unit group and the consume row start checked; Apply, then 不要建立 at the tags dialog, then Create. The Info tab shows 瓶, 毫升, 936 and 250, and the item stores both names of the name and the two units, 936, 250, `measurement` and no tag | `NewItemDialog` create without the applied `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
+| *user can create missing template tags* | in an EN app, Apply then **Create tags**: the household gets Refrigerated, Food & Dining and Drinks with both names, Drinks under Food & Dining, the two types Category and Preservation; the item gets Refrigerated and Drinks, not the parent | the made tags not added to `tagIds` (`ApplyItemTemplateDialog`): the poll timed out; the child created with no `parentId` (`runTemplateTagPlan`): `parentIsFood` false |
+| *… without accessibility violations in cloud, light / dark mode* | axe on the Add item dialog with its "Suggested names" group, the apply dialog, then the create tags dialog, cloud only | — |
+
+`a11y.spec.ts` gained 4 scans (`local` and `pwa`), light and dark: the same three dialogs
+(`scanTemplateDialogs`), and the tag detail page with "froz" typed, so the
+`TemplateSuggestions` popover list is open. Each dialog has a filled primary button, so the
+dialog scans use `checkDialogA11y` (the known `opacity-90` contrast defect). A dialog is
+found for the scan by its id (`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
+Proved by mutation: a choice row's `Label` without `htmlFor` failed the apply dialog scan
+with five `button-name` violations.
+
+First run (2026-12-02): `local` 2 passed (the cloud scans skip), `cloud` 4 passed.
+
 ### Location order is assigned differently in the two modes — keep the default first
 
 | Helper | How it assigns `order` |

@@ -1665,7 +1665,7 @@ keep tested.
   Create row shows, and without a template whose name an item already has. So the name list and
   the unit list are never two popovers.
 - Wired fields and their pick placeholders for P.3 (each a `_picked…Template` state with a
-  `TODO(P.3)` comment): `ItemForm` (item Info tab), `NewItemDialog`, `TagInfoForm` (tag Info page
+  TODO comment for P.3, all removed in P.3): `ItemForm` (item Info tab), `NewItemDialog`, `TagInfoForm` (tag Info page
   and the Settings › Tags Add Tag dialog), `TagTypeInfoForm` (its create dialog and
   `EditTagTypeDialog`), `VendorInfoForm`, `NewVendorDialog`, and in the routes
   `routes/items/$id/tags.tsx` (New Tag, New Tag Type) and `routes/items/$id/vendors.tsx`
@@ -1725,7 +1725,7 @@ keep tested.
   unsaved change. The item Info tab passes no `tagIds`, and the dialog lists no tags there.
   `NewItemDialog` does offer them: the create sends the applied `tagIds`.
 - **A template tag the household does not have** is listed ("not in this household yet") with no
-  checkbox (until P.4). `TODO(P.4)` comments marked the two places P.4 changed: the "missing" row in
+  checkbox (until P.4). TODO comments for P.4 (removed in P.4) marked the two places P.4 changed: the "missing" row in
   `ApplyTemplateDialog.tsx` and the header of `ApplyItemTemplateDialog.tsx`. `applyChoices`
   skips a "missing" row.
 - `NewItemDialog` keeps the applied names, measurement unit, amount per package, consume amount
@@ -1791,9 +1791,9 @@ keep tested.
   the rest applies; toast `common.templateTags.createFailed`.
 - Only `NewItemDialog` offers tag rows. The item Info tab offers none (owner answer
   2026-12-02: OK as built).
-- New TW strings: 要從範本建立標籤嗎？; 此家庭還沒有這些標籤。建立後，物品會加上這些標籤。如果不建立，其他選項仍會套用。;
-  要建立的標籤; 也會建立（上面的標籤需要它們）; {{name}}（上層標籤）; {{name}}（標籤類型）; 建立標籤; 不要建立;
-  部分標籤無法建立。物品只會加上已建立的標籤。
+- New TW strings: 要從範本建立標籤嗎？; 此家庭還沒有這些標籤。建立後，品項會加上這些標籤。如果不建立，其他選項仍會套用。;
+  要建立的標籤; 也會一併建立（上面的標籤需要用到）; {{name}}（上層標籤）; {{name}}（標籤類型）; 建立標籤; 不要建立;
+  部分標籤無法建立。品項只會加上已建立的標籤。 (品項, not 物品, and the "also" heading, changed in the P.5 review fixes.)
 
 ### P.5 E2E, a11y, docs, gate
 
@@ -1806,6 +1806,35 @@ keep tested.
 - Docs: `apps/web/src/components/CLAUDE.md` (the two dialogs), `apps/web/src/routes/items/CLAUDE.md`.
   Design doc *As built: PR 6*. `docs/INDEX.md` (status ✅ once released).
 - Gate, then `pnpm test:e2e:all`.
+
+**As built / corrections (P.5):**
+
+- **The P.4 review fixes first.** (a) Create tags ran twice on two presses before React
+  rendered again: the guard read the `creating` state, and both presses saw `false`. A ref
+  now guards the run; tests for it and for Escape during the run, each proved by mutation.
+  (b) The reset during render in `ApplyItemTemplateDialog` was dead code (`NewItemDialog`
+  mounts it only while a template is picked): deleted, with a comment. (c) A test for one
+  shared missing tag type (Frozen and Refrigerated plan Preservation once). (d) TW 品項, not
+  物品, and 也會一併建立（上面的標籤需要用到）. (e) The second pick test checks that Escape still
+  applied the package unit.
+- **Test 1 runs in a TW app** (the plan's 瓶, 毫升 are the TW units): "milk" typed in a TW
+  app lists 牛奶 · Milk. The household has no tags, so Apply opens the tags dialog; test 1
+  presses 不要建立. The expected values (936, 250 mL, `measurement`) match the Milk template.
+- **Test 2** checks the plan by reading the backend: three tags, two types, Drinks under Food
+  & Dining, the item with the two chosen tags only.
+- **Axe:** besides the two dialogs, the scans cover the name suggestion lists too: the Add
+  item dialog with its "Suggested names" group, and the `TemplateSuggestions` popover on the
+  tag detail page. Local in `a11y.spec.ts`; cloud in `catalog-names.spec.ts` (the dialogs,
+  `checkDialogA11y`).
+- **`pnpm test:e2e:all` is left to the main session** (one E2E run per machine). This task
+  ran `catalog-names.spec.ts` and `a11y.spec.ts` in `local`, and `catalog-names.spec.ts` in
+  `cloud`.
+- **New TW strings of PR 6, for the owner's check (D23):** 建議名稱; 套用範本：{{name}};
+  選擇要帶入表單的項目。按下「套用」之前，不會有任何變更。; 名稱; 標籤; 單位; 未設定; {{label}}：{{value}};
+  {{value}}（已設定）; {{name}}（已加入）; {{name}}（此家庭還沒有這個標籤）; 無法載入標籤，所以這裡不提供標籤。;
+  需要同時套用上面的單位。; 取消勾選單位，也會取消勾選每次消耗量。; 套用; 範本帶入：{{list}}; the separators
+  「；」 and 「、」; and the nine of P.4 above. From PR 5, still to check: 其他語言, 英文, 繁體中文,
+  「{{label}}（{{language}}）」, 建議單位.
 
 ### After PR 6
 
