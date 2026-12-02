@@ -863,7 +863,9 @@ export function stockListRefetches(locationId: string): RefetchAfterWrite[] {
 const CLOUD_ADD_RETURNED_NO_STOCK =
   'addItemToLocation resolved without an ItemStock — the item was not stocked.'
 
-function evictStockLists(cache: ApolloCache) {
+// Exported for `useApplyShelfFilterPicks`: "Mark as not consumable" from a
+// shelf converts stock rows the same way a unit switch does.
+export function evictStockLists(cache: ApolloCache) {
   cache.evict({ id: 'ROOT_QUERY', fieldName: 'itemStocks' })
   cache.evict({ id: 'ROOT_QUERY', fieldName: 'itemStocksForItem' })
   cache.gc()
