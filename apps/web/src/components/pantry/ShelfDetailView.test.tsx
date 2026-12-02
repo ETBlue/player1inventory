@@ -84,10 +84,29 @@ const { stockGate } = vi.hoisted(() => ({
   },
 }))
 
+// A gate on `getRecipes` (the read behind `useRecipes`), for "Add stays off
+// while the recipes load" (shelf consumable C28, the B.6 review). Off unless
+// a test turns it on. A test turns it on BEFORE the view renders, so the
+// FIRST read waits.
+const { recipeGate } = vi.hoisted(() => ({
+  recipeGate: {
+    hold: false,
+    release: null as null | (() => void),
+  },
+}))
+
 vi.mock('@/db/operations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/db/operations')>()
   return {
     ...actual,
+    getRecipes: async () => {
+      if (recipeGate.hold) {
+        await new Promise<void>((resolve) => {
+          recipeGate.release = resolve
+        })
+      }
+      return actual.getRecipes()
+    },
     getItemStocks: async (itemId: string) => {
       if (stockGate.hold) {
         await new Promise<void>((resolve) => {
@@ -123,6 +142,9 @@ afterEach(() => {
   stockGate.hold = false
   stockGate.release?.()
   stockGate.release = null
+  recipeGate.hold = false
+  recipeGate.release?.()
+  recipeGate.release = null
 })
 
 // The stored values are deliberately different from the submitted ones, and all
@@ -1061,6 +1083,35 @@ describe('ShelfDetailView consumable rule', () => {
     await within(dialog).findByRole('spinbutton', {
       name: 'New target quantity at Office',
     })
+    expect(add).toBeEnabled()
+  })
+
+  it('user cannot add while the recipes are still loading', async () => {
+    await seedMug()
+    const shelf = await notConsumableShelf()
+    const user = userEvent.setup()
+
+    // Given the recipes have not been read yet (the stock rows have)
+    recipeGate.hold = true
+    await renderSearching(shelf.id, 'mug')
+    await user.click(
+      await screen.findByRole('button', { name: 'Add to shelf: Mug' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+
+    // Then Add is off and the row says why. A plan made now would count no
+    // recipe, and Mug would stay in Breakfast as a non-consumable item.
+    expect(dialog).toHaveTextContent('Loading data…')
+    const add = within(dialog).getByRole('button', { name: 'Add' })
+    expect(add).toBeDisabled()
+
+    // When the recipes arrive, the recipe line shows and Add turns on
+    await act(async () => {
+      recipeGate.release?.()
+    })
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent('It will be removed from 1 recipe'),
+    )
     expect(add).toBeEnabled()
   })
 
