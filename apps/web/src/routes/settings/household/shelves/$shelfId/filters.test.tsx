@@ -542,5 +542,61 @@ describe('Shelf Detail - Filters Tab consumable rule', () => {
     )
     const group = screen.getByRole('radiogroup', { name: 'Consumable' })
     expect(group.getAttribute('aria-describedby')).toBe(note.closest('p')?.id)
+    // And each radio names the note too (design guide, *Permissions and
+    // read-only*: each disabled control names the note)
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).toHaveAccessibleDescription(
+        'Only a household owner or manager can change this.',
+      )
+    }
+  })
+
+  // B.5 review: every save builds from the cached `shelf.filterConfig`. A
+  // second press before the first write's refetch landed built from the old
+  // config, so in cloud it sent `consumable: null` and deleted the new rule.
+  // The controls are off while a write is in flight.
+  it('user cannot change a filter while the last change is still saving', async () => {
+    // Given a shelf, a tag, and a write that does not finish yet
+    await makeItem('Milk', true)
+    await makeItem('Soap', false)
+    const tagType = await createTagType({ name: 'Category' })
+    await createTag({ name: 'Dairy', typeId: tagType.id })
+    const shelf = await makeShelf({})
+    renderFiltersTab(shelf.id)
+    const notConsumable = await screen.findByRole('radio', {
+      name: 'Not consumable (1)',
+    })
+    const realUpdate = db.shelves.update.bind(db.shelves)
+    let finish: (() => void) | undefined
+    const update = vi.spyOn(db.shelves, 'update').mockImplementationOnce(
+      (...args: Parameters<typeof db.shelves.update>) =>
+        new Promise((resolve, reject) => {
+          finish = () => {
+            realUpdate(...args).then(resolve, reject)
+          }
+        }) as ReturnType<typeof db.shelves.update>,
+    )
+    const user = userEvent.setup()
+
+    // When the user chooses Not consumable
+    await user.click(notConsumable)
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+
+    // Then the choices and the tag are off until it is saved, and a press
+    // on the tag writes nothing
+    expect(screen.getByRole('radio', { name: 'All (2)' })).toBeDisabled()
+    const dairy = screen.getByRole('button', { name: /dairy/i })
+    expect(dairy).toHaveAttribute('aria-disabled', 'true')
+    await user.click(dairy)
+    expect(update).toHaveBeenCalledTimes(1)
+
+    // When the write finishes, they turn on again, and the rule is stored
+    finish?.()
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'All (2)' })).toBeEnabled(),
+    )
+    expect(await storedConfig(shelf.id)).toEqual({
+      consumable: 'notConsumable',
+    })
   })
 })

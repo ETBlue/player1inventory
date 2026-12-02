@@ -73,10 +73,16 @@ function ShelfFiltersTab() {
   const vendorCounts = useVendorItemCounts()
   const recipeCounts = useRecipeItemCounts()
 
+  // The controls are off while a save is in flight. Each save builds from
+  // the cached `shelf.filterConfig`, so a second press before the first
+  // save is read back would build from the old config and, in cloud, send
+  // `consumable: null` and delete a rule just chosen (B.5 review).
+  const canEdit = canEditCatalog && !updateShelf.isPending
+
   // Every save goes through `buildFilterConfig` (decision C21), so a key
   // this patch does not name (the Consumable rule too) is kept
   const updateFilterConfig = (patch: FilterConfigPatch) => {
-    if (!shelf || !canEditCatalog) return
+    if (!shelf || !canEdit) return
     const merged = buildFilterConfig(shelf.filterConfig, patch)
     // Before, a failed save showed nothing
     updateShelf.mutate(
@@ -91,7 +97,7 @@ function ShelfFiltersTab() {
   // Recipes hold consumable items only (decision C19): with recipes chosen,
   // Not consumable asks first. "All" is no rule.
   const chooseConsumable = (value: ConsumableFilter) => {
-    if (!canEditCatalog) return
+    if (!canEdit) return
     if (value === 'notConsumable' && selectedRecipeIds.length > 0) {
       setAskClearRecipes(true)
       return
@@ -181,7 +187,7 @@ function ShelfFiltersTab() {
         <RadioGroup
           value={rule ?? 'all'}
           onValueChange={(value) => chooseConsumable(value as ConsumableFilter)}
-          disabled={!canEditCatalog}
+          disabled={!canEdit}
           aria-labelledby={consumableHeadingId}
           aria-describedby={showReadOnlyNote ? readOnlyNoteId : undefined}
           className="flex flex-wrap gap-x-4 gap-y-2"
@@ -190,7 +196,15 @@ function ShelfFiltersTab() {
             const radioId = `${consumableHeadingId}-${choice}`
             return (
               <div key={choice} className="flex items-center gap-2">
-                <RadioGroupItem value={choice} id={radioId} />
+                {/* Each radio names the member note too (design guide,
+                 *Permissions and read-only*) */}
+                <RadioGroupItem
+                  value={choice}
+                  id={radioId}
+                  aria-describedby={
+                    showReadOnlyNote ? readOnlyNoteId : undefined
+                  }
+                />
                 <Label
                   htmlFor={radioId}
                   className={cn(
@@ -262,7 +276,7 @@ function ShelfFiltersTab() {
                         )}
                         <Badge
                           role="button"
-                          aria-disabled={!canEditCatalog || undefined}
+                          aria-disabled={!canEdit || undefined}
                           aria-pressed={isSelected}
                           variant={
                             isSelected
@@ -307,11 +321,11 @@ function ShelfFiltersTab() {
                 <Badge
                   key={vendor.id}
                   role="button"
-                  aria-disabled={!canEditCatalog || undefined}
+                  aria-disabled={!canEdit || undefined}
                   aria-pressed={isSelected}
                   variant={isSelected ? 'neutral' : 'neutral-outline'}
                   className={cn(
-                    canEditCatalog ? 'cursor-pointer' : 'cursor-default',
+                    canEdit ? 'cursor-pointer' : 'cursor-default',
                     'normal-case',
                   )}
                   onClick={() => toggleVendor(vendor.id)}
@@ -349,7 +363,7 @@ function ShelfFiltersTab() {
                 shelf.filterConfig?.recipeIds?.includes(recipe.id) ?? false
               // A selected recipe stays pressable, so old data can be removed
               const canPress =
-                canEditCatalog && (isSelected || rule !== 'notConsumable')
+                canEdit && (isSelected || rule !== 'notConsumable')
               return (
                 <Badge
                   key={recipe.id}
