@@ -284,10 +284,10 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   }
 
   const title = isUnsorted
-    ? 'Not added to recipe'
+    ? t('pantry.group.noRecipe')
     : recipe
       ? displayName(recipe)
-      : 'Recipe'
+      : t('pantry.detail.fallbackTitle.recipe')
 
   const vendorMap = new Map(
     allItems.map((item) => [
@@ -341,10 +341,10 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
                 onClick={() =>
                   navigate({ to: '/', search: { groupBy: 'recipe' } })
                 }
-                aria-label="Go back"
+                aria-label={t('common.goBack')}
               >
                 <ArrowLeft />
-                <span className="hidden lg:inline">Go back</span>
+                <span className="hidden lg:inline">{t('common.goBack')}</span>
               </Button>
               <h1 className="text-base font-regular truncate capitalize">
                 {title}
@@ -356,7 +356,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
             <Link
               to="/settings/household/recipes/$id"
               params={{ id: recipeId }}
-              aria-label="Recipe settings"
+              aria-label={t('pantry.detail.recipeSettings')}
             >
               <Button
                 variant="neutral-ghost"

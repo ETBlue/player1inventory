@@ -233,6 +233,13 @@
         "shelf": "No item matching your search is on this shelf",
         "shelfUnsorted": "No item matching your search is without a shelf",
         "shelfUnsortedFilters": "No item matching the filter is without a shelf"
+      },
+      "vendorSettings": "Vendor settings",
+      "recipeSettings": "Recipe settings",
+      "fallbackTitle": {
+        "vendor": "Vendor",
+        "recipe": "Recipe",
+        "shelf": "Shelf"
       }
     },
     "empty": {
@@ -307,6 +314,12 @@
     "view": {
       "list": "List view",
       "group": "Group view"
+    },
+    "addItem": "Add item",
+    "group": {
+      "noVendor": "No vendor",
+      "noRecipe": "Not added to recipe",
+      "noShelf": "Unsorted"
     }
   },
   "navigation": {
