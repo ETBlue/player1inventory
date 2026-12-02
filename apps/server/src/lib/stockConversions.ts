@@ -1,3 +1,4 @@
+import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import type { Context } from '../context.js'
 import { requireLocationItems, requireLocationRole } from './authz.js'
@@ -15,10 +16,12 @@ import { writeStock } from './itemStockWrite.js'
  * | `applyUnitSwitch` (resolvers/itemStock.resolver.ts) | a unit switch, or Consumable turned off on the item page or in quick edit |
  * | `applyShelfFilterPicks` (resolvers/shelf.resolver.ts) | "Mark as not consumable" in a filter shelf's picks dialog |
  *
- * Both use the helpers here, so the location rule and the write cannot drift
- * apart (design decision C26, docs/features/shelf/2026-12-01-shelf-filter-
- * consumable-design.md). Moved out of `applyUnitSwitch` with no change of
- * behaviour; its tests are the proof.
+ * Both use the helpers here, so the location rule, the number check and the
+ * write cannot drift
+ * apart (design decisions C26 and C32, docs/features/shelf/2026-12-01-shelf-
+ * filter-consumable-design.md). `requireStockConversions` and
+ * `writeStockConversions` moved out of `applyUnitSwitch` with no change of
+ * behaviour; its tests are the proof. `checkStockConversions` is new.
  */
 
 // The five state fields and the `isActive` switch, all optional on input. A
@@ -124,5 +127,59 @@ export async function writeStockConversions(
 ): Promise<void> {
   for (const conversion of conversions) {
     await writeStock(itemId, conversion.locationId, toStockData(conversion.quantities), tx)
+  }
+}
+
+/** `extensions.reason` of a refused stock number. */
+export const INVALID_STOCK_CONVERSION = 'INVALID_STOCK_CONVERSION'
+
+const NUMBER_FIELDS = ['targetQuantity', 'refillThreshold', 'packedQuantity', 'unpackedQuantity'] as const
+
+function invalid(locationId: string, field: string, message: string): GraphQLError {
+  return new GraphQLError(`Invalid stock number at ${locationId}: ${field} ${message}`, {
+    extensions: { code: 'BAD_USER_INPUT', reason: INVALID_STOCK_CONVERSION, locationId, field },
+  })
+}
+
+/**
+ * The numbers of a stock conversion must make sense (design decision C32).
+ * Call it BEFORE the transaction, so a refusal writes nothing.
+ *
+ * - Every given number is finite and 0 or more. (GraphQL's `Float` already
+ *   refuses NaN and Infinity in a request; this also covers a direct call.)
+ * - `leavesNonConsumable`: the write leaves the item NOT consumable. A
+ *   non-consumable item has no opened packs and counts whole pieces, so
+ *   `unpackedQuantity` must be 0 or absent, and `targetQuantity` and
+ *   `refillThreshold` whole numbers.
+ *
+ * Numbers typed by a person reach the server since the shelf dialog and
+ * quick edit made the new target and refill editable (C29). No current web
+ * sends a value this refuses: the planner's values for "not consumable" are
+ * `Math.ceil` of a number (`toNonConsumableQuantities` in
+ * apps/web/src/lib/quantityUtils.ts), and a plain unit switch of a consumable
+ * item is not checked for whole numbers. `upsertItemStock` checks no number
+ * (a known gap).
+ */
+export function checkStockConversions(
+  conversions: readonly StockConversion[],
+  { leavesNonConsumable }: { leavesNonConsumable: boolean },
+): void {
+  for (const { locationId, quantities } of conversions) {
+    for (const field of NUMBER_FIELDS) {
+      const value = quantities[field]
+      if (value == null) continue
+      if (!Number.isFinite(value)) throw invalid(locationId, field, 'is not a finite number')
+      if (value < 0) throw invalid(locationId, field, 'is below 0')
+    }
+    if (!leavesNonConsumable) continue
+    if (quantities.unpackedQuantity != null && quantities.unpackedQuantity !== 0) {
+      throw invalid(locationId, 'unpackedQuantity', 'must be 0 for a non-consumable item')
+    }
+    for (const field of ['targetQuantity', 'refillThreshold'] as const) {
+      const value = quantities[field]
+      if (value != null && !Number.isInteger(value)) {
+        throw invalid(locationId, field, 'must be a whole number for a non-consumable item')
+      }
+    }
   }
 }

@@ -267,4 +267,39 @@ describe('applyShelfFilterPicks with stock conversions', () => {
     expect(result.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'NOT_CONSUMABLE' })
     expectNothingWritten()
   })
+
+  it('a fractional target for an item left not consumable is refused, and nothing is written', async () => {
+    const result = await run(
+      picks({
+        stockConversions: [
+          { locationId: HOME, quantities: HOME_AFTER },
+          { locationId: OFFICE, quantities: { ...OFFICE_AFTER, targetQuantity: 2.5 } },
+        ],
+      }),
+    )
+
+    expect(result.errors?.[0]?.extensions).toMatchObject({
+      code: 'BAD_USER_INPUT',
+      reason: 'INVALID_STOCK_CONVERSION',
+      locationId: OFFICE,
+      field: 'targetQuantity',
+    })
+    expectNothingWritten()
+  })
+
+  it('a negative refill is refused', async () => {
+    const result = await run(
+      picks({ stockConversions: [{ locationId: HOME, quantities: { ...HOME_AFTER, refillThreshold: -1 } }] }),
+    )
+    expect(result.errors?.[0]?.extensions).toMatchObject({ reason: 'INVALID_STOCK_CONVERSION' })
+    expectNothingWritten()
+  })
+
+  it('Infinity cannot arrive: GraphQL Float refuses it before the resolver runs', async () => {
+    const result = await run(
+      picks({ stockConversions: [{ locationId: HOME, quantities: { ...HOME_AFTER, targetQuantity: Infinity } }] }),
+    )
+    expect(result.errors?.[0]?.message).toMatch(/Float cannot represent/)
+    expectNothingWritten()
+  })
 })

@@ -12,6 +12,7 @@ import {
 } from '../lib/authz.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import {
+  checkStockConversions,
   requireStockConversions,
   toStockData,
   writeStockConversions,
@@ -351,6 +352,20 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         itemId,
         ...recipeUpdates.flatMap((update) => update.items.map((i) => i.itemId)),
       ])
+
+      // ── THE STOCK NUMBERS (design decision C32) ──────────────────────────
+      //
+      // Before the transaction, so a refusal writes nothing. Whole numbers
+      // and no opened stock are required only when the item ends NOT
+      // consumable: `updates.consumable === false`, or no change and the
+      // stored item is not consumable. That stored value is read only in the
+      // second case, with the same reader the recipe check below uses.
+      const leavesNonConsumable =
+        updates.consumable === false ||
+        (updates.consumable == null &&
+          stockConversions.length > 0 &&
+          (await nonConsumableItemIds(householdId, [itemId])).has(itemId))
+      checkStockConversions(stockConversions, { leavesNonConsumable })
 
       // Every recipe, also before the transaction. A query SCOPE
       // (`where: { id, householdId }`), the same shape `updateRecipe` uses —

@@ -41,7 +41,12 @@ vi.mock('./authz.js', () => ({
   },
 }))
 
-import { requireStockConversions, toStockData, writeStockConversions } from './stockConversions.js'
+import {
+  checkStockConversions,
+  requireStockConversions,
+  toStockData,
+  writeStockConversions,
+} from './stockConversions.js'
 
 const ctx = { userId: 'caller' } as Context
 
@@ -107,3 +112,80 @@ describe('toStockData', () => {
   })
 })
 
+describe('checkStockConversions (design decision C32)', () => {
+  const one = (quantities: Record<string, number>) => [{ locationId: 'home', quantities }]
+  const refusal = (fn: () => void) => {
+    try {
+      fn()
+    } catch (err) {
+      return (err as GraphQLError).extensions
+    }
+    return undefined
+  }
+
+  it('refuses a negative number in any field, with or without leavesNonConsumable', () => {
+    for (const field of ['targetQuantity', 'refillThreshold', 'packedQuantity', 'unpackedQuantity']) {
+      for (const leavesNonConsumable of [false, true]) {
+        expect(refusal(() => checkStockConversions(one({ [field]: -1 }), { leavesNonConsumable }))).toMatchObject({
+          code: 'BAD_USER_INPUT',
+          reason: 'INVALID_STOCK_CONVERSION',
+          locationId: 'home',
+          field,
+        })
+      }
+    }
+  })
+
+  it.each([NaN, Infinity, -Infinity])('refuses %s', (value) => {
+    expect(refusal(() => checkStockConversions(one({ targetQuantity: value }), { leavesNonConsumable: false })))
+      .toMatchObject({ reason: 'INVALID_STOCK_CONVERSION' })
+  })
+
+  it('refuses a fractional target or refill only when the item is left not consumable', () => {
+    expect(refusal(() => checkStockConversions(one({ targetQuantity: 2.5 }), { leavesNonConsumable: true })))
+      .toMatchObject({ reason: 'INVALID_STOCK_CONVERSION', field: 'targetQuantity' })
+    expect(refusal(() => checkStockConversions(one({ refillThreshold: 0.5 }), { leavesNonConsumable: true })))
+      .toMatchObject({ reason: 'INVALID_STOCK_CONVERSION', field: 'refillThreshold' })
+    expect(
+      refusal(() =>
+        checkStockConversions(one({ targetQuantity: 2.5, refillThreshold: 0.5, unpackedQuantity: 0.5 }), {
+          leavesNonConsumable: false,
+        }),
+      ),
+    ).toBeUndefined()
+  })
+
+  it('refuses opened stock when the item is left not consumable', () => {
+    expect(refusal(() => checkStockConversions(one({ unpackedQuantity: 0.5 }), { leavesNonConsumable: true })))
+      .toMatchObject({ reason: 'INVALID_STOCK_CONVERSION', field: 'unpackedQuantity' })
+  })
+
+  it('accepts zero, whole numbers, and absent fields', () => {
+    expect(
+      refusal(() =>
+        checkStockConversions(
+          [
+            { locationId: 'home', quantities: { unpackedQuantity: 0, targetQuantity: 0, refillThreshold: 0 } },
+            { locationId: 'office', quantities: { targetQuantity: 3, packedQuantity: 1.5 } },
+            { locationId: 'garage', quantities: { targetQuantity: null as unknown as number } },
+          ],
+          { leavesNonConsumable: true },
+        ),
+      ),
+    ).toBeUndefined()
+  })
+
+  it('names the first bad location', () => {
+    expect(
+      refusal(() =>
+        checkStockConversions(
+          [
+            { locationId: 'home', quantities: { targetQuantity: 3 } },
+            { locationId: 'office', quantities: { targetQuantity: 2.5 } },
+          ],
+          { leavesNonConsumable: true },
+        ),
+      ),
+    ).toMatchObject({ locationId: 'office' })
+  })
+})

@@ -6,7 +6,11 @@ import { notConsumableError } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
-import { requireStockConversions, writeStockConversions } from '../lib/stockConversions.js'
+import {
+  checkStockConversions,
+  requireStockConversions,
+  writeStockConversions,
+} from '../lib/stockConversions.js'
 import { requireAuth, type Context } from '../context.js'
 import type { FilterConfigInput, Resolvers, Shelf } from '../generated/graphql.js'
 import { toGraphQL as itemToGraphQL } from './item.resolver.js'
@@ -217,6 +221,9 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
           extensions: { code: 'BAD_USER_INPUT', reason: 'STOCK_CONVERSIONS_NEED_NOT_CONSUMABLE' },
         })
       }
+      // C32: the numbers. Here the write always leaves the item not
+      // consumable when there are conversions (the check above).
+      checkStockConversions(stockConversions, { leavesNonConsumable: consumableInput === false })
 
       // Issue #273: every tag, vendor and recipe this adds must be the
       // household's. Checked BEFORE the transaction, so a refused call writes
