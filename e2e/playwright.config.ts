@@ -181,6 +181,9 @@ const CLOUD_SPECS = [
   '**/item-relations-save.spec.ts',
   // Catalog names in two languages, PR 2 task S.6 (2026-11-29). Cloud only.
   '**/catalog-names-api.spec.ts',
+  // The Consumable rule on filter shelves, PR A task A.6 (2026-12-02). Cloud
+  // only, no browser.
+  '**/shelf-filter-consumable-api.spec.ts',
   // A settings link on item tabs, and one Back rule, task B.9 (2026-11-30).
   // Runs in local too; its location page test is cloud only.
   '**/settings-link-back.spec.ts',
@@ -276,6 +279,8 @@ export default defineConfig({
       // settings/locations.spec.ts. catalog-names-api.spec.ts calls the
       // server's catalog name writes through GraphQL and opens no page
       // (catalog names PR 2 task S.6); local mode has no server.
+      // shelf-filter-consumable-api.spec.ts does the same for the shelf
+      // Consumable rule (shelf PR A task A.6).
       testIgnore: [
         '**/settings/import-export-cloud.spec.ts',
         '**/pwa-offline.spec.ts',
@@ -299,6 +304,7 @@ export default defineConfig({
         '**/household-switch.spec.ts',
         '**/location-sort.spec.ts',
         '**/catalog-names-api.spec.ts',
+        '**/shelf-filter-consumable-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

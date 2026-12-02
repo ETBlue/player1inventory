@@ -922,7 +922,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 49 files today, of 53 spec files** (unchanged by catalog names PR 5, measured 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 50 files today, of 54 spec files** (measured 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -1892,6 +1892,38 @@ names PR 3, task W.4), and it tests the server rule, not a screen. 7 tests:
 |---|---|
 | `Tag: tagResolvers.Tag` removed from `apps/server/src/resolvers/index.ts` | tests 5, 6, 7 red: `Expected Iterable, but did not find one for field "Tag.names".` |
 | the `tag` case of `storedNamesOf` answers `[]` instead of reading | test 7 red: the `tw` pair is missing from `names` |
+
+### `shelf-filter-consumable-api.spec.ts` — the shelf Consumable rule on real SQL (2026-12-02)
+
+Added by shelf PR A (server), task A.6 (plan
+`docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`). Cloud only, no browser:
+it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`. Every call goes through
+`makeGql`; the web does not send the rule yet (PR B). **Not in `NEON_SPECS`**: one write at a
+time, no lock race, no socket. 8 tests:
+
+| Test | What it proves |
+|---|---|
+| 1 | `createShelf` stores `consumable: notConsumable` in the JSONB column; `shelf(id:)` reads it back |
+| 2 | `updateShelf` with `filterConfig: { tagIds: [] }` (no key, an older app) keeps the rule; `consumable: null` removes it |
+| 3 | `applyShelfFilterPicks(consumable: false)` with a tag: the item is not consumable, has the tag, and has left its recipe |
+| 4 | `consumable: false` plus `addRecipeId`: `NOT_CONSUMABLE`, and the flag, the tag and the recipe link roll back |
+| 5 | `bulkCreateShelves` stores the rule |
+| 6 | `consumable: false` with `stockConversions` at Home and a new Office, seeded with different numbers (Home has opened stock): each row has its own new numbers, packed is unchanged |
+| 7 | the same plus a recipe pick: `NOT_CONSUMABLE`, and both stock rows roll back |
+| 8 | a fractional target for an item left not consumable: `INVALID_STOCK_CONVERSION`, nothing written |
+
+**Test 7 is the one only real SQL can prove.** The Prisma fake's `runInTransaction` restores
+every store whichever client wrote it, so a stock write through the global `prisma` instead
+of `tx` passes every unit test that uses it (measured in task A.3).
+
+First run: 8 passed in 6.6 s. Proved by mutation, each in `cloud`, restored from a copy:
+
+| Mutation (`apps/server/src/resolvers/shelf.resolver.ts`) | Red test, failure |
+|---|---|
+| `updateShelf` writes `filterConfig` as given (no `filterConfigForWrite`) | 2 (line 228): `toEqual`, the rule is gone after the older app's save |
+| the `tx.recipeItem.deleteMany` line removed | 3 (line 257) and 6 (line 331): `toEqual`, the recipe still holds the item |
+| `writeStockConversions(prisma, …)` instead of `tx` | 7 (line 361): `toEqual`, both stock rows kept the converted numbers after the refusal |
+| `checkStockConversions` not called | 8 (line 393): `Received promise resolved instead of rejected` |
 
 ### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
 
