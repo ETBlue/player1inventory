@@ -823,7 +823,7 @@ built / corrections* block there.
 | Part | Task | What |
 |---|---|---|
 | the index | P.1 | `lib/templateSuggestions.ts`: `suggest(kind, text)` gives the template entries of one kind (`item`, `tag`, `tagType`, `vendor`) whose names contain the text, in any language; `suggestionText` makes the row text ("牛奶 · Milk") |
-| the list | P.2 | `components/shared/TemplateSuggestions` (`useTemplateSuggestions`) on the shared combobox `components/shared/SuggestionList` (the unit list moved onto it too). In every field of *Which name fields get it*, plus the item Vendors tab's New Vendor dialog. `NewItemDialog` shows templates as a "Suggested names" group in its own inline list instead, so two popovers never open at once. Not for a household `member` (two guards, each tested) |
+| the list | P.2 | `components/shared/TemplateSuggestions` (`useTemplateSuggestions`) on the shared combobox `components/shared/SuggestionList` (the unit list moved onto it too). In every field of *Which name fields get it*, plus the item Vendors tab's New Vendor dialog. `NewItemDialog` shows templates as a "Suggested names" group in its own inline list instead, so two lists never compete for one field's keys. Not for a household `member` (two guards, each tested) |
 | the apply dialog | P.3 | `lib/applyTemplate.ts` (pure: `templateRows`, `defaultChoices`, `applyChoices`, the D26 link) and `components/item/ApplyTemplateDialog` (`ApplyTemplateDialog`, `ApplyItemTemplateDialog`). Apply writes into the form; Cancel changes nothing; the focus goes back to the name input |
 | missing tags | P.4 | `lib/templateTagCreate.ts` (`templateTagPlan`, `runTemplateTagPlan`) and `components/item/CreateTemplateTagsDialog`: a second dialog that creates the chosen missing tags with their parents and types, in order. Also D29 (a name in the wrong field starts checked) |
 | E2E, a11y, docs | P.5 | 2 tests and 2 cloud axe scans in `e2e/tests/catalog-names.spec.ts` (local and cloud, backend readback), 4 axe scans in `a11y.spec.ts`; the P.4 review fixes |
@@ -840,6 +840,19 @@ built / corrections* block there.
 - **Create tags runs once.** The run is guarded by a ref, not by the `creating` state: two
   presses before React renders again both read the same state, so the state guard let the
   creates run twice (found and fixed in P.5). Escape during the run does nothing.
+- **The suggestion list is in the page flow, not a popover** (fixed 2026-12-02, after the
+  PR 6 E2E gate). As a Radix Popover in a portal it lay on top of the button under the
+  field: in the New Vendor dialogs, "Costco" typed and then **Add Vendor** / **New Vendor**
+  pressed the row "Costco · 好市多" instead (2 E2E tests failed in `local` and `cloud`), and
+  the PR 5 gap was the same bug for the unit list over the Add dialog's **Create**. Now the
+  list (`SuggestionList`, both lists) sits in the flow under the field and pushes the content
+  below it down, so it covers nothing. Two rules came with it: a window capture listener
+  takes Escape while the list shows (Radix dialogs listen on the document, in the capture
+  phase), so the first Escape still closes only the list; and a blur while a pointer is down
+  closes the list only after the release, because closing it on `mousedown` moved the button
+  up before the `mouseup`, and the click missed (measured: all 3 E2E tests red). The
+  `@radix-ui/react-popover` dependency is removed. Cost: opening the list moves the fields
+  below it, and the list no longer flips above the field.
 
 **What the user gets** once merged and deployed (with PR 3 to PR 5 and #460): while typing an
 item, tag, tag type or vendor name, a list suggests template entries ("牛奶 · Milk"). A pick
@@ -860,8 +873,6 @@ tested.
   the plan, task P.5.
 - `TagInfoForm`, `TagTypeInfoForm`, `VendorInfoForm` and `NewVendorDialog` have the focus
   return wiring but no focus test (`AddNameDialog`, `ItemForm` and `NewItemDialog` have one).
-- The PR 5 gap stays: in the pantry Add dialog the open unit list can cover the footer's
-  **Create** button.
 
 ## Decisions (owner answers, 2026-11-29)
 
@@ -1272,7 +1283,7 @@ corrections* block there.
 **Details worth knowing:**
 
 - **The unit list is a Radix Popover in a portal** (`@radix-ui/react-popover`, a new
-  dependency). So the quick edit dialog's accordion (`overflow-hidden`) does not cut it off,
+  dependency; replaced by an in-flow list in PR 6, see *As built: PR 6*). So the quick edit dialog's accordion (`overflow-hidden`) does not cut it off,
   and opening it never moves the fields below. The popover is its own Radix layer: inside a
   dialog, the first Escape closes the list and the second the dialog. The focus stays on the
   input (an ARIA combobox). No row is highlighted until an arrow key, so Enter on typed text
@@ -1305,6 +1316,7 @@ a popover dependency; the item Info tab is taller (three folds).
 
 - In the pantry Add dialog the open unit list can cover the footer's **Create** button; a
   press there picks a list row instead (owner may want the list above the field there).
+  **Fixed in PR 6 (2026-12-02):** the list is in the page flow now; see *As built: PR 6*.
 - Whether the 6 creates from a search row should follow the "store under the app language"
   rule was not yet confirmed by the owner. They follow it. (Confirmed 2026-12-01: D28.)
 - The TW drafts 其他語言, 英文, 繁體中文, 「{{label}}（{{language}}）」 and 「建議單位」 need the

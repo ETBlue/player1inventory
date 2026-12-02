@@ -1951,15 +1951,16 @@ typed or picked text before anything is saved.
 | Test | What it proves | Mutation that turned it red |
 |---|---|---|
 | *user can type a name in the other language* | the fold's TW input is saved with the EN name, and the TW app shows 豆腐 | Info save sends only the EN name (`infoNameMaps`), `local` and `cloud` |
-| *user can pick a unit from the list in the quick edit dialog* | the list opens outside the dialog's section (a portal), a pick fills the field, Update and Apply store `{ en: 'bottle', tw: '瓶' }` | a pick sets only the app language (`UnitSuggestions` `pick`), `local` and `cloud` |
+| *user can pick a unit from the list in the quick edit dialog* | the list opens inside the open section (not cut off), a pick fills the field, Update and Apply store `{ en: 'bottle', tw: '瓶' }` | a pick sets only the app language (`UnitSuggestions` `pick`), `local` and `cloud` |
 | *user can pick a unit from the list on the Info tab* | the same on the Info tab, and the fold summary shows 盒 before Save | the same |
 | *user can pick a measurement unit and switch to it on the Info tab* | a pick saved through the converted amounts dialog (`applyUnitSwitch`) stores the unit map, and both locations convert from their own numbers | the same; and `useApplyUnitSwitch` without `newNames` (both branches), `local` and `cloud` |
 | *… without accessibility violations in cloud* | axe on the Info tab with the name fold and the unit list open, cloud only (`a11y.spec.ts` does not run in `cloud`) | — |
 
 `a11y.spec.ts` gained 4 scans (`local` and `pwa`): the item Info tab with the name fold
 AND the unit list open, and the tag page with the fold open, light and dark. Open the fold
-FIRST: a click outside the list closes it. The list is in a portal under `document.body`,
-so a whole-page scan covers it; proved by turning the rows' `role="option"` into
+FIRST: a click outside the list closes it. The list is part of the page (in the flow under
+the field since 2026-12-02; a portal under `document.body` before), so a whole-page scan
+covers it; proved by turning the rows' `role="option"` into
 `presentation`, which failed with `aria-required-children`. A list with no accessible name
 passed (a negative control: no WCAG rule asks for one).
 
@@ -1988,6 +1989,21 @@ Proved by mutation: a choice row's `Label` without `htmlFor` failed the apply di
 with five `button-name` violations.
 
 First run (2026-12-02): `local` 2 passed (the cloud scans skip), `cloud` 4 passed.
+
+**A test for the list over the button under it** (added after the PR 6 gate, 2026-12-02):
+*user can type a package unit in the Add item dialog and press Create* types "Granola", then
+"bo" in Package unit (the list shows bottle, box, bowl right above the footer), and presses
+`Create "Granola"` with a NORMAL click; the Info tab must show `bo`. Do not add `force: true`
+or an Escape first: the test is that a person can press the button. With the list as a
+popover on top of the page (or `absolute z-50` in the flow) the click times out with
+`<div role="option">bottle · 瓶</div> … intercepts pointer events`; with the in-flow list
+closing at once on blur, the button moves before the release and `waitForURL` times out.
+`item-management.spec.ts` (*user can assign a vendor to an item*) and
+`settings/vendors.spec.ts` (*user can create a vendor*) failed the gate the same way.
+
+**A manager's catalog name field is a `combobox`, and a template row can match a loose
+option query.** Query the Info tab name with `getByRole('combobox', { name: /^name$/i })`,
+and an Add dialog option by its exact name: `/milk/i` also matches "Soy Milk · 豆漿".
 
 ### Location order is assigned differently in the two modes — keep the default first
 

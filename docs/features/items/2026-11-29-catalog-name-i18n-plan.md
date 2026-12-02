@@ -1835,6 +1835,16 @@ keep tested.
   需要同時套用上面的單位。; 取消勾選單位，也會取消勾選每次消耗量。; 套用; 範本帶入：{{list}}; the separators
   「；」 and 「、」; and the nine of P.4 above. From PR 5, still to check: 其他語言, 英文, 繁體中文,
   「{{label}}（{{language}}）」, 建議單位.
+- **After the `pnpm test:e2e:all` gate (2026-12-02): the list is in the page flow.** The gate
+  failed 4 tests in `local` and `cloud`. Two were a real bug: the popover lay on top of the
+  button under the field, so "Costco" typed and **Add Vendor** / **New Vendor** pressed
+  pressed the row "Costco · 好市多" (`item-management.spec.ts:269`,
+  `settings/vendors.spec.ts:82`). It was the PR 5 gap too (the unit list over **Create**).
+  `SuggestionList` now renders in the flow; Escape goes through a `window` capture listener;
+  a blur while a pointer is down closes the list after the release. New E2E test *user can
+  type a package unit in the Add item dialog and press Create*. The other two were test
+  queries: `/milk/i` also matched "Soy Milk · 豆漿", and the Info tab name is a `combobox`.
+  See the design's *As built: PR 6*.
 
 ### After PR 6
 
