@@ -60,7 +60,7 @@ import { db } from './index'
 // | `setItemRecipesBatch` | an ADD is refused the same way; a remove is allowed |
 // | `consumeRecipesBatch` | refused the same way |
 // | import (`importLocalData`) | its recipe links are dropped (`removeNonConsumableRecipeLinks`) |
-// | `updateItem`, `applyUnitSwitchBatch` turning an item off | its recipe links are deleted, in the same transaction |
+// | `updateItem`, `applyUnitSwitchBatch`, `applyShelfFilterPicksBatch` turning an item off | its recipe links are deleted, in the same transaction |
 //
 // A NEW link is refused. A link the recipe already holds (made before this
 // rule) is not, so such a recipe can still be edited.
@@ -656,13 +656,7 @@ export async function applyUnitSwitchBatch(
       }
 
       await writeItemUpdate(input.itemId, input.updates, locationId, now)
-      for (const conversion of input.stockConversions) {
-        await upsertItemStock(
-          input.itemId,
-          conversion.locationId,
-          conversion.quantities,
-        )
-      }
+      await writeStockConversions(input.itemId, input.stockConversions)
       for (const update of input.recipeUpdates) {
         await db.recipes.update(update.recipeId, {
           items: update.items,
@@ -676,6 +670,18 @@ export async function applyUnitSwitchBatch(
   )
 }
 
+// Writes each location's finished numbers. Shared by the unit switch and the
+// shelf picks (shelf consumable decision C26), so the two cannot drift. Awaits
+// only Dexie promises; the caller's transaction must name `db.itemStocks`.
+async function writeStockConversions(
+  itemId: string,
+  conversions: UnitSwitchBatchInput['stockConversions'],
+): Promise<void> {
+  for (const conversion of conversions) {
+    await upsertItemStock(itemId, conversion.locationId, conversion.quantities)
+  }
+}
+
 export interface ShelfFilterPicksInput {
   itemId: string
   /** Tag ids to ADD — one per unmet tag axis. May be empty. */
@@ -684,6 +690,18 @@ export interface ShelfFilterPicksInput {
   addVendorIds: string[]
   /** The recipe to add the item to, when the recipe axis was unmet. */
   addRecipeId?: string
+  /**
+   * The item's new Consumable value, when the shelf's Consumable axis was
+   * unmet. `false` also removes the item from every recipe. Absent or
+   * `undefined`: the flag is not changed.
+   */
+  consumable?: boolean | undefined
+  /**
+   * Each location's numbers after "Mark as not consumable" (opened stock to
+   * 0, whole-pack target and refill). Only with `consumable: false` (C27).
+   * Finished rows from the caller: nothing is computed in the transaction.
+   */
+  stockConversions?: UnitSwitchBatchInput['stockConversions'] | undefined
 }
 
 /**
@@ -695,56 +713,92 @@ export interface ShelfFilterPicksInput {
  * copies come from a React render closure, and two quick presses against a stale closure
  * would append a duplicate id — reading here makes the write idempotent regardless.
  *
- * `[db.items, db.recipes]` only: the picker writes `Item.tagIds` / `Item.vendorIds`,
- * which are GLOBAL Item fields, and `Recipe.items`. No `ItemStock` is involved, so
- * unlike `applyUnitSwitchBatch` this transaction does not name `db.itemStocks`.
+ * `[db.items, db.itemStocks, db.recipes]`: the picker writes `Item.tagIds`,
+ * `Item.vendorIds` and `Item.consumable` (GLOBAL Item fields), the stock rows of a
+ * "Mark as not consumable" press (shelf consumable decision C25), and
+ * `Recipe.items`.
+ *
+ * The order is the server's (decision C10): (1) the flag, with the tags and the
+ * vendor in the same item write; (2) the stock conversions; (3) when the flag
+ * becomes `false`, the item leaves every recipe; (4) the recipe pick, whose
+ * check reads the NEW flag. So `consumable: true` with a recipe pick lets a
+ * non-consumable item join it, and `consumable: false` with one is refused and
+ * nothing is written.
  */
 export async function applyShelfFilterPicksBatch(
   input: ShelfFilterPicksInput,
 ): Promise<void> {
-  const now = new Date()
-  await db.transaction('rw', [db.items, db.recipes], async () => {
-    const item = await db.items.get(input.itemId)
-    if (!item) throw new Error(`Item not found: ${input.itemId}`)
-
-    // Union, not concat — re-pressing must not duplicate an id.
-    const tagIds = [...new Set([...item.tagIds, ...input.addTagIds])]
-    const vendorIds = [
-      ...new Set([...(item.vendorIds ?? []), ...input.addVendorIds]),
-    ]
-    // `locationId` is inert here: neither `tagIds` nor `vendorIds` is a
-    // `StockFields` key, so `writeItemUpdate`'s stock branch never fires.
-    // `DEFAULT_LOCATION_ID` only satisfies the signature — passing an active
-    // location would falsely imply this write is location-scoped, and it is
-    // not: both fields are global `Item` fields.
-    await writeItemUpdate(
-      input.itemId,
-      { tagIds, vendorIds },
-      DEFAULT_LOCATION_ID,
-      now,
+  const conversions = input.stockConversions ?? []
+  // The shelf write must not become a second, general stock writer (C27):
+  // turning an item consumable changes no stock. Before the transaction, so
+  // nothing is read or written.
+  if (conversions.length > 0 && input.consumable !== false) {
+    throw new Error(
+      'applyShelfFilterPicksBatch: stockConversions need consumable: false',
     )
+  }
+  const now = new Date()
+  await db.transaction(
+    'rw',
+    [db.items, db.itemStocks, db.recipes],
+    async () => {
+      const item = await db.items.get(input.itemId)
+      if (!item) throw new Error(`Item not found: ${input.itemId}`)
+      // The value the recipe check reads: the new one when this press sets it.
+      const consumableAfter = input.consumable ?? isConsumable(item)
 
-    if (input.addRecipeId) {
-      // Refused, not skipped: the same rule and the same reason as the
-      // server's `applyShelfFilterPicks`. It throws inside the transaction,
-      // so the tag and vendor write above rolls back with it.
-      if (!isConsumable(item)) throw new NotConsumableError([input.itemId])
-      const recipe = await db.recipes.get(input.addRecipeId)
-      if (!recipe) throw new Error(`Recipe not found: ${input.addRecipeId}`)
-      if (!recipe.items.some((ri) => ri.itemId === input.itemId)) {
-        await db.recipes.update(input.addRecipeId, {
-          items: [
-            ...recipe.items,
-            // `|| 1`, NOT `?? 1`: consumeAmount 0 is legitimate, and defaultAmount 0
-            // means "optional, unchecked" in cooking — same operator and rationale as
-            // RecipeDetailView.tsx:182.
-            { itemId: input.itemId, defaultAmount: item.consumeAmount || 1 },
-          ],
-          updatedAt: now,
-        })
+      // Union, not concat — re-pressing must not duplicate an id.
+      const tagIds = [...new Set([...item.tagIds, ...input.addTagIds])]
+      const vendorIds = [
+        ...new Set([...(item.vendorIds ?? []), ...input.addVendorIds]),
+      ]
+      // `locationId` is inert here: none of `tagIds`, `vendorIds` and
+      // `consumable` is a `StockFields` key, so `writeItemUpdate`'s stock branch
+      // never fires. `DEFAULT_LOCATION_ID` only satisfies the signature —
+      // passing an active location would falsely imply this write is
+      // location-scoped, and it is not: all three are global `Item` fields. The
+      // stock rows of a "Mark as not consumable" press are written next, each
+      // at its own location.
+      await writeItemUpdate(
+        input.itemId,
+        {
+          tagIds,
+          vendorIds,
+          ...(input.consumable !== undefined
+            ? { consumable: input.consumable }
+            : {}),
+        },
+        DEFAULT_LOCATION_ID,
+        now,
+      )
+      await writeStockConversions(input.itemId, conversions)
+      // Only consumable items can be in a recipe.
+      if (input.consumable === false) {
+        await removeItemFromRecipes(input.itemId, now)
       }
-    }
-  })
+
+      if (input.addRecipeId) {
+        // Refused, not skipped: the same rule and the same reason as the
+        // server's `applyShelfFilterPicks`. It throws inside the transaction,
+        // so the flag, tag, vendor and stock writes above roll back with it.
+        if (!consumableAfter) throw new NotConsumableError([input.itemId])
+        const recipe = await db.recipes.get(input.addRecipeId)
+        if (!recipe) throw new Error(`Recipe not found: ${input.addRecipeId}`)
+        if (!recipe.items.some((ri) => ri.itemId === input.itemId)) {
+          await db.recipes.update(input.addRecipeId, {
+            items: [
+              ...recipe.items,
+              // `|| 1`, NOT `?? 1`: consumeAmount 0 is legitimate, and defaultAmount 0
+              // means "optional, unchecked" in cooking — same operator and rationale as
+              // RecipeDetailView.tsx:182.
+              { itemId: input.itemId, defaultAmount: item.consumeAmount || 1 },
+            ],
+            updatedAt: now,
+          })
+        }
+      }
+    },
+  )
 }
 
 /**
