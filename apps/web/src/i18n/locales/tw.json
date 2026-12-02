@@ -72,14 +72,14 @@
     },
     "templateTags": {
       "title": "要從範本建立標籤嗎？",
-      "description": "此家庭還沒有這些標籤。建立後，物品會加上這些標籤。如果不建立，其他選項仍會套用。",
+      "description": "此家庭還沒有這些標籤。建立後，品項會加上這些標籤。如果不建立，其他選項仍會套用。",
       "tagsHeading": "要建立的標籤",
-      "alsoHeading": "也會建立（上面的標籤需要它們）",
+      "alsoHeading": "也會一併建立（上面的標籤需要用到）",
       "parentTag": "{{name}}（上層標籤）",
       "tagType": "{{name}}（標籤類型）",
       "confirm": "建立標籤",
       "cancel": "不要建立",
-      "createFailed": "部分標籤無法建立。物品只會加上已建立的標籤。"
+      "createFailed": "部分標籤無法建立。品項只會加上已建立的標籤。"
     }
   },
   "shopping": {
