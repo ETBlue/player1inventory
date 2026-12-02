@@ -579,6 +579,105 @@ describe('ShelfFilterPicksDialog consumable axis', () => {
     })
   })
 
+  // A plan whose suggested numbers moved: the stock read came back fresh
+  // after a stale cached read (B.6 review). Home's target 2.5 → 5.5, so 6;
+  // Office's target 1.5 → 4.5, so 5.
+  const freshPlan: ItemSettingsPlan = {
+    ...twoLocationPlan,
+    conversions: twoLocationPlan.conversions.map((c) =>
+      c.locationId === 'loc-home'
+        ? {
+            ...c,
+            before: { ...c.before, targetQuantity: 5.5 },
+            after: { ...c.after, targetQuantity: 6 },
+          }
+        : {
+            ...c,
+            before: { ...c.before, targetQuantity: 4.5 },
+            after: { ...c.after, targetQuantity: 5 },
+          },
+    ),
+  }
+
+  const renderWithRerender = () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined)
+    const ui = (plan: ItemSettingsPlan) => (
+      <ShelfFilterPicksDialog
+        open
+        itemName="Mug"
+        shelfName="Kitchenware"
+        axes={[notConsumableAxis]}
+        consumablePlan={plan}
+        switchedToUnit="pack"
+        onConfirm={onConfirm}
+        onOpenChange={vi.fn()}
+      />
+    )
+    const { rerender } = render(ui(twoLocationPlan))
+    return {
+      onConfirm,
+      dialog: screen.getByRole('dialog'),
+      rerenderWith: (plan: ItemSettingsPlan) => rerender(ui(plan)),
+    }
+  }
+
+  it('user sees a new suggested Target when fresher stock arrives, and it is sent', async () => {
+    // Given the dialog opened on a plan built from stale stock
+    const { dialog, onConfirm, rerenderWith } = renderWithRerender()
+    const officeTarget = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    expect(officeTarget).toHaveValue(2)
+
+    // When the fresh plan arrives
+    rerenderWith(freshPlan)
+
+    // Then the untouched fields show the new suggestions, and Add sends them
+    await waitFor(() => expect(officeTarget).toHaveValue(5))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    const edits = onConfirm.mock.calls[0]?.[1]
+    expect(edits['loc-office']).toEqual({
+      targetQuantity: '5',
+      refillThreshold: '0',
+    })
+    expect(edits['loc-home']).toEqual({
+      targetQuantity: '6',
+      refillThreshold: '1',
+    })
+  })
+
+  it('user keeps a Target they typed when fresher stock arrives', async () => {
+    // Given the person typed 7 as Home's target
+    const { dialog, onConfirm, rerenderWith } = renderWithRerender()
+    const homeTarget = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Home',
+    })
+    await userEvent.clear(homeTarget)
+    await userEvent.type(homeTarget, '7')
+
+    // When the fresh plan arrives
+    rerenderWith(freshPlan)
+
+    // Then Home keeps the typed 7, and only Office's untouched field moves
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('spinbutton', {
+          name: 'New target quantity at Office',
+        }),
+      ).toHaveValue(5),
+    )
+    expect(homeTarget).toHaveValue(7)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1))
+    const edits = onConfirm.mock.calls[0]?.[1]
+    expect(edits['loc-home']).toEqual({
+      targetQuantity: '7',
+      refillThreshold: '1',
+    })
+    expect(edits['loc-office']?.targetQuantity).toBe('5')
+  })
+
   it('user cannot add while a field holds 1.5', async () => {
     const { dialog } = renderDialog({ axes: [notConsumableAxis] })
 

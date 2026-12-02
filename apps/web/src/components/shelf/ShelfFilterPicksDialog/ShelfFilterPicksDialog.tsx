@@ -23,6 +23,7 @@ import {
   editsFromPlan,
   type ItemSettingsPlan,
   type LocationRolesStatus,
+  reseedEdits,
 } from '@/lib/itemSettingsChange'
 import {
   defaultPicksFor,
@@ -102,8 +103,12 @@ export function ShelfFilterPicksDialog({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
   // The Target and Refill typed in the location table. `null` until the plan
-  // is first built; then the suggested values (`editsFromPlan`), once.
+  // is first built; then the suggested values (`editsFromPlan`).
   const [edits, setEdits] = useState<ConversionEdits | null>(null)
+  // The suggested values the fields were last seeded with. When the plan's
+  // suggestions change (fresher stock arrived), a field the person has not
+  // changed follows them; a changed field keeps its text (`reseedEdits`).
+  const [seededFrom, setSeededFrom] = useState<ConversionEdits | null>(null)
 
   // Content-derived key for the reset effect below: `axes` is a fresh array on
   // every render for any caller that computes it inline in JSX (this is exactly
@@ -160,6 +165,7 @@ export function ShelfFilterPicksDialog({
     }
     setPicks(seeded)
     setEdits(null)
+    setSeededFrom(null)
     setError(undefined)
     setIsSubmitting(false)
   }, [open, axisSignature])
@@ -176,12 +182,25 @@ export function ShelfFilterPicksDialog({
       ? consumablePlan
       : null
 
-  // The suggested values, kept from the first plan on (the plan is built
-  // again on every render of the caller).
+  // The suggested values. The caller builds the plan again on every render,
+  // so the effect keys on the suggestions' content, not on the plan object.
+  // A stale cached stock read can give a first plan that a fresh read then
+  // replaces: the untouched fields move to the new suggestions (B.6 review).
+  const suggested = plan ? editsFromPlan(plan) : null
+  const suggestedKey = suggested ? JSON.stringify(suggested) : ''
+  // biome-ignore lint/correctness/useExhaustiveDependencies: suggestedKey is the content of `suggested`; `edits` and `seededFrom` are read, and setting them must not run this again
   useEffect(() => {
-    if (plan && edits === null) setEdits(editsFromPlan(plan))
-  }, [plan, edits])
-  const shownEdits = edits ?? (plan ? editsFromPlan(plan) : {})
+    if (!suggested) return
+    if (edits === null || seededFrom === null) {
+      setEdits(suggested)
+      setSeededFrom(suggested)
+      return
+    }
+    if (JSON.stringify(seededFrom) === suggestedKey) return
+    setEdits(reseedEdits(edits, seededFrom, suggested))
+    setSeededFrom(suggested)
+  }, [suggestedKey, edits === null])
+  const shownEdits = edits ?? suggested ?? {}
 
   const editState = plan
     ? conversionEditState(plan, shownEdits, canEditLocation, {

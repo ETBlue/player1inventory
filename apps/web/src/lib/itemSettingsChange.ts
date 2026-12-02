@@ -310,6 +310,32 @@ export function editsFromPlan(
   )
 }
 
+// The fields after a NEW set of suggested values arrives (the plan was built
+// again from fresher stock). A field the person has not changed (its text is
+// still the suggestion it was seeded with) takes the new suggestion. A field
+// the person changed keeps their text. A location with no field yet gets the
+// suggestion; a location no longer in the plan is dropped. Shelf consumable
+// design, section 6 (B.6 review).
+export function reseedEdits(
+  edits: ConversionEdits,
+  seededFrom: ConversionEdits,
+  suggested: ConversionEdits,
+): ConversionEdits {
+  const fields: ConversionEditField[] = ['targetQuantity', 'refillThreshold']
+  return Object.fromEntries(
+    Object.entries(suggested).map(([locationId, next]) => {
+      const current = edits[locationId]
+      const seed = seededFrom[locationId]
+      if (!current) return [locationId, next]
+      const merged = { ...current }
+      for (const field of fields) {
+        if (current[field] === seed?.[field]) merged[field] = next[field]
+      }
+      return [locationId, merged]
+    }),
+  )
+}
+
 // The number a field's text means, or `null` when it is not a whole number,
 // 0 or more. `Number('')` is 0, so empty text is checked first.
 function wholeNumberOf(text: string): number | null {
