@@ -947,6 +947,45 @@
           "description_other": "This shelf filters by {{count}} recipes. Recipes hold consumable items only, so a \"Not consumable\" shelf cannot use a recipe filter.",
           "confirm": "Remove and continue",
           "cancel": "Cancel"
+        },
+        "onlyFilterShelves": "Only filter shelves use filter configuration.",
+        "noTags": {
+          "title": "No tags",
+          "description": "Add tag types and tags in settings."
+        }
+      },
+      "add": {
+        "title": "Create Shelf"
+      },
+      "namePlaceholder": "Shelf name",
+      "typeLabel": "Type",
+      "type": {
+        "filter": "Filter",
+        "selection": "Selection"
+      },
+      "filterCount_one": "{{count}} filter",
+      "filterCount_other": "{{count}} filters",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteDescription": "Items will move to Unsorted.",
+      "deleteButton": "Delete shelf",
+      "addLabel": "Add shelf",
+      "empty": {
+        "title": "No shelves yet",
+        "description": "Add a shelf using the button above."
+      },
+      "dragInstructions": "Press Space or Enter to pick up a shelf, use arrow keys to move it, and press Space or Enter again to drop it.",
+      "notFound": "Shelf not found",
+      "tabs": {
+        "info": "Shelf info tab",
+        "filters": "Shelf filters tab",
+        "items": "Shelf items tab"
+      },
+      "notApplicable": "Not applicable",
+      "items": {
+        "notApplicable": "Filter shelves include items automatically.",
+        "empty": {
+          "title": "No items yet",
+          "description": "Add items to get started."
         }
       }
     },

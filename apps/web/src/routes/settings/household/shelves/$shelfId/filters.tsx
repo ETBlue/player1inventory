@@ -156,8 +156,8 @@ function ShelfFiltersTab() {
     return (
       <div className="p-4 space-y-6 max-w-2xl mx-auto">
         <EmptyState
-          title="Not applicable"
-          description="Only filter shelves use filter configuration."
+          title={t('settings.shelves.notApplicable')}
+          description={t('settings.shelves.filters.onlyFilterShelves')}
         />
       </div>
     )
@@ -235,8 +235,8 @@ function ShelfFiltersTab() {
       {/* Tags */}
       {sortedTagTypes.length === 0 ? (
         <EmptyState
-          title="No tags"
-          description="Add tag types and tags in settings."
+          title={t('settings.shelves.filters.noTags.title')}
+          description={t('settings.shelves.filters.noTags.description')}
         />
       ) : (
         <div className="space-y-3">
@@ -322,7 +322,9 @@ function ShelfFiltersTab() {
         <div>
           <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
             <div className="h-px bg-accessory-emphasized" />
-            <h2 className="text-sm font-medium uppercase">Vendors</h2>
+            <h2 className="text-sm font-medium uppercase">
+              {t('settings.vendors.label')}
+            </h2>
             <div className="h-px bg-accessory-emphasized" />
           </div>
           <div className="flex flex-wrap gap-1">
@@ -359,7 +361,9 @@ function ShelfFiltersTab() {
         <div>
           <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
             <div className="h-px bg-accessory-emphasized" />
-            <h2 className="text-sm font-medium uppercase">Recipes</h2>
+            <h2 className="text-sm font-medium uppercase">
+              {t('settings.recipes.label')}
+            </h2>
             <div className="h-px bg-accessory-emphasized" />
           </div>
           {/* Recipes hold consumable items only (decision C18) */}

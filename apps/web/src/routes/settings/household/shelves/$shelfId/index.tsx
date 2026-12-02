@@ -137,7 +137,7 @@ function ShelfInfoTab() {
         inputClassName="capitalize"
         error={nameError}
         // Kept: tests and E2E find the input by this name
-        inputProps={{ 'aria-label': 'Shelf name' }}
+        inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
       />
 
       {/* Save and Delete: not for a household member */}
@@ -150,15 +150,17 @@ function ShelfInfoTab() {
             disabled={!!nameError || !isDirty || updateShelf.isPending}
             isLoading={updateShelf.isPending}
           >
-            Save
+            {t('common.save')}
           </Button>
 
           {/* Delete */}
           <DeleteButton
-            trigger="Delete shelf"
+            trigger={t('settings.shelves.deleteButton')}
             buttonClassName="mt-2 w-full"
-            dialogTitle={`Delete "${displayName(shelf)}"?`}
-            dialogDescription="Items will move to Unsorted."
+            dialogTitle={t('settings.shelves.deleteTitle', {
+              name: displayName(shelf),
+            })}
+            dialogDescription={t('settings.shelves.deleteDescription')}
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {
               await deleteShelf.mutateAsync(shelf.id)

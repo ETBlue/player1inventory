@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import {
   createRecipe,
+  createShelf,
   createTag,
   createTagType,
   createVendor,
@@ -91,6 +92,46 @@ describe('household settings pages in a TW app', () => {
       screen.getByText(
         '按 Enter 開啟標籤。按空白鍵拿起標籤，使用方向鍵移動，再按一次空白鍵或 Enter 放下。',
       ),
+    ).toBeInTheDocument()
+  })
+  it('user sees the shelf list heading and the unsorted row in Chinese', async () => {
+    renderAt('/settings/household/shelves')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '貨架' }),
+    ).toBeInTheDocument()
+    // The empty state cannot show: the Unsorted row is always there
+    expect(await screen.findByText('未放上貨架')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '新增貨架' })).toBeInTheDocument()
+  })
+
+  it('user sees a filter shelf row in Chinese', async () => {
+    await createShelf({
+      name: 'Breakfast',
+      type: 'filter',
+      order: 0,
+      filterConfig: {},
+    })
+    renderAt('/settings/household/shelves')
+    expect(await screen.findByText('0 個篩選條件')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '刪除 Breakfast' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees the shelf page tabs, type and buttons in Chinese', async () => {
+    const shelf = await createShelf({
+      name: 'Breakfast',
+      type: 'filter',
+      order: 0,
+      filterConfig: {},
+    })
+    renderAt(`/settings/household/shelves/${shelf.id}`)
+    expect(
+      await screen.findByRole('link', { name: '貨架篩選條件分頁' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('篩選')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: '刪除貨架' }),
     ).toBeInTheDocument()
   })
 })

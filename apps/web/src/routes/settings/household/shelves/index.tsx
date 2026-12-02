@@ -76,6 +76,7 @@ function SortableShelfRow({
   itemCount,
   onDelete,
 }: SortableShelfRowProps) {
+  const { t } = useTranslation()
   const displayName = useDisplayName()
   const {
     attributes,
@@ -106,7 +107,9 @@ function SortableShelfRow({
           <button
             type="button"
             className="cursor-grab active:cursor-grabbing text-foreground-muted hover:text-foreground"
-            aria-label={`Drag to reorder ${displayName(shelf)}`}
+            aria-label={t('settings.locations.dragToReorder', {
+              name: displayName(shelf),
+            })}
             {...attributes}
             {...listeners}
           >
@@ -136,15 +139,13 @@ function SortableShelfRow({
           {filterCount !== null && (
             <>
               <span>
-                {filterCount} {filterCount === 1 ? 'filter' : 'filters'}
+                {t('settings.shelves.filterCount', { count: filterCount })}
               </span>
               {/* Muted `·` between metadata segments — same idiom as GroupCard */}
               <span className="text-foreground-muted">·</span>
             </>
           )}
-          <span>
-            {itemCount} {itemCount <= 1 ? 'item' : 'items'}
-          </span>
+          <span>{t('pantry.shelfCard.items', { count: itemCount })}</span>
         </CardMetadata>
         {/* Right side: delete */}
         {onDelete && (
@@ -152,9 +153,13 @@ function SortableShelfRow({
             trigger={<Trash2 className="h-4 w-4" />}
             buttonVariant="destructive-ghost"
             buttonSize="icon"
-            buttonAriaLabel={`Delete ${displayName(shelf)}`}
-            dialogTitle={`Delete "${displayName(shelf)}"?`}
-            dialogDescription="Items will move to Unsorted."
+            buttonAriaLabel={t('settings.locations.deleteLabel', {
+              name: displayName(shelf),
+            })}
+            dialogTitle={t('settings.shelves.deleteTitle', {
+              name: displayName(shelf),
+            })}
+            dialogDescription={t('settings.shelves.deleteDescription')}
             onDelete={onDelete}
           />
         )}
@@ -304,22 +309,22 @@ export function ShelfSettingsPage() {
               variant="neutral-ghost"
               size="icon"
               className="lg:hidden"
-              aria-label="Go back"
+              aria-label={t('common.goBack')}
               onClick={goBack}
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1>Shelves</h1>
+            <h1>{t('settings.shelves.label')}</h1>
           </div>
           {canEditCatalog && (
             <Button
               size="icon"
               className="lg:w-auto lg:px-3"
-              aria-label="Add shelf"
+              aria-label={t('settings.shelves.addLabel')}
               onClick={() => setDialogOpen(true)}
             >
               <Plus />
-              <span className="hidden lg:inline">Add</span>
+              <span className="hidden lg:inline">{t('common.add')}</span>
             </Button>
           )}
         </Toolbar>
@@ -331,10 +336,10 @@ export function ShelfSettingsPage() {
           )}
           {userShelves.length === 0 && !hasUnsorted ? (
             <EmptyState
-              title="No shelves yet"
+              title={t('settings.shelves.empty.title')}
               description={
                 !showReadOnlyNote
-                  ? 'Add a shelf using the button above.'
+                  ? t('settings.shelves.empty.description')
                   : t('settings.catalogReadOnly')
               }
             />
@@ -344,8 +349,7 @@ export function ShelfSettingsPage() {
               strategy={verticalListSortingStrategy}
             >
               <p className="sr-only" id="shelf-dnd-instructions">
-                Press Space or Enter to pick up a shelf, use arrow keys to move
-                it, and press Space or Enter again to drop it.
+                {t('settings.shelves.dragInstructions')}
               </p>
               {userShelves.map((shelf) => (
                 <SortableShelfRow
@@ -366,10 +370,9 @@ export function ShelfSettingsPage() {
           {hasUnsorted && (
             <Card className="grid grid-cols-[auto_1fr_auto] items-center gap-4 h-10 px-4 py-0">
               <Lock className="h-4 w-4 text-foreground-muted" />
-              <CardTitle>Unsorted</CardTitle>
+              <CardTitle>{t('pantry.group.noShelf')}</CardTitle>
               <CardMetadata>
-                {getUnsortedCount()}{' '}
-                {getUnsortedCount() === 1 ? 'item' : 'items'}
+                {t('pantry.shelfCard.items', { count: getUnsortedCount() })}
               </CardMetadata>
             </Card>
           )}

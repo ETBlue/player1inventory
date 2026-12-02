@@ -947,6 +947,45 @@
           "description_other": "這個貨架依 {{count}} 個食譜篩選。食譜只能放消耗品，所以「非消耗品」貨架不能用食譜篩選。",
           "confirm": "移除並繼續",
           "cancel": "取消"
+        },
+        "onlyFilterShelves": "只有篩選貨架會使用篩選條件。",
+        "noTags": {
+          "title": "沒有標籤",
+          "description": "請先到設定新增標籤類型與標籤。"
+        }
+      },
+      "add": {
+        "title": "新增貨架"
+      },
+      "namePlaceholder": "貨架名稱",
+      "typeLabel": "類型",
+      "type": {
+        "filter": "篩選",
+        "selection": "手動挑選"
+      },
+      "filterCount_one": "{{count}} 個篩選條件",
+      "filterCount_other": "{{count}} 個篩選條件",
+      "deleteTitle": "要刪除「{{name}}」嗎？",
+      "deleteDescription": "品項會移到「未放上貨架」。",
+      "deleteButton": "刪除貨架",
+      "addLabel": "新增貨架",
+      "empty": {
+        "title": "尚未建立貨架",
+        "description": "請使用上方按鈕新增貨架。"
+      },
+      "dragInstructions": "按空白鍵或 Enter 拿起貨架，使用方向鍵移動，再按一次空白鍵或 Enter 放下。",
+      "notFound": "查無此貨架",
+      "tabs": {
+        "info": "貨架基本資訊分頁",
+        "filters": "貨架篩選條件分頁",
+        "items": "貨架品項分頁"
+      },
+      "notApplicable": "不適用",
+      "items": {
+        "notApplicable": "篩選貨架會自動放入符合條件的品項。",
+        "empty": {
+          "title": "這個貨架還沒有品項",
+          "description": "搜尋品項，把它放上這個貨架。"
         }
       }
     },

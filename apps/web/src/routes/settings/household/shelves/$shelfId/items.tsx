@@ -204,8 +204,8 @@ function ShelfItemsTab() {
   if (shelf && shelf.type !== 'selection') {
     return (
       <EmptyState
-        title="Not applicable"
-        description="Filter shelves include items automatically."
+        title={t('settings.shelves.notApplicable')}
+        description={t('settings.shelves.items.notApplicable')}
       />
     )
   }
@@ -269,11 +269,8 @@ function ShelfItemsTab() {
 
       {items.length === 0 && !search.trim() && (
         <EmptyState
-          title={t('settings.shelves.items.empty.title', 'No items yet')}
-          description={t(
-            'settings.shelves.items.empty.description',
-            'Add items to get started.',
-          )}
+          title={t('settings.shelves.items.empty.title')}
+          description={t('settings.shelves.items.empty.description')}
         />
       )}
 
@@ -336,7 +333,7 @@ function ShelfItemsTab() {
           consumableFilter !== 'all') &&
         !search.trim() && (
           <p className="text-sm text-foreground-muted py-4 px-1">
-            No items match the current filters.
+            {t('settings.tags.items.emptyFiltered')}
           </p>
         )}
     </div>
