@@ -437,7 +437,9 @@ After PR A alone: no visible change.
   number check; the dialog's own field check (whole numbers, 0 or more) is the only guard
   there.
 - The Filters tab's tag, vendor and recipe badges cannot be reached with the keyboard (no
-  `tabIndex`, no Enter or Space). Older than this work; found in the B.5 review.
+  `tabIndex`, no Enter or Space). Older than this work; found in the B.5 review. **Fixed
+  2026-12-03** on `fix/shelf-filter-badges-keyboard`: see
+  [the bug doc](2026-12-03-bug-filter-badges-keyboard.md).
 - "Mark as not consumable" for an item with no stock row to convert and no recipe shows no
   summary under the radio (the same as the item page and the quick edit dialog).
 
