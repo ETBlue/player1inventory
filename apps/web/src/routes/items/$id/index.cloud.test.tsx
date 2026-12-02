@@ -26,6 +26,7 @@ import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
 import {
   bootstrapCartsMock,
+  CLOUD_LOCATIONS,
   type CloudStock,
   cloudItem,
   cloudNames,
@@ -496,6 +497,77 @@ describe('Item info tab unit switch — cloud mode', () => {
       },
     ])
     expect(stocks.find((s) => s.locationId === LOC_A)?.unpackedQuantity).toBe(0)
+  })
+})
+
+// A location the manager can only view (shelf design C33; plan PR E, task
+// E.4): the dialog shows its row read only and turns the save off, so the
+// server's FORBIDDEN is never reached.
+describe('Item info tab "Mark as not consumable?" with a view-only location — cloud mode', () => {
+  beforeEach(() => {
+    localStorage.setItem('data-mode', 'cloud')
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_A)
+    sessionStorage.clear()
+    item = { ...FLOUR, targetUnit: 'package', consumeAmount: 0.5 }
+    stocks = [
+      {
+        ...FLOUR_A,
+        targetQuantity: 4,
+        refillThreshold: 1,
+        unpackedQuantity: 0.5,
+      },
+      {
+        ...FLOUR_B,
+        targetQuantity: 2.5,
+        refillThreshold: 1,
+        unpackedQuantity: 0.5,
+      },
+    ]
+    recipes = [BREAD]
+    sentSwitches = []
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('data-mode')
+  })
+
+  it('location viewer sees that row read only and "Update & Save" off, and nothing is sent', async () => {
+    const user = userEvent.setup()
+
+    // Given the manager is only a viewer at LOC_B
+    const viewerAtB = {
+      ...getLocationsMock,
+      result: {
+        data: {
+          locations: CLOUD_LOCATIONS.map((l) =>
+            l.id === LOC_B ? { ...l, myRole: 'viewer' as const } : l,
+          ),
+        },
+      },
+    }
+    renderInfoTab(MOCKS.map((m) => (m === getLocationsMock ? viewerAtB : m)))
+    await screen.findByDisplayValue('Flour')
+
+    // When the user turns Consumable off and saves
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then the LOC_B row is text with the reason, and the save is off
+    expect(
+      within(dialog).getByText(
+        'You can view this location, but not change it.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('spinbutton', {
+        name: 'New target at Cloud Garage',
+      }),
+    ).not.toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(sentSwitches).toHaveLength(0)
   })
 })
 

@@ -1897,6 +1897,118 @@ describe('targetUnit change — per-location stock conversion', () => {
     return new Map(rows.map((r) => [r.locationId, r]))
   }
 
+  // The editable conversion table (shelf design C29, C30; plan PR E, task
+  // E.4). A pack-tracked item with fractions at two locations.
+  const seedPackFractions = async () => {
+    const cabin = await createLocation('Cabin')
+    const item = await createItem({
+      name: 'Rice',
+      tagIds: [],
+      packageUnit: 'bag',
+      targetUnit: 'package',
+      consumeAmount: 0.5,
+      targetQuantity: 2.5,
+      refillThreshold: 1.5,
+      packedQuantity: 2,
+      unpackedQuantity: 0.5,
+    })
+    await upsertItemStock(item.id, cabin.id, {
+      targetQuantity: 3.5,
+      refillThreshold: 0.5,
+      packedQuantity: 1,
+      unpackedQuantity: 0.5,
+    })
+    return { item, cabin }
+  }
+
+  it('user can type a new refill point in "Mark as not consumable?", and it is written', async () => {
+    const user = userEvent.setup()
+
+    // Given rice with fractions at My Home and at the Cabin
+    const { item, cabin } = await seedPackFractions()
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+
+    // When the user turns Consumable off and saves
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then each location's new numbers are fields with the suggested values
+    const refill = within(dialog).getByRole('spinbutton', {
+      name: 'New refill point at Cabin',
+    })
+    expect(refill).toHaveValue(1)
+
+    // When the user types 3 as the Cabin refill point and confirms
+    await user.clear(refill)
+    await user.type(refill, '3')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then the Cabin holds 3, the suggested target, and no opened stock
+    await waitFor(async () => {
+      expect(await getItemStock(item.id, cabin.id)).toMatchObject({
+        refillThreshold: 3,
+        targetQuantity: 4,
+        unpackedQuantity: 0,
+      })
+    })
+    // And My Home got its suggested numbers
+    expect(await getItemStock(item.id, DEFAULT_LOCATION_ID)).toMatchObject({
+      refillThreshold: 2,
+      targetQuantity: 3,
+      unpackedQuantity: 0,
+    })
+  })
+
+  it('user sees "Update & Save" off while a new number is not whole', async () => {
+    const user = userEvent.setup()
+    const { item, cabin } = await seedPackFractions()
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // When the user types a fraction as the Cabin target
+    const target = within(dialog).getByRole('spinbutton', {
+      name: 'New target at Cabin',
+    })
+    await user.clear(target)
+    await user.type(target, '2.5')
+
+    // Then the field says why, and the save is off
+    expect(target).toHaveAccessibleDescription(
+      'Enter a whole number, 0 or more.',
+    )
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(await getItemStock(item.id, cabin.id)).toMatchObject({
+      targetQuantity: 3.5,
+    })
+  })
+
+  it('user sees no number field in a plain unit switch', async () => {
+    const user = userEvent.setup()
+    const { item } = await seedThreeLocations()
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+
+    // When the user switches tracking to packages and saves
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the rows are text only
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('1000 → 2')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('spinbutton')).not.toBeInTheDocument()
+  })
+
   it('user switching the tracking unit converts the quantities in every location', async () => {
     const user = userEvent.setup()
 
