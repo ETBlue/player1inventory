@@ -357,9 +357,9 @@
       "inVendors": "屬於 {{vendors}}",
       "addToRecipe": "加入食譜",
       "inRecipes": "屬於 {{recipes}}",
-      "addToShelf": "加入層架",
+      "addToShelf": "加入貨架",
       "catalogReadOnly": "只有擁有者或管理者可以加到這裡。",
-      "notMatchingShelf": "不符合此層架的篩選條件",
+      "notMatchingShelf": "不符合此貨架的篩選條件",
       "filterPicks": {
         "consumableAxis": "消耗品",
         "markConsumable": "標記為消耗品",
@@ -368,7 +368,7 @@
         "vendorAxis": "商家",
         "recipeAxis": "食譜",
         "met": "已符合：{{name}}",
-        "error": "無法加入此層架，請再試一次。",
+        "error": "無法加入此貨架，請再試一次。",
         "confirm": "加入",
         "cancel": "取消"
       },
