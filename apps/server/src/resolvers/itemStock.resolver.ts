@@ -11,6 +11,12 @@ import {
   requireLocationRole,
 } from '../lib/authz.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
+import {
+  requireStockConversions,
+  toStockData,
+  writeStockConversions,
+  type StockInput,
+} from '../lib/stockConversions.js'
 import { nonConsumableItemIds, notConsumableError } from '../lib/consumable.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
@@ -22,45 +28,6 @@ import {
 import type { Item, ItemStock, Resolvers } from '../generated/graphql.js'
 import type { Prisma, ItemStock as PrismaItemStock } from '@prisma/client'
 import type { ChangeKind } from '../lib/liveEvents.js'
-
-// The five state fields and the `isActive` switch, all optional on input. A
-// key absent from `input` is left untouched on an existing row — this is a
-// merge, not a replace.
-type StockInput = {
-  targetQuantity?: number | null
-  refillThreshold?: number | null
-  packedQuantity?: number | null
-  unpackedQuantity?: number | null
-  dueDate?: string | null
-  isActive?: boolean | null
-}
-
-// Narrower than `StockWrite`: every number here is a plain number, never
-// Prisma's `{ increment: n }` form. That matters because `applyUnitSwitch`
-// below spreads this result into an `itemStock.create`, where a column typed
-// `number` cannot take the increment object. `StockData` is still assignable
-// to `StockWrite`, so `writeStock` takes it unchanged.
-type StockData = {
-  targetQuantity?: number
-  refillThreshold?: number
-  packedQuantity?: number
-  unpackedQuantity?: number
-  dueDate?: Date | null
-  isActive?: boolean
-}
-
-function toData(input: StockInput): StockData {
-  const data: StockData = {}
-  if (input.targetQuantity != null) data.targetQuantity = input.targetQuantity
-  if (input.refillThreshold != null) data.refillThreshold = input.refillThreshold
-  if (input.packedQuantity != null) data.packedQuantity = input.packedQuantity
-  if (input.unpackedQuantity != null) data.unpackedQuantity = input.unpackedQuantity
-  if ('dueDate' in input) data.dueDate = input.dueDate ? new Date(input.dueDate) : null
-  // Only a boolean is copied. `null` means "leave it", like a missing key:
-  // the column is NOT NULL, so Prisma would refuse a `null`.
-  if (typeof input.isActive === 'boolean') data.isActive = input.isActive
-  return data
-}
 
 // Map a Prisma ItemStock row to the GraphQL shape. GraphQL schema types
 // createdAt/updatedAt as String! and dueDate as String — Date objects must be
@@ -151,7 +118,7 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // The item must be an item of the location's household (households
       // H3a, task 3.8). Checked before the write, so a refusal writes nothing.
       await requireLocationItems(ctx, locationId, [itemId])
-      const data = toData(input as StockInput)
+      const data = toStockData(input as StockInput)
       // `writeStock` (lib/itemStockWrite.ts) is the one place per-location
       // stock is written. Until cloud locations PR 5 this was followed by a
       // REVERSE mirror onto `Item`'s five legacy state columns; PR 5 dropped
@@ -363,33 +330,17 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
 
       // ── AUTHORIZATION: every location, before anything is written ────────
       //
-      // `stockConversions` names several locations. Decided 2026-09-20: if the
-      // caller lacks `participant` on ANY of them, the whole mutation fails with
-      // FORBIDDEN and nothing changes.
-      //
-      // Converting only the locations the caller may write would leave the
-      // item in mixed units across locations — the exact corruption the
-      // transaction exists to prevent, just authorized rather than accidental.
-      //
-      // The checks run BEFORE the transaction opens, so a refusal has written
-      // nothing even if rollback were broken.
-      //
-      // Since households H3a task 3.5 this can fire: a household member may
-      // hold `viewer` on one of the named locations.
-      //
-      // Each location must also be a location of the ITEM's household
-      // (`requireLocationItems`, lib/authz.ts). With the catalog check below,
-      // that keeps the item, its stock rows and its recipes in one household.
+      // `participant` on EVERY named location, and each location in the
+      // item's household. One location below `participant` refuses the whole
+      // switch with FORBIDDEN (decided 2026-09-20). The reasons are with the
+      // helper (lib/stockConversions.ts), shared with `applyShelfFilterPicks`.
       //
       // The return value is dropped. Until cloud locations PR 5 this loop also
       // collected which of the named locations was the caller's DEFAULT, for a
       // mirror onto `Item`'s five legacy state columns inside the transaction
       // below. PR 5 drops those columns, so `isDefault` is nothing this
       // resolver needs to know.
-      for (const conversion of stockConversions) {
-        await requireLocationRole(ctx, conversion.locationId, 'participant')
-        await requireLocationItems(ctx, conversion.locationId, [itemId])
-      }
+      await requireStockConversions(ctx, itemId, stockConversions)
 
       // The Item, and every item a recipe update names, must be the
       // household's (issue #273). Another household's id is FORBIDDEN, an id
@@ -459,7 +410,7 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         // them before the write. The input no longer declares them and
         // `buildItemUpdateData` cannot emit them, so the deletes were removed
         // with the fields. Per-location state is `stockConversions`' to write,
-        // and only `writeStock` below writes it.
+        // and only `writeStockConversions` below writes it.
         // An old-style name or unit keeps the other languages of the stored
         // maps, read here in the transaction (lib/catalogNames.ts).
         const stored = await readStoredItemNames(tx, itemId, householdId, updates)
@@ -469,24 +420,9 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
           catalogChanged = true
         }
 
-        // EVERY named location, not just the default one. The conversion
-        // factor (`amountPerPackage`) is global, so every stocked location
-        // converts by it.
-        //
-        // `tx` is passed to `writeStock` as its fourth argument, and that is
-        // required, not tidiness: `writeStock` defaults to the module-level
-        // `prisma`, so omitting it here would issue the write OUTSIDE this
-        // transaction, where it would survive a rollback and leave `Item` on
-        // the new unit with a location still holding old-unit numbers.
-        //
-        // This loop held its own `tx.itemStock.upsert` until cloud locations
-        // PR 5 task 3 — a third copy of the same upsert, with its own
-        // hand-written list of the five zero defaults — because `writeStock`
-        // took no client parameter then.
-        for (const conversion of stockConversions) {
-          const data = toData(conversion.quantities as StockInput)
-          await writeStock(itemId, conversion.locationId, data, tx)
-        }
+        // EVERY named location, through `tx` (lib/stockConversions.ts: why
+        // `tx` is required there).
+        await writeStockConversions(tx, itemId, stockConversions)
 
         // Replace each recipe's item list wholesale — the shape
         // `updateRecipe(items:)` already takes, and the same full replacement
