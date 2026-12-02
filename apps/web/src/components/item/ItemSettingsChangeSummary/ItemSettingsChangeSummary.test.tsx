@@ -184,6 +184,29 @@ describe('ItemSettingsChangeTables', () => {
     ).toHaveLength(1)
   })
 
+  it('shows the error UNDER the field, in a block that may wrap', async () => {
+    // C29: under the field. A 390 px phone must not scroll the table
+    // sideways for the error text, so it may not sit in a no-wrap line.
+    const user = userEvent.setup()
+    render(<EditableTable plan={nonConsumablePlan} />)
+    const field = screen.getByRole('spinbutton', { name: 'New target at Home' })
+    await user.clear(field)
+    await user.type(field, '1.5')
+
+    const error = screen.getByText('Enter a whole number, 0 or more.')
+    // Its own block, right after the line that holds the field, and not an
+    // item of that line (a flex row puts it BESIDE the field)
+    expect(error.previousElementSibling).toContainElement(field)
+    expect(error.parentElement?.className ?? '').not.toMatch(/\bflex\b/)
+    // After the field in the page order
+    expect(
+      field.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // And free to wrap, inside a cell that does not force one line
+    expect(error.className).toMatch(/whitespace-normal/)
+    expect(error.closest('td')?.className).not.toMatch(/whitespace-nowrap/)
+  })
+
   it('user sees a location they can only view as text, with the reason', () => {
     // Given the person is a viewer at the office
     render(

@@ -146,33 +146,37 @@ export function ItemSettingsChangeTables({
     const errorId = `${inputId}-error`
     const invalid = errors?.[c.locationId]?.[field] !== undefined
     const text = edits?.[c.locationId]?.[field] ?? String(c.after[field])
+    // The error goes UNDER the field (C29), in a block that may wrap, so on
+    // a 390 px phone the table does not scroll sideways for it.
     return (
-      <div className="flex items-center gap-1">
-        <span>{c.before[field]} →</span>
-        <div className="w-16">
-          <Input
-            id={inputId}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            className="h-7 text-right"
-            value={text}
-            onChange={(e) => setField(c, field, e.target.value)}
-            aria-label={t(
-              field === 'targetQuantity'
-                ? 'items.detail.unitSwitchDialog.targetField'
-                : 'items.detail.unitSwitchDialog.refillField',
-              { location: c.locationName },
-            )}
-            aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? errorId : undefined}
-          />
+      <div>
+        <div className="flex items-center gap-1 whitespace-nowrap">
+          <span>{c.before[field]} →</span>
+          <div className="w-16">
+            <Input
+              id={inputId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              className="h-7 text-right"
+              value={text}
+              onChange={(e) => setField(c, field, e.target.value)}
+              aria-label={t(
+                field === 'targetQuantity'
+                  ? 'items.detail.unitSwitchDialog.targetField'
+                  : 'items.detail.unitSwitchDialog.refillField',
+                { location: c.locationName },
+              )}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? errorId : undefined}
+            />
+          </div>
         </div>
         {invalid && (
           <p
             id={errorId}
-            className="text-xs text-importance-destructive-foreground"
+            className="mt-1 whitespace-normal text-xs text-importance-destructive-foreground"
           >
             {t('items.detail.unitSwitchDialog.wholeNumberError')}
           </p>
@@ -232,12 +236,18 @@ export function ItemSettingsChangeTables({
                     <td className="pr-2 whitespace-nowrap">
                       {c.before.unpackedQuantity} → {after.unpackedQuantity}
                     </td>
-                    <td className="pr-2 whitespace-nowrap">
+                    <td
+                      className={
+                        asFields ? 'pr-2 align-top' : 'pr-2 whitespace-nowrap'
+                      }
+                    >
                       {asFields
                         ? renderField(c, index, 'targetQuantity')
                         : `${c.before.targetQuantity} → ${after.targetQuantity}`}
                     </td>
-                    <td className="whitespace-nowrap">
+                    <td
+                      className={asFields ? 'align-top' : 'whitespace-nowrap'}
+                    >
                       {asFields
                         ? renderField(c, index, 'refillThreshold')
                         : `${c.before.refillThreshold} → ${after.refillThreshold}`}
