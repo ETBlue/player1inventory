@@ -5,6 +5,7 @@ import {
   AXE_OPTIONS,
   AXE_RUN_OPTIONS,
   checkA11yAllowingKnownTagBadgeDefects,
+  checkDialogA11y,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { seedRows } from '../helpers/locationSeed'
@@ -911,6 +912,65 @@ async function openInfoTabWithFoldAndUnitList(
   ).toBeVisible()
 }
 
+// Catalog names PR 6 (task P.5): the template suggestions. A CSS selector
+// for one open dialog, found by its accessible name (Radix ids hold `:`, so
+// an attribute selector, not `#id`).
+async function dialogSelector(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<string> {
+  const id = await page
+    .getByRole('dialog', { name, exact: true })
+    .getAttribute('id')
+  if (!id) throw new Error(`dialog "${name}" has no id`)
+  return `[id="${id}"]`
+}
+
+// Scan, in a household with no tags: the Add item dialog with "milk" typed
+// (its inline list shows the "Suggested names" group), the apply dialog of
+// the Milk template, then the create tags dialog (Milk's two tags are
+// missing). Each dialog has a filled primary button, so `checkDialogA11y`
+// (the known `opacity-90` contrast defect, `e2e/helpers/axe.ts`).
+async function scanTemplateDialogs(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Add item' }).click()
+  await page.getByRole('dialog').getByRole('combobox').first().fill('milk')
+  await expect(
+    page.getByRole('group', { name: 'Suggested names' }),
+  ).toBeVisible()
+  await injectAxe(page)
+  await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
+
+  await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
+  const applyName = 'Use template: Milk · 牛奶'
+  await expect(
+    page.getByRole('dialog', { name: applyName, exact: true }),
+  ).toBeVisible()
+  await checkDialogA11y(page, await dialogSelector(page, applyName))
+
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  const tagsName = 'Create tags from the template?'
+  await expect(
+    page.getByRole('dialog', { name: tagsName, exact: true }),
+  ).toBeVisible()
+  await checkDialogA11y(page, await dialogSelector(page, tagsName))
+}
+
+// The template list of a plain name field (`TemplateSuggestions`, a Radix
+// Popover in a portal): the tag detail page, "froz" typed in the name.
+async function openTagNameSuggestions(
+  page: import('@playwright/test').Page,
+  tagId: string,
+) {
+  await page.goto(`/settings/household/tags/${tagId}/`)
+  await page.waitForLoadState('networkidle')
+  await page.locator('#tag-name').fill('froz')
+  await expect(
+    page.getByRole('listbox', { name: 'Suggested names' }),
+  ).toBeVisible()
+}
+
 test.describe('detail page a11y', () => {
   // Item detail page (/items/:id)
   test('user can view item detail page without accessibility violations', async ({
@@ -1163,6 +1223,27 @@ test.describe('detail page a11y', () => {
     await page.goto(`/settings/household/tags/${tagId}/`)
     await page.waitForLoadState('networkidle')
     await openNameFold(page, 'tag-name')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // Catalog names PR 6 (task P.5): the template list and the two dialogs
+  test('user can view the template suggestion dialogs without accessibility violations', async ({
+    page,
+  }) => {
+    // Given a household with no tags: the list, the apply dialog and the
+    // create tags dialog, scanned in turn, have no violations
+    await scanTemplateDialogs(page)
+  })
+
+  test('user can view the tag name suggestion list without accessibility violations', async ({
+    page,
+  }) => {
+    // Given a seeded tag, with "froz" typed in its name so the list is open
+    const tagId = await seedTag(page)
+    await openTagNameSuggestions(page, tagId)
     await injectAxe(page)
 
     // Then there should be no violations
@@ -1722,6 +1803,26 @@ test.describe('dark mode a11y', () => {
     await page.goto(`/settings/household/tags/${tagId}/`)
     await page.waitForLoadState('networkidle')
     await openNameFold(page, 'tag-name')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the template suggestion dialogs without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given dark mode and a household with no tags: the list, the apply
+    // dialog and the create tags dialog have no violations
+    await scanTemplateDialogs(page)
+  })
+
+  test('user can view the tag name suggestion list without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given dark mode and a seeded tag, with "froz" typed in its name
+    const tagId = await seedTag(page)
+    await openTagNameSuggestions(page, tagId)
     await injectAxe(page)
 
     // Then there should be no violations

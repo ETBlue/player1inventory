@@ -7,7 +7,7 @@ import {
 } from '@playwright/test'
 import { checkA11y, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL, LOCAL_WEB_URL } from '../constants'
-import { AXE_OPTIONS } from '../helpers/axe'
+import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
 import { seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
@@ -47,6 +47,16 @@ import { makeGql } from '../utils/cloud'
 // - Test 8: the pick is saved through the unit switch (`applyUnitSwitch`),
 //   a different write from a plain save. Flour is stocked at two locations
 //   with different numbers, so both conversions are checked.
+//
+// The template tests (catalog names PR 6, task P.5) also read every write
+// back from the backend. The household has no items and no tags.
+// - Test 10: the item is created from the Milk template in a TW app. Only a
+//   create that sends the applied units, amount per package and consume
+//   amount stores { en: 'bottle', tw: '瓶' }, { en: 'mL', tw: '毫升' }, 936
+//   and 250 in mL. A plain create would store none of them.
+// - Test 11: the two template tags are missing. Only "Create tags" makes
+//   them, with both names, Drinks under a new Food & Dining, and the item
+//   gets the two chosen tags (not the parent).
 
 const HOME = 'HOME'
 const MILK = 'aaaaaaaa-c47a-0000-0000-000000000001'
@@ -657,3 +667,409 @@ test('user can view the name fold and the unit list without accessibility violat
   await injectAxe(page)
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
+
+// ─── Template suggestions (catalog names PR 6, task P.5) ─────────────────────
+
+const EMPTY_FIXTURE: Fixture = {
+  locations: [{ key: HOME, name: 'My Home', isDefault: true }],
+  vendors: [],
+  items: [],
+  stocks: [],
+  shelves: [],
+  recipes: [],
+}
+
+type StoredTemplateItem = {
+  names: NameMap
+  packageUnitNames: NameMap
+  measurementUnitNames: NameMap
+  amountPerPackage: number | null
+  consumeAmount: number | null
+  targetUnit: string
+  tagIds: string[]
+}
+
+const ITEM_FROM_TEMPLATE = `query ($id: ID!) {
+  item(id: $id) {
+    targetUnit
+    amountPerPackage
+    consumeAmount
+    tagIds
+    names { lang value }
+    packageUnitNames { lang value }
+    measurementUnitNames { lang value }
+  }
+}`
+
+/** The item's template fields, read from the backend of this project. */
+async function readTemplateItem(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  itemId: string,
+): Promise<StoredTemplateItem | undefined> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { item } = await makeGql(request)<{
+      item: {
+        targetUnit: string
+        amountPerPackage: number | null
+        consumeAmount: number | null
+        tagIds: string[]
+        names: Pairs
+        packageUnitNames: Pairs
+        measurementUnitNames: Pairs
+      } | null
+    }>(ITEM_FROM_TEMPLATE, { id: itemId })
+    if (!item) return undefined
+    return {
+      names: fromPairs(item.names),
+      packageUnitNames: fromPairs(item.packageUnitNames),
+      measurementUnitNames: fromPairs(item.measurementUnitNames),
+      amountPerPackage: item.amountPerPackage,
+      consumeAmount: item.consumeAmount,
+      targetUnit: item.targetUnit,
+      tagIds: item.tagIds,
+    }
+  }
+  const row = (await readRows(page, 'items')).find((r) => r.id === itemId)
+  if (!row) return undefined
+  return {
+    names: (row.names as NameMap | undefined) ?? {},
+    packageUnitNames: (row.packageUnitNames as NameMap | undefined) ?? {},
+    measurementUnitNames:
+      (row.measurementUnitNames as NameMap | undefined) ?? {},
+    amountPerPackage: (row.amountPerPackage as number | undefined) ?? null,
+    consumeAmount: (row.consumeAmount as number | undefined) ?? null,
+    targetUnit: row.targetUnit as string,
+    tagIds: (row.tagIds as string[] | undefined) ?? [],
+  }
+}
+
+type StoredTag = {
+  id: string
+  names: NameMap
+  typeId: string
+  parentId: string | null
+}
+type StoredTagType = { id: string; names: NameMap }
+
+const TAGS_AND_TYPES = `query {
+  tags { id typeId parentId names { lang value } }
+  tagTypes { id names { lang value } }
+}`
+
+/** Every tag and tag type of the household, read from the backend. */
+async function readTags(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<{ tags: StoredTag[]; tagTypes: StoredTagType[] }> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const data = await makeGql(request)<{
+      tags: {
+        id: string
+        typeId: string
+        parentId: string | null
+        names: Pairs
+      }[]
+      tagTypes: { id: string; names: Pairs }[]
+    }>(TAGS_AND_TYPES)
+    return {
+      tags: data.tags.map((t) => ({
+        id: t.id,
+        typeId: t.typeId,
+        parentId: t.parentId,
+        names: fromPairs(t.names),
+      })),
+      tagTypes: data.tagTypes.map((t) => ({
+        id: t.id,
+        names: fromPairs(t.names),
+      })),
+    }
+  }
+  const tags = await readRows(page, 'tags')
+  const tagTypes = await readRows(page, 'tagTypes')
+  return {
+    tags: tags.map((t) => ({
+      id: t.id as string,
+      typeId: t.typeId as string,
+      parentId: (t.parentId as string | undefined) ?? null,
+      names: (t.names as NameMap | undefined) ?? {},
+    })),
+    tagTypes: tagTypes.map((t) => ({
+      id: t.id as string,
+      names: (t.names as NameMap | undefined) ?? {},
+    })),
+  }
+}
+
+async function seedEmpty(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+) {
+  if (baseURL === CLOUD_WEB_URL) return seedCloudFixture(request, EMPTY_FIXTURE)
+  return seedLocalFixture(page, EMPTY_FIXTURE)
+}
+
+/**
+ * Open the pantry's Add item dialog (`NewItemDialog`), type `text` in its
+ * name field and pick the template row `option` (the "Suggested names"
+ * group of its inline list). Returns the apply dialog.
+ */
+async function pickTemplateInAddDialog(
+  page: Page,
+  text: string,
+  option: string,
+  dialogName: string,
+): Promise<Locator> {
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await pantry.clickAddItem()
+  // The name field of `NewItemDialog`: a combobox labelled Name (名稱)
+  const addDialog = page.getByRole('dialog')
+  const box = addDialog.getByRole('combobox').first()
+  await box.fill(text)
+  await page.getByRole('option', { name: option, exact: true }).click()
+  const apply = page.getByRole('dialog', { name: dialogName, exact: true })
+  await expect(apply).toBeVisible()
+  return apply
+}
+
+/** The id of the item page the create went to (`/items/$id`). */
+async function createdItemId(page: Page): Promise<string> {
+  await page.waitForURL(/\/items\/(?!new)[^/]+\/?$/, { timeout: 10000 })
+  const match = new URL(page.url()).pathname.match(/\/items\/([^/]+)/)
+  return match?.[1] as string
+}
+
+test('user can apply a template to a new item', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given a household with no items and no tags, in a TW app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'tw')
+  })
+  await seedEmpty(page, request, baseURL)
+
+  // When the user types "milk" in the Add item dialog and picks the template
+  // row "牛奶 · Milk"
+  const apply = await pickTemplateInAddDialog(
+    page,
+    'milk',
+    '牛奶 · Milk',
+    '套用範本：牛奶 · Milk',
+  )
+
+  // Then the unit group and the consume row are checked by default
+  await expect(apply.getByRole('checkbox', { name: '單位' })).toBeChecked()
+  await expect(
+    apply.getByRole('checkbox', { name: '每次消耗量' }),
+  ).toBeChecked()
+
+  // When the user applies, and leaves the two missing tags out
+  await apply.getByRole('button', { name: '套用', exact: true }).click()
+  const tagsDialog = page.getByRole('dialog', { name: '要從範本建立標籤嗎？' })
+  await tagsDialog.getByRole('button', { name: '不要建立' }).click()
+  await expect(tagsDialog).toHaveCount(0)
+  await expect(apply).toHaveCount(0)
+
+  // And creates the item
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: '建立「牛奶」' })
+    .click()
+  const itemId = await createdItemId(page)
+
+  // Then the Info tab shows the template units and amounts
+  await expect(page.locator('#packageUnit')).toHaveValue('瓶')
+  await expect(page.locator('#measurementUnit')).toHaveValue('毫升')
+  await expect(page.locator('#amountPerPackage')).toHaveValue('936')
+  await expect(page.locator('#consumeAmount')).toHaveValue('250')
+
+  // And the backend stores both languages of each name, and no tag
+  await expect
+    .poll(() => readTemplateItem(page, request, baseURL, itemId))
+    .toEqual({
+      names: { en: 'Milk', tw: '牛奶' },
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+      measurementUnitNames: { en: 'mL', tw: '毫升' },
+      amountPerPackage: 936,
+      consumeAmount: 250,
+      targetUnit: 'measurement',
+      tagIds: [],
+    })
+})
+
+test('user can create missing template tags', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given a household with no items and no tags, in an English app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'en')
+  })
+  await seedEmpty(page, request, baseURL)
+
+  // When the user picks the Milk template in the Add item dialog
+  const apply = await pickTemplateInAddDialog(
+    page,
+    'milk',
+    'Milk · 牛奶',
+    'Use template: Milk · 牛奶',
+  )
+  // Then its two tags are listed as missing, and checked
+  for (const name of ['Refrigerated', 'Drinks']) {
+    await expect(
+      apply.getByRole('checkbox', {
+        name: `${name} (not in this household yet)`,
+      }),
+    ).toBeChecked()
+  }
+
+  // When the user applies, then confirms Create tags
+  await apply.getByRole('button', { name: 'Apply', exact: true }).click()
+  const tagsDialog = page.getByRole('dialog', {
+    name: 'Create tags from the template?',
+  })
+  await expect(tagsDialog).toContainText('Food & Dining (parent tag)')
+  await tagsDialog.getByRole('button', { name: 'Create tags' }).click()
+  await expect(tagsDialog).toHaveCount(0)
+
+  // And creates the item
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Create "Milk"' })
+    .click()
+  const itemId = await createdItemId(page)
+
+  // Then the household has the three tags and two tag types, with both
+  // names, Drinks under Food & Dining
+  const byEn = <Row extends { names: NameMap }>(rows: Row[], en: string) =>
+    rows.find((row) => row.names.en === en)
+  await expect
+    .poll(async () => {
+      const { tags, tagTypes } = await readTags(page, request, baseURL)
+      const category = byEn(tagTypes, 'Category')
+      const preservation = byEn(tagTypes, 'Preservation')
+      const food = byEn(tags, 'Food & Dining')
+      const drinks = byEn(tags, 'Drinks')
+      const cold = byEn(tags, 'Refrigerated')
+      return {
+        tagCount: tags.length,
+        typeNames: tagTypes
+          .map((t) => t.names)
+          .sort((a, b) => (a.en ?? '').localeCompare(b.en ?? '')),
+        drinks: drinks && {
+          names: drinks.names,
+          parentIsFood: drinks.parentId === food?.id,
+          inCategory: drinks.typeId === category?.id,
+        },
+        food: food && {
+          names: food.names,
+          parentId: food.parentId,
+          inCategory: food.typeId === category?.id,
+        },
+        cold: cold && {
+          names: cold.names,
+          inPreservation: cold.typeId === preservation?.id,
+        },
+      }
+    })
+    .toEqual({
+      tagCount: 3,
+      typeNames: [
+        { en: 'Category', tw: '類別' },
+        { en: 'Preservation', tw: '保存方式' },
+      ],
+      drinks: {
+        names: { en: 'Drinks', tw: '飲料' },
+        parentIsFood: true,
+        inCategory: true,
+      },
+      food: {
+        names: { en: 'Food & Dining', tw: '飲食' },
+        parentId: null,
+        inCategory: true,
+      },
+      cold: {
+        names: { en: 'Refrigerated', tw: '冷藏' },
+        inPreservation: true,
+      },
+    })
+
+  // And the item has the two chosen tags, not the parent
+  const { tags } = await readTags(page, request, baseURL)
+  const idOf = (en: string) => byEn(tags, en)?.id
+  await expect
+    .poll(async () =>
+      [
+        ...((await readTemplateItem(page, request, baseURL, itemId))?.tagIds ??
+          []),
+      ].sort(),
+    )
+    .toEqual([idOf('Refrigerated'), idOf('Drinks')].sort())
+})
+
+/** A CSS selector for one open dialog, found by its accessible name. */
+async function dialogSelector(page: Page, name: string): Promise<string> {
+  const id = await page
+    .getByRole('dialog', { name, exact: true })
+    .getAttribute('id')
+  if (!id) throw new Error(`dialog "${name}" has no id`)
+  return `[id="${id}"]`
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view the template list and dialogs without accessibility violations in cloud, ${theme} mode`, async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.skip(
+      baseURL !== CLOUD_WEB_URL,
+      'Cloud only: a11y.spec.ts scans the same dialogs in local',
+    )
+    test.setTimeout(60000)
+    // Given an empty household, in an English app
+    await page.addInitScript((dark) => {
+      localStorage.setItem('i18n-language', 'en')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await seedEmpty(page, request, baseURL)
+
+    // When the user types "milk" in the Add item dialog, the list shows the
+    // "Suggested names" group
+    const pantry = new PantryPage(page)
+    await pantry.navigateTo()
+    await pantry.clickAddItem()
+    await page.getByRole('dialog').getByRole('combobox').first().fill('milk')
+    await expect(
+      page.getByRole('group', { name: 'Suggested names' }),
+    ).toBeVisible()
+    await injectAxe(page)
+    // Then the Add item dialog with the list passes axe
+    await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
+
+    // And the apply dialog passes axe
+    await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
+    const applyName = 'Use template: Milk · 牛奶'
+    await expect(
+      page.getByRole('dialog', { name: applyName, exact: true }),
+    ).toBeVisible()
+    await checkDialogA11y(page, await dialogSelector(page, applyName))
+
+    // And the create tags dialog passes axe
+    await page.getByRole('button', { name: 'Apply', exact: true }).click()
+    const tagsName = 'Create tags from the template?'
+    await expect(
+      page.getByRole('dialog', { name: tagsName, exact: true }),
+    ).toBeVisible()
+    await checkDialogA11y(page, await dialogSelector(page, tagsName))
+  })
+}
