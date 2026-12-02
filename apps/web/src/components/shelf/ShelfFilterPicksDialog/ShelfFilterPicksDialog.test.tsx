@@ -557,6 +557,25 @@ describe('ShelfFilterPicksDialog consumable axis', () => {
     expect(dialog).toHaveTextContent(/opened packs are removed/)
   })
 
+  it('user hears no empty summary when nothing else changes', () => {
+    // Given an item with no stock to convert and in no recipe
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis],
+      consumablePlan: {
+        ...twoLocationPlan,
+        removedFromRecipes: 0,
+        conversions: [],
+      },
+    })
+
+    // Then the radio names no empty summary
+    const radio = within(dialog).getByRole('radio', {
+      name: 'Mark as not consumable',
+    })
+    expect(radio).not.toHaveAttribute('aria-describedby')
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled()
+  })
+
   it('user can edit a Target, and the edited number is sent', async () => {
     const { dialog, onConfirm } = renderDialog({ axes: [notConsumableAxis] })
 

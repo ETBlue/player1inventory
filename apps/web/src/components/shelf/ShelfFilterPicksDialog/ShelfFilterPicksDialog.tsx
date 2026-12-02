@@ -334,6 +334,13 @@ export function ShelfFilterPicksDialog({
             // The summary under "Mark as not consumable", named by its radio.
             const summaryId = `${idPrefix}-${axis.key}-summary`
             const showSummary = axis.kind === 'consumable' && marksNotConsumable
+            // A plan with no recipe and no stock row to convert has nothing
+            // to say: no `<p>`, and the radio names nothing (B.6 review)
+            const summaryIsEmpty =
+              !!plan &&
+              plan.removedFromRecipes === 0 &&
+              plan.conversions.length === 0
+            const describesSummary = showSummary && !summaryIsEmpty
 
             return (
               <div key={axis.key} className="space-y-2">
@@ -363,7 +370,7 @@ export function ShelfFilterPicksDialog({
                         <RadioGroupItem
                           value={option.id}
                           id={optionId}
-                          {...(showSummary
+                          {...(describesSummary
                             ? { 'aria-describedby': summaryId }
                             : {})}
                         />
@@ -379,38 +386,40 @@ export function ShelfFilterPicksDialog({
                 </RadioGroup>
                 {showSummary &&
                   (plan ? (
-                    <>
-                      {/* Spans in a <p>: the markup
+                    summaryIsEmpty ? null : (
+                      <>
+                        {/* Spans in a <p>: the markup
                           `ItemSettingsChangeLines` was written for (it sits
                           inside an AlertDialogDescription elsewhere). */}
-                      <p
-                        id={summaryId}
-                        className="text-sm text-foreground-muted"
-                      >
-                        <ItemSettingsChangeLines
+                        <p
+                          id={summaryId}
+                          className="text-sm text-foreground-muted"
+                        >
+                          <ItemSettingsChangeLines
+                            plan={plan}
+                            fromConsumeAmount={0}
+                            toConsumeAmount={0}
+                            switchedToUnit={switchedToUnit}
+                          />
+                        </p>
+                        <ItemSettingsChangeTables
                           plan={plan}
-                          fromConsumeAmount={0}
-                          toConsumeAmount={0}
-                          switchedToUnit={switchedToUnit}
+                          edits={shownEdits}
+                          onEditsChange={setEdits}
+                          errors={editState?.errors ?? {}}
+                          lockedLocationIds={editState?.lockedLocationIds ?? []}
+                          {...(editState?.lockedReason
+                            ? {
+                                lockedNote: t(
+                                  CONVERSION_LOCK_NOTE_KEY[
+                                    editState.lockedReason
+                                  ],
+                                ),
+                              }
+                            : {})}
                         />
-                      </p>
-                      <ItemSettingsChangeTables
-                        plan={plan}
-                        edits={shownEdits}
-                        onEditsChange={setEdits}
-                        errors={editState?.errors ?? {}}
-                        lockedLocationIds={editState?.lockedLocationIds ?? []}
-                        {...(editState?.lockedReason
-                          ? {
-                              lockedNote: t(
-                                CONVERSION_LOCK_NOTE_KEY[
-                                  editState.lockedReason
-                                ],
-                              ),
-                            }
-                          : {})}
-                      />
-                    </>
+                      </>
+                    )
                   ) : (
                     <p id={summaryId} className="text-sm text-foreground-muted">
                       {consumablePlan === 'failed'
