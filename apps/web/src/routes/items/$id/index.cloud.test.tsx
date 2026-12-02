@@ -503,6 +503,18 @@ describe('Item info tab unit switch — cloud mode', () => {
 // A location the manager can only view (shelf design C33; plan PR E, task
 // E.4): the dialog shows its row read only and turns the save off, so the
 // server's FORBIDDEN is never reached.
+// The manager is only a viewer at LOC_B.
+const viewerAtB = {
+  ...getLocationsMock,
+  result: {
+    data: {
+      locations: CLOUD_LOCATIONS.map((l) =>
+        l.id === LOC_B ? { ...l, myRole: 'viewer' as const } : l,
+      ),
+    },
+  },
+}
+
 describe('Item info tab "Mark as not consumable?" with a view-only location — cloud mode', () => {
   beforeEach(() => {
     localStorage.setItem('data-mode', 'cloud')
@@ -531,20 +543,40 @@ describe('Item info tab "Mark as not consumable?" with a view-only location — 
     localStorage.removeItem('data-mode')
   })
 
+  it('location viewer sees that row read only in a plain unit switch, and nothing is sent', async () => {
+    const user = userEvent.setup()
+
+    // Given flour tracked in grams at both locations, and the manager is
+    // only a viewer at LOC_B. A unit switch converts LOC_B too, and the
+    // server would refuse it, so the dialog must stop it first (C33).
+    item = FLOUR
+    stocks = [FLOUR_A, FLOUR_B]
+    renderInfoTab(MOCKS.map((m) => (m === getLocationsMock ? viewerAtB : m)))
+    await screen.findByDisplayValue('Flour')
+
+    // When the user turns "Track in measurement" off and saves
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then the LOC_B row is text with the reason, and the save is off
+    expect(
+      within(dialog).getByText(
+        'You can view this location, but not change it.',
+      ),
+    ).toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(sentSwitches).toHaveLength(0)
+  })
+
   it('location viewer sees that row read only and "Update & Save" off, and nothing is sent', async () => {
     const user = userEvent.setup()
 
     // Given the manager is only a viewer at LOC_B
-    const viewerAtB = {
-      ...getLocationsMock,
-      result: {
-        data: {
-          locations: CLOUD_LOCATIONS.map((l) =>
-            l.id === LOC_B ? { ...l, myRole: 'viewer' as const } : l,
-          ),
-        },
-      },
-    }
     renderInfoTab(MOCKS.map((m) => (m === getLocationsMock ? viewerAtB : m)))
     await screen.findByDisplayValue('Flour')
 
