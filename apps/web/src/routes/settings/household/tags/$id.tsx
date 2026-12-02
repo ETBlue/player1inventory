@@ -88,7 +88,7 @@ function TagDetailLayoutInner() {
               to="/settings/household/tags/$id"
               params={{ id }}
               activeOptions={{ exact: true }}
-              aria-label="Tag info tab"
+              aria-label={t('settings.tags.tabs.info')}
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
@@ -100,7 +100,7 @@ function TagDetailLayoutInner() {
             <Link
               to="/settings/household/tags/$id/items"
               params={{ id }}
-              aria-label="Tag items tab"
+              aria-label={t('settings.tags.tabs.items')}
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>

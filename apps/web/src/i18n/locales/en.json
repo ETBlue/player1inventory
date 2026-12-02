@@ -831,7 +831,12 @@
           "description": "Use search to add items with this tag"
         },
         "emptyFiltered": "No items match the current filters"
-      }
+      },
+      "tabs": {
+        "info": "Tag info tab",
+        "items": "Tag items tab"
+      },
+      "dragInstructions": "Press Enter to open a tag. Press Space to pick up a tag, use arrow keys to move it, and press Space or Enter again to drop it."
     },
     "vendors": {
       "label": "Vendors",
@@ -857,7 +862,11 @@
         }
       },
       "createForbidden": "Only a household owner or manager can add a vendor.",
-      "createFailed": "Could not add {{name}}. Please try again."
+      "createFailed": "Could not add {{name}}. Please try again.",
+      "tabs": {
+        "info": "Vendor info tab",
+        "items": "Vendor items tab"
+      }
     },
     "locations": {
       "label": "Locations",
@@ -965,6 +974,10 @@
         },
         "notConsumable": "Not consumable. Only consumable items can be in a recipe.",
         "notUsedInCooking": "Not used in cooking: this item is not consumable."
+      },
+      "tabs": {
+        "info": "Recipe info tab",
+        "items": "Recipe items tab"
       }
     },
     "language": {

@@ -831,7 +831,12 @@
           "description": "可以透過搜尋功能新增可套用此標籤的品項喔"
         },
         "emptyFiltered": "沒有符合篩選條件的品項"
-      }
+      },
+      "tabs": {
+        "info": "標籤基本資訊分頁",
+        "items": "標籤品項分頁"
+      },
+      "dragInstructions": "按 Enter 開啟標籤。按空白鍵拿起標籤，使用方向鍵移動，再按一次空白鍵或 Enter 放下。"
     },
     "vendors": {
       "label": "供應商",
@@ -857,7 +862,11 @@
         }
       },
       "createForbidden": "只有家庭擁有者或管理者可以新增供應商。",
-      "createFailed": "無法新增{{name}}，請再試一次。"
+      "createFailed": "無法新增{{name}}，請再試一次。",
+      "tabs": {
+        "info": "供應商基本資訊分頁",
+        "items": "供應商品項分頁"
+      }
     },
     "locations": {
       "label": "據點",
@@ -965,6 +974,10 @@
         },
         "notConsumable": "非消耗品，不能加入食譜。",
         "notUsedInCooking": "不用於烹飪：這不是消耗品。"
+      },
+      "tabs": {
+        "info": "食譜基本資訊分頁",
+        "items": "食譜品項分頁"
       }
     },
     "language": {

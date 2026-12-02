@@ -88,7 +88,7 @@ function VendorDetailLayoutInner() {
               to="/settings/household/vendors/$id"
               params={{ id }}
               activeOptions={{ exact: true }}
-              aria-label="Vendor info tab"
+              aria-label={t('settings.vendors.tabs.info')}
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
@@ -100,7 +100,7 @@ function VendorDetailLayoutInner() {
             <Link
               to="/settings/household/vendors/$id/items"
               params={{ id }}
-              aria-label="Vendor items tab"
+              aria-label={t('settings.vendors.tabs.items')}
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>

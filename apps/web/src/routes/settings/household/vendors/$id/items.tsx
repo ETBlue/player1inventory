@@ -330,7 +330,7 @@ function VendorItemsTab() {
           consumableFilter !== 'all') &&
         !search.trim() && (
           <p className="text-sm text-foreground-muted py-4 px-1">
-            No items match the current filters.
+            {t('settings.tags.items.emptyFiltered')}
           </p>
         )}
     </div>
