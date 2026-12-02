@@ -151,3 +151,16 @@ the detail. Where the work differs from this design:
 | Not covered | the converted amounts table no longer capitalizes location names (a defect older than this work, fixed when the markup moved into `ItemSettingsChangeSummary`) |
 
 Known gaps are listed in the plan, *Known gaps*.
+
+## Follow-up (2026-12-02): an editable confirm table
+
+The consumable shelf filter work changed the confirm "Change settings for all locations?"
+(PR E of `docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`, decisions C29 to
+C34 of its design):
+
+| Before | After |
+|---|---|
+| each location `before → after` as text | when Consumable goes off, each location's new Target and Refill are number fields, whole numbers, 0 or more |
+| the active location's row showed the STORED row's suggestion, while the save wrote the numbers typed in this dialog | the active row is text, shows the dialog's numbers, with "Set in this dialog." |
+| a location the person may only view made Apply fail after the press (`FORBIDDEN`) | that row is read only with "You can view this location, but not change it.", and Apply is off |
+
