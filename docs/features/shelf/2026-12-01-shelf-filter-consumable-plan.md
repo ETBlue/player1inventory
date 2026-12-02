@@ -10,8 +10,8 @@ web needs the server first*). PR E is web only and needs no server change.
 
 | PR | Branch | From | Into | Release |
 |---|---|---|---|---|
-| A, server | `feature/shelf-filter-consumable` (this branch: the three docs, then tasks A.1 to A.7) | `origin/develop` at `1967380b` | `develop` | its own release, first |
-| E, web: the editable conversion table and the view-only rows (quick edit confirm and Info tab) | `feature/stock-conversion-edit` | `origin/develop` (any time; it does not wait for PR A) | `develop` | with any batch; it needs no server change |
+| A, server | `feature/shelf-filter-consumable` (this branch: the three docs, then tasks A.1 to A.7) | `origin/develop` at `1967380b` | `develop` | in the SAME release as catalog names PR 3 to PR 6 and #460, which already wait in `develop` (owner answer 2026-12-02). PR A only adds optional fields, so it is safe with any web |
+| E, web: the editable conversion table and the view-only rows (quick edit confirm and Info tab) | `feature/stock-conversion-edit` | `origin/develop` (any time; it does not wait for PR A) | `develop` | with any batch; it needs no server change (planned: the same release as PR A) |
 | B, web: the shelf rule | `feature/shelf-filter-consumable-web` | `origin/develop` AFTER step 4 of *Deploy PR A* AND after PR E is merged into `develop` | `develop` | after Railway shows PR A active |
 
 **The order is A and E (in either order, or at the same time), then B.** PR B reuses the
@@ -297,7 +297,11 @@ the tasks below follow them.
 ### Deploy PR A
 
 1. Merge PR A into `develop`.
-2. Release PR `develop` → `main`, merged with "Create a merge commit" (owner's OK).
+2. Release PR `develop` → `main`, merged with "Create a merge commit" (owner's OK). Owner
+   answer 2026-12-02: this is the catalog names release (PR 3 to PR 6 and #460), with PR A
+   and PR E in it; PR A does NOT get a release of its own. The rejected choice: rebase PR A
+   onto `main` as a server-only release (like #424) and then rebase `develop`, which
+   rewrites a shared branch for no gain while PR 6 is nearly done.
 3. Check that Railway started a deploy of that commit, and wait until it is active.
 4. Bring `develop` level with `main` (`git push origin origin/main:develop` when nothing
    merged into `develop` since the release; else the rebase in the git flow doc, with the
