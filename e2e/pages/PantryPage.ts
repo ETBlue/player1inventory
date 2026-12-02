@@ -14,8 +14,11 @@ export class PantryPage {
   }
 
   async clickAddItem() {
-    // The add-item button uses aria-label="Add item" (src/routes/index.tsx:201)
-    await this.page.getByRole('button', { name: 'Add item' }).click()
+    // The add-item button's name is t('pantry.addItem'): "Add item" or, in a
+    // TW app, 加入品項 (src/components/pantry/PantryListView.tsx)
+    await this.page
+      .getByRole('button', { name: /^(Add item|加入品項)$/ })
+      .click()
   }
 
   async searchFor(name: string) {
