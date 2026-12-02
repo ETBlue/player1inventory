@@ -1,5 +1,6 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './ItemListToolbar.stories'
 
@@ -100,5 +101,30 @@ describe('ItemListToolbar stories smoke tests', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /create item/i })).toBeNull()
+  })
+
+  // A11y keyboard sweep (docs/global/bugs/2026-12-03-bug-a11y-keyboard-sweep.md):
+  // the three toggles showed on or off by color only, so a screen reader
+  // could not tell their state
+  it.each([
+    'Toggle relations',
+    'Toggle filters',
+    'Toggle search',
+  ])('user hears whether %s is on', async (name) => {
+    // Given the toolbar with all three toggles
+    const user = userEvent.setup()
+    render(<WithTagsToggle />)
+    const button = await screen.findByRole('button', { name })
+    const before = button.getAttribute('aria-pressed')
+    expect(['true', 'false']).toContain(before)
+
+    // When the user presses the toggle
+    await user.click(button)
+
+    // Then its pressed state flips
+    expect(button).toHaveAttribute(
+      'aria-pressed',
+      before === 'true' ? 'false' : 'true',
+    )
   })
 })
