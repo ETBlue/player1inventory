@@ -20,6 +20,7 @@ import {
   InventoryLogsDocument,
   ShoppingCartsDocument,
 } from '@/generated/graphql'
+import { cloudNames } from '@/test/cloudFixtures'
 import {
   buildExportPayload,
   fetchCloudPayload,
@@ -254,6 +255,9 @@ describe('sanitiseCloudPayload — strip Apollo/server fields from cloud export'
       __typename: 'Item',
       id: 'item-1',
       name: 'Apple',
+      names: cloudNames('Apple'),
+      packageUnitNames: cloudNames(null),
+      measurementUnitNames: cloudNames(null),
       tagIds: ['tag-1'],
       vendorIds: ['vendor-1'],
       packageUnit: null,
@@ -306,6 +310,7 @@ describe('sanitiseCloudPayload — strip Apollo/server fields from cloud export'
       __typename: 'Tag',
       id: 'tag-child',
       name: 'Whole Milk',
+      names: cloudNames('Whole Milk'),
       typeId: 'type-1',
       parentId: 'tag-parent',
       userId: 'u1',
@@ -337,19 +342,27 @@ describe('sanitiseCloudPayload — strip Apollo/server fields from cloud export'
       __typename: 'Tag',
       id: 'tag-1',
       name: 'Dairy',
+      names: cloudNames('Dairy'),
       typeId: 'type-1',
     }
     const rawTagType = {
       __typename: 'TagType',
       id: 'type-1',
       name: 'Category',
+      names: cloudNames('Category'),
       color: 'blue',
     }
-    const rawVendor = { __typename: 'Vendor', id: 'vendor-1', name: 'Costco' }
+    const rawVendor = {
+      __typename: 'Vendor',
+      id: 'vendor-1',
+      name: 'Costco',
+      names: cloudNames('Costco'),
+    }
     const rawRecipe = {
       __typename: 'Recipe',
       id: 'recipe-1',
       name: 'Smoothie',
+      names: cloudNames('Smoothie'),
       items: [],
       lastCookedAt: null,
     }
@@ -533,6 +546,9 @@ const NOTED_CLOUD_ITEM = {
   __typename: 'Item',
   id: 'item-noted',
   name: 'Oat Milk',
+  names: cloudNames('Oat Milk'),
+  packageUnitNames: cloudNames(null),
+  measurementUnitNames: cloudNames(null),
   wikidataUrl: 'https://www.wikidata.org/wiki/Q1125341',
   note: 'barista edition, the blue carton',
   tagIds: [],
@@ -738,5 +754,100 @@ describe('fetchCloudPayload — the cloud backup is lossless', () => {
       logParams: { recipe: 'Smoothie' },
     })
     expect(logs[0]).not.toHaveProperty('__typename')
+  })
+})
+
+// Catalog names plan, task W.5: the file stores each name as a MAP in both
+// modes, never the GraphQL list of pairs.
+describe('export — catalog name maps', () => {
+  it('user can export a cloud backup that holds each name as a map, not as pairs', () => {
+    // Given Apollo rows whose names arrive as pairs, with a TW mirror
+    const pairs = [
+      { __typename: 'LocalizedName', lang: 'en', value: 'Milk' },
+      { __typename: 'LocalizedName', lang: 'tw', value: '牛奶' },
+    ]
+    const raw = buildExportPayload({
+      items: [
+        {
+          __typename: 'Item',
+          id: 'item-1',
+          name: '牛奶',
+          names: pairs,
+          packageUnit: '瓶',
+          packageUnitNames: [
+            { lang: 'en', value: 'bottle' },
+            { lang: 'tw', value: '瓶' },
+          ],
+          measurementUnit: null,
+          measurementUnitNames: [],
+          tagIds: [],
+          targetUnit: 'package',
+          consumeAmount: 1,
+          createdAt: '2026-03-22T22:44:46.927Z',
+          updatedAt: '2026-03-23T03:15:32.956Z',
+        },
+      ],
+      tags: [{ id: 'tag-1', name: '牛奶', names: pairs, typeId: 'type-1' }],
+      tagTypes: [{ id: 'type-1', name: '牛奶', names: pairs, color: 'blue' }],
+      vendors: [{ id: 'vendor-1', name: '牛奶', names: pairs }],
+      recipes: [{ id: 'recipe-1', name: '牛奶', names: pairs, items: [] }],
+      inventoryLogs: [],
+      shoppingCarts: [],
+      cartItems: [],
+      shelves: [
+        {
+          id: 'shelf-1',
+          name: '牛奶',
+          names: pairs,
+          type: 'selection',
+          order: 0,
+          itemIds: [],
+        },
+      ],
+    })
+
+    // When sanitising it for the file
+    const clean = sanitiseCloudPayload(raw)
+
+    // Then every catalog row holds the map, and keeps its own mirror
+    const map = { en: 'Milk', tw: '牛奶' }
+    const item = clean.items[0] as Record<string, unknown>
+    expect(item.names).toEqual(map)
+    expect(item.name).toBe('牛奶')
+    expect(item.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+    expect(item.packageUnit).toBe('瓶')
+    expect(item.measurementUnitNames).toEqual({})
+    for (const rows of [
+      clean.tags,
+      clean.tagTypes,
+      clean.vendors,
+      clean.recipes,
+      clean.shelves,
+    ]) {
+      const row = rows[0] as Record<string, unknown>
+      expect(row.names).toEqual(map)
+      expect(row.name).toBe('牛奶')
+    }
+  })
+
+  it('user can export a local backup where a row with no map gets one from its name', async () => {
+    // Given a Dexie row written with no names map (an E2E seed)
+    await db.vendors.clear()
+    await db.vendors.put({
+      id: 'vendor-seed',
+      name: '好市多',
+      createdAt: new Date(),
+    } as never)
+
+    // When the local export payload is fetched
+    const payload = await fetchLocalPayload()
+
+    // Then the file row holds a map built from the name
+    const vendor = (payload.vendors as Array<Record<string, unknown>>).find(
+      (v) => v.id === 'vendor-seed',
+    )
+    expect(vendor?.names).toEqual({ tw: '好市多' })
+    expect(vendor?.name).toBe('好市多')
+    await db.vendors.clear()
   })
 })

@@ -155,7 +155,21 @@ describe('namesForWrite', () => {
     it('sets the language of the name and keeps the stored other language', () => {
       expect(
         namesForWrite({ name: '鮮奶', stored: { en: 'Milk', tw: '牛奶' } }),
-      ).toEqual({ names: { en: 'Milk', tw: '鮮奶' }, name: 'Milk' })
+      ).toEqual({ names: { en: 'Milk', tw: '鮮奶' }, name: '鮮奶' })
+    })
+
+    it('mirrors the trimmed name that was sent, not the first name of the map', () => {
+      // A TW save of an unchanged name on a row with both languages
+      expect(
+        namesForWrite({ name: ' 牛奶 ', stored: { en: 'Milk', tw: '牛奶' } }),
+      ).toEqual({ names: { en: 'Milk', tw: '牛奶' }, name: '牛奶' })
+    })
+
+    it('keeps the stored map for a blank name, with the mirror of the map', () => {
+      expect(namesForWrite({ name: '  ', stored: { en: 'Milk', tw: '牛奶' } })).toEqual({
+        names: { en: 'Milk', tw: '牛奶' },
+        name: 'Milk',
+      })
     })
 
     it('builds a map from the name alone when nothing is stored (a create)', () => {
@@ -261,7 +275,13 @@ describe('unitNamesForWrite', () => {
     it('sets the language of the value and keeps the stored other language', () => {
       expect(
         unitNamesForWrite('packageUnit', { name: '罐', stored: { en: 'bottle', tw: '瓶' } }),
-      ).toEqual({ packageUnitNames: { en: 'bottle', tw: '罐' }, packageUnit: 'bottle' })
+      ).toEqual({ packageUnitNames: { en: 'bottle', tw: '罐' }, packageUnit: '罐' })
+    })
+
+    it('mirrors the trimmed unit that was sent, not the first unit of the map', () => {
+      expect(
+        unitNamesForWrite('packageUnit', { name: ' 瓶 ', stored: { en: 'bottle', tw: '瓶' } }),
+      ).toEqual({ packageUnitNames: { en: 'bottle', tw: '瓶' }, packageUnit: '瓶' })
     })
 
     it('builds a map from the value alone when nothing is stored', () => {

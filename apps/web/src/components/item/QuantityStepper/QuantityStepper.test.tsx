@@ -13,19 +13,27 @@ function Harness({
   step,
   round,
   disabled,
+  min,
+  onStepSpy,
 }: {
   initial: number
   step: number
   round?: (n: number) => number
   disabled?: boolean
+  min?: number
+  onStepSpy?: (next: number) => void
 }) {
   const [value, setValue] = useState(initial)
   return (
     <QuantityStepper
       value={value}
-      onStep={setValue}
+      onStep={(next) => {
+        onStepSpy?.(next)
+        setValue(next)
+      }}
       step={step}
       {...(round ? { round } : {})}
+      {...(min !== undefined ? { min } : {})}
       decreaseLabel="Decrease quantity"
       increaseLabel="Increase quantity"
       {...(disabled !== undefined ? { disabled } : {})}
@@ -225,5 +233,89 @@ describe('QuantityStepper', () => {
     expect(
       screen.getByRole('button', { name: 'Increase refill threshold' }),
     ).toBeInTheDocument()
+  })
+
+  describe('with a min (the consume amount, plan task Q.4)', () => {
+    // Two decimal places, like the consume amount's own rounding.
+    const toCents = (n: number) => Math.round(n * 100) / 100
+
+    it('user cannot step below min', async () => {
+      // Given a stepper at 0.05 with a step of 0.1 and a min of 0.01
+      const user = userEvent.setup()
+      const onStep = vi.fn()
+      render(
+        <Harness
+          initial={0.05}
+          step={0.1}
+          min={0.01}
+          round={toCents}
+          onStepSpy={onStep}
+        />,
+      )
+
+      // Then − is off, because one step would go below the min
+      expect(decreaseButton()).toBeDisabled()
+      expect(increaseButton()).not.toBeDisabled()
+
+      // And a press changes nothing
+      await user.click(decreaseButton())
+      expect(onStep).not.toHaveBeenCalled()
+      expect(input()).toHaveValue(0.05)
+    })
+
+    it('user sees − on at min + step', async () => {
+      // Given a stepper at 0.11 with a step of 0.1 and a min of 0.01
+      const user = userEvent.setup()
+      render(<Harness initial={0.11} step={0.1} min={0.01} round={toCents} />)
+
+      // Then − is on (0.11 − 0.1 is 0.01, which is allowed)
+      expect(decreaseButton()).not.toBeDisabled()
+
+      // When the user presses it
+      await user.click(decreaseButton())
+
+      // Then the value is the min
+      expect(input()).toHaveValue(0.01)
+    })
+
+    it('user cannot step 30 down by 50, and the value stays 30', async () => {
+      // Given a stepper at 30 with a step of 50 and a min of 0.01
+      const user = userEvent.setup()
+      const onStep = vi.fn()
+      render(
+        <Harness
+          initial={30}
+          step={50}
+          min={0.01}
+          round={toCents}
+          onStepSpy={onStep}
+        />,
+      )
+
+      // Then − is off: it does not clamp 30 to 0.01
+      expect(decreaseButton()).toBeDisabled()
+
+      // When the user presses it anyway
+      await user.click(decreaseButton())
+
+      // Then nothing is stepped and the value stays 30
+      expect(onStep).not.toHaveBeenCalled()
+      expect(input()).toHaveValue(30)
+    })
+
+    it('user can step 50.01 down by 50 to 0.01', async () => {
+      // Given a stepper at 50.01 with a step of 50 and a min of 0.01.
+      // 50.01 − 50 is 0.00999999999999801 in JavaScript, so the check must
+      // use the rounded value
+      const user = userEvent.setup()
+      render(<Harness initial={50.01} step={50} min={0.01} round={toCents} />)
+
+      // When the user presses −
+      expect(decreaseButton()).not.toBeDisabled()
+      await user.click(decreaseButton())
+
+      // Then the value is the min
+      expect(input()).toHaveValue(0.01)
+    })
   })
 })

@@ -193,6 +193,6 @@ describe('the Add Tag dialog', () => {
     )
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByLabelText(/name/i)).toHaveFocus()
+    expect(within(dialog).getByLabelText(/^name$/i)).toHaveFocus()
   })
 })

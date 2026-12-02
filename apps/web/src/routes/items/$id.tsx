@@ -5,14 +5,24 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
-import { Calculator, ChefHat, History, Info, Store, Tags } from 'lucide-react'
+import {
+  Calculator,
+  ChefHat,
+  History,
+  Info,
+  Settings,
+  Store,
+  Tags,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
+import { Button } from '@/components/ui/button'
 import { useItem } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { ItemLayoutProvider, useItemLayout } from '@/hooks/useItemLayout'
 
 const tabClassName =
@@ -24,6 +34,7 @@ export const Route = createFileRoute('/items/$id')({
 
 function ItemLayoutInner() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const navigate = useNavigate()
   const router = useRouter()
@@ -150,6 +161,25 @@ function ItemLayoutInner() {
     },
   ] as const
 
+  // The gear icon on the Tags, Vendors and Recipes tabs opens the matching
+  // Settings list (design 2026-11-30, settings link and Back levels, part 1).
+  // The other tabs have none (owner answer 2).
+  const manageLinks = {
+    [`/items/${id}/tags`]: {
+      to: '/settings/household/tags',
+      label: t('items.detail.manage.tags'),
+    },
+    [`/items/${id}/vendors`]: {
+      to: '/settings/household/vendors',
+      label: t('items.detail.manage.vendors'),
+    },
+    [`/items/${id}/recipes`]: {
+      to: '/settings/household/recipes',
+      label: t('items.detail.manage.recipes'),
+    },
+  } as const
+  const manageLink = manageLinks[currentPath]
+
   if (isLoading) {
     return <LoadingSpinner />
   }
@@ -161,14 +191,34 @@ function ItemLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={item.name}
+        title={displayName(item)}
         onBack={handleBackClick}
         // Row 1 ends with the current tab's Save (owner decision 2026-11-25).
         // The Info and Stock tabs portal their Save into this element
         // (`ItemForm`'s `submitSlot`); Tags, Vendors and Recipes portal
         // theirs with `TopBarSaveButton`. Log leaves it empty.
         // `contents`, so an empty slot adds no flex gap.
-        toolbarEnd={<div ref={setSaveSlot} className="contents" />}
+        //
+        // On Tags, Vendors and Recipes the gear link comes first, left of
+        // Save. It is a LINK (it navigates, and middle-click opens a new
+        // tab), and it goes through the same unsaved-changes guard as a
+        // tab link: `handleTabClick` stops the click when the tab is dirty.
+        toolbarEnd={
+          <>
+            {manageLink && (
+              <Button asChild variant="neutral-ghost" size="icon">
+                <Link
+                  to={manageLink.to}
+                  aria-label={manageLink.label}
+                  onClick={(e) => handleTabClick(e, manageLink.to)}
+                >
+                  <Settings aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+            <div ref={setSaveSlot} className="contents" />
+          </>
+        }
         tabs={
           // Row 2: every tab of the item, one level (design 2026-11-24, part
           // B). Below `sm` only the icons show; the name stays as visually

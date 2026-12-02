@@ -60,6 +60,7 @@ const resolversObject: Resolvers = {
   Tag: tagResolvers.Tag,
   Vendor: vendorResolvers.Vendor,
   Shelf: shelfResolvers.Shelf,
+  FilterConfig: shelfResolvers.FilterConfig,
   Recipe: recipeResolvers.Recipe,
   InventoryLog: inventoryLogResolvers.InventoryLog,
   Cart: cartResolvers.Cart,

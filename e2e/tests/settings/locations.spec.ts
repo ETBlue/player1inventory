@@ -90,7 +90,10 @@ test('user can create a location', async ({ page, baseURL }) => {
   // Add button aria-label: settings.locations.addLabel = "Add location" (src/routes/settings/household/locations/index.tsx)
   await page.getByRole('button', { name: 'Add location' }).click()
   // AddNameDialog input: label "Name" (src/components/shared/AddNameDialog/AddNameDialog.tsx)
-  await page.getByRole('dialog').getByLabel('Name').fill('Office')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
   // Submit: common.add = "Add"
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
 
@@ -108,7 +111,10 @@ test('user can rename a location', async ({ page, baseURL }) => {
 
   // Given a location "Office" exists
   await page.getByRole('button', { name: 'Add location' }).click()
-  await page.getByRole('dialog').getByLabel('Name').fill('Office')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(page.getByText('Office')).toBeVisible()
 
@@ -116,7 +122,7 @@ test('user can rename a location', async ({ page, baseURL }) => {
   // Rename button aria-label: settings.locations.renameLabel = "Rename {{name}}"
   await page.getByRole('button', { name: 'Rename Office' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Name').fill('Studio')
+  await dialog.getByLabel('Name', { exact: true }).fill('Studio')
   // Submit: common.save = "Save"
   await dialog.getByRole('button', { name: /^save$/i }).click()
 
@@ -135,7 +141,10 @@ test('user can delete a non-default location', async ({ page, baseURL }) => {
 
   // Given a location "Office" exists
   await page.getByRole('button', { name: 'Add location' }).click()
-  await page.getByRole('dialog').getByLabel('Name').fill('Office')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(page.getByText('Office')).toBeVisible()
 
@@ -214,7 +223,10 @@ test('user can delete the last location and sees the empty pantry', async ({
 
   // When the user creates a location from there
   await main.getByRole('button', { name: 'Create a location' }).click()
-  await page.getByRole('dialog').getByLabel('Name').fill('Office')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
 
   // Then the pantry is back, on the new location
@@ -236,12 +248,18 @@ test('user can reorder locations', async ({ page, baseURL }) => {
 
   // Given two extra locations exist: "Office" then "Cabin"
   await page.getByRole('button', { name: 'Add location' }).click()
-  await page.getByRole('dialog').getByLabel('Name').fill('Office')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(page.getByText('Office')).toBeVisible()
 
   await page.getByRole('button', { name: 'Add location' }).click()
-  await page.getByRole('dialog').getByLabel('Name').fill('Cabin')
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Cabin')
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(page.getByText('Cabin')).toBeVisible()
 
@@ -367,7 +385,10 @@ test('user can sort locations by name in local mode', async ({
   ).toBeVisible()
   for (const name of ['Cellar', 'Attic', 'Dock']) {
     await page.getByRole('button', { name: 'Add location' }).click()
-    await page.getByRole('dialog').getByLabel('Name').fill(name)
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill(name)
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /^add$/i })

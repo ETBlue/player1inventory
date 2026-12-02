@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { ItemFormValues } from '@/components/item/ItemForm'
 import { ItemForm } from '@/components/item/ItemForm'
+import {
+  ItemSettingsChangeLines,
+  ItemSettingsChangeTables,
+} from '@/components/item/ItemSettingsChangeSummary'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
@@ -23,19 +27,41 @@ import {
   useUpdateItem,
 } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
-import type { TrackedQuantities } from '@/lib/quantityUtils'
+import type { ItemNameMaps } from '@/lib/catalogNameInput'
+import { rowNames, rowUnitNames } from '@/lib/catalogNameRows'
+import type {
+  ConversionEdits,
+  ItemSettingsPlan,
+} from '@/lib/itemSettingsChange'
 import {
-  convertTrackedQuantities,
-  toNonConsumableQuantities,
-} from '@/lib/quantityUtils'
+  CONVERSION_LOCK_NOTE_KEY,
+  conversionEditState,
+  conversionsWithEdits,
+  editsFromPlan,
+  locationRolesStatus,
+  planItemSettingsChange,
+  recipeUpdatesFor,
+  switchedToUnitOf,
+} from '@/lib/itemSettingsChange'
+import type { Language } from '@/lib/language'
 import { showSaveError } from '@/lib/saveError'
 import type { Item, PantryItem, StockConfigFields, StockFields } from '@/types'
-import { DEFAULT_PACKAGE_UNIT, isConsumable, isStockActive } from '@/types'
+import {
+  isConsumable,
+  isStockActive,
+  displayName as nameIn,
+  normaliseNames,
+} from '@/types'
 
 export const Route = createFileRoute('/items/$id/')({
   component: ItemInfoTab,
@@ -49,11 +75,11 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
       ? (item.dueDate.toISOString().split('T')[0] ?? '')
       : '',
     estimatedDueDays: item.estimatedDueDays ?? '',
-    name: item.name,
+    names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
     note: item.note ?? '',
-    packageUnit: item.packageUnit ?? '',
-    measurementUnit: item.measurementUnit ?? '',
+    packageUnitNames: rowUnitNames(item, 'packageUnit'),
+    measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
     targetUnit: item.targetUnit,
     targetQuantity: item.targetQuantity,
@@ -114,9 +140,23 @@ type ItemInfoUpdatePayload = Omit<
 // Build the Info-tab update payload: the item's identity plus its GLOBAL stock
 // configuration. Per-location state (quantities, targets, this location's due
 // date) is persisted separately by the Stock tab and is intentionally absent.
-function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
+//
+// The name and the two units are sent twice (catalog names, plan task D.5):
+// the three MAPS go in `newNames` (`infoNameMaps`), and the old single fields
+// carry the name and units as shown in `language`. With a map the server
+// ignores the old field; a local write uses it as the mirror.
+function buildInfoUpdates(
+  values: ItemFormValues,
+  language: Language,
+): ItemInfoUpdatePayload {
+  const maps = infoNameMaps(values)
+  const packageUnit = nameIn(maps.packageUnitNames, language)
+  const measurementUnit = nameIn(maps.measurementUnitNames, language)
   const updates: ItemInfoUpdatePayload = {
-    name: values.name,
+    name: nameIn(maps.names, language),
+    // `undefined` (the key present) clears the unit, as for the fields below
+    packageUnit: packageUnit ? packageUnit : undefined,
+    measurementUnit: measurementUnit ? measurementUnit : undefined,
     targetUnit: values.targetUnit,
     consumeAmount: values.consumeAmount,
     expirationMode: values.expirationMode,
@@ -133,10 +173,6 @@ function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
     ? values.wikidataUrl.trim()
     : undefined
   updates.note = values.note.trim() ? values.note : undefined
-  updates.packageUnit = values.packageUnit ? values.packageUnit : undefined
-  updates.measurementUnit = values.measurementUnit
-    ? values.measurementUnit
-    : undefined
   updates.amountPerPackage = values.amountPerPackage
     ? Number(values.amountPerPackage)
     : undefined
@@ -153,78 +189,42 @@ function buildInfoUpdates(values: ItemFormValues): ItemInfoUpdatePayload {
   return updates
 }
 
-type Adjustment = {
-  recipeId: string
-  recipeName: string
-  oldAmount: number
-  newAmount: number
-}
-
-// One location's tracked quantities before and after a unit switch. Every
-// location the item is stocked in gets one, because the conversion factor
-// (`amountPerPackage`) is global — see convertTrackedQuantities.
-type StockConversion = {
-  locationId: string
-  locationName: string
-  before: TrackedQuantities
-  after: TrackedQuantities
+// The three maps of the form, trimmed, for the write hooks' `newNames`. Each
+// holds every language: the form changed only the app language, so the
+// other language is sent back as it was.
+function infoNameMaps(values: ItemFormValues): Required<ItemNameMaps> {
+  return {
+    names: normaliseNames(values.names),
+    packageUnitNames: normaliseNames(values.packageUnitNames),
+    measurementUnitNames: normaliseNames(values.measurementUnitNames),
+  }
 }
 
 // Everything the confirm dialog previews, captured at submit time so what it
 // shows is exactly what it will write: the first write invalidates the stock
 // queries, and a preview recomputed from those must not shift under the user.
-type PendingSave = {
+// The plan's fields are explained in `lib/itemSettingsChange.ts`.
+//
+// `edits` are the new Target and Refill of each location, as typed in the
+// dialog (shelf design C29; plan PR E, task E.4). Only a change that turns
+// Consumable off has any: a plain unit switch stays text.
+type PendingSave = ItemSettingsPlan & {
   values: ItemFormValues
-  adjustments: Adjustment[]
-  conversions: StockConversion[]
-  // The save turns Consumable off: the dialog says opened stock is removed,
-  // not "now tracking in {unit}".
-  toNonConsumable: boolean
-  // How many recipes the item leaves. Only consumable items can be in a
-  // recipe (owner decision 2026-11-26), so turning Consumable off removes
-  // the item from every recipe that holds it, in both modes. The dialog says
-  // so before the save; 0 says nothing.
-  removedFromRecipes: number
-}
-
-function calcNewDefault(oldDefault: number, newConsumeAmount: number): number {
-  if (oldDefault === 0) return 0
-  const nearest = Math.round(oldDefault / newConsumeAmount) * newConsumeAmount
-  return nearest === 0 ? newConsumeAmount : nearest
-}
-
-function calcRecipeDefaultAfterUnitSwitch(
-  oldDefault: number,
-  amountPerPackage: number,
-  newTargetUnit: 'measurement' | 'package',
-  newConsumeAmount: number,
-): number {
-  if (oldDefault === 0) return 0
-  const ratio =
-    newTargetUnit === 'measurement'
-      ? oldDefault * amountPerPackage
-      : oldDefault / amountPerPackage
-  const nearest = Math.round(ratio / newConsumeAmount) * newConsumeAmount
-  return nearest === 0 ? newConsumeAmount : nearest
-}
-
-function sameQuantities(a: TrackedQuantities, b: TrackedQuantities): boolean {
-  return (
-    a.unpackedQuantity === b.unpackedQuantity &&
-    a.targetQuantity === b.targetQuantity &&
-    a.refillThreshold === b.refillThreshold
-  )
+  edits: ConversionEdits
 }
 
 function ItemInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
+  const { unit: unitName, defaultPackageUnit } = useUnitName()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const updateItem = useUpdateItem()
   // A household member sees the item's catalog fields read only (households
   // H5 task F.5): readOnly fields, no Save and no Delete. The unit-switch
   // dialog is reached only through Save, so it cannot open either.
-  const { canEditCatalog, roleKnown } = usePermissions()
+  const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
   const deleteItem = useDeleteItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const { goBack } = useAppNavigation()
@@ -237,10 +237,10 @@ function ItemInfoTab() {
 
   // Every location's stock row for this item, plus the locations to name and
   // order them by. Both hooks are dual-mode since PR 2, and since PR 3c so is
-  // `useApplyUnitSwitch` — so `buildStockConversions` runs in BOTH modes and
-  // the dialog lists the same conversions either way.
+  // `useApplyUnitSwitch` — so `planItemSettingsChange` builds the stock
+  // conversions in BOTH modes and the dialog lists the same rows either way.
   const { data: stocks, isError: stocksFailed } = useItemStocks(id)
-  const { data: locations } = useLocations()
+  const { data: locations, isError: locationsFailed } = useLocations()
 
   // `handleSubmit` decides whether the converted amounts dialog opens from
   // `allRecipes` and `stocks`. While either has not loaded it would count no
@@ -277,7 +277,8 @@ function ItemInfoTab() {
     // the cast is needed because exactOptionalPropertyTypes disallows undefined on Partial<Item>.
     await updateItem.mutateAsync({
       id,
-      updates: buildInfoUpdates(values) as Partial<Item>,
+      updates: buildInfoUpdates(values, language) as Partial<Item>,
+      newNames: infoNameMaps(values),
     })
   }
 
@@ -324,126 +325,17 @@ function ItemInfoTab() {
   const handleSubmit = async (values: ItemFormValues): Promise<boolean> => {
     // A second line of defense: Save is already off (`submitBlocked`).
     if (readsMissing) return false
-    const oldConsumeAmount = item.consumeAmount ?? 0
-    const newConsumeAmount = values.consumeAmount
-    const targetUnitChanged = item.targetUnit !== values.targetUnit
-    // Turning Consumable off (owner decision 2026-11-26): at EVERY location
-    // opened stock is dropped, and the target and the refill threshold become
-    // whole packs. Turning it on again changes no stock.
-    const toNonConsumable = isConsumable(item) && !values.consumable
-
-    // Recipes the item leaves. The write deletes the links itself (local
-    // `applyUnitSwitchBatch` / `updateItem`, the server's `applyUnitSwitch` /
-    // `updateItem`); this count is only for the warning.
-    const removedFromRecipes = toNonConsumable
-      ? (allRecipes ?? []).filter((r) => r.items.some((ri) => ri.itemId === id))
-          .length
-      : 0
-
-    const buildAdjustments = (): Adjustment[] => {
-      // The item leaves every recipe, so no recipe amount is adjusted.
-      if (!allRecipes || toNonConsumable) return []
-      const affectedRecipes = allRecipes.filter((r) =>
-        r.items.some((ri) => ri.itemId === id),
-      )
-      if (targetUnitChanged) {
-        const amountPerPackage = Number(values.amountPerPackage)
-        if (!amountPerPackage || amountPerPackage <= 0) return []
-        return affectedRecipes.flatMap((r) => {
-          const ri = r.items.find((ri) => ri.itemId === id)
-          if (!ri) return []
-          const newDefault = calcRecipeDefaultAfterUnitSwitch(
-            ri.defaultAmount,
-            amountPerPackage,
-            values.targetUnit,
-            newConsumeAmount,
-          )
-          if (newDefault === ri.defaultAmount) return []
-          return [
-            {
-              recipeId: r.id,
-              recipeName: r.name,
-              oldAmount: ri.defaultAmount,
-              newAmount: newDefault,
-            },
-          ]
-        })
-      }
-      // When targetUnit also changed, the unit-switch branch above already snaps
-      // to newConsumeAmount, so a separate consume-amount adjustment is not needed.
-      if (oldConsumeAmount !== newConsumeAmount) {
-        return affectedRecipes.flatMap((r) => {
-          const ri = r.items.find((ri) => ri.itemId === id)
-          if (!ri) return []
-          const newDefault = calcNewDefault(ri.defaultAmount, newConsumeAmount)
-          if (newDefault === ri.defaultAmount) return []
-          return [
-            {
-              recipeId: r.id,
-              recipeName: r.name,
-              oldAmount: ri.defaultAmount,
-              newAmount: newDefault,
-            },
-          ]
-        })
-      }
-      return []
-    }
-
-    // One entry per stocked location whose numbers actually move. Built from
-    // each ItemStock row's OWN stored values, never from the form: the form
-    // holds the ACTIVE location's quantities (already rescaled in its local
-    // state by the toggle), which are the wrong numbers for every other row.
-    const buildStockConversions = (): StockConversion[] => {
-      if ((!targetUnitChanged && !toNonConsumable) || !stocks) return []
-      const amountPerPackage = Number(values.amountPerPackage)
-      const order = new Map(locations?.map((l, i) => [l.id, i]))
-      return stocks
-        .flatMap((stock) => {
-          const before: TrackedQuantities = {
-            unpackedQuantity: stock.unpackedQuantity,
-            targetQuantity: stock.targetQuantity,
-            refillThreshold: stock.refillThreshold,
-          }
-          // To non-consumable: the stored numbers are in the item's OLD unit
-          // (`item.targetUnit`), and the switch to packages (the form turns
-          // "Track in measurement" off with it) is folded into the same
-          // divide-by-amountPerPackage rule. Even an item already tracked in
-          // packages gets a row when it holds opened stock or a fraction.
-          const after = toNonConsumable
-            ? toNonConsumableQuantities(before, {
-                targetUnit: item.targetUnit,
-                ...(amountPerPackage > 0 ? { amountPerPackage } : {}),
-              })
-            : convertTrackedQuantities(
-                before,
-                amountPerPackage,
-                values.targetUnit,
-              )
-          // No usable factor (missing / zero / negative amountPerPackage), or
-          // nothing actually moves (all-zero row, 1:1 package size): leave the
-          // row alone rather than list a no-op for the user to reason about.
-          if (!after || sameQuantities(before, after)) return []
-          return [
-            {
-              locationId: stock.locationId,
-              locationName:
-                locations?.find((l) => l.id === stock.locationId)?.name ??
-                stock.locationId,
-              before,
-              after,
-            },
-          ]
-        })
-        .sort(
-          (a, b) =>
-            (order.get(a.locationId) ?? Number.MAX_SAFE_INTEGER) -
-            (order.get(b.locationId) ?? Number.MAX_SAFE_INTEGER),
-        )
-    }
-
-    const adjustments = buildAdjustments()
-    const conversions = buildStockConversions()
+    // What else the save rewrites: the recipe amounts, every location's
+    // numbers and the recipes the item leaves (`lib/itemSettingsChange.ts`).
+    const { adjustments, conversions, toNonConsumable, removedFromRecipes } =
+      planItemSettingsChange({
+        item,
+        next: values,
+        recipes: allRecipes,
+        stocks,
+        locations,
+        language,
+      })
     // The dialog also opens when only the recipe warning has something to
     // say: an item with no stock to convert must still warn before it leaves
     // its recipes.
@@ -455,13 +347,13 @@ function ItemInfoTab() {
       // A save already waiting (not reachable today: the dialog is modal)
       // is answered "not saved" before a new one starts.
       answerPending(false)
-      setPending({
-        values,
+      const plan = {
         adjustments,
         conversions,
         toNonConsumable,
         removedFromRecipes,
-      })
+      }
+      setPending({ ...plan, values, edits: editsFromPlan(plan) })
       return new Promise<boolean>((resolve) => {
         pendingAnswerRef.current = resolve
       })
@@ -480,7 +372,8 @@ function ItemInfoTab() {
   // new unit while some locations and recipes still hold old-unit numbers,
   // mixed units, silently, with nothing surfaced to the user.
   const handleConfirmAdjustments = async () => {
-    if (!pending) return
+    // The button is off then; this is a second line of defense.
+    if (!pending || confirmBlocked) return
     // Taken now, before the first `await`: `AlertDialogAction` closes the
     // dialog right after this handler starts, and that close runs
     // `handleCancelAdjustments`, which would answer `false` first.
@@ -490,18 +383,7 @@ function ItemInfoTab() {
     // Resolved up front, outside any transaction: the Dexie batch must be
     // handed finished rows (see applyUnitSwitchBatch on why it may not await
     // anything of its own).
-    const recipeUpdates = pending.adjustments.flatMap((adj) => {
-      const recipe = allRecipes?.find((r) => r.id === adj.recipeId)
-      if (!recipe) return []
-      return [
-        {
-          recipeId: adj.recipeId,
-          items: recipe.items.map((ri) =>
-            ri.itemId === id ? { ...ri, defaultAmount: adj.newAmount } : ri,
-          ),
-        },
-      ]
-    })
+    const recipeUpdates = recipeUpdatesFor(pending, allRecipes, id)
 
     // A failure is caught and shown: this runs straight off the dialog's
     // button. The dialog has already closed (`AlertDialogAction` closes it on
@@ -510,11 +392,15 @@ function ItemInfoTab() {
     try {
       await applyUnitSwitch.mutateAsync({
         itemId: id,
-        updates: buildInfoUpdates(pending.values) as Partial<Item>,
-        stockConversions: pending.conversions.map((conversion) => ({
-          locationId: conversion.locationId,
-          quantities: conversion.after as Partial<StockFields>,
-        })),
+        updates: buildInfoUpdates(pending.values, language) as Partial<Item>,
+        newNames: infoNameMaps(pending.values),
+        // The numbers the person accepted or typed in the dialog (C29).
+        stockConversions: conversionsWithEdits(pending, pending.edits).map(
+          (conversion) => ({
+            locationId: conversion.locationId,
+            quantities: conversion.after as Partial<StockFields>,
+          }),
+        ),
         recipeUpdates,
       })
     } catch (err) {
@@ -543,12 +429,28 @@ function ItemInfoTab() {
   }
 
   const hasConversions = (pending?.conversions.length ?? 0) > 0
-  const hasAdjustments = (pending?.adjustments.length ?? 0) > 0
-  const removedFromRecipes = pending?.removedFromRecipes ?? 0
-  const switchedToUnit =
-    pending?.values.targetUnit === 'measurement'
-      ? pending.values.measurementUnit
-      : (pending?.values.packageUnit ?? '') || DEFAULT_PACKAGE_UNIT
+  // A location the person may not write (shelf design C33): its row is
+  // read-only, and the dialog's save is off before any write. A field that
+  // is not a whole number turns it off too (C29).
+  const {
+    lockedLocationIds,
+    lockedReason,
+    errors: editErrors,
+    blocked: confirmBlocked,
+  } = pending
+    ? conversionEditState(pending, pending.edits, canEditLocation, {
+        locationRoles: locationRolesStatus({
+          data: locations,
+          isError: locationsFailed,
+        }),
+      })
+    : { lockedLocationIds: [], lockedReason: null, errors: {}, blocked: false }
+  const switchedToUnit = switchedToUnitOf({
+    targetUnit: pending?.values.targetUnit ?? 'package',
+    shownMeasurementUnit: unitName(pending?.values.measurementUnitNames ?? {}),
+    shownPackageUnit: unitName(pending?.values.packageUnitNames ?? {}),
+    defaultPackageUnit,
+  })
 
   return (
     <div className="p-4 pb-16 bg-background-elevated min-h-[100cqh]">
@@ -576,6 +478,8 @@ function ItemInfoTab() {
         isPending={updateItem.isPending}
         submitBlocked={readsMissing}
         readOnly={!canEditCatalog}
+        // Template names while typing, not for a household member (P.2)
+        templateSuggestions={canEditCatalog}
         submitSlot={saveSlot}
       />
 
@@ -598,121 +502,44 @@ function ItemInfoTab() {
             </AlertDialogTitle>
           </AlertDialogHeader>
           {/* Exactly one description element: Radix points the dialog's
-              aria-describedby at it, so a second would duplicate the id. */}
+              aria-describedby at it, so a second would duplicate the id.
+              `ItemSettingsChangeLines` renders only spans for it. */}
           <AlertDialogDescription>
-            {/* Turning Consumable off: the recipe line comes FIRST, then the
-                conversion line (owner request 2026-11-26). */}
-            {pending?.toNonConsumable && removedFromRecipes > 0 && (
-              <span className="block">
-                {t('items.detail.unitSwitchDialog.removedFromRecipes', {
-                  count: removedFromRecipes,
-                })}
-              </span>
-            )}
-            {hasConversions && (
-              <span
-                className={
-                  pending?.toNonConsumable && removedFromRecipes > 0
-                    ? 'mt-2 block'
-                    : 'block'
-                }
-              >
-                {pending?.toNonConsumable
-                  ? t(
-                      'items.detail.unitSwitchDialog.nonConsumableDescription',
-                      {
-                        unit: switchedToUnit,
-                      },
-                    )
-                  : t('items.detail.unitSwitchDialog.description', {
-                      unit: switchedToUnit,
-                    })}
-              </span>
-            )}
-            {hasAdjustments && pending && (
-              <span className={hasConversions ? 'mt-2 block' : 'block'}>
-                {t('items.detail.recipeAdjustDialog.description', {
-                  from: item.consumeAmount,
-                  to: pending.values.consumeAmount,
-                })}
-              </span>
+            {pending && (
+              <ItemSettingsChangeLines
+                plan={pending}
+                fromConsumeAmount={item.consumeAmount}
+                toConsumeAmount={pending.values.consumeAmount}
+                switchedToUnit={switchedToUnit}
+              />
             )}
           </AlertDialogDescription>
 
-          {/* Grouped one row per location: three fields × N locations listed
-              field-by-field would be an unreadable wall, and the location is
-              the thing the user needs to recognise. */}
-          {hasConversions && pending && (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-foreground-muted">
-                    <th className="pb-1 pr-2">
-                      {t('items.detail.unitSwitchDialog.locationHeader')}
-                    </th>
-                    <th className="pb-1 pr-2">
-                      {t('items.detail.unitSwitchDialog.unpackedHeader')}
-                    </th>
-                    <th className="pb-1 pr-2">
-                      {t('items.detail.unitSwitchDialog.targetHeader')}
-                    </th>
-                    <th className="pb-1">
-                      {t('items.detail.unitSwitchDialog.refillHeader')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pending.conversions.map((c) => (
-                    <tr key={c.locationId}>
-                      <td className="capitalize pr-2">{c.locationName}</td>
-                      <td className="pr-2 whitespace-nowrap">
-                        {c.before.unpackedQuantity} → {c.after.unpackedQuantity}
-                      </td>
-                      <td className="pr-2 whitespace-nowrap">
-                        {c.before.targetQuantity} → {c.after.targetQuantity}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {c.before.refillThreshold} → {c.after.refillThreshold}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {hasAdjustments && pending && (
-            <table className="w-full text-sm mt-2">
-              <thead>
-                <tr className="text-left text-foreground-muted">
-                  <th className="pb-1">
-                    {t('items.detail.recipeAdjustDialog.recipeHeader')}
-                  </th>
-                  <th className="pb-1">
-                    {t('items.detail.recipeAdjustDialog.currentHeader')}
-                  </th>
-                  <th className="pb-1">
-                    {t('items.detail.recipeAdjustDialog.newHeader')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pending.adjustments.map((adj) => (
-                  <tr key={adj.recipeId}>
-                    <td className="capitalize">{adj.recipeName}</td>
-                    <td>{adj.oldAmount}</td>
-                    <td>{adj.newAmount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {pending && (
+            <ItemSettingsChangeTables
+              plan={pending}
+              edits={pending.edits}
+              onEditsChange={(edits) =>
+                setPending((current) =>
+                  current ? { ...current, edits } : current,
+                )
+              }
+              errors={editErrors}
+              lockedLocationIds={lockedLocationIds}
+              {...(lockedReason
+                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                : {})}
+            />
           )}
 
           <AlertDialogFooter>
             <AlertDialogCancel onClick={handleCancelAdjustments}>
               {t('common.cancel')}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmAdjustments}>
+            <AlertDialogAction
+              onClick={handleConfirmAdjustments}
+              disabled={confirmBlocked}
+            >
               {t('items.detail.recipeAdjustDialog.updateButton')}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -726,7 +553,7 @@ function ItemInfoTab() {
             buttonClassName="w-full max-w-2xl mt-4"
             dialogTitle={t('items.detail.deleteDialog.title')}
             dialogDescription={t('items.detail.deleteDialog.description', {
-              name: item.name,
+              name: displayName(item),
             })}
             onDelete={handleDelete}
           />

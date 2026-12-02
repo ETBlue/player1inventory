@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
-import type { Vendor } from '@/types'
+import { rowNames } from '@/lib/catalogNameRows'
+import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
+import type { LocalizedNames, Vendor } from '@/types'
 
 interface VendorInfoFormProps {
   vendor: Vendor
@@ -15,7 +20,7 @@ interface VendorInfoFormProps {
    * May return a promise. When it rejects, the save failed: the form stays
    * dirty and the caller has shown the message.
    */
-  onSave: (data: { name: string }) => void | Promise<void>
+  onSave: (data: NameSave) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -37,6 +42,13 @@ interface VendorInfoFormProps {
    * there is no Save button.
    */
   readOnly?: boolean
+  /**
+   * Show the vendor template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * Off on a read-only form. A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function VendorInfoForm({
@@ -47,12 +59,32 @@ export function VendorInfoForm({
   onSaved,
   onSaveControlChange,
   readOnly = false,
+  templateSuggestions = false,
 }: VendorInfoFormProps) {
   const { t } = useTranslation()
-  const [name, setName] = useState(vendor.name)
+  const language = useAppLanguage()
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2)
+  const [names, setNames] = useState<LocalizedNames>(() => rowNames(vendor))
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // names into this form as unsaved changes. Cancel changes nothing.
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'vendor'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'vendor',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    enabled: !readOnly,
+  })
 
-  const isDirty = name !== vendor.name
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  // Every language counts, so a change in the fold alone is unsaved too
+  const isDirty = !sameNames(names, rowNames(vendor))
+  // Required only when no language has a name (decision D5)
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -66,7 +98,7 @@ export function VendorInfoForm({
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
     try {
-      await onSave({ name: name.trim() })
+      await onSave(nameSave(names, language))
       return true
     } catch {
       return false
@@ -85,17 +117,18 @@ export function VendorInfoForm({
         })
       }}
     >
-      <div className="space-y-2">
-        <Label htmlFor="vendor-name">{t('common.nameLabel')}</Label>
-        <Input
-          id="vendor-name"
-          value={name}
-          autoFocus={!readOnly}
-          readOnly={readOnly}
-          onChange={(e) => setName(e.target.value)}
-          error={nameError}
-        />
-      </div>
+      {/* No `capitalize`: vendor names keep their own casing */}
+      <LocalizedNameField
+        ref={nameInputRef}
+        id="vendor-name"
+        label={t('common.nameLabel')}
+        value={names}
+        autoFocus={!readOnly}
+        readOnly={readOnly}
+        error={nameError}
+        // `onChange`, the combobox props and the template list
+        {...nameSuggestions}
+      />
       {!readOnly && (
         <Button
           type="submit"
@@ -106,6 +139,16 @@ export function VendorInfoForm({
           {t('common.save')}
         </Button>
       )}
+      <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
+        entry={pickedTemplate}
+        current={{ names }}
+        onApply={(next) => {
+          setNames(next.names)
+          setPickedTemplate(null)
+        }}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

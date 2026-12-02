@@ -458,10 +458,8 @@ describe('Shopping index page', () => {
     // 4. Add item to cart — wait for cart to resolve (checkbox disabled until cart loads)
     const checkbox = screen.getByRole('checkbox', { name: /pineapple cake/i })
     await waitFor(() => expect(checkbox).not.toBeDisabled())
+    // Ticking adds 1 pack at once (no amount dialog since 2026-11-30)
     await userEvent.click(checkbox)
-    // Ticking asks for the amount first (cart amount dialog); Save adds it
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(
         screen.getByRole('checkbox', { name: /pineapple cake/i }),

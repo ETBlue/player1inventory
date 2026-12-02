@@ -346,7 +346,53 @@ describe('Use (Cooking) Page — cloud mode', () => {
       delta: -2,
       // Data, not text (design 2026-11-25, inventory log layout): no note.
       logKey: 'cooking',
-      logParams: { recipes: [{ id: CLOUD_RECIPE.id, name: 'Pasta' }] },
+      logParams: {
+        recipes: [
+          { id: CLOUD_RECIPE.id, name: 'Pasta', names: { en: 'Pasta' } },
+        ],
+      },
+    })
+  })
+
+  // Catalog names (plan task W.6): the log keeps the recipe's whole names
+  // map, and `name` is the name the screen SHOWED: the name in the app
+  // language (task D.3), here "Pasta" in an EN app, not the TW mirror.
+  it('user cooking a recipe with two names logs the shown name and the whole map', async () => {
+    // Given a recipe stored as { en: 'Pasta', tw: '義大利麵' }, mirror 義大利麵
+    mockUseGetRecipesQuery.mockReturnValue({
+      ...emptyQuery,
+      data: {
+        recipes: [
+          {
+            ...CLOUD_RECIPE,
+            name: '義大利麵',
+            names: [
+              { lang: 'en', value: 'Pasta' },
+              { lang: 'tw', value: '義大利麵' },
+            ],
+          },
+        ],
+      },
+    })
+    renderPage()
+    const user = userEvent.setup()
+
+    // When the user checks the recipe (shown as Pasta) and confirms Done
+    await user.click(await screen.findByLabelText('Pasta'))
+    await user.click(screen.getByRole('button', { name: /done/i }))
+    await user.click(await screen.findByRole('button', { name: /confirm/i }))
+
+    // Then the log snapshot has the shown name and both names
+    await waitFor(() => expect(mockConsumeRecipes).toHaveBeenCalled())
+    const { variables } = callArgs(mockConsumeRecipes.mock, 0)[0]
+    expect(elementAt(variables.input.items, 0).logParams).toEqual({
+      recipes: [
+        {
+          id: CLOUD_RECIPE.id,
+          name: 'Pasta',
+          names: { en: 'Pasta', tw: '義大利麵' },
+        },
+      ],
     })
   })
 

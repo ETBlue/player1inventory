@@ -171,7 +171,9 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // Not for an empty list, or ids that are not the household's.
   reorderShelves: { kinds: ['CATALOG'] },
   reorderShelfItems: { kinds: ['CATALOG'] },
-  applyShelfFilterPicks: { kinds: ['CATALOG'] },
+  // STOCK only at the locations its `stockConversions` name ("Mark as not
+  // consumable" from a shelf, shelf PR A task A.4).
+  applyShelfFilterPicks: { kinds: ['CATALOG', 'STOCK'] },
   // The imports publish once, in `finally`, when they saved at least one
   // row (`withCatalogEvent` in import.resolver.ts).
   bulkCreateItems: { kinds: ['CATALOG'] },

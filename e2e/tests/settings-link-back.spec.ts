@@ -1,0 +1,334 @@
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test'
+import { CLOUD_WEB_URL } from '../constants'
+import { seedCloudFixture } from '../helpers/cloudSeed'
+import { cleanupCloudData } from '../helpers/cloudTeardown'
+import type { Fixture } from '../helpers/fixture'
+import { seedLocalFixture } from '../helpers/localSeed'
+import { ItemPage } from '../pages/ItemPage'
+import { PantryPage } from '../pages/PantryPage'
+import { TagsPage } from '../pages/settings/TagsPage'
+
+// A settings link on item tabs, and one Back rule (design
+// docs/global/navigation/2026-11-30-settings-link-back-levels-design.md,
+// plan task B.9).
+//
+// The item Tags, Vendors and Recipes tabs have a gear link to the Settings
+// list of that kind. Every Back button uses one rule: it goes to the page
+// the user came from, but skips pages at the same level or lower. Settings
+// is lower than every other page.
+//
+// | Test | What it proves                                                     |
+// |------|--------------------------------------------------------------------|
+// | 1    | desktop: Pantry (searched) → Milk Tags → gear → Dairy → Go back →  |
+// |      | sidebar Back → Go back lands on the searched Pantry                |
+// | 2    | the same on a phone, with the Tags list's own Go back              |
+// | 3    | the browser's Back from the Tags list, then the app's Back on the  |
+// |      | item, lands on Pantry, not on the Tags list (no loop)              |
+// | 4    | Back from the Vendors list skips the Tags list (same level) and    |
+// |      | lands on the item Tags tab                                          |
+// | 5    | cloud only: the location page's Back goes to the Locations list,   |
+// |      | then the sidebar Back goes to Pantry                               |
+//
+// Test 5 is real coverage, not only a smoke run: with the old fixed link to
+// the Locations list put back, the sidebar Back on the list finds the
+// location page as its opener and goes back there (measured 2026-11-30).
+//
+// Every test starts on `/?q=milk`, not on `/`. `/` is also the fallback of
+// the item page's Back, so a Back that lands on `/` could be the fallback.
+// Only the search string proves Back read the page history.
+//
+// Runs in `local` and `cloud` (`CLOUD_SPECS` in e2e/playwright.config.ts).
+// Not in `NEON_SPECS`: no lock, no race and no socket.
+
+const HOME = 'HOME'
+const ITEM = 'item-milk'
+const TAG_TYPE = 'tagtype-category'
+const TAG_DAIRY = 'tag-dairy'
+const VENDOR_COSTCO = 'vendor-costco'
+
+const DESKTOP = { width: 1280, height: 800 }
+const PHONE = { width: 390, height: 844 }
+
+const FIXTURE: Fixture = {
+  locations: [{ key: HOME, name: 'Home', isDefault: true }],
+  vendors: [{ id: VENDOR_COSTCO, name: 'Costco' }],
+  tagTypes: [{ id: TAG_TYPE, name: 'Category', color: 'blue' }],
+  tags: [{ id: TAG_DAIRY, name: 'Dairy', typeId: TAG_TYPE }],
+  items: [{ id: ITEM, name: 'Milk', tagIds: [TAG_DAIRY] }],
+  stocks: [{ itemId: ITEM, location: HOME }],
+  shelves: [],
+  recipes: [],
+}
+
+const ITEM_TAGS_PATH = `/items/${ITEM}/tags`
+
+async function seed(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<void> {
+  if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, FIXTURE)
+  else await seedLocalFixture(page, FIXTURE)
+}
+
+/** The desktop sidebar (`Sidebar.tsx`, "Sidebar navigation"). */
+function sidebar(page: Page) {
+  return page.getByRole('navigation', { name: 'Sidebar navigation' })
+}
+
+/** The top bar Back of an inner page (`LayoutInnerPages`, `common.goBack`). */
+function goBackButton(page: Page) {
+  return page.getByRole('button', { name: 'Go back', exact: true })
+}
+
+/**
+ * The pathname without one trailing slash (an index route ends with `/`).
+ * Read with `expect.poll` after a Back, so a wrong landing page fails with
+ * its own path.
+ */
+function pathOf(page: Page): string {
+  return new URL(page.url()).pathname.replace(/(.)\/$/, '$1')
+}
+
+/**
+ * Opens Pantry searched for "milk", then Milk, then its Tags tab. Ends on the
+ * item Tags tab with the gear link visible.
+ */
+async function openMilkTagsFromSearchedPantry(page: Page): Promise<ItemPage> {
+  const pantry = new PantryPage(page)
+  const item = new ItemPage(page)
+  await page.goto('/?q=milk')
+  await expect(page.getByPlaceholder('Search items...')).toHaveValue('milk')
+  await pantry.getItemCard('Milk').click()
+  await page.waitForURL(`**/items/${ITEM}`)
+  await page
+    .getByRole('navigation', { name: 'Item sections' })
+    .getByRole('link', { name: 'Tags', exact: true })
+    .click()
+  await page.waitForURL(`**${ITEM_TAGS_PATH}`)
+  await expect(item.getManageLink('tags')).toBeVisible()
+  return item
+}
+
+/** Back on the item page lands on Pantry, with the search "milk" kept. */
+async function expectSearchedPantry(page: Page) {
+  // `expect.poll`, not `waitForURL`: a Back that lands on the wrong page
+  // then fails here with the page it landed on, not with a test timeout.
+  await expect
+    .poll(() => {
+      const url = new URL(page.url())
+      return `${url.pathname}?q=${url.searchParams.get('q')}`
+    })
+    .toBe('/?q=milk')
+  await expect(page.getByPlaceholder('Search items...')).toHaveValue('milk')
+}
+
+test.beforeEach(async ({ page, request, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('e2e-skip-onboarding', 'true')
+  })
+  // The only cloud cleanup of each test (E2E speed plan, decision D7).
+  if (baseURL === CLOUD_WEB_URL) await cleanupCloudData(request)
+})
+
+test.afterEach(async ({ page, baseURL }) => {
+  if (baseURL === CLOUD_WEB_URL) return
+  // Local mode: clear IndexedDB, localStorage and sessionStorage
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const dbs = await indexedDB.databases()
+    await Promise.all(
+      dbs.map(({ name }) => {
+        return new Promise<void>((resolve, reject) => {
+          if (!name) {
+            resolve()
+            return
+          }
+          const req = indexedDB.deleteDatabase(name)
+          req.onsuccess = () => resolve()
+          req.onerror = () => reject(req.error)
+          req.onblocked = () => resolve()
+        })
+      }),
+    )
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+})
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: DESKTOP })
+
+  test('user can fix a tag from the item Tags tab and come back with Back, on desktop', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Milk with the tag Dairy, opened from Pantry searched for "milk"
+    await seed(page, request, baseURL)
+    const item = await openMilkTagsFromSearchedPantry(page)
+
+    // When the user opens Settings › Tags with the gear link, then Dairy
+    await item.clickManageLink('tags')
+    await new TagsPage(page).clickTagBadgeToNavigate('Dairy')
+    await page.waitForURL(`**/settings/household/tags/${TAG_DAIRY}**`)
+
+    // And presses Go back on the tag page
+    await goBackButton(page).click()
+
+    // Then the Tags list shows again
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/tags')
+
+    // When the user presses the sidebar Back on the Tags list
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then the item Tags tab shows again, not Pantry and not Settings
+    await expect.poll(() => pathOf(page)).toBe(ITEM_TAGS_PATH)
+    await expect(item.getManageLink('tags')).toBeVisible()
+
+    // When the user presses Go back on the item
+    await goBackButton(page).click()
+
+    // Then Pantry shows, still searched for "milk"
+    await expectSearchedPantry(page)
+  })
+
+  test('user who uses the browser Back from the Tags list and then the app Back lands on Pantry', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the user went from Pantry to Milk's Tags tab, then to
+    // Settings › Tags with the gear link
+    await seed(page, request, baseURL)
+    const item = await openMilkTagsFromSearchedPantry(page)
+    await item.clickManageLink('tags')
+
+    // When the user presses the BROWSER's Back
+    await page.goBack()
+
+    // Then the item Tags tab shows again
+    await expect.poll(() => pathOf(page)).toBe(ITEM_TAGS_PATH)
+    await expect(item.getManageLink('tags')).toBeVisible()
+
+    // When the user presses the app's Go back on the item
+    await goBackButton(page).click()
+
+    // Then Pantry shows, not the Tags list again (no loop between the item
+    // and Settings)
+    await expectSearchedPantry(page)
+  })
+
+  test('user goes Back from the Vendors list to the item, past the Tags list', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the user went from Milk's Tags tab to Settings › Tags, then to
+    // Settings › Vendors in the sidebar
+    await seed(page, request, baseURL)
+    const item = await openMilkTagsFromSearchedPantry(page)
+    await item.clickManageLink('tags')
+    await sidebar(page)
+      .getByRole('link', { name: 'Vendors', exact: true })
+      .click()
+    await page.waitForURL((url) => url.pathname.includes('/vendors'))
+
+    // When the user presses the sidebar Back
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then the item Tags tab shows. The Tags list is at the same level as
+    // the Vendors list, so Back skips it.
+    await expect.poll(() => pathOf(page)).toBe(ITEM_TAGS_PATH)
+  })
+
+  test('user goes Back from a location page to the Locations list, then to Pantry', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // In local mode the location page redirects to the list
+    // (routes/settings/household/locations/$id.tsx), so there is no page.
+    test.skip(baseURL !== CLOUD_WEB_URL, 'the location page is cloud only')
+
+    // Given the user opened Settings from a searched Pantry, then Locations,
+    // then the page of Home
+    await seed(page, request, baseURL)
+    await page.goto('/?q=milk')
+    await expect(page.getByPlaceholder('Search items...')).toHaveValue('milk')
+    // The 🏠 link shows the household name in cloud, so find it by address
+    await sidebar(page).locator('a[href="/settings/household"]').click()
+    await page.waitForURL('**/settings/household')
+    await sidebar(page)
+      .getByRole('link', { name: 'Locations', exact: true })
+      .click()
+    await page.waitForURL((url) => url.pathname.includes('/locations'))
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Open Home', exact: true })
+      .click()
+    await page.waitForURL('**/settings/household/locations/*')
+
+    // When the user presses Back to locations
+    await page.getByRole('button', { name: 'Back to locations' }).click()
+
+    // Then the Locations list shows
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/locations')
+
+    // When the user presses the sidebar Back
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then Pantry shows, still searched for "milk". General is at the same
+    // level as the Locations list, so Back skips it.
+    await expectSearchedPantry(page)
+  })
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: PHONE })
+
+  test('user can fix a tag from the item Tags tab and come back with Back, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Milk with the tag Dairy, opened from Pantry searched for "milk"
+    await seed(page, request, baseURL)
+    const item = await openMilkTagsFromSearchedPantry(page)
+
+    // When the user opens Settings › Tags with the gear link, then Dairy
+    await item.clickManageLink('tags')
+    await new TagsPage(page).clickTagBadgeToNavigate('Dairy')
+    await page.waitForURL(`**/settings/household/tags/${TAG_DAIRY}**`)
+
+    // And presses Go back on the tag page
+    await goBackButton(page).click()
+
+    // Then the Tags list shows again
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/tags')
+
+    // When the user presses the Tags list's own Go back (phone only)
+    await goBackButton(page).click()
+
+    // Then the item Tags tab shows again, not the settings menu
+    await expect.poll(() => pathOf(page)).toBe(ITEM_TAGS_PATH)
+    await expect(item.getManageLink('tags')).toBeVisible()
+
+    // When the user presses Go back on the item
+    await goBackButton(page).click()
+
+    // Then Pantry shows, still searched for "milk"
+    await expectSearchedPantry(page)
+  })
+})

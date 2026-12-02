@@ -19,7 +19,7 @@ export class TagDetailPage {
 
   async fillName(name: string) {
     // Label htmlFor="tag-name" (src/routes/settings/household/tags/$id/index.tsx:119)
-    await this.page.getByLabel('Name').fill(name)
+    await this.page.getByLabel('Name', { exact: true }).fill(name)
   }
 
   async selectType(typeName: string) {

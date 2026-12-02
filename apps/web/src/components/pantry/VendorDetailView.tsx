@@ -10,8 +10,9 @@ import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
-import { useStockedItems, useUpdateItem } from '@/hooks'
+import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -20,9 +21,10 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { isInactive } from '@/lib/quantityUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import type { PantryItem, Recipe, StockFields } from '@/types'
+import type { PantryItem, Recipe } from '@/types'
 
 interface VendorDetailViewProps {
   vendorId: string
@@ -30,6 +32,8 @@ interface VendorDetailViewProps {
 
 export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = vendorId === 'unsorted'
 
@@ -64,6 +68,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   )
   const quickUpdateItem =
     allItems.find((i) => i.id === quickUpdateItemId) ?? null
+  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
 
   const vendor = vendors.find((v) => v.id === vendorId)
 
@@ -84,6 +89,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       purchaseDates ?? new Map(),
       sortBy,
       sortDirection,
+      language,
     )
   }, [
     inScopeItems,
@@ -92,15 +98,14 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     purchaseDates,
     sortBy,
     sortDirection,
+    language,
   ])
 
   const trimmedSearch = search.trim()
 
   const displayedItems = useMemo(() => {
     if (!trimmedSearch) return sortedItems
-    return sortedItems.filter((item) =>
-      item.name.toLowerCase().includes(trimmedSearch.toLowerCase()),
-    )
+    return sortedItems.filter((item) => rowNameIncludes(item, trimmedSearch))
   }, [sortedItems, trimmedSearch])
 
   // Sourced from `inScopeItems`, the PRE-search location-scoped list, because
@@ -205,7 +210,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       {t('items.searchTail.inVendors', {
         vendors: vendors
           .filter((v) => (item.vendorIds ?? []).includes(v.id))
-          .map((v) => v.name)
+          .map((v) => displayName(v))
           .join(', '),
       })}
     </span>
@@ -238,11 +243,14 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
         purchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(!isUnsorted && vendor
       ? {
           groupAction: {
-            label: t('items.searchTail.applyVendor', { vendor: vendor.name }),
+            label: t('items.searchTail.applyVendor', {
+              vendor: displayName(vendor),
+            }),
             onAction: handleApplyVendor,
             icon: <ArrowUpFromLine />,
           },
@@ -262,7 +270,11 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const title = isUnsorted ? 'No vendor' : (vendor?.name ?? 'Vendor')
+  const title = isUnsorted
+    ? 'No vendor'
+    : vendor
+      ? displayName(vendor)
+      : 'Vendor'
 
   const renderItemCard = (item: PantryItem) => (
     <ItemCard
@@ -407,20 +419,13 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           item={quickUpdateItem}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
-          onSubmit={async (updates) => {
-            // Forwarded as-is: `updates` carries a `dueDate` key only when the
-            // dialog actually rendered that field (expirationMode === 'date'),
-            // and the mutation must see that same absence — see the doc
-            // comment on `QuickUpdateDialogProps.onSubmit`.
+          settingsAccess={quickUpdateSave.settingsAccess}
+          onSubmit={async (updates, settings) => {
+            // `useQuickUpdateSave` writes the stock, and the stock settings
+            // when the dialog hands a change over (plan task Q.6).
             setPendingItemIds((prev) => new Set(prev).add(quickUpdateItem.id))
             try {
-              await updateItem.mutateAsync({
-                id: quickUpdateItem.id,
-                // `dueDate?: Date | undefined` (the dialog's conditional
-                // presence) vs `StockFields`' `dueDate?: Date` — see the
-                // same cast in `routes/items/$id/stock.tsx`.
-                updates: updates as Partial<StockFields>,
-              })
+              await quickUpdateSave.save(updates, settings)
               setQuickUpdateItemId(null)
             } finally {
               setPendingItemIds((prev) => {

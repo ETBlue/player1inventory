@@ -12,6 +12,7 @@ import { createTag, createTagType } from '@/db/operations'
 import { GetTagsDocument, GetTagTypesDocument } from '@/generated/graphql'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { cloudNames } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import { TagColor } from '@/types'
 
@@ -270,6 +271,7 @@ const memberTagMocks = [
             __typename: 'TagType',
             id: 'tagtype-story-storage',
             name: 'Storage',
+            names: cloudNames('Storage'),
             color: 'blue',
           },
         ],
@@ -286,6 +288,7 @@ const memberTagMocks = [
             __typename: 'Tag',
             id: 'tag-story-dairy',
             name: 'Dairy',
+            names: cloudNames('Dairy'),
             typeId: 'tagtype-story-storage',
             parentId: null,
           },

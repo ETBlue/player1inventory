@@ -26,6 +26,8 @@ import {
   InventoryLogsDocument,
   ShoppingCartsDocument,
 } from '@/generated/graphql'
+import { backupNamesOf, backupUnitNamesOf } from './catalogNameBackup'
+import { withItemNames, withNames } from './catalogRows'
 import {
   toCartItemInput,
   toInventoryLogInput,
@@ -80,6 +82,21 @@ export function buildExportPayload(
 }
 
 /**
+ * The three name maps of a cloud item for the file. GraphQL answers each map
+ * as a list of pairs; the file stores the MAP, the same shape as a local
+ * backup (catalog names plan, task W.5). The mappers above may have put
+ * pairs under the same keys (`nameImportFields`), so these are spread after
+ * them and replace them.
+ */
+function fileItemNameMaps(raw: Record<string, unknown>) {
+  return {
+    names: backupNamesOf(raw),
+    packageUnitNames: backupUnitNamesOf(raw, 'packageUnit'),
+    measurementUnitNames: backupUnitNamesOf(raw, 'measurementUnit'),
+  }
+}
+
+/**
  * Strip Apollo/server-only fields (__typename, familyId) from a cloud export
  * payload. Reuses the same mapper functions used on the import side so the
  * allowed field sets stay in sync.
@@ -87,6 +104,13 @@ export function buildExportPayload(
  * These mappers are ALLOW-LISTS: each one names the keys it forwards, so any
  * other key is dropped by omission. No key array names a field to remove, and
  * the strip therefore needs no edit when a selection set changes.
+ *
+ * The catalog names are the one exception to "the same mapper both ways". The
+ * mappers build a GraphQL INPUT, with names as pairs whenever the row has
+ * a map (lib/catalogNameBackup.ts). The file always holds the
+ * whole MAP of each of the six catalog models (`names`, and an item's two
+ * unit maps), so a cloud file looks like a local one. The file `version`
+ * stays 1: an old file without maps is still read (`namesFromLegacyName`).
  *
  * `userId` is still named in the unit tests on purpose, even though issue #359
  * stopped every web document selecting it, so no live Apollo result carries it
@@ -96,17 +120,26 @@ export function buildExportPayload(
 export function sanitiseCloudPayload(payload: ExportPayload): ExportPayload {
   return {
     ...payload,
-    items: payload.items.map((i) => toItemInput(i as Record<string, unknown>)),
-    tags: payload.tags.map((t) => toTagInput(t as Record<string, unknown>)),
-    tagTypes: payload.tagTypes.map((t) =>
-      toTagTypeInput(t as Record<string, unknown>),
-    ),
-    vendors: payload.vendors.map((v) =>
-      toVendorInput(v as Record<string, unknown>),
-    ),
-    recipes: payload.recipes.map((r) =>
-      toRecipeInput(r as Record<string, unknown>),
-    ),
+    items: payload.items.map((i) => {
+      const raw = i as Record<string, unknown>
+      return { ...toItemInput(raw), ...fileItemNameMaps(raw) }
+    }),
+    tags: payload.tags.map((t) => {
+      const raw = t as Record<string, unknown>
+      return { ...toTagInput(raw), names: backupNamesOf(raw) }
+    }),
+    tagTypes: payload.tagTypes.map((t) => {
+      const raw = t as Record<string, unknown>
+      return { ...toTagTypeInput(raw), names: backupNamesOf(raw) }
+    }),
+    vendors: payload.vendors.map((v) => {
+      const raw = v as Record<string, unknown>
+      return { ...toVendorInput(raw), names: backupNamesOf(raw) }
+    }),
+    recipes: payload.recipes.map((r) => {
+      const raw = r as Record<string, unknown>
+      return { ...toRecipeInput(raw), names: backupNamesOf(raw) }
+    }),
     inventoryLogs: payload.inventoryLogs.map((l) =>
       toInventoryLogInput(l as Record<string, unknown>),
     ),
@@ -116,9 +149,10 @@ export function sanitiseCloudPayload(payload: ExportPayload): ExportPayload {
     cartItems: payload.cartItems.map((ci) =>
       toCartItemInput(ci as Record<string, unknown>),
     ),
-    shelves: payload.shelves.map((s) =>
-      toShelfInput(s as Record<string, unknown>),
-    ),
+    shelves: payload.shelves.map((s) => {
+      const raw = s as Record<string, unknown>
+      return { ...toShelfInput(raw), names: backupNamesOf(raw) }
+    }),
     // Both keys are optional on `ExportPayload`, so a pre-v15 payload has
     // neither. Leave the key absent in that case rather than writing `[]` —
     // the import side still has to tell "no stock rows" from "an old file".
@@ -180,16 +214,19 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
   const cartIds = new Set(shoppingCarts.map((c) => c.id))
   const exportedCartItems = cartItems.filter((ci) => cartIds.has(ci.cartId))
 
+  // The catalog rows go through the read boundary (`lib/catalogRows.ts`), so
+  // a row written with no names map (an E2E seed, a row from before Dexie
+  // v23) still gets one in the file. The stored `name` is kept as it is.
   return buildExportPayload({
-    items,
-    tags,
-    tagTypes,
-    vendors,
-    recipes,
+    items: items.map(withItemNames),
+    tags: tags.map(withNames),
+    tagTypes: tagTypes.map(withNames),
+    vendors: vendors.map(withNames),
+    recipes: recipes.map(withNames),
     inventoryLogs,
     shoppingCarts,
     cartItems: exportedCartItems,
-    shelves,
+    shelves: shelves.map(withNames),
     itemStocks,
     locations,
   })

@@ -24,9 +24,10 @@ import {
   useUpdateRecipeLastCookedAtMutation,
   useUpdateRecipeMutation,
 } from '@/generated/graphql'
+import { namesVar, withNewNames } from '@/lib/catalogNameInput'
 import { deserializeRecipe } from '@/lib/deserialization'
 import { consumeItem, getPackedTotal } from '@/lib/quantityUtils'
-import type { Recipe, RecipeItem } from '@/types'
+import type { LocalizedNames, NamePair, Recipe, RecipeItem } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useRequiredCloudLocationId } from './useCloudLocationId'
 import { useDataMode } from './useDataMode'
@@ -115,13 +116,30 @@ export function useRecipe(id: string) {
   }
 }
 
+// A create may carry a names map the caller chose for the NEW recipe
+// (catalog names PR 5); it is sent as pairs. An update takes a map only in
+// `newNames`, never inside `updates` (see lib/catalogNameInput.ts for why).
+type CreateRecipeVars = {
+  name: string
+  names?: LocalizedNames
+  items?: RecipeItem[]
+}
+type RecipeUpdates = Partial<Omit<Recipe, 'id' | 'createdAt' | 'names'>>
+type RecipeUpdateVars = {
+  id: string
+  updates: RecipeUpdates
+  newNames?: LocalizedNames
+}
+
+const deserializeRecipeResult = (raw: unknown): Recipe | undefined =>
+  raw ? deserializeRecipe(raw as Record<string, unknown>) : undefined
+
 export function useCreateRecipe() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: (input: { name: string; items?: RecipeItem[] }) =>
-      createRecipe(input),
+    mutationFn: (input: CreateRecipeVars) => createRecipe(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['recipes'] })
     },
@@ -133,8 +151,12 @@ export function useCreateRecipe() {
     })
 
   if (mode === 'cloud') {
-    const toVars = (input: { name: string; items?: RecipeItem[] }) => {
-      const vars: { name: string; items?: RecipeItem[] } = { name: input.name }
+    const toVars = (input: CreateRecipeVars) => {
+      const vars: {
+        name: string
+        names?: NamePair[]
+        items?: RecipeItem[]
+      } = { name: input.name, ...namesVar(input.names) }
       if (input.items !== undefined) {
         vars.items = input.items.map(({ itemId, defaultAmount }) => ({
           itemId,
@@ -145,7 +167,7 @@ export function useCreateRecipe() {
     }
     return {
       mutate: (
-        input: { name: string; items?: RecipeItem[] },
+        input: CreateRecipeVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
         cloudCreate({ variables: toVars(input) }).then(
@@ -154,9 +176,9 @@ export function useCreateRecipe() {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (input: { name: string; items?: RecipeItem[] }) =>
-        cloudCreate({ variables: toVars(input) }).then(
-          (r) => r.data?.createRecipe,
+      mutateAsync: (input: CreateRecipeVars) =>
+        cloudCreate({ variables: toVars(input) }).then((r) =>
+          deserializeRecipeResult(r.data?.createRecipe),
         ),
       isPending: cloudCreateLoading,
     }
@@ -171,13 +193,8 @@ export function useUpdateRecipe() {
   const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
 
   const localMutation = useMutation({
-    mutationFn: ({
-      id,
-      updates,
-    }: {
-      id: string
-      updates: Partial<Omit<Recipe, 'id' | 'createdAt'>>
-    }) => updateRecipe(id, updates),
+    mutationFn: ({ id, updates, newNames }: RecipeUpdateVars) =>
+      updateRecipe(id, withNewNames(updates, newNames)),
     // RETURNED, not fire-and-forget (almost every other `onSuccess` in
     // `hooks/` still is): `mutateAsync` awaits what `onSuccess` returns, so
     // returning the invalidation makes the caller's `await` resolve only once
@@ -194,11 +211,13 @@ export function useUpdateRecipe() {
     useUpdateRecipeMutation({})
 
   if (mode === 'cloud') {
-    const toVars = (
-      id: string,
-      updates: Partial<Omit<Recipe, 'id' | 'createdAt'>>,
-    ) => {
-      const vars: { id: string; name?: string; items?: RecipeItem[] } = { id }
+    const toVars = ({ id, updates, newNames }: RecipeUpdateVars) => {
+      const vars: {
+        id: string
+        name?: string
+        names?: NamePair[]
+        items?: RecipeItem[]
+      } = { id, ...namesVar(newNames) }
       if (updates.name !== undefined) vars.name = updates.name
       if (updates.items !== undefined) {
         vars.items = updates.items.map(({ itemId, defaultAmount }) => ({
@@ -215,41 +234,27 @@ export function useUpdateRecipe() {
     // old `refetchQueries` + `awaitRefetchQueries: true`, which rejected the
     // save when a read failed (docs/global/bugs/
     // 2026-11-18-bug-failed-refetch-rejects-saved-write.md).
-    const runCloudUpdate = async (
-      id: string,
-      updates: Partial<Omit<Recipe, 'id' | 'createdAt'>>,
-    ) => {
-      const result = await cloudUpdate({ variables: toVars(id, updates) })
+    const runCloudUpdate = async (vars: RecipeUpdateVars) => {
+      const { id } = vars
+      const result = await cloudUpdate({ variables: toVars(vars) })
       await refetchAfterWrite([
         { query: GetRecipesDocument },
         { query: GetRecipeDocument, variables: { id } },
       ])
-      return result.data?.updateRecipe
+      return deserializeRecipeResult(result.data?.updateRecipe)
     }
     return {
       mutate: (
-        {
-          id,
-          updates,
-        }: {
-          id: string
-          updates: Partial<Omit<Recipe, 'id' | 'createdAt'>>
-        },
+        vars: RecipeUpdateVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        runCloudUpdate(id, updates).then(
+        runCloudUpdate(vars).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: ({
-        id,
-        updates,
-      }: {
-        id: string
-        updates: Partial<Omit<Recipe, 'id' | 'createdAt'>>
-      }) => runCloudUpdate(id, updates),
+      mutateAsync: runCloudUpdate,
       isPending: cloudUpdateLoading || isRefetching,
     }
   }
@@ -298,7 +303,11 @@ export function useSetItemRecipes() {
         { query: GetRecipesDocument },
         'ItemCountByRecipe',
       ])
-      return result.data?.setItemRecipes
+      // Each changed recipe with its names map, the same shape the local
+      // branch (`setItemRecipesBatch`) gives
+      return result.data?.setItemRecipes?.map((raw) =>
+        deserializeRecipe(raw as Record<string, unknown>),
+      )
     }
     return {
       mutate: (

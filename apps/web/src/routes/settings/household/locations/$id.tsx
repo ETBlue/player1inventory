@@ -1,9 +1,4 @@
-import {
-  createFileRoute,
-  Link,
-  Navigate,
-  useNavigate,
-} from '@tanstack/react-router'
+import { createFileRoute, Navigate, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Info, LogOut, Pencil, UserPlus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +14,7 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import type { LocationRole } from '@/generated/graphql'
+import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useHouseholdMembers } from '@/hooks/useHouseholdMembers'
 import {
@@ -67,6 +63,7 @@ function LocationPeopleRoute() {
 export function LocationPeoplePage({ locationId }: { locationId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { goBack } = useAppNavigation('/settings/household/locations')
   const { canManageLocations, isOrganizerAt, roleAt, canChangeRole } =
     usePermissions()
   const locations = useHouseholdLocations()
@@ -292,21 +289,20 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       <Toolbar className="justify-between">
         <div className="flex min-w-0 items-center gap-2">
+          {/* Back follows the one Back rule (`useAppNavigation`, design
+              decision 10): the page the user came from, or the Locations
+              list when there is none. */}
           <Button
-            asChild
             variant="neutral-ghost"
             size="icon"
             className="lg:w-auto lg:px-3"
+            onClick={goBack}
+            aria-label={t('settings.locations.people.back')}
           >
-            <Link
-              to="/settings/household/locations"
-              aria-label={t('settings.locations.people.back')}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden lg:inline">
-                {t('settings.locations.people.back')}
-              </span>
-            </Link>
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden lg:inline">
+              {t('settings.locations.people.back')}
+            </span>
           </Button>
           {/* As stored: no `capitalize` (Name Display Convention). */}
           <h1 className="truncate">{name}</h1>

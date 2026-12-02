@@ -24,14 +24,12 @@ const NAMES: LogNameLookup = {
 }
 
 // 500 g per bag, tracked in grams.
-const FLOUR = {
-  targetUnit: 'measurement' as const,
-  measurementUnit: 'g',
-  amountPerPackage: 500,
-  packageUnit: 'bag',
-}
+const FLOUR = { targetUnit: 'measurement' as const, amountPerPackage: 500 }
+// Its units as the screen shows them (`useUnitName`)
+const FLOUR_UNITS = { measurementLabel: 'g', packageLabel: 'bag' }
 // Tracked in bottles.
-const JUICE = { targetUnit: 'package' as const, packageUnit: 'bottle' }
+const JUICE = { targetUnit: 'package' as const }
+const JUICE_UNITS = { measurementLabel: '', packageLabel: 'bottle' }
 
 describe('the kind of a log row', () => {
   it.each([
@@ -50,17 +48,22 @@ describe('the kind of a log row', () => {
 
 describe('the unit and the amounts of a log row', () => {
   it('an item tracked in measurement shows grams; one tracked in packages its package unit', () => {
-    expect(logUnitOf(FLOUR)).toEqual({ unit: 'g', perPackage: 500 })
-    expect(logUnitOf(JUICE)).toEqual({ unit: 'bottle', perPackage: 1 })
+    expect(logUnitOf(FLOUR, FLOUR_UNITS)).toEqual({
+      unit: 'g',
+      perPackage: 500,
+    })
+    expect(logUnitOf(JUICE, JUICE_UNITS)).toEqual({
+      unit: 'bottle',
+      perPackage: 1,
+    })
   })
 
   it('an item set to measurement but with no amountPerPackage falls back to packages, as consumeItem does', () => {
     expect(
-      logUnitOf({
-        targetUnit: 'measurement',
-        measurementUnit: 'g',
-        packageUnit: 'bag',
-      }),
+      logUnitOf(
+        { targetUnit: 'measurement' },
+        { measurementLabel: 'g', packageLabel: 'bag' },
+      ),
     ).toEqual({ unit: 'bag', perPackage: 1 })
   })
 
@@ -69,6 +72,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'stockCount', delta: -0.06, quantity: 0.94 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('−30 g')
     expect(formatLogNumber(amounts.quantity)).toBe('470')
@@ -78,6 +82,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'purchase', delta: 2, quantity: 3 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('+1000 g')
     expect(formatLogNumber(amounts.quantity)).toBe('1500')
@@ -87,6 +92,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'cooking', delta: -200, quantity: 2.6 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('−200 g')
     expect(formatLogNumber(amounts.quantity)).toBe('1300')
@@ -96,6 +102,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'cooking.log.consumedVia', delta: -200, quantity: 2.6 },
       FLOUR,
+      FLOUR_UNITS,
     )
     expect(amounts.delta).toBe(-200)
   })
@@ -104,6 +111,7 @@ describe('the unit and the amounts of a log row', () => {
     const amounts = logAmountsOf(
       { logKey: 'stockCount', delta: 3, quantity: 5 },
       JUICE,
+      JUICE_UNITS,
     )
     expect(formatLogDelta(amounts.delta, amounts.unit)).toBe('+3 bottle')
     expect(formatLogNumber(amounts.quantity)).toBe('5')
@@ -124,7 +132,7 @@ describe('number formatting', () => {
 
 describe('the label of a log row, in English', () => {
   const label = (log: Parameters<typeof logLabelOf>[0]) =>
-    logLabelOf(log, en, NAMES, NO_VENDOR)
+    logLabelOf(log, en, NAMES, NO_VENDOR, 'en')
 
   it('user sees the CURRENT vendor name when the vendor still exists', () => {
     expect(
@@ -221,7 +229,7 @@ describe('the label of a log row, in English', () => {
 
 describe('the label of a log row, in Traditional Chinese', () => {
   const label = (log: Parameters<typeof logLabelOf>[0]) =>
-    logLabelOf(log, tw, NAMES, NO_VENDOR)
+    logLabelOf(log, tw, NAMES, NO_VENDOR, 'tw')
 
   it('user reads every kind in Chinese', () => {
     expect(
@@ -260,6 +268,90 @@ describe('the label of a log row, in Traditional Chinese', () => {
         logParams: { vendor: 'No vendor' },
       }),
     ).toBe('購買')
+  })
+})
+
+// Catalog names (plan task W.6): a new log row keeps the whole name map of
+// the vendor or recipe (`vendorNames`, `recipes[].names`) beside the old
+// single name (`vendorName`, `recipes[].name`), which holds the name the
+// screen showed. A DELETED vendor or recipe shows the map in the reader's
+// language. One that still exists shows its current name.
+describe('the label of a log row, with a names snapshot', () => {
+  const enLabel = (log: Parameters<typeof logLabelOf>[0]) =>
+    logLabelOf(log, en, NAMES, NO_VENDOR, 'en')
+  const twLabel = (log: Parameters<typeof logLabelOf>[0]) =>
+    logLabelOf(log, tw, NAMES, NO_VENDOR, 'tw')
+
+  // A TW user bought at the vendor; the screen showed the TW name.
+  const deletedVendorLog = {
+    logKey: 'purchase',
+    logParams: {
+      vendorId: 'v-gone',
+      vendorName: '老市場',
+      vendorNames: { en: 'Old Market', tw: '老市場' },
+    },
+  }
+
+  it('user sees a deleted vendor in their own language', () => {
+    expect(enLabel(deletedVendorLog)).toBe('Bought at Old Market')
+    expect(twLabel(deletedVendorLog)).toBe('在 老市場 購買')
+  })
+
+  it('user sees an old log of a deleted vendor (no names map) by its stored name', () => {
+    const old = {
+      logKey: 'purchase',
+      logParams: { vendorId: 'v-gone', vendorName: 'Old Market' },
+    }
+    expect(twLabel(old)).toBe('在 Old Market 購買')
+    expect(enLabel(old)).toBe('Bought at Old Market')
+  })
+
+  it('a names map with no usable name falls back to the stored name', () => {
+    for (const vendorNames of [{}, { fr: 'Marché' }, 'Old Market', null]) {
+      expect(
+        enLabel({
+          logKey: 'purchase',
+          logParams: { vendorId: 'v-gone', vendorName: '老市場', vendorNames },
+        }),
+      ).toBe('Bought at 老市場')
+    }
+  })
+
+  it('user sees the CURRENT name of a vendor that still exists, not the snapshot', () => {
+    expect(
+      twLabel({
+        logKey: 'purchase',
+        logParams: {
+          vendorId: 'v-costco',
+          vendorName: '好市多',
+          vendorNames: { en: 'Costco', tw: '好市多' },
+        },
+      }),
+    ).toBe('在 Costco Wholesale 購買')
+  })
+
+  it('user sees the no-vendor cart as "Bought" with a null names map', () => {
+    expect(
+      twLabel({
+        logKey: 'purchase',
+        logParams: { vendorId: null, vendorName: null, vendorNames: null },
+      }),
+    ).toBe('購買')
+  })
+
+  it('user sees a deleted recipe in their own language, and an existing one by its current name', () => {
+    const log = {
+      logKey: 'cooking',
+      logParams: {
+        recipes: [
+          { id: 'r-bread', name: '麵包', names: { en: 'Bread', tw: '麵包' } },
+          { id: 'r-gone', name: '披薩', names: { en: 'Pizza', tw: '披薩' } },
+          { id: 'r-old', name: 'Soup' },
+        ],
+      },
+    }
+    expect(enLabel(log)).toBe('Used in Sourdough, Pizza, Soup')
+    expect(twLabel(log)).toBe('用於 Sourdough、披薩、Soup')
   })
 })
 

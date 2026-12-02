@@ -50,18 +50,10 @@ export class ShoppingPage {
   }
 
   async addItemToCart(name: string) {
-    // Ticking opens the cart amount dialog in "add" mode, with the suggested
-    // amount (src/routes/shopping/$vendorId.tsx, handleToggleCart). Save adds.
+    // Ticking adds 1 pack at once, with no dialog
+    // (src/routes/shopping/$vendorId.tsx, handleToggleCart; since 2026-11-30)
     await this.getItemCheckbox(name).click()
-    await this.saveAmount()
     // Wait for the mutation to complete: checkbox flips to "Remove {name}" once item is in cart
-    await this.page.getByLabel(`Remove ${name}`).waitFor({ state: 'visible' })
-  }
-
-  async addItemToCartWithAmount(name: string, amount: number) {
-    await this.getItemCheckbox(name).click()
-    await this.fillAmount(amount)
-    await this.saveAmount()
     await this.page.getByLabel(`Remove ${name}`).waitFor({ state: 'visible' })
   }
 
@@ -76,8 +68,8 @@ export class ShoppingPage {
 
   getAmountDialog(): Locator {
     // CartAmountDialog (src/components/shopping/CartAmountDialog): a Radix
-    // Dialog titled "Item in cart" or "Add to cart"; the item name is in its
-    // body
+    // Dialog titled "Item in cart"; the item name is in its body. It opens
+    // only from the amount button of a row in the cart
     return this.page.getByRole('dialog')
   }
 
@@ -90,6 +82,14 @@ export class ShoppingPage {
     await this.getAmountButton(name).click()
     await this.fillAmount(amount)
     await this.saveAmount()
+  }
+
+  getIncreaseAmountButton(): Locator {
+    // The + of the dialog's QuantityStepper: aria-label "Increase amount"
+    // (shopping.amountDialog.increase). It has the focus when the dialog opens
+    return this.getAmountDialog().getByRole('button', {
+      name: 'Increase amount',
+    })
   }
 
   async fillAmount(amount: number) {

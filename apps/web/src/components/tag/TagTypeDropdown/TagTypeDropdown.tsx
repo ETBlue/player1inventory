@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Tag, TagType } from '@/types'
 
 // Tags may carry an optional depth annotation (from useTagsWithDepth / buildDepthFirstTagList)
@@ -33,6 +34,7 @@ export function TagTypeDropdown({
   onClear,
 }: TagTypeDropdownProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const hasSelection = selectedTagIds.length > 0
   const selectedCount = selectedTagIds.length
 
@@ -45,7 +47,7 @@ export function TagTypeDropdown({
           className="capitalize gap-1"
         >
           <Tags />
-          {tagType.name}
+          {displayName(tagType)}
           {selectedCount > 0 && (
             <span className="text-xs font-semibold">{selectedCount}</span>
           )}
@@ -88,7 +90,7 @@ export function TagTypeDropdown({
                     isChecked ? tagType.color : `${tagType.color}-inverse`
                   }
                 >
-                  {tag.name}
+                  {displayName(tag)}
                 </Badge>
                 {tagCounts !== undefined &&
                   tagCounts[index] !== undefined &&

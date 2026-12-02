@@ -22,7 +22,7 @@ export class RecipesPage {
   async fillRecipeName(name: string) {
     // Name input in NewRecipeDialog: label "Name" linked to id="new-recipe-name"
     // (src/components/recipe/NewRecipeDialog/NewRecipeDialog.tsx)
-    await this.page.getByLabel('Name').fill(name)
+    await this.page.getByLabel('Name', { exact: true }).fill(name)
   }
 
   async clickSave() {

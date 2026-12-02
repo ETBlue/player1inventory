@@ -361,7 +361,7 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | `reorderLocations` (T78) | writes the CALLER's own order: one `LocationPreference` upsert per id, in one transaction. Any household role (it was `manager`). A repeated id is `BAD_USER_INPUT`; an id outside the caller's own settings list (`householdLocations` for an owner or manager, `locations` for a member) is `FORBIDDEN`, the same answer as an unknown id; a list that is not the full set is `BAD_USER_INPUT`. It moved from `publishes` to `publishesNothing`: only this person sees the change |
 > | 2 fields (T82) | `Location.dataUpdatedAt` (ISO, shared) and `Location.lastVisitedAt` (ISO, the caller's own) |
 > | 1 query, 2 mutations (T74, T80) | `myLocationSort` (`custom` when the column is `null`, `DEFAULT_LOCATION_SORT`); `setLocationSort(sort)`; `markLocationVisited(locationId)` (`viewer` on a location of the household the caller acts in; writes `lastVisitedAt`, or nothing and answers `false` under 60 seconds, `VISIT_INTERVAL_MS`). All three publish nothing |
-> | web (T81, task M.4) | `sortLocations` (`lib/locationSort.ts`): names by `localeCompare` in the app language with `sensitivity: 'base'`, dates newest first with `null` last, ties by name then id. `useLocationSort()`: cloud reads `myLocationSort` and writes `setLocationSort`; local mode offers **Name** and **Custom** only, saved in `localStorage['location-sort']` (O54-B). **Sort by** (`LocationSortSelect`) on Settings › Locations; drag handles for every household role (`usePermissions().canReorderLocations`), only with **Custom**; the switcher uses the same sort (O53-A). `ActiveLocationProvider` sends `markLocationVisited` once per change of the active location, cloud only (O55-A). In cloud both lists set `order` from the row's place in the list the server sent. See `apps/web/src/routes/settings/household/locations/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md` |
+> | web (T81, task M.4) | `sortLocations` (`lib/locationSort.ts`): names by `compareNames` (`lib/nameCollator.ts`, since catalog names task D.1: Zhuyin order in TW, `sensitivity: 'base'`, numbers by value; it was `localeCompare` in the app language until then), dates newest first with `null` last, ties by name then id. `useLocationSort()`: cloud reads `myLocationSort` and writes `setLocationSort`; local mode offers **Name** and **Custom** only, saved in `localStorage['location-sort']` (O54-B). **Sort by** (`LocationSortSelect`) on Settings › Locations; drag handles for every household role (`usePermissions().canReorderLocations`), only with **Custom**; the switcher uses the same sort (O53-A). `ActiveLocationProvider` sends `markLocationVisited` once per change of the active location, cloud only (O55-A). In cloud both lists set `order` from the row's place in the list the server sent. See `apps/web/src/routes/settings/household/locations/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md` |
 > | not live (O58-A) | "Last updated" does not move while a page is open: the location lists refetch only on `LOCATION`. They show new dates when they mount again |
 > | export | a cloud export writes the caller's own order as each location's `order`, because `GetLocations` answers it |
 > | E2E (task M.5) | `location-sort.spec.ts`, 7 cloud tests (own order with two people, last updated, last visited, by name, the same sort in a second browser, two axe scans), and 1 local test in `settings/locations.spec.ts`. `cleanup-endpoint.spec.ts` seeds a preference row. See `e2e/CLAUDE.md` |
@@ -492,31 +492,75 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 
 ## Catalog names (cloud)
 
-> Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D27,
-> and *As built: PR 2*). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
-> **The server half is PR 2** (`feature/catalog-name-i18n-server`, 2026-11-29; not merged,
-> not deployed). The web still reads and writes `name` only until PR 3.
+> Design: `docs/features/items/2026-11-28-catalog-name-i18n-design.md` (decisions D1–D30,
+> and an *As built* section per PR). Plan: `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`.
+> **Status (2026-12-02):**
+>
+> | PR | State |
+> |---|---|
+> | PR 1, template | merged into `develop` (#456, merge `0d78841b`) and deployed in release #459 |
+> | PR 2, server | merged (#458) and **deployed** in release #459 (merge `eb697c3e`) |
+> | the mirror fix (`bebb9602`, `2026-11-30-bug-name-mirror-turns-english.md`) | merged into `develop` (#460, merge `f66c0401`); **not released**. Until it is, a TW user's save of only `name` in production mirrors the EN name |
+> | PR 3, web data | merged into `develop` (#464, merge `dc4cdd2f`); not released. Its documents select `names`, so it needs PR 2's server, which is live |
+> | PR 4, web display | merged into `develop` (#469, merge `00268bbf`); not released |
+> | PR 5, web form | merged into `develop` (#471, merge `1967380b`); not released |
+> | PR 6, suggestions | built on `feature/catalog-name-i18n-suggestions` (tasks P.1 to P.5); not merged. Owner decision: PR 3 to PR 6 ship in ONE release, with #460 |
+>
+> Since PR 3 the web reads and writes the maps in both modes. Since PR 4 every screen SHOWS
+> them in the app language, search matches every name, and a TW app sorts names in Zhuyin
+> order. See `apps/web/src/db/CLAUDE.md` (Dexie v23, the local writers, `withNames`, the
+> local mirror rule) and `apps/web/src/hooks/CLAUDE.md`, *Catalog names* (the deserializers,
+> `newNames`, "never send a stored map", and *Showing, searching and sorting names*).
 
 | Part | What |
 |---|---|
 | where names live | one `names` JSON map per row (`{ en?, tw? }`) on `Item`, `Tag`, `TagType`, `Vendor`, `Recipe`, `Shelf`; `packageUnitNames` and `measurementUnitNames` on `Item`. GraphQL answers each map as a list of `LocalizedName` pairs, in `NAME_LANGUAGES` order |
 | the write rule | `apps/server/src/lib/catalogNames.ts`: `namesForWrite` and `unitNamesForWrite`. EVERY catalog writer (13 create/update writers, `applyUnitSwitch` included, and the 12 imports) runs its input through one of them and spreads the answer into the Prisma `data`. `names` given: an unknown code or an empty name map is `BAD_USER_INPUT` (`extensions.reason` `UNKNOWN_NAME_LANGUAGE` or `NAME_REQUIRED`). Only `name`: the stored map keeps its other language. For a unit, `null` or `''` clears it; only an absent key leaves it |
-| the mirror | the old `name`, `packageUnit` and `measurementUnit` columns stay, written as `mirrorName(map)`, for old web bundles. The new UI will not read them; a cleanup PR removes them. Never write a map without its mirror |
+| the mirror | the old `name`, `packageUnit` and `measurementUnit` columns stay, for old web bundles. A write with `names` writes `mirrorName(map)` (EN first). A write with ONLY the old field writes the trimmed value it sent (since 2026-11-30): today's web reads the mirror back, so an EN mirror turned a TW user's 牛奶 into "Milk" (`docs/features/items/2026-11-30-bug-name-mirror-turns-english.md`). A blank old name keeps the stored map and mirrors `mirrorName(map)`. The new UI will not read the mirror; a cleanup PR removes it. Never write a map without its mirror |
 | the migration | `20261130000000_add_catalog_names`: a constant default (`'{}'`) PLUS backfill `UPDATE`s PLUS a guard that fails and names the table when a row with a name still has `{}`. A named shape in `apps/server/prisma/CLAUDE.md` |
 | imports | a refused `names` refuses the whole batch; nothing is written. An upsert with `name` only reads the stored maps once per batch, so the other language stays |
 | E2E | `e2e/tests/catalog-names-api.spec.ts`, 7 cloud tests, no browser |
+| web (PR 3) | Dexie v23 fills the maps once; local reads go through `withNames`, local writes through `lib/catalogNameWrites.ts`; every GraphQL document selects `names { lang value }` and the unit maps; the write hooks send a map only from `newNames`; onboarding writes both template languages; a backup file stores the MAP in both modes; log rows store `vendorNames` / `recipes[].names` |
+| web (PR 4) | every screen shows `useDisplayName()` / `useUnitName()`; search and exact match read every name (`lib/catalogNameRows.ts`); sorts use `compareNames` (`lib/nameCollator.ts`: Zhuyin in TW, numbers by value), then the id; each edit form's one name field edits the app-language name and saves the whole map in `newNames`; a cloud restore sends every row's map. The guard `lib/catalogNameReads.guard.test.ts` fails on a new raw `.name` / unit read (decision D11) |
+| E2E (PR 4) | `e2e/tests/catalog-names.spec.ts`: the name follows the app language, search by the other name, a one-language name, and (local only) a Dexie v22 database opened at v23 |
+| web (PR 5) | every edit form's name, and the item's two units, are a `LocalizedNameField` (`components/shared/`): the app-language name, then a closed **Other languages** fold. The unit fields suggest units from the built-in table (`UnitSuggestions`; since PR 6 an in-flow list under the field, not a popover, so it never covers the button below); a pick sets both languages. Every create (17 paths, 6 of them from a search row) shows the app-language field only and stores the typed text under the app language |
+| E2E (PR 5) | `catalog-names.spec.ts` (+5): type the other language in the fold, pick a unit in the quick edit dialog and on the Info tab, a pick with the unit switch, a cloud axe scan; `a11y.spec.ts` (+4): the item Info tab with the fold and the unit list open, the tag page with the fold open, light and dark |
+| web (PR 6) | while typing an item, tag, tag type or vendor name, a list suggests template entries (`lib/templateSuggestions.ts`, `TemplateSuggestions` on the shared `SuggestionList`; in `NewItemDialog` a "Suggested names" group of its own list). Not for a household `member`. A pick opens `ApplyTemplateDialog` (the pure rule `lib/applyTemplate.ts`): names, tags (only in `NewItemDialog`), the unit group and the consume amount, each a checkbox. Missing tags are created after a second dialog, `CreateTemplateTagsDialog` (`lib/templateTagCreate.ts`: types first, each parent before its child). See `apps/web/src/components/CLAUDE.md` |
+| E2E (PR 6) | `catalog-names.spec.ts` (+2, +2 cloud axe scans): apply the Milk template in a TW app, create the missing template tags; `a11y.spec.ts` (+4): the template dialogs and the tag name suggestion list, light and dark |
 
-**Counts after catalog names PR 2**, measured 2026-11-29 on `feature/catalog-name-i18n-server`.
-Count them again rather than quote them (the commands are in the H6b table above):
+**Counts after catalog names PR 3**, measured 2026-11-30 on `feature/catalog-name-i18n-web-data`
+after task W.7. Count them again rather than quote them (the commands are in the H6b table
+above):
 
 | Count | Value |
 |---|---|
-| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged: no new mutation) |
-| `.graphql` schema files | **15** (unchanged; the new fields are in existing files) |
-| migration folders | **24** (21 after H7b; `add_item_consumable`, `add_item_stock_is_active` and `add_catalog_names` since) |
-| server bundle | **299.9 KiB**, 15 `.graphql` files copied |
-| tests | web **4612 / 419 files**, server **3239 / 98**, `scripts/spec` **80** |
+| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged) |
+| `.graphql` schema files | **15** (unchanged) |
+| migration folders | **24** (unchanged: PR 3 has no migration) |
+| Dexie version | **23** (`grep -n "version(" apps/web/src/db/index.ts \| tail -1`) |
+| server bundle | **300.0 KiB**, 15 `.graphql` files copied |
+| tests | web **4748 / 426 files**, server **3269 / 98**, `scripts/spec` **80** |
 | cloud spec files | **46 of 50** in `e2e/tests/` |
+
+(After PR 2, on 2026-11-29: web 4612 / 419, server 3239 / 98, server bundle 299.9 KiB; the
+rest the same.)
+
+**Counts after catalog names PR 4**, measured 2026-11-30 on `feature/catalog-name-i18n-web-display`
+after task D.6 (rebased onto `develop` at `fb1f6859`, which held web 4819 / 431): web
+**4945 / 445 files**, server **3269 / 98**, `scripts/spec` **80**, server bundle **300.0 KiB**,
+cloud spec files **48 of 52**, Dexie version **23** (unchanged; PR 4 has no migration).
+
+**Counts after catalog names PR 5**, measured 2026-12-01 on `feature/catalog-name-i18n-form`
+after task F.5: web **5209 / 463 files** (5208 / 462 before F.5), server **3270 / 98**,
+`scripts/spec` **80**, server bundle **300.0 KiB**, cloud spec files **49 of 53**, live guard
+fields **78** and **7**, `.graphql` schema files **15**, migration folders **24**, Dexie
+version **23** (unchanged; PR 5 has no migration).
+
+**Counts after catalog names PR 6**, measured 2026-12-02 on `feature/catalog-name-i18n-suggestions`
+after task P.5: web **5376 / 479 files** (5209 / 463 after PR 5; 5373 / 479 before P.5),
+server **3270 / 98**, `scripts/spec` **80**, server bundle **300.0 KiB**, cloud spec files
+**49 of 53**, migration folders **24**, Dexie version **23** (unchanged; PR 6 has no migration
+and no server change).
 
 ## Live updates (cloud)
 
@@ -535,7 +579,7 @@ Count them again rather than quote them (the commands are in the H6b table above
 > | Kind | Level | Sent by (examples) | The web refetches |
 > |---|---|---|---|
 > | `CART` | location | cart mutations, `checkout`, `removeItemFromLocation`, `deleteItem`, `createVendor`, `deleteVendor`, `removeAllLocationItems` (H6a) | the 5 cart queries |
-> | `STOCK` | location | `upsertItemStock`, `addItemToLocation`, `checkout`, `consumeRecipes`, `applyUnitSwitch`, stock imports, `deleteItem`, `removeAllLocationItems` (H6a) | `PantryData`, `ItemStocksForItem` |
+> | `STOCK` | location | `upsertItemStock`, `addItemToLocation`, `checkout`, `consumeRecipes`, `applyUnitSwitch`, `applyShelfFilterPicks` (only at the locations its `stockConversions` name, since shelf PR A), stock imports, `deleteItem`, `removeAllLocationItems` (H6a) | `PantryData`, `ItemStocksForItem` |
 > | `LOG` | location | `addInventoryLog`, `checkout`, `consumeRecipes`, `upsertItemStock` (only when it wrote a stock count row, since 2026-11-25), log imports, `deleteItem` | `ItemLogs`, `InventoryLogCountByItem`, `LastPurchaseDates` |
 > | `LOCATION` | household (`locationId: null`) | the location mutations and imports (not `reorderLocations` since H7b: the order is personal), `clearAllData`, `deleteAllLocations` (H6a), the household and member mutations (H5b, H5c), the four offer writes and the `user.deleted` hand-over (H6b) | **every active query** (`'all'`) |
 > | `CATALOG` | household (`locationId: null`) | every catalog mutation and import, `renameHousehold`, `clearAllData` | `PantryData` and the 15 catalog queries |
@@ -696,6 +740,8 @@ src/
 
 Entity names are displayed in title case using Tailwind's `capitalize` class (`text-transform: capitalize`). This is purely visual — stored values are unchanged, so search and comparison logic is unaffected.
 
+**Which name shows** (catalog names PR 4): an item, tag, tag type, vendor, recipe or shelf shows `useDisplayName()(row)`, the name in the app language, else the other one; a unit shows `useUnitName()`. Never `row.name`: that is the mirror, kept for old bundles. See `apps/web/src/hooks/CLAUDE.md`, *Catalog names*.
+
 **Applies to:** item names, tag names, recipe names — in list cards, detail page headers, name input fields, and tag type dropdowns.
 
 **Vendor, location and household names are excluded** — all three are user-specified and may use intentional casing (e.g. "iHerb", "7-Eleven", "my Garage", "the Lin home"). Their displays render names as stored. Vendor badges (in `ItemCard` and the item vendors tab) explicitly add `normal-case` to override the Badge component's built-in `capitalize`. Location names carry no `capitalize` anywhere — `LocationSwitcher` (both variants and its dropdown) and `LocationList` (row label and drag overlay) all render them as stored. Household names (cloud only, since households H3a task 3.13) carry none either: `HouseholdLabel` (the sidebar 🏠 link, the household sidebar heading, the mobile settings accordion trigger) and `HouseholdNameCard` render them as stored. The household page title is "General" since 2026-11-23, not the name. Three tests check that no ancestor has `capitalize` (`Sidebar.cloud.test.tsx`: the 🏠 link; `routes/settings/household/index.cloud.test.tsx`: the sidebar heading and, since 2026-11-23, the name card's text for a manager instead of the page title).
@@ -837,9 +883,16 @@ skips half the work. Nothing else in the gate checks `e2e/` formatting: `pnpm li
 `apps/server`'s build already carries a second pass for `scripts/`.
 
 **`pnpm test` runs both workspaces.** The root script is `pnpm -r test`, which recurses into
-every workspace package that defines a `test` script — today `apps/web` (**4612 tests**
-across 419 files) and `apps/server` (**3239** across 98). Measured 2026-11-29 on
-`feature/catalog-name-i18n-server`, after task S.7 of catalog names PR 2 (it said 4403 /
+every workspace package that defines a `test` script — today `apps/web` (**5107 tests**
+across 453 files) and `apps/server` (**3269** across 98). Measured 2026-12-01 on
+`feature/catalog-name-i18n-web-display`, after catalog names PR 4 was rebased onto `develop`
+at `41b81232` (it said 4956 / 439 and 3269 / 98 on 2026-11-30 on
+`feature/quick-edit-stock-settings`, after task Q.10 of the quick edit stock settings plan,
+4819 / 431 and 3269 / 98 earlier that day on
+`feature/settings-link-back-levels`, after task B.11 of the settings link and Back plan, 4748 / 426 and 3269 / 98 earlier that day on `feature/catalog-name-i18n-web-data`, after
+task W.7 of catalog names PR 3, 4612 /
+419 and 3239 / 98 on 2026-11-29 on `feature/catalog-name-i18n-server`, after task S.7 of
+catalog names PR 2, 4403 /
 407 and 3026 / 94 on 2026-11-27 on `feature/item-stock-active-web`, after task W.7 of the
 "Active here" switch, 3899 /
 378 and 2834 / 89 on 2026-11-22 on `feature/households-h7b`, after households H7b task
@@ -1679,6 +1732,11 @@ can test several PRs together on a local server first. Base every branch on
 `origin/develop` and rebase onto it. A release is a PR from `develop` to `main`, merged with
 "Create a merge commit", never with `--delete-branch`.
 
+**The whole flow, with a diagram and every command, is in
+`docs/global/ai-sop/2026-11-30-git-flow.md`.** The one rule to remember: **never merge
+`main` into `develop`.** Fast-forward `develop`, rebase it onto `main`, or re-create it
+from `main` (owner rule, 2026-11-30).
+
 History: from 2026-11-12 to 2026-11-23 the households phases (H3a to H7b) collected in
 `develop` and went to production together in release #403 (merge `16929909`). On 2026-11-24
 the owner deleted `develop`, then asked for it back the same day for batch testing. It was
@@ -1707,6 +1765,11 @@ First done on 2026-11-25, after #424 (the consumable items server change) went s
 `main` as a server-first release: `develop` moved from `a217ce37` to `ebdfb717`, with no
 conflicts and all 13 PR merges kept.
 
+**Or re-create `develop` from `main`**, when everything on `develop` is already in `main`
+(`git diff origin/main origin/develop` prints nothing) or the owner drops what is left:
+`git push --force-with-lease=develop:<old sha> origin origin/main:develop`. The owner must
+say yes each time, and no open PR may target `develop`.
+
 **When the web needs a server change first, put them in two releases.** For example, the web
 selects a new field or sends a new argument that today's server does not know. One release
 deploys both apps at about the same time, so the new web would talk to the old server for a
@@ -1727,11 +1790,11 @@ own.
 
 **Absorbing upstream changes: always rebase, never merge**
 
-When a feature branch needs to incorporate changes from `main`, use rebase:
+When a feature branch needs to incorporate newer work, rebase it onto `develop`:
 ```bash
-git rebase origin/main
+git rebase origin/develop
 ```
-Never use `git merge origin/main` on a feature branch. Rebase keeps history linear and avoids merge commits.
+Never use `git merge origin/develop` (or `origin/main`) on a feature branch. Rebase keeps history linear and avoids merge commits. (Until 2026-11-30 this said `origin/main`, from before `develop` existed.)
 
 **Alternative: Regular Branches**
 
@@ -1870,7 +1933,7 @@ git worktree add .worktrees/<feature-xxx> -b <branch-name>
 ```
 (The EnterWorktree tool runs `pnpm install` and `pnpm codegen` automatically via the WorktreeCreate hook, in addition to copying `.env` files)
 
-**Verify the base ref before trusting anything you test there.** Immediately after creating a worktree, run `git log --oneline -1` and confirm it matches the merge you expect. `EnterWorktree` resolves the base ref at creation time, and the `git fetch` that updated `origin/main` may have happened in a *different* worktree — on 2026-08-23 a new worktree landed on the previous release minutes after a newer PR had merged, and four Playwright runs silently exercised code that no longer existed. If it is behind: `git fetch origin main && git rebase origin/main` before doing any work. The risk is highest right after merging a PR, which is exactly when "my change isn't taking effect" gets misread as a code problem.
+**Verify the base ref before trusting anything you test there.** Immediately after creating a worktree, run `git log --oneline -1` and confirm it matches the merge you expect. `EnterWorktree` resolves the base ref at creation time, and the `git fetch` that updated `origin/main` may have happened in a *different* worktree — on 2026-08-23 a new worktree landed on the previous release minutes after a newer PR had merged, and four Playwright runs silently exercised code that no longer existed. If it is behind: `git fetch origin develop && git rebase origin/develop` before doing any work (it said `main` until 2026-11-30, from before `develop` existed). The risk is highest right after merging a PR, which is exactly when "my change isn't taking effect" gets misread as a code problem.
 
 **Copy both env files when creating a worktree manually.** `git worktree add` skips the `WorktreeCreate` hook, and so does `EnterWorktree path:` on an already-existing worktree (the hook only fires on creation):
 
@@ -2155,9 +2218,11 @@ test runs against a hand-written stateful Prisma fake. Cloud **E2E** does hit re
 Postgres (`E2E_TEST_MODE=true` routes `prisma.ts` at the local E2E database, or at
 `TEST_DATABASE_URL`, a dedicated Neon branch, with `E2E_DATABASE=neon`; see `e2e/CLAUDE.md`,
 *The local E2E database*), but only for the spec files in `CLOUD_SPECS` in
-`e2e/playwright.config.ts` (the `cloud` project's `testMatch`) — that list is opt-in and covers **46 of the 50 spec files in
-`e2e/tests/`** (measured 2026-11-29, after catalog names PR 2 task S.6 added
-`catalog-names-api.spec.ts`; 45 of 49 on 2026-11-28, after the item relations Save task B.8
+`e2e/playwright.config.ts` (the `cloud` project's `testMatch`) — that list is opt-in and covers **48 of the 52 spec files in
+`e2e/tests/`** (measured 2026-11-30, after the quick edit plan task Q.9 added
+`quick-edit-stock-settings.spec.ts`; 47 of 51 earlier that day, after the settings link and
+Back plan task B.9 added `settings-link-back.spec.ts`; 46 of 50 on 2026-11-29, after catalog
+names PR 2 task S.6 added `catalog-names-api.spec.ts`; 45 of 49 on 2026-11-28, after the item relations Save task B.8
 added `item-relations-save.spec.ts`; 44 of 48 on 2026-11-27, after the "Active here" switch
 task W.6 added `item-stock-active.spec.ts`; 40 of 44 on 2026-11-22, after households H7b task M.5 added
 `location-sort.spec.ts`; 39 of 43 on 2026-11-21, after households H7a task L.6 added
@@ -2180,7 +2245,7 @@ awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
 find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
 ```
 
-Measured 2026-11-29: **46** and **50** (44 and 48 on 2026-11-27, 40 and 44 on 2026-11-23). **The `awk` range changed on 2026-11-23** (E2E speed
+Measured 2026-11-30: **48** and **52** (46 and 50 on 2026-11-29, 44 and 48 on 2026-11-27, 40 and 44 on 2026-11-23). **The `awk` range changed on 2026-11-23** (E2E speed
 plan task S.8). The cloud list moved out of the `cloud` project into `const CLOUD_SPECS`, so
 the `cloud` and `cloud-neon` projects can share it. The command this block gave before,
 `awk "/name: 'cloud'/,/name: 'pwa'/" … | grep -c "spec\.ts'"`, prints 0 since then.
@@ -2614,93 +2679,198 @@ Apply the **Commit Splitting** rule — one commit per logical concern. See `###
 
 ### Pull Requests and Agent Reports
 
-**One structure, two audiences.** The same shape applies to a PR description and to
-what an agent reports back — a subagent to the main session, or the main session to
-the user. Both are read by someone deciding whether to trust the work.
+**One structure, two audiences.** A PR description and an agent report (a subagent to
+the main session, or the main session to the user) use the same shape. Both are read
+by someone who decides whether to trust the work. A subagent's report often becomes
+the PR description. (Owner format, 2026-11-30.)
 
-Use these sections, in this order. **Omit a section that would be empty.** An empty
-heading is worse than no heading: it reads as "nothing went wrong" when it means
-"nothing was written".
+**Five sections, in this order.** Omit a section, or a part, that would be empty. An
+empty heading reads as "nothing went wrong" when it means "nothing was written".
 
 ```
-## Summary
-Four things, in this order:
-1. Where this sits in the bigger picture, and what problem it solves.
-2. How it relates to other branches and PRs — what blocks it, what it blocks,
-   what must merge or deploy first.
-3. **What the user gets (UX)** once this is merged AND deployed.
-4. **What the developer gets (DX)** — see below.
+## 1. Goals
+The high-level problem, feature or need. One or two short sentences.
 
-## Solutions
-What was explored, what was adopted, what was abandoned — and why each.
+| As a | I want | So that I can |
+|---|---|---|
+| household owner | <what they want> | <their need> |
+| app coder (also an AI agent) | … | … |
 
-## Bugs found and fixed
-Defects that existed before this work, or that this work introduced and then fixed.
+## 2. Positioning
+Design: <link>. Plan: <link>. This PR is <n> of <total>.
 
-## Traps discovered and avoided
-Things that would have been wrong, caught before they shipped.
+Done before this PR:
+- PR 1 (#456) template — merged, deployed (release #459)
+- PR 2 (#458) server — merged, deployed (release #459)
 
-## Other insights
-Anything a future reader needs that fits nowhere above.
+This PR:
+- PR 3 web data: tasks W.1–W.7
 
-## Test Plan
-- [ ] <verification steps, with real numbers>
+After this PR:
+- PR 4 web display
+- PR 5 form
+- PR 6 suggestions
 
-## Known gaps
-What is still missing, still owed, or still unproven.
+Order rules:
+- <what must merge or deploy first; what this PR blocks>
+
+Earlier work on the same problem:
+- 2026-09-20 <what changed> — <link to the design, plan or commit>
+
+## 3. Before and after
+One small table per stakeholder group. One row per place.
+
+### App UI (household owner)
+| Where | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
+| <a page or dialog, e.g. Pantry › quick edit dialog> | … | … |
+
+### Frontend code (developer)
+| Where | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
+| <a file or module, e.g. `apps/web/src/lib/catalogNames.ts`> | … | … |
+
+### Repo docs (developer)
+| Where | Before this PR | After this PR (merged AND deployed) |
+|---|---|---|
+| <a doc, e.g. root `CLAUDE.md`> | … | … |
+
+## 4. Implementation
+One small table (or bullet list) per problem type, under a `####` heading.
+Only the types that have entries.
+
+### Problems and solutions
+#### User flow
+| Problem | Chosen | Rejected, and why |
+|---|---|---|
+#### Data structure
+| Problem | Chosen | Rejected, and why |
+|---|---|---|
+### Bugs found and fixed
+(defects that existed before this work, or that this work added and then fixed)
+#### i18n
+| Bug | Cause | Fix |
+|---|---|---|
+### Traps discovered and avoided
+#### Tests
+- …
+### Known gaps
+#### User flow
+- …
+### What the plan got wrong
+| The plan, design or brief said | What was true | What was done instead |
+|---|---|---|
+### Other notes
+
+## 5. Test plan
+- [ ] <command> — <real numbers: counts before and after, exact failure text>
 ```
 
-**Why the Summary has those four parts.** A reader who was not in the session
-cannot reconstruct any of them from a diff. "What changed" is visible in the files;
-where it sits, what it depends on, and what the two audiences gain are not.
+**Writing rules for every section:**
 
-**Point 3 is the one most often skipped, and it is the honest test.** If a PR
-gives the user nothing yet — groundwork, a column nothing reads, a fake that only
-tests can see — say exactly that. "Nothing user-visible; it unblocks X" is a
-complete and useful answer. Inventing a user benefit is worse than admitting there
-is none.
+- Use a table when you can. Else use bullets. Use a plain paragraph only for a short
+  description or an extra note.
+- Use the shortest sentence that keeps the facts.
+- Keep exact names, numbers, error texts and warnings.
 
-**Point 4 — what the developer gets (DX) — is required, not optional.** The
-developer is a stakeholder of this project too, and most work in this repo changes
-their day more than it changes the end user's. A PR with "nothing user-visible" is
-very often the PR with the largest DX gain, so stopping at point 3 makes the work
-look empty when it is not.
+**Positioning lists EVERY PR of the feature**, in three bullet lists: *Done before this
+PR*, *This PR*, *After this PR*. A big feature has 5 to 10 PRs, so the reader sees the
+rough share that is done. Each bullet: the PR's number in the plan, its GitHub number when
+it has one, a few words, and its state (merged, deployed, open, not started). A one-PR
+change says "This PR is 1 of 1" and leaves the other two lists out.
 
-Say which of these the change gives, with the specifics:
+**Positioning also lists earlier work on the same problem**, when there is any: earlier
+designs, plans, bug docs or commits that changed the same area. Each bullet: the date, a few
+words on what changed, and a link (a doc path, or a commit / PR). Newest first. Find them with `git log -S`
+on the changed text and a search of `docs/` and `docs/INDEX.md`. Leave the list out when
+nothing earlier exists.
 
-| DX gain | What to write |
+**Stakeholders.** List everyone the result affects, one user story each, in three columns:
+*As a* | *I want* | *So that I can*. Common stakeholders in this repo: user, household owner,
+household manager, household member, location organizer, location participant, location
+viewer, product owner, app coder (a person or an AI agent), app maintainer, site
+administrator. Name only the ones this PR touches.
+
+**Before and after is split by stakeholder.** One small table per stakeholder group,
+under a short heading that names the kind of place and the stakeholder, for example
+`### App UI (household owner)`. Inside a table, one row per place (a page, a dialog, a
+file, a command). Leave out a group with no change. (Owner rule, 2026-12-01. Until then
+this was one big table grouped by place.)
+
+| Heading | Places in its rows |
 |---|---|
-| Less to remember | the rule or count that no longer has to be carried in someone's head |
-| Fewer ways to get it wrong | the mistake that is now impossible, or now caught |
-| Faster feedback | the command, and the before/after time |
-| Less code to maintain | files, call sites or markers deleted, with counts |
-| A failure that now has a name | the error text or test that replaces a silent wrong answer |
-| Honest documentation | the stale claim that was corrected, and where it had been copied to |
+| `### App UI (household owner)`, `(household manager)`, `(household member)`, `(location viewer)`, … | a page or dialog: Pantry, item Info tab, quick edit dialog, Settings › Tags |
+| `### Frontend code (developer)` | a web file, hook, component, Dexie, a backup file |
+| `### Server and data (developer)` | a resolver, the GraphQL schema, a Prisma migration |
+| `### Repo docs (developer)` | root `CLAUDE.md`, a design doc, the design guide site |
+| `### Developer tools (developer)` | the terminal (`pnpm test`, E2E gate), VS Code (types, `tsc`), CI, Storybook |
 
-The same honesty rule as point 3 applies in reverse: if a change **costs** DX —
-one more hand-maintained list, one more thing to keep in sync, a slower gate —
-say that too, and say why it was worth it. A section that only ever reports gains
-stops being read.
+When several stakeholders see the same change on the same page, use one table and name
+them all in the heading, for example `### App UI (household owner, manager)`.
 
-**This applies to design docs and plans as well as PRs.** Both carry a *What the
-user gets* section and a *What the developer gets* section, for the same reason.
+**Before and after is the honest test.**
 
-**"Merged AND deployed" is deliberate.** A merged PR that has not been deployed
-gives the user nothing. Say which of the two has happened.
+- If a PR changes nothing in the app UI yet (groundwork, a column nothing reads, a fake only
+  tests see), say so in one row: "App UI: no change yet; it unblocks X". Never invent a
+  benefit.
+- Developer places are required when they change. A PR with nothing user-visible is often
+  the one with the biggest developer gain. Name it: less to remember, fewer ways to get it
+  wrong, faster feedback, less code (with counts), a failure that now has a name, an honest
+  doc.
+- If a change COSTS the developer something (one more list to keep in sync, a slower gate),
+  put it in the "after" cell too, and say why it was worth it.
+- "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
+  nothing. *Positioning* says which has happened.
 
-**Distinguish Solutions from Traps.** A *solution* is a choice between workable
-options — say what you picked, what you rejected, and why. A *trap* is something
-that would have been wrong: a test that could not fail, a fixture that could not
-tell two implementations apart, a comment asserting something untrue. Traps are
-worth their own section because they are the part nobody can see in the diff.
+**The four lists of *Implementation* are split by problem type.** Under *Problems and
+solutions*, *Bugs found and fixed*, *Traps discovered and avoided* and *Known gaps*, give
+one small table (or bullet list) per type, each under a short `####` heading. Only the
+types that have entries. Common types: `#### User flow`, `#### Data structure`, `#### DX`,
+`#### Performance`, `#### A11y`, `#### i18n`, `#### Tests`. Traps and known gaps may be
+tables or bullets. (Owner rule, 2026-12-01.)
 
-**Test Plan carries real numbers**, not "tests pass". Counts before and after,
-the exact command, the exact failure text. See *Proving a Test Works* above — "I
-added tests" and "I verified these tests fail without the behaviour" are different
-claims, and only the second one means anything.
+**Bugs found and fixed** lists real defects: ones that existed before this work, and ones
+this work added and then fixed before the PR. Give each its cause and its fix. A bug
+found but NOT fixed goes under *Known gaps* instead.
 
-**Known gaps is not optional when gaps exist.** A PR that says nothing is missing,
-when something is, has made its reviewer's job harder rather than easier.
+**What the plan got wrong** is its own heading, in PRs and in agent reports. List each
+instruction in the plan, the design or the task brief that was wrong, unclear or impossible,
+what was really true, and what was done instead. An agent that quietly works around a bad
+instruction leaves the next agent to hit it.
+
+**Problems and solutions vs traps.** A *solution* is a choice between workable options:
+what you picked, what you rejected, and why. A *trap* is something that would have been
+wrong: a test that could not fail, a fixture that could not tell two implementations
+apart, a comment that said something untrue. Traps get their own heading because nobody
+can see them in the diff.
+
+**Known gaps is required when gaps exist.** A PR that says nothing is missing, when
+something is, makes the reviewer's job harder.
+
+**Test plan carries real numbers**, not "tests pass": counts before and after, the exact
+command, the exact failure text. See *Proving a Test Works* above. "I added tests" and "I
+verified these tests fail without the behaviour" are different claims; only the second
+one means anything.
+
+**No commit list in a PR body.** The PR's *Commits* tab already shows it. A single sha
+may still be named where it is evidence, for example "fixed in `abc123`". (Owner rule,
+2026-12-01.)
+
+**Do not copy a committed doc into a PR body. Link to it.** If a table or a section is
+already in a repo doc (a plan, a design doc, a bug doc, a `CLAUDE.md`), the PR names the
+doc and the section instead. Check that the doc really holds it first. The test plan keeps
+its commands and real numbers, and names the mutations that were run in one short line,
+or links to the full mutation table in the plan or design doc. A table that lives ONLY in
+the PR body stays there, kept short. (Owner rule, 2026-12-01.)
+
+**Design docs and plans** still carry *What the user gets* and *What the developer gets*.
+They may use the same user story table and before/after table instead.
+
+History: until 2026-11-30 the first section was a four-part *Summary* (where it sits,
+relations, UX, DX), followed by *Solutions*, *Bugs found and fixed*, *Traps*, *Other
+insights*, *Test Plan* and *Known gaps*. The same facts now live in the five sections.
+2026-12-01: *Before and after* and the four *Implementation* lists are split by
+stakeholder and by problem type, in small tables; no commit list; no copies of repo docs.
 
 After creating the PR, attach it to the relevant milestone. **Use `gh api` — `gh milestone` is not a valid subcommand and `gh pr edit --milestone` does not work here:**
 

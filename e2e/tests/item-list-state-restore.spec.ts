@@ -7,6 +7,67 @@ import { splitInlineStock } from '../helpers/locationSeed'
 import { PantryPage } from '../pages/PantryPage'
 import { makeGql } from '../utils/cloud'
 
+// The scroll container's position, read again until it is back near `target`.
+// A fixed wait here was a guess; this waits only as long as it must.
+async function expectScrollRestored(
+  page: import('@playwright/test').Page,
+  target: number,
+) {
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-testid="pantry-scroll"]')
+        .evaluate((el) => el.scrollTop),
+    )
+    .toBeGreaterThanOrEqual(target - 30)
+  const scrollTopAfter = await page
+    .locator('[data-testid="pantry-scroll"]')
+    .evaluate((el) => el.scrollTop)
+  expect(scrollTopAfter).toBeLessThanOrEqual(target + 30)
+}
+
+// Cloud only. From now on, every `PantryData` answer lists the same items in
+// the REVERSE order. The server's `items` query has no ORDER BY, so a real
+// refetch may also come back in another order (bug doc:
+// docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md).
+//
+// Returns a promise for the moment the page has RENDERED a reversed answer.
+// The proof: `useItemSortData` sends `LastPurchaseDates` again from the render
+// that has the new list, with the item ids in the new order. The listener is
+// set up here, before the answer exists, so it cannot miss the request.
+async function reverseItemsInPantryData(
+  page: import('@playwright/test').Page,
+): Promise<{ rendered: Promise<unknown> }> {
+  let firstReversedId: string | undefined
+  await page.route('**/graphql', async (route) => {
+    const body = route.request().postData() ?? ''
+    if (!body.includes('"operationName":"PantryData"')) {
+      await route.fallback()
+      return
+    }
+    const response = await route.fetch()
+    const json = (await response.json()) as {
+      data?: { items?: { id: string }[] }
+    }
+    const items = json.data?.items
+    if (items && items.length > 1) items.reverse()
+    firstReversedId ??= items?.[0]?.id
+    await route.fulfill({ response, json })
+  })
+  const rendered = page.waitForRequest(
+    (req) => {
+      const body = req.postData() ?? ''
+      return (
+        firstReversedId !== undefined &&
+        body.includes('"operationName":"LastPurchaseDates"') &&
+        body.includes(`"itemIds":["${firstReversedId}"`)
+      )
+    },
+    { timeout: 30_000 },
+  )
+  return { rendered }
+}
+
 // Seed tag types directly into IndexedDB.
 // Clears existing tagTypes and tags first to avoid conflicts with Dexie's default
 // populate event (which seeds 'Category', 'Diet', 'Storage' on fresh DBs).
@@ -319,7 +380,7 @@ test('user can navigate to item detail and back with search state preserved', as
   // The search input is a plain <Input> without type="search" → role=textbox, not searchbox
   // (src/components/item/ItemListToolbar/index.tsx:259)
   await page.getByPlaceholder('Search items...').fill('milk')
-  await page.waitForTimeout(200) // let URL param update settle
+  await expect(page).toHaveURL(/q=milk/)
 
   // And navigates to the milk item detail
   await pantry.getItemCard('Milk').click()
@@ -352,7 +413,9 @@ test('user can navigate to item detail and back with sort state preserved', asyn
   await page.getByRole('button', { name: 'Sort by criteria' }).click()
   // Menu item label: sortLabels['name'] = 'Name' (src/components/item/ItemListToolbar/index.tsx:27)
   await page.getByRole('menuitem', { name: 'Name' }).click()
-  await page.waitForTimeout(100)
+  await expect(
+    page.getByRole('button', { name: 'Sort by criteria' }),
+  ).toContainText('Name')
 
   // And navigates to an item detail
   await pantry.getItemCard('Apple').click()
@@ -437,7 +500,8 @@ test('user can navigate to item detail and back with scroll position restored', 
     })
   })
 
-  // The last heading in the list (lexicographic key order: seed-item-9 / "Item 10" sorts last)
+  // The last heading in the list. Every item ties on the default sort, so equal
+  // items are ordered by name ("Item 40" is last) in both modes (sortItems).
   const lastItemHeading = page.getByRole('heading', { level: 3 }).last()
   // Verify it is already in the viewport — Playwright will not auto-scroll it, so
   // scrollTopBefore is not corrupted by the subsequent click
@@ -454,17 +518,10 @@ test('user can navigate to item detail and back with scroll position restored', 
   await page.getByRole('button', { name: 'Go back' }).click()
   await page.waitForURL((url) => url.pathname === '/')
 
-  // Wait for items and scroll restoration to complete
+  // Then the container scroll position is restored to approximately where it was before
   // (useScrollRestoration waits for tags to finish loading since tag badges affect item height)
   await expect(pantry.getItemCard('Item 01')).toBeVisible()
-  await page.waitForTimeout(400)
-
-  // Then the container scroll position is restored to approximately where it was before
-  const scrollTopAfter = await page
-    .locator('[data-testid="pantry-scroll"]')
-    .evaluate((el) => el.scrollTop)
-  expect(scrollTopAfter).toBeGreaterThanOrEqual(scrollTopBefore - 30)
-  expect(scrollTopAfter).toBeLessThanOrEqual(scrollTopBefore + 30)
+  await expectScrollRestored(page, scrollTopBefore)
 })
 
 test('user can navigate to item detail and back with scroll position restored when filter panel is open', async ({
@@ -505,7 +562,7 @@ test('user can navigate to item detail and back with scroll position restored wh
   // When user opens the filter panel (adds a row above the item list)
   // Filter toggle: aria-label="Toggle filters" (src/components/item/ItemListToolbar/index.tsx:207)
   await page.getByRole('button', { name: 'Toggle filters' }).click()
-  await page.waitForTimeout(100) // let URL param update settle
+  await expect(page).toHaveURL(/filters=1/)
 
   // Wait for filter panel content to be visible (tag type buttons rendered by ItemFilters)
   // "Category" is the first seeded tag type name
@@ -547,7 +604,8 @@ test('user can navigate to item detail and back with scroll position restored wh
     })
   })
 
-  // The last heading in the list (lexicographic key order: seed-item-9 / "Item 10" sorts last)
+  // The last heading in the list. Every item ties on the default sort, so equal
+  // items are ordered by name ("Item 40" is last) in both modes (sortItems).
   const lastItemHeading = page.getByRole('heading', { level: 3 }).last()
   // Verify it is already in the viewport — Playwright will not auto-scroll it, so
   // scrollTopBefore is not corrupted by the subsequent click
@@ -559,6 +617,12 @@ test('user can navigate to item detail and back with scroll position restored wh
   // And navigates to the last item
   await lastItemHeading.click()
   await page.waitForURL(/\/items\//)
+
+  // And (cloud) the pantry's next refetch lists the items in another order.
+  // The page shows the cached list first, then this answer. Before the fix
+  // the cards moved, and Chrome's scroll anchoring moved the scroll with them.
+  const reversed =
+    baseURL === CLOUD_WEB_URL ? await reverseItemsInPantryData(page) : null
 
   // And clicks back
   await page.getByRole('button', { name: 'Go back' }).click()
@@ -574,17 +638,17 @@ test('user can navigate to item detail and back with scroll position restored wh
     page.getByRole('button', { name: 'Category' }).first(),
   ).toBeVisible()
 
-  // Wait for items and scroll restoration to complete
   await expect(pantry.getItemCard('Item 01')).toBeVisible()
-  await page.waitForTimeout(400)
+
+  // (cloud) Wait until the page has RENDERED the reversed answer: the sort
+  // data query is sent again from the render that has the new list, with the
+  // item ids in the new order. Without this wait the check below could pass
+  // before the refetch lands.
+  if (reversed !== null) await reversed.rendered
 
   // Then the container scroll position is restored to approximately where it was before.
-  // Bug: restoreScroll() fires before tagTypes/tags load, filter panel and tag badges are
-  // not yet rendered, so scroll lands at scrollTopBefore - (filterPanelHeight + tagBadgesHeight).
-  // Fix: wait for all layout-affecting data before restoring scroll.
-  const scrollTopAfter = await page
-    .locator('[data-testid="pantry-scroll"]')
-    .evaluate((el) => el.scrollTop)
-  expect(scrollTopAfter).toBeGreaterThanOrEqual(scrollTopBefore - 30)
-  expect(scrollTopAfter).toBeLessThanOrEqual(scrollTopBefore + 30)
+  // Old bug: restoreScroll() fired before tagTypes/tags loaded, so the filter panel and
+  // tag badges were not yet rendered (fixed by waiting for all layout-affecting data).
+  // New bug (2026-11-30): a refetch in another row order moved the cards and the scroll.
+  await expectScrollRestored(page, scrollTopBefore)
 })

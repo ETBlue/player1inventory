@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Tag, TagType } from '@/types'
 
 interface TemplateItemRowProps {
@@ -18,6 +19,7 @@ export function TemplateItemRow({
   isChecked,
   onToggle,
 }: TemplateItemRowProps) {
+  const displayName = useDisplayName()
   return (
     <div className={isChecked ? 'bg-background-surface' : ''}>
       <Card className="ml-10 space-y-1 px-3 py-2">
@@ -34,7 +36,7 @@ export function TemplateItemRow({
             if (!tagType) return null
             return (
               <Badge key={tag.id} variant={`${tagType.color}-inverse`}>
-                {tag.name}
+                {displayName(tag)}
               </Badge>
             )
           })}

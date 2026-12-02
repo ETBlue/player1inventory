@@ -8,8 +8,13 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
+import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,10 +27,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useUnitName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
+import type { ApplyCurrent } from '@/lib/applyTemplate'
+import { consumeAmountStep } from '@/lib/itemSettingsChange'
+import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
   computeFillToFull,
   computePack,
@@ -33,7 +42,8 @@ import {
   getStockPreview,
   roundToStep,
 } from '@/lib/quantityUtils'
-import type { ExpirationMode } from '@/types'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
+import type { ExpirationMode, LocalizedNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
 // per-location quantity labels need the global units, for instance) — but each
@@ -48,15 +58,19 @@ export type ItemFormValues = {
   // here; the target and refill keep their values (owner answer 2).
   isActive: boolean
   dueDate: string
-  // Item identity (rendered by the 'info' section)
-  name: string
+  // Item identity (rendered by the 'info' section). The name and the two
+  // units are MAPS, one value per language (catalog names, plan task D.5).
+  // Each is a `LocalizedNameField`: the app-language input, and the other
+  // language in a fold (catalog names, plan tasks F.2 and F.3). The unit
+  // fields also suggest units from the built-in table.
+  names: LocalizedNames
   wikidataUrl: string
   note: string
   // Global stock CONFIGURATION (rendered by the 'info' section since v16)
-  packageUnit: string
+  packageUnitNames: LocalizedNames
   consumeAmount: number
   targetUnit: 'package' | 'measurement'
-  measurementUnit: string
+  measurementUnitNames: LocalizedNames
   amountPerPackage: string | number
   expirationMode: ExpirationMode
   estimatedDueDays: string | number
@@ -88,10 +102,10 @@ const DEFAULT_VALUES: ItemFormValues = {
   unpackedQuantity: 0,
   dueDate: '',
   estimatedDueDays: '',
-  name: '',
+  names: {},
   wikidataUrl: '',
   note: '',
-  packageUnit: '',
+  packageUnitNames: {},
   targetQuantity: 0,
   refillThreshold: 0,
   // A new item opens active (owner question 2).
@@ -100,7 +114,7 @@ const DEFAULT_VALUES: ItemFormValues = {
   expirationMode: 'disabled',
   expirationThreshold: '',
   targetUnit: 'package',
-  measurementUnit: '',
+  measurementUnitNames: {},
   amountPerPackage: '',
   consumable: true,
 }
@@ -161,6 +175,13 @@ interface ItemFormProps {
    * it worked. The form gives `null` when it unmounts.
    */
   onSaveControlChange?: RegisterSaveControl
+  /**
+   * Show the item template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * Off on a read-only form. A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function ItemForm({
@@ -175,8 +196,10 @@ export function ItemForm({
   readOnly = false,
   submitSlot,
   onSaveControlChange,
+  templateSuggestions = false,
 }: ItemFormProps) {
   const { t } = useTranslation()
+  const { unit: unitName, defaultPackageUnit } = useUnitName()
   const formId = useId()
   const merged = { ...DEFAULT_VALUES, ...initialValues }
 
@@ -189,10 +212,26 @@ export function ItemForm({
     merged.estimatedDueDays,
   )
 
-  const [name, setName] = useState(merged.name)
+  const [names, setNames] = useState(merged.names)
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // values into this form as unsaved changes (see `applyTemplate` below).
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'item'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'item',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    enabled: !readOnly,
+  })
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
   const [note, setNote] = useState(merged.note)
-  const [packageUnit, setPackageUnit] = useState(merged.packageUnit)
+  const [packageUnitNames, setPackageUnitNames] = useState(
+    merged.packageUnitNames,
+  )
   const [targetQuantity, setTargetQuantity] = useState(merged.targetQuantity)
   const [refillThreshold, setRefillThreshold] = useState(merged.refillThreshold)
   const [isActive, setIsActive] = useState(merged.isActive)
@@ -207,7 +246,22 @@ export function ItemForm({
   const [targetUnit, setTargetUnit] = useState<'package' | 'measurement'>(
     merged.targetUnit,
   )
-  const [measurementUnit, setMeasurementUnit] = useState(merged.measurementUnit)
+  const [measurementUnitNames, setMeasurementUnitNames] = useState(
+    merged.measurementUnitNames,
+  )
+  // The units as shown (the app language, else the other one), for the
+  // labels and the checks below. `''` when the item has no such unit.
+  const packageUnit = unitName(packageUnitNames)
+  const measurementUnitSuggestions = useUnitSuggestions({
+    value: measurementUnitNames,
+    onChange: setMeasurementUnitNames,
+    enabled: !readOnly && targetUnit === 'measurement',
+  })
+  const measurementUnit = unitName(measurementUnitNames)
+  // What a unit label shows when the item has no such unit: the translated
+  // default ("pack" / 包). `UnitInline`'s own fallback is the English word.
+  const packageUnitLabel = packageUnit || defaultPackageUnit
+  const measurementUnitLabel = measurementUnit || defaultPackageUnit
   const [amountPerPackage, setAmountPerPackage] = useState(
     merged.amountPerPackage,
   )
@@ -235,10 +289,10 @@ export function ItemForm({
     unpackedQuantity,
     dueDate,
     estimatedDueDays,
-    name,
+    names,
     wikidataUrl,
     note,
-    packageUnit,
+    packageUnitNames,
     targetQuantity,
     refillThreshold,
     isActive,
@@ -246,7 +300,7 @@ export function ItemForm({
     expirationMode,
     expirationThreshold,
     targetUnit,
-    measurementUnit,
+    measurementUnitNames,
     amountPerPackage,
     consumable,
   }
@@ -257,10 +311,11 @@ export function ItemForm({
     unpackedQuantity !== baseValues.unpackedQuantity ||
     dueDate !== baseValues.dueDate ||
     estimatedDueDays !== baseValues.estimatedDueDays ||
-    name !== baseValues.name ||
+    // Every language of each map counts (design *Other rules*)
+    !sameNames(names, baseValues.names) ||
     wikidataUrl !== baseValues.wikidataUrl ||
     note !== baseValues.note ||
-    packageUnit !== baseValues.packageUnit ||
+    !sameNames(packageUnitNames, baseValues.packageUnitNames) ||
     targetQuantity !== baseValues.targetQuantity ||
     refillThreshold !== baseValues.refillThreshold ||
     isActive !== baseValues.isActive ||
@@ -268,7 +323,7 @@ export function ItemForm({
     expirationMode !== baseValues.expirationMode ||
     expirationThreshold !== baseValues.expirationThreshold ||
     targetUnit !== baseValues.targetUnit ||
-    measurementUnit !== baseValues.measurementUnit ||
+    !sameNames(measurementUnitNames, baseValues.measurementUnitNames) ||
     amountPerPackage !== baseValues.amountPerPackage ||
     consumable !== baseValues.consumable
 
@@ -293,18 +348,25 @@ export function ItemForm({
     prevInitialValuesRef.current = initialValues
     const next = { ...DEFAULT_VALUES, ...initialValues }
     const prevNext = { ...DEFAULT_VALUES, ...prev }
+    // The three name maps are new objects on every call, so they are
+    // compared by value
     const unchanged = (Object.keys(next) as (keyof ItemFormValues)[]).every(
-      (k) => next[k] === prevNext[k],
+      (k) =>
+        k === 'names' ||
+        k === 'packageUnitNames' ||
+        k === 'measurementUnitNames'
+          ? sameNames(next[k], prevNext[k])
+          : next[k] === prevNext[k],
     )
     if (unchanged) return
     setPackedQuantity(next.packedQuantity)
     setUnpackedQuantity(next.unpackedQuantity)
     setDueDate(next.dueDate)
     setEstimatedDueDays(next.estimatedDueDays)
-    setName(next.name)
+    setNames(next.names)
     setWikidataUrl(next.wikidataUrl)
     setNote(next.note)
-    setPackageUnit(next.packageUnit)
+    setPackageUnitNames(next.packageUnitNames)
     setTargetQuantity(next.targetQuantity)
     setRefillThreshold(next.refillThreshold)
     setIsActive(next.isActive)
@@ -312,7 +374,7 @@ export function ItemForm({
     setExpirationMode(next.expirationMode)
     setExpirationThreshold(next.expirationThreshold)
     setTargetUnit(next.targetUnit)
-    setMeasurementUnit(next.measurementUnit)
+    setMeasurementUnitNames(next.measurementUnitNames)
     setAmountPerPackage(next.amountPerPackage)
     setConsumable(next.consumable)
     setBaseValues({ ...next })
@@ -401,10 +463,58 @@ export function ItemForm({
     }
   }
 
+  // What the apply dialog compares the template with. No tags: this form
+  // has none (the item Tags tab edits them).
+  const templateCurrent: ApplyCurrent = {
+    names,
+    settings: {
+      packageUnitNames,
+      measurementUnitNames,
+      amountPerPackage:
+        Number(amountPerPackage) > 0 ? Number(amountPerPackage) : undefined,
+      consumeAmount,
+      targetUnit,
+      consumable,
+    },
+  }
+
+  // Apply: the chosen values become unsaved changes. A field is set only
+  // when it changed, so a value the template left alone keeps its raw text.
+  // A new `targetUnit` is the same change as moving "Track in measurement"
+  // by hand: the Info tab's Save sees it and runs the same unit switch
+  // checks and stock conversion (design *The apply dialog*). The consume
+  // amount comes with it in the template's unit, so it is set, not
+  // converted.
+  const applyTemplate = (next: ApplyCurrent) => {
+    setNames(next.names)
+    const settings = next.settings
+    const before = templateCurrent.settings
+    if (settings && before) {
+      if (settings.packageUnitNames !== before.packageUnitNames) {
+        setPackageUnitNames(settings.packageUnitNames)
+      }
+      if (settings.measurementUnitNames !== before.measurementUnitNames) {
+        setMeasurementUnitNames(settings.measurementUnitNames)
+      }
+      if (settings.amountPerPackage !== before.amountPerPackage) {
+        setAmountPerPackage(settings.amountPerPackage ?? '')
+      }
+      if (settings.consumeAmount !== before.consumeAmount) {
+        setConsumeAmount(settings.consumeAmount)
+      }
+      if (settings.targetUnit !== before.targetUnit) {
+        setTargetUnit(settings.targetUnit)
+      }
+    }
+    setPickedTemplate(null)
+  }
+
   const showStock = sections.includes('stock')
   const showInfo = sections.includes('info')
 
-  const nameError = !name.trim() ? t('items.form.name.error') : undefined
+  // Required only when the item has no name in ANY language (decision D5):
+  // an empty app-language field is fine while the other language has one.
+  const nameError = !hasAnyName(names) ? t('items.form.name.error') : undefined
   // Light, non-blocking URL validation: empty is allowed; if present, expect an
   // http(s):// URL. Does not contribute to hasFieldError (submission stays open).
   const isValidHttpUrl = (value: string) => {
@@ -462,8 +572,8 @@ export function ItemForm({
   // `getPieceCounts`), and every label shows the package unit.
   const stockUnit =
     consumable && targetUnit === 'measurement'
-      ? measurementUnit || undefined
-      : packageUnit || undefined
+      ? measurementUnitLabel
+      : packageUnitLabel
   const targetStepValue: number | 'any' =
     !consumable || targetUnit === 'package' ? 1 : quantityStep
   const targetStepperStep =
@@ -483,12 +593,11 @@ export function ItemForm({
     {
       targetUnit,
       measurementUnit,
-      // Conditional, not bare `packageUnit`: an item created with just a name
-      // defaults this to `''`, and getStockPreview's own `packageUnit ?? 'unit'`
-      // fallback does not fire for `''` (only for `undefined`) — passing the
-      // empty string through rendered a bordered, empty UnitBadge on the Stock
-      // tab. Mirrors QuickUpdateDialog's identical conditional spread below.
-      ...(packageUnit ? { packageUnit } : {}),
+      // Never `''`: an item created with just a name has no package unit, and
+      // an empty string rendered a bordered, empty UnitBadge on the Stock tab.
+      // The translated default ("pack" / 包) instead, the same as
+      // QuickUpdateDialog (catalog names, plan task D.5).
+      packageUnit: packageUnit || defaultPackageUnit,
       // `> 0`, not bare truthiness: the raw string '0' is truthy but its
       // coerced number isn't — the caller-side test and getStockPreview's
       // internal test must agree, or a measurement item saved with
@@ -578,19 +687,20 @@ export function ItemForm({
     >
       {showInfo && (
         <div className="space-y-2">
-          <div>
-            <Label htmlFor="name">{t('common.nameLabel')}</Label>
-            <Input
-              id="name"
-              readOnly={readOnly}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              autoFocus
-              className="capitalize"
-              error={nameError}
-            />
-          </div>
+          {/* The app-language name, then the other languages in a fold
+              (catalog names, plan task F.2) */}
+          <LocalizedNameField
+            ref={nameInputRef}
+            id="name"
+            label={t('common.nameLabel')}
+            value={names}
+            readOnly={readOnly}
+            autoFocus
+            inputClassName="capitalize"
+            error={nameError}
+            // `onChange`, the combobox props and the template list
+            {...nameSuggestions}
+          />
 
           <div>
             <Label htmlFor="wikidataUrl">
@@ -637,69 +747,46 @@ export function ItemForm({
             <div className="h-px bg-accessory-emphasized" />
           </div>
 
-          <div>
-            <div className="flex items-center gap-3">
-              <Switch
-                id="consumable"
-                checked={consumable}
-                onCheckedChange={handleConsumableChange}
-                disabled={readOnly}
-                aria-describedby={`${formId}-consumable-hint`}
-              />
-              <Label htmlFor="consumable" className="cursor-pointer">
-                {t('items.form.consumable.label')}
-              </Label>
-            </div>
-            <p
-              id={`${formId}-consumable-hint`}
-              className="text-xs text-foreground-muted"
-            >
-              {t('items.form.consumable.hint')}
-            </p>
-          </div>
-
-          <div>
-            <Label htmlFor="packageUnit">
-              {t('items.form.packageUnit.label')}
-            </Label>
-            <Input
-              id="packageUnit"
-              readOnly={readOnly}
-              value={packageUnit}
-              placeholder={t('items.form.packageUnit.placeholder')}
-              onChange={(e) => setPackageUnit(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="consumeAmount">
-              {t('items.form.consumeAmount.label')}{' '}
-              <UnitInline
-                unit={
-                  targetUnit === 'measurement'
-                    ? measurementUnit || undefined
-                    : packageUnit || undefined
-                }
-              />
-            </Label>
-            <Input
-              id="consumeAmount"
-              readOnly={readOnly}
-              type="number"
-              step="0.01"
-              min={0.01}
-              required
-              error={consumeAmountError}
-              {...numericInputProps(
-                'consumeAmount',
-                consumeAmount,
-                setConsumeAmount,
-              )}
-            />
-            <p className="text-xs text-foreground-muted">
-              {t('items.form.consumeAmount.hint')}
-            </p>
-          </div>
+          <StockSettingsFields
+            ids={{
+              consumable: 'consumable',
+              packageUnit: 'packageUnit',
+              consumeAmount: 'consumeAmount',
+            }}
+            consumable={consumable}
+            onConsumableChange={handleConsumableChange}
+            // The whole package unit map, in a `LocalizedNameField` with
+            // unit suggestions (catalog names, plan task F.3)
+            packageUnitNames={packageUnitNames}
+            onPackageUnitNamesChange={setPackageUnitNames}
+            consumeAmount={consumeAmount}
+            // From the LIVE form state, so the step follows "Track in
+            // measurement" and "Amount per Package" before Save (owner
+            // decision P3).
+            consumeAmountStep={consumeAmountStep({
+              targetUnit,
+              amountPerPackage,
+            })}
+            // A stepped value drops the field's draft by itself: a draft
+            // describes one number (see `numericInputProps`).
+            onConsumeAmountStep={setConsumeAmount}
+            consumeAmountInputProps={numericInputProps(
+              'consumeAmount',
+              consumeAmount,
+              setConsumeAmount,
+            )}
+            // With no unit: the translated default ("pack" / 包), never
+            // `UnitInline`'s hard-coded 'pack' (catalog names, D.5).
+            consumeAmountUnit={
+              targetUnit === 'measurement'
+                ? measurementUnitLabel
+                : packageUnitLabel
+            }
+            consumeAmountError={consumeAmountError}
+            readOnly={readOnly}
+            // The same size as this tab's other steppers.
+            size="default"
+          />
 
           {/* A non-consumable item has no measurement unit, opened packs or
               expiry. The values stay in the form and are saved unchanged. */}
@@ -736,20 +823,23 @@ export function ItemForm({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="measurementUnit">
-                    {t('items.form.measurementUnit.label')}
-                  </Label>
-                  <Input
+                  {/* The whole measurement unit map, with the other
+                      language in a fold and unit suggestions (catalog
+                      names, plan task F.3). Its own error: required only
+                      while the item is tracked in a measurement unit. */}
+                  <LocalizedNameField
                     id="measurementUnit"
+                    label={t('items.form.measurementUnit.label')}
+                    value={measurementUnitNames}
+                    required={false}
                     readOnly={readOnly}
-                    value={measurementUnit}
-                    onChange={(e) => setMeasurementUnit(e.target.value)}
                     disabled={targetUnit !== 'measurement'}
                     error={
                       targetUnit === 'measurement'
                         ? measurementUnitError
                         : undefined
                     }
+                    {...measurementUnitSuggestions}
                   />
                   <p className="text-xs text-foreground-muted">
                     {t('items.form.measurementUnit.hint')}
@@ -907,7 +997,7 @@ export function ItemForm({
               {consumable
                 ? t('items.form.packedQuantity.label')
                 : t('items.form.amount.label')}{' '}
-              <UnitInline unit={packageUnit || undefined} />
+              <UnitInline unit={packageUnitLabel} />
             </Label>
             <div className="grid grid-cols-[auto_8rem] gap-2">
               <QuantityStepper
@@ -978,8 +1068,8 @@ export function ItemForm({
                 <UnitInline
                   unit={
                     targetUnit === 'measurement'
-                      ? measurementUnit || undefined
-                      : packageUnit || undefined
+                      ? measurementUnitLabel
+                      : packageUnitLabel
                   }
                 />
               </Label>
@@ -1220,6 +1310,13 @@ export function ItemForm({
           </Button>,
           submitSlot,
         )}
+      <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
+        entry={pickedTemplate}
+        current={templateCurrent}
+        onApply={applyTemplate}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

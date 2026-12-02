@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Item, Vendor } from '@/types'
 
 interface VendorFilterDropdownProps {
@@ -30,6 +31,7 @@ export function VendorFilterDropdown({
   showManageLink = true,
 }: VendorFilterDropdownProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
 
   return (
     <DropdownMenu modal={false}>
@@ -60,7 +62,7 @@ export function VendorFilterDropdown({
               onSelect={(e) => e.preventDefault()}
             >
               <div className="flex items-center justify-between w-full">
-                <span>{vendor.name}</span>
+                <span>{displayName(vendor)}</span>
                 {count !== undefined && (
                   <span className="text-foreground-muted text-xs ml-2">
                     ({count})

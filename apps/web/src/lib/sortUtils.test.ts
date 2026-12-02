@@ -7,7 +7,8 @@ import { sortItems } from './sortUtils'
 // predates the v15/v16 split and let each one leave out whichever stock field
 // it liked.
 //
-// `sortItems` reads exactly FOUR fields off an item: `id`, `name`,
+// `sortItems` reads exactly FOUR fields off an item: `id`, `name` (and
+// `names`, since catalog names task D.4),
 // `targetQuantity` and `refillThreshold` (`sortUtils.ts` lines 20, 32-33 and
 // 38-50). The quantities, expiry dates and purchase dates all arrive in the
 // three `Map`s, not on the item. So those four are REQUIRED here, and the rest
@@ -84,6 +85,7 @@ describe('sortItems', () => {
       new Map(),
       'name',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.name)).toEqual(['Apples', 'Pasta', 'Tomatoes'])
   })
@@ -96,6 +98,7 @@ describe('sortItems', () => {
       new Map(),
       'name',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.name)).toEqual(['Tomatoes', 'Pasta', 'Apples'])
   })
@@ -108,6 +111,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['3', '1', '2'])
   })
@@ -120,6 +124,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['2', '1', '3'])
   })
@@ -132,6 +137,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'asc',
+      'en',
     )
     expect(sorted[0]?.id).toBe('3')
   })
@@ -144,6 +150,7 @@ describe('sortItems', () => {
       purchaseDates,
       'purchased',
       'desc',
+      'en',
     )
     expect(sorted[sorted.length - 1]?.id).toBe('3')
   })
@@ -156,6 +163,7 @@ describe('sortItems', () => {
       new Map(),
       'expiring',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['1', '2', '3'])
   })
@@ -168,6 +176,7 @@ describe('sortItems', () => {
       new Map(),
       'expiring',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['2', '1', '3'])
   })
@@ -181,6 +190,7 @@ describe('sortItems', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
     expect(sorted).toHaveLength(3)
   })
@@ -194,6 +204,7 @@ describe('sortItems', () => {
       new Map(),
       'expiring',
       'asc',
+      'en',
     )
     expect(sorted).toHaveLength(3)
   })
@@ -232,6 +243,7 @@ describe('sortItems - stock by progress', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
 
     // Should sort by percentage: 40%, 50%, 80%
@@ -259,6 +271,7 @@ describe('sortItems - stock by progress', () => {
       new Map(),
       'stock',
       'desc',
+      'en',
     )
 
     // Should sort by percentage: 80%, 50%, 40%
@@ -284,6 +297,7 @@ describe('sortItems - stock by progress', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
 
     // Items with 0 target should sort as if 100% full
@@ -323,6 +337,7 @@ describe('sortItems - stock by status group', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['A', 'B', 'C'])
   })
@@ -335,6 +350,7 @@ describe('sortItems - stock by status group', () => {
       new Map(),
       'stock',
       'desc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['C', 'B', 'A'])
   })
@@ -353,6 +369,7 @@ describe('sortItems - stock by status group', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
     expect(sorted.map((i) => i.id)).toEqual(['E', 'D']) // 10% before 20%
   })
@@ -383,6 +400,7 @@ describe('sortItems - stock sort for inactive items', () => {
       new Map(),
       'stock',
       'asc',
+      'en',
     )
 
     // Then: empty (0%) sorts before stocked (100%)
@@ -405,10 +423,216 @@ describe('sortItems - stock sort for inactive items', () => {
       new Map(),
       'stock',
       'desc',
+      'en',
     )
 
     // Then: stocked (100%) sorts before empty (0%)
     expect(sorted[0]?.id).toBe('A') // 100% best → first in desc
     expect(sorted[1]?.id).toBe('B') // 0% worst → last in desc
+  })
+})
+
+// Bug: docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md
+// Equal items used to keep the order they arrived in. In cloud mode that is
+// the server's row order, which can change between two reads, so the pantry
+// cards moved and the scroll position moved with them.
+describe('sortItems - equal items', () => {
+  // Three items, equal on every sort field: no stock, no dates, same target.
+  // Two share a name, so the id must decide between them.
+  const banana = makePantryItem({
+    id: 'b-1',
+    name: 'Banana',
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const appleA = makePantryItem({
+    id: 'a-2',
+    name: 'Apple',
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const appleB = makePantryItem({
+    id: 'a-1',
+    name: 'Apple',
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const serverOrderOne = [banana, appleA, appleB]
+  const serverOrderTwo = [appleB, banana, appleA]
+
+  for (const sortBy of ['expiring', 'purchased', 'stock'] as const) {
+    for (const direction of ['asc', 'desc'] as const) {
+      it(`gives equal items one fixed order whatever order they arrive in (${sortBy}, ${direction})`, () => {
+        // Given the same three equal items, read twice in two different orders
+        // When both reads are sorted the same way
+        const first = sortItems(
+          serverOrderOne,
+          new Map(),
+          new Map(),
+          new Map(),
+          sortBy,
+          direction,
+          'en',
+        )
+        const second = sortItems(
+          serverOrderTwo,
+          new Map(),
+          new Map(),
+          new Map(),
+          sortBy,
+          direction,
+          'en',
+        )
+
+        // Then both come out in one fixed order: by name, then by id
+        expect(first.map((i) => i.id)).toEqual(['a-1', 'a-2', 'b-1'])
+        expect(second.map((i) => i.id)).toEqual(['a-1', 'a-2', 'b-1'])
+      })
+    }
+  }
+
+  it('orders items with the same name by id when sorting by name', () => {
+    // Given two items named the same, in both arrival orders
+    for (const input of [
+      [appleA, appleB],
+      [appleB, appleA],
+    ]) {
+      // When sorted by name
+      const sorted = sortItems(
+        input,
+        new Map(),
+        new Map(),
+        new Map(),
+        'name',
+        'asc',
+        'en',
+      )
+      // Then the id decides
+      expect(sorted.map((i) => i.id)).toEqual(['a-1', 'a-2'])
+    }
+  })
+
+  it('keeps the chosen field first: a dated item still sorts before undated ones', () => {
+    // Given Banana expires soon and the two apples have no date
+    const expiryDates = new Map<string, Date | undefined>([
+      ['b-1', new Date('2026-12-01')],
+    ])
+
+    // When sorted by expiring, soonest first
+    const sorted = sortItems(
+      serverOrderTwo,
+      new Map(),
+      expiryDates,
+      new Map(),
+      'expiring',
+      'asc',
+      'en',
+    )
+
+    // Then Banana is first, and the equal apples follow by id
+    expect(sorted.map((i) => i.id)).toEqual(['b-1', 'a-1', 'a-2'])
+  })
+})
+
+// The tie-break of equal items reads the SHOWN name in the app language,
+// with its collator, like the name sort (catalog names, D.4).
+describe('sortItems - equal items in a TW app', () => {
+  // The EN mirror and code point order both put Milk (牛奶) first. Zhuyin puts
+  // 米 (ㄇ) before 牛奶 (ㄋ).
+  const milk = makePantryItem({
+    id: 'a-milk',
+    name: 'Milk',
+    names: { en: 'Milk', tw: '牛奶' },
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+  const rice = makePantryItem({
+    id: 'b-rice',
+    name: 'Rice',
+    names: { en: 'Rice', tw: '米' },
+    targetQuantity: 0,
+    refillThreshold: 0,
+  })
+
+  for (const sortBy of ['expiring', 'purchased', 'stock'] as const) {
+    it(`orders equal items by the TW name in Zhuyin order (${sortBy})`, () => {
+      for (const input of [
+        [milk, rice],
+        [rice, milk],
+      ]) {
+        const sorted = sortItems(
+          input,
+          new Map(),
+          new Map(),
+          new Map(),
+          sortBy,
+          'asc',
+          'tw',
+        )
+        expect(sorted.map((i) => i.id)).toEqual(['b-rice', 'a-milk'])
+      }
+    })
+  }
+
+  it('orders the same equal items by the EN name in an EN app', () => {
+    const sorted = sortItems(
+      [rice, milk],
+      new Map(),
+      new Map(),
+      new Map(),
+      'expiring',
+      'asc',
+      'en',
+    )
+    expect(sorted.map((i) => i.id)).toEqual(['a-milk', 'b-rice'])
+  })
+})
+
+describe('sortItems by name in the app language (catalog names D.4)', () => {
+  const row = (id: string, en: string, tw: string) =>
+    makePantryItem({
+      id,
+      name: en,
+      names: { en, tw },
+      targetQuantity: 1,
+      refillThreshold: 0,
+    })
+
+  it('sorts a TW list by the shown names in Zhuyin order', () => {
+    // By the EN mirror: Eggs, Milk, Rice. By Zhuyin: 米 ㄇ, 牛奶 ㄋ, 雞蛋 ㄐ.
+    const sorted = sortItems(
+      [
+        row('a', 'Eggs', '雞蛋'),
+        row('b', 'Milk', '牛奶'),
+        row('c', 'Rice', '米'),
+      ],
+      new Map(),
+      new Map(),
+      new Map(),
+      'name',
+      'asc',
+      'tw',
+    )
+    expect(sorted.map((i) => i.id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('breaks a tie between equal shown names by id, in either input order', () => {
+    const z = row('z', 'Milk', '牛奶')
+    const a = row('a', 'milk', '牛奶')
+    for (const input of [
+      [z, a],
+      [a, z],
+    ]) {
+      const sorted = sortItems(
+        input,
+        new Map(),
+        new Map(),
+        new Map(),
+        'name',
+        'asc',
+        'tw',
+      )
+      expect(sorted.map((i) => i.id)).toEqual(['a', 'z'])
+    }
   })
 })

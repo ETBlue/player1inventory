@@ -1054,4 +1054,49 @@ describe('shelf imports drop the ids of other households', () => {
       householdId: HH_MINE,
     })
   })
+
+  // ── The Consumable rule (shelf PR A, task A.5; design decision C7) ──
+  // An import restores the file as it was: the file's rule, or none.
+
+  const storedShelf = (id: string) => mockPrisma.$shelf.state.rows.find((r) => r.id === id)
+  const withRule = (consumable: unknown) => ({
+    ...shelfIn(SHELF_FREE, 'Food'),
+    type: 'filter',
+    filterConfig: { tagIds: [TAG_MINE], consumable },
+  })
+
+  it('bulkCreateShelves: user importing a shelf keeps its Consumable rule', async () => {
+    const result = await exec(CREATE_SHELVES, { shelves: [withRule('notConsumable')] })
+
+    expect(result.errors).toBeUndefined()
+    expect(storedShelf(SHELF_FREE)?.filterConfig).toEqual({ tagIds: [TAG_MINE], consumable: 'notConsumable' })
+  })
+
+  it('bulkUpsertShelves: a file with no rule replaces a stored rule (the file wins)', async () => {
+    // Given the shelf is stored with a rule
+    await exec(CREATE_SHELVES, { shelves: [withRule('consumable')] })
+    expect(storedShelf(SHELF_FREE)?.filterConfig).toMatchObject({ consumable: 'consumable' })
+
+    // When a file with no consumable key replaces it
+    const result = await exec(UPSERT_SHELVES, {
+      shelves: [{ ...shelfIn(SHELF_FREE, 'Food'), type: 'filter', filterConfig: { tagIds: [TAG_MINE] } }],
+    })
+
+    // Then the stored shelf has no rule
+    expect(result.errors).toBeUndefined()
+    expect(Object.keys(storedShelf(SHELF_FREE)?.filterConfig as object)).not.toContain('consumable')
+  })
+
+  for (const [label, query] of [
+    ['bulkCreateShelves', CREATE_SHELVES],
+    ['bulkUpsertShelves', UPSERT_SHELVES],
+  ] as const) {
+    it(`${label}: consumable: null is written as no key`, async () => {
+      const result = await exec(query, { shelves: [withRule(null)] })
+
+      expect(result.errors).toBeUndefined()
+      expect(Object.keys(storedShelf(SHELF_FREE)?.filterConfig as object)).not.toContain('consumable')
+      expect(storedShelf(SHELF_FREE)?.filterConfig).toEqual({ tagIds: [TAG_MINE] })
+    })
+  }
 })

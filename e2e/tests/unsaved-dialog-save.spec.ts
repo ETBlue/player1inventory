@@ -116,7 +116,8 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
     // Given an item, renamed on the Info tab and not saved
     await seed(page, request, baseURL)
     await page.goto(`/items/${ITEM}`)
-    const name = page.getByRole('textbox', { name: /^name/i })
+    // A combobox: an owner's name field has the template list
+    const name = page.getByRole('combobox', { name: /^name$/i })
     await expect(name).toHaveValue('Milk')
     await name.fill('Oat milk')
 
@@ -131,7 +132,7 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
     // And after a reload the Info tab shows the saved name
     await page.goto(`/items/${ITEM}`)
     await page.reload()
-    await expect(page.getByRole('textbox', { name: /^name/i })).toHaveValue(
+    await expect(page.getByRole('combobox', { name: /^name$/i })).toHaveValue(
       'Oat milk',
     )
   })
@@ -180,7 +181,7 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
     // Given a vendor, renamed on its Info tab and not saved
     await seed(page, request, baseURL)
     await page.goto(`/settings/household/vendors/${VENDOR}`)
-    const name = page.getByLabel('Name')
+    const name = page.getByLabel('Name', { exact: true })
     await expect(name).toHaveValue('Costco')
     await name.fill('Costco Wholesale')
 
@@ -196,7 +197,9 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
     // And after a reload the Info tab shows the saved name
     await page.goto(`/settings/household/vendors/${VENDOR}`)
     await page.reload()
-    await expect(page.getByLabel('Name')).toHaveValue('Costco Wholesale')
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+      'Costco Wholesale',
+    )
   })
 
   for (const theme of ['light', 'dark'] as const) {
@@ -212,7 +215,7 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
       }
       await seed(page, request, baseURL)
       await page.goto(`/settings/household/vendors/${VENDOR}`)
-      const name = page.getByLabel('Name')
+      const name = page.getByLabel('Name', { exact: true })
       await expect(name).toHaveValue('Costco')
       await name.fill('Costco Wholesale')
       await page.getByRole('link', { name: 'Vendor items tab' }).click()

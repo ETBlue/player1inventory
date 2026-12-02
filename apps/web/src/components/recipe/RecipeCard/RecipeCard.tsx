@@ -3,6 +3,7 @@ import { ChefHat, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { Card, CardMetadata, CardTitle } from '@/components/ui/card'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Recipe } from '@/types'
 
 interface RecipeCardProps {
@@ -18,6 +19,8 @@ interface RecipeCardProps {
 
 export function RecipeCard({ recipe, itemCount, onDelete }: RecipeCardProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const name = displayName(recipe)
   return (
     <Card className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 py-1">
       <ChefHat className="h-4 w-4 text-foreground-muted" />
@@ -27,7 +30,7 @@ export function RecipeCard({ recipe, itemCount, onDelete }: RecipeCardProps) {
           params={{ id: recipe.id }}
           className="font-medium hover:underline capitalize"
         >
-          {recipe.name}
+          {name}
         </Link>
       </CardTitle>
       {itemCount !== undefined && (
@@ -41,16 +44,16 @@ export function RecipeCard({ recipe, itemCount, onDelete }: RecipeCardProps) {
           buttonVariant="destructive-ghost"
           buttonSize="icon"
           buttonAriaLabel={t('settings.recipes.deleteAriaLabel', {
-            name: recipe.name,
+            name,
           })}
           dialogTitle={t('settings.recipes.deleteTitle')}
           dialogDescription={
             (itemCount ?? 0) > 0
               ? t('settings.recipes.deleteWithItems', {
-                  name: recipe.name,
+                  name,
                   count: itemCount ?? 0,
                 })
-              : t('settings.recipes.deleteNoItems', { name: recipe.name })
+              : t('settings.recipes.deleteNoItems', { name })
           }
           onDelete={onDelete}
         />

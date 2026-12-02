@@ -89,6 +89,7 @@ Local mode has no roles, so none of this applies there. Every check reads `usePe
 | The search tail on all five surfaces | the group action (Apply vendor, Add to recipe, Add to shelf) | `items.searchTail.catalogReadOnly` on the row ("Only an owner or manager can add it here.") |
 | Cooking (`CookingControlBar` search) | `Create` from search, and Enter does not create | `cookingControlBar.createReadOnly` ("Only a household owner or manager can create a new recipe.") under the search row |
 | Cooking empty state | `Create recipe` | `settings.catalogReadOnly` instead of "Create your first recipe" |
+| Pantry quick edit dialog, **Stock settings** section (since 2026-11-30) | changing Consumable, Package Unit and Amount per Consume: the three fields are read only, the section still opens, and no setting is ever sent (`useQuickUpdateSave` drops it too). The stock numbers stay editable where the member is `participant` or higher | `settings.catalogReadOnlyItem` at the top of the section (only when the role is known) |
 
 The search notes show with the same trigger as the button they replace: a search with no exact match. Picking an existing item in the Add dialog, `Add to {location}` in the tail, and cooking itself are NOT catalog writes, so a member keeps them. Marking a recipe as cooked needs only household `member` (H5 decision O10); a guard test (`routes/cooking.readOnly.test.tsx`) checks that a member who is a participant can check a recipe, change an amount and press Done.
 
@@ -230,10 +231,10 @@ Both take `inGroupIds` from `inScopeItems` — the page's **pre-search**, locati
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:
 
 ```typescript
-// Branch A: search only (no filters, all items)
-const searchedItems = items.filter((item) =>
-  item.name.toLowerCase().includes(search.toLowerCase())
-)
+// Branch A: search only (no filters, all items). Since catalog names PR 4
+// task D.4 a search matches ANY name of the row, in every language
+// (`rowNameIncludes`, lib/catalogNameRows.ts), not only the shown one
+const searchedItems = items.filter((item) => rowNameIncludes(item, search))
 
 // Branch B: all URL-param filters, no search
 const tagFiltered = filterItems(items, filterState)
@@ -243,9 +244,26 @@ const filteredItems = filterItemsByConsumable(
   consumableFilter, // since consumable items PR 2: 'all' keeps every item
 )
 
-// Converge at sort — `search.trim()` guards whitespace-only input
-const sortedItems = sortItems(search.trim() ? searchedItems : filteredItems, ...)
+// Converge at sort — `search.trim()` guards whitespace-only input. The name
+// sort uses the shown name in the app language (Zhuyin in TW), then the id;
+// `language` is a required argument (useAppLanguage())
+const sortedItems = sortItems(search.trim() ? searchedItems : filteredItems, ..., language)
 ```
+
+**`sortItems` gives equal items one fixed order: by name, then by id** (since 2026-11-30).
+Since catalog names PR 4 the name is the SHOWN name, compared with the app language's
+collator (`compareRowsByName`, Zhuyin for TW), then the id.
+Before, equal items kept the order they arrived in. In cloud that is the server's row
+order, and the `items` query has no `ORDER BY`, so a refetch could list the same items in
+another order. With the default `expiring` sort every item with no expiry date is equal,
+so the cards moved, and Chrome's scroll anchoring moved the scroll with them (a list
+restored to the bottom jumped to the top). Local mode changes too: equal items were in
+Dexie id order and are now in name order. See
+`docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md`.
+
+**The exact match that hides Create** reads every name too (`rowNameEquals`): typing "Milk"
+in a TW app hides Create when 牛奶 holds `en: 'Milk'`. A row found by its other name still
+shows its shown name (decision D4: no hint).
 
 **Shopping page exception:** The vendor single-select (dropdown in toolbar) is a pre-scope applied to `filteredItems` only. Branch A (search) always runs against all items regardless of the selected vendor.
 
@@ -310,7 +328,7 @@ Row 1 (single combined toolbar):
 [LocationSwitcher]  [← Go back]  [Vendor name]  [flex-1]  [N packs in cart]  [✕ Cancel]  [✓ Done]
 ```
 - `LocationSwitcher` — leading, left of the back button (same placement as every other main page's toolbar), `lg:hidden` so the sidebar copy takes over on desktop; switching location re-reads the active-location-scoped cart via `useVendorCart`'s query key, so the page shows the target location's cart rather than stale rows
-- Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`
+- Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`. Since 2026-11-30 it calls `useAppNavigation('/shopping?sort=recent&dir=desc').goBack` (the one Back rule, `lib/backTarget.ts`): it returns to the Shopping URL the user came from, with its sort and direction. With no Shopping page in the history it opens Shopping sorted by recent (the fallback; before, every Back opened that URL). The navigations after checkout and abandon are not a Back and still go to the recent sort
 - Vendor name: `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor"
 - Cancel: icon-only on mobile, "Cancel" text on desktop — visible only when `cartItems.length > 0`
 - Done: icon-only on mobile, "Done" text on desktop — disabled when no item has `quantity > 0`
@@ -348,26 +366,26 @@ Row 2 (ItemListToolbar):
 
 **Pinned items:** Same behavior as before — quantity 0, stay in cart after checkout, move to the same vendor's new cart.
 
-**The amount of a row is set in a dialog** (since 2026-11-25, `docs/features/shopping/2026-11-25-cart-amount-dialog-design.md`). Before, each `−` or `+` press sent one request, so 1 to 10 cost 9 round trips.
+**The amount of a row is set in a dialog** (since 2026-11-25, `docs/features/shopping/2026-11-25-cart-amount-dialog-design.md`). Before, each `−` or `+` press sent one request, so 1 to 10 cost 9 round trips. **Since 2026-11-30 a tick adds 1 pack at once** (owner request; *Revision 2026-11-30* in that design). It reverses owner decision Q2, which opened the dialog on a tick with a suggested amount.
 
 | Action | What happens |
 |---|---|
-| press the amount button of a row in the cart (it shows only the number, `10`; the unit is in its accessible name) | `CartAmountDialog` opens in `edit` mode with the row's amount. Save sends ONE `updateCartItem(id, amount)` |
-| tick a row not in the cart | the same dialog opens in `add` mode, with `suggestedCartAmount(item)` (`lib/quantityUtils.ts`). Nothing is written yet. Save sends ONE `addToCart(cartId, itemId, amount)`; Cancel or Escape adds nothing and the row stays unticked |
+| tick a row not in the cart | ONE `addToCart(cartId, itemId, 1)` at once, no dialog. The row is pending (a spinner in place of the checkbox) until the add is written AND the cart rows are read again: `useAddToCart` resolves only after that read. So a fast second tap cannot add a second pack. A failed add shows the usual error toast (`showSaveError`), and the row stays unticked |
 | untick a row in the cart | `removeFromCart` at once, as before (no dialog) |
+| press the amount button of a row in the cart (it shows only the number, `10`; the unit is in its accessible name) | `CartAmountDialog` opens with the row's amount, and the `+` button has the focus. A visually hidden live region says the new amount after each `+` or `−` press. Save, or Enter in the field, sends ONE `updateCartItem(id, amount)` |
 
-- **The checkbox and the amount are separate** (owner decision Q4). The checkbox means "in the cart"; the amount means "how many to buy now". Amount 0 is allowed in both modes: the row stays in the cart and is not bought (`isBeingBought` is `quantity > 0`). The dialog shows a note at 0 (`shopping.amountDialog.zeroNote`). `addToCart` with 0 is allowed too: it writes a pinned row. Neither the local operation nor the cloud resolver checks the amount, so 0 always worked; the field refuses a negative or fractional number.
-- **The suggested amount is in PACKS.** The card shows stock and target in the item's tracking unit (`getCurrentQuantity`, `targetQuantity`, the measurement unit for a measurement item), and the dialog's context line shows the same numbers. A cart amount counts packages, so `suggestedCartAmount` first turns both into packs with `getItemPackUnits`, then takes `max(1, ceil(target − stock))`. A measurement item with no `amountPerPackage` has a pack target of 0, so it gets 1. The difference is rounded to 6 places before `ceil`, because `2.1 / 0.3` is `7.000000000000001`.
-- **A failed save shows in the dialog** (`common.saveFailed`, `role="alert"`), and the dialog stays open with the number. No toast. The page closes the dialog only when the write resolves.
-- **A location viewer** sees the amount button disabled, with the view-only note as its `aria-describedby`, the same as the checkbox. The checkbox is disabled too, so the `add` dialog cannot open.
-- **A row added by someone else while the add dialog is open:** Save still calls `addToCart`, which ADDS the amount to theirs (an upsert with `increment`). Known, not changed.
-- The row stays the same object while the dialog is open: `amountDialog` state holds the item id, the mode and the amount it opened with, and the dialog is mounted only while open, so a live refetch does not reset what the person typed.
+- **The checkbox and the amount are separate** (owner decision Q4). The checkbox means "in the cart"; the amount means "how many to buy now". Amount 0 is allowed in both modes: the row stays in the cart and is not bought (`isBeingBought` is `quantity > 0`). The dialog shows a note at 0 (`shopping.amountDialog.zeroNote`). The field refuses a negative or fractional number.
+- **There is no suggested amount any more.** `suggestedCartAmount` (target minus stock, in packs) was deleted on 2026-11-30 with the dialog's `add` mode (owner answer: drop it).
+- **A failed amount save shows in the dialog** (`common.saveFailed`, `role="alert"`), and the dialog stays open with the number. No toast. The page closes the dialog only when the write resolves. When the row was removed elsewhere while the dialog was open (a live update), Save sends `addToCart(cartId, itemId, amount)` instead, so the typed amount is not lost (review 2026-11-30).
+- **A location viewer** sees the amount button disabled, with the view-only note as its `aria-describedby`, the same as the checkbox. The checkbox is disabled too, so a viewer cannot add.
+- **A row added by someone else at the same moment as a tick:** `addToCart` ADDS 1 to theirs (an upsert with `increment`), so the row becomes 2 packs. Known, as before.
+- The row stays the same object while the dialog is open: `amountDialog` state holds the item id and the amount it opened with, and the dialog is mounted only while open, so a live refetch does not reset what the person typed.
 - The cooking page and the recipe items tab keep their `− n +` control. See `ItemCard`'s `onAmountEdit` in `components/CLAUDE.md`.
-- Tests: `shopping/$vendorId.test.tsx` (*cart amount dialog*, local), `shopping/amountDialog.cloud.test.tsx` (cloud, one mutation per Save), `shopping/saveFailed.cloud.test.tsx`, `locationViewer.test.tsx`; E2E in `e2e/tests/shopping.spec.ts` (*cart amount dialog*, local and cloud, with axe scans of the dialog in light and dark).
+- Tests: `shopping/$vendorId.test.tsx` (*cart amount dialog* and *a failed save*, local), `shopping/amountDialog.cloud.test.tsx` (cloud: one update per Save, one add of 1 per tick, the pending row while the add or remove has not answered, and while the read after the add is open), `shopping/saveFailed.cloud.test.tsx`, `locationViewer.test.tsx`; E2E in `e2e/tests/shopping.spec.ts` (*cart amount dialog*, local and cloud, with axe scans of the dialog in light and dark).
 
-**Checkout:** `logKey` is `'purchase'` (`PURCHASE_LOG_KEY`); `logParams` is `{ vendorId, vendorName }` (`PurchaseLogParams`), both `null` for the no-vendor cart. No `note` (since 2026-11-25, inventory log layout; until then `logKey` was `'shopping.log.purchasedAt'` with a translated `note`). After checkout → navigate to `/shopping`.
+**Checkout:** `logKey` is `'purchase'` (`PURCHASE_LOG_KEY`); `logParams` is `{ vendorId, vendorName, vendorNames }` (`PurchaseLogParams`), all three `null` for the no-vendor cart. `vendorName` is the name the page shows, `vendorNames` the vendor's whole names map (catalog names task W.6; see `i18n/CLAUDE.md`). No `note` (since 2026-11-25, inventory log layout; until then `logKey` was `'shopping.log.purchasedAt'` with a translated `note`). After checkout → navigate to `/shopping`.
 
-**Cloud checkout sends what the screen showed (households H3b task B.5).** The page sends every row of the cart being bought (`isBeingBought`), as `{ cartItemId, quantity }`, and no stock total. A cart is shared at its location, so a co-member may change it after this screen loaded; the server then refuses with `CART_CHANGED` and writes nothing. `useCheckout` reloads the cart's rows, and the page closes the dialog and shows the toast `shopping.cartChanged` ("This cart changed. Please check and try again."). Any other failure keeps the dialog open and shows `common.saveFailed` (since 2026-11-19; before, it showed nothing). Abandon, create-from-search, and unchecking a row show the same toast when the write fails (a failed amount save, from ticking or from the amount button, shows in the amount dialog instead, since 2026-11-25) (`docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md`). See `hooks/CLAUDE.md`, `useCheckout()`.
+**Cloud checkout sends what the screen showed (households H3b task B.5).** The page sends every row of the cart being bought (`isBeingBought`), as `{ cartItemId, quantity }`, and no stock total. A cart is shared at its location, so a co-member may change it after this screen loaded; the server then refuses with `CART_CHANGED` and writes nothing. `useCheckout` reloads the cart's rows, and the page closes the dialog and shows the toast `shopping.cartChanged` ("This cart changed. Please check and try again."). Any other failure keeps the dialog open and shows `common.saveFailed` (since 2026-11-19; before, it showed nothing). Abandon, create-from-search, ticking and unchecking a row show the same toast when the write fails (a failed amount save from the amount button shows in the amount dialog instead, since 2026-11-25; a tick has shown the toast again since 2026-11-30) (`docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md`). See `hooks/CLAUDE.md`, `useCheckout()`.
 
 **Abandon:** After abandoning → navigate to `/shopping`.
 
@@ -471,7 +489,7 @@ Row 3:            [A / T here · N empty · N low stock]
 **State** (in `CookingControlBar`):
 - `searchVisible: boolean` — whether the search input row is visible; initialized from `!!q`
 
-**Cloud cooking sends the amount used, not final numbers (households H3b task B.6).** `handleConfirmDone` sends one `{ itemId, delta, logKey, logParams }` per item (since 2026-11-25 `logKey: 'cooking'` and `logParams: { recipes: [{ id, name }] }`, and no `note`; see `i18n/CLAUDE.md`), where `delta` is minus the amount used (the inventory log's signed change, the same in both modes). It no longer computes `packedQuantity`, `unpackedQuantity` or the log `quantity`. The cloud server reads the stock row at the cook's location, locks it (`SELECT … FOR UPDATE`), applies the shared `consumeItem` and writes the log total with `getPackedTotal`, all in one transaction. Before B.6 two people cooking the same item from the same screen sent the same final numbers, and one use was lost. Local mode computes the same numbers as before, now inside `useConsumeRecipes` from the `localStock` the page passes (see `hooks/CLAUDE.md`). Any failure shows one toast, `cooking.consumeFailed`, and the dialog stays open. Before B.6 a failure showed nothing. **In cloud the page shows the new quantities right after Done** (issue #404, fixed 2026-11-24): `useConsumeRecipes` reads `PantryData` (for the cook's location) and `GetRecipes` again before it resolves. Until then the item cards kept the old amounts until the page mounted again, because the mutation returns no stock and the live `STOCK` event never reaches the tab that made the change. See `hooks/CLAUDE.md`.
+**Cloud cooking sends the amount used, not final numbers (households H3b task B.6).** `handleConfirmDone` sends one `{ itemId, delta, logKey, logParams }` per item (since 2026-11-25 `logKey: 'cooking'` and `logParams: { recipes: [{ id, name, names }] }` (`names` since catalog names task W.6), and no `note`; see `i18n/CLAUDE.md`), where `delta` is minus the amount used (the inventory log's signed change, the same in both modes). It no longer computes `packedQuantity`, `unpackedQuantity` or the log `quantity`. The cloud server reads the stock row at the cook's location, locks it (`SELECT … FOR UPDATE`), applies the shared `consumeItem` and writes the log total with `getPackedTotal`, all in one transaction. Before B.6 two people cooking the same item from the same screen sent the same final numbers, and one use was lost. Local mode computes the same numbers as before, now inside `useConsumeRecipes` from the `localStock` the page passes (see `hooks/CLAUDE.md`). Any failure shows one toast, `cooking.consumeFailed`, and the dialog stays open. Before B.6 a failure showed nothing. **In cloud the page shows the new quantities right after Done** (issue #404, fixed 2026-11-24): `useConsumeRecipes` reads `PantryData` (for the cook's location) and `GetRecipes` again before it resolves. Until then the item cards kept the old amounts until the page mounted again, because the mutation returns no stock and the live `STOCK` event never reaches the tab that made the change. See `hooks/CLAUDE.md`.
 
 **`lastCookedAt`:** When Done is confirmed, `lastCookedAt` is recorded on each Recipe that had at least one item checked. This timestamp drives the `recent` sort order.
 

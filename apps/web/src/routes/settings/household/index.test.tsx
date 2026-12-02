@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
+import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -80,7 +81,9 @@ describe('Household config page', () => {
   it('user goes back from the household config page to the settings menu', async () => {
     // Given the user came from the mobile /settings menu
     sessionStorage.clear()
-    saveNavigationHistory(['/', '/settings', '/settings/household'])
+    saveNavigationHistory(
+      entriesFromUrls(['/', '/settings', '/settings/household']),
+    )
     const router = renderPage()
     await screen.findByRole('heading', { level: 1, name: 'General' })
 

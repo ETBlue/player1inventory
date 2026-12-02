@@ -5,7 +5,7 @@ Since households phase H1, every settings page except `/settings` itself lives u
 
 | Route | File | What it shows |
 |---|---|---|
-| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: a top bar with a **Back** icon (`useBackToAppPage`, the same place the desktop household sidebar's Back goes; since 2026-11-23) and the title, then an accordion with two items. The household item (open), labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. "Preferences" (closed) holds `UserSettingsPanel`. |
+| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: a top bar with a **Back** icon (since 2026-11-23; `useAppNavigation('/')`, the one Back rule of `lib/backTarget.ts`, the same Back as the desktop household sidebar's since 2026-11-30) and the title, then an accordion with two items. The household item (open), labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. "Preferences" (closed) holds `UserSettingsPanel`. |
 | `/settings/household` | `settings/household/index.tsx` | A **Go back** icon on mobile only (`lg:hidden`, `useAppNavigation('/settings')`, since 2026-11-23), title "General" (`settings.household.general.label`, the label of its own sidebar link, in both modes, since 2026-11-23; it was `HouseholdLabel` before), then `HouseholdNameCard` (cloud only), `ExportCard`, `ImportCard` and, for the cloud owner only, `HouseholdDangerZone` (households H6 task J.7: Clear household, Delete all locations, Delete household, each confirmed by typing the household name exactly as stored) |
 
 **The household name (households H3a task 3.13).** In cloud mode the 🏠 sidebar link, the
@@ -101,6 +101,22 @@ edits, by a tab or Back: **Cancel** (`neutral-outline`), **Discard** (`destructi
   the usual `showSaveError` toast and the dialog stays open.
 - Tests: `settings/household/unsavedDialogSave.cloud.test.tsx`, 6 tests × the 4 pages (the
   tab, Back, a held write, a failed write, an empty name, Cancel and Discard).
+
+### The name field on the detail pages (catalog names PR 5, 2026-12-01)
+
+The tag, vendor and recipe Info tabs, the tag type edit dialog and the shelf Info page show
+the name as a `LocalizedNameField` (`components/CLAUDE.md`): the app-language name first,
+the other language folded under **Other languages** (closed; the summary shows the other
+name). The dirty check compares the whole map, so an edit in the fold alone opens the
+unsaved-changes dialog. Save sends the whole map in `newNames`. On the shelf page the main
+input keeps `aria-label="Shelf name"`, and its fold inputs are named "Name (…)".
+
+The create dialogs (Add Tag, New Tag Type, New Vendor, New Recipe, Add Shelf) and the four
+Items tabs' create from search show the app-language field only (`fold={false}`), and the
+new row stores the typed text under the app language. A household `member` sees every
+input read only; the fold can still be opened. Tests: `routes/settings/household/catalogNames.form.test.tsx`,
+`routes/catalogNames.create.test.tsx`; E2E axe scan of the tag page with the fold open in
+`e2e/tests/a11y.spec.ts`.
 
 ### The Items tabs are global assignment pages
 

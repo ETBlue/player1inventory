@@ -1,7 +1,8 @@
 import { act, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import { deserializeItem } from '@/lib/deserialization'
 import { joinItemStock } from '@/lib/itemStock'
 import { defined } from '@/test/narrow'
@@ -2512,5 +2513,102 @@ describe('ItemCard - non-consumable items', () => {
       />,
     )
     expect(screen.queryByText(/Expires/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('ItemCard - catalog names in the app language (D.3)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  // The mirror `name` is one language. The card must show `names` in the app
+  // language, so each fixture's mirror differs from the name it expects.
+  const dairyType: TagType = {
+    id: 'type-1',
+    name: 'Category',
+    names: { en: 'Category', tw: '類別' },
+    color: TagColor.blue,
+  }
+  const dairy: Tag = {
+    id: 'tag-1',
+    name: 'Dairy',
+    names: { en: 'Dairy', tw: '乳製品' },
+    typeId: 'type-1',
+  }
+  const costco: Vendor = {
+    id: 'vendor-1',
+    name: 'Costco',
+    names: { en: 'Costco', tw: '好市多' },
+    createdAt: new Date(),
+  }
+  const pancakes: Recipe = {
+    id: 'recipe-1',
+    name: 'Pancakes',
+    names: { en: 'Pancakes', tw: '鬆餅' },
+    items: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }
+  const milk = (names: NonNullable<Item['names']>, name: string) =>
+    makeItem({
+      name,
+      names,
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+    })
+
+  const renderCard = (item: PantryItem) =>
+    renderWithRouter(
+      <ItemCard
+        lastPurchaseDate={lastPurchaseToday()}
+        item={item}
+        tags={[dairy]}
+        tagTypes={[dairyType]}
+        vendors={[costco]}
+        recipes={[pancakes]}
+        mode="shopping"
+        isChecked={false}
+        onCheckboxToggle={vi.fn()}
+      />,
+    )
+
+  it('user sees the TW names of an item and its badges in a TW app', async () => {
+    // Given a TW app and rows with both names (the mirror is EN)
+    await i18n.changeLanguage('tw')
+
+    // When the card renders
+    await renderCard(milk({ en: 'Milk', tw: '牛奶' }, 'Milk'))
+
+    // Then the name, the checkbox label and every badge are TW
+    expect(screen.getByRole('heading', { name: '牛奶' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Add 牛奶' })).toBeVisible()
+    expect(screen.getByTestId('tag-badge-乳製品')).toHaveTextContent('乳製品')
+    expect(screen.getByTestId('vendor-badge-好市多')).toHaveTextContent(
+      '好市多',
+    )
+    expect(screen.getByTestId('recipe-badge-鬆餅')).toHaveTextContent('鬆餅')
+  })
+
+  it('user sees the EN name in an EN app when the mirror is TW', async () => {
+    // Given an EN app and an item whose mirror `name` is TW
+    await renderCard(milk({ en: 'Milk', tw: '牛奶' }, '牛奶'))
+
+    // Then the card shows the EN name
+    expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Add Milk' })).toBeVisible()
+  })
+
+  it('user sees a name with one language in a TW app', async () => {
+    // Given a TW app and an item with an EN name only
+    await i18n.changeLanguage('tw')
+
+    // When the card renders
+    await renderCard(milk({ en: 'Milk' }, 'Milk'))
+
+    // Then the card shows the EN name
+    expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
   })
 })

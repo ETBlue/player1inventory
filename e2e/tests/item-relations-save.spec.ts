@@ -332,7 +332,10 @@ test.describe('item tags, vendors and recipes — one Save per tab', () => {
       .getByRole('button', { name: 'New Tag', exact: true })
       .first()
       .click()
-    await page.getByRole('dialog').getByLabel('Name').fill('Organic')
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill('Organic')
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /add tag/i })

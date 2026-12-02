@@ -1,0 +1,197 @@
+import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
+import { QuantityStepper } from '@/components/item/QuantityStepper'
+import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { UnitInline } from '@/components/shared/UnitInline'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { CONSUME_AMOUNT_MIN, stepConsumeAmount } from '@/lib/itemSettingsChange'
+import { cn } from '@/lib/utils'
+import type { LocalizedNames } from '@/types'
+
+// The three stock settings an item shares across every location: Consumable,
+// Package Unit and Amount per Consume. Used by `ItemForm`'s Info section, and
+// (plan task Q.6) by the quick edit dialog.
+//
+// It holds no state. The caller owns the values, the number parsing of the
+// consume amount (`consumeAmountInputProps`), and what turning Consumable off
+// does to the other fields.
+//
+// Amount per Consume is a typed number field inside a `−` / `+` stepper, on
+// both surfaces (owner decision P2, plan task Q.4).
+export interface StockSettingsFieldsProps {
+  // The element ids. `ItemForm` passes `consumable`, `packageUnit` and
+  // `consumeAmount`: E2E reads `#packageUnit` and `#consumeAmount`.
+  ids: { consumable: string; packageUnit: string; consumeAmount: string }
+  consumable: boolean
+  onConsumableChange: (checked: boolean) => void
+  // Turns only the Consumable switch off, for a reason the caller gives in
+  // `consumableNote`. The note shows only while the switch is blocked.
+  consumableDisabled?: boolean | undefined
+  consumableNote?: string | undefined
+  // The package unit as a map of names (catalog names, plan task F.3). The
+  // field is a `LocalizedNameField`: the app-language input, then the other
+  // language in an "Other languages" fold. It suggests units from the
+  // built-in table (`UnitSuggestions`); a pick sets the whole map.
+  packageUnitNames: LocalizedNames
+  // Gets the whole map, with only the edited language changed, or the
+  // picked row's names.
+  onPackageUnitNamesChange: (next: LocalizedNames) => void
+  // The consume amount as a NUMBER: the value the buttons step from. The
+  // input's text (`consumeAmountInputProps.value`) can be a draft such as
+  // '', '1.' or '-', so the buttons never read it.
+  consumeAmount: number
+  // The size of one press. The caller works it out with
+  // `consumeAmountStep(…)` from `lib/itemSettingsChange.ts`, so this
+  // component stays free of item rules.
+  consumeAmountStep: number
+  // Called with the stepped, cleaned value (`stepConsumeAmount`).
+  onConsumeAmountStep: (next: number) => void
+  consumeAmountInputProps: {
+    value: string
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+    onBlur: () => void
+  }
+  // The unit shown after the "Amount per Consume" label.
+  consumeAmountUnit: string | undefined
+  consumeAmountError: string | undefined
+  // The switch is disabled, both text fields are `readOnly` (not disabled,
+  // so the text can still be selected), and the two step buttons are off.
+  readOnly: boolean
+  // The step buttons' size, the same as the other steppers on the surface:
+  // 'default' on the Info tab, 'sm' (the default) in the quick edit dialog.
+  size?: 'sm' | 'default'
+}
+
+export function StockSettingsFields({
+  ids,
+  consumable,
+  onConsumableChange,
+  consumableDisabled = false,
+  consumableNote,
+  packageUnitNames,
+  onPackageUnitNamesChange,
+  consumeAmount,
+  consumeAmountStep,
+  onConsumeAmountStep,
+  consumeAmountInputProps,
+  consumeAmountUnit,
+  consumeAmountError,
+  readOnly,
+  size = 'sm',
+}: StockSettingsFieldsProps) {
+  const { t } = useTranslation()
+  const baseId = useId()
+  const hintId = `${baseId}-consumable-hint`
+  const noteId = `${baseId}-consumable-note`
+  const consumeAmountErrorId = `${baseId}-consume-amount-error`
+  const showNote = consumableDisabled && !!consumableNote
+  const packageUnitSuggestions = useUnitSuggestions({
+    value: packageUnitNames,
+    onChange: onPackageUnitNamesChange,
+    enabled: !readOnly,
+  })
+
+  return (
+    <>
+      <div>
+        <div className="flex items-center gap-3">
+          <Switch
+            id={ids.consumable}
+            checked={consumable}
+            onCheckedChange={onConsumableChange}
+            disabled={readOnly || consumableDisabled}
+            aria-describedby={showNote ? `${hintId} ${noteId}` : hintId}
+          />
+          <Label htmlFor={ids.consumable} className="cursor-pointer">
+            {t('items.form.consumable.label')}
+          </Label>
+        </div>
+        <p id={hintId} className="text-xs text-foreground-muted">
+          {t('items.form.consumable.hint')}
+        </p>
+        {showNote && (
+          <p id={noteId} className="text-xs text-foreground-muted">
+            {consumableNote}
+          </p>
+        )}
+      </div>
+
+      <LocalizedNameField
+        id={ids.packageUnit}
+        label={t('items.form.packageUnit.label')}
+        value={packageUnitNames}
+        // An item may have no unit: the translated default is shown then
+        required={false}
+        readOnly={readOnly}
+        // The example ("default: pack"), when the other language has no
+        // unit to show as the placeholder
+        placeholder={t('items.form.packageUnit.placeholder')}
+        {...packageUnitSuggestions}
+      />
+
+      <div>
+        <Label htmlFor={ids.consumeAmount}>
+          {t('items.form.consumeAmount.label')}{' '}
+          <UnitInline unit={consumeAmountUnit} />
+        </Label>
+        <QuantityStepper
+          value={consumeAmount}
+          onStep={onConsumeAmountStep}
+          step={consumeAmountStep}
+          // The stepper hands over `value ± step`; the direction tells which
+          // press it was, and `stepConsumeAmount` cleans the sum without
+          // losing a typed digit.
+          round={(n) =>
+            stepConsumeAmount(
+              consumeAmount,
+              n < consumeAmount ? -consumeAmountStep : consumeAmountStep,
+              consumeAmountStep,
+            )
+          }
+          min={CONSUME_AMOUNT_MIN}
+          // These names must NOT contain "amount per consume": about 30 tests
+          // find the field with `getByLabelText(/amount per consume/i)`, and
+          // that also matches an aria-label (plan, decision 1b).
+          decreaseLabel={t('items.form.consumeAmount.decrease')}
+          increaseLabel={t('items.form.consumeAmount.increase')}
+          readOnly={readOnly}
+          size={size}
+          inputProps={{
+            id: ids.consumeAmount,
+            step: '0.01',
+            min: CONSUME_AMOUNT_MIN,
+            required: true,
+            // The error is shown below the whole stepper, not inside the
+            // input's own wrapper: there it would sit between the two
+            // buttons and push them off line. So the red border is set
+            // here, on top of the stepper's own input classes.
+            className: cn(
+              size === 'default'
+                ? 'h-8 rounded-none text-right'
+                : 'h-7 rounded-none text-right',
+              consumeAmountError && 'border-importance-destructive-foreground',
+            ),
+            'aria-invalid': consumeAmountError ? true : undefined,
+            'aria-describedby': consumeAmountError
+              ? consumeAmountErrorId
+              : undefined,
+            ...consumeAmountInputProps,
+          }}
+        />
+        {consumeAmountError && (
+          <p
+            id={consumeAmountErrorId}
+            className="text-sm text-importance-destructive-foreground mt-1"
+          >
+            {consumeAmountError}
+          </p>
+        )}
+        <p className="text-xs text-foreground-muted">
+          {t('items.form.consumeAmount.hint')}
+        </p>
+      </div>
+    </>
+  )
+}

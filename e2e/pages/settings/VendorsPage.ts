@@ -39,7 +39,7 @@ export class VendorsPage {
   async fillVendorName(name: string) {
     // Name input in NewVendorDialog: label "Name" linked to id="new-vendor-name"
     // (src/components/vendor/NewVendorDialog/NewVendorDialog.tsx)
-    await this.page.getByLabel('Name').fill(name)
+    await this.page.getByLabel('Name', { exact: true }).fill(name)
   }
 
   async clickSave() {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,17 +11,29 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { VendorFilterDropdown } from '@/components/vendor/VendorFilterDropdown'
 import { useVendors } from '@/hooks'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
-import type { FilterConfig } from '@/types'
+import { sortRowsByName } from '@/lib/catalogNameRows'
+import {
+  nameFieldText,
+  namesFromField,
+  withNameFieldText,
+} from '@/lib/nameField'
+import type { FilterConfig, LocalizedNames } from '@/types'
 
 export interface CreateShelfInput {
   name: string
+  /**
+   * The typed name under the app language (catalog names, plan task F.2):
+   * a create shows one field, in the app language, so its text is stored
+   * there, not guessed from the text
+   */
+  names: LocalizedNames
   type: 'filter' | 'selection'
   filterConfig?: FilterConfig
 }
@@ -54,6 +67,7 @@ export function AddShelfDialog({
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<string[]>([])
 
   const { data: tagTypes = [] } = useTagTypes()
+  const language = useAppLanguage()
   const { data: tags = [] } = useTags()
   const { data: tagsWithDepth = [] } = useTagsWithDepth()
   const { data: vendors } = useVendors()
@@ -79,6 +93,7 @@ export function AddShelfDialog({
 
     const data: CreateShelfInput = {
       name: name.trim(),
+      names: namesFromField(name, language),
       type,
     }
 
@@ -109,21 +124,19 @@ export function AddShelfDialog({
         </DialogHeader>
         <DialogMain className="space-y-4">
           {/* Name */}
-          <div className="space-y-2">
-            <Label htmlFor="shelfName">Name</Label>
-            <Input
-              id="shelfName"
-              value={name}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Shelf name"
-              className="capitalize"
-              onKeyDown={(e) =>
-                e.key === 'Enter' && !nameError && handleSubmit()
-              }
-              error={nameError}
-            />
-          </div>
+          {/* The app-language field only, no fold (decision D3) */}
+          <LocalizedNameField
+            id="shelfName"
+            label="Name"
+            value={withNameFieldText({}, language, name)}
+            onChange={(next) => setName(nameFieldText(next, language))}
+            fold={false}
+            autoFocus
+            placeholder="Shelf name"
+            inputClassName="capitalize"
+            onKeyDown={(e) => e.key === 'Enter' && !nameError && handleSubmit()}
+            error={nameError}
+          />
 
           {/* Type */}
           <div className="space-y-2">
@@ -153,44 +166,40 @@ export function AddShelfDialog({
           {/* Filter config — only shown for filter type */}
           {type === 'filter' && (
             <div className="flex flex-wrap items-center gap-1">
-              {tagTypes
-                .filter((tagType) =>
+              {sortRowsByName(
+                tagTypes.filter((tagType) =>
                   tags.some((tag) => tag.typeId === tagType.id),
+                ),
+                language,
+              ).map((tagType) => {
+                const orderedTypeTags = tagsWithDepth.filter(
+                  (tag) => tag.typeId === tagType.id,
                 )
-                .sort((a, b) =>
-                  a.name.localeCompare(b.name, undefined, {
-                    sensitivity: 'base',
-                  }),
+                const selectedTagIds = tagFilterState[tagType.id] ?? []
+                return (
+                  <TagTypeDropdown
+                    key={tagType.id}
+                    tagType={tagType}
+                    tags={orderedTypeTags}
+                    selectedTagIds={selectedTagIds}
+                    onToggleTag={(tagId) => {
+                      const current = tagFilterState[tagType.id] ?? []
+                      const next = current.includes(tagId)
+                        ? current.filter((id) => id !== tagId)
+                        : [...current, tagId]
+                      setTagFilterState({
+                        ...tagFilterState,
+                        [tagType.id]: next,
+                      })
+                    }}
+                    onClear={() => {
+                      const next = { ...tagFilterState }
+                      delete next[tagType.id]
+                      setTagFilterState(next)
+                    }}
+                  />
                 )
-                .map((tagType) => {
-                  const orderedTypeTags = tagsWithDepth.filter(
-                    (tag) => tag.typeId === tagType.id,
-                  )
-                  const selectedTagIds = tagFilterState[tagType.id] ?? []
-                  return (
-                    <TagTypeDropdown
-                      key={tagType.id}
-                      tagType={tagType}
-                      tags={orderedTypeTags}
-                      selectedTagIds={selectedTagIds}
-                      onToggleTag={(tagId) => {
-                        const current = tagFilterState[tagType.id] ?? []
-                        const next = current.includes(tagId)
-                          ? current.filter((id) => id !== tagId)
-                          : [...current, tagId]
-                        setTagFilterState({
-                          ...tagFilterState,
-                          [tagType.id]: next,
-                        })
-                      }}
-                      onClear={() => {
-                        const next = { ...tagFilterState }
-                        delete next[tagType.id]
-                        setTagFilterState(next)
-                      }}
-                    />
-                  )
-                })}
+              })}
 
               {vendors && vendors.length > 0 && (
                 <VendorFilterDropdown

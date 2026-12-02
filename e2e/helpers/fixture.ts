@@ -54,6 +54,16 @@ export type FixtureItem = {
   id: string
   name: string
   /**
+   * The item's names map (catalog names, PR 4 task D.6). OPTIONAL: an item
+   * without it gets the map the app builds from `name` in both modes.
+   *
+   * LOCAL writes it as given, and `name` is written as the mirror, so a spec
+   * chooses the mirror. CLOUD sends it as `names` pairs, and the server writes
+   * its own mirror, `mirrorName(map)` (EN first). So `name` is not the mirror
+   * in cloud when the map has an EN name that differs from it.
+   */
+  names?: { en?: string; tw?: string }
+  /**
    * `tags[].id` values. Omitting it gives an item with no tags in both modes.
    *
    * In cloud this becomes `ItemInput.tagIds`, and `bulkCreateItems`

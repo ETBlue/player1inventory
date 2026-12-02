@@ -1,13 +1,23 @@
+# A filter shelf's Consumable rule. No value: any item.
+enum ConsumableRule {
+  consumable
+  notConsumable
+}
+
 type FilterConfig {
   tagIds: [String!]
   vendorIds: [String!]
   recipeIds: [String!]
+  # null for no rule, and for a stored value that is not a rule.
+  consumable: ConsumableRule
 }
 
 input FilterConfigInput {
   tagIds: [String!]
   vendorIds: [String!]
   recipeIds: [String!]
+  "Absent: updateShelf keeps the stored rule. null: no rule."
+  consumable: ConsumableRule
 }
 
 type Shelf {
@@ -35,6 +45,13 @@ input ApplyShelfFilterPicksInput {
   addVendorIds: [ID!]!
   "Recipe to add the item to, when the recipe axis was unmet."
   addRecipeId: ID
+  "Set the item's Consumable flag first. false also removes it from every recipe."
+  consumable: Boolean
+  """
+  Only with consumable: false. Each location's numbers after the change (the
+  input applyUnitSwitch takes). Absent or empty: no stock row is written.
+  """
+  stockConversions: [UnitSwitchStockConversionInput!]
 }
 
 extend type Mutation {

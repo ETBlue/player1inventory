@@ -2,20 +2,32 @@ query GetVendors {
   vendors {
     id
     name
+    names {
+      lang
+      value
+    }
   }
 }
 
-mutation CreateVendor($name: String!, $locationId: ID) {
-  createVendor(name: $name, locationId: $locationId) {
+mutation CreateVendor($name: String!, $names: [LocalizedNameInput!], $locationId: ID) {
+  createVendor(name: $name, names: $names, locationId: $locationId) {
     id
     name
+    names {
+      lang
+      value
+    }
   }
 }
 
-mutation UpdateVendor($id: ID!, $name: String) {
-  updateVendor(id: $id, name: $name) {
+mutation UpdateVendor($id: ID!, $name: String, $names: [LocalizedNameInput!]) {
+  updateVendor(id: $id, name: $name, names: $names) {
     id
     name
+    names {
+      lang
+      value
+    }
   }
 }
 

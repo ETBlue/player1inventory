@@ -153,7 +153,8 @@ languages, and record them in that issue.
 
 - **It stays, `NOT NULL`, as a mirror, until a later cleanup PR** (decision D10). Every
   writer (server resolvers, Dexie operations, the import) writes `name = mirrorName(names)`
-  in the same write as `names`.
+  in the same write as `names`. One exception, since 2026-11-30: a server write that sends
+  only the old `name` mirrors the value it sent (see *As built: PR 2*, *Correction*).
 - **Why it stays for now:** today's deployed web bundle selects `name` on six types, and
   sends `name` on every create and on the import inputs. Dropping it now is a breaking schema
   change (see *The old-bundle shim is removed* in the root `CLAUDE.md`). Old backup files
@@ -239,7 +240,7 @@ type Shelf   { …; names: [LocalizedName!]! }
   | The write sends | The server writes |
   |---|---|
   | `names` (the new web) | `names = normaliseNames(names)`, `name = mirrorName(names)`. The `name` it sent is ignored |
-  | `name` only (an old bundle, an old backup sent by an old bundle) | the stored `names` with the key `nameLanguageOf(name)` set to `name`; the other keys stay; then the mirror |
+  | `name` only (an old bundle, an old backup sent by an old bundle) | the stored `names` with the key `nameLanguageOf(name)` set to `name`; the other keys stay; the mirror is the `name` that was sent (since 2026-11-30; see *As built: PR 2*, *Correction*) |
   | neither (an update of other fields) | nothing about names |
   | `names` with no non-empty value | `BAD_USER_INPUT`. A row always has at least one name |
   | `names` with an unknown code | `BAD_USER_INPUT` |
@@ -583,6 +584,7 @@ person sees suggestions and chooses what to apply.
 | tag name: the tag edit page, `AddNameDialog` for tags, "New tag" from the item Tags tab | yes | the templates hold 27 tags (decision D22) |
 | tag type name: `EditTagTypeDialog`, the create dialog for tag types | yes | the templates hold 2 tag types |
 | vendor name: the vendor edit page, `NewVendorDialog` | yes | the templates hold 19 vendors |
+| vendor name: the item Vendors tab's **New Vendor** dialog (`AddNameDialog`) | yes (added when built, plan task P.2; the owner may remove it) | the same vendor name as `NewVendorDialog`, like the item Tags tab's New Tag |
 | recipe and shelf names | no | the templates hold no recipes or shelves (issue #454) |
 | both unit fields on the item Info page | yes, from the built-in unit table | picking a unit sets both languages directly, with no dialog (see *Units*) |
 | the pantry search box and its **Create** row (`useItemSearchTail`), the cooking search | no (decision D16) | a search box is for finding rows; a second list there would mix with the search results. The owner agreed |
@@ -594,7 +596,7 @@ that choice.
 
 | Choice | Shown as | Default |
 |---|---|---|
-| the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value |
+| the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value, except a value equal to the template's name in the OTHER language (a name in the wrong field), which starts checked (owner answer 2026-12-02) |
 | the tags (item templates only) | each template tag, with its name in the app language; a tag the item already has is shown as "already added" | checked |
 | **the units** (item templates only, decision D15): package unit, measurement unit and amount per package, as ONE group with one checkbox | three lines, each with the current value (or "empty") and the template value, for example "Package unit: empty → 瓶 · bottle", "Measurement unit: empty → 毫升 · mL", "Amount per package: empty → 936" | checked when each of the three fields is empty or already has the template value; unchecked when any of them already has a different value |
 | **the consume amount** (item templates only, decision D15), with its `targetUnit` | the current value and the template value with its unit, for example "Consume amount: 1 package → 250 mL" | checked when the item still has the create defaults (`consumeAmount: 1`, `targetUnit: 'package'`) or already has the template value; unchecked when it has a different value |
@@ -644,6 +646,26 @@ that choice.
   choices still apply.
 - Creating tags needs the catalog `manager` role in cloud, the same as any tag write. A
   `member` sees the catalog read-only and gets no suggestion list.
+
+As built (plan task P.4):
+
+- A missing template tag has a checkbox, checked by default, labelled "(not in this
+  household yet)". Apply with none of them chosen applies at once.
+- The second dialog (`CreateTemplateTagsDialog`) opens on top of the apply dialog. It lists
+  the chosen tags, then the parent tags and tag types they need ("Also created").
+- A parent the household has (matched the same way as a chosen tag) is used, not created
+  again. A created tag goes in its parent's type, so a tag tree stays in one type; a tag
+  with no parent goes in the household type whose name matches the template type, else a
+  new type.
+- The creates run in order: types first, then each parent before its child. They use the
+  normal `useCreateTagType` / `useCreateTag` hooks, so local and cloud work the same.
+- **A create that fails half way** stops the run. The tags made before it stay in the
+  household (nothing is rolled back, the same as a tag made from the item Tags tab). The
+  item gets the chosen ones among them, the rest of the choices still apply, and a toast
+  says "Some tags could not be created. The item gets only the tags that were created."
+- **Where tags are offered:** only in the pantry Add dialog (`NewItemDialog`). The item
+  Info tab offers no tag rows: `ItemForm` has no tag field, and the Tags tab saves tags on
+  its own (owner answer 2026-12-02: OK as built). No other caller offers tags.
 
 ### Follow-up, out of scope
 
@@ -705,8 +727,9 @@ onboarding pages show. Onboarding stays local mode only (its own comment says so
 - **Log snapshots store the whole names map** (decision D13). A purchase log gets
   `logParams.vendorNames`; a cooking log gets `logParams.recipes[].names`. Both are
   `LocalizedNames`, copied from the row when the log is written.
-  - `vendorName` and `recipes[].name` are still written, as mirrors, so an old bundle can
-    read a new log.
+  - `vendorName` and `recipes[].name` are still written, so an old bundle can read a new
+    log. They are NOT the row's mirror `name`: they hold the name the screen SHOWED when the
+    log was written, so since PR 4 the name in the writer's app language (W.6, D.3).
   - An old log has only the string. The reader turns it into a map with
     `namesFromLegacyName`.
 - **Display:** a vendor or recipe that still exists shows its CURRENT name, in the reader's
@@ -771,7 +794,7 @@ enough. Both come after PR B of the relations Save.
 | Risk or gap | Why | What limits it |
 |---|---|---|
 | A name in the wrong language after the sort | the rule is by script. A Japanese name with kanji goes to `tw`; "Kirkland 牛奶" goes to `tw`; a pinyin name goes to `en` | the person can move it in the form. Issue #450 will need a better rule for Japanese |
-| A typed name in the wrong language field | a TW user types "Milk" in the Name field; it is stored as `tw` | the suggestion list offers "牛奶 · Milk", and the apply dialog fixes both names |
+| A typed name in the wrong language field | a TW user types "Milk" in the Name field; it is stored as `tw` | the suggestion list offers "牛奶 · Milk", and the apply dialog fixes both names. Its name row starts CHECKED when the name equals the template's other-language name (`tw: 'Milk'`, or `en: '牛奶'`; case and spaces at the ends do not count), so Apply moves it to the right field (owner answer 2026-12-02, plan task P.4) |
 | An old bundle renames a row after the server release | it sends `name` only; the server writes that one language and keeps the other, so the two names can say different things | the window is short (the service-worker prompt), and the edit form shows both names |
 | The mirror `name` is a second source | a writer that forgets the mirror leaves the old column stale | one helper (`mirrorName`) and a test per writer; the new UI never reads `name`; the cleanup PR removes it |
 | The SQL regex and `\p{Script=Han}` differ on rare blocks | written twice | `verify-migration.ts` cases; the difference is in the SQL comment |
@@ -788,13 +811,77 @@ enough. Both come after PR B of the relations Save.
 | The template amounts come from one household | 936 mL milk, 300 g chicken breast and so on are the owner's own packs | the apply dialog shows every value before it is applied, and the person can uncheck the group |
 | The template is kept by hand | 132 rows and 44 units, with unit keys, tag keys and amounts | `UnitKey` and the tag keys are checked by `tsc` or by a test of the template data; amounts are not checked |
 
+## As built: PR 6 (template suggestions)
+
+Built on `feature/catalog-name-i18n-suggestions`, from `develop` at `1967380b` (PR 5 merged as
+#471). **Not merged, not deployed.** Owner decision: PR 3 to PR 6 and #460 ship in ONE
+release. Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks P.1 to P.5; each task has an *As
+built / corrections* block there.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| the index | P.1 | `lib/templateSuggestions.ts`: `suggest(kind, text)` gives the template entries of one kind (`item`, `tag`, `tagType`, `vendor`) whose names contain the text, in any language; `suggestionText` makes the row text ("牛奶 · Milk") |
+| the list | P.2 | `components/shared/TemplateSuggestions` (`useTemplateSuggestions`) on the shared combobox `components/shared/SuggestionList` (the unit list moved onto it too). In every field of *Which name fields get it*, plus the item Vendors tab's New Vendor dialog. `NewItemDialog` shows templates as a "Suggested names" group in its own inline list instead, so two lists never compete for one field's keys. Not for a household `member` (two guards, each tested) |
+| the apply dialog | P.3 | `lib/applyTemplate.ts` (pure: `templateRows`, `defaultChoices`, `applyChoices`, the D26 link) and `components/item/ApplyTemplateDialog` (`ApplyTemplateDialog`, `ApplyItemTemplateDialog`). Apply writes into the form; Cancel changes nothing; the focus goes back to the name input |
+| missing tags | P.4 | `lib/templateTagCreate.ts` (`templateTagPlan`, `runTemplateTagPlan`) and `components/item/CreateTemplateTagsDialog`: a second dialog that creates the chosen missing tags with their parents and types, in order. Also D29 (a name in the wrong field starts checked) |
+| E2E, a11y, docs | P.5 | 2 tests and 2 cloud axe scans in `e2e/tests/catalog-names.spec.ts` (local and cloud, backend readback), 4 axe scans in `a11y.spec.ts`; the P.4 review fixes |
+
+**Details worth knowing:**
+
+- **One create rule for every create** (D28): the create dialogs AND the 6 search-create
+  paths store the typed text under the app language. An applied template adds its other
+  language only while the field text still equals the applied name (`fieldNames` /
+  `namesFromField` in `lib/nameField.ts`).
+- **The item Info tab offers no tag rows** (D30). Only `NewItemDialog` does.
+- **A name in the wrong field** (D29): `en: '牛奶'` or `tw: 'Milk'` with the Milk template
+  starts checked, and Apply moves it.
+- **Create tags runs once.** The run is guarded by a ref, not by the `creating` state: two
+  presses before React renders again both read the same state, so the state guard let the
+  creates run twice (found and fixed in P.5). Escape during the run does nothing.
+- **The suggestion list is in the page flow, not a popover** (fixed 2026-12-02, after the
+  PR 6 E2E gate). As a Radix Popover in a portal it lay on top of the button under the
+  field: in the New Vendor dialogs, "Costco" typed and then **Add Vendor** / **New Vendor**
+  pressed the row "Costco · 好市多" instead (2 E2E tests failed in `local` and `cloud`), and
+  the PR 5 gap was the same bug for the unit list over the Add dialog's **Create**. Now the
+  list (`SuggestionList`, both lists) sits in the flow under the field and pushes the content
+  below it down, so it covers nothing. Two rules came with it: a window capture listener
+  takes Escape while the list shows (Radix dialogs listen on the document, in the capture
+  phase), so the first Escape still closes only the list; and a blur while a pointer is down
+  closes the list only after the release, because closing it on `mousedown` moved the button
+  up before the `mouseup`, and the click missed (measured: all 3 E2E tests red). The
+  `@radix-ui/react-popover` dependency is removed. Cost: opening the list moves the fields
+  below it, and the list no longer flips above the field.
+
+**What the user gets** once merged and deployed (with PR 3 to PR 5 and #460): while typing an
+item, tag, tag type or vendor name, a list suggests template entries ("牛奶 · Milk"). A pick
+opens a dialog that shows every value and lets the person choose the names, the tags, the
+unit group and the consume amount. Missing tags can be created from the template after a
+second confirmation. Nothing changes without that choice.
+
+**What the developer gets:** one index, one pure rule (`applyChoices`) tested without the UI,
+and one shared combobox for both suggestion lists. **Cost:** two dialogs and a list to keep
+tested.
+
+**Known gaps:**
+
+- Cloud: `useCreateTag` does not wait for its list refetch. A second template pick right
+  after a create could, for a moment, list a just-made tag as "not in this household yet".
+  Low risk; not changed.
+- The TW drafts of PR 5 and PR 6 need the owner's check on the screen (D23). The list is in
+  the plan, task P.5.
+- `TagInfoForm`, `TagTypeInfoForm`, `VendorInfoForm` and `NewVendorDialog` have the focus
+  return wiring but no focus test (`AddNameDialog`, `ItemForm` and `NewItemDialog` have one).
+
 ## Decisions (owner answers, 2026-11-29)
 
 The earlier draft ended with 14 open questions. The owner answered all of them. They are
 numbered D1 to D14 here so they do not mix with decisions 1 to 13 of the brainstorming log.
 D15 to D23 are the third round (2026-11-29), which also closed open points 1 and 2. D24 to
 D27 are the fourth round (2026-11-29): the owner approved the four open points that were left
-as written ("move on").
+as written ("move on"). D28 to D30 are owner answers given while PR 5 and PR 6 were built
+(2026-12-01 and 2026-12-02).
 
 | # | Question | Answer | Why |
 |---|---|---|---|
@@ -825,6 +912,9 @@ as written ("move on").
 | D25 | `targetQuantity` of an item made by onboarding? (open point 1) | **One package.** `1` when `targetUnit` is `'package'`, `amountPerPackage` when it is `'measurement'` | `targetQuantity` is counted in the target unit, so `1` would mean 1 g for rice tracked in grams |
 | D26 | What counts as an "empty" consume amount in the apply dialog? (open point 2) | **The create defaults** (`consumeAmount: 1`, `targetUnit: 'package'`) count as empty. When the template consumes in the measurement unit and the item does not already have that unit, the consume row can be checked only while the unit group is checked, and checking it checks the unit group | every item has a consume amount, so "no value" never happens; without the link an item could get "consume 250 mL" with no measurement unit |
 | D27 | The EN names of the new items? (open point 4) | **Short, as in the drafts**, in title case ("King Oyster", not "King Oyster Mushroom") | the same style as today's template |
+| D28 | Do the 6 creates from a search row (the four Settings Items tabs, the pantry shelf view, the cart page) store the typed name under the app language, like the create dialogs? (owner answer 2026-12-01) | **Yes. One create rule for every create.** The typed text is stored under the APP language, whatever its script | one rule is easier to learn and to test; built in PR 5 (#471) |
+| D29 | A name row whose current value equals the template's name in the OTHER language (`en: '牛奶'`, `tw: 'Milk'`)? (owner answer 2026-12-02) | **Checked by default.** It is a name in the wrong field, so Apply moves it. Same case and space rule as `namesEqual` | a TW user who typed "Milk" gets both names right with one press |
+| D30 | The item Info tab's apply dialog has no tag rows. OK? (owner answer 2026-12-02) | **OK as built.** Only `NewItemDialog` offers tags | `ItemForm` has no tag field; the item Tags tab saves tags on its own |
 
 ## Open points
 
@@ -899,7 +989,8 @@ green: `local` 221 passed and 13 skipped (4m52s), `cloud` 251 passed and 8 skipp
 ## As built: PR 2 (server)
 
 Built on `feature/catalog-name-i18n-server`, from `develop` at `0d78841b` (PR 1 merged),
-2026-11-29. **Not merged, not deployed.** Plan: `2026-11-29-catalog-name-i18n-plan.md`,
+2026-11-29. **Merged (#458) and deployed in release #459 (merge `eb697c3e`).** (This said
+"Not merged, not deployed" until 2026-11-30.) Plan: `2026-11-29-catalog-name-i18n-plan.md`,
 tasks S.1 to S.7.
 
 **What was built:**
@@ -929,6 +1020,16 @@ tasks S.1 to S.7.
 **Bug fixed:** clearing a unit never worked in cloud. The server read `packageUnit: null` as
 "not sent" and kept the old unit. This is the same bug class as issue #335. Since `2d1e532c`
 `null` clears it in `createItem`, `updateItem`, `applyUnitSwitch` and the item imports.
+
+**Correction, 2026-11-30: the mirror of a write that sends only the old field.** PR 2
+wrote `mirrorName(map)` (EN first) in every case. That was wrong for a write that sends
+only `name`, `packageUnit` or `measurementUnit`. Today's deployed web sends only those
+fields and reads the mirror back. So a TW user who saved the Info tab of 牛奶
+(`{ en: 'Milk', tw: '牛奶' }`) saw "Milk", and the unit 瓶 turned into "bottle". Since the
+fix (branch `fix/catalog-name-mirror-language`), such a write mirrors the trimmed value
+that was SENT. The map still keeps the other language. A write with `names` still mirrors
+`mirrorName(map)` (decision D2), and a blank old name still keeps the stored map and its
+first name. Bug doc: `2026-11-30-bug-name-mirror-turns-english.md`.
 
 **`verify-migration.ts`: the early calls.** The final Prisma client asks for `names` on every
 read of the 6 models. Of the 45 calls on them, **9** run before the last deploy, all in
@@ -1000,6 +1101,233 @@ after the gate, at load average about 3.3, the spec file passed 4 of 4 each time
 average was between 14 and 23 just before the gate started. So it is very likely a phantom
 failure from a loaded machine, but the error is a value assertion, not a timeout, so the
 error text alone does not prove that.
+
+## As built: PR 3 (web data)
+
+Built on `feature/catalog-name-i18n-web-data`, from `develop` at `eb697c3e` (PR 2 merged and
+deployed), rebased onto `develop` twice on 2026-11-30 (it now holds the mirror fix #460).
+**Not merged, not deployed.** Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks W.1 to
+W.7. Each task has an *As built / corrections* block there; this section is the summary.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| types | W.1 | `names?`, `packageUnitNames?`, `measurementUnitNames?` on the 6 types in `packages/types`. OPTIONAL for now: required gave 1216 `tsc` errors, mostly in fixtures. PR 4 makes them required |
+| the read boundary | W.1 | `withNames` / `withItemNames` (`apps/web/src/lib/catalogRows.ts`) on every local read; `namesFromWire` in the cloud deserializers, with the new `deserializeTag` and `deserializeTagType`. A row with no usable map gets `namesFromLegacyName(name)`, so no screen can get a blank name |
+| Dexie v23 | W.2 | the same sort and template fill as the cloud migration, only for rows with no map. `upgradeV23.test.ts` |
+| local writers | W.3 | `apps/web/src/lib/catalogNameWrites.ts`, the twin of the server rule, used by the 6 creates and the 6 updates. The mirror is the value that was SENT (the mirror fix), and `mirrorWithMap` for a write with a map and its own name |
+| documents and cloud writers | W.4 | `names { lang value }` and the unit maps in every catalog document; mutation results deserialized; the write hooks send a map only from `newNames` (`lib/catalogNameInput.ts`) |
+| onboarding, import, export | W.5 | onboarding writes both template languages, with the name in the app language as the mirror; the backup file stores the MAP in both modes (`lib/catalogNameBackup.ts`); a cloud import sends the map only when it keeps the row's mirror; name conflicts compare every name |
+| log snapshots | W.6 | `vendorNames` and `recipes[].names` in `logParams`; a deleted vendor or recipe shows its name in the reader's language. The server needed no change |
+| docs and E2E | W.7 | `apps/web/src/db/CLAUDE.md`, `apps/web/src/hooks/CLAUDE.md`, `e2e/CLAUDE.md`, root `CLAUDE.md`. No E2E seed changed: a seed may write `name` only |
+
+**Decisions made while building** (recorded so they are not re-opened):
+
+| Point | Rule |
+|---|---|
+| the mirror of a write with only the old field | the trimmed value that was SENT, in both modes. With `mirrorName(map)` a TW user's save of 牛奶 showed "Milk" (`2026-11-30-bug-name-mirror-turns-english.md`) |
+| a stored map in a save | never sent. A hook sends a map only when the caller passes a new one in `newNames`; a map inside `updates` is dropped in both modes |
+| a cloud import of a TW-mirrored row | sends `name` only, so the server keeps the mirror. Known gap below |
+| a local write with a map AND its own name (onboarding) | the name is the mirror when it is one of the map's names (`mirrorWithMap`). The server has no such case |
+| the old single name in a log row | the name the screen SHOWED, not `mirrorName(map)` |
+
+**What the user gets** once merged and deployed: almost nothing visible, on purpose. The
+screens still show the mirror `name`. A new local database and every old one get their
+names maps (Dexie v23). Onboarding writes both names of every template row. A backup file
+carries both names. A log row of a vendor or recipe that is later deleted shows its name in
+the reader's language. One small change: an old log row of a deleted vendor or recipe shows
+its stored name trimmed.
+
+**What the developer gets:** one shape for names in Dexie, Apollo, backups and log
+snapshots; one local write rule, tested once, that matches the server's; a read boundary
+that turns any row without a map (an E2E seed, an old backup, an old cache entry) into a row
+with one. PR 4 can read `names` everywhere. **Cost:** four new small modules in
+`apps/web/src/lib/` (`catalogRows`, `catalogNameWrites`, `catalogNameInput`,
+`catalogNameBackup`), and a `newNames` field on 6 update hooks that no caller uses yet.
+
+**Known gaps:**
+
+- A cloud import of a TW-mirrored row (stored `{ en: 'Milk', tw: '牛奶' }`, name 牛奶) sends
+  `name` only. Into a new household it comes back as `{ tw: '牛奶' }`; on `replace` the
+  file's other language is never applied. The copy after sign-in has the same gap, so a TW
+  user who onboards locally and then signs in copies the template rows in TW only. The owner
+  chose to close it in PR 4 task D.5.
+- `names` is optional in the types until PR 4.
+- The mirror fix (#460) is merged into `develop` but not released. PR 3's local writers
+  already follow it; the production server does not until the next release.
+- `useCreateVendor` with a map mirrors the EN name first. No caller passes a map in PR 3;
+  PR 5 must not ship before PR 4.
+
+**Commits:**
+
+| Sha | Task | Subject |
+|---|---|---|
+| `8212e4be` | W.1 | feat(web): read catalog names as a map at the data boundary |
+| `2753df5e` | W.1 review | fix(web): fill catalog name maps in the import read and for empty maps |
+| `d9b8e7a1` | W.2 | feat(web): fill catalog name maps in a Dexie v23 upgrade |
+| `293f9bf7` | W.3 | refactor(web): drop the second unit fill call in the Dexie v23 upgrade |
+| `6cd53d99` | W.3 | feat(web): write catalog name maps in the local writers |
+| `38d63551` | W.3 review | fix(web): mirror the old name or unit that was sent in local writes |
+| `41be8ca8` | W.4 | feat(web): select catalog name maps and send them only when passed |
+| `9dcba125` | W.4 review | test(web): pin the local name map drop in every catalog update hook |
+| `de7936bd` | W.5 | feat(web): carry catalog name maps through onboarding, import and export |
+| `95ace650` | W.5 review | test(web): pin the local replace name fill and a TW Info tab save |
+| `2bd24d2d` | W.6 | feat(web): keep the names map of a vendor or recipe in log snapshots |
+| `44d5a4af` | W.6 review | test(web): pin the log language, a names snapshot story and the no-vendor map |
+
+The docs commits of each task are left out of the table.
+
+**Counts after PR 3**, measured 2026-11-30 on the branch after task W.7. Count them again
+rather than quote them:
+
+| Count | Value |
+|---|---|
+| tests (`pnpm test`) | web **4748** in **426** files (4612 / 419 after PR 2), server **3269** in **98** (it grew on `develop` from other PRs, not from PR 3), `scripts/spec` **80** |
+| Dexie version | **23** (22 before) |
+| `names` in `apps/web/src/generated/graphql.ts` | **121** |
+| live guard fields | **78** in `publishes`, **7** in `publishesNothing` (unchanged) |
+| migration folders | **24** (unchanged: PR 3 has no migration) |
+| server bundle | **300.0 KiB**, 15 `.graphql` files copied |
+| cloud spec files | **46 of 50** in `e2e/tests/` (unchanged) |
+| E2E files that open a catalog Dexie store | **8**: 7 seed one, `onboarding.spec.ts` only reads (the plan said 7 at `6525925b`); none changed |
+
+`pnpm test:e2e:all` on 2026-11-30, after task W.7, **all four rows green** at a load average
+between about 30 and 60 (a shared machine): `local` 222 passed and 13 skipped (7m57s),
+`cloud` 259 passed and 8 skipped (12m20s), `cloud-neon` 41 passed (12m20s), `pwa` 77 passed
+(2m07s).
+
+## As built: PR 4 (web display)
+
+Built on `feature/catalog-name-i18n-web-display`, from `develop` at `dc4cdd2f` (PR 3 merged),
+rebased onto `develop` at `fb1f6859` on 2026-11-30 (it holds the PR format #465 and the Back
+plan #466). **Not merged, not deployed.** Owner decision: PR 3 and PR 4 ship in the SAME
+release, with the mirror fix #460. Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks D.1
+to D.6; each task has an *As built / corrections* block there.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| display helpers | D.1 | `hooks/useDisplayName.ts` (`useAppLanguage`, `useDisplayName`, `useUnitName`); `lib/nameCollator.ts` (`compareNames`: `en`, or Zhuyin `zh-TW-u-co-zhuyin`; `sensitivity: 'base'`, `numeric: true`). `lib/locationSort.ts` uses it, so TW location names now sort in Zhuyin order |
+| the guard (D11) | D.2 | `lib/catalogNameReads.guard.test.ts`: every `.name` / `.packageUnit` / `.measurementUnit` read in app code must be in `HELPER_FILES` or `NOT_CATALOG` (with a reason). Its temporary work list `NOT_MOVED_YET` (227 reads in 62 files) was emptied and deleted by D.5 |
+| names on every screen | D.3 | cards, badges, menus, pantry views, settings, the item page, shopping, cooking, the filter picks dialog and the import conflict dialog show `displayName(row)` |
+| search, exact match, sort | D.4 | `lib/catalogNameRows.ts`: `rowNameIncludes`, `rowNameEquals`, `compareRowsByName` / `sortRowsByName` (shown name, then id). The sort helpers take the language as a required argument |
+| units and the name field | D.5 | every shown unit through `useUnitName()`; each edit form's one name field edits the app-language name and saves the whole map in `newNames` (`lib/nameField.ts`); `useApplyUnitSwitch` takes `newNames`; a cloud restore sends every row's map |
+| review fixes, E2E, docs | D.6 | two `newNames` call sites pinned by tests, the translated default unit beside `ItemForm`'s fields, `e2e/tests/catalog-names.spec.ts`, the browser check below |
+
+**The browser check (decision D12)**, measured 2026-11-30 through Playwright 1.58.2 with the
+collator options of `lib/nameCollator.ts`:
+
+| Browser | `resolvedOptions().collation` | TW order of 雞蛋, 牛奶, 米, 麵包, 蘋果, 豆漿, Milk, Item 10, Item 2 |
+|---|---|---|
+| Chromium 145 (headless shell) | `zhuyin` | 蘋果, 米, 麵包, 豆漿, 牛奶, 雞蛋, Item 2, Item 10, Milk |
+| WebKit 26.0 (Playwright's build) | `zhuyin` | the same |
+| Node 22.17.1 (unit tests) | `zhuyin` | the same rule (`nameCollator.test.ts`) |
+| real Safari on macOS and on an iPhone | **not checked**; a manual check for the owner | |
+
+Both browsers gave stroke order for plain `zh-TW` (牛奶, 米, 豆漿, 雞蛋, 蘋果, 麵包), so the
+Zhuyin key really changes the order. The `en` collator gave Bread, Item 2, Item 10, milk.
+**Correction to *Sorting in a TW app*:** a name with Latin letters (an English fallback)
+does not sort among the Chinese names. It sorts AFTER them, and numbers by value.
+
+**What the user gets** once merged and deployed (with PR 3):
+
+- every catalog name shows in the app language, else the other one; switching the language
+  switches them;
+- search finds a row by any of its names; Create is hidden when the text equals any name;
+- a TW app sorts names in Zhuyin order. **This changes a visible order:** TW location names
+  sorted by stroke count before. Numbers in names sort by value in both languages ("Item 2"
+  before "Item 10");
+- units show in the app language, and an item with no package unit shows 包 in TW;
+- the name field of each edit form edits the app-language name and keeps the other one;
+- a `replace` restore from a file whose map has only TW removes the stored EN name in cloud
+  (the file's whole map is applied, as decided for every row).
+
+**What the developer gets:** one hook decides what name to show, one collator per language,
+and a guard test that fails on a new raw `.name` read of a catalog row. **Cost:** the guard
+is a source-text scanner with named blind spots, and its `NOT_CATALOG` list must be kept by
+hand.
+
+**Known gaps:**
+
+- An item stored as `{ en: 'pack' }` (written by a web bundle from before PR 3, which sends
+  `packageUnit` only) shows "pack" in a TW app: `useUnitName` does not look up the unit
+  table.
+- A cloud edit form sends the whole maps, so it can write back an older other-language name
+  that another member changed after the page loaded (N1). Before D.5 only `name` was sent.
+- Creates (dialogs, search Create, the item tabs' New buttons) still save the typed text in
+  the language of its script. Whether they use the app-language field in PR 5 or a later
+  follow-up is an open owner decision.
+- `names` is still optional in the types (the plan made it required in PR 4).
+- Real Safari (macOS and iOS) is not checked.
+
+## As built: PR 5 (web form)
+
+Built on `feature/catalog-name-i18n-form`, from `develop` at `0295794d` (PR 4 merged as #469).
+**Not merged, not deployed.** Owner decision: PR 3 to PR 6 and #460 ship in ONE release.
+Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks F.1 to F.5; each task has an *As built /
+corrections* block there.
+
+**What was built:**
+
+| Part | Task | What |
+|---|---|---|
+| the field | F.1 | `components/shared/LocalizedNameField/`: the app-language input, then a closed **Other languages** `<details>` fold with one input per other language; the summary shows the other name (D3). Required only when no language has a name (D5). The placeholder (the other name) is not a value |
+| the edit forms | F.2 | `ItemForm` (name), `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm`, `TagTypeInfoForm`, the shelf Info page. Each dirty check compares the whole map (`sameNames`) |
+| the create paths | F.2 | owner decision 2026-12-01: every create shows the app-language field only (`fold={false}`) and stores the typed text under the APP language. 17 paths: the create dialogs (`NewItemDialog`, `NewVendorDialog`, `NewRecipeDialog`, `AddShelfDialog`, `AddNameDialog` for the item tabs' New buttons, the Add Tag and New Tag Type dialogs) and 6 creates from a search row (the four Settings Items tabs, the pantry shelf view, the cart page). Before, a create sent `name` only and the server or the local writer guessed the language from the script |
+| the unit fields | F.3 | Package Unit (`StockSettingsFields`, so the Info tab AND the quick edit dialog) and Measurement Unit (`ItemForm`) are `LocalizedNameField`s with `UnitSuggestions`: the 44 rows of the unit table whose names contain the text, as "app name · other name"; a pick sets both languages. `NewItemDialog`'s package unit too (`fold={false}`) |
+| the unit switch | F.4 | no code change: PR 4 task D.5 already sends the maps through `newNames`, and the server's `applyUnitSwitch` writes them with `unitNamesForWrite`. Tests added |
+| E2E, a11y, docs | F.5 | 5 tests in `e2e/tests/catalog-names.spec.ts`, 4 axe scans in `a11y.spec.ts`; the recipe Items tab waits for the recipe (the flaky search test) |
+
+**Details worth knowing:**
+
+- **The unit list is a Radix Popover in a portal** (`@radix-ui/react-popover`, a new
+  dependency; replaced by an in-flow list in PR 6, see *As built: PR 6*). So the quick edit dialog's accordion (`overflow-hidden`) does not cut it off,
+  and opening it never moves the fields below. The popover is its own Radix layer: inside a
+  dialog, the first Escape closes the list and the second the dialog. The focus stays on the
+  input (an ARIA combobox). No row is highlighted until an arrow key, so Enter on typed text
+  still submits the form.
+- **The IME guard.** A key pressed while an IME composes (Zhuyin, Pinyin: `isComposing`, or
+  `keyCode` 229) is left to the IME, in the unit list and in `NewItemDialog`'s name field,
+  where Enter creates. Without it, the Enter that ends a Zhuyin word created the item.
+- **`fold={false}` and a hidden language.** In a field with no fold, typing after a pick
+  keeps only the app language, so "tin" typed after picking "bottle · 瓶" is not saved as
+  `{ en: 'tin', tw: '瓶' }`.
+- **The fold inputs' accessible names say the field**: "Name (Traditional Chinese)",
+  「名稱（英文）」 (`common.nameInLanguage`), because the item Info tab has three folds. Tests
+  must query a name field exactly (`/^name$/i`): `/name/i` also matches the fold inputs.
+
+**What the user gets** once merged and deployed (with PR 3, PR 4 and #460):
+
+- every edit form shows the app-language name first and the other language folded under
+  **Other languages**, with the other name in the summary line; a name can be typed in both
+  languages;
+- the two unit fields suggest units from the built-in table ("bottle · 瓶"); a pick fills
+  both languages, on the Info tab and in the pantry's quick edit dialog;
+- a new tag, vendor, recipe, shelf or item stores the name under the app language, whatever
+  script was typed: "Milk" typed in a TW app is the TW name.
+
+**What the developer gets:** one field component for 6 forms, the create dialogs and 3 unit
+fields, with one rule for "required" and one for "dirty". **Cost:** one more component and
+a popover dependency; the item Info tab is taller (three folds).
+
+**Known gaps:**
+
+- In the pantry Add dialog the open unit list can cover the footer's **Create** button; a
+  press there picks a list row instead (owner may want the list above the field there).
+  **Fixed in PR 6 (2026-12-02):** the list is in the page flow now; see *As built: PR 6*.
+- Whether the 6 creates from a search row should follow the "store under the app language"
+  rule was not yet confirmed by the owner. They follow it. (Confirmed 2026-12-01: D28.)
+- The TW drafts 其他語言, 英文, 繁體中文, 「{{label}}（{{language}}）」 and 「建議單位」 need the
+  owner's check on the screen (D23).
+- No form-level test that a household member's fold input is read only (the component test
+  covers it).
+- `routes/items/$id/unitSuggestions.test.tsx` prints React `act(...)` warnings.
+- `ImportCard/index.test.tsx` › *user in a TW app sees the TW name of a conflicting item*
+  failed twice in whole web runs under load (`Unable to find role="dialog"` after the
+  1000 ms default wait). It passed 8 of 8 alone, 6 of 6 as a whole file and 20 of 20 with
+  10 copies at once, so the cause is not proved; not changed.
 
 ## Appendix A: the unit table (decision D20)
 

@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { useRecipes } from '@/hooks/useRecipes'
+import { rowNameEquals } from '@/lib/catalogNameRows'
 import { Route } from '@/routes/cooking'
 
 interface CookingControlBarProps {
@@ -84,7 +85,7 @@ export function CookingControlBar({
 
   const lowerQ = q.toLowerCase().trim()
   const hasExactTitleMatch = lowerQ
-    ? recipes.some((r) => r.name.toLowerCase() === lowerQ)
+    ? recipes.some((r) => rowNameEquals(r, lowerQ))
     : false
 
   return (

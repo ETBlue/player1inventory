@@ -11,12 +11,13 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ShelfFilterPicksDialog } from '@/components/shelf/ShelfFilterPicksDialog'
 import { Button } from '@/components/ui/button'
-import { useCreateItem, useStockedItems, useUpdateItem } from '@/hooks'
+import { useCreateItem, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import {
   useActiveLocationRights,
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useApplyShelfFilterPicks } from '@/hooks/useApplyShelfFilterPicks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -30,12 +31,14 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import {
   filterItems,
   filterItemsByConsumable,
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { namesFromField } from '@/lib/nameField'
 import { isInactive } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import {
@@ -45,7 +48,7 @@ import {
   matchesFilterConfig,
 } from '@/lib/shelfUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import { isConsumable, type PantryItem, type StockFields } from '@/types'
+import { isConsumable, type PantryItem } from '@/types'
 
 interface ShelfDetailViewProps {
   shelfId: string
@@ -53,6 +56,8 @@ interface ShelfDetailViewProps {
 
 export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -72,7 +77,6 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { data: recipes = [] } = useRecipes()
 
   const updateShelf = useUpdateShelfMutation()
-  const updateItem = useUpdateItem()
   const createItem = useCreateItem()
   const showStock = useShowStock()
   const applyPicks = useApplyShelfFilterPicks()
@@ -103,6 +107,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   )
   const quickUpdateItem =
     allItems.find((i) => i.id === quickUpdateItemId) ?? null
+  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
 
   const { quantities, expiryDates, purchaseDates } = useItemSortData(allItems)
 
@@ -158,6 +163,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
       purchaseDates ?? new Map(),
       sortBy,
       sortDirection,
+      language,
     )
   }, [
     inShelfItems,
@@ -166,6 +172,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     quantities,
     expiryDates,
     purchaseDates,
+    language,
   ])
 
   const trimmedSearch = search.trim()
@@ -173,7 +180,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const displayedInShelfItems = useMemo(() => {
     if (trimmedSearch) {
       return sortedInShelfItems.filter((item) =>
-        item.name.toLowerCase().includes(trimmedSearch.toLowerCase()),
+        rowNameIncludes(item, trimmedSearch),
       )
     }
     if (!isUnsorted) return sortedInShelfItems
@@ -236,7 +243,15 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
 
   const axesFor = (item: PantryItem) =>
     filterConfig
-      ? deriveFilterAxes(item, filterConfig, tags, tagTypes, vendors, recipes)
+      ? deriveFilterAxes(
+          item,
+          filterConfig,
+          tags,
+          tagTypes,
+          vendors,
+          recipes,
+          language,
+        )
       : []
 
   // The dialog's item, re-read from `allItems` rather than the frozen
@@ -333,6 +348,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         purchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(shelf?.type === 'selection'
       ? {
@@ -402,6 +418,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     try {
       const newItem = await createItem.mutateAsync({
         name: query,
+        // The search text is stored under the app language, not guessed
+        // from the text (catalog names, plan task F.2)
+        names: namesFromField(query, language),
         tagIds: [],
         vendorIds: [],
         targetUnit: 'package',
@@ -433,7 +452,11 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const shelfName = isUnsorted ? 'Unsorted' : (shelf?.name ?? 'Shelf')
+  const shelfName = isUnsorted
+    ? 'Unsorted'
+    : shelf
+      ? displayName(shelf)
+      : 'Shelf'
 
   const vendorMap = new Map(
     allItems.map((item) => [
@@ -630,20 +653,13 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           item={quickUpdateItem}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
-          onSubmit={async (updates) => {
-            // Forwarded as-is: `updates` carries a `dueDate` key only when the
-            // dialog actually rendered that field (expirationMode === 'date'),
-            // and the mutation must see that same absence — see the doc
-            // comment on `QuickUpdateDialogProps.onSubmit`.
+          settingsAccess={quickUpdateSave.settingsAccess}
+          onSubmit={async (updates, settings) => {
+            // `useQuickUpdateSave` writes the stock, and the stock settings
+            // when the dialog hands a change over (plan task Q.6).
             setPendingItemIds((prev) => new Set(prev).add(quickUpdateItem.id))
             try {
-              await updateItem.mutateAsync({
-                id: quickUpdateItem.id,
-                // `dueDate?: Date | undefined` (the dialog's conditional
-                // presence) vs `StockFields`' `dueDate?: Date` — see the
-                // same cast in `routes/items/$id/stock.tsx`.
-                updates: updates as Partial<StockFields>,
-              })
+              await quickUpdateSave.save(updates, settings)
               setQuickUpdateItemId(null)
             } finally {
               setPendingItemIds((prev) => {
@@ -659,7 +675,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         <ShelfFilterPicksDialog
           open
           onOpenChange={(v) => !v && setPicksItem(null)}
-          itemName={livePicksItem.name}
+          itemName={displayName(livePicksItem)}
           shelfName={shelfName}
           axes={axesFor(livePicksItem)}
           onConfirm={(picks) => applyFilterPicks(livePicksItem, picks)}

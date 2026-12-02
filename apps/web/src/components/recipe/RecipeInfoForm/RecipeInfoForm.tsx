@@ -1,18 +1,27 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
-import type { Recipe } from '@/types'
+import { rowNames } from '@/lib/catalogNameRows'
+import {
+  hasAnyName,
+  type NameSave,
+  nameSave,
+  sameNames,
+  withNameFieldText,
+} from '@/lib/nameField'
+import { type LocalizedNames, normaliseNames, type Recipe } from '@/types'
 
 interface RecipeInfoFormProps {
   recipe: Recipe
   /** Optional override for the initial displayed value (e.g. prefill from ?name= URL param).
-   *  When provided, the form starts dirty if initialValue !== recipe.name. */
+   *  When provided, the form starts dirty if it differs from the recipe's
+   *  name in the app language. */
   initialValue?: string
   /**
    * May return a promise. When it rejects, the save failed: the form puts
@@ -20,7 +29,7 @@ interface RecipeInfoFormProps {
    * is enabled. The form swallows the rejection; the caller shows the
    * message (see docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
    */
-  onSave: (data: { name: string }) => void | Promise<void>
+  onSave: (data: NameSave) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -55,14 +64,25 @@ export function RecipeInfoForm({
   readOnly = false,
 }: RecipeInfoFormProps) {
   const { t } = useTranslation()
-
-  const [name, setName] = useState(initialValue ?? recipe.name)
+  const language = useAppLanguage()
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2). `initialValue` fills
+  // the app-language name only.
+  const [names, setNames] = useState<LocalizedNames>(() =>
+    initialValue === undefined
+      ? rowNames(recipe)
+      : withNameFieldText(rowNames(recipe), language, initialValue),
+  )
 
   // Track the committed baseline so isDirty collapses to false immediately after save
-  const [committedName, setCommittedName] = useState(recipe.name)
+  const [committedNames, setCommittedNames] = useState<LocalizedNames>(() =>
+    rowNames(recipe),
+  )
 
-  const isDirty = name !== committedName
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  // Every language counts, so a change in the fold alone is unsaved too
+  const isDirty = !sameNames(names, committedNames)
+  // Required only when no language has a name (decision D5)
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -75,18 +95,18 @@ export function RecipeInfoForm({
   // whether it worked.
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
-    const trimmedName = name.trim()
-    const previousName = committedName
-    const result = onSave({ name: trimmedName })
+    const trimmed = normaliseNames(names)
+    const previousNames = committedNames
+    const result = onSave(nameSave(names, language))
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
-    setName(trimmedName)
-    setCommittedName(trimmedName)
+    setNames(trimmed)
+    setCommittedNames(trimmed)
     try {
       await result
       return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
-      setCommittedName(previousName)
+      setCommittedNames(previousNames)
       return false
     }
   }
@@ -102,18 +122,16 @@ export function RecipeInfoForm({
 
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      <div className="space-y-2">
-        <Label htmlFor="recipe-name">{t('common.nameLabel')}</Label>
-        <Input
-          id="recipe-name"
-          value={name}
-          autoFocus={!readOnly}
-          readOnly={readOnly}
-          onChange={(e) => setName(e.target.value)}
-          className="capitalize"
-          error={nameError}
-        />
-      </div>
+      <LocalizedNameField
+        id="recipe-name"
+        label={t('common.nameLabel')}
+        value={names}
+        onChange={setNames}
+        autoFocus={!readOnly}
+        readOnly={readOnly}
+        inputClassName="capitalize"
+        error={nameError}
+      />
       {!readOnly && (
         <Button
           type="submit"

@@ -119,7 +119,7 @@ describe('Item page - Save in the unsaved-changes dialog (cloud)', () => {
   }
 
   async function openDialogFromInfo(user: ReturnType<typeof userEvent.setup>) {
-    const nameInput = await screen.findByRole('textbox', { name: /^name/i })
+    const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Rye flour')
     await user.click(screen.getByRole('link', { name: /^stock$/i }))
@@ -391,7 +391,7 @@ describe('Item page - Save in the unsaved-changes dialog (cloud)', () => {
 
       // When the user creates "dairy", opens Log and presses Discard
       await user.click(await screen.findByRole('button', { name: /new tag$/i }))
-      await user.type(screen.getByLabelText(/name/i), 'dairy')
+      await user.type(screen.getByLabelText(/^name$/i), 'dairy')
       await user.click(screen.getByRole('button', { name: /^add tag$/i }))
       await screen.findByRole('button', { name: 'dairy', pressed: true })
       await user.click(screen.getByRole('link', { name: /^log$/i }))

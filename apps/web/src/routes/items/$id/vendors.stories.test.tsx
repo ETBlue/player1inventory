@@ -38,4 +38,11 @@ describe('Item detail vendors tab stories smoke tests', () => {
     render(<EmptyVendors />)
     expect(await screen.findByText('No vendors assigned')).toBeInTheDocument()
   })
+
+  it('Default shows the Manage vendors link in the top bar', async () => {
+    render(<Default />)
+    expect(
+      await screen.findByRole('link', { name: 'Manage vendors' }),
+    ).toHaveAttribute('href', '/settings/household/vendors')
+  })
 })

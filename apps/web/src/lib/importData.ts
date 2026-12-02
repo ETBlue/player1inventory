@@ -68,6 +68,7 @@ import type {
   InventoryLog,
   Item,
   ItemStock,
+  LocalizedNames,
   Location,
   Recipe,
   Shelf,
@@ -79,12 +80,31 @@ import type {
 import {
   cartIdFor,
   DEFAULT_LOCATION_ID,
+  displayName,
   isConsumable,
   isStockActive,
+  namesEqual,
   parseCartId,
 } from '@/types'
-import { deserializeRecipe, parseWireDate } from './deserialization'
+import {
+  backupNamesOf,
+  nameImportFields,
+  unitImportFields,
+  withBackupItemNames,
+  withBackupNames,
+} from './catalogNameBackup'
+import { withItemNames, withNames } from './catalogRows'
+import {
+  deserializeItem as deserializeCloudItem,
+  deserializeRecipe,
+  deserializeShelf,
+  deserializeTag,
+  deserializeTagType,
+  deserializeVendor,
+  parseWireDate,
+} from './deserialization'
 import type { ExportPayload } from './exportData'
+import type { Language } from './language'
 import { expectLocationLoss } from './seenLocations'
 
 export type ImportStrategy = 'skip' | 'replace' | 'clear'
@@ -146,7 +166,9 @@ const NULLABLE_ITEM_CONFIG_KEYS = [
 // rows get the same treatment for their date fields in `deserializeItemStock`.
 function deserializeItem(rawItem: Item): Item {
   const item: Item & Record<string, unknown> = {
-    ...rawItem,
+    // A row of an old file has no names maps: they are built from `name`
+    // and the two units (lib/catalogNameBackup.ts)
+    ...withBackupItemNames(rawItem),
     createdAt: toDate(rawItem.createdAt),
     updatedAt: toDate(rawItem.updatedAt),
     // A backup from before consumable items has no value: it imports as
@@ -1332,7 +1354,9 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
       : (item.updatedAt as string)
   return {
     id: item.id as string,
-    name: item.name as string,
+    // `name`, and `names` only when the mirror stays the same
+    // (lib/catalogNameBackup.ts)
+    ...nameImportFields(item),
     // Both are optional on `ItemInput`, so the return-type annotation below
     // does NOT catch them going missing — a mapped type keeps an optional key
     // optional. `toItemInput` keeps them from one unit test instead:
@@ -1345,6 +1369,7 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
       item.vendorIds != null ? (item.vendorIds as string[]) : undefined,
     packageUnit: item.packageUnit as string | undefined,
     measurementUnit: item.measurementUnit as string | undefined,
+    ...unitImportFields(item),
     amountPerPackage: item.amountPerPackage as number | undefined,
     targetUnit: item.targetUnit as string,
     consumeAmount: item.consumeAmount as number,
@@ -1365,7 +1390,7 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
 export function toTagInput(tag: Record<string, unknown>) {
   return {
     id: tag.id as string,
-    name: tag.name as string,
+    ...nameImportFields(tag),
     typeId: tag.typeId as string,
     parentId: tag.parentId as string | undefined,
   }
@@ -1374,7 +1399,7 @@ export function toTagInput(tag: Record<string, unknown>) {
 export function toTagTypeInput(tagType: Record<string, unknown>) {
   return {
     id: tagType.id as string,
-    name: tagType.name as string,
+    ...nameImportFields(tagType),
     color: tagType.color as string,
   }
 }
@@ -1382,14 +1407,14 @@ export function toTagTypeInput(tagType: Record<string, unknown>) {
 export function toVendorInput(vendor: Record<string, unknown>) {
   return {
     id: vendor.id as string,
-    name: vendor.name as string,
+    ...nameImportFields(vendor),
   }
 }
 
 export function toRecipeInput(recipe: Record<string, unknown>) {
   return {
     id: recipe.id as string,
-    name: recipe.name as string,
+    ...nameImportFields(recipe),
     items: ((recipe.items ?? []) as Array<Record<string, unknown>>).map(
       (ri) => ({
         itemId: ri.itemId as string,
@@ -1490,7 +1515,7 @@ export function toShelfInput(shelf: Record<string, unknown>) {
 
   return {
     id: shelf.id as string,
-    name: shelf.name as string,
+    ...nameImportFields(shelf),
     type: shelf.type as string,
     order: shelf.order as number,
     filterConfig,
@@ -1617,16 +1642,36 @@ export interface ExistingData {
 }
 
 // Entities that have a meaningful "name" field for conflict detection
-type NamedEntity = { id: string; name: string }
+type NamedEntity = { id: string; name: string; names?: LocalizedNames }
 // Entities that only have an id (no name to match by)
 type IdOnlyEntity = { id: string }
+
+// Catalog names (plan task W.5): a row is a name conflict when ANY of its
+// names equals ANY name of an existing row, ignoring case and the spaces at
+// the ends (`namesEqual`). So a file row 牛奶 conflicts with a stored
+// { en: 'Milk', tw: '牛奶' }. A row with no map is read from its `name`.
+function namesOfEntity(entity: NamedEntity): LocalizedNames {
+  return backupNamesOf(entity as unknown as Record<string, unknown>)
+}
+
+/** `true` when any name of `entry` equals a name of an existing row. */
+function matchesExistingName(
+  existingNames: readonly LocalizedNames[],
+  entry: NamedEntity,
+): boolean {
+  const incoming = Object.values(namesOfEntity(entry))
+  return existingNames.some((names) =>
+    incoming.some((value) => namesEqual(names, value)),
+  )
+}
 
 function detectNamedConflicts(
   incoming: NamedEntity[],
   existing: NamedEntity[],
+  language: Language,
 ): ConflictEntry[] {
   const existingById = new Map(existing.map((e) => [e.id, e]))
-  const existingByName = new Map(existing.map((e) => [e.name.toLowerCase(), e]))
+  const existingNames = existing.map(namesOfEntity)
 
   const conflicts: ConflictEntry[] = []
 
@@ -1636,12 +1681,16 @@ function detectNamedConflicts(
     if (existingById.has(entry.id)) {
       matchReasons.push('id')
     }
-    if (existingByName.has(entry.name.toLowerCase())) {
+    if (matchesExistingName(existingNames, entry)) {
       matchReasons.push('name')
     }
 
     if (matchReasons.length > 0) {
-      conflicts.push({ id: entry.id, name: entry.name, matchReasons })
+      conflicts.push({
+        id: entry.id,
+        name: displayName(namesOfEntity(entry), language),
+        matchReasons,
+      })
     }
   }
 
@@ -1655,9 +1704,10 @@ function detectNamedConflicts(
 function detectNamedTagConflicts(
   incoming: Tag[],
   existing: Tag[],
+  language: Language,
 ): ConflictEntry[] {
   const existingById = new Map(existing.map((e) => [e.id, e]))
-  const existingByName = new Map(existing.map((e) => [e.name.toLowerCase(), e]))
+  const existingNames = existing.map(namesOfEntity)
 
   const conflicts: ConflictEntry[] = []
 
@@ -1669,7 +1719,7 @@ function detectNamedTagConflicts(
       matchReasons.push('id')
     }
 
-    if (existingByName.has(entry.name.toLowerCase())) {
+    if (matchesExistingName(existingNames, entry)) {
       matchReasons.push('name')
     }
 
@@ -1684,7 +1734,11 @@ function detectNamedTagConflicts(
     }
 
     if (matchReasons.length > 0) {
-      conflicts.push({ id: entry.id, name: entry.name, matchReasons })
+      conflicts.push({
+        id: entry.id,
+        name: displayName(namesOfEntity(entry), language),
+        matchReasons,
+      })
     }
   }
 
@@ -1712,24 +1766,41 @@ function detectIdOnlyConflicts(
   return conflicts
 }
 
+/**
+ * The rows of the file that conflict with stored rows. `language` is the app
+ * language: each `ConflictEntry.name` is the file row's name in it
+ * (`displayName`, catalog names task D.3), because `ConflictDialog` shows it.
+ */
 export function detectConflicts(
   payload: ExportPayload,
   existing: ExistingData,
+  language: Language,
 ): ConflictSummary {
   return {
-    items: detectNamedConflicts(payload.items as NamedEntity[], existing.items),
-    tags: detectNamedTagConflicts(payload.tags as Tag[], existing.tags),
+    items: detectNamedConflicts(
+      payload.items as NamedEntity[],
+      existing.items,
+      language,
+    ),
+    tags: detectNamedTagConflicts(
+      payload.tags as Tag[],
+      existing.tags,
+      language,
+    ),
     tagTypes: detectNamedConflicts(
       payload.tagTypes as NamedEntity[],
       existing.tagTypes,
+      language,
     ),
     vendors: detectNamedConflicts(
       payload.vendors as NamedEntity[],
       existing.vendors,
+      language,
     ),
     recipes: detectNamedConflicts(
       payload.recipes as NamedEntity[],
       existing.recipes,
+      language,
     ),
     inventoryLogs: detectIdOnlyConflicts(
       payload.inventoryLogs as IdOnlyEntity[],
@@ -2066,16 +2137,18 @@ async function fetchLocalExistingData(): Promise<ExistingData> {
     db.shelves.toArray(),
   ])
 
+  // A row with no names map (an E2E seed, a row from before Dexie v23) gets
+  // one from its old `name`, the same as the reads in db/operations.ts.
   return {
-    items,
-    tags,
-    tagTypes,
-    vendors,
-    recipes,
+    items: items.map(withItemNames),
+    tags: tags.map(withNames),
+    tagTypes: tagTypes.map(withNames),
+    vendors: vendors.map(withNames),
+    recipes: recipes.map(withNames),
     inventoryLogs,
     shoppingCarts,
     cartItems,
-    shelves,
+    shelves: shelves.map(withNames),
   }
 }
 
@@ -2344,14 +2417,16 @@ export async function importLocalData(
     await importLocations(payload, strategy)
     await db.items.bulkAdd((payload.items as Item[]).map(deserializeItem))
     await importItemStocks(payload, itemIdsOf(payload.items))
-    await db.vendors.bulkAdd(payload.vendors as Vendor[])
+    await db.vendors.bulkAdd((payload.vendors as Vendor[]).map(withBackupNames))
     await db.recipes.bulkAdd(
       (payload.recipes as Recipe[]).map((r) =>
         deserializeRecipe(r as unknown as Record<string, unknown>),
       ),
     )
-    await db.tagTypes.bulkAdd(payload.tagTypes as TagType[])
-    await db.tags.bulkAdd(payload.tags as Tag[])
+    await db.tagTypes.bulkAdd(
+      (payload.tagTypes as TagType[]).map(withBackupNames),
+    )
+    await db.tags.bulkAdd((payload.tags as Tag[]).map(withBackupNames))
     await db.inventoryLogs.bulkAdd(
       (payload.inventoryLogs as InventoryLog[]).map((log) => ({
         ...log,
@@ -2373,7 +2448,7 @@ export async function importLocalData(
     await importLocalCartItems(payload.cartItems as CartItem[], 'add')
     await db.shelves.bulkAdd(
       ((payload.shelves ?? []) as Shelf[]).map((s) => ({
-        ...s,
+        ...withBackupNames(s),
         createdAt:
           s.createdAt instanceof Date
             ? s.createdAt
@@ -2393,7 +2468,9 @@ export async function importLocalData(
   }
 
   const existing = await fetchLocalExistingData()
-  const conflicts = detectConflicts(payload, existing)
+  // Only the ids of the conflicts are read here, never the names, so the
+  // language does not matter.
+  const conflicts = detectConflicts(payload, existing, 'en')
 
   if (strategy === 'skip') {
     const { toCreate } = partitionPayload(payload, conflicts, 'skip')
@@ -2405,17 +2482,25 @@ export async function importLocalData(
     // Only the newly created items get their stock — conflicting items were
     // skipped, so the stock they already have stays as it is.
     await importItemStocks(payload, itemIdsOf(toCreate.items))
-    await db.vendors.bulkAdd(toCreate.vendors as Vendor[], { allKeys: false })
+    await db.vendors.bulkAdd(
+      (toCreate.vendors as Vendor[]).map(withBackupNames),
+      { allKeys: false },
+    )
     await db.recipes.bulkAdd(
       (toCreate.recipes as Recipe[]).map((r) =>
         deserializeRecipe(r as unknown as Record<string, unknown>),
       ),
       { allKeys: false },
     )
-    await db.tagTypes.bulkAdd(toCreate.tagTypes as TagType[], {
+    await db.tagTypes.bulkAdd(
+      (toCreate.tagTypes as TagType[]).map(withBackupNames),
+      {
+        allKeys: false,
+      },
+    )
+    await db.tags.bulkAdd((toCreate.tags as Tag[]).map(withBackupNames), {
       allKeys: false,
     })
-    await db.tags.bulkAdd(toCreate.tags as Tag[], { allKeys: false })
     await db.inventoryLogs.bulkAdd(
       (toCreate.inventoryLogs as InventoryLog[]).map((log) => ({
         ...log,
@@ -2439,7 +2524,7 @@ export async function importLocalData(
     await importLocalCartItems(payload.cartItems as CartItem[], 'add')
     await db.shelves.bulkAdd(
       ((toCreate.shelves ?? []) as Shelf[]).map((s) => ({
-        ...s,
+        ...withBackupNames(s),
         createdAt:
           s.createdAt instanceof Date
             ? s.createdAt
@@ -2516,15 +2601,23 @@ export async function importLocalData(
   await db.items.bulkAdd((toCreate.items as Item[]).map(deserializeItem), {
     allKeys: false,
   })
-  await db.vendors.bulkAdd(toCreate.vendors as Vendor[], { allKeys: false })
+  await db.vendors.bulkAdd(
+    (toCreate.vendors as Vendor[]).map(withBackupNames),
+    { allKeys: false },
+  )
   await db.recipes.bulkAdd(
     (toCreate.recipes as Recipe[]).map((r) =>
       deserializeRecipe(r as unknown as Record<string, unknown>),
     ),
     { allKeys: false },
   )
-  await db.tagTypes.bulkAdd(toCreate.tagTypes as TagType[], { allKeys: false })
-  await db.tags.bulkAdd(toCreate.tags as Tag[], { allKeys: false })
+  await db.tagTypes.bulkAdd(
+    (toCreate.tagTypes as TagType[]).map(withBackupNames),
+    { allKeys: false },
+  )
+  await db.tags.bulkAdd((toCreate.tags as Tag[]).map(withBackupNames), {
+    allKeys: false,
+  })
   await db.inventoryLogs.bulkAdd(
     (toCreate.inventoryLogs as InventoryLog[]).map((log) => ({
       ...log,
@@ -2544,7 +2637,7 @@ export async function importLocalData(
   )
   await db.shelves.bulkAdd(
     ((toCreate.shelves ?? []) as Shelf[]).map((s) => ({
-      ...s,
+      ...withBackupNames(s),
       createdAt:
         s.createdAt instanceof Date
           ? s.createdAt
@@ -2561,14 +2654,16 @@ export async function importLocalData(
   // Every payload item was written (created or replaced), so all of the
   // payload's stock rows apply.
   await importItemStocks(payload, itemIdsOf(payload.items))
-  await db.vendors.bulkPut(toUpsert.vendors as Vendor[])
+  await db.vendors.bulkPut((toUpsert.vendors as Vendor[]).map(withBackupNames))
   await db.recipes.bulkPut(
     (toUpsert.recipes as Recipe[]).map((r) =>
       deserializeRecipe(r as unknown as Record<string, unknown>),
     ),
   )
-  await db.tagTypes.bulkPut(toUpsert.tagTypes as TagType[])
-  await db.tags.bulkPut(toUpsert.tags as Tag[])
+  await db.tagTypes.bulkPut(
+    (toUpsert.tagTypes as TagType[]).map(withBackupNames),
+  )
+  await db.tags.bulkPut((toUpsert.tags as Tag[]).map(withBackupNames))
   await db.inventoryLogs.bulkPut(
     (toUpsert.inventoryLogs as InventoryLog[]).map((log) => ({
       ...log,
@@ -2590,7 +2685,7 @@ export async function importLocalData(
   await importLocalCartItems(payload.cartItems as CartItem[], 'set')
   await db.shelves.bulkPut(
     ((toUpsert.shelves ?? []) as Shelf[]).map((s) => ({
-      ...s,
+      ...withBackupNames(s),
       createdAt:
         s.createdAt instanceof Date
           ? s.createdAt
@@ -2644,19 +2739,24 @@ async function fetchCloudExistingData(
     client.query<GetShelvesQuery>({ query: GetShelvesDocument, fetchPolicy }),
   ])
 
+  // The 6 catalog lists go through the `deserialize*` helpers, not a cast, so
+  // each row has a names MAP (GraphQL answers a list of pairs). The conflict
+  // check compares those names (catalog names plan, tasks W.1 and W.5).
+  const rows = (list: readonly unknown[] | undefined) =>
+    (list ?? []) as Record<string, unknown>[]
   return {
-    items: (itemsResult.data?.items ?? []) as unknown as Item[],
-    tags: (tagsResult.data?.tags ?? []) as unknown as Tag[],
-    tagTypes: (tagTypesResult.data?.tagTypes ?? []) as unknown as TagType[],
-    vendors: (vendorsResult.data?.vendors ?? []) as unknown as Vendor[],
-    recipes: (recipesResult.data?.recipes ?? []) as unknown as Recipe[],
+    items: rows(itemsResult.data?.items).map(deserializeCloudItem),
+    tags: rows(tagsResult.data?.tags).map(deserializeTag),
+    tagTypes: rows(tagTypesResult.data?.tagTypes).map(deserializeTagType),
+    vendors: rows(vendorsResult.data?.vendors).map(deserializeVendor),
+    recipes: rows(recipesResult.data?.recipes).map(deserializeRecipe),
     inventoryLogs: (inventoryLogsResult.data?.inventoryLogs ??
       []) as unknown as InventoryLog[],
     shoppingCarts: (shoppingCartsResult.data?.allCarts ??
       []) as unknown as ShoppingCart[],
     cartItems: (allCartItemsResult.data?.allCartItems ??
       []) as unknown as CartItem[],
-    shelves: (shelvesResult.data?.shelves ?? []) as unknown as Shelf[],
+    shelves: rows(shelvesResult.data?.shelves).map(deserializeShelf),
   }
 }
 
@@ -3607,7 +3707,8 @@ export async function importCloudData(
 
     // `skip` and `replace` delete nothing.
     const existing = await fetchCloudExistingData(client)
-    const conflicts = detectConflicts(payload, existing)
+    // Only the ids of the conflicts are read here, never the names.
+    const conflicts = detectConflicts(payload, existing, 'en')
 
     if (strategy === 'skip') {
       const { toCreate } = partitionPayload(payload, conflicts, 'skip')

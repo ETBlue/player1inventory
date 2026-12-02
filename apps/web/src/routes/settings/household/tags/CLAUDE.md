@@ -18,7 +18,7 @@ Uses `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` for accessible d
 
 **Navigation:**
 
-Back button and post-action navigation use smart history tracking (same pattern as vendor detail pages). After successful save, automatically navigates back to previous page. Uses `useAppNavigation()` hook.
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the tag list. After successful save, it goes Back by the same rule (fallback `/`).
 
 **Entry point:** Click tag badge on tags list page (`/settings/household/tags`) to navigate to tag detail page.
 
@@ -50,3 +50,5 @@ A household `member` may read the catalog but not change it. The server checks e
 - **The Info form waits for the role before it mounts** (`isLoading`). Its name field has `autoFocus={!readOnly}`, and React focuses only on mount, so a form mounted read-only while the role loads would never take the focus for an owner. If the role cannot be read, the form shows read only, with no note.
 - **Search on the Items tab:** a member gets no `+ Create`, and a line under the search row says why: `items.createReadOnly` ("Only a household owner or manager can create a new item."). Same trigger as the button: a search with no exact match.
 - **Tests:** `routes/settings/household/catalogReadOnly.test.tsx` (list), `catalogDetailReadOnly.test.tsx` and `catalogInfoRoleArrives.test.tsx` (Info tab), `catalogItemsReadOnly.test.tsx` (Items tab). Each role test has a member and a manager who differ only in the household role.
+
+**Names in two languages** (catalog names PR 5): the tag and tag type name field is a `LocalizedNameField` with an **Other languages** fold, and a create stores the typed name under the app language. See `routes/settings/CLAUDE.md`, *The name field on the detail pages*.

@@ -173,6 +173,15 @@ export async function seedCloudFixture(
       items: fixture.items.map((item) => ({
         id: item.id,
         name: item.name,
+        // `ItemInput.names` is a list of pairs (`LocalizedNameInput`)
+        ...(item.names === undefined
+          ? {}
+          : {
+              names: Object.entries(item.names).map(([lang, value]) => ({
+                lang,
+                value,
+              })),
+            }),
         tagIds: item.tagIds ?? [],
         vendorIds: item.vendorIds ?? [],
         // `ItemInput` is CONFIGURATION ONLY since cloud locations PR 5 removed

@@ -218,7 +218,18 @@ test('user turning Consumable off on an item tracked in grams drops the opened s
   await expect(dialog).toBeVisible()
   await expect(dialog.getByText(/opened packs are removed/i)).toBeVisible()
   await expect(dialog.getByText('250 → 0', { exact: true })).toBeVisible()
-  await expect(dialog.getByText(/2000\D+4/)).toBeVisible()
+  // The new target and refill are fields (shelf design C29), with the
+  // suggested whole packs
+  await expect(
+    dialog.getByRole('spinbutton', { name: 'New target quantity at My Home' }),
+  ).toHaveValue('4')
+  const refill = dialog.getByRole('spinbutton', {
+    name: 'New refill threshold at My Home',
+  })
+  await expect(refill).toHaveValue('1')
+
+  // When the user types 2 as the new refill point (the suggested value is 1)
+  await refill.fill('2')
 
   // When the user confirms
   await dialog.getByRole('button', { name: /update & save/i }).click()
@@ -235,7 +246,7 @@ test('user turning Consumable off on an item tracked in grams drops the opened s
         r.refillThreshold,
       ])
     })
-    .toEqual([[2, 0, 4, 1]])
+    .toEqual([[2, 0, 4, 2]])
 
   // And the pantry card counts whole packs: 2 pieces of 4
   const pantry = new PantryPage(page)
@@ -594,12 +605,24 @@ async function scanConsumableUi(
   await injectAxe(page)
   await checkA11y(page, undefined, AXE_OPTIONS)
 
-  // The converted amounts dialog
+  // The converted amounts dialog, with its number fields (shelf design C29)
   await page.goto(`/items/${FLOUR}`)
   await page.getByRole('switch', { name: /^consumable$/i }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('alertdialog')).toBeVisible()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toBeVisible()
+  const target = dialog.getByRole('spinbutton', {
+    name: 'New target quantity at My Home',
+  })
+  await expect(target).toHaveValue('4')
   await injectAxe(page)
+  await checkDialogA11y(page, '[role="alertdialog"]')
+
+  // And with a field error
+  await target.fill('')
+  await expect(
+    dialog.getByText('Enter a whole number, 0 or more.'),
+  ).toBeVisible()
   await checkDialogA11y(page, '[role="alertdialog"]')
 }
 

@@ -14,18 +14,41 @@ import {
   createVendor,
 } from '@/db/operations'
 import { convertDetectedLanguage, type Language } from '@/lib/language'
-import type { TagColor } from '@/types'
+import type { LocalizedNames, TagColor } from '@/types'
 
 // The unit table by key, so a template item's unit key gives its names.
 const unitNamesByKey = new Map<UnitKey, Record<Language, string>>(
   templateUnits.map((unit) => [unit.key, unit.names]),
 )
 
-function unitName(
+/**
+ * One unit of a template item for `createItem`: the map with both languages
+ * (decision D9) and the name in the onboarding language as the mirror. No
+ * key: no unit, so nothing is sent.
+ */
+function unitFields(
+  field: 'packageUnit' | 'measurementUnit',
   key: UnitKey | undefined,
   language: Language,
-): string | undefined {
-  return key === undefined ? undefined : unitNamesByKey.get(key)?.[language]
+): Record<string, string | LocalizedNames> {
+  const names = key === undefined ? undefined : unitNamesByKey.get(key)
+  if (names === undefined) return {}
+  return { [`${field}Names`]: { ...names }, [field]: names[language] }
+}
+
+/**
+ * The names of a template row: both languages (decision D9, also when they
+ * are the same, like IKEA), and the name in the onboarding language. The
+ * local writers keep the sent `name` as the mirror when it is one of the
+ * map's names (`mirrorWithMap` in lib/catalogNameWrites.ts). Since catalog
+ * names PR 4 the screens show the map in the app language, not the mirror;
+ * the mirror is still what an old bundle or an old backup reader sees.
+ */
+function templateNames(
+  names: Record<Language, string>,
+  language: Language,
+): { names: LocalizedNames; name: string } {
+  return { names: { ...names }, name: names[language] }
 }
 
 interface OnboardingSetupInput {
@@ -43,7 +66,8 @@ interface OnboardingSetupInput {
  * 3. Selected items with resolved tag IDs
  * 4. Selected vendors
  *
- * Names come from the template data (`row.names`), in the onboarding
+ * Names come from the template data (`row.names`): every row gets both
+ * languages (decision D9), and its mirror `name` is the onboarding
  * language: the language i18next shows when the mutation runs. The welcome
  * step sets it. This runs inside an async mutationFn, so it reads i18next
  * directly, not a React hook.
@@ -82,9 +106,8 @@ export function useOnboardingSetup() {
       // Step 1: Create tag types — track key → id for use in tags
       const tagTypeIdByKey = new Map<string, string>()
       for (const tt of templateTagTypes) {
-        const name = tt.names[language]
         const created = await createTagType({
-          name,
+          ...templateNames(tt.names, language),
           color: tt.color as TagColor,
         })
         tagTypeIdByKey.set(tt.key, created.id)
@@ -105,12 +128,15 @@ export function useOnboardingSetup() {
 
       while (pending.length > 0) {
         for (const tag of pending) {
-          const name = tag.names[language]
           const typeId = tagTypeIdByKey.get(tag.typeKey)
           if (!typeId) continue
 
-          const tagInput: { name: string; typeId: string; parentId?: string } =
-            { name, typeId }
+          const tagInput: {
+            names: LocalizedNames
+            name: string
+            typeId: string
+            parentId?: string
+          } = { ...templateNames(tag.names, language), typeId }
 
           if (tag.parentKey !== undefined) {
             const parentId = tagIdByKey.get(tag.parentKey)
@@ -137,29 +163,31 @@ export function useOnboardingSetup() {
 
       // Step 3: Create selected items with resolved tag IDs
       for (const templateItem of selectedItems) {
-        const name = templateItem.names[language]
         const tagIds = templateItem.tagKeys
           .map((key) => tagIdByKey.get(key))
           .filter((id): id is string => id !== undefined)
 
         // Units, amounts and the consume step come from the template item
         // (design decisions D15, D21). A unit is stored as its name in the
-        // onboarding language, read from the unit table by its key.
+        // onboarding language (the mirror) and a map with both languages,
+        // read from the unit table by its key.
         // `targetQuantity` is one package, counted in `targetUnit` (D25): `1`
         // for 'package', `amountPerPackage` for 'measurement' (milk: 936 mL).
         // template.test.ts checks every measurement item has an amount, so the
         // `?? 1` is only there for the type.
-        const packageUnit = unitName(templateItem.packageUnit, language)
-        const measurementUnit = unitName(templateItem.measurementUnit, language)
         const targetQuantity =
           templateItem.targetUnit === 'measurement'
             ? (templateItem.amountPerPackage ?? 1)
             : 1
         await createItem({
-          name,
+          ...templateNames(templateItem.names, language),
           tagIds,
-          ...(packageUnit !== undefined ? { packageUnit } : {}),
-          ...(measurementUnit !== undefined ? { measurementUnit } : {}),
+          ...unitFields('packageUnit', templateItem.packageUnit, language),
+          ...unitFields(
+            'measurementUnit',
+            templateItem.measurementUnit,
+            language,
+          ),
           ...(templateItem.amountPerPackage !== undefined
             ? { amountPerPackage: templateItem.amountPerPackage }
             : {}),
@@ -176,8 +204,7 @@ export function useOnboardingSetup() {
 
       // Step 4: Create selected vendors
       for (const templateVendor of selectedVendors) {
-        const name = templateVendor.names[language]
-        await createVendor(name)
+        await createVendor(templateNames(templateVendor.names, language))
         createdCount++
         reportProgress()
       }

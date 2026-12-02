@@ -1,6 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { withSteps } from './step'
 
+type ManageKind = 'tags' | 'vendors' | 'recipes'
+
+const MANAGE_LINK_NAMES: Record<ManageKind, string> = {
+  tags: 'Manage tags',
+  vendors: 'Manage vendors',
+  recipes: 'Manage recipes',
+}
+
 export class ItemPage {
   readonly page: Page
 
@@ -14,7 +22,7 @@ export class ItemPage {
     // labelled "Name" (src/components/item/NewItemDialog/NewItemDialog.tsx). On the
     // item detail Info form it is a plain input also labelled "Name"
     // (src/components/item/ItemForm/ItemForm.tsx). getByLabel matches both.
-    await this.page.getByLabel('Name').fill(name)
+    await this.page.getByLabel('Name', { exact: true }).fill(name)
   }
 
   async fillWikidataUrl(url: string) {
@@ -90,6 +98,28 @@ export class ItemPage {
     await this.page.goto(`/items/${id}/${tab}`)
   }
 
+  getManageLink(kind: ManageKind): Locator {
+    // The gear link in the item top bar, left of Save, on the Tags, Vendors
+    // and Recipes tabs only. aria-label "Manage tags" / "Manage vendors" /
+    // "Manage recipes" (`items.detail.manage.*`, src/routes/items/$id.tsx).
+    // It opens the Settings list of that kind.
+    return this.page.getByRole('link', {
+      name: MANAGE_LINK_NAMES[kind],
+      exact: true,
+    })
+  }
+
+  async clickManageLink(kind: ManageKind) {
+    // Clicks the gear link and waits for the Settings list of that kind
+    // (/settings/household/{tags,vendors,recipes}). For a clean tab only:
+    // with an unsaved change the discard dialog opens first.
+    await this.getManageLink(kind).click()
+    await this.page.waitForURL(
+      (url) =>
+        url.pathname.replace(/\/$/, '') === `/settings/household/${kind}`,
+    )
+  }
+
   async navigateToStockTab() {
     // Stock fields (packed/unpacked, target, threshold, consume amount, package
     // unit, measurement, expiration) live on /items/$id/stock after the
@@ -136,7 +166,10 @@ export class ItemPage {
       .first()
       .click()
     // AddNameDialog label is "Name" (src/components/shared/AddNameDialog/AddNameDialog.tsx:48)
-    await this.page.getByRole('dialog').getByLabel('Name').fill(name)
+    await this.page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill(name)
     await this.page
       .getByRole('dialog')
       .getByRole('button', { name: /add tag/i })
@@ -213,7 +246,10 @@ export class ItemPage {
     // "New Vendor" button: src/routes/items/$id/vendors.tsx:155.
     await this.navigateToTab('vendors')
     await this.page.getByRole('button', { name: /new vendor/i }).click()
-    await this.page.getByRole('dialog').getByLabel('Name').fill(name)
+    await this.page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill(name)
     await this.page
       .getByRole('dialog')
       .getByRole('button', { name: /add/i })
@@ -245,7 +281,10 @@ export class ItemPage {
   async fillRecipeName(name: string) {
     // AddNameDialog input: label "Name", placeholder "e.g., Pasta Sauce, Smoothie"
     // (src/routes/items/$id/recipes.tsx, src/components/shared/AddNameDialog/AddNameDialog.tsx:48)
-    await this.page.getByRole('dialog').getByLabel('Name').fill(name)
+    await this.page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .fill(name)
   }
 
   async submitRecipeDialog() {

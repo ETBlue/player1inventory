@@ -72,7 +72,8 @@ import type { ItemStock, Prisma } from '@prisma/client'
  * | Caller | Authorized by |
  * |---|---|
  * | `upsertItemStock` (itemStock.resolver.ts) | `requireLocationRole` on the named location |
- * | `applyUnitSwitch` (itemStock.resolver.ts) | `requireLocationRole` on EVERY location the switch names, before the transaction opens |
+ * | `applyUnitSwitch` (itemStock.resolver.ts) | `requireLocationRole` on EVERY location the switch names, before the transaction opens (`requireStockConversions`, lib/stockConversions.ts) |
+ * | `applyShelfFilterPicks` (shelf.resolver.ts), with `stockConversions` | the same `requireStockConversions`, before the transaction opens |
  * | `checkout` (cart.resolver.ts) | `requireCartLocation`, which parses the location out of the cart id and calls `requireLocationRole` |
  * | `consumeRecipes` (recipe.resolver.ts) | `requireLocationRole` on `input.locationId` |
  *

@@ -10,6 +10,7 @@ import { db, ensureDefaultLocationRow } from '@/db'
 import { createItem, createLocation, createVendor } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 // Every group card renders its name as `aria-label` on an explicit
@@ -41,7 +42,7 @@ const stockItem = (name: string, vendorIds: string[], locationId: string) =>
     locationId,
   )
 
-describe('VendorGroupView location partition', () => {
+describe('VendorGroupView location partition', APP_TEST_TIMEOUT, () => {
   let queryClient: QueryClient
 
   beforeEach(async () => {
@@ -104,7 +105,7 @@ describe('VendorGroupView location partition', () => {
 
     // When the vendor group view renders
     renderVendorGroupView()
-    await screen.findByRole('button', { name: 'Alpine Mart' })
+    await screen.findByRole('button', { name: 'Alpine Mart' }, APP_LOAD_WAIT)
 
     // Then the two stocked-here vendors sit above the divider...
     expect(
@@ -145,7 +146,7 @@ describe('VendorGroupView location partition', () => {
     await stockItem('Bread', [bodega.id], DEFAULT_LOCATION_ID)
 
     renderVendorGroupView()
-    await screen.findByRole('button', { name: 'Alpine Mart' })
+    await screen.findByRole('button', { name: 'Alpine Mart' }, APP_LOAD_WAIT)
 
     // Then nothing sinks and no divider is rendered
     expect(screen.queryByText(/not stocked here/i)).not.toBeInTheDocument()
@@ -160,7 +161,7 @@ describe('VendorGroupView location partition', () => {
     await stockItem('Firewood', [], cabin.id)
 
     renderVendorGroupView()
-    await screen.findByRole('button', { name: 'Alpine Mart' })
+    await screen.findByRole('button', { name: 'Alpine Mart' }, APP_LOAD_WAIT)
 
     // Then the no-vendor bucket is not hidden — it sinks below the divider
     const noVendor = await screen.findByRole('button', { name: 'No vendor' })
@@ -177,7 +178,7 @@ describe('VendorGroupView location partition', () => {
     await stockItem('Firewood', [costco.id], cabin.id)
 
     renderVendorGroupView()
-    await screen.findByRole('button', { name: 'Alpine Mart' })
+    await screen.findByRole('button', { name: 'Alpine Mart' }, APP_LOAD_WAIT)
 
     // Then the bucket is genuinely empty and stays hidden
     expect(
@@ -228,7 +229,11 @@ describe('VendorGroupView location partition', () => {
     // Then the card counts Oil's stock, but not its target: 1 + 1 packed,
     // and only Milk's target of 2. With Oil's target the card would read
     // "2 / 7 pack".
-    const card = await screen.findByRole('button', { name: 'Alpine Mart' })
+    const card = await screen.findByRole(
+      'button',
+      { name: 'Alpine Mart' },
+      APP_LOAD_WAIT,
+    )
     expect(card).toHaveTextContent('2 / 2 pack')
     expect(card).toHaveTextContent('1 / 2 active')
   })

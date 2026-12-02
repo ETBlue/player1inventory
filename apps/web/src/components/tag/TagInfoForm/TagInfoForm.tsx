@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -10,11 +12,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
-import type { Tag, TagType } from '@/types'
+import { rowNames, sortRowsByName } from '@/lib/catalogNameRows'
+import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import type { TemplateSuggestion } from '@/lib/templateSuggestions'
+import {
+  type LocalizedNames,
+  normaliseNames,
+  type Tag,
+  type TagType,
+} from '@/types'
 
 // Sentinel value used in the Select to represent "no parent" (top-level).
 // Must not be empty string — Radix UI Select disallows empty string as SelectItem value.
@@ -30,11 +41,12 @@ interface TagInfoFormProps {
    * is enabled. The form swallows the rejection; the caller shows the
    * message (see docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
    */
-  onSave: (data: {
-    name: string
-    typeId: string
-    parentId?: string
-  }) => void | Promise<void>
+  onSave: (
+    data: NameSave & {
+      typeId: string
+      parentId?: string
+    },
+  ) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -53,11 +65,24 @@ interface TagInfoFormProps {
   /** When true, the type Select is disabled — used in dialogs where the type is pre-set. */
   typeReadonly?: boolean
   /**
+   * `false` hides the "Other languages" fold. The Add Tag dialog passes it:
+   * a create shows the app-language field only, so the typed name is stored
+   * under the app language (catalog names, plan task F.2; decision D3).
+   */
+  fold?: boolean
+  /**
    * For a household member (households H5 task F.5): the inputs are
    * `readOnly` (the text can still be selected), selects are disabled, and
    * there is no Save button.
    */
   readOnly?: boolean
+  /**
+   * Show the tag template list under the name while the person types
+   * (catalog names, plan task P.2). The caller passes
+   * `usePermissions().canEditCatalog`, so a household member never gets it.
+   * Off on a read-only form. A pick does not change the name.
+   */
+  templateSuggestions?: boolean
 }
 
 export function TagInfoForm({
@@ -70,27 +95,51 @@ export function TagInfoForm({
   onSaved,
   onSaveControlChange,
   typeReadonly,
+  fold = true,
   readOnly = false,
+  templateSuggestions = false,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
 
-  const [name, setName] = useState(tag.name)
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2)
+  const [names, setNames] = useState<LocalizedNames>(() => rowNames(tag))
+  // The picked template (catalog names tasks P.2 and P.3). A pick does not
+  // change the name: it opens the apply dialog, and Apply writes the chosen
+  // names into this form as unsaved changes. Cancel changes nothing.
+  const [pickedTemplate, setPickedTemplate] =
+    useState<TemplateSuggestion<'tag'> | null>(null)
+  // The name input: the apply dialog puts the focus back here
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'tag',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    enabled: !readOnly,
+  })
   const [typeId, setTypeId] = useState(tag.typeId)
   // Represent "no parent" with sentinel; convert undefined/missing parentId to NO_PARENT
   const [parentId, setParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
   // Track the "committed" baseline — starts from the incoming tag prop but updates on save
   // so isDirty can collapse to false immediately after onSave() is called.
-  const [committedName, setCommittedName] = useState(tag.name)
+  const [committedNames, setCommittedNames] = useState<LocalizedNames>(() =>
+    rowNames(tag),
+  )
   const [committedTypeId] = useState(tag.typeId)
   const [committedParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
   const isDirty =
-    name !== committedName ||
+    // Every language counts, so a change in the fold alone is unsaved too
+    !sameNames(names, committedNames) ||
     typeId !== committedTypeId ||
     parentId !== committedParentId
 
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  // Required only when no language has a name (decision D5)
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -103,23 +152,23 @@ export function TagInfoForm({
   // whether it worked.
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
-    const trimmedName = name.trim()
+    const trimmed = normaliseNames(names)
     const resolvedParentId = parentId === NO_PARENT ? undefined : parentId
-    const previousName = committedName
+    const previousNames = committedNames
     const result = onSave({
-      name: trimmedName,
+      ...nameSave(names, language),
       typeId,
       ...(resolvedParentId !== undefined ? { parentId: resolvedParentId } : {}),
     })
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
-    setName(trimmedName)
-    setCommittedName(trimmedName)
+    setNames(trimmed)
+    setCommittedNames(trimmed)
     try {
       await result
       return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
-      setCommittedName(previousName)
+      setCommittedNames(previousNames)
       return false
     }
   }
@@ -135,18 +184,19 @@ export function TagInfoForm({
 
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      <div className="space-y-2">
-        <Label htmlFor="tag-name">{t('settings.tags.tag.nameLabel')}</Label>
-        <Input
-          id="tag-name"
-          autoFocus={!readOnly}
-          readOnly={readOnly}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="capitalize"
-          error={nameError}
-        />
-      </div>
+      <LocalizedNameField
+        ref={nameInputRef}
+        id="tag-name"
+        label={t('settings.tags.tag.nameLabel')}
+        value={names}
+        fold={fold}
+        autoFocus={!readOnly}
+        readOnly={readOnly}
+        inputClassName="capitalize"
+        error={nameError}
+        // `onChange`, the combobox props and the template list
+        {...nameSuggestions}
+      />
 
       <div className="space-y-2">
         <Label htmlFor="tag-type">{t('settings.tags.tag.typeLabel')}</Label>
@@ -164,21 +214,11 @@ export function TagInfoForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {[...tagTypes]
-              .sort((a, b) =>
-                a.name.localeCompare(b.name, undefined, {
-                  sensitivity: 'base',
-                }),
-              )
-              .map((type) => (
-                <SelectItem
-                  key={type.id}
-                  value={type.id}
-                  className="capitalize"
-                >
-                  {type.name}
-                </SelectItem>
-              ))}
+            {sortRowsByName(tagTypes, language).map((type) => (
+              <SelectItem key={type.id} value={type.id} className="capitalize">
+                {displayName(type)}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -204,7 +244,7 @@ export function TagInfoForm({
                 className="capitalize"
                 style={{ marginLeft: `${option.depth}rem` }}
               >
-                {option.name}
+                {displayName(option)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -221,6 +261,16 @@ export function TagInfoForm({
           {t('common.save')}
         </Button>
       )}
+      <ApplyTemplateDialog
+        returnFocusRef={nameInputRef}
+        entry={pickedTemplate}
+        current={{ names }}
+        onApply={(next) => {
+          setNames(next.names)
+          setPickedTemplate(null)
+        }}
+        onCancel={() => setPickedTemplate(null)}
+      />
     </form>
   )
 }

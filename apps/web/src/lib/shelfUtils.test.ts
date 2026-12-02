@@ -166,6 +166,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     expect(axes).toHaveLength(2)
     expect(axes.map((a) => a.typeName).sort()).toEqual(['Category', 'Storage'])
@@ -182,6 +183,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     expect(axes[0]?.metBy).toBe('frozen')
   })
@@ -204,6 +206,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     // metBy names the CONFIGURED id, not the descendant the item actually carries —
     // the configured id is what a write would have to add, and it is already implied.
@@ -218,6 +221,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     expect(axes[0]?.metBy).toBeUndefined()
   })
@@ -230,6 +234,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     expect(axes[0]?.options).toEqual([{ id: 'v1', name: 'Costco', depth: 0 }])
   })
@@ -242,6 +247,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     expect(axes[0]?.metBy).toBe('v2')
   })
@@ -255,6 +261,7 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       held,
+      'en',
     )
     expect(axes[0]?.metBy).toBe('r1')
   })
@@ -267,13 +274,14 @@ describe('deriveFilterAxes', () => {
       tagTypes,
       vendors,
       recipes,
+      'en',
     )
     expect(axes.map((a) => a.kind)).toEqual(['tag', 'vendor', 'recipe'])
   })
 
   it('returns no axes for an empty config', () => {
     expect(
-      deriveFilterAxes(item(), {}, tags, tagTypes, vendors, recipes),
+      deriveFilterAxes(item(), {}, tags, tagTypes, vendors, recipes, 'en'),
     ).toEqual([])
   })
 
@@ -292,7 +300,15 @@ describe('deriveFilterAxes', () => {
       { id: 'fridge', name: 'Fridge', typeId: 'tt-sto' },
     ]
     const optionsOf = (tagIds: string[]) =>
-      deriveFilterAxes(item(), { tagIds }, treeTags, tagTypes, vendors, recipes)
+      deriveFilterAxes(
+        item(),
+        { tagIds },
+        treeTags,
+        tagTypes,
+        vendors,
+        recipes,
+        'en',
+      )
         .find((a) => a.key === 'tt-cat')
         ?.options.map((o) => `${o.id}@${o.depth}`)
 
@@ -345,6 +361,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
+        'en',
       )
       expect(axes[0]?.metBy).toBe('dairy')
     })
@@ -357,6 +374,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
+        'en',
       )
       expect(axes.map((a) => a.options)).toEqual([
         [
@@ -378,6 +396,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
+        'en',
       )[0]
       expect(axis?.options.length).toBe(5)
       for (const option of axis?.options ?? []) {
@@ -465,6 +484,7 @@ describe('deriveFilterAxes', () => {
         tagTypes,
         vendors,
         recipes,
+        'en',
       )
       expect(axes.every((a) => a.metBy !== undefined)).toBe(
         matchesFilterConfig(testItem, config, recipes, tagSet),
@@ -613,5 +633,58 @@ describe('countSelectedFilters', () => {
       countSelectedFilters({ tagIds: [], vendorIds: [], recipeIds: [] }),
     ).toBe(0)
     expect(countSelectedFilters(undefined)).toBe(0)
+  })
+})
+
+describe('deriveFilterAxes names (catalog names D.3)', () => {
+  it('builds every shown name in the language the caller passes', () => {
+    // Given rows with both names, the mirror EN, and a TW app
+    const axes = deriveFilterAxes(
+      {
+        id: 'milk',
+        name: 'Milk',
+        tagIds: [],
+        vendorIds: [],
+        consumeAmount: 1,
+        targetUnit: 'package',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      { tagIds: ['dairy'], vendorIds: ['costco'], recipeIds: ['pancakes'] },
+      [
+        {
+          id: 'dairy',
+          name: 'Dairy',
+          names: { en: 'Dairy', tw: '乳製品' },
+          typeId: 'category',
+        },
+      ],
+      [
+        {
+          id: 'category',
+          name: 'Category',
+          names: { en: 'Category', tw: '類別' },
+          color: TagColor.blue,
+        },
+      ],
+      [{ id: 'costco', name: 'Costco', names: { en: 'Costco', tw: '好市多' } }],
+      [
+        {
+          id: 'pancakes',
+          name: 'Pancakes',
+          names: { en: 'Pancakes', tw: '鬆餅' },
+          items: [],
+        },
+      ],
+      'tw',
+    )
+
+    // Then the tag type, tag, vendor and recipe names are the TW ones
+    expect(axes.map((axis) => axis.typeName ?? '')).toEqual(['類別', '', ''])
+    expect(axes.map((axis) => axis.options.map((o) => o.name))).toEqual([
+      ['乳製品'],
+      ['好市多'],
+      ['鬆餅'],
+    ])
   })
 })

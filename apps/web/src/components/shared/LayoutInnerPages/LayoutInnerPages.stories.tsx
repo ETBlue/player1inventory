@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { Info, Store, Tags } from 'lucide-react'
+import { Info, Settings, Store, Tags } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LayoutInnerPages } from '.'
 
@@ -38,6 +38,26 @@ export const WithToolbarEnd: Story = {
       </Button>
     ),
     children: <div className="p-4">Main content area</div>,
+  },
+}
+
+// The item page's top bar on its Tags, Vendors and Recipes tabs
+// (routes/items/$id.tsx): a gear icon link to the Settings list, then Save.
+// A plain `<a>` here, because a story has no router.
+export const WithIconLinkAndSave: Story = {
+  args: {
+    title: 'Milk',
+    toolbarEnd: (
+      <>
+        <Button asChild variant="neutral-ghost" size="icon">
+          <a href="#settings-tags" aria-label="Manage tags">
+            <Settings aria-hidden="true" />
+          </a>
+        </Button>
+        <Button>Save</Button>
+      </>
+    ),
+    children: <div className="p-4">Tags tab content</div>,
   },
 }
 

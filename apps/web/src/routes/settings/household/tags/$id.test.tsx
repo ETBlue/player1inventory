@@ -96,7 +96,7 @@ describe('Tag Detail - Info Tab', () => {
 
     // Wait for form to load with tag data
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toHaveValue('Dairy')
+      expect(screen.getByLabelText(/^name$/i)).toHaveValue('Dairy')
     })
 
     // Then the Save button is disabled when form is clean
@@ -156,11 +156,11 @@ describe('Tag Detail - Info Tab', () => {
     renderInfoTab(tag.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user changes tag name
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Updated Tag')
 
@@ -187,11 +187,11 @@ describe('Tag Detail - Info Tab', () => {
     renderInfoTab(tag.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user changes tag name without saving
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -226,10 +226,10 @@ describe('Tag Detail - Info Tab', () => {
     renderInfoTab(tag.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -271,10 +271,10 @@ describe('Tag Detail - Info Tab', () => {
     renderInfoTab(tag.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -323,11 +323,11 @@ describe('Tag Detail - Info Tab', () => {
     renderInfoTab(tag.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user edits name
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -365,14 +365,14 @@ describe('Tag Detail - Info Tab', () => {
 
     // Then no discard dialog appears
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
     expect(
       screen.queryByRole('heading', { name: /unsaved changes/i }),
     ).not.toBeInTheDocument()
 
     // And name input shows original value
-    expect(screen.getByLabelText(/name/i)).toHaveValue('Test Tag')
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Test Tag')
   })
 
   it('user sees discard dialog when clicking back button with unsaved changes', async () => {
@@ -388,10 +388,10 @@ describe('Tag Detail - Info Tab', () => {
     renderInfoTab(tag.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -512,7 +512,7 @@ describe('Tag Detail - Tab Navigation', () => {
 
     // When on Info tab
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user clicks Items tab
@@ -539,7 +539,7 @@ describe('Tag Detail - Tab Navigation', () => {
 
     // Then shows Info tab content
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
   })
 })

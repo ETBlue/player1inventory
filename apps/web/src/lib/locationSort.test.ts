@@ -63,16 +63,27 @@ describe('sortLocations', () => {
     ])
   })
 
-  it('sorts tw names with zh-TW, by stroke count', () => {
-    // 書 (U+66F8, 10 strokes) comes before 木 (U+6728, 4 strokes) by code
-    // point, and after it by stroke count. `en` keeps the code point order,
-    // so the two languages must give different answers.
+  it('sorts tw names in Zhuyin order, with the shared name collator', () => {
+    // 米 (ㄇ, 6 strokes) and 牛 (ㄋ, 4 strokes): Zhuyin puts 米 first,
+    // stroke count puts 牛 first. `en` keeps the code point order
+    // (牛 U+725B before 米 U+7C73), so the two languages differ.
     const rows: SortableLocation[] = [
-      { id: 'loc-1', name: '書', order: 0 },
-      { id: 'loc-2', name: '木', order: 1 },
+      { id: 'loc-1', name: '牛', order: 0 },
+      { id: 'loc-2', name: '米', order: 1 },
     ]
-    expect(names(sortLocations(rows, 'name', 'tw'))).toEqual(['木', '書'])
-    expect(names(sortLocations(rows, 'name', 'en'))).toEqual(['書', '木'])
+    expect(names(sortLocations(rows, 'name', 'tw'))).toEqual(['米', '牛'])
+    expect(names(sortLocations(rows, 'name', 'en'))).toEqual(['牛', '米'])
+  })
+
+  it('sorts numbers in names by value', () => {
+    const rows: SortableLocation[] = [
+      { id: 'loc-1', name: 'Shelf 10', order: 0 },
+      { id: 'loc-2', name: 'Shelf 2', order: 1 },
+    ]
+    expect(names(sortLocations(rows, 'name', 'en'))).toEqual([
+      'Shelf 2',
+      'Shelf 10',
+    ])
   })
 
   it('sorts by last updated, newest first, with no date last', () => {

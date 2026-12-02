@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **22**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **23**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -170,6 +170,93 @@ the two quantities.
 value, a stored `true` with target 0 and a stored `false` with target 5, so "derive where
 missing" differs from "derive everywhere") and a fresh database. `upgradeV21.test.ts` now
 checks `verno` is at least 21, not exactly 21.
+
+### v23 — catalog names in two languages
+
+Catalog names PR 3, task W.2 (`docs/features/items/2026-11-28-catalog-name-i18n-design.md`,
+plan `2026-11-29-catalog-name-i18n-plan.md`). Same stores as 22 (the maps are not indexed).
+The upgrade gives each row of `items`, `tags`, `tagTypes`, `vendors`, `recipes` and `shelves`
+a `names` map, and each item `packageUnitNames` and `measurementUnitNames`. It gives the
+same result as the cloud migration `20261130000000_add_catalog_names` for the same rows:
+
+| Step | What |
+|---|---|
+| the sort | `namesFromLegacyName(name)`: the trimmed name under `tw` when it holds a Han character, else under `en`. A blank name or unit gives `{}`. A unit map `{}` means "no unit" |
+| the template fill | `fillMissingName` with the lists of `catalogNameFill()` (`lib/catalogNameFill.ts`): a whole template name (trimmed, case-insensitive) gets the other language. Items, tags, tag types and vendors only; recipes and shelves get no fill |
+| units | one call with `unitsTwToEn` (all 44). `fillMissingName` tries both directions with the list it gets, and sets a language only when ONE pair matches, so `piece` (14 TW units) gets no TW name, and `顆` gets `en: 'piece'`. (A second call with `unitsEnToTw` (28) changed nothing and was removed in plan task W.3) |
+
+The old `name`, `packageUnit` and `measurementUnit` fields are not changed: they are mirrors.
+
+**Only when missing.** A row that already has `names` (or a unit map) keeps it, so the
+upgrade is idempotent. A stored `names: {}` is kept too; `withNames` reads it as missing.
+
+**Readers do not rely on the backfill.** `withNames` and `withItemNames` (`lib/catalogRows.ts`)
+build a missing map from the old field on every read, because E2E seeds and old backups
+still write rows with `name` only.
+
+**`on('populate')` needed no change.** A fresh database has no catalog rows at populate
+time. `upgradeV23.test.ts` checks a version-22 database whose rows tell a right fill from a
+wrong one: "Milk" as a tag, vendor, recipe and shelf name (a template ITEM name, so a wrong
+list or a fill on recipes and shelves would add a TW name), a row with `names: { en: 'X' }`
+and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh database.
+
+**No import cycle.** `index.ts` imports `lib/catalogNameFill.ts`, which imports
+`data/template.ts`, `data/units.ts` and `@/types` only. None of them imports `db/` or i18n.
+
+### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
+
+**Every read of the 6 catalog models goes through `withNames`** (or `withItemNames` for
+items, which also fills the two unit maps), in `lib/catalogRows.ts`. The 12 `get*` and list
+reads in `operations.ts` call it, and so do the import's existing-data read and the local
+export. A row with no `names`, or with a map that holds no name (`{}`, only unknown
+languages), gets `namesFromLegacyName(name)`. A unit map `{}` is kept: it means "no unit".
+`names` is still OPTIONAL in the types (`packages/types/src/index.ts`). The plan made it
+required in PR 4; PR 4 left it optional, because every display helper reads
+`namesOrLegacy(row.names, row.name)` and many test fixtures have `name` only.
+
+**Every write of the 6 models goes through `lib/catalogNameWrites.ts`**, the local twin of
+the server's `apps/server/src/lib/catalogNames.ts`. The 6 creates call `namesForCreate`; the
+6 updates call `withNameUpdate`, which calls `namesForWrite` and, for items, `unitForWrite`.
+`updateItem` and `applyUnitSwitchBatch` both reach it through `writeItemUpdate`. A create
+takes `{ names }` (the web's create paths, since catalog names PR 5) or `{ name }` alone
+(imports and tests) (`NameInput`); `createVendor` also takes a plain string. The 6 creates and `setItemRecipesBatch` return rows with their maps.
+
+**The local mirror rule.** The old `name`, `packageUnit` and `measurementUnit` are mirrors.
+Since catalog names PR 4 no screen of this bundle reads them (`useDisplayName`,
+`useUnitName`), but an old bundle and an old backup reader still do. So the mirror must be
+the value such a screen should show:
+
+| The write sends | The map | The mirror |
+|---|---|---|
+| only `name` (not blank) | `namesWithLegacyName(stored map, name)`: the other language stays | the trimmed name that was SENT |
+| a blank `name` | the stored map | `mirrorName(map)` |
+| `names` (and maybe `name`) | `normaliseNames(names)`; an empty map throws `Error('A name needs at least one non-empty value.')` | `mirrorWithMap`: the sent `name` when it is one of the map's names, else `mirrorName(map)` (EN first) |
+| only a unit (not blank) | `namesWithLegacyName(stored unit map, unit)` | the trimmed unit that was SENT |
+| a unit key set to `undefined`, `null` or blank | `{}` | the key is left out; Dexie deletes a key set to `undefined` |
+| a unit map | `normaliseNames(map)`; `{}` is allowed and means "no unit" | `mirrorWithMap`, as for names; no mirror key for `{}` |
+
+Two rows differ from the server on purpose:
+
+- **`mirrorWithMap`** (onboarding, task W.5). The server ignores `name` when `names` is sent.
+  Locally a write with a map AND the old field keeps the old field as the mirror when it is
+  one of the map's names. Onboarding sends both template languages and the name in the
+  onboarding language, so a TW user sees 牛奶, not Milk.
+- **"Only `name`" on a row with no stored map** reads `namesOrLegacy(names, name)`, not `{}`:
+  an E2E seed has no map, and its old name must stay in the other language.
+
+Without the "SENT" rows a TW user's save of 牛奶 on `{ en: 'Milk', tw: '牛奶' }` would show
+"Milk" (`docs/features/items/2026-11-30-bug-name-mirror-turns-english.md`, the same fix as
+the server's `bebb9602`). `catalogNameWrites.test.ts` uses `toStrictEqual`, because `toEqual`
+cannot tell "mirror key set to `undefined`" (Dexie deletes the stored key) from "no mirror
+key" (Dexie keeps the old value).
+
+**Dexie v23 and these writers must ship in the same release.** v23 runs once per database. A
+row written by the old writers after v23 ran would have no map, and only `withNames` would
+cover it.
+
+**The hooks never pass a stored map to these writers.** They drop the maps from `updates`
+(`withoutNameMaps`) and pass only a map the caller gave in `newNames`. See
+`src/hooks/CLAUDE.md`, *Catalog names*.
 
 ## The Item/ItemStock join
 

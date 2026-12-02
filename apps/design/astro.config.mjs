@@ -39,6 +39,11 @@ export default defineConfig({
             { label: 'Filter Pipeline', slug: 'patterns/filter-pipeline' },
             { label: 'Forms', slug: 'patterns/forms' },
             { label: 'Empty States', slug: 'patterns/empty-states' },
+            { label: 'Back Navigation', slug: 'patterns/back-navigation' },
+            {
+              label: 'Permissions and Read-only',
+              slug: 'patterns/permissions',
+            },
           ],
         },
         {

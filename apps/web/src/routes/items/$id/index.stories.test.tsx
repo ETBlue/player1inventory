@@ -32,7 +32,9 @@ describe('Item detail info tab stories smoke tests', () => {
 
   it('WithGlobalStockSettings renders the global measurement settings', async () => {
     render(<WithGlobalStockSettings />)
-    expect(await screen.findByLabelText(/measurement unit/i)).toHaveValue('ml')
+    expect(await screen.findByLabelText(/^measurement unit$/i)).toHaveValue(
+      'ml',
+    )
     expect(screen.getByLabelText(/amount per package/i)).toHaveValue(750)
   })
 
@@ -41,5 +43,16 @@ describe('Item detail info tab stories smoke tests', () => {
     expect(
       await screen.findByRole('switch', { name: /track in measurement/i }),
     ).toBeChecked()
+  })
+
+  it('Default shows no manage link in the top bar', async () => {
+    render(<Default />)
+    // Present first: the page has rendered its Save
+    expect(
+      await screen.findByRole('button', { name: /^save$/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /^manage /i }),
+    ).not.toBeInTheDocument()
   })
 })

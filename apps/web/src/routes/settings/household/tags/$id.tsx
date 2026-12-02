@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { TagLayoutProvider, useTagLayout } from '@/hooks/useTagLayout'
 import { useTags } from '@/hooks/useTags'
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/settings/household/tags/$id')({
 
 function TagDetailLayoutInner() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { id } = Route.useParams()
   const navigate = useNavigate()
   const router = useRouter()
@@ -77,7 +79,7 @@ function TagDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={tag.name}
+        title={displayName(tag)}
         icon={<Tags className="h-4 w-4 text-foreground-muted" />}
         onBack={handleBackClick}
         toolbarEnd={

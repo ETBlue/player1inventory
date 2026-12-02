@@ -10,6 +10,7 @@ const {
   MixedLogs,
   WithI18nKeyLogs,
   NewLogShapes,
+  NamesSnapshot,
 } = composeStories(stories)
 
 describe('Item log stories smoke tests', () => {
@@ -63,5 +64,20 @@ describe('Item log stories smoke tests', () => {
     expect(screen.getByText('Bought at Old Market')).toBeInTheDocument()
     expect(screen.getByText('Used in Bread, Pizza')).toBeInTheDocument()
     expect(screen.getByText('\u221230 g')).toBeInTheDocument()
+  })
+
+  it('NamesSnapshot shows deleted names from the map, in English', async () => {
+    render(<NamesSnapshot />)
+    expect(await screen.findByText('Bought at Old Market')).toBeInTheDocument()
+    expect(screen.getByText('Used in Pizza')).toBeInTheDocument()
+  })
+
+  it('WithPurchaseLogs shows no manage link in the top bar', async () => {
+    render(<WithPurchaseLogs />)
+    // Present first: the log rows have rendered
+    expect(await screen.findByText('Bought at Costco')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /^manage /i }),
+    ).not.toBeInTheDocument()
   })
 })

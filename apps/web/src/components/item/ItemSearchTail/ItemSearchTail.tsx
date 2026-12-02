@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { Button } from '@/components/ui/button'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { PantryItem } from '@/types'
 
 export interface ItemSearchTailAction {
@@ -89,6 +90,7 @@ export function ItemSearchTail(props: ItemSearchTailProps) {
     notStockedHereReadOnly,
   } = props
   const { t } = useTranslation()
+  const displayName = useDisplayName()
 
   if (!hasVisibleTail(props)) return null
 
@@ -131,7 +133,7 @@ export function ItemSearchTail(props: ItemSearchTailProps) {
         // of identically-named buttons to a screen reader and to a role query.
         aria-label={t('items.searchTail.rowAction', {
           action: action.label,
-          name: item.name,
+          name: displayName(item),
         })}
         disabled={!!action.pendingItemId}
         isLoading={action.pendingItemId === item.id}

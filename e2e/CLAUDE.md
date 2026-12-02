@@ -409,7 +409,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (46 on 2026-11-29) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (48 on 2026-11-30, after catalog names PR 4) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 8 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -922,8 +922,11 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 46 files today, of 50 spec files** (`e2e/playwright.config.ts`,
-measured 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
+**The cloud list (`CLOUD_SPECS`) is 50 files today, of 54 spec files** (measured 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
+48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
+47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
+46 of 50 on 2026-11-29 after catalog names PR 2 task S.6 added `catalog-names-api.spec.ts`;
 45 of 49 on 2026-11-28 after the item relations Save task B.8 added `item-relations-save.spec.ts`;
 44 on 2026-11-27 after the "Active here" switch task W.6 added `item-stock-active.spec.ts`;
 40 on 2026-11-23, 40 after households H7b task M.5, 39 on 2026-11-21 after households H7
@@ -936,7 +939,7 @@ grows most weeks:
 awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts | grep -c "spec\.ts'"
 ```
 
-It gave **45** on 2026-11-28 (44 on 2026-11-27, 40 on 2026-11-23). The `awk` range matters: the file holds more than one such
+It gave **48** on 2026-11-30 (45 on 2026-11-28, 44 on 2026-11-27, 40 on 2026-11-23). The `awk` range matters: the file holds more than one such
 list (`local`'s `testIgnore`, `CLOUD_SPECS`, `pwa`'s `testMatch`), and a grep over the
 whole file counts them all (56 instead of 37 on 2026-11-20). **The range changed on
 2026-11-23** (E2E speed plan task S.8): the cloud list moved into `const CLOUD_SPECS`, so
@@ -1471,7 +1474,8 @@ What the number has been, so you can see how fast it moves rather than reuse a f
 | 2026-11-21 | `feature/households-h7a`, after task L.6 (`household-switch.spec.ts`, 6). `local` still collects 189 in 23 files | 210 (39 of 43 files) |
 | 2026-11-22 | `feature/households-h7b`, after task M.5 (`location-sort.spec.ts`, 7; 1 more in `settings/locations.spec.ts`, which runs in `local` only). `local` collects 190 in 23 files, `pwa` 73 in 2 | 218 (40 of 44 files) |
 | 2026-11-27 | `feature/item-stock-active-web`, after task W.6 (`item-stock-active.spec.ts`, 4). `local` collects 226 in 27 files, `pwa` 77 in 2 | 252 (44 of 48 files) |
-| 2026-11-29 | `feature/catalog-name-i18n-server`, after task S.6 (`catalog-names-api.spec.ts`, 7, cloud only). `local` collects 234 in 28 files | **266** (46 of 50 files) |
+| 2026-11-29 | `feature/catalog-name-i18n-server`, after task S.6 (`catalog-names-api.spec.ts`, 7, cloud only). `local` collects 234 in 28 files | 266 (46 of 50 files) |
+| 2026-11-30 | `feature/quick-edit-stock-settings`, after task Q.10, on `develop` with catalog names PR 3 and the settings link and Back plan (`settings-link-back.spec.ts`, 5). Q.9 added `quick-edit-stock-settings.spec.ts`, 11 (9 run in `local`). `local` collects 254 in 30 files, `pwa` 79 in 2 | **284** (48 of 52 files) |
 
 H5a added 9 tests and removed 1. All of them RUN only in `cloud`; the six in the two
 shared spec files are also collected (and skipped) in `local`, which went 184 → 189: 3 in `location-switcher.spec.ts` (task
@@ -1661,7 +1665,10 @@ square per piece on the pantry after a new page load (the item is seeded CONSUMA
 squares prove the save); a gram item shows the converted amounts dialog and ends as whole
 packs; the Not consumable filter on a cart keeps only the non-consumable item and survives a
 reload; and axe scans, light and dark, of the pantry with a count bar, the open Consumable
-menu, the Info tab with the switch off and the converted amounts dialog.
+menu, the Info tab with the switch off and the converted amounts dialog. Since 2026-12-02 (shelf plan,
+task E.5) the Flour test reads the Info tab dialog's number fields ("New target quantity at My Home"
+4, "New refill threshold at My Home" 1), types 2 as the refill point, and reads `[2, 0, 4, 2]`
+back; the axe scan of that dialog runs twice, with the fields and with a field error.
 
 Since 2026-11-26 (the Amount field) it also checks, in both projects: the gram item's switch
 drops the 250 g opened stock and stores `[packed 2, unpacked 0, target 4, refill 1]` (read
@@ -1782,13 +1789,95 @@ this branch because the badges became focusable). The last task of PR B fixed th
 old layout all 4 Tags tab scans in `local` failed on `target-size`; with the fix they and
 the 2 `pwa` scans pass.
 
+### `settings-link-back.spec.ts` — the item settings link and the one Back rule (2026-11-30)
+
+Added by task B.9 of `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`.
+Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: no lock, race or
+socket). 5 tests:
+
+| Test | What it proves |
+|---|---|
+| 1, desktop | Pantry `/?q=milk` → Milk Tags tab → **Manage tags** → tag "Dairy" → **Go back** (the Tags list) → sidebar **Back** (the item Tags tab) → **Go back** (Pantry, with `q=milk`) |
+| 2, phone | the same at 390×844, with the Tags list's own **Go back** instead of the sidebar |
+| 3 | the browser's Back (`page.goBack()`) from the Tags list, then the app's Back on the item, lands on Pantry, not on the Tags list (no loop) |
+| 4 | Back from the Vendors list (opened from the sidebar) skips the Tags list (same level) and lands on the item Tags tab |
+| 5, cloud only | the location page's **Back to locations** goes to the Locations list, then the sidebar Back goes to Pantry. The only real-SQL run of the location Back |
+
+**Every test starts on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
+Back, so a Back that lands on `/` could be the fallback. Only the search string proves that
+Back read the page history. Every landing is read with `expect.poll` on the URL, so a wrong
+landing fails with its own path. The page object has `getManageLink` and `clickManageLink`
+(`e2e/pages/ItemPage.ts`).
+
+**Test 5 is coverage, not a negative control** (the plan expected a negative control). With
+the old fixed link put back, the sidebar Back on the Locations list finds the location page
+as its opener and goes back there, so the test goes red.
+
+Also from B.9: `shopping.spec.ts` has `user goes Back from a cart to the Shopping list with
+the sort they chose` (sort A–Z, open the cart, Go back, `sort=alpha`), and `a11y.spec.ts`
+checks that the gear link is on screen before the six item Tags, Vendors and Recipes scans,
+plus two new phone scans of the Tags tab, light and dark. No cloud axe scan: the link's
+markup is the same in both modes.
+
+### `quick-edit-stock-settings.spec.ts` — stock settings in the quick edit dialog (2026-11-30)
+
+Added by task Q.9 of `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`.
+Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: one write at a
+time, no lock race, the same reason as `item-stock-active.spec.ts`). Seeds through
+`helpers/fixture.ts`, two locations. In cloud, test 3 is the first real-SQL run of
+`applyUnitSwitch` from the pantry. 12 tests, 9 of them run in `local` (12 and 9 since the
+shelf plan's task E.5, 2026-12-02; 11 and 9 before):
+
+| Test | What it proves |
+|---|---|
+| 1 | change the package unit AND the packed amount, Update, the confirm is visible, Apply; after a reload the Info tab shows the new unit and `readStockAt` the new packed amount |
+| 2 | Cancel on the confirm writes nothing: the dialog still shows the typed unit (a present thing first), then the stored unit is read back unchanged |
+| 3 | Consumable off: the OTHER location's fractional target is rounded up too. Since 2026-12-02 (shelf plan, task E.5) the confirm shows Office's new Target and Refill as fields (`New target quantity at Office`, value 4), the active row as text with "Set in the quick edit." (`2.5 → 3`), and the test types 6 as Office's target; `readStockAt` reads 6 back |
+| 3b, cloud only | a location viewer (the owner demotes themself to `viewer` at Office with `setLocationRole`, through `makeGql`): Office's row is text with "You can view this location, but not change it.", Apply is off, and Rice and Office are read back unchanged. Shelf design C33 |
+| 4, cloud only | a household `member` (`addHouseholdMember` BEFORE `newUserContext` opens a page) sees the three settings read only, with the note |
+| 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
+| 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
+| 7, cloud only | an item tracked in grams: the Consumable switch is disabled and the Info tab line shows (owner decision P1) |
+| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
+
+The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
+`getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,
+`getQuickUpdateConsumeAmountInput`, `getQuickUpdateConsumeAmountButton`,
+`getSettingsConfirmDialog` and `applySettingsChange`. `confirmText(baseURL)` holds the full
+EN confirm sentence of each mode.
+
+**Trap: an axe scan during the section's open animation fails `target-size`.** The
+"Stock settings" section is a Radix Accordion with `overflow-hidden` and a 0.2 s
+`animate-accordion-down`. With the animation frozen at 116 to 120 ms, only the top 5 px of
+the consume amount stepper shows, and axe reports
+`target-size: button[aria-label="Decrease consume amount"]` (only Decrease: the input is
+painted over its right edge, so its visible area is smaller than Increase's). `toBeVisible`
+does not wait for this: a clipped field still has a bounding box. Under a high load average
+the page's animation clock moves only once per frame, so the scan can land in that window.
+It failed both `local` desktop scans in a gate at load 96. So `openQuickUpdateSettings`
+waits until every finite animation in the dialog has finished (`getAnimations` +
+`finished`), not for a fixed time. Do the same before scanning any accordion that opens
+with an animation.
+
+Mutation checks (task Q.9, each red in the project named):
+
+| Mutation | Red |
+|---|---|
+| the save hook writes nothing for the settings | tests 1, 3 and 5, in `local` and `cloud` |
+| the other locations left out of `stockConversions` | test 3, in both |
+| `canEdit: true` always | test 4, `cloud` (`toBeDisabled`: received enabled) |
+| plain `value + delta` in `stepConsumeAmount` | test 5, in both (`"0.30000000000000004"` shown) |
+| an emptied field steps from the last number | test 6, `local` (expected `0.1`, received `0.45`) |
+| a consume amount input height that does not match its buttons | test 6, `local` (the box is off by 2 px) |
+
 ### `catalog-names-api.spec.ts` — catalog names in two languages on real SQL (2026-11-29)
 
 Added by catalog names PR 2 (server), task S.6 (plan
 `docs/features/items/2026-11-29-catalog-name-i18n-plan.md`). Cloud only, no browser, like
 `location-scoped-writes.spec.ts`: it is in `CLOUD_SPECS` and in the `local` project's
 `testIgnore`. Not in `NEON_SPECS`: no lock, race or socket. Every call goes through
-`makeGql`, because the web documents do not select `names` yet (PR 3). 7 tests:
+`makeGql`. It was written before the web documents selected `names` (they do since catalog
+names PR 3, task W.4), and it tests the server rule, not a screen. 7 tests:
 
 | Test | What it proves |
 |---|---|
@@ -1808,6 +1897,150 @@ Added by catalog names PR 2 (server), task S.6 (plan
 |---|---|
 | `Tag: tagResolvers.Tag` removed from `apps/server/src/resolvers/index.ts` | tests 5, 6, 7 red: `Expected Iterable, but did not find one for field "Tag.names".` |
 | the `tag` case of `storedNamesOf` answers `[]` instead of reading | test 7 red: the `tw` pair is missing from `names` |
+
+### `shelf-filter-consumable-api.spec.ts` — the shelf Consumable rule on real SQL (2026-12-02)
+
+Added by shelf PR A (server), task A.6 (plan
+`docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`). Cloud only, no browser:
+it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`. Every call goes through
+`makeGql`; the web does not send the rule yet (PR B). **Not in `NEON_SPECS`**: one write at a
+time, no lock race, no socket. 8 tests:
+
+| Test | What it proves |
+|---|---|
+| 1 | `createShelf` stores `consumable: notConsumable` in the JSONB column; `shelf(id:)` reads it back |
+| 2 | `updateShelf` with `filterConfig: { tagIds: [] }` (no key, an older app) keeps the rule; `consumable: null` removes it |
+| 3 | `applyShelfFilterPicks(consumable: false)` with a tag: the item is not consumable, has the tag, and has left its recipe |
+| 4 | `consumable: false` plus `addRecipeId`: `NOT_CONSUMABLE`, and the flag, the tag and the recipe link roll back |
+| 5 | `bulkCreateShelves` stores the rule |
+| 6 | `consumable: false` with `stockConversions` at Home and a new Office, seeded with different numbers (Home has opened stock): each row has its own new numbers, packed is unchanged |
+| 7 | the same plus a recipe pick: `NOT_CONSUMABLE`, and both stock rows roll back |
+| 8 | a fractional target for an item left not consumable: `INVALID_STOCK_CONVERSION`, nothing written |
+
+**Test 7 is the one only real SQL can prove.** The Prisma fake's `runInTransaction` restores
+every store whichever client wrote it, so a stock write through the global `prisma` instead
+of `tx` passes every unit test that uses it (measured in task A.3).
+
+First run: 8 passed in 6.6 s. Proved by mutation, each in `cloud`, restored from a copy:
+
+| Mutation (`apps/server/src/resolvers/shelf.resolver.ts`) | Red test, failure |
+|---|---|
+| `updateShelf` writes `filterConfig` as given (no `filterConfigForWrite`) | 2 (line 228): `toEqual`, the rule is gone after the older app's save |
+| the `tx.recipeItem.deleteMany` line removed | 3 (line 257) and 6 (line 331): `toEqual`, the recipe still holds the item |
+| `writeStockConversions(prisma, …)` instead of `tx` | 7 (line 361): `toEqual`, both stock rows kept the converted numbers after the refusal |
+| `checkStockConversions` not called | 8 (line 393): `Received promise resolved instead of rejected` |
+
+### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
+
+**A seed may write `name` only.** 8 files open a catalog Dexie store: 7 seed it
+(`a11y.spec.ts`, `item-list-state-restore.spec.ts`, `item-logs.spec.ts`, and
+`settings/recipes`, `shelves`, `tags`, `vendors.spec.ts`), and `onboarding.spec.ts` only reads
+the rows onboarding wrote. The seeds write rows with no `names`. That
+is fine: every local read goes through `withNames` (`apps/web/src/lib/catalogRows.ts`), which
+builds the map from `name`, so a row with only `name` shows that name on every screen. Add
+`names` to a seed only when the test checks a second language. PR 3 changed no seed. Since
+catalog names PR 4 task D.6, `FixtureItem.names` (optional) lets a fixture seed a map:
+`seedLocalFixture` writes it as given with `name` as the mirror; `seedCloudFixture` sends it
+as `names` pairs, and the server writes its own mirror (`mirrorName(map)`, EN first). So in
+cloud you cannot choose the mirror of a row whose map has an EN name. Count the files with the command in the plan's *Counts* table (it found 7 at
+`6525925b`; it finds 8 on 2026-11-30, `onboarding.spec.ts` being new).
+
+**Two round-trip tests check both names** (task W.5):
+
+| Spec | Test | What it pins |
+|---|---|---|
+| `settings/import-export-local.spec.ts` | *user can export and re-import an item with both names, and sees its name in the app language* | the file stores the map, and a local import keeps both names and the TW mirror. The pantry (EN app) shows "Milk", not the mirror 牛奶 (since PR 4 task D.3) |
+| `settings/import-export-cloud.spec.ts` | *user can export and re-import cloud items with both names, also an item whose mirror is TW* | both items come back with both names. Until PR 4 task D.5 a TW-mirrored item came back as `{ tw: '牛奶' }` only, and this test pinned that gap. Since D.5 its mirror is the EN name. First run in Playwright in the D.6 gate |
+
+### `catalog-names.spec.ts` — names in the app language (catalog names PR 4, 2026-11-30)
+
+Added by task D.6. Runs in `local` and `cloud` (in `CLOUD_SPECS`; not in `NEON_SPECS`: one
+seed and reads, no lock, race or socket). 4 tests:
+
+| Test | What it proves | What lets it fail |
+|---|---|---|
+| 1 | an item `{ en: 'Milk', tw: '牛奶' }` shows "Milk"; the language select in the 👤 sidebar view switches it to 牛奶 and back | the mirror is "Milk" in both modes, so a screen that showed the mirror would show "Milk" in TW too |
+| 2 | in an EN app, a search for 牛奶 lists Milk (by its EN name) and not Bread | the search text is in no shown name and not in the mirror |
+| 3 | 豆漿 (TW only) and Rice (EN only) show their one name in both apps | a screen that showed `names[appLanguage]` with no fallback would show an empty heading |
+| 4, local only | an init script builds a Dexie version 22 database with native IndexedDB (version 220, the v22 stores and indexes) holding `牛奶` with NO names map; the app opens it at 23; the EN app shows "Milk", and the stored row is `{ tw: '牛奶', en: 'Milk' }` | only the v23 template fill gives the row an EN name |
+
+**The plan's test 2 searched "milk" in a TW app. That cannot fail in cloud:** the server's
+mirror of `{ en: 'Milk', tw: '牛奶' }` is "Milk", so a search on the mirror would find it
+too. The spec searches the TW name in an EN app instead.
+
+Proved by mutation on 2026-11-30 in `local`, each restored from a copy: `useDisplayName`
+returning the mirror `name` turns tests 1, 3 and 4 red (`toBeVisible` on 牛奶 / Milk); a
+search on the mirror only (`rowNameIncludes`) turns test 2 red. First run: `local` 4 passed,
+`cloud` 3 passed and 1 skipped.
+
+**The init script of test 4 runs on every page load.** It builds the database once, guarded
+by a `localStorage` key, and closes its connection in `onsuccess`, so the app's own open at
+version 230 can upgrade it.
+
+### `catalog-names.spec.ts` — the form (catalog names PR 5, 2026-12-01)
+
+Task F.5 added 5 tests to the same spec, with their own fixture (`FORM_FIXTURE`: two
+locations; Tofu with an EN name only, Jam with no package unit, Flour 500 per pack stocked
+at both locations with different numbers). Every write is read back from the BACKEND
+(`readItemNames`: IndexedDB in `local`, the `item` query in `cloud`), because a field shows
+typed or picked text before anything is saved.
+
+| Test | What it proves | Mutation that turned it red |
+|---|---|---|
+| *user can type a name in the other language* | the fold's TW input is saved with the EN name, and the TW app shows 豆腐 | Info save sends only the EN name (`infoNameMaps`), `local` and `cloud` |
+| *user can pick a unit from the list in the quick edit dialog* | the list opens inside the open section (not cut off), a pick fills the field, Update and Apply store `{ en: 'bottle', tw: '瓶' }` | a pick sets only the app language (`UnitSuggestions` `pick`), `local` and `cloud` |
+| *user can pick a unit from the list on the Info tab* | the same on the Info tab, and the fold summary shows 盒 before Save | the same |
+| *user can pick a measurement unit and switch to it on the Info tab* | a pick saved through the converted amounts dialog (`applyUnitSwitch`) stores the unit map, and both locations convert from their own numbers | the same; and `useApplyUnitSwitch` without `newNames` (both branches), `local` and `cloud` |
+| *… without accessibility violations in cloud* | axe on the Info tab with the name fold and the unit list open, cloud only (`a11y.spec.ts` does not run in `cloud`) | — |
+
+`a11y.spec.ts` gained 4 scans (`local` and `pwa`): the item Info tab with the name fold
+AND the unit list open, and the tag page with the fold open, light and dark. Open the fold
+FIRST: a click outside the list closes it. The list is part of the page (in the flow under
+the field since 2026-12-02; a portal under `document.body` before), so a whole-page scan
+covers it; proved by turning the rows' `role="option"` into
+`presentation`, which failed with `aria-required-children`. A list with no accessible name
+passed (a negative control: no WCAG rule asks for one).
+
+**Find a fold by the id of its TW input** (`details` filtered by `#name-tw`): the Info tab
+has three folds. A fold is a `<details>`: check its `open` attribute.
+
+### `catalog-names.spec.ts` — template suggestions (catalog names PR 6, 2026-12-02)
+
+Task P.5 added 2 tests and 2 cloud axe scans to the same spec. The household is EMPTY
+(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are
+missing. Every write is read back from the BACKEND with `expect.poll` (`readTemplateItem`,
+`readTags`: IndexedDB in `local`, GraphQL in `cloud`).
+
+| Test | What it proves | Mutation that turned it red (`local`) |
+|---|---|---|
+| *user can apply a template to a new item* | in a TW app, "milk" in the pantry Add dialog lists 牛奶 · Milk; the unit group and the consume row start checked; Apply, then 不要建立 at the tags dialog, then Create. The Info tab shows 瓶, 毫升, 936 and 250, and the item stores both names of the name and the two units, 936, 250, `measurement` and no tag | `NewItemDialog` create without the applied `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
+| *user can create missing template tags* | in an EN app, Apply then **Create tags**: the household gets Refrigerated, Food & Dining and Drinks with both names, Drinks under Food & Dining, the two types Category and Preservation; the item gets Refrigerated and Drinks, not the parent | the made tags not added to `tagIds` (`ApplyItemTemplateDialog`): the poll timed out; the child created with no `parentId` (`runTemplateTagPlan`): `parentIsFood` false |
+| *… without accessibility violations in cloud, light / dark mode* | axe on the Add item dialog with its "Suggested names" group, the apply dialog, then the create tags dialog, cloud only | — |
+
+`a11y.spec.ts` gained 4 scans (`local` and `pwa`), light and dark: the same three dialogs
+(`scanTemplateDialogs`), and the tag detail page with "froz" typed, so the
+`TemplateSuggestions` popover list is open. Each dialog has a filled primary button, so the
+dialog scans use `checkDialogA11y` (the known `opacity-90` contrast defect). A dialog is
+found for the scan by its id (`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
+Proved by mutation: a choice row's `Label` without `htmlFor` failed the apply dialog scan
+with five `button-name` violations.
+
+First run (2026-12-02): `local` 2 passed (the cloud scans skip), `cloud` 4 passed.
+
+**A test for the list over the button under it** (added after the PR 6 gate, 2026-12-02):
+*user can type a package unit in the Add item dialog and press Create* types "Granola", then
+"bo" in Package unit (the list shows bottle, box, bowl right above the footer), and presses
+`Create "Granola"` with a NORMAL click; the Info tab must show `bo`. Do not add `force: true`
+or an Escape first: the test is that a person can press the button. With the list as a
+popover on top of the page (or `absolute z-50` in the flow) the click times out with
+`<div role="option">bottle · 瓶</div> … intercepts pointer events`; with the in-flow list
+closing at once on blur, the button moves before the release and `waitForURL` times out.
+`item-management.spec.ts` (*user can assign a vendor to an item*) and
+`settings/vendors.spec.ts` (*user can create a vendor*) failed the gate the same way.
+
+**A manager's catalog name field is a `combobox`, and a template row can match a loose
+option query.** Query the Info tab name with `getByRole('combobox', { name: /^name$/i })`,
+and an Add dialog option by its exact name: `/milk/i` also matches "Soy Milk · 豆漿".
 
 ### Location order is assigned differently in the two modes — keep the default first
 

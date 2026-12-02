@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { useShelfLayout } from '@/hooks/useShelfLayout'
@@ -16,7 +16,10 @@ import {
   useShelfQuery,
   useUpdateShelfMutation,
 } from '@/hooks/useShelves'
+import { rowNames } from '@/lib/catalogNameRows'
+import { hasAnyName, nameSave, sameNames } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
+import type { LocalizedNames } from '@/types'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
   component: ShelfInfoTab,
@@ -24,6 +27,8 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
 
 function ShelfInfoTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { shelfId } = Route.useParams()
   const { data: shelf, isLoading } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
@@ -34,8 +39,9 @@ function ShelfInfoTab() {
   // A household member sees this page read only (households H5 task F.5)
   const { canEditCatalog, roleKnown } = usePermissions()
 
-  // Flat state for editable fields
-  const [name, setName] = useState('')
+  // The whole name map: the app-language field and the "Other languages"
+  // fold both edit it (catalog names, plan task F.2)
+  const [names, setNames] = useState<LocalizedNames>({})
 
   // Track whether the form has been initialized from shelf data
   const initializedRef = useRef(false)
@@ -44,18 +50,18 @@ function ShelfInfoTab() {
   useEffect(() => {
     if (!shelf || initializedRef.current) return
     initializedRef.current = true
-    setName(shelf.name)
+    setNames(rowNames(shelf))
   }, [shelf])
 
-  // nameError — required field validation
-  const nameError = !name.trim() ? t('validation.required') : undefined
+  // nameError — required only when no language has a name (decision D5)
+  const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
-  // isDirty — compare current state vs saved shelf data
+  // isDirty — compare current state vs saved shelf data. Every language
+  // counts, so a change in the fold alone is unsaved too.
   const isDirty = useMemo(() => {
     if (!shelf) return false
-    if (name.trim() !== shelf.name) return true
-    return false
-  }, [name, shelf])
+    return !sameNames(names, rowNames(shelf))
+  }, [names, shelf])
 
   // Notify parent layout of dirty state
   useEffect(() => {
@@ -71,11 +77,13 @@ function ShelfInfoTab() {
   // pressed (design 2026-11-25).
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
+    const saved = nameSave(names, language)
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
       const base = shelf.filterConfig ?? {}
       data = {
-        name: name.trim(),
+        // The hook sends `saved.names` from `newNames` only
+        ...saved,
         filterConfig: {
           ...(base.tagIds && base.tagIds.length > 0
             ? { tagIds: base.tagIds }
@@ -89,10 +97,14 @@ function ShelfInfoTab() {
         },
       }
     } else {
-      data = { name: name.trim() }
+      data = saved
     }
     try {
-      await updateShelf.mutateAsync({ id: shelf.id, data })
+      await updateShelf.mutateAsync({
+        id: shelf.id,
+        data,
+        newNames: saved.names,
+      })
     } catch (err) {
       // Before, a failed save showed nothing. The page stays, so the user
       // can try again.
@@ -123,17 +135,17 @@ function ShelfInfoTab() {
         />
       )}
       {/* Name */}
-      <div className="space-y-2">
-        <Label>Name</Label>
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          readOnly={!canEditCatalog}
-          className="capitalize"
-          aria-label="Shelf name"
-          error={nameError}
-        />
-      </div>
+      <LocalizedNameField
+        id="shelf-name"
+        label={t('common.nameLabel')}
+        value={names}
+        onChange={setNames}
+        readOnly={!canEditCatalog}
+        inputClassName="capitalize"
+        error={nameError}
+        // Kept: tests and E2E find the input by this name
+        inputProps={{ 'aria-label': 'Shelf name' }}
+      />
 
       {/* Save and Delete: not for a household member */}
       {canEditCatalog && (
@@ -152,7 +164,7 @@ function ShelfInfoTab() {
           <DeleteButton
             trigger="Delete shelf"
             buttonClassName="mt-2 w-full"
-            dialogTitle={`Delete "${shelf.name}"?`}
+            dialogTitle={`Delete "${displayName(shelf)}"?`}
             dialogDescription="Items will move to Unsorted."
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {

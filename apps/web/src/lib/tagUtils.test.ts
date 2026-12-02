@@ -110,7 +110,7 @@ describe('getTagDepth', () => {
 describe('buildDepthFirstTagList', () => {
   it('returns an empty array when given no tags', () => {
     // Given no tags
-    const result = buildDepthFirstTagList([])
+    const result = buildDepthFirstTagList([], 'en')
 
     // Then the result is empty
     expect(result).toEqual([])
@@ -124,7 +124,7 @@ describe('buildDepthFirstTagList', () => {
     ]
 
     // When we build the depth-first list
-    const result = buildDepthFirstTagList(tags)
+    const result = buildDepthFirstTagList(tags, 'en')
 
     // Then both have depth 0
     expect(result).toHaveLength(2)
@@ -141,7 +141,7 @@ describe('buildDepthFirstTagList', () => {
     ]
 
     // When we build the depth-first list
-    const result = buildDepthFirstTagList(tags)
+    const result = buildDepthFirstTagList(tags, 'en')
 
     // Then parent is first, children follow in alphabetical order
     expect(elementAt(result, 0).id).toBe('parent')
@@ -167,7 +167,7 @@ describe('buildDepthFirstTagList', () => {
     ]
 
     // When we build the depth-first list
-    const result = buildDepthFirstTagList(tags)
+    const result = buildDepthFirstTagList(tags, 'en')
 
     // Then all descendants of topA appear before topB
     const ids = result.map((t) => t.id)
@@ -191,7 +191,7 @@ describe('buildDepthFirstTagList', () => {
     ]
 
     // When we build the depth-first list for type1 only
-    const result = buildDepthFirstTagList(tags, 'type1')
+    const result = buildDepthFirstTagList(tags, 'en', 'type1')
 
     // Then only type1 tags are returned
     expect(result).toHaveLength(2)
@@ -206,7 +206,7 @@ describe('buildDepthFirstTagList', () => {
     ]
 
     // When we build the depth-first list for type2 only
-    const result = buildDepthFirstTagList(tags, 'type2')
+    const result = buildDepthFirstTagList(tags, 'en', 'type2')
 
     // Then the child is treated as top-level (depth 0) since parent is excluded
     expect(result).toHaveLength(1)
@@ -223,7 +223,7 @@ describe('buildDepthFirstTagList', () => {
     const originalRef = tags
 
     // When we build the depth-first list
-    buildDepthFirstTagList(tags)
+    buildDepthFirstTagList(tags, 'en')
 
     // Then the original array is not mutated
     expect(tags).toBe(originalRef)
@@ -240,7 +240,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then top-level tags appear A→Z (case-insensitive)
       expect(result.map((t) => t.name)).toEqual(['apple', 'Banana', 'Zucchini'])
@@ -255,7 +255,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then Apple sorts before banana before mango (case-insensitive)
       expect(result.map((t) => t.name)).toEqual(['Apple', 'banana', 'mango'])
@@ -278,7 +278,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then children appear A→Z after their parent
       expect(result.map((t) => t.name)).toEqual([
@@ -299,7 +299,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then children are sorted case-insensitively
       expect(result.map((t) => t.name)).toEqual([
@@ -322,7 +322,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then Apple sorts first, its children follow, then Broccoli
       expect(result.map((t) => t.name)).toEqual([
@@ -342,7 +342,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then depth 0 for root, depth 1 for children (sorted A→Z)
       expect(result[0]).toMatchObject({ name: 'Fruit', depth: 0 })
@@ -377,7 +377,7 @@ describe('buildDepthFirstTagList', () => {
       ]
 
       // When we build the depth-first list
-      const result = buildDepthFirstTagList(tags)
+      const result = buildDepthFirstTagList(tags, 'en')
 
       // Then Fruit (A) before Vegetable (V); children of each group sorted independently
       expect(result.map((t) => t.name)).toEqual([

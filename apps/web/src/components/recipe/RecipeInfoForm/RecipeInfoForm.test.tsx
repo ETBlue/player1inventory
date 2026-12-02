@@ -35,7 +35,10 @@ describe('RecipeInfoForm', () => {
     await user.clear(input)
     await user.type(input, '  Pasta Night  ')
     await user.click(screen.getByRole('button', { name: /save/i }))
-    expect(onSave).toHaveBeenCalledWith({ name: 'Pasta Night' })
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Pasta Night',
+      names: { en: 'Pasta Night' },
+    })
   })
 
   it('calls onDirtyChange when dirty state changes', async () => {

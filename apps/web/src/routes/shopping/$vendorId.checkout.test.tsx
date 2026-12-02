@@ -81,8 +81,10 @@ describe('Vendor cart page checkout', () => {
     )
   }
 
-  async function seedCart() {
-    const vendor = await createVendor('Costco')
+  async function seedCart(
+    vendorName: Parameters<typeof createVendor>[0] = 'Costco',
+  ) {
+    const vendor = await createVendor(vendorName)
     const base = {
       tagIds: [],
       vendorIds: [vendor.id],
@@ -140,11 +142,68 @@ describe('Vendor cart page checkout', () => {
 
     await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
     const args = mockCheckoutAsync.mock.calls[0]?.[0]
-    expect(args).toMatchObject({
-      logKey: 'purchase',
-      logParams: { vendorId: vendor.id, vendorName: 'Costco' },
+    expect(args).toMatchObject({ logKey: 'purchase' })
+    // Catalog names (plan task W.6): the whole names map too.
+    expect(args.logParams).toEqual({
+      vendorId: vendor.id,
+      vendorName: 'Costco',
+      vendorNames: { en: 'Costco' },
     })
     expect(Object.keys(args)).not.toContain('note')
+  })
+
+  // `vendorName` is the name the cart page SHOWED: the name in the app
+  // language (catalog names D.3), here "Costco" in an EN app, not the TW
+  // mirror 好市多. `vendorNames` holds the whole map.
+  it('user checking out at a vendor with two names logs the shown name and the whole map', async () => {
+    // Given a TW user's vendor { en: 'Costco', tw: '好市多' }, mirror 好市多
+    const { vendor } = await seedCart({
+      names: { en: 'Costco', tw: '好市多' },
+      name: '好市多',
+    })
+    expect(vendor.name).toBe('好市多')
+    mockCheckoutAsync.mockResolvedValue(undefined)
+    renderVendorCart(vendor.id)
+
+    // When the user confirms checkout
+    await confirmCheckout()
+
+    // Then the log snapshot has the shown (EN) name and both names
+    await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+    expect(mockCheckoutAsync.mock.calls[0]?.[0].logParams).toEqual({
+      vendorId: vendor.id,
+      vendorName: 'Costco',
+      vendorNames: { en: 'Costco', tw: '好市多' },
+    })
+  })
+
+  it('user checking out the no-vendor cart logs all three vendor keys as null', async () => {
+    // Given the no-vendor cart with Milk at 2 (Milk has no vendor)
+    const milk = await createItem({
+      name: 'Milk',
+      tagIds: [],
+      vendorIds: [],
+      targetUnit: 'package',
+      targetQuantity: 4,
+      refillThreshold: 2,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+    })
+    await addToCart(cartIdFor(DEFAULT_LOCATION_ID, null), milk.id, 2)
+    mockCheckoutAsync.mockResolvedValue(undefined)
+    renderVendorCart('no-vendor')
+
+    // When the user confirms checkout
+    await confirmCheckout()
+
+    // Then the log has no vendor, and no names map (`null`, not `{}`)
+    await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+    expect(mockCheckoutAsync.mock.calls[0]?.[0].logParams).toEqual({
+      vendorId: null,
+      vendorName: null,
+      vendorNames: null,
+    })
   })
 
   it('user whose cart changed sees a message, and the dialog closes so they can check the cart', async () => {

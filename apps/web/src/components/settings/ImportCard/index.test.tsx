@@ -12,6 +12,7 @@ import {
   activeLocationStorageKey,
   useActiveLocation,
 } from '@/hooks/useActiveLocation'
+import i18n from '@/i18n'
 import type { ExportPayload } from '@/lib/exportData'
 import {
   ImportRefusedError,
@@ -977,5 +978,46 @@ describe('ImportCard — Clear & import asks for the household name (O40)', () =
     await waitFor(() => expect(importLocalData).toHaveBeenCalledTimes(1))
     expect(callArgs(vi.mocked(importLocalData).mock, 0)[1]).toBe('clear')
     expect(screen.queryByLabelText(/to confirm$/)).not.toBeInTheDocument()
+  })
+})
+
+// Catalog names, plan task D.4 (from the D.3 review). `ImportCard` passes the
+// app language to `detectConflicts`. With `'en'` there, every other test in
+// this file stays green, so this test pins the call site.
+describe('ImportCard — conflict names in the app language', () => {
+  afterEach(async () => {
+    localStorage.clear()
+    await db.items.clear()
+    await i18n.changeLanguage('en')
+  })
+
+  it('user in a TW app sees the TW name of a conflicting item', async () => {
+    // Given a TW app in local mode, and a stored item the backup also has.
+    // The mirror `name` is EN, so a dialog built in EN shows "Milk".
+    await i18n.changeLanguage('tw')
+    await db.items.put({
+      id: 'item-1',
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      tagIds: [],
+      targetUnit: 'package',
+      consumeAmount: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const payload = v15Payload()
+    const [fileItem] = payload.items
+    const { container } = renderCard()
+
+    // When the user picks a backup whose item has both names
+    await uploadPayload(container, {
+      ...payload,
+      items: [{ ...fileItem, names: { en: 'Milk', tw: '牛奶' } }],
+    })
+
+    // Then the conflict dialog names the item in TW
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('牛奶')
+    expect(dialog).not.toHaveTextContent('Milk')
   })
 })

@@ -97,15 +97,144 @@ moment the other half mounts alone.
 `routes/shopping/index.tsx`. Its policy is pinned by an options-capture test in
 `routes/shopping/index.cloud.test.tsx` instead of the real-Apollo fixture the hooks get.
 
+## Catalog names
+
+Catalog names PR 3, tasks W.1 and W.4 (design
+`docs/features/items/2026-11-28-catalog-name-i18n-design.md`, plan
+`2026-11-29-catalog-name-i18n-plan.md`). Every row of `Item`, `Tag`, `TagType`, `Vendor`,
+`Recipe` and `Shelf` that a hook returns carries a `names` map (`{ en?, tw? }`), and items
+also carry `packageUnitNames` and `measurementUnitNames`, in both modes. Since PR 4 the
+screens show these maps in the app language (*Showing, searching and sorting names* below);
+the old `name`, `packageUnit` and `measurementUnit` are mirrors for old bundles.
+
+**Reads: one shape in both modes.** Local rows go through `withNames` / `withItemNames`
+(`lib/catalogRows.ts`; see `src/db/CLAUDE.md`). Cloud rows go through the deserializers in
+`lib/deserialization.ts`: `deserializeItem`, `deserializeVendor`, `deserializeRecipe`,
+`deserializeShelf`, and, new in W.1, `deserializeTag` and `deserializeTagType`.
+`useTags.ts` used to cast the GraphQL result straight to `Tag[]`, which would have left a
+list of `{ lang, value }` pairs where `tsc` sees a map. Each deserializer calls
+`namesFromWire`:
+
+| The field holds | The map |
+|---|---|
+| a list of pairs (a GraphQL result) | `fromNamePairs` |
+| a map (a backup file row) | `normaliseNames` |
+| nothing (a cache entry from before W.4, or a document that does not select the map) | `namesFromLegacyName` of the old field |
+
+Since W.4 the write hooks run their mutation RESULTS through the same deserializers too
+(`createItem`, `updateItem`, `applyUnitSwitch`, and the create and update of tags, tag
+types, vendors, recipes and shelves, plus `setItemRecipes`). `UpdateItem` and
+`ApplyUnitSwitch` select no `createdAt`, so their results carry an epoch `createdAt`
+(`parseWireDate`).
+
+**Documents.** Every catalog `name` in `apollo/operations/*.graphql` has `names { lang value }`
+beside it, and every unit has its unit map. `name` stays selected: it is the mirror the
+screens read. `import.graphql` and `export.graphql` select no catalog row. **A
+`MockedProvider` mock of these documents must carry `names`**, or Apollo writes the result as
+incomplete (the `hasOwner` lesson under *Household*). `cloudNames(value)` in
+`src/test/cloudFixtures.ts` builds the pairs.
+
+**Writes: never send a stored map.** A row a screen holds carries its stored map. If a save
+built from such a row (a spread of a `PantryItem`) sent that map with a `name` edit, `names`
+would win: the server and the local writer would mirror `mirrorName(map)`, EN first, and a TW
+user's save of 牛奶 would show "Milk" (`docs/features/items/2026-11-30-bug-name-mirror-turns-english.md`).
+So the hooks send a map ONLY when the caller passes a new one on purpose:
+
+| Hook | Sends a map from | Drops a map found in |
+|---|---|---|
+| `useUpdateItem` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` | `updates`, both modes |
+| `useUpdateTag`, `useUpdateTagType`, `useUpdateVendor`, `useUpdateRecipe` | `newNames: LocalizedNames` | `updates`, both modes |
+| `useUpdateShelfMutation` | `newNames: LocalizedNames` | `data`, both modes |
+| `useApplyUnitSwitch` | `newNames: { names?, packageUnitNames?, measurementUnitNames? }` (since PR 4 task D.5; the plan had it in PR 5 task F.4) | `updates`, both modes |
+| the 6 create hooks | the `names` (and item unit maps) of the create input; `useCreateVendor` when called with a map, with `name: mirrorName(map)` | (a create input is built for a new row) |
+
+The helpers are in `lib/catalogNameInput.ts`: `withoutNameMaps` (the drop), `withNewNames`
+(the local update: drop, then add `newNames`), `namesVar` and `itemNameMapVars` (the GraphQL
+variables, through `toNamePairs`). Since PR 4 task D.5 the edit forms pass the whole edited
+map in `newNames`: the item Info tab (through `useUpdateItem` or `useApplyUnitSwitch`), and
+the tag, tag type, vendor, recipe and shelf pages. A create still sends the typed `name`
+only; the new row's language comes from the text. The update types leave the maps out, but a spread is
+not type-checked, so the run-time drop is what protects it. Pinned in
+`hooks/catalogNameWrites.local.test.tsx` (each update hook) and `useItems.test.ts` ("never
+sends a map that came in with the update").
+
+**`useCreateVendor` with a map mirrors the EN name first.** No caller passes a map yet. Since
+PR 4 no screen shows the mirror, so this only matters to an old bundle.
+
+**Showing, searching and sorting names** (catalog names PR 4, tasks D.1 to D.5). Never read
+`row.name`, `item.packageUnit` or `item.measurementUnit` for a screen. The guard
+`lib/catalogNameReads.guard.test.ts` (decision D11) counts every such read in app code and
+fails on one that is not in its `HELPER_FILES` or `NOT_CATALOG` list. It is a source-text
+check: its header lists what it cannot see.
+
+| Need | Use |
+|---|---|
+| the name to show | `useDisplayName()` (`hooks/useDisplayName.ts`) returns `(row) => string`: the name in the app language, else the other one. A row with no map uses its old `name` |
+| the app language | `useAppLanguage()`, same file. It reads i18next and writes nothing |
+| a unit to show | `useUnitName()`: `unit(names, legacy?)` (`''` when none), `packageUnit(item)` (the translated default "pack" / 包 when none), `defaultPackageUnit`. A MISSING unit map uses the old value; an EMPTY map means "no unit". It does not look up the unit table, so an item stored as `{ en: 'pack' }` shows "pack" in a TW app |
+| search by every name, exact match | `rowNameIncludes(row, query)`, `rowNameEquals(row, text)` (`lib/catalogNameRows.ts`). Never a private `toLowerCase()` |
+| sort by the shown name | `sortRowsByName(rows, language)` / `compareRowsByName(a, b, language)`: `compareNames` (`lib/nameCollator.ts`: `en`, or Zhuyin `zh-TW-u-co-zhuyin` in TW; `sensitivity: 'base'`, `numeric: true`), THEN the id. The collator gives 0 for "Milk" and "milk", so without the id the order follows the input |
+| a lib function that builds a display name | pass the language in: `deriveFilterAxes(…, language)`, `detectConflicts(…, language)`, `sortItems(…, language)`, `sortTagsByName`, `sortTagsByTypeAndName`, `buildDepthFirstTagList`. The argument is REQUIRED, so `tsc` finds a caller that forgets it |
+| a name field in a form | `lib/nameField.ts`: `nameFieldText` (the app-language name, `''` when missing), `nameFieldPlaceholder` (the other name), `withNameFieldText`, `sameNames` (the dirty check), `hasAnyName` (required only when no language has a name, D5), `nameSave` (`{ name, names }` for the hooks' `newNames`) |
+
+A row found by its other-language name shows its shown name with no highlight on the
+cooking page (decision D4: no hint).
+
 **Unsaved-changes Save:**
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).
 - `useRelationDraft(saved, existingIds, { canEdit, canAdd })` (`src/hooks/useRelationDraft.ts`, since 2026-11-28, item relations Save; design `docs/features/items/2026-11-27-item-relations-save-design.md`, *The draft*) - the unsaved presses of the item Tags, Vendors and Recipes tabs. `saved`: the ids the item has now; `existingIds`: every row the tab lists, `undefined` while it loads. Returns `added`, `removed`, `shown` (`(saved ∪ added) − removed`, saved order first), `dirty`, `press(id)` (two presses leave no trace), `add(id)` (a row just made with "New …") and `reset(sent)`. **`reset(sent)` takes out of the draft only the ids in the list the Save SENT**, not the whole draft: a row created while the Save runs stays selected and Save stays on. The clean-up on a new `saved` is the exported pure function `cleanUpRelationDraft`: an `added` id leaves when it is saved, or when its row WAS in the previous row list and is gone now; an id never in the list (a row just created) is kept (the issue #402 trap). `canEdit: false` empties the draft and turns `press` and `add` off (owner answer 5A). `canAdd: false` (Recipes, a non-consumable item) makes a press that adds do nothing and empties `added`; removes stay. The clean-up runs during render (`setState` during render), so no render shows an old draft. **Trap, fixed in `a63451dc`:** every field of the "is a clean-up due" check must compare with the value the update STORES. It once compared with the prop, so a row list going back to `undefined` set state on every render ("Too many re-renders"). Pinned by `useRelationDraft.test.ts` (every row of the press rule and of the clean-up table).
 - `useRelationTabSave({ dirty, isPending, canEdit, save })` (`src/hooks/useRelationTabSave.ts`, since 2026-11-28) - what the three relation tabs need from `useItemLayout()`, the same three things `ItemForm` gives Info and Stock: `registerDirtyState(canEdit && dirty)` (and `false` on unmount); `useRegisterSaveControl` with `canSave = dirty && !isPending && canEdit`, so the unsaved-changes dialog's Save runs the tab's `save()`; and `saveSlot` for `TopBarSaveButton`. Read only (`canEdit` false): `dirty: false`, no `SaveControl`, `saveSlot: null`. `save()` must answer `true` or `false` and never reject. Returns `{ canSave, saveSlot }`.
 
 **Navigation:**
-- `useAppNavigation()` (`src/hooks/useAppNavigation.ts`) - Tracks navigation history in sessionStorage, provides `goBack()` function for smart back navigation to previous app page (fallback to home). Uses `router.history.push(previousUrl)` to preserve full URL (including search params) when going back.
-- `useBackToAppPage()` (`src/hooks/useBackToAppPage.ts`, since 2026-11-23) - the "leave settings" Back: returns a function that pushes `lastAppPage(loadNavigationHistory())` (`src/lib/layoutRules.ts`), the last Pantry, Shopping or Cooking URL with its search string, or `/`. Used by the desktop household sidebar's Back and the mobile `/settings` page's Back, so the two cannot drift. Not the same as `useAppNavigation().goBack`, which goes to the previous page of any kind
-- `useNavigationTracker()` (`src/hooks/useNavigationTracker.ts`) - Global hook (used in `__root.tsx`) that records every page visit as a full URL (`pathname + searchStr`) in sessionStorage. When params change on the same page, updates the last entry in place rather than appending a new one.
+- `useAppNavigation(fallback?)` (`src/hooks/useAppNavigation.ts`) - every in-app Back (since
+  2026-11-30; design `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`).
+  `goBack()` reads `app-navigation-history` (`loadNavigationHistory`), asks
+  `backTarget(history, pathname + searchStr, fallback ?? '/')` in `src/lib/backTarget.ts`,
+  saves the CUT history, then `router.history.push(to)`. The fallback is pushed the same way,
+  as a full URL, so a fallback with a search string keeps it (the cart's
+  `/shopping?sort=recent&dir=desc`). The rule: pages have levels (`pageLevel`: 1 Pantry,
+  Shopping, Cooking; 2 a cart; 3 an item, all tabs; 4 `/settings`; 5 a settings list or
+  General, Members, Activity; 6 one settings row, all tabs; `/onboarding`, `/join/…`,
+  `/sign-in`, `/sign-up`, any `…/new` and unknown paths have none and are never a target).
+  Back skips the current page (`isSamePage`: all tabs of one item or one tag, vendor,
+  recipe, shelf or location; a trailing slash and a `#hash` do not count). The page before it
+  (the opener) is the target when it is HIGHER or LOWER (an item opened from a tag's Items
+  tab returns to that tag). An opener at the SAME level is skipped, and so is every older
+  page at the same level or lower; the first HIGHER page is the target. History cut: the
+  entries after the target are dropped. No target: the fallback, and the history becomes
+  `[]` (kept, the fallback page could find the page just left as its opener: a loop). Used by
+  `LayoutInnerPages`, the household sidebar, the mobile `/settings` menu, every settings list
+  and detail page, the location people page and the cart. **A change to the levels or the
+  rule must also change the design guide page
+  `apps/design/src/content/docs/patterns/back-navigation.mdx`** (nothing tests that the two
+  agree). `lib/backTarget.levels.test.ts` has one row per route full path (typed by
+  `FileRoutesByFullPath`), so a new route with no row fails `tsc` (`TS2741`) and the test; it
+  cannot catch a WRONG level. Tests: `useAppNavigation.test.ts` (mocked router) and
+  `useAppNavigation.router.test.tsx` (a real memory router with the tracker).
+  `src/test/setup.ts` removes `app-navigation-history` before every web test; a test that
+  needs a history seeds it after that. (`useBackToAppPage` and `lastAppPage`, the old "last
+  Pantry, Shopping or Cooking page" Back of the settings sidebar and menu, were deleted on
+  2026-11-30.)
+- `useNavigationTracker()` (`src/hooks/useNavigationTracker.ts`) - Global hook (used once, in
+  `__root.tsx`) that records every page visit in `app-navigation-history` (sessionStorage) as
+  a `NavigationEntry` `{ url, index, key }` (`src/lib/navigationHistory.ts`): `url` is
+  `pathname + searchStr`, `index` and `key` are TanStack's `__TSR_index` and `__TSR_key`
+  (`state.key` as a second choice) from the router's location state. It applies
+  `recordVisit(history, visit, { firstInDocument })`, rules R1 to R7, run in the order R1,
+  R2, R3, R6, R4, R5, R7 (the table is in the plan,
+  `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`, *The rules,
+  exactly*): the same key updates the entry (R1); a key held further back cuts the list after
+  it, so the browser's Back cuts the history too (R2); the first location of a document is
+  appended (R3); the same pathname updates the last entry in place (R6, also the push of an
+  in-app Back); the same index replaces it (R4, a TanStack replace); a smaller index with an
+  unknown key keeps the older entries (R5); otherwise append, newest 50 (R7). A missing index
+  or key is stored as `null`. A `pageshow` listener with `event.persisted` (a page restored
+  from the back/forward cache) records the shown location again with
+  `firstInDocument: true`. `loadNavigationHistory` still reads an old list of plain URL
+  strings (and a mix), as entries with `index: null, key: null`. **The tracker depends on
+  two private TanStack fields** (`__TSR_index`, `__TSR_key`, `@tanstack/history`); a
+  TanStack upgrade must re-check them (the tests in `useNavigationTracker.test.tsx` fail if
+  they go).
 - `useIsDesktop()` (`src/hooks/useIsDesktop.ts`) - `true` when the screen is at least the Tailwind `lg` width. It reads `matchMedia('(min-width: 64rem)')` through `useSyncExternalStore`, so JavaScript and the `lg:` classes switch at the same width. Returns `false` when `matchMedia` is missing. Use it only where the width changes what renders (the `/settings` redirect, `isFullscreenPage(pathname, { desktop })`); use `lg:` classes for styling. `src/test/setup.ts` mocks `matchMedia` as always `false`, so tests get the mobile answer; call `mockScreen({ desktop: true })` from `src/test/viewport.ts` for the desktop one.
 
 **Item List State:**
@@ -236,12 +365,35 @@ moment the other half mounts alone.
 - `useRemoveItemFromLocation()` (`src/hooks/useItems.ts`) - Mutation that un-stocks an item from a location (`removeItemFromLocation`), cascading that location's inventory logs and its entries in that location's carts. Takes `{ itemId, locationId? }` — `locationId` defaults to the active location, and the Stock-tab pager passes the location of the page being viewed. The global `Item` survives: an item removed from its last location becomes an **orphan**, hidden from the pantry (`getStockedItems` filters on `ItemStock`) but still in the Add combobox catalog (`getAllItems`) and re-addable via `useAddItemToLocation`. Invalidates every family the cascade touches — `['items']` (pantry list, item reads, the item's logs), `['itemStocks']`, `['cart']`, `['sort']`, `['inventoryLogs']` and `['cartItems']` (the two per-item counts) — so removing from the **active** location leaves the UI consistent without a reload. **Dual-mode since PR 2 Task 8** — cloud sends `removeItemFromLocation(itemId, locationId)`. **Cloud cascades the same two families since PR 3c**: its resolver deletes the stock row, the item's inventory logs at that location, and the item's entries in that location's carts, all in one `prisma.$transaction`. Cart entries are found with the relation filter `cart: { locationId }`, reading `Cart.locationId` — the column the cart id is built from, not the id text. The cloud branch evicts the cached fields the cascade empties (`evictRemoveCascade`): both per-item counts, `itemLogs`, `inventoryLogs`, `lastPurchaseDates`, `cartItems` and `allCartItems`. So the Stock tab's confirmation line "Inventory logs: N · Cart entries: N" now renders in **both** modes. **In cloud the server needs location role `organizer`** since households H3a (`f4d993db`, owner decision 2026-11-11), because the removal deletes every log of the item at that location, other members' logs too. A `participant` or `viewer` gets `FORBIDDEN`. Since households H5 task F.6 the Stock tab shows **Remove from location** only on a page whose location the caller organizes (`isOrganizerAt(viewed.id)`), and a refusal shows a toast (`items.detail.locationPager.removeForbidden`, or `removeFailed` for any other error) instead of an unhandled rejection. (This said "the web does not know roles yet" until F.6.)
 - `useCreateItem(options?)` (`src/hooks/useItems.ts`) - Creates a global `Item` and, by default, an `ItemStock` for it in the **active location** (`createItem(input, activeLocationId)`). Passing `{ catalogOnly: true }` skips that `ItemStock` write, so the item lands in the catalog and is stocked **nowhere** — an intentional orphan (`getAllItems` surfaces it with `ZERO_STOCK` and no `stockId`; `getStockedItems` and therefore the pantry exclude it). The opt-in exists because the four Settings assignment tabs (`settings/{shelves,vendors,recipes,tags}/…/items`) edit a *global* item↔entity relation and must not write location-scoped stock, while the pantry's Add flow (`NewItemDialog`) must keep stocking here — hence opt-in rather than a changed default. **All four tabs pass the option to this hook directly**; none of them goes through `NewItemDialog`, which no longer takes a `catalogOnly` prop. **Honoured in BOTH modes since PR 2 Task 9**: cloud runs `createItem` and then, unless `catalogOnly`, an `upsertItemStock` in the active location — the same two steps in the same order as local's `createItem`. It returns the two joined through `joinItemStock`, so a caller reading `stockId` or a stock field off the result (`NewItemDialog`'s `onSuccess`, and through it the recipe-items dialog) sees the row just written rather than the `Item`'s inline columns, which PR 5 removes. **No caller passes `consumeAmount`** — a newly created item defaults to `1` in both modes (`createItem` in `db/operations.ts`, and the cloud `createItem` resolver), so it is valid on arrival and `ItemForm` opens it clean. The default lives in exactly those two places (one per data mode, which cannot share code); a call site that passes a literal would fork it. It was `0` between 2026-08-23 and 2026-08-24 — see `routes/settings/CLAUDE.md`.
 - `useUpdateItem()` (`src/hooks/useItems.ts`) - Takes `{ id, updates, locationId? }`. In local mode the five per-location state fields (`packedQuantity`, `unpackedQuantity`, `targetQuantity`, `refillThreshold`, `dueDate`) are split into `locationId`'s `ItemStock` (defaulting to the active location) and everything else — identity **and** the eight global stock settings — is written to the `Item`, applying to every location at once; the Stock-tab pager passes the location of the page being viewed. **Cloud mode splits the same way since PR 2 Task 9**: `toConfigInput(updates)` goes to `updateItem`, and the five state fields go to `upsertItemStock(itemId, locationId ?? activeLocationId, …)`. A pure stock edit sends no `updateItem` at all; a pure configuration edit creates no `ItemStock` row where none existed. The five fields are **stripped** from `updateItem` rather than sent to both, and **since cloud locations PR 5 the strip is required rather than merely safer**: `UpdateItemInput` no longer declares the five, so sending them inline fails GraphQL validation and the save errors. Before PR 5 the reason was quieter and worse — `updateItem` had a server-side dual-write that targeted the caller's *default* location, so leaving them inline let a save in the Garage overwrite the Kitchen's row. `toConfigInput`'s deletion of the five therefore stays; it maps a `PantryItem`, which still carries all five joined from `ItemStock`. The two Apollo mutations are separate because they touch different root fields: `updateItem` changes `ROOT_QUERY.items` (shared by `GetItems` and `PantryData`), while `upsertItemStock` changes `itemStocks` / `itemStocksForItem`, which a `GetItems` refetch never reaches. Invalidates `['items']` and `['itemStocks']` (it writes an `ItemStock` row, which the Stock pager reads back) — two keys, not the five the previous `onSuccess` wrote, because invalidation matches by **prefix**, so `['items']` already covers `['items', id]`, the per-tag/vendor counts, and both item lists (`useItems`, `useStockedItems`). Both are **returned from `onSuccess`**, so `mutateAsync` resolves only once the refetches have landed (see below).
-- `useApplyUnitSwitch()` (`src/hooks/useItems.ts`) - Commits a unit switch as ONE Dexie transaction (`applyUnitSwitchBatch`): the `Item`'s global stock configuration, the converted quantities for **every** location, and the rewritten `defaultAmount` of every affected recipe. Takes `{ itemId, updates, locationId?, stockConversions, recipeUpdates }` — all arithmetic is the caller's, since the transaction may not await anything of its own. Invalidates every family it touched in one pass: `['items']` (+ `['items', id]` and the per-tag/vendor counts), `['itemStocks']`, `['recipes']` (+ `['recipes','itemCount']`) — a missed one shows up as a stale screen after a *successful* save, never as an error. **Dual-mode since PR 3c.** Cloud sends ONE `applyUnitSwitch` mutation, whose resolver does the same three groups of writes inside one `prisma.$transaction` — it has to be one mutation, because Apollo has no client-side transaction to borrow. Before PR 3c this hook threw `LOCAL_ONLY_UNIT_SWITCH`, because the cloud schema had **no `applyUnitSwitch` mutation at all**: the design named one (§2) and PR 1 shipped `itemStock.graphql` without it. Nothing failed, because `buildStockConversions` gated on `isLocal`, so the dialog listed no conversions for the cloud branch to write — a cloud unit switch simply left every location's quantities in the OLD unit. Used exclusively by the Info tab's unit-switch confirmation.
+- `useApplyUnitSwitch()` (`src/hooks/useItems.ts`) - Commits a unit switch as ONE Dexie transaction (`applyUnitSwitchBatch`): the `Item`'s global stock configuration, the converted quantities for **every** location, and the rewritten `defaultAmount` of every affected recipe. Takes `{ itemId, updates, locationId?, stockConversions, recipeUpdates }` — all arithmetic is the caller's, since the transaction may not await anything of its own. Invalidates every family it touched in one pass: `['items']` (+ `['items', id]` and the per-tag/vendor counts), `['itemStocks']`, `['recipes']` (+ `['recipes','itemCount']`) — a missed one shows up as a stale screen after a *successful* save, never as an error. **Dual-mode since PR 3c.** Cloud sends ONE `applyUnitSwitch` mutation, whose resolver does the same three groups of writes inside one `prisma.$transaction` — it has to be one mutation, because Apollo has no client-side transaction to borrow. Before PR 3c this hook threw `LOCAL_ONLY_UNIT_SWITCH`, because the cloud schema had **no `applyUnitSwitch` mutation at all**: the design named one (§2) and PR 1 shipped `itemStock.graphql` without it. Nothing failed, because `buildStockConversions` gated on `isLocal`, so the dialog listed no conversions for the cloud branch to write — a cloud unit switch simply left every location's quantities in the OLD unit. Used by the Info tab's unit-switch confirmation and, since 2026-11-30, by `useQuickUpdateSave` (next entry).
+- `useQuickUpdateSave(item: PantryItem | null)` (`src/hooks/useQuickUpdateSave.ts`, since 2026-11-30, plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md` task Q.5) - The save behind the pantry's quick edit dialog. All four pantry views (`PantryListView`, `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView`) call it, so their four copies of the save code are gone. Returns `{ settingsAccess, save }`:
+
+  | Part | What |
+  |---|---|
+  | `settingsAccess.canEdit` / `showReadOnlyNote` | `usePermissions().canEditCatalog`; the note only when the role is known (`roleKnown`). Local mode: always `canEdit` |
+  | `settingsAccess.scope` | `'household'` in cloud, `'device'` in local; picks the confirm's wording |
+  | `settingsAccess.plan` | `null` until `useRecipes()` AND `useItemStocks(item.id)` have data (the Info tab's 2026-11-26 rule; `useLocations()` only names the rows, so it is not waited for). Then a function `(next) => ItemSettingsPlan` that calls `planItemSettingsChange` with the item's STORED `targetUnit` and `amountPerPackage` (the dialog cannot change them). **It is a new function on every cloud render** (`useRecipes()` gives a new array each time): never put it in an effect's dependency list that sets state |
+  | `settingsAccess.readsFailed` | a read failed with nothing cached |
+  | `settingsAccess.canEditLocation` | `usePermissions().canEditLocation` (since 2026-12-02, shelf design C33). The confirm makes a view-only location's row read only and turns Apply off |
+  | `settingsAccess.locationRoles` | `locationRolesStatus(useLocations())`: `ready`, `loading` or `failed`. While not `ready`, `canEditLocation` is false everywhere, and the confirm's rows say "Loading data…" or that the locations could not be read, not "view only" |
+  | `save(stock, settings?)` | rejects when a write fails, so the view's `try`/`finally` lets the dialog show `common.saveFailed`. Throws when the hook got no item |
+
+  What `save` writes:
+
+  | Case | Writes |
+  |---|---|
+  | no setting changed, or `canEditCatalog` is false | `updateItem` with the stock fields only (today's write). A member never sends a setting, even if a dialog bug handed one over: the server would refuse it and the stock change would fail with it |
+  | a setting changed, `planRewritesMore(plan)` is false | ONE `updateItem` with the settings and the stock fields (cloud: `updateItem`, then `upsertItemStock`) |
+  | a setting changed, the plan rewrites more (Consumable off, or a consume amount change that moves recipe amounts) | `applyUnitSwitch` (the settings, `settings.stockConversions`, and `recipeUpdatesFor(plan, recipes, itemId)`), then `updateItem` with the stock fields only. Not one transaction. A failed first write sends no second write. After a failed second write the item and every location are already in the new state, so nothing is left in mixed units, and a retry is safe |
+
+  **`settings.stockConversions` is what the first write sends, not `settings.plan.conversions`** (since 2026-12-02, shelf design C29, C34; plan `docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`, task E.3). The dialog builds it: every location of the plan, with the Target and Refill the person accepted or typed in the confirm, and the ACTIVE location's row set to the numbers of the dialog itself. So the active location is still in the first write (nothing is left in mixed units after a failed second write), and both writes send the same numbers for it. The field is required, so `tsc` finds a caller that forgets it.
+
+  `settingsToItemUpdates(updates, language)` turns an empty package unit into `packageUnit: undefined` with the key present (a clear). Since catalog names PR 4 a changed package unit is a map: it returns `{ updates, newNames }`, and the hook passes `newNames: { packageUnitNames }` to `updateItem` or `applyUnitSwitch`, with `packageUnit` as the unit shown in the app language (the Info tab's `buildInfoUpdates` rule). The plan gets `language` too, so recipe names are shown names. Tests: `useQuickUpdateSave.test.tsx` (local, real Dexie) and `useQuickUpdateSave.cloud.test.tsx` (the write order and variables, a member, the role still loading, a failed `applyUnitSwitch`). **The four pantry view tests mock `@/hooks/useItems`, not the `@/hooks` barrel**: the views save through this hook, which imports `./useItems` directly, so a barrel mock does not reach it.
 - `useInventoryLogCountByItem(itemId, locationId?)` / `useCartItemCountByItem(itemId, locationId?)` (`src/hooks/useItems.ts`) - Per-item counts of the two families `removeItemFromLocation` cascades. Passing `locationId` scopes each count to exactly the rows a removal from that location would delete; omitting it counts every location. The location is part of the query key, so the two scopes never share a cache entry. The Stock tab's remove confirmation uses the scoped form — an item-global count would over-report what is being deleted. **Both hooks are dual-mode since PR 3c**, so the confirmation line is no longer local-only. How each mode decides "in this location": local logs with an absent `locationId` read as the default location and local cart entries match on the parsed cart id; cloud logs filter on `InventoryLog.locationId` (NOT NULL since PR 3a) and cloud cart entries on the relation filter `cart: { locationId }`. `inventoryLogCountByItem` requires a location in cloud, so that branch is skipped when the caller omits one — only the local item-global count can answer without one.
 - `useItemStocks(itemId)` (`src/hooks/useItemStocks.ts`) - Raw `ItemStock` row reads: every location's stock for one item. **Dual-mode** (PR 2): it backs the Stock tab's all-locations pager, and its cloud branch reads `ItemStocksForItem` — the **same document and variables `useItem` issues** for its own per-location row, so Apollo serves both from one request rather than the pager costing a second. The joined stock that pages consume still comes via `useItems`/`useItem`; this exposes the underlying rows.
   - **`useItemStock(itemId, locationId?)` and `useItemStocksForLocation(locationId?)` were deleted on 2026-10-07.** Both were Dexie-only with no caller anywhere — no component, no test, no story — and `hooks/index.ts` does `export * from './useItemStocks'`, so both sat on the public barrel surface while reading Dexie in cloud mode too. The `operations.ts` functions they called (`getItemStock`, `getItemStocksByLocation`) were **kept**: both still have production callers inside `operations.ts` itself.
 
-**Awaited invalidation** — `useUpdateItem`, `useAddItemToLocation`, `useUpdateRecipe`, `useSetItemRecipes`, `useUpdateShelfMutation` and `useApplyShelfFilterPicks` (local branch only) **return** their `invalidateQueries` from the local `onSuccess` instead of firing and forgetting it; almost every other `onSuccess` in these hooks still fires and forgets. TanStack `await`s whatever `onSuccess` returns *before* it dispatches success (`query-core@5.90.20/mutation.js:123` — `await this.options.onSuccess?.(…)` sits above `#dispatch({ type: 'success' })`), so a caller's `await` resolves only once the refetch has landed, not merely once the write has. The search tail needs that: `useItemSearchTailWiring` re-enables every row in a `finally` after that `await`, and the recipe and shelf group actions append to an array captured from the render closure — re-enabled against stale data, two quick presses drop one. Each returns the fewest keys that cover the work, since invalidation matches by **prefix**. **Cloud branches.** Nine cloud writes wait for their reads with `refetchAfterWrite` (next paragraph): `useCreateItem` (stock step), `useAddItemToLocation`, `useRemoveItemFromLocation`, `useUpdateItem` (stock step only), `useApplyUnitSwitch`, `useUpdateRecipe` (both `mutate` and `mutateAsync`), `useApplyShelfFilterPicks`, since issue #404 `useConsumeRecipes`, and since the item relations Save `useSetItemRecipes`. `useUpdateItem`'s configuration write (`updateItem`, with `refetchQueries: [GetItems]` on the hook) does NOT wait for its `GetItems` refetch, and neither does `useUpdateShelfMutation`. (Until 2026-11-18 this said `useUpdateItem`'s cloud branch does not pass `awaitRefetchQueries`. That was half wrong: its stock step did.)
+**Awaited invalidation** — `useUpdateItem`, `useAddItemToLocation`, `useUpdateRecipe`, `useSetItemRecipes`, `useUpdateShelfMutation`, `useApplyShelfFilterPicks` and, since 2026-11-30, `useAddToCart` (local branch only) **return** their `invalidateQueries` from the local `onSuccess` instead of firing and forgetting it; almost every other `onSuccess` in these hooks still fires and forgets. TanStack `await`s whatever `onSuccess` returns *before* it dispatches success (`query-core@5.90.20/mutation.js:123` — `await this.options.onSuccess?.(…)` sits above `#dispatch({ type: 'success' })`), so a caller's `await` resolves only once the refetch has landed, not merely once the write has. The search tail needs that: `useItemSearchTailWiring` re-enables every row in a `finally` after that `await`, and the recipe and shelf group actions append to an array captured from the render closure — re-enabled against stale data, two quick presses drop one. Each returns the fewest keys that cover the work, since invalidation matches by **prefix**. **Cloud branches.** Ten cloud writes wait for their reads with `refetchAfterWrite` (next paragraph): `useCreateItem` (stock step), `useAddItemToLocation`, `useRemoveItemFromLocation`, `useUpdateItem` (stock step only), `useApplyUnitSwitch`, `useUpdateRecipe` (both `mutate` and `mutateAsync`), `useApplyShelfFilterPicks`, since issue #404 `useConsumeRecipes`, since the item relations Save `useSetItemRecipes`, and since 2026-11-30 `useAddToCart` (`CartItems` by name, `AllCartItems` and `AllCarts` as documents; the cart page keeps a ticked row pending until this read lands, so a fast second tap cannot add a second pack). `useAddToCart` is not in `refetchPending.cloud.test.tsx`; the cart page reads its own `pendingItemIds`, not the hook's `isPending`. `useUpdateItem`'s configuration write (`updateItem`, with `refetchQueries: [GetItems]` on the hook) does NOT wait for its `GetItems` refetch, and neither does `useUpdateShelfMutation`. (Until 2026-11-18 this said `useUpdateItem`'s cloud branch does not pass `awaitRefetchQueries`. That was half wrong: its stock step did.)
 
 **Reading again after a cloud write** — `src/apollo/refetchAfterWrite.ts`, since 2026-11-18 (`docs/global/bugs/2026-11-18-bug-failed-refetch-rejects-saved-write.md`). With `awaitRefetchQueries: true` Apollo 4.1.6 waits for the refetches with `Promise.all` (`core/QueryInfo.js`, `markMutationResult`), so ONE failed read REJECTED a write the server had saved, and the page showed the save as failed (a create retried this way made a second item). Now the hook sends the mutation with no `refetchQueries` and then awaits the helper:
 

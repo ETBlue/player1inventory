@@ -38,6 +38,7 @@ import {
   bootstrapCartsMock,
   CLOUD_LOCATIONS,
   cloudItem,
+  cloudNames,
   cloudStock,
   getLocationsMock,
   LOC_A,
@@ -118,6 +119,7 @@ const tagType = (id: string, name: string) => ({
   __typename: 'TagType' as const,
   id,
   name,
+  names: cloudNames(name),
   color: 'blue',
 })
 
@@ -125,6 +127,7 @@ const tag = (id: string, name: string) => ({
   __typename: 'Tag' as const,
   id,
   name,
+  names: cloudNames(name),
   typeId: 'tt-1',
   parentId: null,
 })
@@ -133,12 +136,14 @@ const vendor = (id: string, name: string) => ({
   __typename: 'Vendor' as const,
   id,
   name,
+  names: cloudNames(name),
 })
 
 const shelf = (id: string, name: string) => ({
   __typename: 'Shelf' as const,
   id,
   name,
+  names: cloudNames(name),
   type: 'manual',
   order: 0,
   filterConfig: null,
@@ -149,6 +154,7 @@ const recipe = (id: string, name: string) => ({
   __typename: 'Recipe' as const,
   id,
   name,
+  names: cloudNames(name),
   items: [],
   lastCookedAt: null,
 })

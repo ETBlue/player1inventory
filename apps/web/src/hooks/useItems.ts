@@ -47,6 +47,12 @@ import {
   useUpdateItemMutation,
   useUpsertItemStockMutation,
 } from '@/generated/graphql'
+import {
+  type ItemNameMaps,
+  itemNameMapVars,
+  type NameMapKey,
+  withoutNameMaps,
+} from '@/lib/catalogNameInput'
 import { deserializeItem, deserializeItemStock } from '@/lib/deserialization'
 import {
   joinItemStock,
@@ -140,8 +146,22 @@ function toCreateItemInput(input: ItemMutationInput): CreateItemInput {
   // value widened. Writing `return { … } as CreateItemInput` instead puts the
   // assertion ON the literal, and an assertion SUPPRESSES the check — that is
   // exactly how the old version compiled while sending five undeclared fields.
+  // Catalog names (plan task W.4). A create input is built by its caller for
+  // a NEW row, so a map in it is a map the caller chose: it is sent as pairs,
+  // and the server then writes `mirrorName(map)` as the mirror. The web's
+  // create paths send a map (catalog names PR 5); `name` alone is only for
+  // old bundles, imports and tests. The three keys stay written out below,
+  // so the excess-property check still covers them.
+  const maps = itemNameMapVars({
+    names: input.names,
+    packageUnitNames: input.packageUnitNames,
+    measurementUnitNames: input.measurementUnitNames,
+  })
   const shape: CreateItemInputShape = {
     name: input.name,
+    names: maps.names,
+    packageUnitNames: maps.packageUnitNames,
+    measurementUnitNames: maps.measurementUnitNames,
     tagIds: input.tagIds,
     vendorIds: input.vendorIds,
     targetUnit: input.targetUnit,
@@ -175,10 +195,26 @@ function toCreateItemInput(input: ItemMutationInput): CreateItemInput {
 // omit expiration and measurement fields, leaving them untouched in the database.
 // The full ItemForm explicitly sets these fields (to a value or undefined) so
 // it still controls their DB state.
+//
+// Catalog names (plan task W.4). The three maps are sent ONLY from
+// `newNames`, the maps the caller passes on purpose. A map inside `updates`
+// is always dropped (`withoutNameMaps`): `updates` may be built from a stored
+// row, and a stored map sent with a `name` edit makes the server write the EN
+// mirror (`mirrorName`) instead of the name that was typed. See
+// `lib/catalogNameInput.ts`. Until catalog names PR 5 no caller passes
+// `newNames`, so every save sends `name`, `packageUnit` and
+// `measurementUnit` only, as before.
 export function toUpdateItemInput(
-  updates: Partial<Item> & Partial<StockFields>,
+  updates: ItemUpdates,
+  newNames?: ItemNameMaps,
 ): UpdateItemInput {
-  const { id: _id, createdAt: _c, updatedAt: _u, dueDate, ...rest } = updates
+  const {
+    id: _id,
+    createdAt: _c,
+    updatedAt: _u,
+    dueDate,
+    ...rest
+  } = withoutNameMaps(updates)
   return {
     // Non-clearable fields (name, tagIds, quantities, etc.) pass through unchanged.
     // Guard assignments below MUST come after ...rest — they coerce optional fields that
@@ -215,6 +251,8 @@ export function toUpdateItemInput(
     ...('dueDate' in updates && {
       dueDate: dueDate instanceof Date ? dueDate.toISOString() : null,
     }),
+    // Only the maps the caller passed; none from `updates` (see above)
+    ...itemNameMapVars(newNames),
   }
 }
 
@@ -330,9 +368,10 @@ function touchesStock(updates: Partial<Item> & Partial<StockFields>): boolean {
 // set reads them back, so the save succeeds. They must keep reaching the
 // server: DO NOT start stripping them here.
 function toConfigInput(
-  updates: Partial<Item> & Partial<StockFields>,
+  updates: ItemUpdates,
+  newNames?: ItemNameMaps,
 ): UpdateItemInput {
-  const input = toUpdateItemInput(updates) as Record<string, unknown>
+  const input = toUpdateItemInput(updates, newNames) as Record<string, unknown>
   for (const key of STOCK_FIELD_KEYS) delete input[key]
   return input as UpdateItemInput
 }
@@ -1033,9 +1072,19 @@ export function useRemoveItemFromLocation() {
   return localMutation
 }
 
+// An item update without the three name maps. A map in a spread still
+// passes `tsc` (only the keys a literal writes are checked), so the hooks
+// also drop the maps at run time (`withoutNameMaps`).
+export type ItemUpdates = Omit<Partial<Item>, NameMapKey> & Partial<StockFields>
+
 type ItemUpdateVars = {
   id: string
-  updates: Partial<Item> & Partial<StockFields>
+  updates: ItemUpdates
+  // New name maps the caller chose on purpose (catalog names, plan task W.4).
+  // The ONLY way a map reaches the writer, in both modes. Leave it out to
+  // save with `name` / `packageUnit` / `measurementUnit` only: the stored
+  // maps then keep their other language, and the mirror is the value sent.
+  newNames?: ItemNameMaps
   // Which location's ItemStock the stock fields are written to, in BOTH modes.
   // The Stock-tab pager saves to the location on the page being viewed;
   // everything else omits it and writes to the active location.
@@ -1050,8 +1099,12 @@ export function useUpdateItem() {
   const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
 
   const localMutation = useMutation({
-    mutationFn: ({ id, updates, locationId }: ItemUpdateVars) =>
-      updateItem(id, updates, locationId ?? activeLocationId),
+    mutationFn: ({ id, updates, locationId, newNames }: ItemUpdateVars) =>
+      updateItem(
+        id,
+        { ...withoutNameMaps(updates), ...newNames },
+        locationId ?? activeLocationId,
+      ),
     // RETURNED, not fire-and-forget: `mutateAsync` awaits what `onSuccess`
     // returns, so returning the invalidations makes the caller's `await`
     // resolve only once both refetches have landed. The search tail's group
@@ -1109,8 +1162,9 @@ export function useUpdateItem() {
       id,
       updates,
       locationId,
+      newNames,
     }: ItemUpdateVars) => {
-      const config = toConfigInput(updates)
+      const config = toConfigInput(updates, newNames)
       // Resolved at CALL time — see `useCloudLocationId`. And BEFORE the
       // configuration write: in a household with no location it throws
       // `NoCloudLocationError`, and then nothing at all has been sent.
@@ -1141,7 +1195,14 @@ export function useUpdateItem() {
           'LastPurchaseDates',
         ])
       }
-      return itemResult?.data?.updateItem
+      const updated = itemResult?.data?.updateItem
+      // The names pairs as a map, the same shape a query hook gives. NOTE:
+      // `UpdateItem` selects no `createdAt`, so the result's `createdAt` is
+      // epoch (`deserializeItem`'s fallback), not the real date. No caller
+      // reads it today; read `GetItem` if you need the dates.
+      return updated
+        ? deserializeItem(updated as Record<string, unknown>)
+        : undefined
     }
 
     return {
@@ -1176,6 +1237,14 @@ export function useUpdateItem() {
 //
 // Until PR 3c this hook THREW in cloud, because PR 1 shipped
 // `itemStock.graphql` without the mutation the design (§2) requires.
+/**
+ * A unit switch. `newNames` holds the name and unit maps the caller passes
+ * on purpose, the same field as `useUpdateItem`'s (since catalog names task
+ * D.5: the item Info page saves its name and units through this path when
+ * the tracked unit changes). A map inside `updates` is still dropped.
+ */
+export type UnitSwitchVars = UnitSwitchBatchInput & { newNames?: ItemNameMaps }
+
 export function useApplyUnitSwitch() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
@@ -1184,9 +1253,12 @@ export function useApplyUnitSwitch() {
   const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
 
   const localMutation = useMutation({
-    mutationFn: (input: UnitSwitchBatchInput) =>
+    mutationFn: ({ newNames, ...input }: UnitSwitchVars) =>
       applyUnitSwitchBatch({
         ...input,
+        // No name map from `updates` (see `toUpdateItemInput`); only the
+        // maps the caller passed in `newNames`
+        updates: { ...withoutNameMaps(input.updates), ...newNames },
         locationId: input.locationId ?? activeLocationId,
       }),
     // One pass over every family the transaction touched. Listed in full rather
@@ -1213,7 +1285,7 @@ export function useApplyUnitSwitch() {
     })
 
   if (mode === 'cloud') {
-    const runCloudSwitch = async (input: UnitSwitchBatchInput) => {
+    const runCloudSwitch = async ({ newNames, ...input }: UnitSwitchVars) => {
       // Resolved at CALL time — see `useCloudLocationId`. It is the PANTRY's
       // location, used only to name the `PantryData` refetch below; the
       // conversions carry their own location ids, which came from the loaded
@@ -1225,7 +1297,7 @@ export function useApplyUnitSwitch() {
             itemId: input.itemId,
             // Configuration only. The five per-location state keys are the
             // conversions' to write, and the server ignores them here anyway.
-            updates: toConfigInput(input.updates),
+            updates: toConfigInput(input.updates, newNames),
             stockConversions: input.stockConversions.map((conversion) => ({
               locationId: conversion.locationId,
               quantities: toStockInput(conversion.quantities),
@@ -1251,12 +1323,17 @@ export function useApplyUnitSwitch() {
           ? []
           : stockListRefetches(pantryLocationId)),
       ])
-      return result.data?.applyUnitSwitch
+      const switched = result.data?.applyUnitSwitch
+      // As for `updateItem`: `ApplyUnitSwitch` selects no `createdAt`, so the
+      // result's `createdAt` is epoch, not the real date. No caller reads it.
+      return switched
+        ? deserializeItem(switched as Record<string, unknown>)
+        : undefined
     }
 
     return {
       mutate: (
-        input: UnitSwitchBatchInput,
+        input: UnitSwitchVars,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
         runCloudSwitch(input).then(

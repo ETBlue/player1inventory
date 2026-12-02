@@ -88,7 +88,7 @@ describe('Item page - Save in the top bar', { timeout: 15_000 }, () => {
 
     // When the user opens its Info tab
     renderPage(`/items/${milk.id}`)
-    await screen.findByRole('textbox', { name: /^name/i })
+    await screen.findByRole('combobox', { name: /^name$/i })
 
     // Then Save is in the top bar, and disabled: the form is clean
     const save = screen.getByRole('button', { name: /^save$/i })
@@ -101,7 +101,7 @@ describe('Item page - Save in the top bar', { timeout: 15_000 }, () => {
     // Given an item on its Info tab
     const milk = await makeMilk()
     renderPage(`/items/${milk.id}`)
-    const name = await screen.findByRole('textbox', { name: /^name/i })
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
 
     // When the user renames it and presses the top bar's Save
     await user.clear(name)
@@ -161,7 +161,7 @@ describe('Item page - Save in the top bar', { timeout: 15_000 }, () => {
     // Given an item on its Info tab
     const milk = await makeMilk()
     const router = renderPage(`/items/${milk.id}`)
-    await screen.findByRole('textbox', { name: /^name/i })
+    await screen.findByRole('combobox', { name: /^name$/i })
 
     // When the user opens the tab
     await user.click(
@@ -174,7 +174,7 @@ describe('Item page - Save in the top bar', { timeout: 15_000 }, () => {
     // Then the top bar has a Save, off because nothing is pressed, and it
     // submits no form
     await waitFor(() =>
-      expect(screen.queryByRole('textbox', { name: /^name/i })).toBeNull(),
+      expect(screen.queryByRole('combobox', { name: /^name$/i })).toBeNull(),
     )
     const save = await screen.findByRole('button', { name: /^save$/i })
     const heading = screen.getByRole('heading', { level: 1, name: 'Milk' })
@@ -191,7 +191,7 @@ describe('Item page - Save in the top bar', { timeout: 15_000 }, () => {
     // Given an item on its Info tab, where Save shows (present first)
     const milk = await makeMilk()
     const router = renderPage(`/items/${milk.id}`)
-    await screen.findByRole('textbox', { name: /^name/i })
+    await screen.findByRole('combobox', { name: /^name$/i })
     expect(screen.getByRole('button', { name: /^save$/i })).toBeInTheDocument()
 
     // When the user opens the tab

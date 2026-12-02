@@ -10,6 +10,7 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useItems, useStockedItems } from '@/hooks'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
   getGroupPackTotals,
@@ -23,6 +24,7 @@ import type { PantryItem, Recipe } from '@/types'
 
 export function RecipeGroupView() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const navigate = useNavigate()
   const { data: storedRecipes = [], isLoading: recipesLoading } = useRecipes()
   const { data: items = [], isLoading: itemsLoading } = useStockedItems()
@@ -96,7 +98,7 @@ export function RecipeGroupView() {
     return (
       <GroupCard
         key={recipe.id}
-        name={recipe.name}
+        name={displayName(recipe)}
         icon={<ChefHat className="h-4 w-4 text-foreground-muted" />}
         itemCount={getItemCount(recipe.id)}
         outOfStockCount={getOutOfStockCount(recipe.id)}

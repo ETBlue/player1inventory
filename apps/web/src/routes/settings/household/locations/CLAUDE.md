@@ -34,8 +34,10 @@ role). What each row shows and allows:
 | the name is a link to the people page, `/settings/household/locations/$id`, named "Open {name}" (`settings.locations.open`) | cloud: a household `owner` or `manager` on every row, "No access" rows too (owner decision O24-A); anyone else only where they hold a role. Local: never (no people page, decision T41) | `usePermissions().canOpenLocationPage`, passed as `LocationList`'s `canOpen` (households H5c task H.6) |
 
 **The page sorts the rows itself** (households H7b, decision T81): `useLocationSort().sorted`
-calls `sortLocations` (`lib/locationSort.ts`) with the person's sort and the app language
-(`zh-TW` names for `tw`). The switcher uses the same hook (owner decision O53-A). In cloud,
+calls `sortLocations` (`lib/locationSort.ts`) with the person's sort and the app language.
+Names sort through `compareNames` (`lib/nameCollator.ts`, catalog names task D.1): Zhuyin
+order for `tw` where the browser supports it (stroke count otherwise), and numbers by value
+in both languages. The switcher uses the same hook (owner decision O53-A). In cloud,
 each list's `order` is the row's place in the list the server sent, not the cached field
 (`useLocations`, `useHouseholdLocations`): both lists share one `Location` entity, and
 their positions differ when the settings list holds "No access" rows.
@@ -131,7 +133,11 @@ Global `Item`s are **not** touched — an item stocked only in the deleted locat
 
 **Local mode has no such page** (decision T41): the URL redirects to the locations list.
 It is a household detail page, so it is full-screen on every screen size
-(`isFullscreenPage`), with its own **Back to locations** link.
+(`isFullscreenPage`), with its own **Back to locations** button. Since 2026-11-30 it is a
+button that follows the one Back rule (`useAppNavigation('/settings/household/locations')`,
+`lib/backTarget.ts`, design decision 10): it returns to the page the user opened it from,
+and with no history to the Locations list. Before, it was a fixed link to the list. The
+navigation after **Leave** still goes to the list: that is not a Back.
 
 Top to bottom: Back and the location name (as stored, no `capitalize`; `people.unnamed`,
 "Location", when the name is not known: a member with no role, an unknown id, or a failed

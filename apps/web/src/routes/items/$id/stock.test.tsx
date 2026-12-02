@@ -864,8 +864,10 @@ describe('Item stock tab', () => {
       screen.getByLabelText(/^target quantity \(bottle\)$/i),
     ).toBeInTheDocument()
     // …and the global settings themselves are not editable from here
-    expect(screen.queryByLabelText(/package unit/i)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/measurement unit/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/^measurement unit$/i),
+    ).not.toBeInTheDocument()
     // …while the due date is genuinely this location's own, and unset here
     expect(screen.getByLabelText(/expires on/i)).toHaveValue('')
 
@@ -1480,6 +1482,9 @@ describe('Item stock tab', () => {
     const cloudItem = {
       id: 'item-cloud-cascade',
       name: 'Cloud Milk',
+      names: [{ lang: 'en', value: 'Cloud Milk' }],
+      packageUnitNames: [],
+      measurementUnitNames: [],
       // Non-null in the GetItem selection set (generated/graphql.ts,
       // `GetItemQuery`), and it was missing from this fixture. No assertion
       // here reads it: the item carries no tags. `userId` sat beside it until
@@ -1542,6 +1547,9 @@ describe('Item stock tab', () => {
     const cloudItem = {
       id: 'item-cloud-2',
       name: 'Cloud Milk',
+      names: [{ lang: 'en', value: 'Cloud Milk' }],
+      packageUnitNames: [],
+      measurementUnitNames: [],
       // Non-null in the GetItem selection set (generated/graphql.ts,
       // `GetItemQuery`), and it was missing from this fixture. No assertion
       // here reads it: the item carries no tags. `userId` sat beside it until
@@ -1595,6 +1603,9 @@ describe('Item stock tab', () => {
     const cloudItem = {
       id: 'item-cloud-1',
       name: 'Cloud Milk',
+      names: [{ lang: 'en', value: 'Cloud Milk' }],
+      packageUnitNames: [{ lang: 'en', value: 'bottle' }],
+      measurementUnitNames: [],
       // Non-null in the GetItem selection set (generated/graphql.ts,
       // `GetItemQuery`), and it was missing from this fixture. No assertion
       // here reads it: the item carries no tags. `userId` sat beside it until
@@ -1777,6 +1788,9 @@ describe('Item stock tab', () => {
       const cloudItem = {
         id: 'item-cloud-active',
         name: 'Cloud Milk',
+        names: [{ lang: 'en', value: 'Cloud Milk' }],
+        packageUnitNames: [{ lang: 'en', value: 'bottle' }],
+        measurementUnitNames: [],
         tagIds: [],
         packageUnit: 'bottle',
         targetUnit: 'package',
@@ -1827,6 +1841,9 @@ describe('Item stock tab', () => {
       const cloudItem = {
         id: 'item-cloud-inactive',
         name: 'Cloud Milk',
+        names: [{ lang: 'en', value: 'Cloud Milk' }],
+        packageUnitNames: [{ lang: 'en', value: 'bottle' }],
+        measurementUnitNames: [],
         tagIds: [],
         packageUnit: 'bottle',
         targetUnit: 'package',
@@ -2029,6 +2046,9 @@ describe('Item stock tab', () => {
       const cloudItem = {
         id: 'item-cloud-3',
         name: 'Cloud Milk',
+        names: [{ lang: 'en', value: 'Cloud Milk' }],
+        packageUnitNames: [{ lang: 'en', value: 'bottle' }],
+        measurementUnitNames: [],
         // Non-null in the GetItem selection set (generated/graphql.ts,
         // `GetItemQuery`), and it was missing from this fixture. No assertion
         // here reads it: the item carries no tags. `userId` sat beside it until

@@ -3,8 +3,14 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './LayoutInnerPages.stories'
 
-const { Default, WithIcon, WithToolbarEnd, WithTabs, WithScrollableContent } =
-  composeStories(stories)
+const {
+  Default,
+  WithIcon,
+  WithToolbarEnd,
+  WithIconLinkAndSave,
+  WithTabs,
+  WithScrollableContent,
+} = composeStories(stories)
 
 describe('LayoutInnerPages stories smoke tests', () => {
   it('Default renders back button and title', () => {
@@ -26,6 +32,21 @@ describe('LayoutInnerPages stories smoke tests', () => {
   it('WithToolbarEnd renders action button', () => {
     render(<WithToolbarEnd />)
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
+  it('WithIconLinkAndSave renders the icon link before Save in the top bar', () => {
+    render(<WithIconLinkAndSave />)
+    const link = screen.getByRole('link', { name: 'Manage tags' })
+    const save = screen.getByRole('button', { name: 'Save' })
+    // Both sit in the toolbar row with the back button
+    const toolbar = screen.getByRole('button', { name: /go back/i })
+      .parentElement as HTMLElement
+    expect(toolbar).toContainElement(link)
+    expect(toolbar).toContainElement(save)
+    // And the link comes first
+    expect(
+      link.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('WithTabs renders the tab row under the toolbar, each tab named', () => {

@@ -10,8 +10,9 @@ import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Button } from '@/components/ui/button'
-import { useItems, useStockedItems, useUpdateItem } from '@/hooks'
+import { useItems, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
@@ -20,10 +21,11 @@ import { useSortFilter } from '@/hooks/useSortFilter'
 import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { isInactive } from '@/lib/quantityUtils'
 import { cookingRecipe, nonConsumableItemIds } from '@/lib/recipeConsumables'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import { isConsumable, type PantryItem, type StockFields } from '@/types'
+import { isConsumable, type PantryItem } from '@/types'
 
 interface RecipeDetailViewProps {
   recipeId: string
@@ -31,6 +33,8 @@ interface RecipeDetailViewProps {
 
 export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = recipeId === 'unsorted'
 
@@ -50,7 +54,6 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const { data: tags = [] } = useTags()
   const { data: tagTypes = [] } = useTagTypes()
 
-  const updateItem = useUpdateItem()
   const updateRecipe = useUpdateRecipe()
   const showStock = useShowStock()
 
@@ -73,6 +76,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   )
   const quickUpdateItem =
     allItems.find((i) => i.id === quickUpdateItemId) ?? null
+  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
 
   const recipe = recipes.find((r) => r.id === recipeId)
 
@@ -98,6 +102,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
       purchaseDates ?? new Map(),
       sortBy,
       sortDirection,
+      language,
     )
   }, [
     inScopeItems,
@@ -106,15 +111,14 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
     purchaseDates,
     sortBy,
     sortDirection,
+    language,
   ])
 
   const trimmedSearch = search.trim()
 
   const displayedItems = useMemo(() => {
     if (!trimmedSearch) return sortedItems
-    return sortedItems.filter((item) =>
-      item.name.toLowerCase().includes(trimmedSearch.toLowerCase()),
-    )
+    return sortedItems.filter((item) => rowNameIncludes(item, trimmedSearch))
   }, [sortedItems, trimmedSearch])
 
   // Sourced from `inScopeItems`, the PRE-search location-scoped list, because
@@ -219,7 +223,9 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const renderRecipesNote = (item: PantryItem) => (
     <span className="capitalize">
       {t('items.searchTail.inRecipes', {
-        recipes: (recipeMap.get(item.id) ?? []).map((r) => r.name).join(', '),
+        recipes: (recipeMap.get(item.id) ?? [])
+          .map((r) => displayName(r))
+          .join(', '),
       })}
     </span>
   )
@@ -250,6 +256,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
         purchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(!isUnsorted && recipe
       ? {
@@ -276,7 +283,11 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
     return <LoadingSpinner />
   }
 
-  const title = isUnsorted ? 'Not added to recipe' : (recipe?.name ?? 'Recipe')
+  const title = isUnsorted
+    ? 'Not added to recipe'
+    : recipe
+      ? displayName(recipe)
+      : 'Recipe'
 
   const vendorMap = new Map(
     allItems.map((item) => [
@@ -430,20 +441,13 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
           item={quickUpdateItem}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
-          onSubmit={async (updates) => {
-            // Forwarded as-is: `updates` carries a `dueDate` key only when the
-            // dialog actually rendered that field (expirationMode === 'date'),
-            // and the mutation must see that same absence — see the doc
-            // comment on `QuickUpdateDialogProps.onSubmit`.
+          settingsAccess={quickUpdateSave.settingsAccess}
+          onSubmit={async (updates, settings) => {
+            // `useQuickUpdateSave` writes the stock, and the stock settings
+            // when the dialog hands a change over (plan task Q.6).
             setPendingItemIds((prev) => new Set(prev).add(quickUpdateItem.id))
             try {
-              await updateItem.mutateAsync({
-                id: quickUpdateItem.id,
-                // `dueDate?: Date | undefined` (the dialog's conditional
-                // presence) vs `StockFields`' `dueDate?: Date` — see the
-                // same cast in `routes/items/$id/stock.tsx`.
-                updates: updates as Partial<StockFields>,
-              })
+              await quickUpdateSave.save(updates, settings)
               setQuickUpdateItemId(null)
             } finally {
               setPendingItemIds((prev) => {

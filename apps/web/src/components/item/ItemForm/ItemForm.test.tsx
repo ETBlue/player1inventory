@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import { elementAt } from '@/test/narrow'
 import { expectDocumentOrder, sizeClasses } from '@/test/utils'
 import { ItemForm, type ItemFormValues } from '.'
@@ -20,8 +21,8 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
 
     // Then info fields (Name, and the global stock settings) are shown and
     // per-location stock fields (Packed) are not
-    expect(screen.getByLabelText(/Name/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Package Unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
   })
 
@@ -48,9 +49,9 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
         onSubmit={vi.fn()}
         sections={['info', 'stock']}
         initialValues={{
-          name: 'Flour',
-          packageUnit: 'pack',
-          measurementUnit: 'g',
+          names: { en: 'Flour' },
+          packageUnitNames: { en: 'pack' },
+          measurementUnitNames: { en: 'g' },
           amountPerPackage: 500,
           targetUnit: 'measurement',
           targetQuantity: 2000,
@@ -93,7 +94,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
     render(<ItemForm onSubmit={vi.fn()} />)
 
     // When user types a name
-    const nameInput = screen.getByLabelText(/Name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.type(nameInput, 'Milk')
 
     // Then the submit button is enabled
@@ -107,13 +108,13 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
     render(<ItemForm onSubmit={handleSubmit} />)
 
     // When user fills the name and submits
-    await user.type(screen.getByLabelText(/Name/i), 'Milk')
+    await user.type(screen.getByLabelText(/^name$/i), 'Milk')
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     // Then onSubmit is called once with correct values
     expect(handleSubmit).toHaveBeenCalledOnce()
     const values = elementAt(handleSubmit.mock.calls)[0]
-    expect(values.name).toBe('Milk')
+    expect(values.names).toEqual({ en: 'Milk' })
     expect(values.packedQuantity).toBe(0)
     expect(values.unpackedQuantity).toBe(0)
     expect(values.targetUnit).toBe('package')
@@ -142,7 +143,7 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
       name: /track in measurement/i,
     })
     await user.click(switchEl)
-    await user.type(screen.getByLabelText(/Name/i), 'Milk')
+    await user.type(screen.getByLabelText(/^name$/i), 'Milk')
 
     // When user attempts to submit
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -171,13 +172,13 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
     )
 
     // Then packageUnit IS present — it is a global setting since v16
-    expect(screen.getByLabelText(/package unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
 
     // When only the per-location stock section is rendered
     rerender(<ItemForm onSubmit={vi.fn()} sections={['stock']} />)
 
     // Then packageUnit is NOT there — it does not vary by location
-    expect(screen.queryByLabelText(/package unit/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
   })
 
   it('allows an empty wikidataUrl without showing a validation error', () => {
@@ -191,7 +192,9 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
   it('flags a malformed wikidataUrl but keeps submit available', async () => {
     // Given an info form
     const user = userEvent.setup()
-    render(<ItemForm onSubmit={vi.fn()} initialValues={{ name: 'Milk' }} />)
+    render(
+      <ItemForm onSubmit={vi.fn()} initialValues={{ names: { en: 'Milk' } }} />,
+    )
 
     // When user types a malformed URL
     await user.type(
@@ -212,7 +215,7 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
     const handleSubmit = submitSpy()
     render(
       <ItemForm
-        initialValues={{ name: 'Milk' }}
+        initialValues={{ names: { en: 'Milk' } }}
         sections={['info']}
         onSubmit={handleSubmit}
         onDirtyChange={handleDirtyChange}
@@ -241,7 +244,7 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
     render(<ItemForm onSubmit={handleSubmit} sections={['info']} />)
 
     // When user fills name and a valid wikidataUrl
-    await user.type(screen.getByRole('textbox', { name: /name/i }), 'Milk')
+    await user.type(screen.getByRole('textbox', { name: /^name$/i }), 'Milk')
     await user.type(
       screen.getByRole('textbox', { name: /wikidata/i }),
       'https://www.wikidata.org/wiki/Q8495',
@@ -267,7 +270,9 @@ describe('ItemForm — validation errors on page load', () => {
 
   it('does not show name error when name is pre-filled', () => {
     // Given an ItemForm with an initial name
-    render(<ItemForm onSubmit={vi.fn()} initialValues={{ name: 'Milk' }} />)
+    render(
+      <ItemForm onSubmit={vi.fn()} initialValues={{ names: { en: 'Milk' } }} />,
+    )
 
     // Then no name error is shown
     expect(screen.queryByText('Name is required.')).not.toBeInTheDocument()
@@ -326,7 +331,7 @@ describe('ItemForm — validation errors on page load', () => {
       <ItemForm
         onSubmit={vi.fn()}
         sections={['stock', 'info']}
-        initialValues={{ name: 'Milk', consumeAmount: 1 }}
+        initialValues={{ names: { en: 'Milk' }, consumeAmount: 1 }}
       />,
     )
 
@@ -389,15 +394,15 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     unpackedQuantity: 0,
     dueDate: '',
     estimatedDueDays: '',
-    name: 'Milk',
-    packageUnit: 'pack',
+    names: { en: 'Milk' },
+    packageUnitNames: { en: 'pack' },
     targetQuantity: 3,
     refillThreshold: 1,
     consumeAmount: 1,
     expirationMode: 'date' as const,
     expirationThreshold: '',
     targetUnit: 'package' as const,
-    measurementUnit: '',
+    measurementUnitNames: {},
     amountPerPackage: '',
   }
 
@@ -413,7 +418,7 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     )
 
     // Then the stock fields (Package Unit) are shown
-    expect(screen.getByLabelText(/Package Unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
   })
 
   it('submit button disabled when form is clean', () => {
@@ -444,7 +449,7 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     )
 
     // When user changes the name
-    const nameInput = screen.getByLabelText(/Name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Oat Milk')
 
@@ -466,7 +471,7 @@ describe('ItemForm — edit mode (with onDirtyChange)', () => {
     )
 
     // When user changes the name
-    const nameInput = screen.getByLabelText(/Name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Oat Milk')
 
@@ -506,7 +511,7 @@ describe('ItemForm — stock-only sections ignore info-only validation', () => {
     // fixture would stop exercising the gate at all.
     consumeAmount: 0,
     // Name is likewise info-only and empty here; neither error may reach Save.
-    name: '',
+    names: {},
   }
 
   it('user can save a stock-only form while the info-only consume amount is 0', async () => {
@@ -558,7 +563,7 @@ describe('ItemForm — number inputs keep the raw text while being edited', () =
     targetQuantity: 0,
     refillThreshold: 0,
     consumeAmount: 1,
-    name: 'Milk',
+    names: { en: 'Milk' },
   }
 
   it('user can clear a number field that shows 0', async () => {
@@ -741,7 +746,7 @@ describe('ItemForm — a consume amount of 0 is no step, not a step of 1', () =>
     targetQuantity: 0,
     refillThreshold: 0,
     consumeAmount: 0,
-    name: 'Milk',
+    names: { en: 'Milk' },
   }
 
   it('user sees the stored 0 in Amount per Consume, not a fabricated 1', () => {
@@ -790,7 +795,7 @@ describe('ItemForm — a consume amount of 0 is no step, not a step of 1', () =>
         initialValues={{
           ...unsetValues,
           targetUnit: 'measurement',
-          measurementUnit: 'ml',
+          measurementUnitNames: { en: 'ml' },
           amountPerPackage: 500,
         }}
         sections={['stock']}
@@ -881,7 +886,7 @@ describe('ItemForm — stock tab field order', () => {
     targetQuantity: 4,
     refillThreshold: 1,
     consumeAmount: 1,
-    name: 'Milk',
+    names: { en: 'Milk' },
   }
 
   it('renders Packed, Unpacked and Expires on above the progress row, with Target and Refill below it', () => {
@@ -993,9 +998,9 @@ describe('ItemForm — stock tab steppers step by the Constraint-4 increment', (
     targetQuantity: 4,
     refillThreshold: 1,
     consumeAmount: 2,
-    packageUnit: 'pack',
+    packageUnitNames: { en: 'pack' },
     targetUnit: 'package' as const,
-    name: 'Milk',
+    names: { en: 'Milk' },
   }
 
   it('user steps Packed by 1 always, even when consumeAmount is 2', async () => {
@@ -1061,11 +1066,11 @@ describe('ItemForm — stock tab steppers step by the Constraint-4 increment', (
     targetQuantity: 5,
     refillThreshold: 1,
     consumeAmount: 0.5,
-    packageUnit: 'pack',
+    packageUnitNames: { en: 'pack' },
     targetUnit: 'measurement' as const,
-    measurementUnit: 'L',
+    measurementUnitNames: { en: 'L' },
     amountPerPackage: 3,
-    name: 'Milk',
+    names: { en: 'Milk' },
   }
 
   it('user steps Target by consumeAmount in measurement mode', async () => {
@@ -1118,7 +1123,7 @@ describe('ItemForm — stock tab steppers clamp at 0', () => {
     targetQuantity: 0,
     refillThreshold: 0,
     consumeAmount: 1,
-    name: 'Milk',
+    names: { en: 'Milk' },
   }
 
   it('all four − buttons are disabled when their field is already 0', () => {
@@ -1194,7 +1199,7 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
           targetQuantity: 4,
           refillThreshold: 1,
           consumeAmount: 1,
-          name: 'Milk',
+          names: { en: 'Milk' },
         }}
         sections={['stock']}
         onSubmit={vi.fn()}
@@ -1226,9 +1231,9 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
           targetQuantity: 6,
           refillThreshold: 2,
           consumeAmount: 1,
-          packageUnit: 'pack',
+          packageUnitNames: { en: 'pack' },
           targetUnit: 'package',
-          name: 'Milk',
+          names: { en: 'Milk' },
         }}
         sections={['stock']}
         onSubmit={vi.fn()}
@@ -1265,9 +1270,9 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
           targetQuantity: 4,
           refillThreshold: 1,
           consumeAmount: 1,
-          packageUnit: 'pack',
+          packageUnitNames: { en: 'pack' },
           targetUnit: 'package',
-          name: 'Milk',
+          names: { en: 'Milk' },
         }}
         sections={['stock']}
         onSubmit={vi.fn()}
@@ -1306,9 +1311,9 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
           refillThreshold: 3,
           consumeAmount: 1,
           targetUnit: 'measurement',
-          measurementUnit: 'g',
+          measurementUnitNames: { en: 'g' },
           amountPerPackage: '0',
-          name: 'Milk',
+          names: { en: 'Milk' },
         }}
         sections={['stock']}
         onSubmit={vi.fn()}
@@ -1335,7 +1340,7 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
           targetQuantity: 4,
           refillThreshold: 1,
           consumeAmount: 1,
-          name: 'Milk',
+          names: { en: 'Milk' },
         }}
         sections={['stock']}
         onSubmit={vi.fn()}
@@ -1366,8 +1371,8 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
 // numbers.
 //
 // Since 2026-11-26 that word is the default package unit, "pack", the word the
-// item's card shows (`item.packageUnit || DEFAULT_PACKAGE_UNIT`), not the
-// literal "unit" (owner decision 2026-11-26).
+// item's card shows, not the literal "unit" (owner decision 2026-11-26).
+// Since catalog names task D.5 it is translated: 包 in a TW app.
 describe('ItemForm — stock tab unit falls back honestly when unconfigured', () => {
   it('user sees the unit as "pack", the same word as the card, when packageUnit and measurementUnit are both unset', () => {
     render(
@@ -1378,8 +1383,8 @@ describe('ItemForm — stock tab unit falls back honestly when unconfigured', ()
           targetQuantity: 4,
           refillThreshold: 1,
           consumeAmount: 1,
-          name: 'Milk',
-          // packageUnit and measurementUnit both default to '' — never set
+          names: { en: 'Milk' },
+          // packageUnitNames and measurementUnitNames both default to {}
         }}
         sections={['stock']}
         onSubmit={vi.fn()}
@@ -1388,6 +1393,37 @@ describe('ItemForm — stock tab unit falls back honestly when unconfigured', ()
     )
 
     expect(screen.getByText('0 / 4 pack')).toBeInTheDocument()
+  })
+})
+
+describe('ItemForm — unit labels in a TW app (catalog names D.5 review)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user in a TW app sees 包, not "pack", beside the fields of an item with no package unit', async () => {
+    // Given a TW app and an item with no package or measurement unit
+    await i18n.changeLanguage('tw')
+    render(
+      <ItemForm
+        initialValues={{
+          packedQuantity: 0,
+          unpackedQuantity: 0,
+          targetQuantity: 4,
+          refillThreshold: 1,
+          consumeAmount: 1,
+          names: { tw: '牛奶' },
+        }}
+        sections={['info', 'stock']}
+        onSubmit={vi.fn()}
+        onDirtyChange={vi.fn()}
+      />,
+    )
+
+    // Then every unit label shows the translated default unit
+    expect(screen.queryByText('(pack)')).toBeNull()
+    // consume amount, packed, unpacked, target and refill threshold
+    expect(screen.getAllByText('(包)').length).toBeGreaterThanOrEqual(5)
   })
 })
 
@@ -1401,9 +1437,9 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
         sections={['info']}
         readOnly
         initialValues={{
-          name: 'Flour',
+          names: { en: 'Flour' },
           targetUnit: 'measurement',
-          measurementUnit: 'g',
+          measurementUnitNames: { en: 'g' },
           amountPerPackage: 500,
           expirationMode: 'days from purchase',
           estimatedDueDays: 30,
@@ -1442,7 +1478,7 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
       <ItemForm
         onSubmit={vi.fn()}
         sections={['info']}
-        initialValues={{ name: 'Flour' }}
+        initialValues={{ names: { en: 'Flour' } }}
       />,
     )
     expect(document.getElementById('name')).not.toHaveAttribute('readonly')
@@ -1457,7 +1493,7 @@ describe('ItemForm — readOnly stock section (households H5 task F.6)', () => {
   // The Stock tab passes `readOnly` for a location viewer. Every stock number
   // stays readable and selectable, but nothing can change it.
   const stockValues = {
-    name: 'Milk',
+    names: { en: 'Milk' },
     targetUnit: 'package' as const,
     packedQuantity: 2,
     unpackedQuantity: 1,
@@ -1550,7 +1586,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     const { container } = render(
       <ItemForm
         onSubmit={vi.fn()}
-        initialValues={{ name: 'Milk' }}
+        initialValues={{ names: { en: 'Milk' } }}
         onDirtyChange={vi.fn()}
         submitSlot={slot}
       />,
@@ -1577,7 +1613,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     render(
       <ItemForm
         onSubmit={onSubmit}
-        initialValues={{ name: 'Milk' }}
+        initialValues={{ names: { en: 'Milk' } }}
         onDirtyChange={vi.fn()}
         submitSlot={slot}
       />,
@@ -1588,7 +1624,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     expect(save).toBeDisabled()
 
     // When the user changes the name and presses Save
-    const name = screen.getByRole('textbox', { name: /^name/i })
+    const name = screen.getByRole('textbox', { name: /^name$/i })
     await user.clear(name)
     await user.type(name, 'Oat milk')
     expect(save).toBeEnabled()
@@ -1596,9 +1632,9 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
 
     // Then the form submits the new values
     expect(onSubmit).toHaveBeenCalledTimes(1)
-    expect(elementAt(elementAt(onSubmit.mock.calls, 0), 0).name).toBe(
-      'Oat milk',
-    )
+    expect(elementAt(elementAt(onSubmit.mock.calls, 0), 0).names).toEqual({
+      en: 'Oat milk',
+    })
     slot.remove()
   })
 
@@ -1607,7 +1643,7 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     render(
       <ItemForm
         onSubmit={vi.fn()}
-        initialValues={{ name: 'Milk' }}
+        initialValues={{ names: { en: 'Milk' } }}
         submitSlot={slot}
         isPending
       />,
@@ -1621,13 +1657,13 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     render(
       <ItemForm
         onSubmit={vi.fn()}
-        initialValues={{ name: 'Milk' }}
+        initialValues={{ names: { en: 'Milk' } }}
         submitSlot={slot}
         readOnly
       />,
     )
     // Present first: the form rendered
-    expect(screen.getByRole('textbox', { name: /^name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
     slot.remove()
   })
@@ -1636,20 +1672,20 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     render(
       <ItemForm
         onSubmit={vi.fn()}
-        initialValues={{ name: 'Milk' }}
+        initialValues={{ names: { en: 'Milk' } }}
         submitSlot={null}
       />,
     )
-    expect(screen.getByRole('textbox', { name: /^name/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
   })
 })
 
 describe('ItemForm — the Consumable switch', () => {
   const flour = {
-    name: 'Flour',
-    packageUnit: 'pack',
-    measurementUnit: 'g',
+    names: { en: 'Flour' },
+    packageUnitNames: { en: 'pack' },
+    measurementUnitNames: { en: 'g' },
     amountPerPackage: 500,
     targetUnit: 'measurement' as const,
     targetQuantity: 2000,
@@ -1679,7 +1715,7 @@ describe('ItemForm — the Consumable switch', () => {
     const consumable = screen.getByRole('switch', { name: /^consumable$/i })
 
     // Before: every field shows
-    expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/^unpacked/i)).toBeInTheDocument()
     expect(
       screen.getByLabelText(/expiration/i, { selector: 'button' }),
@@ -1693,7 +1729,9 @@ describe('ItemForm — the Consumable switch', () => {
     expect(
       screen.queryByRole('switch', { name: /track in measurement/i }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/measurement unit/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/^measurement unit$/i),
+    ).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/^unpacked/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /^unpack$/i }),
@@ -1712,7 +1750,7 @@ describe('ItemForm — the Consumable switch', () => {
     await user.click(consumable)
 
     // Then the fields show again with their old values
-    expect(screen.getByLabelText(/measurement unit/i)).toHaveValue('g')
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('g')
     expect(screen.getByLabelText(/^expires in/i)).toHaveValue(30)
   })
 
@@ -1759,7 +1797,7 @@ describe('ItemForm — the Consumable switch', () => {
 
     const values = elementAt(onSubmit.mock.calls, 0)[0]
     expect(values.consumable).toBe(false)
-    expect(values.measurementUnit).toBe('g')
+    expect(values.measurementUnitNames).toEqual({ en: 'g' })
     expect(values.amountPerPackage).toBe(500)
     expect(values.expirationMode).toBe('days from purchase')
     expect(values.estimatedDueDays).toBe(30)
@@ -1791,7 +1829,7 @@ describe('ItemForm — the Consumable switch', () => {
     expect(values.unpackedQuantity).toBe(0.5)
     expect(values.consumeAmount).toBe(0.2)
     // The measurement unit itself is kept
-    expect(values.measurementUnit).toBe('g')
+    expect(values.measurementUnitNames).toEqual({ en: 'g' })
   })
 
   it('a stored false starts the switch off, and the form is not dirty', () => {
@@ -1814,9 +1852,9 @@ describe('ItemForm — the Amount field of a non-consumable item', () => {
   // Cups, already non-consumable, tracked in packages. Stocked 3 of 5,
   // refill below 2.
   const cups = {
-    name: 'Cups',
-    packageUnit: 'cup',
-    measurementUnit: 'ml',
+    names: { en: 'Cups' },
+    packageUnitNames: { en: 'cup' },
+    measurementUnitNames: { en: 'ml' },
     amountPerPackage: 250,
     targetUnit: 'package' as const,
     targetQuantity: 5,
@@ -1881,5 +1919,140 @@ describe('ItemForm — the Amount field of a non-consumable item', () => {
     await user.type(target, '2.4')
     await user.tab()
     expect(target).toHaveValue(3)
+  })
+})
+
+// Owner decisions P2 and P3 (plan task Q.4): Amount per Consume is a typed
+// number inside a − / + stepper, and one press moves by a step that depends
+// on the item, read from the form's LIVE values.
+describe('ItemForm — the consume amount stepper', () => {
+  const increase = () =>
+    screen.getByRole('button', { name: 'Increase consume amount' })
+  const consumeAmountInput = () => screen.getByLabelText(/amount per consume/i)
+
+  // Tracked in grams, 500 g per package.
+  const flour = {
+    names: { en: 'Flour' },
+    packageUnitNames: { en: 'bag' },
+    measurementUnitNames: { en: 'g' },
+    amountPerPackage: 500,
+    targetUnit: 'measurement' as const,
+    consumeAmount: 100,
+  }
+
+  it('user can step the consume amount on the Info tab and save it', async () => {
+    // Given a package item with a consume amount of 1
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    render(
+      <ItemForm
+        onSubmit={onSubmit}
+        onDirtyChange={vi.fn()}
+        sections={['info']}
+        initialValues={{
+          names: { en: 'Rice' },
+          packageUnitNames: { en: 'bag' },
+          targetUnit: 'package',
+          consumeAmount: 1,
+        }}
+      />,
+    )
+
+    // When the user presses + and saves
+    await user.click(increase())
+    expect(consumeAmountInput()).toHaveValue(1.1)
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the saved consume amount is exactly 1.1
+    expect(elementAt(onSubmit.mock.calls, 0)[0].consumeAmount).toBe(1.1)
+  })
+
+  it('user steps the consume amount by a tenth of a package on a measurement item', async () => {
+    // Given flour tracked in grams, 500 g per package, 100 g per consume
+    const user = userEvent.setup()
+    render(
+      <ItemForm onSubmit={vi.fn()} sections={['info']} initialValues={flour} />,
+    )
+
+    // When the user presses +
+    await user.click(increase())
+
+    // Then the consume amount moves by 50 g
+    expect(consumeAmountInput()).toHaveValue(150)
+  })
+
+  it('user steps the consume amount by 1 on a measurement item with no amount per package', async () => {
+    // Given an item tracked in grams with no package size
+    const user = userEvent.setup()
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info']}
+        initialValues={{ ...flour, amountPerPackage: '', consumeAmount: 50 }}
+      />,
+    )
+
+    // When the user presses +
+    await user.click(increase())
+
+    // Then the consume amount moves by 1 g
+    expect(consumeAmountInput()).toHaveValue(51)
+  })
+
+  it('user sees the step follow a new amount per package before saving', async () => {
+    // Given flour with 500 g per package
+    const user = userEvent.setup()
+    render(
+      <ItemForm onSubmit={vi.fn()} sections={['info']} initialValues={flour} />,
+    )
+
+    // When the user changes the amount per package to 1000, then presses +
+    const perPackage = screen.getByLabelText(/amount per package/i)
+    await user.clear(perPackage)
+    await user.type(perPackage, '1000')
+    await user.click(increase())
+
+    // Then + adds a tenth of the NEW package size: 100 g
+    expect(consumeAmountInput()).toHaveValue(200)
+  })
+
+  it('user sees the step follow the Track in measurement switch', async () => {
+    // Given flour tracked in packages: one press is 0.1 of a bag
+    const user = userEvent.setup()
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info']}
+        initialValues={{ ...flour, targetUnit: 'package', consumeAmount: 1 }}
+      />,
+    )
+    await user.click(increase())
+    expect(consumeAmountInput()).toHaveValue(1.1)
+
+    // When the user turns "Track in measurement" on (1.1 bags is 550 g)
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    expect(consumeAmountInput()).toHaveValue(550)
+
+    // Then one press is a tenth of a package: 50 g
+    await user.click(increase())
+    expect(consumeAmountInput()).toHaveValue(600)
+  })
+
+  it('user sees the consume amount step buttons the same size as the Stock tab steppers', () => {
+    // Given the Info and Stock sections together
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info', 'stock']}
+        initialValues={{ ...flour, targetUnit: 'package', consumeAmount: 1 }}
+      />,
+    )
+
+    // Then the consume amount + is the same square as the packed +
+    const packed = screen.getByRole('button', { name: 'Increase packed' })
+    expect(sizeClasses(increase())).not.toHaveLength(0)
+    expect(sizeClasses(increase())).toEqual(sizeClasses(packed))
   })
 })

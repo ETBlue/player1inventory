@@ -17,12 +17,15 @@ import {
   useTagTypes,
   useUpdateItem,
 } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
+import { sortRowsByName } from '@/lib/catalogNameRows'
+import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
-import type { TagColor } from '@/types'
+import type { LocalizedNames, TagColor } from '@/types'
 
 export const Route = createFileRoute('/items/$id/tags')({
   component: TagsTab,
@@ -51,13 +54,16 @@ function TagTypeSection({
   saving?: boolean
 }) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const { data: tagsWithDepth = [] } = useTagsWithDepth(tagType.id)
 
   return (
     <div>
       <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
         <div className="h-px bg-accessory-emphasized" />
-        <h2 className="text-sm font-medium uppercase">{tagType.name}</h2>
+        <h2 className="text-sm font-medium uppercase">
+          {displayName(tagType)}
+        </h2>
         <div className="h-px bg-accessory-emphasized" />
       </div>
 
@@ -106,7 +112,7 @@ function TagTypeSection({
                     : pressOnEnterOrSpace(() => onToggle(tag.id))
                 }
               >
-                {tag.name}
+                {displayName(tag)}
                 {isSelected && <X className="ml-1 h-3 w-3" />}
               </Badge>
             </div>
@@ -135,6 +141,7 @@ function TagTypeSection({
 
 function TagsTab() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const updateItem = useUpdateItem()
@@ -149,6 +156,11 @@ function TagsTab() {
   const createTag = useCreateTag()
   const [newTagTypeOpen, setNewTagTypeOpen] = useState(false)
   const [newTagTypeName, setNewTagTypeName] = useState('')
+  // The names an applied template gave each dialog (catalog names tasks
+  // P.2 and P.3). A pick opens the apply dialog inside `AddNameDialog`;
+  // Apply sets the name there and the whole map here, for the create.
+  const [newTagNames, setNewTagNames] = useState<LocalizedNames>({})
+  const [newTagTypeNames, setNewTagTypeNames] = useState<LocalizedNames>({})
   const createTagType = useCreateTagType()
   // A press changes only the screen; the top bar Save writes the list (item
   // relations Save, design
@@ -198,6 +210,9 @@ function TagsTab() {
     try {
       newTag = await createTag.mutateAsync({
         name: newTagName.trim(),
+        // Stored under the app language, not guessed from the text
+        // (catalog names, plan task F.2)
+        names: namesFromField(newTagName, language, newTagNames),
         typeId: addTagDialog,
       })
     } catch (err) {
@@ -207,6 +222,7 @@ function TagsTab() {
       return
     }
     setNewTagName('')
+    setNewTagNames({})
     setAddTagDialog(null)
     // The tag is created at once (owner answer 1A), but only Save gives it
     // to the item. Until then it is shown as selected. Discard keeps the
@@ -246,23 +262,17 @@ function TagsTab() {
         </div>
       ) : (
         <div className="space-y-3">
-          {[...tagTypes]
-            .sort((a, b) =>
-              a.name.localeCompare(b.name, undefined, {
-                sensitivity: 'base',
-              }),
-            )
-            .map((tagType) => (
-              <TagTypeSection
-                key={tagType.id}
-                tagType={tagType}
-                shownTagIds={draft.shown}
-                onToggle={toggleTag}
-                onAddTag={canEditCatalog ? setAddTagDialog : undefined}
-                readOnly={!canEditCatalog}
-                saving={saving}
-              />
-            ))}
+          {sortRowsByName(tagTypes, language).map((tagType) => (
+            <TagTypeSection
+              key={tagType.id}
+              tagType={tagType}
+              shownTagIds={draft.shown}
+              onToggle={toggleTag}
+              onAddTag={canEditCatalog ? setAddTagDialog : undefined}
+              readOnly={!canEditCatalog}
+              saving={saving}
+            />
+          ))}
           {draft.shown.length === 0 && (
             <EmptyState
               title={t('items.tags.assignEmpty.title')}
@@ -277,32 +287,62 @@ function TagsTab() {
         submitLabel={t('items.tags.newTag.submitLabel')}
         name={newTagName}
         placeholder={t('items.tags.newTag.placeholder')}
+        inputClassName="capitalize"
         isPending={createTag.isPending}
         onNameChange={setNewTagName}
         onAdd={handleAddTag}
-        onClose={() => setAddTagDialog(null)}
+        // Template names while typing; not for a household member (P.2)
+        templateSuggestions={
+          canEditCatalog
+            ? {
+                kind: 'tag',
+                appliedNames: newTagNames,
+                onApply: setNewTagNames,
+              }
+            : undefined
+        }
+        onClose={() => {
+          setNewTagNames({})
+          setAddTagDialog(null)
+        }}
       />
       <AddNameDialog
         open={newTagTypeOpen}
         title={t('items.tags.newTagType.dialogTitle')}
         submitLabel={t('common.add')}
         name={newTagTypeName}
+        inputClassName="capitalize"
         isPending={createTagType.isPending}
         onNameChange={setNewTagTypeName}
+        templateSuggestions={
+          canEditCatalog
+            ? {
+                kind: 'tagType',
+                appliedNames: newTagTypeNames,
+                onApply: setNewTagTypeNames,
+              }
+            : undefined
+        }
         onAdd={async () => {
           if (!newTagTypeName.trim()) return
           try {
-            await createTagType.mutateAsync({ name: newTagTypeName.trim() })
+            await createTagType.mutateAsync({
+              name: newTagTypeName.trim(),
+              // Stored under the app language (catalog names, plan task F.2)
+              names: namesFromField(newTagTypeName, language, newTagTypeNames),
+            })
           } catch (err) {
             // The dialog stays open with the name, so the user can try again
             showSaveError(err, { catalog: true })
             return
           }
           setNewTagTypeName('')
+          setNewTagTypeNames({})
           setNewTagTypeOpen(false)
         }}
         onClose={() => {
           setNewTagTypeName('')
+          setNewTagTypeNames({})
           setNewTagTypeOpen(false)
         }}
       />

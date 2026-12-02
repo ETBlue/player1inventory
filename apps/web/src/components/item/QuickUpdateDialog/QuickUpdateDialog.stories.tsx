@@ -1,5 +1,11 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, userEvent } from 'storybook/test'
+import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
+import {
+  EDITABLE_SETTINGS,
+  READ_ONLY_SETTINGS,
+} from '@/test/quickUpdateSettings'
 import {
   mockDualUnitItem,
   mockItem,
@@ -21,6 +27,7 @@ const meta: Meta<typeof QuickUpdateDialog> = {
   args: {
     onSubmit: async () => {},
     onClose: () => {},
+    settingsAccess: EDITABLE_SETTINGS,
   },
 }
 
@@ -161,4 +168,156 @@ export const NotConsumable: Story = {
     },
     isOpen: true,
   },
+}
+
+// Opens the folded Stock settings section, the way a person does.
+const openSettings = async () => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Stock settings' }),
+  )
+}
+
+// The Stock settings section opened: Consumable, Package Unit and Amount per
+// Consume, with the step buttons. A person who may change them.
+export const SettingsOpen: Story = {
+  name: 'Stock settings — open',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+    },
+    isOpen: true,
+  },
+  play: openSettings,
+}
+
+// A household member: the three fields are read only, with the note.
+export const SettingsReadOnly: Story = {
+  name: 'Stock settings — read only (member)',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+    },
+    isOpen: true,
+    settingsAccess: READ_ONLY_SETTINGS,
+  },
+  play: openSettings,
+}
+
+// An item tracked in a measurement unit: Consumable cannot be turned off
+// here, and a line says to use the Info tab (owner decision P1).
+export const SettingsMeasurementLocked: Story = {
+  name: 'Stock settings — Consumable locked (measurement item)',
+  args: {
+    item: mockDualUnitItem,
+    isOpen: true,
+  },
+  play: openSettings,
+}
+
+// Opens the section, types a new package unit and presses Update: the
+// confirm opens on top (plan task Q.7).
+const openConfirmWithNewPackageUnit = async () => {
+  await openSettings()
+  const field = await screen.findByLabelText('Package Unit')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'bottle')
+  await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+}
+
+// "Change settings for all locations?" after a package unit change: the
+// settings are shared by every location. Nothing else is rewritten, so the
+// confirm has only its sentence. Household wording (cloud).
+export const ConfirmOpen: Story = {
+  name: 'Stock settings — confirm',
+  args: {
+    item: {
+      ...mockItem,
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+    },
+    isOpen: true,
+    settingsAccess: { ...EDITABLE_SETTINGS, scope: 'household' },
+  },
+  play: openConfirmWithNewPackageUnit,
+}
+
+// The plan of turning Consumable off, for the story below: the item leaves
+// two recipes, and two locations are rounded up to whole packs.
+const NON_CONSUMABLE_PLAN: ItemSettingsPlan = {
+  adjustments: [],
+  conversions: [
+    {
+      locationId: 'loc-kitchen',
+      locationName: 'Kitchen',
+      before: {
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 1.5,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 2 },
+    },
+    {
+      locationId: 'loc-garage',
+      locationName: 'my Garage',
+      before: {
+        unpackedQuantity: 0.5,
+        targetQuantity: 3.5,
+        refillThreshold: 0.5,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 4, refillThreshold: 1 },
+    },
+  ],
+  toNonConsumable: true,
+  removedFromRecipes: 2,
+}
+
+// Turns Consumable off and presses Update, so the confirm opens.
+async function turnConsumableOffAndUpdate() {
+  await openSettings()
+  await userEvent.click(
+    await screen.findByRole('switch', { name: 'Consumable' }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+}
+
+// Consumable turned off: the confirm also lists the recipes the item leaves
+// and each location's numbers, like the Info tab's dialog. Local wording.
+// The Kitchen is the active location: its row shows the numbers of this
+// dialog, as text. The garage's new Target and Refill are number fields
+// (shelf design C29, C34).
+export const ConfirmWithRecipes: Story = {
+  name: 'Stock settings — confirm with recipes and locations',
+  args: {
+    item: {
+      ...mockItem,
+      locationId: 'loc-kitchen',
+      packedQuantity: 2,
+      unpackedQuantity: 0.5,
+      targetQuantity: 2.5,
+      refillThreshold: 1.5,
+      consumeAmount: 0.5,
+    },
+    isOpen: true,
+    settingsAccess: { ...EDITABLE_SETTINGS, plan: () => NON_CONSUMABLE_PLAN },
+  },
+  play: turnConsumableOffAndUpdate,
+}
+
+// The same confirm for a person who can only view the garage (shelf design
+// C33): its row is text with the reason, and Apply is off.
+export const ConfirmViewOnlyLocation: Story = {
+  name: 'Stock settings — confirm with a view-only location',
+  args: {
+    ...ConfirmWithRecipes.args,
+    settingsAccess: {
+      ...EDITABLE_SETTINGS,
+      plan: () => NON_CONSUMABLE_PLAN,
+      canEditLocation: (id) => id !== 'loc-garage',
+    },
+  },
+  play: turnConsumableOffAndUpdate,
 }

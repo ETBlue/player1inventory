@@ -157,6 +157,14 @@ Four things to keep in mind when editing these:
 - **`description` is new copy.** No key anywhere said "Try a different search term" before, in either language. It mirrors the shape of `pantry.emptyFiltered.description` — *try* plus the thing to change.
 - **Both TW values are drafts and must be reviewed by the repo owner.** No test asserts a TW string, and the owner rewrote this branch's Chinese four times. `title` reuses `pantry.detail.noMatch.title`'s existing value word for word (沒有符合的品項). `description` is new Chinese copy (可以試試其他關鍵字), written to mirror `pantry.emptyFiltered.description` (可以調整或清除篩選條件). Treat both as unverified.
 
+**`pantry.quickUpdate.settings.*` keys** (the quick edit dialog's Stock settings section and its confirm; added 2026-11-30, plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`). **6 keys**: `toggle` ("Stock settings"), `consumableOnInfoTab`, `confirmTitle`, `confirmCloud`, `confirmLocal`, `apply`. Plus 2 in `items.form.consumeAmount.*`: `decrease` / `increase` ("Decrease consume amount" / "Increase consume amount"), the stepper buttons on both surfaces.
+
+- **The EN confirm texts name the field by its label** (owner answer 2026-11-30): "Consumable, Package Unit and Amount per Consume are shared by every location …". They said "consume amount" before, and "package unit" in lower case until 2026-12-01 (owner answer).
+- **The two button names must not contain "amount per consume"**, in either language: tests find the field with `ByLabelText(/amount per consume/i)`, and a matching button gives "Found multiple elements". The TW names (減少消耗量 / 增加消耗量) avoid 每次消耗量 for the same reason.
+- `toggle` is its own key, not `items.form.stockSettingsHeading` ("Stock Settings"), because that heading is title case on purpose.
+- **The TW values are drafts**, except the confirm texts, which the owner kept as they are on 2026-11-30. No test asserts a TW string.
+- Reused, not copied: `items.form.consumable.*`, `items.form.packageUnit.*`, `items.form.consumeAmount.*`, `validation.positiveNumber`, `settings.catalogReadOnlyItem`, `items.detail.readsFailed`, `items.detail.unitSwitchDialog.*`, `items.detail.recipeAdjustDialog.*`, `common.cancel`, `common.saveFailed`.
+
 **`items.searchTail.*` keys** (unified item search — `ItemSearchTail` and its callers): `rowAction` (`"{{action}}: {{name}}"` — every row's accessible name, since the visible label is identical down a section), `addToLocation` (`"Add to {{location}}"` — bucket 3's button on every surface), `applyVendor` (`"Apply {{vendor}}"` — bucket 2 on the cart page and, since PR C, on vendor detail), `inVendors` (`"In {{vendors}}"` — the inert `groupNote` on both the no-vendor cart and vendor detail's "No vendor" page, `normal-case` per the vendor-name display rule), `addToRecipe` (`"Add to recipe"` / `"加入食譜"` — recipe detail's bucket-2 action, PR C; it takes **no** interpolation, unlike `applyVendor`, because the recipe's name is already the page heading), `inRecipes` (`"In {{recipes}}"` / `"屬於 {{recipes}}"` — the inert `groupNote` on recipe detail's "Not added to recipe" page, PR C; rendered `capitalize`, the mirror image of `inVendors`' `normal-case`, since recipe names *are* subject to the title-case convention), `addToShelf` (`"Add to shelf"` — a selection shelf's bucket-2 action, PR B; also a satisfiable filter shelf's `groupAction` label since PR D — same key, same visible text, both shelf types append the item to their own list) and `notMatchingShelf` (`"Doesn't match this shelf's filters"` — a filter shelf's inert `groupNote`, PR B; narrowed by PR D to only an **unsatisfiable** shelf, one whose `filterConfig` names a vendor or recipe axis with no live entity left to satisfy it — every other filter shelf gets the real `groupAction` above instead).
 
 **`items.searchTail.filterPicks.*` keys** (PR D's `ShelfFilterPicksDialog`, the per-axis picker a filter shelf's `groupAction` always opens — since a 2026-08-28 designer ruling reversed the original direct-apply bypass, it opens even when every axis offers just one pre-selected option): `title` (`"Add {{name}} to {{shelf}}"` — the dialog heading), `vendorAxis` / `recipeAxis` (`"Vendor"` / `"Recipe"` — labels for those two axis kinds; a tag axis is labelled by its own tag type's name instead, read directly off `FilterAxis.typeName` rather than translated), `met` (`"Already set: {{name}}"` — the read-only line for an axis the item already satisfies), `error` (`"Couldn't add to this shelf. Try again."` — shown inline on a rejected `onConfirm`, dialog stays open), `confirm` (`"Add"`) and `cancel` (`"Cancel"`).
@@ -168,8 +176,8 @@ snapshot. The Log tab builds the label when it shows the row, in the reader's la
 
 | `logKey` (`@p1i/types`) | `logParams` | Written by |
 |---|---|---|
-| `purchase` (`PURCHASE_LOG_KEY`) | `{ vendorId, vendorName }`, both `null` for the no-vendor cart | checkout (`routes/shopping/$vendorId.tsx`), both modes |
-| `cooking` (`COOKING_LOG_KEY`) | `{ recipes: [{ id, name }] }`, maybe empty | cooking (`routes/cooking.tsx`), both modes |
+| `purchase` (`PURCHASE_LOG_KEY`) | `{ vendorId, vendorName, vendorNames }`, all three `null` for the no-vendor cart (`vendorNames` since catalog names task W.6) | checkout (`routes/shopping/$vendorId.tsx`), both modes |
+| `cooking` (`COOKING_LOG_KEY`) | `{ recipes: [{ id, name, names }] }`, maybe empty (`names` since catalog names task W.6) | cooking (`routes/cooking.tsx`), both modes |
 | `stockCount` (`STOCK_COUNT_LOG_KEY`) | none | the server's `upsertItemStock` and local `updateItem` |
 
 `logParams` is `Record<string, unknown>` (it holds an array for cooking), not
@@ -181,6 +189,15 @@ snapshot. The Log tab builds the label when it shows the row, in the reader's la
 `items.history.when` (the order of date, weekday and time per language) and
 `items.history.afterLabel` (screen readers only). A vendor or recipe that still exists shows
 its CURRENT name; a deleted one shows the stored snapshot.
+
+**The names snapshot (catalog names, plan task W.6).** `vendorNames` and `recipes[].names`
+hold the whole names map of the vendor or recipe. `vendorName` and `recipes[].name` stay,
+for old bundles, and hold the name the screen SHOWED when the row was written: since
+catalog names task D.3 that is `displayName(row)`, the name in the app language (the mirror
+`name` before), not `mirrorName(map)`. A deleted vendor or recipe shows
+`displayName(namesOrLegacy(map, name), language)`: the map in the reader's language, or the
+stored name when the row has no usable map (an old row). The server stores `logParams` as
+given (GraphQL `JSON`), so it needed no change.
 
 **Old rows still show.** `shopping.log.purchasedAt` reads as a purchase with
 `logParams.vendor` (the translated "No vendor" text of either language reads as "Bought");

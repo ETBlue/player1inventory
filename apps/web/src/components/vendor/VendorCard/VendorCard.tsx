@@ -3,6 +3,7 @@ import { Store, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { Card, CardMetadata, CardTitle } from '@/components/ui/card'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Vendor } from '@/types'
 
 interface VendorCardProps {
@@ -18,6 +19,8 @@ interface VendorCardProps {
 
 export function VendorCard({ vendor, itemCount, onDelete }: VendorCardProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const name = displayName(vendor)
 
   return (
     <Card className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 py-1">
@@ -28,7 +31,7 @@ export function VendorCard({ vendor, itemCount, onDelete }: VendorCardProps) {
           params={{ id: vendor.id }}
           className="font-medium hover:underline"
         >
-          {vendor.name}
+          {name}
         </Link>
       </CardTitle>
       {itemCount !== undefined && (
@@ -42,16 +45,16 @@ export function VendorCard({ vendor, itemCount, onDelete }: VendorCardProps) {
           buttonVariant="destructive-ghost"
           buttonSize="icon"
           buttonAriaLabel={t('settings.vendors.deleteAriaLabel', {
-            name: vendor.name,
+            name,
           })}
           dialogTitle={t('settings.vendors.deleteTitle')}
           dialogDescription={
             (itemCount ?? 0) > 0
               ? t('settings.vendors.deleteWithItems', {
-                  name: vendor.name,
+                  name,
                   count: itemCount ?? 0,
                 })
-              : t('settings.vendors.deleteNoItems', { name: vendor.name })
+              : t('settings.vendors.deleteNoItems', { name })
           }
           onDelete={onDelete}
         />

@@ -11,6 +11,7 @@ import {
   ItemCountByRecipeDocument,
   SetItemRecipesDocument,
 } from '@/generated/graphql'
+import { cloudNames } from '@/test/cloudFixtures'
 import * as dataModeHooks from './useDataMode'
 import { useItemCountByRecipe, useSetItemRecipes } from './useRecipes'
 
@@ -28,6 +29,7 @@ type CloudRecipe = {
   __typename: 'Recipe'
   id: string
   name: string
+  names: ReturnType<typeof cloudNames>
   items: { __typename: 'RecipeItem'; itemId: string; defaultAmount: number }[]
   lastCookedAt: string | null
 }
@@ -150,6 +152,7 @@ describe('useSetItemRecipes (cloud)', () => {
         __typename: 'Recipe',
         id: 'r-1',
         name: 'Bread',
+        names: cloudNames('Bread'),
         items: [
           { __typename: 'RecipeItem', itemId: 'item-1', defaultAmount: 2 },
         ],
@@ -159,6 +162,7 @@ describe('useSetItemRecipes (cloud)', () => {
         __typename: 'Recipe',
         id: 'r-2',
         name: 'Soup',
+        names: cloudNames('Soup'),
         items: [],
         lastCookedAt: null,
       },

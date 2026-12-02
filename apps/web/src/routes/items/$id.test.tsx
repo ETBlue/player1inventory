@@ -26,6 +26,7 @@ import {
   upsertItemStock,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { elementAt } from '@/test/narrow'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { DEFAULT_LOCATION_ID } from '@/types'
@@ -241,12 +242,12 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     // Measurement fields should be disabled
     const measurementUnitInput = screen.getByLabelText(
-      /measurement unit/i,
+      /^measurement unit$/i,
     ) as HTMLInputElement
     const amountPerPackageInput = screen.getByLabelText(
       /amount per package/i,
@@ -277,12 +278,12 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     // Measurement fields should be enabled
     const measurementUnitInput = screen.getByLabelText(
-      /measurement unit/i,
+      /^measurement unit$/i,
     ) as HTMLInputElement
     const amountPerPackageInput = screen.getByLabelText(
       /amount per package/i,
@@ -313,7 +314,7 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     const saveButton = screen.getByRole('button', { name: /save/i })
@@ -333,7 +334,7 @@ describe('Item detail page - manual quantity input', () => {
     })
 
     // When user fills in measurement unit
-    const measurementUnitInput = screen.getByLabelText(/measurement unit/i)
+    const measurementUnitInput = screen.getByLabelText(/^measurement unit$/i)
     await user.type(measurementUnitInput, 'g')
 
     // Save button should still be disabled (amount per package missing)
@@ -370,7 +371,7 @@ describe('Item detail page - manual quantity input', () => {
     renderItemDetailPage(item.id, `/items/${item.id}`)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/measurement unit/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^measurement unit$/i)).toBeInTheDocument()
     })
 
     // When user toggles track in measurement ON without filling fields
@@ -390,7 +391,7 @@ describe('Item detail page - manual quantity input', () => {
     ).toBeInTheDocument()
 
     // When user fills in measurement unit
-    const measurementUnitInput = screen.getByLabelText(/measurement unit/i)
+    const measurementUnitInput = screen.getByLabelText(/^measurement unit$/i)
     await user.type(measurementUnitInput, 'g')
 
     // Then validation message shows only amount per package required
@@ -833,26 +834,28 @@ describe('Item detail page - manual quantity input', () => {
       tagIds: [],
     })
 
-    // And navigation history exists (user came from pantry page)
+    // And navigation history exists (user came from the pantry with a
+    // search). The search string is not the fallback's, so these tests fail
+    // when Back does not read the history.
     sessionStorage.setItem(
       'app-navigation-history',
-      JSON.stringify(['/', `/items/${item.id}`]),
+      JSON.stringify(['/?q=milk', `/items/${item.id}`]),
     )
 
     const router = renderItemDetailPage(item.id)
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Item')).toBeInTheDocument()
-    })
+    await screen.findByText('Test Item', {}, APP_LOAD_WAIT)
 
     // When user clicks back button (now a button, not a link)
     const backButton = screen.getByRole('button', { name: /back/i })
     await user.click(backButton)
 
-    // Then navigates back to previous page (pantry). Read the router: jsdom's
-    // `window.location` is `/` whatever a memory history does.
+    // Then navigates back to previous page (pantry, with its search). Read
+    // the router: jsdom's `window.location` is `/` whatever a memory history
+    // does.
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.searchStr).toBe('?q=milk')
     })
   })
 
@@ -872,18 +875,18 @@ describe('Item detail page - manual quantity input', () => {
       tagIds: [],
     })
 
-    // And navigation history exists (user came from pantry page)
+    // And navigation history exists (user came from the pantry with a
+    // search). The search string is not the fallback's, so these tests fail
+    // when Back does not read the history.
     sessionStorage.setItem(
       'app-navigation-history',
-      JSON.stringify(['/', `/items/${item.id}`]),
+      JSON.stringify(['/?q=milk', `/items/${item.id}`]),
     )
 
     // Delete lives on the Info tab (index route)
     const router = renderItemDetailPage(item.id, `/items/${item.id}`)
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Item')).toBeInTheDocument()
-    })
+    await screen.findByText('Test Item', {}, APP_LOAD_WAIT)
 
     // When user deletes the item and confirms. (This test used to click the
     // last button and stub `window.confirm`, which the page never calls. It
@@ -900,6 +903,7 @@ describe('Item detail page - manual quantity input', () => {
     // is `/` from the start, so that check passed whatever the page did.
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.searchStr).toBe('?q=milk')
     })
   })
 
@@ -958,23 +962,26 @@ describe('Item detail page - hierarchical navigation', () => {
 
     sessionStorage.setItem(
       'app-navigation-history',
-      JSON.stringify(['/', `/items/${item.id}`, `/items/${item.id}/tags`]),
+      JSON.stringify([
+        '/?q=milk',
+        `/items/${item.id}`,
+        `/items/${item.id}/tags`,
+      ]),
     )
 
     // When rendering tags tab
     const router = renderItemDetailPage(item.id, `/items/${item.id}/tags`)
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Item')).toBeInTheDocument()
-    })
+    await screen.findByText('Test Item', {}, APP_LOAD_WAIT)
 
     // And user clicks back button
     const backButton = screen.getByRole('button', { name: /back/i })
     await user.click(backButton)
 
-    // Then navigates back to pantry (skips item detail index tab)
+    // Then navigates back to pantry with its search (skips item detail index tab)
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.searchStr).toBe('?q=milk')
     })
   })
 
@@ -1431,6 +1438,59 @@ describe('consumeAmount change — recipe adjustment', () => {
     })
   })
 
+  it(
+    'user can step the consume amount and sees the recipe amounts adjusted without float noise',
+    APP_TEST_TIMEOUT,
+    async () => {
+      const user = userEvent.setup()
+
+      // Given an item with consumeAmount 1 in a recipe with defaultAmount 3
+      const item = await createItem({
+        name: 'Flour',
+        targetUnit: 'package',
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 2,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+        tagIds: [],
+      })
+      const recipe = await createRecipe({
+        name: 'Bread',
+        items: [{ itemId: item.id, defaultAmount: 3 }],
+      })
+
+      await renderItemDetailPage(item.id)
+      await screen.findByLabelText(
+        /amount per consume/i,
+        undefined,
+        APP_LOAD_WAIT,
+      )
+
+      // When the user presses + once (1 → 1.1) and saves
+      await user.click(
+        screen.getByRole('button', { name: 'Increase consume amount' }),
+      )
+      expect(screen.getByLabelText(/amount per consume/i)).toHaveValue(1.1)
+      await user.click(screen.getByRole('button', { name: /save/i }))
+
+      // Then the dialog shows the recipe row 3 → 3.3, not 3.3000000000000003
+      const dialog = await screen.findByRole('alertdialog')
+      const row = within(dialog).getByText('Bread').closest('tr') as HTMLElement
+      expect(
+        Array.from(row.querySelectorAll('td')).map((td) => td.textContent),
+      ).toEqual(['Bread', '3', '3.3'])
+
+      // And after confirming, the saved recipe holds exactly 3.3
+      await user.click(screen.getByRole('button', { name: /update & save/i }))
+      await waitFor(async () => {
+        const updated = await db.recipes.get(recipe.id)
+        const ri = updated?.items.find((r) => r.itemId === item.id)
+        expect(ri?.defaultAmount).toBe(3.3)
+      })
+    },
+  )
+
   it('recipes with defaultAmount 0 are not affected', async () => {
     const user = userEvent.setup()
 
@@ -1837,6 +1897,118 @@ describe('targetUnit change — per-location stock conversion', () => {
     return new Map(rows.map((r) => [r.locationId, r]))
   }
 
+  // The editable conversion table (shelf design C29, C30; plan PR E, task
+  // E.4). A pack-tracked item with fractions at two locations.
+  const seedPackFractions = async () => {
+    const cabin = await createLocation('Cabin')
+    const item = await createItem({
+      name: 'Rice',
+      tagIds: [],
+      packageUnit: 'bag',
+      targetUnit: 'package',
+      consumeAmount: 0.5,
+      targetQuantity: 2.5,
+      refillThreshold: 1.5,
+      packedQuantity: 2,
+      unpackedQuantity: 0.5,
+    })
+    await upsertItemStock(item.id, cabin.id, {
+      targetQuantity: 3.5,
+      refillThreshold: 0.5,
+      packedQuantity: 1,
+      unpackedQuantity: 0.5,
+    })
+    return { item, cabin }
+  }
+
+  it('user can type a new refill point in "Mark as not consumable?", and it is written', async () => {
+    const user = userEvent.setup()
+
+    // Given rice with fractions at My Home and at the Cabin
+    const { item, cabin } = await seedPackFractions()
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+
+    // When the user turns Consumable off and saves
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then each location's new numbers are fields with the suggested values
+    const refill = within(dialog).getByRole('spinbutton', {
+      name: 'New refill threshold at Cabin',
+    })
+    expect(refill).toHaveValue(1)
+
+    // When the user types 3 as the Cabin refill point and confirms
+    await user.clear(refill)
+    await user.type(refill, '3')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then the Cabin holds 3, the suggested target, and no opened stock
+    await waitFor(async () => {
+      expect(await getItemStock(item.id, cabin.id)).toMatchObject({
+        refillThreshold: 3,
+        targetQuantity: 4,
+        unpackedQuantity: 0,
+      })
+    })
+    // And My Home got its suggested numbers
+    expect(await getItemStock(item.id, DEFAULT_LOCATION_ID)).toMatchObject({
+      refillThreshold: 2,
+      targetQuantity: 3,
+      unpackedQuantity: 0,
+    })
+  })
+
+  it('user sees "Update & Save" off while a new number is not whole', async () => {
+    const user = userEvent.setup()
+    const { item, cabin } = await seedPackFractions()
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // When the user types a fraction as the Cabin target
+    const target = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Cabin',
+    })
+    await user.clear(target)
+    await user.type(target, '2.5')
+
+    // Then the field says why, and the save is off
+    expect(target).toHaveAccessibleDescription(
+      'Enter a whole number, 0 or more.',
+    )
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(await getItemStock(item.id, cabin.id)).toMatchObject({
+      targetQuantity: 3.5,
+    })
+  })
+
+  it('user sees no number field in a plain unit switch', async () => {
+    const user = userEvent.setup()
+    const { item } = await seedThreeLocations()
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+
+    // When the user switches tracking to packages and saves
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the rows are text only
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('1000 → 2')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('spinbutton')).not.toBeInTheDocument()
+  })
+
   it('user switching the tracking unit converts the quantities in every location', async () => {
     const user = userEvent.setup()
 
@@ -1903,6 +2075,41 @@ describe('targetUnit change — per-location stock conversion', () => {
 
     // And the item itself now tracks in packages
     expect((await getItem(item.id))?.targetUnit).toBe('package')
+  })
+
+  it('user sees the unit they switch to named in the tracking unit dialog', async () => {
+    const user = userEvent.setup()
+
+    // Given an item tracked in grams, with "bag" as its package unit (not the
+    // default "pack", so a line that drops the package unit is seen)
+    const item = await createItem({
+      name: 'Rice',
+      tagIds: [],
+      packageUnit: 'bag',
+      measurementUnit: 'g',
+      amountPerPackage: 500,
+      targetUnit: 'measurement',
+      consumeAmount: 100,
+      targetQuantity: 1000,
+      refillThreshold: 200,
+      packedQuantity: 2,
+      unpackedQuantity: 250,
+    })
+
+    await renderInfoTab(item.id)
+    await screen.findByLabelText(/amount per consume/i)
+
+    // When the user switches tracking to packages and saves
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the dialog says the item is now tracked in bags
+    const dialog = await screen.findByRole('alertdialog')
+    expect(
+      within(dialog).getByText(/^Now tracking in bag\./),
+    ).toBeInTheDocument()
   })
 
   it('user turning Consumable off drops opened stock and rounds target and refill up to whole packs in every location', async () => {
@@ -2559,7 +2766,7 @@ describe('Item detail page - a failed save', () => {
     const router = await renderPage(`/items/${item.id}`)
 
     // When the user renames it and saves
-    const nameInput = await screen.findByRole('textbox', { name: /^name/i })
+    const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
     await user.clear(nameInput)
     await user.type(nameInput, 'Rye flour')
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -2569,7 +2776,7 @@ describe('Item detail page - a failed save', () => {
       await screen.findByText('Could not save the change. Please try again.'),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/items/${item.id}`)
-    expect(screen.getByRole('textbox', { name: /^name/i })).toHaveValue(
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
       'Rye flour',
     )
     expect(screen.getByRole('button', { name: /save/i })).toBeEnabled()

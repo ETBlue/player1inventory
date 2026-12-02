@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import { RecipeLayoutProvider, useRecipeLayout } from '@/hooks/useRecipeLayout'
 import { useRecipes } from '@/hooks/useRecipes'
 
@@ -27,6 +28,7 @@ function RecipeDetailLayoutInner() {
   const { isDirty, saveControl } = useRecipeLayout()
   const { goBack } = useAppNavigation('/settings/household/recipes')
   const { t } = useTranslation()
+  const displayName = useDisplayName()
 
   const [showDiscardDialog, setShowDiscardDialog] = useState(false)
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(
@@ -77,7 +79,7 @@ function RecipeDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={recipe.name}
+        title={displayName(recipe)}
         icon={<ChefHat className="h-4 w-4 text-foreground-muted" />}
         onBack={handleBackClick}
         toolbarEnd={

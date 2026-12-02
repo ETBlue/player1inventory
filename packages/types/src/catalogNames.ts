@@ -76,7 +76,9 @@ export function displayName(names: MaybeNames, lang: NameLanguage): string {
 /**
  * The value written to the old `name` column (and to `packageUnit` and
  * `measurementUnit`): the first name in NAME_LANGUAGES order, so `en`, then
- * `tw` (decision D2). `''` when the map is empty.
+ * `tw` (decision D2). `''` when the map is empty. The server uses it when a
+ * write sends a whole map. A write that sends only the old single value gets
+ * that value as the mirror instead (apps/server/src/lib/catalogNames.ts).
  */
 export function mirrorName(names: MaybeNames): string {
   return valuesOf(names)[0] ?? ''

@@ -17,6 +17,7 @@ export const AddTag: Story = {
       submitLabel="Add Tag"
       name=""
       placeholder="e.g., Dairy, Frozen"
+      inputClassName="capitalize"
       onNameChange={() => {}}
       onAdd={() => {}}
       onClose={() => {}}
@@ -47,6 +48,7 @@ export const WithError: Story = {
       submitLabel="Add Tag"
       name=""
       placeholder="e.g., Dairy, Frozen"
+      inputClassName="capitalize"
       onNameChange={() => {}}
       onAdd={() => {}}
       onClose={() => {}}
@@ -62,6 +64,7 @@ export const AddRecipe: Story = {
       submitLabel="Add Recipe"
       name=""
       placeholder="e.g., Pasta Sauce, Smoothie"
+      inputClassName="capitalize"
       onNameChange={() => {}}
       onAdd={() => {}}
       onClose={() => {}}

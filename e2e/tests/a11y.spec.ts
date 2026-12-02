@@ -5,6 +5,7 @@ import {
   AXE_OPTIONS,
   AXE_RUN_OPTIONS,
   checkA11yAllowingKnownTagBadgeDefects,
+  checkDialogA11y,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { seedRows } from '../helpers/locationSeed'
@@ -740,6 +741,16 @@ const RELATION_BADGE_NAMES = {
   recipes: 'test recipe',
 } as const
 
+// The gear link in the item top bar, left of Save, on these three tabs only
+// (`items.detail.manage.*`, src/routes/items/$id.tsx). Each scan checks it is
+// on screen first: a scan of a page without it would pass and prove nothing
+// about it.
+const MANAGE_LINK_NAMES = {
+  tags: 'Manage tags',
+  vendors: 'Manage vendors',
+  recipes: 'Manage recipes',
+} as const
+
 async function openItemTabWithPress(
   page: import('@playwright/test').Page,
   itemId: string,
@@ -763,6 +774,9 @@ async function openItemTabWithPress(
   await expect(
     page.getByRole('button', { name: 'Save', exact: true }),
   ).toBeEnabled()
+  await expect(
+    page.getByRole('link', { name: MANAGE_LINK_NAMES[tab], exact: true }),
+  ).toBeVisible()
   await page.waitForLoadState('networkidle')
 }
 
@@ -862,6 +876,99 @@ async function seedCookingFixture(
       updatedAt: now,
     },
   ])
+}
+
+// Catalog names PR 5 (task F.5): open the "Other languages" fold of one name
+// field (`LocalizedNameField`, a `<details>`). The fold is found by the id of
+// the input inside it (`${fieldId}-tw` in an EN app), because the item Info
+// tab has three folds.
+async function openNameFold(
+  page: import('@playwright/test').Page,
+  fieldId: string,
+) {
+  const fold = page
+    .locator('details')
+    .filter({ has: page.locator(`#${fieldId}-tw`) })
+  await fold.locator('summary').click()
+  await expect(fold).toHaveAttribute('open', '')
+}
+
+// Open the item Info tab with the name fold open AND the unit list open
+// (`UnitSuggestions`, the shared `SuggestionList`, in the page flow under the
+// field since 2026-12-02, so a whole-page scan covers it). The list opens on typing; a click outside it
+// closes it, so the fold is opened first.
+async function openInfoTabWithFoldAndUnitList(
+  page: import('@playwright/test').Page,
+  baseURL: string | undefined,
+  itemId: string,
+) {
+  await page.goto(`${baseURL}/items/${itemId}/`)
+  await page.waitForURL(`**/items/${itemId}/`)
+  await page.waitForLoadState('networkidle')
+  await openNameFold(page, 'name')
+  await page.locator('#packageUnit').fill('b')
+  await expect(
+    page.getByRole('listbox', { name: 'Suggested units' }),
+  ).toBeVisible()
+}
+
+// Catalog names PR 6 (task P.5): the template suggestions. A CSS selector
+// for one open dialog, found by its accessible name (Radix ids hold `:`, so
+// an attribute selector, not `#id`).
+async function dialogSelector(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<string> {
+  const id = await page
+    .getByRole('dialog', { name, exact: true })
+    .getAttribute('id')
+  if (!id) throw new Error(`dialog "${name}" has no id`)
+  return `[id="${id}"]`
+}
+
+// Scan, in a household with no tags: the Add item dialog with "milk" typed
+// (its inline list shows the "Suggested names" group), the apply dialog of
+// the Milk template, then the create tags dialog (Milk's two tags are
+// missing). Each dialog has a filled primary button, so `checkDialogA11y`
+// (the known `opacity-90` contrast defect, `e2e/helpers/axe.ts`).
+async function scanTemplateDialogs(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Add item' }).click()
+  await page.getByRole('dialog').getByRole('combobox').first().fill('milk')
+  await expect(
+    page.getByRole('group', { name: 'Suggested names' }),
+  ).toBeVisible()
+  await injectAxe(page)
+  await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
+
+  await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
+  const applyName = 'Use template: Milk · 牛奶'
+  await expect(
+    page.getByRole('dialog', { name: applyName, exact: true }),
+  ).toBeVisible()
+  await checkDialogA11y(page, await dialogSelector(page, applyName))
+
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  const tagsName = 'Create tags from the template?'
+  await expect(
+    page.getByRole('dialog', { name: tagsName, exact: true }),
+  ).toBeVisible()
+  await checkDialogA11y(page, await dialogSelector(page, tagsName))
+}
+
+// The template list of a plain name field (`TemplateSuggestions`, in the page
+// flow under the field): the tag detail page, "froz" typed in the name.
+async function openTagNameSuggestions(
+  page: import('@playwright/test').Page,
+  tagId: string,
+) {
+  await page.goto(`/settings/household/tags/${tagId}/`)
+  await page.waitForLoadState('networkidle')
+  await page.locator('#tag-name').fill('froz')
+  await expect(
+    page.getByRole('listbox', { name: 'Suggested names' }),
+  ).toBeVisible()
 }
 
 test.describe('detail page a11y', () => {
@@ -1088,6 +1195,55 @@ test.describe('detail page a11y', () => {
     await page.goto(`/settings/household/shelves/${shelfId}/`)
     await page.waitForURL(`**/settings/household/shelves/${shelfId}/**`)
     await page.waitForLoadState('networkidle')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // Catalog names PR 5 (task F.5): the fold and the unit list
+  test('user can view the item name fold and the unit list without accessibility violations', async ({
+    page,
+    baseURL,
+  }) => {
+    // Given a seeded item, with the name fold and the unit list open
+    const itemId = await seedItem(page)
+    await openInfoTabWithFoldAndUnitList(page, baseURL, itemId)
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the tag name fold without accessibility violations', async ({
+    page,
+  }) => {
+    // Given a seeded tag, on its detail page with the name fold open
+    const tagId = await seedTag(page)
+    await page.goto(`/settings/household/tags/${tagId}/`)
+    await page.waitForLoadState('networkidle')
+    await openNameFold(page, 'tag-name')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // Catalog names PR 6 (task P.5): the template list and the two dialogs
+  test('user can view the template suggestion dialogs without accessibility violations', async ({
+    page,
+  }) => {
+    // Given a household with no tags: the list, the apply dialog and the
+    // create tags dialog, scanned in turn, have no violations
+    await scanTemplateDialogs(page)
+  })
+
+  test('user can view the tag name suggestion list without accessibility violations', async ({
+    page,
+  }) => {
+    // Given a seeded tag, with "froz" typed in its name so the list is open
+    const tagId = await seedTag(page)
+    await openTagNameSuggestions(page, tagId)
     await injectAxe(page)
 
     // Then there should be no violations
@@ -1625,6 +1781,53 @@ test.describe('dark mode a11y', () => {
     // Then there should be no violations
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
+
+  test('user can view the item name fold and the unit list without accessibility violations in dark mode', async ({
+    page,
+    baseURL,
+  }) => {
+    // Given a seeded item with dark mode, the name fold and the unit list open
+    const itemId = await seedItem(page)
+    await openInfoTabWithFoldAndUnitList(page, baseURL, itemId)
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the tag name fold without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given a seeded tag with dark mode, on its detail page with the fold open
+    const tagId = await seedTag(page)
+    await page.goto(`/settings/household/tags/${tagId}/`)
+    await page.waitForLoadState('networkidle')
+    await openNameFold(page, 'tag-name')
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the template suggestion dialogs without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given dark mode and a household with no tags: the list, the apply
+    // dialog and the create tags dialog have no violations
+    await scanTemplateDialogs(page)
+  })
+
+  test('user can view the tag name suggestion list without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given dark mode and a seeded tag, with "froz" typed in its name
+    const tagId = await seedTag(page)
+    await openTagNameSuggestions(page, tagId)
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
 })
 
 test.describe('mobile viewport a11y', () => {
@@ -1824,6 +2027,44 @@ test.describe('mobile viewport a11y', () => {
 
     // Then there should be no violations (including the bottom Navigation component)
     await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // The item Tags tab on a phone: the gear link and Save share the top bar
+  // with the item name (design 2026-11-30, settings link and Back levels)
+  test('user can view the item tags tab with its settings link without accessibility violations on mobile', async ({
+    page,
+  }) => {
+    // Given a seeded item and one tag it does not have
+    const itemId = await seedItem(page)
+    await seedTag(page)
+
+    // When the user opens the item tags tab and presses that badge. The
+    // helper checks the Manage tags link and Save are on screen.
+    await openItemTabWithPress(page, itemId, 'tags')
+    await injectAxe(page)
+
+    // Then there should be no violations beyond the known tag badge
+    // contrast defect (KNOWN_TAG_BADGE_DEFECTS in e2e/helpers/axe.ts)
+    await checkA11yAllowingKnownTagBadgeDefects(page)
+  })
+
+  test('user can view the item tags tab with its settings link without accessibility violations on mobile in dark mode', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('theme-preference', 'dark')
+    })
+    // Given a seeded item and one tag it does not have
+    const itemId = await seedItem(page)
+    await seedTag(page)
+
+    // When the user opens the item tags tab and presses that badge
+    await openItemTabWithPress(page, itemId, 'tags')
+    await injectAxe(page)
+
+    // Then there should be no violations beyond the known tag badge
+    // contrast defect
+    await checkA11yAllowingKnownTagBadgeDefects(page)
   })
 })
 

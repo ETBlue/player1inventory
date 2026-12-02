@@ -46,6 +46,12 @@ import {
   useActiveLocationRights,
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
+import { useAppNavigation } from '@/hooks/useAppNavigation'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -54,20 +60,18 @@ import { isCartChangedError } from '@/hooks/useShoppingCart'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
+import { rowNameIncludes } from '@/lib/catalogNameRows'
+import { namesOrLegacy } from '@/lib/catalogRows'
 import {
   filterItems,
   filterItemsByConsumable,
   filterItemsByRecipes,
 } from '@/lib/filterUtils'
-import {
-  isInactiveHere,
-  isStockedHere,
-  suggestedCartAmount,
-} from '@/lib/quantityUtils'
+import { namesFromField } from '@/lib/nameField'
+import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import {
-  DEFAULT_PACKAGE_UNIT,
   isBeingBought,
   type PantryItem,
   PURCHASE_LOG_KEY,
@@ -90,6 +94,10 @@ function VendorCartRoute() {
 
 function VendorCart() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  // A cart row's unit in the app language; with none, "pack" / 包
+  const { packageUnit: packageUnitOf } = useUnitName()
+  const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
   const { canCreate, createReadOnlyNote } = useCreateHere()
@@ -99,6 +107,10 @@ function VendorCart() {
   // and an id that names nothing tells a screen reader nothing.
   const viewOnlyNoteId = useId()
   const navigate = useNavigate()
+  // Back returns to the Shopping list the user came from, with its sort and
+  // direction (`backTarget`, `lib/backTarget.ts`). With no such page in the
+  // history, it opens the list sorted by recent, as before.
+  const { goBack } = useAppNavigation('/shopping?sort=recent&dir=desc')
   const { vendorId: vendorIdParam } = Route.useParams()
   const cartVendorId: string | null =
     vendorIdParam === 'no-vendor' ? null : vendorIdParam
@@ -125,6 +137,9 @@ function VendorCart() {
     try {
       await createItem.mutateAsync({
         name: query,
+        // The search text is stored under the app language, not guessed
+        // from the text (catalog names, plan task F.2)
+        names: namesFromField(query, language),
         tagIds: [],
         vendorIds: cartVendorId ? [cartVendorId] : [],
         targetUnit: 'package',
@@ -144,11 +159,11 @@ function VendorCart() {
   const [showCheckoutDialog, setShowCheckoutDialog] = useState(false)
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
   const [isCheckoutRefetching, setIsCheckoutRefetching] = useState(false)
-  // The open `CartAmountDialog`, or null. `initialAmount` is read once, when
-  // it opens, so a live update to the row does not reset what the user typed.
+  // The open `CartAmountDialog`, or null. It opens only for a row already in
+  // the cart. `initialAmount` is read once, when it opens, so a live update to
+  // the row does not reset what the user typed.
   const [amountDialog, setAmountDialog] = useState<{
     itemId: string
-    mode: 'add' | 'edit'
     initialAmount: number
   } | null>(null)
 
@@ -211,7 +226,7 @@ function VendorCart() {
   )
 
   const searchedItems = vendorScopedItems.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
+    rowNameIncludes(item, search),
   )
 
   // The ids this page ALREADY renders — already location-scoped. An item
@@ -238,6 +253,7 @@ function VendorCart() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   const pendingItems = sortItems(
@@ -247,6 +263,7 @@ function VendorCart() {
     allPurchaseDates ?? new Map(),
     sortBy,
     sortDirection,
+    language,
   )
 
   // Bucket 2's action on a real vendor cart. The no-vendor cart gets a NOTE
@@ -270,7 +287,7 @@ function VendorCart() {
       {t('items.searchTail.inVendors', {
         vendors: vendors
           .filter((v) => (item.vendorIds ?? []).includes(v.id))
-          .map((v) => v.name)
+          .map((v) => displayName(v))
           .join(', '),
       })}
     </span>
@@ -330,11 +347,14 @@ function VendorCart() {
         allPurchaseDates ?? new Map(),
         sortBy,
         sortDirection,
+        language,
       ),
     ...(cartVendorId !== null && vendor
       ? {
           groupAction: {
-            label: t('items.searchTail.applyVendor', { vendor: vendor.name }),
+            label: t('items.searchTail.applyVendor', {
+              vendor: displayName(vendor),
+            }),
             onAction: handleApplyVendor,
             icon: <ArrowUpFromLine />,
           },
@@ -400,13 +420,17 @@ function VendorCart() {
         onError: failed,
       })
     } else if (cart) {
-      // Ticking does not add at once: it asks how many first. Cancel adds
-      // nothing, so the row stays unticked.
-      setAmountDialog({
-        itemId: item.id,
-        mode: 'add',
-        initialAmount: suggestedCartAmount(item),
-      })
+      // Ticking adds ONE pack at once, with no dialog (owner request
+      // 2026-11-30). The amount button opens the dialog for any other amount.
+      // The row stays pending until the cart rows are read again:
+      // `useAddToCart` resolves only after that read, so there is no moment
+      // where the row is enabled and still unticked, and a fast second tap
+      // cannot add a second pack.
+      setPendingItemIds((prev) => new Set(prev).add(item.id))
+      addToCart.mutate(
+        { cartId: cart.id, itemId: item.id, quantity: 1 },
+        { onSuccess: clearPending, onError: failed },
+      )
     }
   }
 
@@ -415,11 +439,13 @@ function VendorCart() {
   async function handleSaveAmount(amount: number) {
     if (!amountDialog) return
     const ci = cartItemMap.get(amountDialog.itemId)
-    if (amountDialog.mode === 'edit' && ci) {
+    if (ci) {
       await updateCartItem.mutateAsync({ cartItemId: ci.id, quantity: amount })
     } else if (cart) {
-      // Also when the row was added elsewhere while the dialog was open:
-      // `addToCart` then adds this amount to it (an upsert with increment).
+      // The row was removed elsewhere while the dialog was open (a live
+      // update). Add it again with the typed amount, so it is not lost.
+      // `addToCart` is an upsert: if the row came back in the meantime, it
+      // ADDS this amount to it.
       await addToCart.mutateAsync({
         cartId: cart.id,
         itemId: amountDialog.itemId,
@@ -455,12 +481,11 @@ function VendorCart() {
           isPending={pendingItemIds.has(item.id)}
           {...(ci ? { controlAmount: ci.quantity } : {})}
           onCheckboxToggle={() => handleToggleCart(item)}
-          amountUnit={item.packageUnit || DEFAULT_PACKAGE_UNIT}
+          amountUnit={packageUnitOf(item)}
           onAmountEdit={() => {
             if (!ci) return
             setAmountDialog({
               itemId: item.id,
-              mode: 'edit',
               initialAmount: ci.quantity,
             })
           }}
@@ -479,12 +504,7 @@ function VendorCart() {
             variant="neutral-ghost"
             className="-mx-1 lg:w-auto lg:px-3"
             aria-label={t('common.goBack')}
-            onClick={() =>
-              navigate({
-                to: '/shopping',
-                search: { sort: 'recent', dir: 'desc' },
-              })
-            }
+            onClick={goBack}
             icon={<ArrowLeft />}
           >
             <span className="hidden lg:inline">{t('common.goBack')}</span>
@@ -496,7 +516,7 @@ function VendorCart() {
               vendor ? 'normal-case flex-1 truncate' : 'flex-1 truncate'
             }
           >
-            {vendor?.name ?? t('shopping.noVendor')}
+            {vendor ? displayName(vendor) : t('shopping.noVendor')}
           </span>
           <span
             aria-live="polite"
@@ -630,9 +650,8 @@ function VendorCart() {
 
       {amountDialogItem && amountDialog && (
         <CartAmountDialog
-          key={`${amountDialog.itemId}:${amountDialog.mode}`}
+          key={amountDialog.itemId}
           item={amountDialogItem}
-          mode={amountDialog.mode}
           initialAmount={amountDialog.initialAmount}
           onClose={() => setAmountDialog(null)}
           onSubmit={handleSaveAmount}
@@ -714,9 +733,16 @@ function VendorCart() {
                   // both `null` for the no-vendor cart. No `note`: the Log
                   // tab builds the label in the reader's language, with the
                   // vendor's CURRENT name while it still exists.
+                  // Catalog names (plan task W.6): `vendorName` is the name
+                  // this page shows (`displayName`, catalog names D.3), and
+                  // `vendorNames` the whole map, which a deleted vendor's
+                  // log row shows in the reader's language.
                   const logParams: PurchaseLogParams = {
                     vendorId: cartVendorId,
-                    vendorName: vendor?.name ?? null,
+                    vendorName: vendor ? displayName(vendor) : null,
+                    vendorNames: vendor
+                      ? namesOrLegacy(vendor.names, vendor.name)
+                      : null,
                   }
                   try {
                     await checkout.mutateAsync({

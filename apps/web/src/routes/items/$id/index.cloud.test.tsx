@@ -20,13 +20,16 @@ import {
   GetRecipesDocument,
   ItemStocksForItemDocument,
   PantryDataDocument,
+  UpdateItemDocument,
 } from '@/generated/graphql'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
 import {
   bootstrapCartsMock,
+  CLOUD_LOCATIONS,
   type CloudStock,
   cloudItem,
+  cloudNames,
   cloudStock,
   getLocationsMock,
   LOC_A,
@@ -106,6 +109,7 @@ const BREAD = {
   __typename: 'Recipe' as const,
   id: 'recipe-bread',
   name: 'Bread',
+  names: cloudNames('Bread'),
   items: [
     {
       __typename: 'RecipeItem' as const,
@@ -496,6 +500,150 @@ describe('Item info tab unit switch — cloud mode', () => {
   })
 })
 
+// A location the manager can only view (shelf design C33; plan PR E, task
+// E.4): the dialog shows its row read only and turns the save off, so the
+// server's FORBIDDEN is never reached.
+// The manager is only a viewer at LOC_B.
+const viewerAtB = {
+  ...getLocationsMock,
+  result: {
+    data: {
+      locations: CLOUD_LOCATIONS.map((l) =>
+        l.id === LOC_B ? { ...l, myRole: 'viewer' as const } : l,
+      ),
+    },
+  },
+}
+
+describe('Item info tab "Mark as not consumable?" with a view-only location — cloud mode', () => {
+  beforeEach(() => {
+    localStorage.setItem('data-mode', 'cloud')
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_A)
+    sessionStorage.clear()
+    item = { ...FLOUR, targetUnit: 'package', consumeAmount: 0.5 }
+    stocks = [
+      {
+        ...FLOUR_A,
+        targetQuantity: 4,
+        refillThreshold: 1,
+        unpackedQuantity: 0.5,
+      },
+      {
+        ...FLOUR_B,
+        targetQuantity: 2.5,
+        refillThreshold: 1,
+        unpackedQuantity: 0.5,
+      },
+    ]
+    recipes = [BREAD]
+    sentSwitches = []
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('data-mode')
+  })
+
+  it('location viewer sees that row read only in a plain unit switch, and nothing is sent', async () => {
+    const user = userEvent.setup()
+
+    // Given flour tracked in grams at both locations, and the manager is
+    // only a viewer at LOC_B. A unit switch converts LOC_B too, and the
+    // server would refuse it, so the dialog must stop it first (C33).
+    item = FLOUR
+    stocks = [FLOUR_A, FLOUR_B]
+    renderInfoTab(MOCKS.map((m) => (m === getLocationsMock ? viewerAtB : m)))
+    await screen.findByDisplayValue('Flour')
+
+    // When the user turns "Track in measurement" off and saves
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then the LOC_B row is text with the reason, and the save is off
+    expect(
+      within(dialog).getByText(
+        'You can view this location, but not change it.',
+      ),
+    ).toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(sentSwitches).toHaveLength(0)
+  })
+
+  // When GetLocations failed with nothing cached, `canEditLocation` is false
+  // for every location. That is not "view only", so the rows say why.
+  // (While GetLocations is only LOADING, the Info tab shows no Save at all:
+  // `usePermissions().canEditCatalog` waits for the locations too, so the
+  // dialog cannot open. The loading note is tested in the quick edit
+  // dialog's tests and in `conversionEditState`'s.)
+  it.each([
+    [
+      'failed',
+      {
+        request: getLocationsMock.request,
+        maxUsageCount: Number.POSITIVE_INFINITY,
+        error: new Error('network down'),
+      },
+      'Could not load your locations, so this cannot be saved. Reload the page to try again.',
+    ],
+  ])('user sees why "Update & Save" is off while the locations are %s', async (_state, locationsMock, text) => {
+    const user = userEvent.setup()
+    renderInfoTab(
+      MOCKS.map((m) => (m === getLocationsMock ? locationsMock : m)),
+    )
+    await screen.findByDisplayValue('Flour')
+
+    // When the user turns Consumable off and saves
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then each row says why, no row says "view only", and the save is off
+    expect(within(dialog).getAllByText(text).length).toBeGreaterThan(0)
+    expect(
+      within(dialog).queryByText(
+        'You can view this location, but not change it.',
+      ),
+    ).not.toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(sentSwitches).toHaveLength(0)
+  })
+
+  it('location viewer sees that row read only and "Update & Save" off, and nothing is sent', async () => {
+    const user = userEvent.setup()
+
+    // Given the manager is only a viewer at LOC_B
+    renderInfoTab(MOCKS.map((m) => (m === getLocationsMock ? viewerAtB : m)))
+    await screen.findByDisplayValue('Flour')
+
+    // When the user turns Consumable off and saves
+    await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then the LOC_B row is text with the reason, and the save is off
+    expect(
+      within(dialog).getByText(
+        'You can view this location, but not change it.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('spinbutton', {
+        name: 'New target quantity at Cloud Garage',
+      }),
+    ).not.toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: /update & save/i })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(sentSwitches).toHaveLength(0)
+  })
+})
+
 // Save must wait for the reads that decide whether the converted amounts
 // dialog opens (bug 2026-11-26, `docs/features/items/2026-11-26-bug-save-before-recipes-load.md`).
 // `handleSubmit` counts the recipes that hold the item and the locations to
@@ -615,5 +763,204 @@ describe('Item info tab Save waits for recipes and stock — cloud mode', () => 
     // And Save stays off after an edit
     await user.click(screen.getByRole('switch', { name: /^consumable$/i }))
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+  })
+
+  // Catalog names, plan task D.5: the Info tab edits the name in the app
+  // language and sends the WHOLE map, so the other language is kept. The
+  // item has a TW name the form does not show in an EN app.
+  const bilingual = () => ({
+    ...FLOUR,
+    names: [
+      {
+        __typename: 'LocalizedName' as const,
+        lang: 'en' as const,
+        value: 'Flour',
+      },
+      {
+        __typename: 'LocalizedName' as const,
+        lang: 'tw' as const,
+        value: '麵粉',
+      },
+    ],
+  })
+
+  it('user renames an item in a unit switch, and the TW name travels with it', async () => {
+    const user = userEvent.setup()
+    item = bilingual()
+    renderInfoTab()
+    const name = await screen.findByDisplayValue('Flour')
+
+    // When the user renames it, switches to packages and confirms
+    await user.clear(name)
+    await user.type(name, 'Bread flour')
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then the ONE applyUnitSwitch carries both names and both unit maps
+    await waitFor(() => expect(sentSwitches).toHaveLength(1))
+    const updates = (sentSwitches[0] as { updates: Record<string, unknown> })
+      .updates
+    expect(updates.names).toEqual([
+      { lang: 'en', value: 'Bread flour' },
+      { lang: 'tw', value: '麵粉' },
+    ])
+    expect(updates.packageUnitNames).toEqual([{ lang: 'en', value: 'pack' }])
+    expect(updates.measurementUnitNames).toEqual([{ lang: 'en', value: 'g' }])
+  })
+
+  it('user renames an item, and updateItem sends the TW name it did not show', async () => {
+    const user = userEvent.setup()
+    item = bilingual()
+    const sentUpdates: Record<string, unknown>[] = []
+    const updateItemMock: MockedResponse = {
+      request: { query: UpdateItemDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (vars: Record<string, unknown>) => {
+        const input = vars.input as Record<string, unknown>
+        sentUpdates.push(input)
+        return { data: { updateItem: item } }
+      },
+    }
+    renderInfoTab([...MOCKS, updateItemMock])
+    const name = await screen.findByDisplayValue('Flour')
+
+    // When the user renames it and saves, with no unit change
+    await user.clear(name)
+    await user.type(name, 'Bread flour')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the update carries the whole map: the TW name is kept
+    await waitFor(() => expect(sentUpdates).toHaveLength(1))
+    expect(sentUpdates[0]?.names).toEqual([
+      { lang: 'en', value: 'Bread flour' },
+      { lang: 'tw', value: '麵粉' },
+    ])
+  })
+})
+
+// Catalog names, plan task F.4: a unit picked from the list travels in the
+// SAME applyUnitSwitch call as the conversions, as pairs in both languages.
+// The item is stocked in two locations with different numbers, so "every
+// location converted" cannot pass by converting one.
+describe('Item info tab unit switch with a picked unit — cloud mode', () => {
+  beforeEach(() => {
+    localStorage.setItem('data-mode', 'cloud')
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_A)
+    sessionStorage.clear()
+    stocks = [FLOUR_A, FLOUR_B]
+    recipes = [BREAD]
+    sentSwitches = []
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('data-mode')
+  })
+
+  type SentSwitch = {
+    updates: Record<string, unknown>
+    stockConversions: {
+      locationId: string
+      quantities: Record<string, number>
+    }[]
+  }
+
+  it('user switches to a picked measurement unit, and both locations and both unit names are sent', async () => {
+    const user = userEvent.setup()
+    // Given an item tracked in packages (500 per pack), with no measurement
+    // unit, stocked in two locations
+    item = cloudItem('item-flour', 'Flour', {
+      packageUnit: 'pack',
+      amountPerPackage: 500,
+      targetUnit: 'package',
+      consumeAmount: 1,
+    })
+    stocks = [
+      { ...FLOUR_A, targetQuantity: 2, refillThreshold: 1 },
+      { ...FLOUR_B, targetQuantity: 6, refillThreshold: 3 },
+    ]
+    renderInfoTab()
+    await screen.findByDisplayValue('Flour')
+
+    // When the user tracks in a measurement unit, picks "mL · 毫升", and
+    // confirms the conversion
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    const field = screen.getByRole('combobox', {
+      name: /^measurement unit$/i,
+    })
+    await user.type(field, 'mL')
+    await user.click(await screen.findByRole('option', { name: 'mL · 毫升' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then ONE applyUnitSwitch carries the unit in both languages
+    await waitFor(() => expect(sentSwitches).toHaveLength(1))
+    const sent = sentSwitches[0] as SentSwitch
+    expect(sent.updates.measurementUnitNames).toEqual([
+      { lang: 'en', value: 'mL' },
+      { lang: 'tw', value: '毫升' },
+    ])
+    expect(sent.updates.packageUnitNames).toEqual([
+      { lang: 'en', value: 'pack' },
+    ])
+    // And both locations, each converted from its own numbers
+    const byLocation = new Map(
+      sent.stockConversions.map((c) => [c.locationId, c.quantities]),
+    )
+    expect(byLocation.get(LOC_A)).toMatchObject({
+      targetQuantity: 1000,
+      refillThreshold: 500,
+    })
+    expect(byLocation.get(LOC_B)).toMatchObject({
+      targetQuantity: 3000,
+      refillThreshold: 1500,
+    })
+  })
+
+  it('user switches back to packages with a new picked package unit, and the new unit map is sent', async () => {
+    const user = userEvent.setup()
+    // Given flour tracked in grams, with the package unit "pack" (EN only)
+    item = FLOUR
+    renderInfoTab()
+    await screen.findByDisplayValue('Flour')
+
+    // When the user tracks in packages and picks "bottle · 瓶" as the
+    // package unit, then confirms
+    await user.click(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    )
+    const field = screen.getByRole('combobox', { name: /^package unit$/i })
+    await user.clear(field)
+    await user.type(field, 'bottle')
+    await user.click(await screen.findByRole('option', { name: 'bottle · 瓶' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: /update & save/i }),
+    )
+
+    // Then the switch carries the new package unit in both languages
+    await waitFor(() => expect(sentSwitches).toHaveLength(1))
+    const sent = sentSwitches[0] as SentSwitch
+    expect(sent.updates.packageUnitNames).toEqual([
+      { lang: 'en', value: 'bottle' },
+      { lang: 'tw', value: '瓶' },
+    ])
+    // And both locations, converted from grams to packages
+    const byLocation = new Map(
+      sent.stockConversions.map((c) => [c.locationId, c.quantities]),
+    )
+    expect(byLocation.get(LOC_A)).toMatchObject({ targetQuantity: 2 })
+    expect(byLocation.get(LOC_B)).toMatchObject({ targetQuantity: 6 })
   })
 })

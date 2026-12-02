@@ -9,13 +9,20 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type { NameSave } from '@/lib/nameField'
 import type { TagColor, TagType } from '@/types'
 
 interface EditTagTypeDialogProps {
   tagType: TagType | null
-  onSave: (data: { name: string; color: TagColor }) => void
+  /** `names` is the whole map; the form edited the app language only */
+  onSave: (data: NameSave & { color: TagColor }) => void
   onClose: () => void
   isPending?: boolean
+  /**
+   * Show the tag type template list under the name (catalog names task
+   * P.2). The caller passes `usePermissions().canEditCatalog`.
+   */
+  templateSuggestions?: boolean
 }
 
 export function EditTagTypeDialog({
@@ -23,6 +30,7 @@ export function EditTagTypeDialog({
   onSave,
   onClose,
   isPending,
+  templateSuggestions = false,
 }: EditTagTypeDialogProps) {
   const { t } = useTranslation()
 
@@ -37,6 +45,7 @@ export function EditTagTypeDialog({
             <TagTypeInfoForm
               tagType={tagType}
               onSave={onSave}
+              templateSuggestions={templateSuggestions}
               {...(isPending !== undefined && { isPending })}
             />
           )}

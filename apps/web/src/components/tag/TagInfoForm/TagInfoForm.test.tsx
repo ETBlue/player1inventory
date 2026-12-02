@@ -87,6 +87,7 @@ describe('TagInfoForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
     expect(onSave).toHaveBeenCalledWith({
       name: 'Produce',
+      names: { en: 'Produce' },
       typeId: 'type-1',
       parentId: undefined,
     })

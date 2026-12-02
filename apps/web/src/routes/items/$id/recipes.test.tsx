@@ -386,6 +386,8 @@ describe('Recipes Tab', () => {
       // Then the create was sent with NO items, and the dialog is still open
       expect(mutateAsync).toHaveBeenCalledWith({
         name: 'Cloud Recipe',
+        // An EN app stores the typed name under `en` (catalog names F.2)
+        names: { en: 'Cloud Recipe' },
         items: [],
       })
       expect(mutate).not.toHaveBeenCalled()

@@ -31,3 +31,12 @@ from 1 to 10 costs one request.
 | Q5 | Extra text | When the amount is 0, the dialog **shows a "buy next time" note** (owner, after approving the design) |
 
 See `2026-11-25-cart-amount-dialog-design.md`.
+
+## Revision (owner, 2026-11-30)
+
+| # | Question | Answer |
+|---|---|---|
+| Q6 | What does ticking a row not in the cart do now? | **Add 1 pack at once**, with no dialog. Untick is unchanged. This reverses Q2 |
+| Q7 | Keep the suggested amount (target − stock) anywhere? | **No, drop it.** The dialog's `add` mode and `suggestedCartAmount` are removed. The dialog opens only from the amount button. Its focus goes to the `+` button, not the number field |
+
+See *Revision 2026-11-30* in `2026-11-25-cart-amount-dialog-design.md`.

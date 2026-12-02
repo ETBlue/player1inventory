@@ -696,3 +696,68 @@ describe('applyUnitSwitch and non-consumable items', () => {
     expect({ stocks: stockFake.state.itemStocks, links: extra.recipeItems, items: items.state.rows }).toEqual(before)
   })
 })
+
+describe('applyUnitSwitch checks the stock numbers (shelf PR A, task A.4b)', () => {
+  beforeEach(() => {
+    seed()
+  })
+
+  const reasonOf = (res: Awaited<ReturnType<typeof run>>) => res.errors?.[0]?.extensions
+
+  it('a negative number is refused, and nothing is written', async () => {
+    const res = await run(MUTATION, {
+      input: {
+        ...fullSwitch,
+        stockConversions: [
+          { locationId: LOC_KITCHEN, quantities: KITCHEN_AFTER },
+          { locationId: LOC_GARAGE, quantities: { ...GARAGE_AFTER, refillThreshold: -1 } },
+        ],
+      },
+    })
+
+    expect(reasonOf(res)).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'INVALID_STOCK_CONVERSION' })
+    expect(flour()).toMatchObject({ targetUnit: 'measurement', consumeAmount: 100 })
+    expect(stockAt(LOC_KITCHEN)).toMatchObject({ targetQuantity: 1000, unpackedQuantity: 250 })
+    expect(stockAt(LOC_GARAGE)).toMatchObject({ targetQuantity: 3000, unpackedQuantity: 750 })
+  })
+
+  it('turning Consumable off with a fractional target is refused, and nothing is written', async () => {
+    const res = await run(MUTATION, {
+      input: {
+        itemId: 'item_flour',
+        updates: { consumable: false, targetUnit: 'package' },
+        stockConversions: [
+          { locationId: LOC_KITCHEN, quantities: { unpackedQuantity: 0, targetQuantity: 2.5, refillThreshold: 1 } },
+        ],
+        recipeUpdates: [],
+      },
+    })
+
+    expect(reasonOf(res)).toMatchObject({ reason: 'INVALID_STOCK_CONVERSION', field: 'targetQuantity' })
+    expect(flour()?.consumable).toBeUndefined()
+    expect(stockAt(LOC_KITCHEN)).toMatchObject({ targetQuantity: 1000, unpackedQuantity: 250 })
+    expect(extra.recipeItems).toHaveLength(2)
+  })
+
+  it('a stored non-consumable item is checked for whole numbers too', async () => {
+    const res = await run(MUTATION, {
+      input: {
+        itemId: 'item_cups',
+        updates: {},
+        stockConversions: [{ locationId: LOC_KITCHEN, quantities: { targetQuantity: 1.5 } }],
+        recipeUpdates: [],
+      },
+    })
+
+    expect(reasonOf(res)).toMatchObject({ reason: 'INVALID_STOCK_CONVERSION' })
+    expect(stockFake.state.itemStocks.some((s) => s.itemId === 'item_cups')).toBe(false)
+  })
+
+  it('a plain unit switch of a consumable item may still send fractions (control)', async () => {
+    // KITCHEN_AFTER and GARAGE_AFTER hold 0.4, 0.5 and 1.5.
+    const res = await run(MUTATION, { input: fullSwitch })
+    expect(res.errors).toBeUndefined()
+    expect(stockAt(LOC_KITCHEN)).toMatchObject(KITCHEN_AFTER)
+  })
+})
+

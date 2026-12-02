@@ -157,8 +157,12 @@ describe.each(people)('$who on the catalog Info pages', (person) => {
     const main = await screen.findByRole('main')
     const name = await within(main).findByDisplayValue('Dairy')
     expectDetailControls(main, name, person.canEdit)
-    // A select cannot be readOnly, so a member's two selects are disabled
-    const selects = within(main).getAllByRole('combobox')
+    // A select cannot be readOnly, so a member's two selects are disabled.
+    // A manager's name input is a combobox too (the template list, catalog
+    // names task P.2), so only the select buttons are counted.
+    const selects = within(main)
+      .getAllByRole('combobox')
+      .filter((element) => element.tagName !== 'INPUT')
     expect(selects).toHaveLength(2)
     for (const select of selects) {
       if (person.canEdit) expect(select).not.toBeDisabled()

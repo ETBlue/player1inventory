@@ -9,8 +9,10 @@ import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useDeleteRecipe, useRecipes } from '@/hooks/useRecipes'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 
 export const Route = createFileRoute('/settings/household/recipes/')({
   component: RecipeSettings,
@@ -18,6 +20,7 @@ export const Route = createFileRoute('/settings/household/recipes/')({
 
 function RecipeSettings() {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const [open, setOpen] = useState(false)
   const { goBack } = useAppNavigation('/settings')
   const { data: recipes = [] } = useRecipes()
@@ -29,9 +32,7 @@ function RecipeSettings() {
   // note would tell an owner they cannot edit.
   const showReadOnlyNote = roleKnown && !canEditCatalog
 
-  const sortedRecipes = [...recipes].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  )
+  const sortedRecipes = sortRowsByName(recipes, language)
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">

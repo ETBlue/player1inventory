@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useItem } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   useCreateRecipe,
@@ -17,6 +18,8 @@ import {
 } from '@/hooks/useRecipes'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
+import { sortRowsByName } from '@/lib/catalogNameRows'
+import { namesFromField } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { isConsumable } from '@/types'
@@ -27,6 +30,8 @@ export const Route = createFileRoute('/items/$id/recipes')({
 
 function RecipesTab() {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { id } = Route.useParams()
   const { data: item } = useItem(id)
   const { data: recipesData } = useRecipes()
@@ -110,7 +115,13 @@ function RecipesTab() {
       // Save gives it the item. `mutateAsync`, not `mutate`: the cloud
       // `mutate` calls `onSuccess` with no argument, so the tab would not
       // learn the new id.
-      newRecipe = await createRecipe.mutateAsync({ name, items: [] })
+      // The name is stored under the app language, not guessed from the
+      // text (catalog names, plan task F.2)
+      newRecipe = await createRecipe.mutateAsync({
+        name,
+        names: namesFromField(name, language),
+        items: [],
+      })
     } catch (err) {
       // The dialog stays open with the name, so the user can try again
       showSaveError(err, { catalog: true })
@@ -125,9 +136,7 @@ function RecipesTab() {
 
   if (!item) return null
 
-  const sortedRecipes = [...recipes].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  )
+  const sortedRecipes = sortRowsByName(recipes, language)
 
   return (
     <div className="p-4 space-y-6 max-w-2xl mx-auto">
@@ -166,7 +175,7 @@ function RecipesTab() {
                   : undefined
               }
             >
-              {recipe.name}
+              {displayName(recipe)}
               {isAssigned && <X className="ml-1 h-3 w-3" />}
             </Badge>
           )
@@ -204,6 +213,7 @@ function RecipesTab() {
         submitLabel={t('items.recipes.newRecipe.submitLabel')}
         name={newRecipeName}
         placeholder={t('items.recipes.newRecipe.placeholder')}
+        inputClassName="capitalize"
         isPending={createRecipe.isPending}
         onNameChange={setNewRecipeName}
         onAdd={handleAddRecipe}

@@ -82,7 +82,7 @@ describe(
       const router = renderPage(`/items/${item.id}`)
 
       // When the user renames it and saves
-      const nameInput = await screen.findByRole('textbox', { name: /^name/i })
+      const nameInput = await screen.findByRole('combobox', { name: /^name$/i })
       await user.clear(nameInput)
       await user.type(nameInput, 'Oat milk')
       await user.click(screen.getByRole('button', { name: /save/i }))
@@ -94,7 +94,7 @@ describe(
       expect(await screen.findByText(SAVED)).toBeInTheDocument()
       // And the page stays on Info, with the saved value in the field
       expect(router.state.location.pathname).toBe(`/items/${item.id}`)
-      expect(screen.getByRole('textbox', { name: /^name/i })).toHaveValue(
+      expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
         'Oat milk',
       )
       // And the form is clean: Save is disabled again

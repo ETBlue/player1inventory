@@ -242,11 +242,11 @@ describe('Recipe Detail - Info Tab', () => {
     renderInfoTab(recipe.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user changes recipe name
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Updated Recipe')
 
@@ -274,11 +274,11 @@ describe('Recipe Detail - Info Tab', () => {
     renderInfoTab(recipe.id)
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
     // When user edits name
-    const nameInput = screen.getByLabelText(/name/i)
+    const nameInput = screen.getByLabelText(/^name$/i)
     await user.clear(nameInput)
     await user.type(nameInput, 'Changed Name')
 
@@ -317,14 +317,14 @@ describe('Recipe Detail - Info Tab', () => {
 
     // Then no discard dialog appears
     await waitFor(() => {
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
     expect(
       screen.queryByRole('heading', { name: /unsaved changes/i }),
     ).not.toBeInTheDocument()
 
     // And name input shows original value
-    expect(screen.getByLabelText(/name/i)).toHaveValue('Test Recipe')
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Test Recipe')
   })
 })
 

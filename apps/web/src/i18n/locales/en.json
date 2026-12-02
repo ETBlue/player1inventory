@@ -6,6 +6,8 @@
   },
   "common": {
     "locationViewOnly": "You can view this location, but not change it.",
+    "loadingData": "Loading data…",
+    "locationsReadFailed": "Could not load your locations, so this cannot be saved. Reload the page to try again.",
     "lostLocationAccess": "You no longer have access to {{location}}.",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -27,6 +29,7 @@
     "skipToMainContent": "Skip to main content",
     "clear": "Clear",
     "fillToFull": "Fill to Full",
+    "defaultPackageUnit": "pack",
     "manage": "Manage",
     "asc": "Asc",
     "desc": "Desc",
@@ -41,7 +44,45 @@
     "expiresOn": "Expires on",
     "expiresOnHint": "When the stock in this location expires",
     "refillWhenBelow": "Refill when below {{value}}",
-    "notConsumable": "An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved."
+    "notConsumable": "An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.",
+    "templateSuggestions": "Suggested names",
+    "otherLanguages": "Other languages",
+    "nameLanguages": {
+      "en": "English",
+      "tw": "Traditional Chinese"
+    },
+    "nameInLanguage": "{{label}} ({{language}})",
+    "templateApply": {
+      "title": "Use template: {{name}}",
+      "description": "Choose what to copy into the form. Nothing changes until you press Apply.",
+      "namesHeading": "Name",
+      "tagsHeading": "Tags",
+      "unitsLabel": "Units",
+      "empty": "empty",
+      "change": "{{from}} → {{to}}",
+      "line": "{{label}}: {{value}}",
+      "alreadySet": "{{value}} (already set)",
+      "alreadyAdded": "{{name}} (already added)",
+      "missingTag": "{{name}} (not in this household yet)",
+      "tagsLoadFailed": "The tags could not be loaded, so none are offered.",
+      "linkedNote": "Needs the units above.",
+      "unitsLinkedNote": "Unchecking the units also unchecks Amount per Consume.",
+      "apply": "Apply",
+      "appliedSummary": "From the template: {{list}}",
+      "listSeparator": "; ",
+      "nameSeparator": ", "
+    },
+    "templateTags": {
+      "title": "Create tags from the template?",
+      "description": "This household does not have these tags yet. Create them, and the item gets them. If you leave them out, your other choices are still applied.",
+      "tagsHeading": "Tags to create",
+      "alsoHeading": "Also created, because the tags above need them",
+      "parentTag": "{{name}} (parent tag)",
+      "tagType": "{{name}} (tag type)",
+      "confirm": "Create tags",
+      "cancel": "Leave them out",
+      "createFailed": "Some tags could not be created. The item gets only the tags that were created."
+    }
   },
   "shopping": {
     "title": "Shopping",
@@ -79,9 +120,9 @@
     "cartChanged": "This cart changed. Please check and try again.",
     "amountDialog": {
       "titleEdit": "Item in cart",
-      "titleAdd": "Add to cart",
       "buy": "Buy",
       "amountLabel": "Buy ({{unit}})",
+      "amountAnnounce": "Buy ({{unit}}): {{amount}}",
       "decrease": "Decrease amount",
       "increase": "Increase amount",
       "zeroNote": "Amount 0 keeps the item in the cart. It is not bought this time. Buy it next time."
@@ -239,7 +280,16 @@
       "decreaseRefill": "Decrease refill threshold",
       "increaseRefill": "Increase refill threshold",
       "refillHint": "Warns on low stock",
-      "submit": "Update"
+      "submit": "Update",
+      "settings": {
+        "toggle": "Stock settings",
+        "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
+        "activeRowNote": "Set in the quick edit.",
+        "confirmTitle": "Change settings for all locations?",
+        "confirmCloud": "Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
+        "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",
+        "apply": "Apply"
+      }
     }
   },
   "navigation": {
@@ -353,12 +403,15 @@
       },
       "consumeAmount": {
         "label": "Amount per Consume",
-        "hint": "Amount added/removed per +/- button click. Must be greater than 0."
+        "hint": "Amount added/removed per +/- button click. Must be greater than 0.",
+        "decrease": "Decrease consume amount",
+        "increase": "Increase consume amount"
       },
       "trackInMeasurement": {
         "label": "Track in measurement",
         "hint": "Turn on to enable precise measurement tracking"
       },
+      "unitSuggestions": "Suggested units",
       "measurementUnit": {
         "label": "Measurement Unit",
         "hint": "Precise unit like g / lb / ml",
@@ -432,6 +485,11 @@
       "saved": "Saved",
       "readsFailed": "Could not load this item's recipes or stock, so it cannot be saved. Reload the page to try again.",
       "tabsLabel": "Item sections",
+      "manage": {
+        "tags": "Manage tags",
+        "vendors": "Manage vendors",
+        "recipes": "Manage recipes"
+      },
       "tabs": {
         "info": "Info",
         "stock": "Stock",
@@ -454,7 +512,10 @@
         "refillHeader": "Refill When Below",
         "removedFromRecipes_one": "It will be removed from {{count}} recipe, because only consumable items can be in a recipe.",
         "removedFromRecipes_other": "It will be removed from {{count}} recipes, because only consumable items can be in a recipe.",
-        "nonConsumableTitle": "Mark as not consumable?"
+        "nonConsumableTitle": "Mark as not consumable?",
+        "wholeNumberError": "Enter a whole number, 0 or more.",
+        "targetField": "New target quantity at {{location}}",
+        "refillField": "New refill threshold at {{location}}"
       },
       "recipeAdjustDialog": {
         "title": "Update recipe amounts?",
