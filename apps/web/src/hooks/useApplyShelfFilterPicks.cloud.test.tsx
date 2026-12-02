@@ -11,8 +11,10 @@ import {
   GetItemsDocument,
   type GetItemsQuery,
   GetRecipesDocument,
+  ItemCountByRecipeDocument,
   ItemStocksForItemDocument,
   PantryDataDocument,
+  useItemCountByRecipeQuery,
   useItemStocksForItemQuery,
 } from '@/generated/graphql'
 import {
@@ -191,6 +193,19 @@ describe('useApplyShelfFilterPicks (cloud) with the Consumable flag', () => {
   const mocks = [
     getLocationsMock,
     {
+      // The recipe page's item count. A press can add or remove a recipe
+      // link, so the count is read again.
+      request: {
+        query: ItemCountByRecipeDocument,
+        variables: { recipeId: 'recipe-breakfast' },
+      },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: () => {
+        count('ItemCountByRecipe')
+        return { data: { itemCountByRecipe: 1 } }
+      },
+    },
+    {
       request: { query: GetItemsDocument },
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: () => ({ data: { items: [MILK] } }),
@@ -272,6 +287,9 @@ describe('useApplyShelfFilterPicks (cloud) with the Consumable flag', () => {
         apply: useApplyShelfFilterPicks(),
         stocks: useItemStocksForItemQuery({
           variables: { itemId: 'item-milk' },
+        }),
+        recipeCount: useItemCountByRecipeQuery({
+          variables: { recipeId: 'recipe-breakfast' },
         }),
         client: useApolloClient(),
       }),
@@ -360,6 +378,11 @@ describe('useApplyShelfFilterPicks (cloud) with the Consumable flag', () => {
   it('a press with no Consumable value sends consumable: null and no stock rows', async () => {
     const { result } = renderWithStockRead()
     await waitFor(() => expect(served.ItemStocksForItem).toBe(1))
+    // A pantry in the cache, not on screen
+    await result.current.client.query({
+      query: PantryDataDocument,
+      variables: { locationId: LOC_B },
+    })
 
     await result.current.apply.mutateAsync(PICKS)
 
@@ -367,6 +390,25 @@ describe('useApplyShelfFilterPicks (cloud) with the Consumable flag', () => {
     const input = sent[0]?.input
     expect(input?.consumable).toBeNull()
     expect(Object.keys(input ?? {})).not.toContain('stockConversions')
+    // No stock row changed, so no stock list is read again or dropped
+    expect(served.ItemStocksForItem).toBe(1)
+    expect(served[`PantryData:${LOC_A}`]).toBeUndefined()
+    expect(
+      result.current.client.readQuery({
+        query: PantryDataDocument,
+        variables: { locationId: LOC_B },
+      }),
+    ).not.toBeNull()
+  })
+
+  it('a press reads the recipe item counts again', async () => {
+    // A press can add the item to a recipe, or remove it from every recipe
+    const { result } = renderWithStockRead()
+    await waitFor(() => expect(served.ItemCountByRecipe).toBe(1))
+
+    await result.current.apply.mutateAsync({ ...PICKS, consumable: false })
+
+    expect(served.ItemCountByRecipe).toBe(2)
   })
 
   it('user who marks an item consumable from a shelf sends consumable: true', async () => {

@@ -230,11 +230,9 @@ export function useUpdateShelfMutation() {
         names?: NamePair[]
         type?: string
         order?: number
-        filterConfig?: {
-          tagIds?: string[]
-          vendorIds?: string[]
-          recipeIds?: string[]
-        }
+        // The shape `toGqlFilterConfig` returns: the rule is always sent,
+        // `null` for "All" (C6).
+        filterConfig?: ReturnType<typeof toGqlFilterConfig>
         itemIds?: string[]
       } = { id, ...namesVar(newNames) }
       if (data.name !== undefined) vars.name = data.name

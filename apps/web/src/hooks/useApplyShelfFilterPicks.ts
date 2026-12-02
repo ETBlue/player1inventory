@@ -44,8 +44,8 @@ export interface ApplyShelfFilterPicksVars {
 /**
  * Applies a filter shelf's per-axis picks to one item.
  *
- * LOCAL is atomic — one Dexie transaction over `[db.items, db.recipes]`
- * (`applyShelfFilterPicksBatch`), which also re-reads both rows inside the transaction,
+ * LOCAL is atomic — one Dexie transaction over `[db.items, db.itemStocks, db.recipes]`
+ * (`applyShelfFilterPicksBatch`), which also re-reads the rows inside the transaction,
  * so `vars.item` / `vars.recipe` are ignored on this path.
  *
  * CLOUD is also atomic — a single `applyShelfFilterPicks` mutation whose resolver does
@@ -131,6 +131,10 @@ export function useApplyShelfFilterPicks() {
         await refetchAfterWrite([
           { query: GetItemsDocument },
           { query: GetRecipesDocument },
+          // A press can add the item to a recipe, or (Mark as not
+          // consumable) remove it from every recipe. `useSetItemRecipes`
+          // reads the counts again for the same reason.
+          'ItemCountByRecipe',
           // Only a converted item changes stock. No pantry to refetch in a
           // household with no location.
           ...(pantryLocationId === undefined

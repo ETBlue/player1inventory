@@ -325,6 +325,9 @@
       "catalogReadOnly": "Only an owner or manager can add it here.",
       "notMatchingShelf": "Doesn't match this shelf's filters",
       "filterPicks": {
+        "consumableAxis": "Consumable",
+        "markConsumable": "Mark as consumable",
+        "markNotConsumable": "Mark as not consumable",
         "title": "Add {{name}} to {{shelf}}",
         "vendorAxis": "Vendor",
         "recipeAxis": "Recipe",
