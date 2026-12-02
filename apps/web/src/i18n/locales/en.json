@@ -85,7 +85,11 @@
     },
     "close": "Close",
     "deleteConfirmTitle": "Delete?",
-    "deleteConfirmDescription": "Are you sure?"
+    "deleteConfirmDescription": "Are you sure?",
+    "addName": "Add {{name}}",
+    "removeName": "Remove {{name}}",
+    "addingName": "Adding {{name}}",
+    "removingName": "Removing {{name}}"
   },
   "shopping": {
     "title": "Shopping",
@@ -578,6 +582,23 @@
       "listSeparator": ", ",
       "when": "{{weekday}}, {{date}} · {{time}}",
       "afterLabel": "After the change:"
+    },
+    "card": {
+      "decreaseQuantity": "Decrease quantity of {{name}}",
+      "increaseQuantity": "Increase quantity of {{name}}",
+      "updateQuantity": "Update quantity of {{name}}",
+      "expiresIn_one": "Expires in {{count}} day",
+      "expiresIn_other": "Expires in {{count}} days",
+      "expiredAgo_one": "Expired {{count}} day ago",
+      "expiredAgo_other": "Expired {{count}} days ago",
+      "expiresOnDate": "Expires on {{date}}",
+      "tagCount_one": "{{count}} tag",
+      "tagCount_other": "{{count}} tags",
+      "vendorCount_one": "{{count}} vendor",
+      "vendorCount_other": "{{count}} vendors",
+      "recipeCount_one": "{{count}} recipe",
+      "recipeCount_other": "{{count}} recipes",
+      "inactive": "Inactive"
     }
   },
   "itemFilters": {

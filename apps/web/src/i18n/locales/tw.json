@@ -85,7 +85,11 @@
     },
     "close": "關閉",
     "deleteConfirmTitle": "要刪除嗎？",
-    "deleteConfirmDescription": "確定要刪除嗎？"
+    "deleteConfirmDescription": "確定要刪除嗎？",
+    "addName": "加入 {{name}}",
+    "removeName": "移除 {{name}}",
+    "addingName": "正在加入 {{name}}",
+    "removingName": "正在移除 {{name}}"
   },
   "shopping": {
     "title": "購物",
@@ -578,6 +582,23 @@
       "listSeparator": "、",
       "when": "{{date}}（{{weekday}}）{{time}}",
       "afterLabel": "變動後："
+    },
+    "card": {
+      "decreaseQuantity": "減少 {{name}} 的數量",
+      "increaseQuantity": "增加 {{name}} 的數量",
+      "updateQuantity": "更新 {{name}} 的數量",
+      "expiresIn_one": "{{count}} 天後到期",
+      "expiresIn_other": "{{count}} 天後到期",
+      "expiredAgo_one": "已過期 {{count}} 天",
+      "expiredAgo_other": "已過期 {{count}} 天",
+      "expiresOnDate": "{{date}} 到期",
+      "tagCount_one": "{{count}} 個標籤",
+      "tagCount_other": "{{count}} 個標籤",
+      "vendorCount_one": "{{count}} 個供應商",
+      "vendorCount_other": "{{count}} 個供應商",
+      "recipeCount_one": "{{count}} 個食譜",
+      "recipeCount_other": "{{count}} 個食譜",
+      "inactive": "暫時沒在用"
     }
   },
   "itemFilters": {
