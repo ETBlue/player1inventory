@@ -63,6 +63,16 @@ describe('templateTagPlan', () => {
     expect(elementAt(plan.tags, 0).type).toEqual({ key: 'preservation' })
   })
 
+  it('two top-level tags of one missing type plan the type once', () => {
+    // Frozen and Refrigerated are both top-level Preservation tags
+    const plan = templateTagPlan(['frozen', 'refrigerated'], [], [])
+    expect(plan.tagTypes.map((t) => t.key)).toEqual(['preservation'])
+    expect(plan.tags.map((t) => [t.key, t.type])).toEqual([
+      ['frozen', { key: 'preservation' }],
+      ['refrigerated', { key: 'preservation' }],
+    ])
+  })
+
   it('a parent the household has is not created; the child goes under it and its type', () => {
     const tags: TagRow[] = [
       { id: 't-produce', name: '', names: { en: 'Produce' }, typeId: 'type-x' },
