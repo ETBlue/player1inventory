@@ -922,7 +922,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 50 files today, of 54 spec files** (measured 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 51 files today, of 55 spec files** (measured 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -1637,6 +1637,11 @@ Added 2026-10-12 for issue #323 task 3, in both seeders. The same change named t
 shelf type `FixtureShelf`. **No translation is needed:** `FilterConfig`
 (`packages/types/src/index.ts`) and `FilterConfigInput`
 (`apps/server/src/schema/shelf.graphql`) declare the same three optional string arrays.
+Since shelf consumable PR B (task B.2) `FixtureFilterConfig` also has an optional
+`consumable` (`'consumable'` or `'notConsumable'`; no key means any item). Both seeders pass
+the whole object, so the rule reaches Dexie and the server unchanged. A spec that seeds a
+rule should read it back before it touches the page, as `shelf-filter-consumable.spec.ts`
+does in its `seedFixture`.
 
 **Every id in it must already exist when the shelf is written, and nothing checks that.**
 `bulkCreateShelves` stores `filterConfig` as an opaque JSON column, so an id naming no row is
@@ -1929,6 +1934,47 @@ First run: 8 passed in 6.6 s. Proved by mutation, each in `cloud`, restored from
 | the `tx.recipeItem.deleteMany` line removed | 3 (line 257) and 6 (line 331): `toEqual`, the recipe still holds the item |
 | `writeStockConversions(prisma, …)` instead of `tx` | 7 (line 361): `toEqual`, both stock rows kept the converted numbers after the refusal |
 | `checkStockConversions` not called | 8 (line 393): `Received promise resolved instead of rejected` |
+
+### `shelf-filter-consumable.spec.ts` — the shelf Consumable rule from the web (2026-12-03)
+
+Added by shelf PR B (web), task B.7 (plan
+`docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`). Runs in `local` AND `cloud`
+(it is in `CLOUD_SPECS`, not in `local`'s `testIgnore`). **Not in `NEON_SPECS`**: one write
+at a time, no lock race, no socket. Seeds through `helpers/fixture.ts`: two locations, My Home
+and Office; Milk and Mug (consumable, both in the recipe Breakfast); Cups (not consumable);
+Flour (consumable, tracked in grams); one filter shelf whose rule each test chooses. Mug has
+DIFFERENT numbers at the two locations (My Home: packed 2, opened 0.5, target 2.5, refill 0.5;
+Office: packed 1, opened 0.25, target 1.5, refill 0), and Office is not the active location.
+Every write is read back from the backend with `expect.poll`. 10 tests, 9 of them run in
+`local`:
+
+| Test | What it proves |
+|---|---|
+| 1 | Filters tab: a recipe shelf, choose Not consumable, the question (Cancel focused), Remove and continue; the stored rule is `notConsumable` with no `recipeIds`; the recipe badges are off with the note; the shelf page shows Cups, then Milk is absent |
+| 2 | a Not consumable shelf, search Mug, Add to shelf: "Mark as not consumable" checked, "It will be removed from 1 recipe…", the table rows in order (My Home `0.5 → 0`, Office `0.25 → 0`) with fields 3/1 and 2/0; Add; Mug is not consumable, Breakfast holds Milk only, My Home `[2, 0, 3, 1]`, Office `[1, 0, 2, 0]` |
+| 2b | the same, with Office's target typed as 4: Office's stored target is 4 |
+| 2c, cloud only | a household `manager` (a second user, `newUserContext`, added with `addHouseholdMember` BEFORE their page opens) who is only a `viewer` at Office: Office's row is text with "You can view this location, but not change it.", My Home has fields, Add is off, and nothing is written. **The only guard that `ShelfDetailView` passes `canEditLocation` and `locationRoles` to the dialog** |
+| 3 | a Consumable + Breakfast shelf, search Cups: Add to shelf (not the #437 note); "Mark as consumable" and Breakfast picked; Add; Breakfast holds Cups and Cups is consumable. In `cloud` the first real-SQL run of decision C10's order (flag before the recipe check) from the UI |
+| 4 | a Not consumable shelf, search Flour: the Info tab note shows (a present thing first), and no button |
+| 5 | a Not consumable shelf, create "Plates" from the search: the stored item is not consumable, and it shows on the shelf |
+| 6 | the create shelf dialog: a Breakfast recipe filter, then Not consumable, then Remove and continue: focus is on the Consumable menu button, Recipes is off, and Create Shelf stores the rule with no recipe. **It was red before the fix**: focus landed on the dialog around the menu (the menu item that opened the question is gone) |
+| 7, 8 | axe, light and dark: the question (`checkDialogA11y` on `[role="alertdialog"]`), the Filters tab with Not consumable (`checkA11y`, whole page), the create shelf dialog with the Consumable menu open (`[role="dialog"]`, then `[role="menu"]` alone: the menu is a portal outside the dialog), and the add to shelf dialog with its table. `a11y.spec.ts` does not run in `cloud` |
+
+First run (2026-12-03): `local` 8 passed, 1 skipped, 1 failed (test 6, the focus bug, fixed in
+the same task); after the fix `local` 9 passed, 1 skipped, and `cloud` 10 passed in 45.0 s.
+
+Proved by mutation, each run alone in `local` and in `cloud`, restored from a copy:
+
+| Mutation | Red test, failure (both projects unless named) |
+|---|---|
+| `matchesFilterConfig` without the Consumable clause (`lib/shelfUtils.ts`) | 1: Milk `toHaveCount(0)`, received 1 |
+| the dialog does not send `consumable` | 2: Mug consumable, expected `false`, received `true` |
+| `ShelfDetailView` does not send `stockConversions` | 2: Office's numbers, `toEqual` (2 lines differ) |
+| the edits ignored (`conversionsWithEdits(plan, {})`) | 2b: Office target, expected 4, received 2 |
+| `ShelfDetailView` does not pass `canEditLocation` and `locationRoles` | 2c, `cloud`: Office's row has fields, not the view-only note |
+| C16 removed (the #437 note also on a Consumable shelf) | 3: `locator.click` timeout, the Add to shelf button is not there |
+| C11 removed (no measurement note) | 4: the note not found |
+| `handleCreateFromSearch` without `consumable: false` | 5: Plates consumable, expected `false`, received `true` |
 
 ### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
 
