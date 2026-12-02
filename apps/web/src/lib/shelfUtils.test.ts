@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FilterConfig, Item, Tag } from '@/types'
 import { TagColor } from '@/types'
 import {
+  buildFilterConfig,
   countSelectedFilters,
   defaultPicksFor,
   deriveFilterAxes,
@@ -474,6 +475,22 @@ describe('deriveFilterAxes', () => {
         testItem: item({ tagIds: ['dairy'], vendorIds: ['v1'] }),
         tagSet: tags,
       },
+      {
+        // The item already has the shelf's Consumable value, and the vendor
+        // matches too, so every axis is met and the item matches.
+        name: 'consumable axis met (not consumable item, not consumable rule)',
+        config: { consumable: 'notConsumable', vendorIds: ['v1'] },
+        testItem: item({ consumable: false, vendorIds: ['v1'] }),
+        tagSet: tags,
+      },
+      {
+        // Only the Consumable axis is unmet. This row catches a `metBy`
+        // that is set when the item does NOT have the shelf's value.
+        name: 'consumable axis unmet (everything else met)',
+        config: { consumable: 'consumable', vendorIds: ['v1'] },
+        testItem: item({ consumable: false, vendorIds: ['v1'] }),
+        tagSet: tags,
+      },
     ]
 
     it.each(cases)('$name', ({ config, testItem, tagSet }) => {
@@ -686,5 +703,236 @@ describe('deriveFilterAxes names (catalog names D.3)', () => {
       ['好市多'],
       ['鬆餅'],
     ])
+  })
+})
+
+describe('the Consumable rule (shelf consumable B.1)', () => {
+  const noRecipes: { id: string; items: { itemId: string }[] }[] = []
+  // ONE consumable and ONE non-consumable item in every case. With only
+  // consumable items, "consumable only" and "no rule" give the same answer.
+  const food = makeItem({ id: 'food', consumable: true })
+  // No stored value counts as consumable (`isConsumable`).
+  const oldFood = makeItem({ id: 'old-food' })
+  const cup = makeItem({ id: 'cup', consumable: false })
+
+  describe('matchesFilterConfig', () => {
+    it('keeps only consumable items for the rule "consumable"', () => {
+      const config: FilterConfig = { consumable: 'consumable' }
+      expect(matchesFilterConfig(food, config, noRecipes, [])).toBe(true)
+      expect(matchesFilterConfig(oldFood, config, noRecipes, [])).toBe(true)
+      expect(matchesFilterConfig(cup, config, noRecipes, [])).toBe(false)
+    })
+
+    it('keeps only non-consumable items for the rule "notConsumable"', () => {
+      const config: FilterConfig = { consumable: 'notConsumable' }
+      expect(matchesFilterConfig(food, config, noRecipes, [])).toBe(false)
+      expect(matchesFilterConfig(oldFood, config, noRecipes, [])).toBe(false)
+      expect(matchesFilterConfig(cup, config, noRecipes, [])).toBe(true)
+    })
+
+    it('keeps both items when there is no rule', () => {
+      expect(matchesFilterConfig(food, {}, noRecipes, [])).toBe(true)
+      expect(matchesFilterConfig(cup, {}, noRecipes, [])).toBe(true)
+    })
+
+    it('reads a value that is not a rule as no rule (a hand-edited backup)', () => {
+      const config = { consumable: 'bogus' } as unknown as FilterConfig
+      expect(matchesFilterConfig(food, config, noRecipes, [])).toBe(true)
+      expect(matchesFilterConfig(cup, config, noRecipes, [])).toBe(true)
+    })
+
+    it('ANDs the rule with the vendor rule', () => {
+      const config: FilterConfig = {
+        consumable: 'notConsumable',
+        vendorIds: ['v1'],
+      }
+      const cupAtV1 = makeItem({ consumable: false, vendorIds: ['v1'] })
+      const foodAtV1 = makeItem({ consumable: true, vendorIds: ['v1'] })
+      expect(matchesFilterConfig(cupAtV1, config, noRecipes, [])).toBe(true)
+      expect(matchesFilterConfig(foodAtV1, config, noRecipes, [])).toBe(false)
+      expect(matchesFilterConfig(cup, config, noRecipes, [])).toBe(false)
+    })
+  })
+
+  describe('deriveFilterAxes', () => {
+    const axesFor = (item: Item, config: FilterConfig) =>
+      deriveFilterAxes(
+        item,
+        config,
+        [],
+        [],
+        [{ id: 'v1', name: 'Costco' }],
+        [],
+        'en',
+      )
+
+    it('puts the consumable axis FIRST, before the vendor axis', () => {
+      const axes = axesFor(cup, {
+        vendorIds: ['v1'],
+        consumable: 'consumable',
+      })
+      expect(axes.map((a) => a.kind)).toEqual(['consumable', 'vendor'])
+      expect(axes[0]).toEqual({
+        key: 'consumable',
+        kind: 'consumable',
+        options: [{ id: 'consumable', name: '', depth: 0 }],
+      })
+    })
+
+    it('marks the axis met when the item already has the value', () => {
+      const axes = axesFor(cup, { consumable: 'notConsumable' })
+      expect(axes[0]?.metBy).toBe('notConsumable')
+    })
+
+    it('leaves the axis open when the item has the other value', () => {
+      const axes = axesFor(food, { consumable: 'notConsumable' })
+      expect(axes[0]?.kind).toBe('consumable')
+      expect(axes[0]?.metBy).toBeUndefined()
+    })
+
+    it('has no consumable axis when there is no rule, or a bad value', () => {
+      expect(axesFor(cup, {})).toEqual([])
+      expect(
+        axesFor(cup, { consumable: 'bogus' } as unknown as FilterConfig),
+      ).toEqual([])
+    })
+  })
+
+  describe('defaultPicksFor', () => {
+    it('picks "mark as consumable" for an open "consumable" axis', () => {
+      const picks = defaultPicksFor([
+        {
+          key: 'consumable',
+          kind: 'consumable',
+          options: [{ id: 'consumable', name: '', depth: 0 }],
+        },
+      ])
+      expect(picks).toEqual({ tagIds: [], consumable: true })
+    })
+
+    it('picks "mark as not consumable" for an open "notConsumable" axis', () => {
+      const picks = defaultPicksFor([
+        {
+          key: 'consumable',
+          kind: 'consumable',
+          options: [{ id: 'notConsumable', name: '', depth: 0 }],
+        },
+      ])
+      expect(picks).toEqual({ tagIds: [], consumable: false })
+    })
+
+    it('picks nothing for a met consumable axis', () => {
+      const picks = defaultPicksFor([
+        {
+          key: 'consumable',
+          kind: 'consumable',
+          options: [{ id: 'notConsumable', name: '', depth: 0 }],
+          metBy: 'notConsumable',
+        },
+      ])
+      expect(picks).toEqual({ tagIds: [] })
+      expect(Object.keys(picks)).not.toContain('consumable')
+    })
+  })
+
+  describe('isFilterConfigSatisfiable', () => {
+    it('is false for "notConsumable" with a recipe rule (recipes hold consumable items only)', () => {
+      expect(
+        isFilterConfigSatisfiable(
+          { consumable: 'notConsumable', recipeIds: ['r1'] },
+          [],
+          [{ id: 'r1' }],
+        ),
+      ).toBe(false)
+    })
+
+    it('is true for "consumable" with a recipe rule, and for "notConsumable" alone', () => {
+      expect(
+        isFilterConfigSatisfiable(
+          { consumable: 'consumable', recipeIds: ['r1'] },
+          [],
+          [{ id: 'r1' }],
+        ),
+      ).toBe(true)
+      expect(
+        isFilterConfigSatisfiable({ consumable: 'notConsumable' }, [], []),
+      ).toBe(true)
+    })
+  })
+
+  describe('countSelectedFilters', () => {
+    it('counts a rule as one filter', () => {
+      expect(countSelectedFilters({ consumable: 'consumable' })).toBe(1)
+      expect(
+        countSelectedFilters({ consumable: 'notConsumable', tagIds: ['t1'] }),
+      ).toBe(2)
+    })
+
+    it('does not count a value that is not a rule', () => {
+      expect(
+        countSelectedFilters({
+          consumable: 'bogus',
+        } as unknown as FilterConfig),
+      ).toBe(0)
+    })
+  })
+
+  describe('buildFilterConfig', () => {
+    const base: FilterConfig = {
+      tagIds: ['t1'],
+      vendorIds: ['v1'],
+      recipeIds: ['r1'],
+      consumable: 'consumable',
+    }
+
+    it('keeps the rule on a tag patch', () => {
+      expect(buildFilterConfig(base, { tagIds: ['t2'] })).toEqual({
+        tagIds: ['t2'],
+        vendorIds: ['v1'],
+        recipeIds: ['r1'],
+        consumable: 'consumable',
+      })
+    })
+
+    it('keeps every key on an empty patch (a rename)', () => {
+      expect(buildFilterConfig(base, {})).toEqual(base)
+    })
+
+    it('clears the rule on { consumable: undefined } ("All")', () => {
+      const result = buildFilterConfig(base, { consumable: undefined })
+      expect(Object.keys(result)).not.toContain('consumable')
+      expect(result.tagIds).toEqual(['t1'])
+    })
+
+    it('sets the rule from the patch', () => {
+      expect(
+        buildFilterConfig(base, { consumable: 'notConsumable', recipeIds: [] }),
+      ).toEqual({
+        tagIds: ['t1'],
+        vendorIds: ['v1'],
+        consumable: 'notConsumable',
+      })
+    })
+
+    it('leaves out empty arrays, from the patch and from the base', () => {
+      expect(
+        buildFilterConfig(
+          { tagIds: [], vendorIds: ['v1'] },
+          { recipeIds: [], vendorIds: [] },
+        ),
+      ).toEqual({})
+    })
+
+    it('drops a value that is not a rule, and treats no base as empty', () => {
+      expect(
+        buildFilterConfig(
+          { consumable: 'bogus' } as unknown as FilterConfig,
+          {},
+        ),
+      ).toEqual({})
+      expect(buildFilterConfig(undefined, { tagIds: ['t1'] })).toEqual({
+        tagIds: ['t1'],
+      })
+    })
   })
 })

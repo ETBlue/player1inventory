@@ -1,6 +1,6 @@
 import { getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { Item, Recipe, Tag } from '@/types'
-import { isConsumable } from '@/types'
+import { type ConsumableRule, isConsumable } from '@/types'
 
 export interface FilterState {
   [tagTypeId: string]: string[] // tagTypeId -> array of selected tag IDs
@@ -95,7 +95,8 @@ export function filterItemsByRecipes<T extends Item>(
 // The Consumable filter: All, Consumable or Not consumable. Kept in the URL as
 // `f_consumable=yes` or `f_consumable=no` (`useUrlSearchAndFilters`); no
 // param means All.
-export type ConsumableFilter = 'all' | 'consumable' | 'notConsumable'
+// The two values are the shelf rule's (`ConsumableRule` in `@p1i/types`).
+export type ConsumableFilter = 'all' | ConsumableRule
 
 /**
  * Keeps the items that match the Consumable filter. `'all'` keeps every item.
