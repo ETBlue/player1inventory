@@ -1944,8 +1944,10 @@ describe('QuickUpdateDialog — confirm', () => {
     expect(confirm).toHaveAccessibleDescription(
       expect.stringContaining('Now counting whole pack.'),
     )
-    // And one row per location, each with its before and after numbers
-    // (the header row has no cells, so it gives an empty list)
+    // And one row per location, each with its before numbers, and the new
+    // Target and Refill as fields filled with the suggested values (shelf
+    // design C29; this item has no active location row, so both rows are
+    // editable). The header row has no cells, so it gives an empty list.
     const rowText = within(confirm)
       .getAllByRole('row')
       .map((row) =>
@@ -1953,13 +1955,14 @@ describe('QuickUpdateDialog — confirm', () => {
           .queryAllByRole('cell')
           .map((cell) => cell.textContent),
       )
-    expect(rowText).toContainEqual(['Kitchen', '0.5 → 0', '2.5 → 3', '1.5 → 2'])
-    expect(rowText).toContainEqual([
-      'my Garage',
-      '0.5 → 0',
-      '3.5 → 4',
-      '0.5 → 1',
-    ])
+    expect(rowText).toContainEqual(['Kitchen', '0.5 → 0', '2.5 →', '1.5 →'])
+    expect(rowText).toContainEqual(['my Garage', '0.5 → 0', '3.5 →', '0.5 →'])
+    const field = (name: string) =>
+      within(confirm).getByRole('spinbutton', { name })
+    expect(field('New target at Kitchen')).toHaveValue(3)
+    expect(field('New refill point at Kitchen')).toHaveValue(2)
+    expect(field('New target at my Garage')).toHaveValue(4)
+    expect(field('New refill point at my Garage')).toHaveValue(1)
   })
 
   it('user sees each recipe amount that changes in the confirm', async () => {
@@ -2176,6 +2179,193 @@ describe('QuickUpdateDialog — confirm', () => {
     // Then Update is off, so no confirm opens and nothing is handed over
     expect(updateButton()).toBeDisabled()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
+// The editable conversion table in the confirm (shelf design C29 to C34,
+// plan PR E, task E.3).
+describe('QuickUpdateDialog — the editable confirm table', () => {
+  // A consumable item stocked with fractions here (Kitchen, the active
+  // location) and at "my Garage", with the real plan builder.
+  const item = makeItem({
+    consumeAmount: 0.5,
+    locationId: 'loc-kitchen',
+    unpackedQuantity: 0.5,
+    targetQuantity: 2.5,
+    refillThreshold: 1.5,
+  })
+  const accessFor = (
+    overrides: Partial<QuickUpdateSettingsAccess> = {},
+  ): QuickUpdateSettingsAccess => ({
+    ...EDITABLE_SETTINGS,
+    plan: (next) =>
+      planItemSettingsChange({
+        item,
+        next: {
+          ...next,
+          targetUnit: item.targetUnit,
+          amountPerPackage: item.amountPerPackage,
+        },
+        recipes: [],
+        stocks: [
+          {
+            locationId: 'loc-kitchen',
+            unpackedQuantity: 0.5,
+            targetQuantity: 2.5,
+            refillThreshold: 1.5,
+          },
+          {
+            locationId: 'loc-garage',
+            unpackedQuantity: 0.5,
+            targetQuantity: 3.5,
+            refillThreshold: 0.5,
+          },
+        ],
+        locations: [
+          { id: 'loc-kitchen', name: 'Kitchen' },
+          { id: 'loc-garage', name: 'my Garage' },
+        ],
+        language: 'en',
+      }),
+    ...overrides,
+  })
+
+  // The cells of the confirm's row whose first cell starts with `name`.
+  const confirmRow = (name: string) => {
+    const row = within(confirmDialog())
+      .getAllByRole('row')
+      .find((r) => r.querySelector('td')?.textContent?.startsWith(name))
+    if (!row) throw new Error(`no confirm row for ${name}`)
+    return within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent)
+  }
+
+  const turnOffAndConfirm = async (
+    user: ReturnType<typeof userEvent.setup>,
+  ) => {
+    await openSettings(user)
+    await user.click(consumableSwitch())
+    await user.click(updateButton())
+  }
+
+  const garageTarget = () =>
+    within(confirmDialog()).getByRole('spinbutton', {
+      name: 'New target at my Garage',
+    })
+  const applyButton = () =>
+    within(confirmDialog()).getByRole('button', { name: 'Apply' })
+
+  it('user sees the active row show the target typed in the dialog, not the stored one', async () => {
+    // Given the item with target 2.5 here
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(item, onSubmit, accessFor())
+
+    // When the user turns Consumable off (the target rounds up to 3), then
+    // raises the target to 5 in the dialog, and presses Update
+    await openSettings(user)
+    await user.click(consumableSwitch())
+    await user.click(
+      screen.getByRole('button', { name: 'Increase target quantity' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Increase target quantity' }),
+    )
+    await user.click(updateButton())
+
+    // Then the Kitchen row shows 5, the number the save writes, as text with
+    // the note
+    expect(confirmRow('Kitchen')).toEqual([
+      'KitchenSet in this dialog.',
+      '0.5 → 0',
+      '2.5 → 5',
+      '1.5 → 2',
+    ])
+    await applyConfirm(user)
+    const [stock, settings] = elementAt(onSubmit.mock.calls, 0)
+    expect(stock.targetQuantity).toBe(5)
+    // And the first write sends the same numbers for the Kitchen, so both
+    // writes agree
+    expect(settings?.stockConversions).toContainEqual(
+      expect.objectContaining({
+        locationId: 'loc-kitchen',
+        after: { unpackedQuantity: 0, targetQuantity: 5, refillThreshold: 2 },
+      }),
+    )
+  })
+  it("user can edit another location's target, and the edited number is handed over", async () => {
+    // Given the confirm open after turning Consumable off
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(item, onSubmit, accessFor())
+    await turnOffAndConfirm(user)
+
+    // When the user types 6 as the garage target and presses Apply
+    await user.clear(garageTarget())
+    await user.type(garageTarget(), '6')
+    await applyConfirm(user)
+
+    // Then the garage row is handed over with 6, opened stock 0 and the
+    // suggested refill; the kitchen row carries the dialog's own numbers
+    const [, settings] = elementAt(onSubmit.mock.calls, 0)
+    expect(settings?.stockConversions).toEqual([
+      expect.objectContaining({
+        locationId: 'loc-kitchen',
+        after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 2 },
+      }),
+      expect.objectContaining({
+        locationId: 'loc-garage',
+        after: { unpackedQuantity: 0, targetQuantity: 6, refillThreshold: 1 },
+      }),
+    ])
+  })
+
+  it('user sees Apply off while a field is not a whole number', async () => {
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(item, onSubmit, accessFor())
+    await turnOffAndConfirm(user)
+
+    // When the user types a fraction
+    await user.clear(garageTarget())
+    await user.type(garageTarget(), '1.5')
+
+    // Then the field says why and Apply is off
+    expect(garageTarget()).toHaveAccessibleDescription(
+      'Enter a whole number, 0 or more.',
+    )
+    expect(applyButton()).toBeDisabled()
+    await user.click(applyButton())
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // And a whole number turns Apply on again
+    await user.clear(garageTarget())
+    await user.type(garageTarget(), '2')
+    expect(applyButton()).toBeEnabled()
+  })
+
+  it('location viewer sees their row read only and Apply off, and nothing is handed over', async () => {
+    // Given the person can only view the garage
+    const user = userEvent.setup()
+    const onSubmit = settingsSubmitSpy()
+    renderDialog(
+      item,
+      onSubmit,
+      accessFor({ canEditLocation: (id) => id !== 'loc-garage' }),
+    )
+    await turnOffAndConfirm(user)
+
+    // Then the garage row is text with the reason, and Apply is off
+    expect(confirmRow('my Garage')).toEqual([
+      'my GarageYou can view this location, but not change it.',
+      '0.5 → 0',
+      '3.5 → 4',
+      '0.5 → 1',
+    ])
+    expect(applyButton()).toBeDisabled()
+    await user.click(applyButton())
     expect(onSubmit).not.toHaveBeenCalled()
   })
 })

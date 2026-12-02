@@ -282,6 +282,7 @@
       "settings": {
         "toggle": "Stock settings",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
+        "activeRowNote": "Set in this dialog.",
         "confirmTitle": "Change settings for all locations?",
         "confirmCloud": "Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
         "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",

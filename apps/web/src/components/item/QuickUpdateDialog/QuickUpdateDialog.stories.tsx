@@ -275,13 +275,26 @@ const NON_CONSUMABLE_PLAN: ItemSettingsPlan = {
   removedFromRecipes: 2,
 }
 
+// Turns Consumable off and presses Update, so the confirm opens.
+async function turnConsumableOffAndUpdate() {
+  await openSettings()
+  await userEvent.click(
+    await screen.findByRole('switch', { name: 'Consumable' }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+}
+
 // Consumable turned off: the confirm also lists the recipes the item leaves
 // and each location's numbers, like the Info tab's dialog. Local wording.
+// The Kitchen is the active location: its row shows the numbers of this
+// dialog, as text. The garage's new Target and Refill are number fields
+// (shelf design C29, C34).
 export const ConfirmWithRecipes: Story = {
   name: 'Stock settings — confirm with recipes and locations',
   args: {
     item: {
       ...mockItem,
+      locationId: 'loc-kitchen',
       packedQuantity: 2,
       unpackedQuantity: 0.5,
       targetQuantity: 2.5,
@@ -291,11 +304,20 @@ export const ConfirmWithRecipes: Story = {
     isOpen: true,
     settingsAccess: { ...EDITABLE_SETTINGS, plan: () => NON_CONSUMABLE_PLAN },
   },
-  play: async () => {
-    await openSettings()
-    await userEvent.click(
-      await screen.findByRole('switch', { name: 'Consumable' }),
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  play: turnConsumableOffAndUpdate,
+}
+
+// The same confirm for a person who can only view the garage (shelf design
+// C33): its row is text with the reason, and Apply is off.
+export const ConfirmViewOnlyLocation: Story = {
+  name: 'Stock settings — confirm with a view-only location',
+  args: {
+    ...ConfirmWithRecipes.args,
+    settingsAccess: {
+      ...EDITABLE_SETTINGS,
+      plan: () => NON_CONSUMABLE_PLAN,
+      canEditLocation: (id) => id !== 'loc-garage',
+    },
   },
+  play: turnConsumableOffAndUpdate,
 }

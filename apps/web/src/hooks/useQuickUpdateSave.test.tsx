@@ -27,6 +27,7 @@ import type {
 } from '@/lib/itemSettingsChange'
 import {
   changedStockSettings,
+  conversionsWithEdits,
   storedStockSettings,
 } from '@/lib/itemSettingsChange'
 import { defined } from '@/test/narrow'
@@ -195,7 +196,11 @@ describe('useQuickUpdateSave — local mode', () => {
     await act(() =>
       result.current.quick.save(
         { ...stockOf(item), packedQuantity: 4 },
-        { updates: changedStockSettings(item, local), plan },
+        {
+          updates: changedStockSettings(item, local),
+          plan,
+          stockConversions: plan.conversions,
+        },
       ),
     )
     await settle()
@@ -227,6 +232,7 @@ describe('useQuickUpdateSave — local mode', () => {
       result.current.quick.save(stockOf(item), {
         updates: changedStockSettings(item, local),
         plan,
+        stockConversions: plan.conversions,
       }),
     )
     await settle()
@@ -246,6 +252,36 @@ describe('useQuickUpdateSave — local mode', () => {
     expect(recipes.find((r) => r.id === bread.id)?.items).toEqual([])
   })
 
+  it('user can turn Consumable off with an edited target for another location, and that number is written', async () => {
+    // Given Flour at two locations
+    const item = await seedFlour()
+    const { result } = await renderWithPlan(item)
+
+    // When the user turns Consumable off and types 6 as the Garage target
+    // in the confirm (the suggested value is 4)
+    const local = { ...storedStockSettings(item), consumable: false }
+    const plan = planOf(result.current.quick.settingsAccess)(local)
+    await act(() =>
+      result.current.quick.save(stockOf(item), {
+        updates: changedStockSettings(item, local),
+        plan,
+        stockConversions: conversionsWithEdits(plan, {
+          [otherLocationId]: { targetQuantity: '6', refillThreshold: '2' },
+        }),
+      }),
+    )
+    await settle()
+
+    // Then the Garage holds 6, with no opened stock
+    const garage = defined(
+      await getItemStock(item.id, otherLocationId),
+      'Garage row',
+    )
+    expect(garage.targetQuantity).toBe(6)
+    expect(garage.refillThreshold).toBe(2)
+    expect(garage.unpackedQuantity).toBe(0)
+  })
+
   it('user can change the consume amount, and the recipe amounts follow', async () => {
     // Given Flour with a consume amount of 1, used 3 at a time in a recipe
     const item = await seedFlour()
@@ -262,6 +298,7 @@ describe('useQuickUpdateSave — local mode', () => {
       result.current.quick.save(stockOf(item), {
         updates: changedStockSettings(item, local),
         plan,
+        stockConversions: plan.conversions,
       }),
     )
     await settle()
@@ -324,6 +361,7 @@ describe('useQuickUpdateSave — local mode', () => {
       result.current.quick.save(stockOf(item), {
         updates: changedStockSettings(item, local),
         plan,
+        stockConversions: plan.conversions,
       }),
     )
     await settle()
@@ -366,7 +404,11 @@ describe('useQuickUpdateSave — local mode', () => {
     await act(() =>
       result.current.quick.save(
         { ...stockOf(item), packedQuantity: 4 },
-        { updates: changedStockSettings(item, local), plan },
+        {
+          updates: changedStockSettings(item, local),
+          plan,
+          stockConversions: plan.conversions,
+        },
       ),
     )
     await settle()
@@ -505,7 +547,11 @@ describe('useQuickUpdateSave — local mode, TW app (catalog names)', () => {
           refillThreshold: 1,
           isActive: true,
         },
-        { updates: changedStockSettings(item, local), plan },
+        {
+          updates: changedStockSettings(item, local),
+          plan,
+          stockConversions: plan.conversions,
+        },
       ),
     )
     await settle()

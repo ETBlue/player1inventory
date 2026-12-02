@@ -20,6 +20,7 @@ const {
   SettingsMeasurementLocked,
   ConfirmOpen,
   ConfirmWithRecipes,
+  ConfirmViewOnlyLocation,
 } = composeStories(stories)
 
 // Default story: mockItem — targetUnit:'package', packageUnit:'gallon',
@@ -418,11 +419,42 @@ describe('QuickUpdateDialog — confirm stories', () => {
     expect(confirm).toHaveAccessibleDescription(
       expect.stringContaining('It will be removed from 2 recipes'),
     )
-    const garageRow = within(confirm).getByRole('row', { name: /my Garage/ })
+    // The active row (Kitchen) shows the dialog's numbers, as text
+    const kitchenRow = within(confirm).getByRole('row', { name: /Kitchen/ })
     expect(
-      within(garageRow)
+      within(kitchenRow)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['my Garage', '0.5 → 0', '3.5 → 4', '0.5 → 1'])
+    ).toEqual(['KitchenSet in this dialog.', '0.5 → 0', '2.5 → 3', '1.5 → 2'])
+    // The garage's new numbers are fields with the suggested values
+    expect(
+      within(confirm).getByRole('spinbutton', {
+        name: 'New target at my Garage',
+      }),
+    ).toHaveValue(4)
+    expect(
+      within(confirm).getByRole('spinbutton', {
+        name: 'New refill point at my Garage',
+      }),
+    ).toHaveValue(1)
+    expect(within(confirm).getByRole('button', { name: 'Apply' })).toBeEnabled()
+  })
+
+  it('ConfirmViewOnlyLocation shows the garage as text with the reason, and Apply off', async () => {
+    await ConfirmViewOnlyLocation.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(
+      within(confirm).queryByRole('spinbutton', {
+        name: 'New target at my Garage',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(confirm).getByText(
+        'You can view this location, but not change it.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(confirm).getByRole('button', { name: 'Apply' }),
+    ).toBeDisabled()
   })
 })

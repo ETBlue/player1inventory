@@ -50,7 +50,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   // The plan's recipe names and the package unit's mirror are in the app
   // language (catalog names, D.4 and D.5).
   const language = useAppLanguage()
-  const { canEditCatalog, roleKnown } = usePermissions()
+  const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
   const updateItem = useUpdateItem()
   const applyUnitSwitch = useApplyUnitSwitch()
 
@@ -93,8 +93,9 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       scope: mode === 'cloud' ? 'household' : 'device',
       plan,
       readsFailed,
+      canEditLocation,
     }),
-    [canEditCatalog, roleKnown, mode, plan, readsFailed],
+    [canEditCatalog, roleKnown, mode, plan, readsFailed, canEditLocation],
   )
 
   const { mutateAsync: updateItemAsync } = updateItem
@@ -147,7 +148,10 @@ export function useQuickUpdateSave(item: PantryItem | null): {
         itemId: item.id,
         updates: changed as Partial<Item>,
         ...newNames,
-        stockConversions: settings.plan.conversions.map((conversion) => ({
+        // The dialog's numbers, not the plan's: the person may have typed
+        // other whole numbers in the confirm, and the active location's row
+        // holds the numbers of the dialog itself (shelf design C29, C34).
+        stockConversions: settings.stockConversions.map((conversion) => ({
           locationId: conversion.locationId,
           quantities: conversion.after as Partial<StockFields>,
         })),

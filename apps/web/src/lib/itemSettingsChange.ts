@@ -569,9 +569,16 @@ export interface QuickUpdateStockValues {
 // settings (`changedStockSettings`), and the plan the dialog showed in its
 // confirm. The plan is kept from the moment the confirm opened, so a refetch
 // cannot change what is written.
+//
+// `stockConversions` are the location numbers to write with the settings
+// (shelf design C29, C34; plan PR E, task E.3): `plan.conversions` with the
+// person's edits (`conversionsWithEdits`), and the ACTIVE location's row set
+// to the numbers typed in the dialog itself, which the dialog's own stock
+// write sets too.
 export interface QuickUpdateSettingsChange {
   updates: Partial<StockSettingsValues>
   plan: ItemSettingsPlan
+  stockConversions: StockConversion[]
 }
 
 // What the quick edit dialog needs to show and check the three stock
@@ -595,6 +602,11 @@ export interface QuickUpdateSettingsAccess {
   // A read the plan needs failed, and nothing is cached. It never fills in
   // by itself, so the dialog says why Update is off.
   readsFailed: boolean
+  // The person may write this location's stock (`usePermissions()
+  // .canEditLocation`; always true in local mode). A location of the plan
+  // they may not write makes the confirm's row read-only and Apply off
+  // (shelf design C33).
+  canEditLocation: (locationId: string) => boolean
 }
 
 // The plan rewrites more than the item: recipe amounts, other locations'
