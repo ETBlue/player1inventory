@@ -595,7 +595,7 @@ that choice.
 
 | Choice | Shown as | Default |
 |---|---|---|
-| the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value |
+| the name in each language | the current value (or "empty") and the template value, one row per language | checked for an empty language; unchecked for a language that already has a different value, except a value equal to the template's name in the OTHER language (a name in the wrong field), which starts checked (owner answer 2026-12-02) |
 | the tags (item templates only) | each template tag, with its name in the app language; a tag the item already has is shown as "already added" | checked |
 | **the units** (item templates only, decision D15): package unit, measurement unit and amount per package, as ONE group with one checkbox | three lines, each with the current value (or "empty") and the template value, for example "Package unit: empty → 瓶 · bottle", "Measurement unit: empty → 毫升 · mL", "Amount per package: empty → 936" | checked when each of the three fields is empty or already has the template value; unchecked when any of them already has a different value |
 | **the consume amount** (item templates only, decision D15), with its `targetUnit` | the current value and the template value with its unit, for example "Consume amount: 1 package → 250 mL" | checked when the item still has the create defaults (`consumeAmount: 1`, `targetUnit: 'package'`) or already has the template value; unchecked when it has a different value |
@@ -773,7 +773,7 @@ enough. Both come after PR B of the relations Save.
 | Risk or gap | Why | What limits it |
 |---|---|---|
 | A name in the wrong language after the sort | the rule is by script. A Japanese name with kanji goes to `tw`; "Kirkland 牛奶" goes to `tw`; a pinyin name goes to `en` | the person can move it in the form. Issue #450 will need a better rule for Japanese |
-| A typed name in the wrong language field | a TW user types "Milk" in the Name field; it is stored as `tw` | the suggestion list offers "牛奶 · Milk", and the apply dialog fixes both names |
+| A typed name in the wrong language field | a TW user types "Milk" in the Name field; it is stored as `tw` | the suggestion list offers "牛奶 · Milk", and the apply dialog fixes both names. Its name row starts CHECKED when the name equals the template's other-language name (`tw: 'Milk'`, or `en: '牛奶'`; case and spaces at the ends do not count), so Apply moves it to the right field (owner answer 2026-12-02, plan task P.4) |
 | An old bundle renames a row after the server release | it sends `name` only; the server writes that one language and keeps the other, so the two names can say different things | the window is short (the service-worker prompt), and the edit form shows both names |
 | The mirror `name` is a second source | a writer that forgets the mirror leaves the old column stale | one helper (`mirrorName`) and a test per writer; the new UI never reads `name`; the cleanup PR removes it |
 | The SQL regex and `\p{Script=Han}` differ on rare blocks | written twice | `verify-migration.ts` cases; the difference is in the SQL comment |

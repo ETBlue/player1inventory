@@ -76,8 +76,11 @@ describe('AddNameDialog template list (P.2)', () => {
     await user.type(box, '冷凍')
     await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
 
-    // The EN name differs, so it starts unchecked; check it
-    await user.click(screen.getByRole('checkbox', { name: 'Name (English)' }))
+    // 冷凍 under EN is the template's TW name: a name in the wrong field, so
+    // the EN row starts checked (owner answer 2026-12-02)
+    expect(
+      screen.getByRole('checkbox', { name: 'Name (English)' }),
+    ).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Apply' }))
 
     expect(box).toHaveValue('Frozen')

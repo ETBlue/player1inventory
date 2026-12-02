@@ -321,14 +321,30 @@ describe('household manager: apply a template on each form (P.3)', () => {
     asHouseholdManager()
   })
 
-  /** Picks `row` after typing `text`, checks the EN name, and applies. */
-  async function applyBothNames(input: HTMLElement, text: string, row: string) {
+  /**
+   * Picks `row` after typing `text`, checks the EN name, and applies.
+   * `text` is the template's full TW name unless `partial` is set.
+   */
+  async function applyBothNames(
+    input: HTMLElement,
+    text: string,
+    row: string,
+    { partial = false }: { partial?: boolean } = {},
+  ) {
     const user = await expectTemplateRow(input, text, row)
     await user.click(screen.getByRole('option', { name: row }))
     await screen.findByRole('dialog', { name: `Use template: ${row}` })
-    // The typed TW text in an EN app sits under EN, so EN differs and
-    // starts unchecked; TW is empty and starts checked
-    await user.click(screen.getByRole('checkbox', { name: 'Name (English)' }))
+    const en = screen.getByRole('checkbox', { name: 'Name (English)' })
+    if (partial) {
+      // Part of the TW name under EN only differs: EN starts unchecked
+      expect(en).not.toBeChecked()
+      await user.click(en)
+    } else {
+      // The typed TW text in an EN app sits under EN. It is the template's
+      // TW name, so EN starts checked (a name in the wrong field, owner
+      // answer 2026-12-02); TW is empty and starts checked too
+      expect(en).toBeChecked()
+    }
     await user.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() =>
       expect(
@@ -383,6 +399,7 @@ describe('household manager: apply a template on each form (P.3)', () => {
       await dialogNameField(),
       '保存',
       'Preservation · 保存方式',
+      { partial: true },
     )
     const dialog = await screen.findByRole('dialog')
     await user.click(

@@ -51,8 +51,20 @@ describe('templateRows: names', () => {
     // Given a TW name that differs and no EN name
     const rows = templateRows({ names: { tw: '鮮奶' } }, MILK)
     expect(rows.names).toEqual([
-      { lang: 'en', current: '', template: 'Milk', status: 'empty' },
-      { lang: 'tw', current: '鮮奶', template: '牛奶', status: 'different' },
+      {
+        lang: 'en',
+        current: '',
+        template: 'Milk',
+        status: 'empty',
+        otherLanguage: false,
+      },
+      {
+        lang: 'tw',
+        current: '鮮奶',
+        template: '牛奶',
+        status: 'different',
+        otherLanguage: false,
+      },
     ])
   })
 
@@ -84,6 +96,21 @@ describe('defaultChoices: names', () => {
   it('a "same" name is no choice', () => {
     const choices = defaultChoices({ names: { en: 'Milk' } }, MILK)
     expect(choices.names.en).toBe(false)
+  })
+
+  // Owner answer 2026-12-02: a name equal to the template's OTHER-language
+  // name is a name in the wrong field, so its row starts checked
+  it('checks a language whose name is the template name of the other language', () => {
+    // Given 牛奶 typed into the EN field (a TW name in the wrong field)
+    const choices = defaultChoices({ names: { en: ' 牛奶 ' } }, MILK)
+    // Then the EN row is checked (Milk replaces 牛奶), and the empty TW row too
+    expect(choices.names).toEqual({ en: true, tw: true })
+  })
+
+  it('the other-language check ignores case, and works for a TW field too', () => {
+    // Given "MILK" in the TW field and a different EN name
+    const choices = defaultChoices({ names: { en: 'Oat', tw: 'MILK' } }, MILK)
+    expect(choices.names).toEqual({ en: false, tw: true })
   })
 })
 

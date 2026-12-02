@@ -80,6 +80,12 @@ export interface NameRow {
   current: string
   template: string
   status: RowStatus
+  /**
+   * `true` when the name here equals the template name of the OTHER
+   * language (`en: '牛奶'`, or `tw: 'Milk'`): a name typed into the wrong
+   * field. Its row starts checked (owner answer 2026-12-02).
+   */
+  otherLanguage: boolean
 }
 
 export type TagRowStatus = 'new' | 'same' | 'missing'
@@ -194,7 +200,13 @@ function nameRows(
     const template = entry.names[lang]
     const status: RowStatus =
       value === '' ? 'empty' : sameText(value, template) ? 'same' : 'different'
-    return { lang, current: value, template, status }
+    // The same case and space rule as `namesEqual`
+    const otherLanguage =
+      status === 'different' &&
+      NAME_LANGUAGES.some(
+        (other) => other !== lang && sameText(value, entry.names[other]),
+      )
+    return { lang, current: value, template, status, otherLanguage }
   })
 }
 
@@ -328,7 +340,10 @@ function choicesFrom(rows: TemplateRows): ApplyChoices {
   const consumeEmpty = rows.consume?.status === 'empty'
   return {
     names: Object.fromEntries(
-      rows.names.map((row) => [row.lang, row.status === 'empty']),
+      rows.names.map((row) => [
+        row.lang,
+        row.status === 'empty' || row.otherLanguage,
+      ]),
     ),
     tags: Object.fromEntries(
       rows.tags.map((row) => [row.key, row.status === 'new']),
