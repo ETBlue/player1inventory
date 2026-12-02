@@ -12,6 +12,7 @@ query GetShelves {
       tagIds
       vendorIds
       recipeIds
+      consumable
     }
     itemIds
   }
@@ -31,6 +32,7 @@ query GetShelf($id: ID!) {
       tagIds
       vendorIds
       recipeIds
+      consumable
     }
     itemIds
   }
@@ -50,6 +52,7 @@ mutation CreateShelf($name: String!, $names: [LocalizedNameInput!], $type: Strin
       tagIds
       vendorIds
       recipeIds
+      consumable
     }
     itemIds
   }
@@ -69,6 +72,7 @@ mutation UpdateShelf($id: ID!, $name: String, $names: [LocalizedNameInput!], $ty
       tagIds
       vendorIds
       recipeIds
+      consumable
     }
     itemIds
   }
@@ -89,5 +93,6 @@ mutation ReorderShelfItems($shelfId: ID!, $orderedItemIds: [String!]!) {
 mutation ApplyShelfFilterPicks($input: ApplyShelfFilterPicksInput!) {
   applyShelfFilterPicks(input: $input) {
     id
+    consumable
   }
 }

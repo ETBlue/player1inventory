@@ -20,7 +20,14 @@ import {
 } from '@/generated/graphql'
 import { namesVar, withNewNames } from '@/lib/catalogNameInput'
 import { deserializeShelf } from '@/lib/deserialization'
-import type { FilterConfig, LocalizedNames, NamePair, Shelf } from '@/types'
+import type {
+  ConsumableRule,
+  FilterConfig,
+  LocalizedNames,
+  NamePair,
+  Shelf,
+} from '@/types'
+import { consumableRuleOf } from '@/types'
 import { useDataMode } from './useDataMode'
 
 export function useShelvesQuery() {
@@ -107,16 +114,24 @@ export function useShelfQuery(id: string) {
 }
 
 // Map local FilterConfig to the GraphQL FilterConfigInput shape.
-function toGqlFilterConfig(filterConfig: FilterConfig): {
+//
+// `consumable` is ALWAYS sent. The server keeps the stored rule when the key
+// is absent (an old bundle does not know it), and removes it for `null`
+// (shelf consumable decision C6). This web knows the whole rule, so "All"
+// must go out as an explicit `null`, or a change to "All" would be lost.
+// Exported for its test.
+export function toGqlFilterConfig(filterConfig: FilterConfig): {
   tagIds?: string[]
   vendorIds?: string[]
   recipeIds?: string[]
+  consumable: ConsumableRule | null
 } {
   const gql: {
     tagIds?: string[]
     vendorIds?: string[]
     recipeIds?: string[]
-  } = {}
+    consumable: ConsumableRule | null
+  } = { consumable: consumableRuleOf(filterConfig.consumable) ?? null }
   if (filterConfig.tagIds) gql.tagIds = filterConfig.tagIds
   if (filterConfig.vendorIds) gql.vendorIds = filterConfig.vendorIds
   if (filterConfig.recipeIds) gql.recipeIds = filterConfig.recipeIds

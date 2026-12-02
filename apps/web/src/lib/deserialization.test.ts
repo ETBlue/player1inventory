@@ -165,6 +165,34 @@ describe('deserializeRecipe', () => {
 })
 
 describe('deserializeShelf', () => {
+  it('reads consumable: null from GraphQL as no rule (no key), and keeps a rule', () => {
+    // Given one shelf with no rule (GraphQL answers null) and one with a rule
+    const noRule = deserializeShelf({
+      id: '1',
+      name: 'Any',
+      filterConfig: {
+        tagIds: null,
+        vendorIds: null,
+        recipeIds: null,
+        consumable: null,
+      },
+    })
+    const withRule = deserializeShelf({
+      id: '2',
+      name: 'Food',
+      filterConfig: {
+        tagIds: null,
+        vendorIds: null,
+        recipeIds: null,
+        consumable: 'consumable',
+      },
+    })
+
+    // Then "no rule" is a missing key, the same as a local shelf
+    expect(Object.keys(noRule.filterConfig ?? {})).not.toContain('consumable')
+    expect(withRule.filterConfig?.consumable).toBe('consumable')
+  })
+
   it('normalizes null filterConfig array fields to empty arrays', () => {
     // Given a raw shelf with null filterConfig array fields (as returned by GraphQL)
     const raw = {

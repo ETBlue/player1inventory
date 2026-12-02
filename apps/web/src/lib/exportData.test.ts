@@ -631,6 +631,49 @@ describe('fetchCloudPayload — consumable items (consumable PR 2)', () => {
   })
 })
 
+describe('fetchCloudPayload — a shelf with a Consumable rule (shelf consumable B.2)', () => {
+  it("user can export a cloud backup that keeps a filter shelf's Consumable rule", async () => {
+    // Given a cloud filter shelf "Not consumable" and one with no rule.
+    // Every field `GetShelves` selects, so the cache write is complete.
+    const shelf = (id: string, consumable: string | null) => ({
+      __typename: 'Shelf',
+      id,
+      name: id,
+      names: cloudNames(id),
+      type: 'filter',
+      order: 0,
+      filterConfig: {
+        __typename: 'FilterConfig',
+        tagIds: null,
+        vendorIds: null,
+        recipeIds: null,
+        consumable,
+      },
+      itemIds: null,
+    })
+    const client = makeRealCloudClient({
+      ...EMPTY_CLOUD_ANSWERS,
+      GetShelves: {
+        shelves: [shelf('cups', 'notConsumable'), shelf('any', null)],
+      },
+    })
+
+    // When the cloud export payload is fetched
+    const payload = await fetchCloudPayload(client)
+
+    // Then the rule is in the file. This passes only when `GetShelves`
+    // selects the field AND `toShelfInput` copies it.
+    const shelves = payload.shelves as Array<{
+      id: string
+      filterConfig?: Record<string, unknown>
+    }>
+    const byId = new Map(shelves.map((s) => [s.id, s.filterConfig]))
+    expect(byId.get('cups')?.consumable).toBe('notConsumable')
+    // No rule: no value in the file
+    expect(byId.get('any')?.consumable).toBeUndefined()
+  })
+})
+
 describe('fetchLocalPayload — consumable items (consumable PR 2)', () => {
   beforeEach(async () => {
     await db.items.clear()
