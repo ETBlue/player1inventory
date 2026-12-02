@@ -13,6 +13,7 @@ import { prisma } from './prisma.js'
 // | `setItemRecipes` | an ADD is refused the same way; removing the item from a recipe is allowed |
 // | `bulkCreateRecipes`, `bulkUpsertRecipes` (imports) | that recipe item is SKIPPED, the recipe still lands (the import rule: a row that does not resolve is skipped) |
 // | `updateItem`, `applyUnitSwitch`, `bulkUpsertItems` that make an item non-consumable | the item's `RecipeItem` rows are deleted |
+// | `applyShelfFilterPicks` with `consumable: false` (a "Not consumable" filter shelf) | the item's `RecipeItem` rows are deleted, in its transaction. With `consumable: false` AND a recipe pick, the pick is refused as above and nothing is written |
 //
 // "Attach" means a NEW link. `updateRecipe` and `applyUnitSwitch` replace a
 // recipe's whole item list, so a list that repeats a link the recipe already

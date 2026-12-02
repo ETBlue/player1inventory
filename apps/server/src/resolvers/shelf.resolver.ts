@@ -1,10 +1,16 @@
 import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
+import { consumableRuleOf } from '@p1i/types'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { notConsumableError } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { prisma } from '../lib/prisma.js'
-import { publishHouseholdChange } from '../lib/publishChange.js'
+import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
+import {
+  checkStockConversions,
+  requireStockConversions,
+  writeStockConversions,
+} from '../lib/stockConversions.js'
 import { requireAuth, type Context } from '../context.js'
 import type { FilterConfigInput, Resolvers, Shelf } from '../generated/graphql.js'
 import { toGraphQL as itemToGraphQL } from './item.resolver.js'
@@ -45,7 +51,44 @@ async function requireShelfIds(
   await requireCatalogIds(ctx, householdId, 'recipe', filterConfig?.recipeIds ?? [], allow)
 }
 
-export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
+/**
+ * The `filterConfig` JSON to write (design decisions C6 and C7).
+ *
+ * The `consumable` key has three cases, and graphql-js lets us tell them
+ * apart: an input field that was not sent is left out of the args object, and
+ * one sent as `null` is present with `null`.
+ *
+ * - key absent: the STORED rule is kept (when it is a rule). Old web bundles,
+ *   and today's web until it knows the rule, send `filterConfig` without the
+ *   key on every filter edit. Without this, each such save would erase it.
+ * - `null`: no rule. The key is left out. The stored JSON never holds
+ *   `consumable: null`; "Any" is a missing key.
+ * - a value: that value.
+ *
+ * A create passes no `stored`, so an absent key there means no rule.
+ */
+function filterConfigForWrite(
+  input: FilterConfigInput,
+  stored?: unknown,
+): Prisma.InputJsonObject {
+  const { consumable, ...rest } = input
+  const out: Record<string, unknown> = { ...rest }
+  if (!('consumable' in input)) {
+    const kept = consumableRuleOf((stored as { consumable?: unknown } | null | undefined)?.consumable)
+    if (kept) out.consumable = kept
+  } else if (consumable != null) {
+    out.consumable = consumable
+  }
+  return out as Prisma.InputJsonObject
+}
+
+export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'FilterConfig'> = {
+  // The column is JSON with no schema, so a hand-edited row can hold any
+  // value here. Without this, the enum serializer would throw for it, and one
+  // bad row would fail the whole `shelves` query (design decision C8).
+  FilterConfig: {
+    consumable: (fc) => consumableRuleOf((fc as { consumable?: unknown }).consumable) ?? null,
+  },
   // `names` is stored as a `Json` object and answered as a list of pairs
   // (catalog names in two languages, lib/catalogNames.ts).
   Shelf: {
@@ -78,7 +121,7 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
           ...nameData,
           type,
           order: count + 1,
-          filterConfig: filterConfig ?? undefined,
+          filterConfig: filterConfig ? filterConfigForWrite(filterConfig) : undefined,
           itemIds: itemIds ?? [],
           householdId,
         },
@@ -99,7 +142,11 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
       }
       if (type != null) data.type = type
       if (order != null) data.order = order
-      if (filterConfig != null) data.filterConfig = filterConfig
+      // `existing` is the scoped read above: an input with no `consumable` key
+      // keeps its stored rule.
+      if (filterConfig != null) {
+        data.filterConfig = filterConfigForWrite(filterConfig, existing.filterConfig)
+      }
       if (itemIds != null) data.itemIds = itemIds
       const saved = await prisma.shelf.update({ where: { id }, data })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
@@ -151,9 +198,32 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
     // (apps/web/src/db/operations.ts). Wrapped in prisma.$transaction so a
     // failing recipe write rolls back the tag/vendor writes rather than
     // leaving the item half-updated.
+    //
+    // Since shelf PR A (task A.4, design decisions C10, C23, C25 and C27) it
+    // can also set the item's Consumable flag, for a shelf with a Consumable
+    // rule. `consumable: false` does what turning Consumable off does
+    // everywhere else: the item leaves every recipe, and `stockConversions`
+    // carry each location's numbers after the change (opened stock to 0,
+    // whole packs). The order inside the ONE transaction: the flag, the
+    // stock, the recipe link delete, the tags, the vendor, the recipe pick.
+    // So a refused recipe pick rolls back the flag and the stock too.
     applyShelfFilterPicks: async (_, { input }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const { itemId, addTagIds, addVendorIds, addRecipeId } = input
+      const consumableInput = input.consumable
+      const stockConversions = input.stockConversions ?? []
+
+      // C27: only "mark as not consumable" moves stock. The shelf write must
+      // not become a second, general stock writer, and turning an item
+      // consumable changes no stock. Checked before any other read.
+      if (stockConversions.length > 0 && consumableInput !== false) {
+        throw new GraphQLError('stockConversions need consumable: false', {
+          extensions: { code: 'BAD_USER_INPUT', reason: 'STOCK_CONVERSIONS_NEED_NOT_CONSUMABLE' },
+        })
+      }
+      // C32: the numbers. Here the write always leaves the item not
+      // consumable when there are conversions (the check above).
+      checkStockConversions(stockConversions, { leavesNonConsumable: consumableInput === false })
 
       // Issue #273: every tag, vendor and recipe this adds must be the
       // household's. Checked BEFORE the transaction, so a refused call writes
@@ -166,6 +236,11 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
       if (addRecipeId) {
         await requireCatalogIds(ctx, householdId, 'recipe', [addRecipeId], { missing: 'allow' })
       }
+      // `participant` on every location the conversions name, and each
+      // location in the item's household. The applyUnitSwitch rule: one
+      // location below `participant` refuses the whole write, before it
+      // starts (lib/stockConversions.ts).
+      await requireStockConversions(ctx, itemId, stockConversions)
 
       const updated = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         const item = await tx.item.findFirst({
@@ -174,6 +249,22 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
         })
         if (!item) {
           throw new GraphQLError('Item not found', { extensions: { code: 'NOT_FOUND' } })
+        }
+
+        // (1) The flag, only when it changes. The recipe check below reads
+        // this NEW value, so `consumable: true` lets a non-consumable item
+        // join a recipe, and `consumable: false` with a recipe pick is
+        // refused (and rolls this write back).
+        const consumable = consumableInput ?? item.consumable
+        if (consumableInput != null && consumableInput !== item.consumable) {
+          await tx.item.update({ where: { id: itemId }, data: { consumable: consumableInput } })
+        }
+        // (2) Each location's numbers after the change. Through `tx`.
+        await writeStockConversions(tx, itemId, stockConversions)
+        // (3) A non-consumable item is in no recipe (lib/consumable.ts): the
+        // same delete as `updateItem` and `applyUnitSwitch`.
+        if (consumableInput === false) {
+          await tx.recipeItem.deleteMany({ where: { itemId } })
         }
 
         // Read-then-union, not client-supplied merge — mirrors
@@ -209,9 +300,11 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
           // Only consumable items can be in a recipe (lib/consumable.ts).
           // Refused, not skipped: the person asked for this recipe link, so
           // dropping it quietly would add the tags and not the recipe. It
-          // throws inside the transaction, so the tag and vendor writes above
-          // roll back with it. `=== false`: the column is NOT NULL.
-          if (item.consumable === false) throw notConsumableError([itemId])
+          // throws inside the transaction, so every write above (the flag,
+          // the stock, the link delete, the tags, the vendor) rolls back
+          // with it. It reads the value AFTER step (1), not the stored one.
+          // `=== false`: the column is NOT NULL.
+          if (consumable === false) throw notConsumableError([itemId])
           const recipe = await tx.recipe.findFirst({
             where: { id: addRecipeId, householdId },
             include: { items: true },
@@ -241,7 +334,15 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf'> = {
       })
 
       // After the transaction has committed, never inside it. A transaction
-      // that throws (for example a recipe not found) sends nothing.
+      // that throws (for example a recipe not found) sends nothing. `STOCK`
+      // at every converted location, so other tabs refetch the pantry and the
+      // Stock tab (an empty list sends nothing), then `CATALOG` for the item
+      // flag, the tags and the recipe links.
+      await publishChange(
+        ctx,
+        ['STOCK'],
+        stockConversions.map((c) => ({ locationId: c.locationId })),
+      )
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return itemToGraphQL(updated)
     },

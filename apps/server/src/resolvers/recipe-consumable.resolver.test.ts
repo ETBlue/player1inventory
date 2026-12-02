@@ -82,6 +82,22 @@ vi.mock('../lib/prisma.js', async () => {
     createMany: async ({ data }: { data: unknown[] }) => ({ count: data.length }),
     deleteMany: async () => ({ count: 0 }),
   })
+  // The item's tags, kept, so a test can see a tag write roll back
+  // (`applyShelfFilterPicks` with a refused recipe pick, shelf PR A task A.4).
+  type TagLink = { itemId: string; tagId: string }
+  const tagLinks: { rows: TagLink[] } = { rows: [] }
+  const itemTag = {
+    createMany: async ({ data }: { data: TagLink[] }) => {
+      tagLinks.rows.push(...data.map((r) => ({ ...r })))
+      return { count: data.length }
+    },
+    deleteMany: async ({ where }: { where: { itemId: string } }) => {
+      if (Object.keys(where).join() !== 'itemId') throw new Error('itemTag fake: only `itemId` is modelled')
+      const before = tagLinks.rows.length
+      tagLinks.rows = tagLinks.rows.filter((r) => r.itemId !== where.itemId)
+      return { count: before - tagLinks.rows.length }
+    },
+  }
 
   const item = createOwnedRowFake<{
     id: string
@@ -94,7 +110,11 @@ vi.mock('../lib/prisma.js', async () => {
     consumable: boolean
     createdAt: Date
     updatedAt: Date
-  }>({ model: 'Item', ...catalog, relations: () => ({ tags: [], vendors: [] }) })
+  }>({
+    model: 'Item',
+    ...catalog,
+    relations: (row) => ({ tags: tagLinks.rows.filter((r) => r.itemId === row.id), vendors: [] }),
+  })
   const recipe = createOwnedRowFake<{
     id: string
     householdId: string
@@ -123,18 +143,50 @@ vi.mock('../lib/prisma.js', async () => {
     recipeItem,
     tag: tag.client,
     vendor: vendor.client,
-    itemTag: junction(),
+    itemTag,
     itemVendor: junction(),
     $item: item,
     $recipe: recipe,
     $links: links,
+    $tagLinks: tagLinks,
+    $tag: tag,
+    // The raw store the transaction writes through, for a test that makes
+    // one of its writes fail.
+    $recipeItem: recipeItem,
   }
-  client.$transaction = (arg: unknown) =>
-    runInTransaction(
-      [item.state, recipe.state, links] as unknown as Parameters<typeof runInTransaction>[0],
-      client,
-      arg,
-    )
+  // The callback gets its OWN client, `tx`. While a transaction is open, a
+  // write through the global client throws. The rollback below restores every
+  // store whichever client wrote it, so without this guard a write that
+  // forgot `tx` could not be told from one that used it.
+  let inTransaction = false
+  const tx: Record<string, unknown> = { ...client, item: { ...item.client }, recipeItem }
+  const guarded = <T extends Record<string, unknown>>(model: string, delegate: T, methods: string[]): T => {
+    const copy: Record<string, unknown> = { ...delegate }
+    for (const m of methods) {
+      const real = delegate[m] as (...args: unknown[]) => unknown
+      copy[m] = (...args: unknown[]) => {
+        if (inTransaction) throw new Error(`prisma.${model}.${m} was called inside a transaction; use tx`)
+        return real(...args)
+      }
+    }
+    return copy as T
+  }
+  // A handle for spies on what the transaction calls.
+  client.$tx = tx
+  client.item = guarded('item', item.client as unknown as Record<string, unknown>, ['update', 'updateMany'])
+  client.recipeItem = guarded('recipeItem', recipeItem, ['deleteMany', 'create', 'createMany'])
+  client.$transaction = async (arg: unknown) => {
+    inTransaction = true
+    try {
+      return await runInTransaction(
+        [item.state, recipe.state, links, tagLinks] as unknown as Parameters<typeof runInTransaction>[0],
+        tx,
+        arg,
+      )
+    } finally {
+      inTransaction = false
+    }
+  }
   return { prisma: client }
 })
 
@@ -160,6 +212,9 @@ const mockPrisma = prisma as unknown as {
   $item: OwnedRowFake<ItemRow>
   $recipe: OwnedRowFake<RecipeRow>
   $links: { rows: Link[] }
+  $tagLinks: { rows: { itemId: string; tagId: string }[] }
+  $tag: OwnedRowFake<{ id: string; householdId: string; userId: string }>
+  $tx: { item: { update: (...args: unknown[]) => unknown; findFirst: (...args: unknown[]) => unknown } }
 }
 
 let server: ApolloServer<Context>
@@ -183,6 +238,8 @@ const CUPS = 'item_cups' // not consumable
 const PAN = 'item_pan' // not consumable
 const CAKE = 'recipe_cake'
 const SOUP = 'recipe_soup'
+const TAG_DAIRY = 'tag_dairy'
+const TAG_BAKING = 'tag_baking'
 
 const itemRow = (id: string, consumable: boolean): ItemRow => ({
   id,
@@ -202,6 +259,12 @@ beforeEach(() => {
   vi.resetAllMocks()
   mockPrisma.$item.reset([itemRow(FLOUR, true), itemRow(EGGS, true), itemRow(CUPS, false), itemRow(PAN, false)])
   mockPrisma.$recipe.reset([recipeRow(CAKE), recipeRow(SOUP)])
+  mockPrisma.$tag.reset([
+    { id: TAG_DAIRY, householdId: HH, userId: USER },
+    { id: TAG_BAKING, householdId: HH, userId: USER },
+  ])
+  // FLOUR already has the Baking tag.
+  mockPrisma.$tagLinks.rows = [{ itemId: FLOUR, tagId: TAG_BAKING }]
   // CAKE holds FLOUR and an old link to PAN (made before the rule). SOUP
   // holds FLOUR and EGGS.
   mockPrisma.$links.rows = [
@@ -335,6 +398,109 @@ describe('applyShelfFilterPicks and non-consumable items', () => {
   })
 })
 
+describe('applyShelfFilterPicks with the consumable flag (shelf PR A, task A.4)', () => {
+  const PICKS_FULL = `mutation ($input: ApplyShelfFilterPicksInput!) { applyShelfFilterPicks(input: $input) { id consumable tagIds } }`
+  const consumableOf = (id: string) => mockPrisma.$item.state.rows.find((r) => r.id === id)?.consumable
+  const tagsOf = (id: string) =>
+    mockPrisma.$tagLinks.rows
+      .filter((r) => r.itemId === id)
+      .map((r) => r.tagId)
+      .sort()
+
+  it('user marking an item not consumable from a shelf removes it from every recipe and adds the tag', async () => {
+    // Given FLOUR is consumable, in CAKE and SOUP, with the Baking tag
+    // When the shelf's picks mark it not consumable and add the Dairy tag
+    const result = await exec(PICKS_FULL, {
+      input: { itemId: FLOUR, addTagIds: [TAG_DAIRY], addVendorIds: [], consumable: false },
+    })
+
+    // Then the item is not consumable, both links are gone, the tag is added
+    expect(result.errors).toBeUndefined()
+    expect(consumableOf(FLOUR)).toBe(false)
+    expect(allLinks()).toEqual([`${CAKE}:${PAN}`, `${SOUP}:${EGGS}`])
+    expect(tagsOf(FLOUR)).toEqual([TAG_BAKING, TAG_DAIRY])
+    expect(result.data?.applyShelfFilterPicks).toMatchObject({ consumable: false })
+  })
+
+  it('user marking a non-consumable item consumable can add it to a recipe in the same write', async () => {
+    // Given CUPS is not consumable
+    const result = await exec(PICKS_FULL, {
+      input: { itemId: CUPS, addTagIds: [], addVendorIds: [], addRecipeId: SOUP, consumable: true },
+    })
+
+    // Then CUPS is consumable and in SOUP
+    expect(result.errors).toBeUndefined()
+    expect(consumableOf(CUPS)).toBe(true)
+    expect(linksOf(SOUP)).toEqual([CUPS, EGGS, FLOUR])
+  })
+
+  it('not consumable plus a recipe pick is refused, and nothing is written', async () => {
+    const result = await exec(PICKS_FULL, {
+      input: { itemId: FLOUR, addTagIds: [TAG_DAIRY], addVendorIds: [], addRecipeId: SOUP, consumable: false },
+    })
+
+    // Then NOT_CONSUMABLE, and the flag, the links and the tags roll back
+    expectNotConsumable(result)
+    expect(consumableOf(FLOUR)).toBe(true)
+    expect(mockPrisma.$links.rows).toHaveLength(4)
+    expect(tagsOf(FLOUR)).toEqual([TAG_BAKING])
+  })
+
+  it('an item that already has the value is not written again', async () => {
+    const update = vi.spyOn(mockPrisma.$tx.item, 'update')
+    try {
+      const result = await exec(PICKS_FULL, {
+        input: { itemId: CUPS, addTagIds: [TAG_DAIRY], addVendorIds: [], consumable: false },
+      })
+      expect(result.errors).toBeUndefined()
+      expect(update).not.toHaveBeenCalled()
+      expect(consumableOf(CUPS)).toBe(false)
+    } finally {
+      update.mockRestore()
+    }
+  })
+
+  it.each([
+    ['null', { consumable: null }],
+    ['absent', {}],
+  ])('consumable %s changes neither the flag nor the links', async (_, extra) => {
+    const result = await exec(PICKS_FULL, {
+      input: { itemId: FLOUR, addTagIds: [TAG_DAIRY], addVendorIds: [], ...extra },
+    })
+    expect(result.errors).toBeUndefined()
+    expect(consumableOf(FLOUR)).toBe(true)
+    expect(mockPrisma.$links.rows).toHaveLength(4)
+    expect(tagsOf(FLOUR)).toEqual([TAG_BAKING, TAG_DAIRY])
+  })
+
+  it.each([
+    ['consumable: true', { consumable: true }],
+    ['no consumable', {}],
+  ])('stock conversions with %s are refused before the item is read', async (_, extra) => {
+    const findFirst = vi.spyOn(mockPrisma.$tx.item, 'findFirst')
+    try {
+      const result = await exec(PICKS_FULL, {
+        input: {
+          itemId: FLOUR,
+          addTagIds: [TAG_DAIRY],
+          addVendorIds: [],
+          stockConversions: [{ locationId: 'loc_home', quantities: { unpackedQuantity: 0 } }],
+          ...extra,
+        },
+      })
+      expect(result.errors?.[0]?.extensions).toMatchObject({
+        code: 'BAD_USER_INPUT',
+        reason: 'STOCK_CONVERSIONS_NEED_NOT_CONSUMABLE',
+      })
+      expect(findFirst).not.toHaveBeenCalled()
+      expect(consumableOf(FLOUR)).toBe(true)
+      expect(tagsOf(FLOUR)).toEqual([TAG_BAKING])
+    } finally {
+      findFirst.mockRestore()
+    }
+  })
+})
+
 describe('updateItem turning an item non-consumable', () => {
   it('user who turns Consumable off removes the item from every recipe', async () => {
     // Given FLOUR is in CAKE and SOUP
@@ -358,7 +524,7 @@ describe('updateItem turning an item non-consumable', () => {
   it('the item write and the link delete roll back together', async () => {
     // A failing link delete must not leave the item non-consumable: they are
     // one transaction.
-    const links = (prisma as unknown as { recipeItem: { deleteMany: unknown } }).recipeItem
+    const links = (prisma as unknown as { $recipeItem: { deleteMany: unknown } }).$recipeItem
     const real = links.deleteMany
     links.deleteMany = async () => {
       throw new Error('boom')

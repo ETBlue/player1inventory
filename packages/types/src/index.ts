@@ -321,10 +321,26 @@ export interface Recipe {
   lastCookedAt?: Date
 }
 
+// A filter shelf's Consumable rule. The same two values as the item list's
+// Consumable filter, without 'all'.
+export type ConsumableRule = 'consumable' | 'notConsumable'
+
+/**
+ * The Consumable rule a stored value names, or `undefined` for any other
+ * value. The column is JSON with no schema, so a hand-edited backup or row can
+ * hold anything. Callers pass `filterConfig?.consumable`.
+ */
+export function consumableRuleOf(value: unknown): ConsumableRule | undefined {
+  return value === 'consumable' || value === 'notConsumable' ? value : undefined
+}
+
 export interface FilterConfig {
   tagIds?: string[]
   vendorIds?: string[]
   recipeIds?: string[]
+  // No key: any item. Read it through `consumableRuleOf`, which answers
+  // `undefined` for any value that is not a rule.
+  consumable?: ConsumableRule
 }
 
 export interface Shelf {

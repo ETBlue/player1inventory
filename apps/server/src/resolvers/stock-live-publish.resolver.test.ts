@@ -110,9 +110,17 @@ vi.mock('../lib/prisma.js', async () => {
         },
       },
       recipeItem: {
-        deleteMany: async ({ where }: { where: { recipeId: string } }) => {
+        // By `recipeId` (applyUnitSwitch's list replace) or by `itemId`
+        // (`applyShelfFilterPicks` with `consumable: false`). Any other key
+        // throws, so a dropped key cannot delete every row.
+        deleteMany: async ({ where }: { where: Record<string, string> }) => {
+          for (const key of Object.keys(where)) {
+            if (key !== 'recipeId' && key !== 'itemId') throw new Error(`recipeItem fake: unknown where key "${key}"`)
+          }
+          const hit = (r: RecipeItemRow) =>
+            Object.entries(where).every(([k, v]) => r[k as keyof RecipeItemRow] === v)
           const before = extra.recipeItems.length
-          extra.recipeItems = extra.recipeItems.filter((r) => r.recipeId !== where.recipeId)
+          extra.recipeItems = extra.recipeItems.filter((r) => !hit(r))
           return { count: before - extra.recipeItems.length }
         },
         createMany: async ({ data }: { data: RecipeItemRow[] }) => {
@@ -848,5 +856,59 @@ describe('Location.dataUpdatedAt moves only for the location the write changed',
 
     expect(code(res)).toBe('FORBIDDEN')
     for (const id of [LOC_HOME, LOC_GARAGE, LOC_SECOND, LOC_STRANGER]) expect(dataUpdatedAt(id)).toEqual(OLD)
+  })
+})
+
+// ─── applyShelfFilterPicks with stock conversions (shelf PR A, task A.4) ────
+
+describe('applyShelfFilterPicks with stock conversions', () => {
+  const PICKS = `mutation M($input: ApplyShelfFilterPicksInput!) { applyShelfFilterPicks(input: $input) { id } }`
+  const picks = (over: Record<string, unknown> = {}) => ({
+    input: {
+      itemId: 'item_milk',
+      addTagIds: [],
+      addVendorIds: [],
+      consumable: false,
+      stockConversions: [
+        { locationId: LOC_HOME, quantities: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 1 } },
+        { locationId: LOC_GARAGE, quantities: { unpackedQuantity: 0, targetQuantity: 2, refillThreshold: 0 } },
+      ],
+      ...over,
+    },
+  })
+
+  it('publishes STOCK at every converted location and CATALOG once, after commit', async () => {
+    const res = await run(PICKS, picks(), ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(sortedEvents()).toEqual([
+      change('CATALOG', null, 'hh_home'),
+      change('STOCK', LOC_GARAGE, 'hh_home'),
+      change('STOCK', LOC_HOME, 'hh_home'),
+    ])
+    expect(seen.map((s) => s.inTransaction)).toEqual([false, false, false])
+  })
+
+  it('a picks write with no conversions publishes CATALOG only', async () => {
+    const res = await run(PICKS, picks({ consumable: null, stockConversions: [] }), ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(sortedEvents()).toEqual([change('CATALOG', null, 'hh_home')])
+  })
+
+  it('a location the caller cannot write publishes nothing', async () => {
+    // BOB is a household member: refused before anything is written.
+    const res = await run(PICKS, picks(), BOB)
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(events()).toEqual([])
+  })
+
+  it('a refused recipe pick publishes nothing', async () => {
+    const res = await run(PICKS, picks({ addRecipeId: 'rec_pancakes' }), ALICE)
+
+    expect(res.errors?.[0]?.extensions).toMatchObject({ reason: 'NOT_CONSUMABLE' })
+    expect(world.stock.state.itemStocks.find((s) => s.id === 'st_milk_home')?.packedQuantity).toBe(3)
+    expect(events()).toEqual([])
   })
 })
