@@ -1725,7 +1725,7 @@ keep tested.
   unsaved change. The item Info tab passes no `tagIds`, and the dialog lists no tags there.
   `NewItemDialog` does offer them: the create sends the applied `tagIds`.
 - **A template tag the household does not have** is listed ("not in this household yet") with no
-  checkbox. `TODO(P.4)` comments mark the two places P.4 changes: the "missing" row in
+  checkbox (until P.4). `TODO(P.4)` comments marked the two places P.4 changed: the "missing" row in
   `ApplyTemplateDialog.tsx` and the header of `ApplyItemTemplateDialog.tsx`. `applyChoices`
   skips a "missing" row.
 - `NewItemDialog` keeps the applied names, measurement unit, amount per package, consume amount
@@ -1764,6 +1764,36 @@ keep tested.
   the right type; cancel applies the rest.
 - Mutation check: create the child before the parent (the parent id test).
 - Gate.
+
+**As built / corrections (P.4):**
+
+- **First, the owner answer 2026-12-02:** a name row starts checked when its value equals the
+  template's name of the OTHER language (`en: '牛奶'`, `tw: 'Milk'`): a name in the wrong
+  field. `NameRow.otherLanguage`, same case and space rule as `namesEqual`. The design's
+  risk row and apply dialog table say so.
+- `lib/templateTagCreate.ts` (new): `templateTagPlan(chosenKeys, tags, tagTypes)` (pure: the
+  types and tags to create, parents first, top-down; an existing parent or type is used) and
+  `runTemplateTagPlan(plan, { createTagType, createTag })` (creates in order, passes each new
+  id on, stops at the first failure and returns the ids made and the error; never throws).
+- A created tag goes in its PARENT's type (an existing parent's type, or the planned
+  parent's). Only a tag with no parent uses the template type (matched by name, else
+  created). The plan said "its tag type and parent from the template"; with an existing
+  parent under another type that would split one tree over two types.
+- `lib/applyTemplate.ts`: a missing tag row starts CHECKED (the design's "tags: checked"), and
+  `chosenMissingTags` returns the chosen ones. `ApplyTemplateDialog`'s `onApply` gets them as a
+  second argument; `applyChoices` still leaves them out.
+- `ApplyItemTemplateDialog` opens `CreateTemplateTagsDialog` (story and smoke test) on top of
+  the apply dialog, runs the plan through `useCreateTagType` / `useCreateTag`, and calls
+  `onApply` once: with the created chosen tags (Create tags), or without the missing ones
+  (Leave them out, Escape). Focus goes back to the name input (`onCloseAutoFocus`). A new pick
+  starts with no second dialog.
+- **A failure half way:** the tags made so far stay; the item gets the chosen ones among them;
+  the rest applies; toast `common.templateTags.createFailed`.
+- Only `NewItemDialog` offers tag rows. The item Info tab offers none (owner answer
+  2026-12-02: OK as built).
+- New TW strings: 要從範本建立標籤嗎？; 此家庭還沒有這些標籤。建立後，物品會加上這些標籤。如果不建立，其他選項仍會套用。;
+  要建立的標籤; 也會建立（上面的標籤需要它們）; {{name}}（上層標籤）; {{name}}（標籤類型）; 建立標籤; 不要建立;
+  部分標籤無法建立。物品只會加上已建立的標籤。
 
 ### P.5 E2E, a11y, docs, gate
 

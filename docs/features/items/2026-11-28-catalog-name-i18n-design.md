@@ -646,6 +646,26 @@ that choice.
 - Creating tags needs the catalog `manager` role in cloud, the same as any tag write. A
   `member` sees the catalog read-only and gets no suggestion list.
 
+As built (plan task P.4):
+
+- A missing template tag has a checkbox, checked by default, labelled "(not in this
+  household yet)". Apply with none of them chosen applies at once.
+- The second dialog (`CreateTemplateTagsDialog`) opens on top of the apply dialog. It lists
+  the chosen tags, then the parent tags and tag types they need ("Also created").
+- A parent the household has (matched the same way as a chosen tag) is used, not created
+  again. A created tag goes in its parent's type, so a tag tree stays in one type; a tag
+  with no parent goes in the household type whose name matches the template type, else a
+  new type.
+- The creates run in order: types first, then each parent before its child. They use the
+  normal `useCreateTagType` / `useCreateTag` hooks, so local and cloud work the same.
+- **A create that fails half way** stops the run. The tags made before it stay in the
+  household (nothing is rolled back, the same as a tag made from the item Tags tab). The
+  item gets the chosen ones among them, the rest of the choices still apply, and a toast
+  says "Some tags could not be created. The item gets only the tags that were created."
+- **Where tags are offered:** only in the pantry Add dialog (`NewItemDialog`). The item
+  Info tab offers no tag rows: `ItemForm` has no tag field, and the Tags tab saves tags on
+  its own (owner answer 2026-12-02: OK as built). No other caller offers tags.
+
 ### Follow-up, out of scope
 
 Units and consume amounts are now IN this work (decision D15). Still out: recipes and
