@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
+import { screen, userEvent } from 'storybook/test'
 import { Toolbar } from '@/components/shared/Toolbar'
 import type { ItemFormValues } from '.'
 import { ItemForm } from '.'
@@ -223,4 +224,30 @@ function SaveInTopBarDemo() {
 export const SaveInTopBar: Story = {
   name: 'Save in a top bar (item page)',
   render: () => <SaveInTopBarDemo />,
+}
+
+// Template fill form task F.8: an item saved as "milk" in packages, after a
+// pick of the Milk template. The fields hold the template's values as
+// unsaved changes, with "Was: milk" under the name and "Was: 1 pack" under
+// Amount per Consume. No line under Amount per Package: it was empty (B8).
+export const AfterTemplatePick: Story = {
+  args: {
+    onDirtyChange,
+    templateSuggestions: true,
+    initialValues: {
+      ...editValues,
+      names: { en: 'milk' },
+      packageUnitNames: {},
+      targetUnit: 'package',
+      measurementUnitNames: {},
+      amountPerPackage: '',
+    },
+  },
+  play: async () => {
+    const user = userEvent.setup()
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.clear(name)
+    await user.type(name, 'mil')
+    await user.click(await screen.findByRole('option', { name: 'Milk · 牛奶' }))
+  },
 }

@@ -39,13 +39,18 @@ describe('ItemForm template list guards', () => {
   })
 })
 
-// Catalog names task P.3: a pick opens the apply dialog. Apply writes the
-// chosen values into the form as unsaved changes; Save sends them. Cancel
-// changes nothing.
-async function pickMilk(initialValues: Partial<ItemFormValues> = {}) {
+// Template fill form task F.8: a pick fills the form as unsaved changes,
+// with no dialog. Under each field the pick changed, "Was: …" names the
+// SAVED value (design T1), while it differs from the value now (T4) and is
+// not empty (B8). A second pick keeps it (T5). Save (`savedAt`) clears it.
+// No tags (T13). A non-consumable item gets names and units only (T9).
+async function pickTemplate(
+  initialValues: Partial<ItemFormValues> = {},
+  { text = 'milk', row = 'Milk · 牛奶' } = {},
+) {
   const onSubmit = vi.fn<(values: ItemFormValues) => void>()
   const onDirtyChange = vi.fn()
-  render(
+  const view = render(
     <ItemForm
       onSubmit={onSubmit}
       onDirtyChange={onDirtyChange}
@@ -55,28 +60,48 @@ async function pickMilk(initialValues: Partial<ItemFormValues> = {}) {
   )
   const user = userEvent.setup()
   const name = screen.getByRole('combobox', { name: /^name$/i })
-  await user.clear(name)
-  await user.type(name, 'milk')
-  await user.click(await screen.findByRole('option', { name: 'Milk · 牛奶' }))
-  await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' })
-  return { user, onSubmit, onDirtyChange, name }
+  await pickRow(user, name, text, row)
+  return { user, onSubmit, onDirtyChange, name, view }
 }
 
-describe('ItemForm apply dialog', () => {
-  it('user can apply a template as unsaved changes, and save them', async () => {
-    const { user, onSubmit, name } = await pickMilk()
+async function pickRow(
+  user: ReturnType<typeof userEvent.setup>,
+  name: HTMLElement,
+  text: string,
+  row: string,
+) {
+  await user.clear(name)
+  await user.type(name, text)
+  await user.click(await screen.findByRole('option', { name: row }))
+}
 
-    // When the person applies the defaults
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
+/** The "Was" line of the field with this input id, or `null` */
+const wasLine = (id: string) => document.getElementById(`${id}-was`)
 
-    // Then the form shows them, and Save sends them
-    expect(name).toHaveValue('milk')
+describe('ItemForm template fill (F.8)', () => {
+  it('user picks Milk and the fields fill as unsaved changes', async () => {
+    const { user, onSubmit, onDirtyChange, name } = await pickTemplate()
+
+    // No apply dialog: the fields fill at once
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(name).toHaveValue('Milk')
     expect(screen.getByLabelText(/^package unit$/i)).toHaveValue('bottle')
     expect(screen.getByLabelText(/amount per consume/i)).toHaveValue(250)
+    expect(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    ).toBeChecked()
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('mL')
+    expect(screen.getByLabelText(/amount per package/i)).toHaveValue(936)
+    // The name fold opened with the TW name (T12)
+    const tw = screen.getByLabelText('Name (Traditional Chinese)')
+    expect(tw).toHaveValue('牛奶')
+    expect(tw.closest('details')).toHaveAttribute('open')
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+    // And Save sends them
     await user.click(screen.getByRole('button', { name: /save/i }))
-    const values = elementAt(onSubmit.mock.calls, 0)[0]
-    expect(values).toMatchObject({
-      names: { en: 'milk', tw: '牛奶' },
+    expect(elementAt(onSubmit.mock.calls, 0)[0]).toMatchObject({
+      names: { en: 'Milk', tw: '牛奶' },
       packageUnitNames: { en: 'bottle', tw: '瓶' },
       measurementUnitNames: { en: 'mL', tw: '毫升' },
       amountPerPackage: 936,
@@ -85,53 +110,78 @@ describe('ItemForm apply dialog', () => {
     })
   })
 
-  it('Cancel changes nothing', async () => {
-    const { user, onSubmit } = await pickMilk()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(
-      screen.queryByRole('dialog', { name: /use template/i }),
-    ).not.toBeInTheDocument()
+  it('user sees "Was: milk" under the name and "Was: 1 pack" under the consume amount', async () => {
+    // The search text "mil" differs from the saved name, so a line that
+    // names the field's value before the pick would read "Was: mil" (T1)
+    const { name } = await pickTemplate(
+      { names: { en: 'milk' } },
+      { text: 'mil' },
+    )
+    expect(wasLine('name')).toHaveTextContent('Was: milk')
+    expect(name).toHaveAccessibleDescription(/Was: milk/)
+    expect(wasLine('consumeAmount')).toHaveTextContent('Was: 1 pack')
+  })
+
+  it('no line under Package Unit when the saved unit was the same', async () => {
+    await pickTemplate({ packageUnitNames: { en: 'bottle', tw: '瓶' } })
+    // Present first: the consume line names the saved unit
+    expect(wasLine('consumeAmount')).toHaveTextContent('Was: 1 bottle')
+    expect(wasLine('packageUnit')).toBeNull()
+  })
+
+  it('no line under Amount per Package when the saved value was empty', async () => {
+    await pickTemplate()
+    // Present first: the name line shows
+    expect(wasLine('name')).toHaveTextContent('Was: Dairy')
+    expect(wasLine('amountPerPackage')).toBeNull()
+    expect(wasLine('measurementUnit')).toBeNull()
+  })
+
+  it('a second pick keeps the saved value in the line', async () => {
+    const { user, name } = await pickTemplate()
+    await pickRow(user, name, 'soy', 'Soy Milk · 豆漿')
+    expect(name).toHaveValue('Soy Milk')
+    expect(wasLine('name')).toHaveTextContent('Was: Dairy')
+  })
+
+  it('typing the saved value back removes the line; another edit keeps it', async () => {
+    const { user } = await pickTemplate({ amountPerPackage: 500 })
+    const amount = screen.getByLabelText(/amount per package/i)
+    expect(wasLine('amountPerPackage')).toHaveTextContent('Was: 500')
+
+    // Another value: the line stays
+    await user.clear(amount)
+    await user.type(amount, '700')
+    expect(wasLine('amountPerPackage')).toHaveTextContent('Was: 500')
+
+    // The saved value again: the line goes
+    await user.clear(amount)
+    await user.type(amount, '500')
+    expect(wasLine('amountPerPackage')).toBeNull()
+  })
+
+  it('the lines go after Save', async () => {
+    const { view } = await pickTemplate()
+    expect(wasLine('name')).toHaveTextContent('Was: Dairy')
+    view.rerender(
+      <ItemForm
+        onSubmit={vi.fn()}
+        templateSuggestions
+        initialValues={{ names: { en: 'Dairy' } }}
+        savedAt={1}
+      />,
+    )
+    await waitFor(() => expect(wasLine('name')).toBeNull())
+  })
+
+  it('a non-consumable item keeps its consume amount and tracked unit', async () => {
+    const { user, onSubmit } = await pickTemplate({ consumable: false })
     await user.click(screen.getByRole('button', { name: /save/i }))
-    const values = elementAt(onSubmit.mock.calls, 0)[0]
-    expect(values).toMatchObject({
-      names: { en: 'milk' },
-      packageUnitNames: {},
+    expect(elementAt(onSubmit.mock.calls, 0)[0]).toMatchObject({
+      names: { en: 'Milk', tw: '牛奶' },
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
       consumeAmount: 1,
       targetUnit: 'package',
     })
-  })
-
-  it('an item that already has other units keeps them unless checked', async () => {
-    const { user, onSubmit } = await pickMilk({
-      packageUnitNames: { en: 'carton' },
-      consumeAmount: 2,
-    })
-    // Both rows start unchecked: the item has its own values
-    expect(screen.getByRole('checkbox', { name: 'Units' })).not.toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    await user.click(screen.getByRole('button', { name: /save/i }))
-    expect(elementAt(onSubmit.mock.calls, 0)[0]).toMatchObject({
-      names: { en: 'milk', tw: '牛奶' },
-      packageUnitNames: { en: 'carton' },
-      consumeAmount: 2,
-      targetUnit: 'package',
-    })
-  })
-
-  it('a non-consumable item is offered no consume amount', async () => {
-    await pickMilk({ consumable: false })
-    expect(screen.getByRole('checkbox', { name: 'Units' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('checkbox', { name: 'Amount per Consume' }),
-    ).toBeNull()
-  })
-
-  it.each([
-    'Apply',
-    'Cancel',
-  ])('focus goes back to the name after %s', async (button) => {
-    const { user, name } = await pickMilk()
-    await user.click(screen.getByRole('button', { name: button }))
-    await waitFor(() => expect(name).toHaveFocus())
   })
 })

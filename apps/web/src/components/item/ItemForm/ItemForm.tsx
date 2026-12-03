@@ -8,7 +8,6 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
@@ -27,12 +26,19 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { useUnitName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useUnitName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
-import type { ApplyCurrent } from '@/lib/applyTemplate'
+import {
+  type ConsumeValue,
+  type FillField,
+  type FillMemory,
+  rememberFill,
+  templateFill,
+  wasText,
+} from '@/lib/applyTemplate'
 import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
@@ -44,6 +50,7 @@ import {
 } from '@/lib/quantityUtils'
 import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { ExpirationMode, LocalizedNames } from '@/types'
+import { NAME_LANGUAGES, normaliseNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
 // per-location quantity labels need the global units, for instance) — but each
@@ -179,7 +186,9 @@ interface ItemFormProps {
    * Show the item template list under the name while the person types
    * (catalog names, plan task P.2). The caller passes
    * `usePermissions().canEditCatalog`, so a household member never gets it.
-   * Off on a read-only form. A pick does not change the name.
+   * Off on a read-only form. A pick fills the name and the stock settings
+   * as unsaved changes, with "Was: …" under each changed field (template
+   * fill form task F.8).
    */
   templateSuggestions?: boolean
 }
@@ -200,6 +209,7 @@ export function ItemForm({
 }: ItemFormProps) {
   const { t } = useTranslation()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
+  const language = useAppLanguage()
   const formId = useId()
   const merged = { ...DEFAULT_VALUES, ...initialValues }
 
@@ -213,18 +223,19 @@ export function ItemForm({
   )
 
   const [names, setNames] = useState(merged.names)
-  // The picked template (catalog names tasks P.2 and P.3). A pick does not
-  // change the name: it opens the apply dialog, and Apply writes the chosen
-  // values into this form as unsaved changes (see `applyTemplate` below).
-  const [pickedTemplate, setPickedTemplate] =
-    useState<TemplateSuggestion<'item'> | null>(null)
-  // The name input: the apply dialog puts the focus back here
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  // The fields a template pick set since the last save, with their SAVED
+  // values (template fill form task F.8; design T1, T4, T5). Each one shows
+  // a "Was: …" line while it differs from the field. Cleared by Save
+  // (`savedAt`) and by a form reset.
+  const [fillMemory, setFillMemory] = useState<FillMemory>({})
+  // The name's Other languages fold: a pick opens it (T12)
+  const [nameFoldOpen, setNameFoldOpen] = useState(false)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'item',
     value: names,
     onChange: setNames,
-    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    // `fillFromTemplate` is a function declaration below, so it is ready
+    onPick: templateSuggestions ? (e) => fillFromTemplate(e) : undefined,
     enabled: !readOnly,
   })
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
@@ -375,11 +386,15 @@ export function ItemForm({
     setBaseValues({ ...next })
     // A form reset replaces every value, so no in-progress text may survive it.
     setNumericDrafts({})
+    // ...and no "Was" line either (T4)
+    setFillMemory({})
   }, [initialValues])
 
   useEffect(() => {
     if (savedAt === undefined) return
     setBaseValues({ ...currentValuesRef.current })
+    // Save ends the fill: the "Was" lines go (T4)
+    setFillMemory({})
   }, [savedAt])
 
   // Switching the tracked unit rescales every quantity held in it. Since v16
@@ -458,50 +473,77 @@ export function ItemForm({
     }
   }
 
-  // What the apply dialog compares the template with. No tags: this form
-  // has none (the item Tags tab edits them).
-  const templateCurrent: ApplyCurrent = {
-    names,
-    settings: {
-      packageUnitNames,
-      measurementUnitNames,
-      amountPerPackage:
-        Number(amountPerPackage) > 0 ? Number(amountPerPackage) : undefined,
-      consumeAmount,
-      targetUnit,
-      consumable,
-    },
+  // The consume amount with its unit, the way "Was: 1 pack" shows it (T8)
+  const consumeValue = (v: ItemFormValues): ConsumeValue => ({
+    amount: v.consumeAmount,
+    targetUnit: v.targetUnit,
+    unitNames:
+      v.targetUnit === 'measurement'
+        ? v.measurementUnitNames
+        : v.packageUnitNames,
+  })
+  // The value of each field a pick can set, in `wasText`'s shapes
+  const fillValues = (v: ItemFormValues): Record<FillField, unknown> => ({
+    names: v.names,
+    packageUnitNames: v.packageUnitNames,
+    measurementUnitNames: v.measurementUnitNames,
+    amountPerPackage: v.amountPerPackage,
+    consumeAmount: consumeValue(v),
+  })
+
+  // A template pick (template fill form task F.8, design B5, T6, T9, T11):
+  // every field the template has becomes an unsaved change. A new
+  // `targetUnit` is the same change as moving "Track in measurement" by
+  // hand, so Save runs the same unit switch checks and stock conversion.
+  // The consume amount comes in the template's unit, so it is set, not
+  // converted. No tags: this form has none (T13).
+  function fillFromTemplate(entry: TemplateSuggestion) {
+    const fill = templateFill(entry, { consumable })
+    const fields: FillField[] = ['names']
+    setNames(fill.names)
+    if (fill.packageUnitNames) {
+      fields.push('packageUnitNames')
+      setPackageUnitNames(fill.packageUnitNames)
+    }
+    if (fill.measurementUnitNames) {
+      fields.push('measurementUnitNames')
+      setMeasurementUnitNames(fill.measurementUnitNames)
+    }
+    if (fill.amountPerPackage !== undefined) {
+      fields.push('amountPerPackage')
+      setAmountPerPackage(fill.amountPerPackage)
+    }
+    if (fill.consumeAmount !== undefined) {
+      fields.push('consumeAmount')
+      setConsumeAmount(fill.consumeAmount)
+    }
+    if (fill.targetUnit !== undefined) setTargetUnit(fill.targetUnit)
+    // The old value is the SAVED one, never the search text (T1); a second
+    // pick keeps the first old value (T5)
+    setFillMemory((m) => rememberFill(m, fields, fillValues(baseValues)))
+    // Open the name fold when the other names change (T12)
+    const held = normaliseNames(names)
+    if (
+      NAME_LANGUAGES.some(
+        (lang) => lang !== language && fill.names[lang] !== held[lang],
+      )
+    ) {
+      setNameFoldOpen(true)
+    }
   }
 
-  // Apply: the chosen values become unsaved changes. A field is set only
-  // when it changed, so a value the template left alone keeps its raw text.
-  // A new `targetUnit` is the same change as moving "Track in measurement"
-  // by hand: the Info tab's Save sees it and runs the same unit switch
-  // checks and stock conversion (design *The apply dialog*). The consume
-  // amount comes with it in the template's unit, so it is set, not
-  // converted.
-  const applyTemplate = (next: ApplyCurrent) => {
-    setNames(next.names)
-    const settings = next.settings
-    const before = templateCurrent.settings
-    if (settings && before) {
-      if (settings.packageUnitNames !== before.packageUnitNames) {
-        setPackageUnitNames(settings.packageUnitNames)
-      }
-      if (settings.measurementUnitNames !== before.measurementUnitNames) {
-        setMeasurementUnitNames(settings.measurementUnitNames)
-      }
-      if (settings.amountPerPackage !== before.amountPerPackage) {
-        setAmountPerPackage(settings.amountPerPackage ?? '')
-      }
-      if (settings.consumeAmount !== before.consumeAmount) {
-        setConsumeAmount(settings.consumeAmount)
-      }
-      if (settings.targetUnit !== before.targetUnit) {
-        setTargetUnit(settings.targetUnit)
-      }
-    }
-    setPickedTemplate(null)
+  // The "Was: …" text of a field, or `undefined` for no line
+  const nowValues = fillValues(currentValues)
+  const was = (field: FillField): string | undefined => {
+    if (!(field in fillMemory)) return undefined
+    const text = wasText(field, fillMemory[field], nowValues[field], {
+      language,
+      createForm: false,
+      unitLabel: (unitNames) => unitName(unitNames) || defaultPackageUnit,
+    })
+    return text === undefined
+      ? undefined
+      : t('common.templateFill.was', { value: text })
   }
 
   const showStock = sections.includes('stock')
@@ -685,10 +727,12 @@ export function ItemForm({
           {/* The app-language name, then the other languages in a fold
               (catalog names, plan task F.2) */}
           <LocalizedNameField
-            ref={nameInputRef}
             id="name"
             label={t('common.nameLabel')}
             value={names}
+            description={was('names')}
+            foldOpen={nameFoldOpen}
+            onFoldOpenChange={setNameFoldOpen}
             readOnly={readOnly}
             autoFocus
             inputClassName="capitalize"
@@ -781,6 +825,11 @@ export function ItemForm({
             readOnly={readOnly}
             // The same size as this tab's other steppers.
             size="default"
+            // "Was: …" after a template pick (task F.8)
+            was={{
+              packageUnit: was('packageUnitNames'),
+              consumeAmount: was('consumeAmount'),
+            }}
           />
 
           {/* A non-consumable item has no measurement unit, opened packs or
@@ -810,6 +859,11 @@ export function ItemForm({
                 measurementUnitError={measurementUnitError}
                 amountPerPackageError={amountPerPackageError}
                 readOnly={readOnly}
+                // "Was: …" after a template pick (task F.8)
+                was={{
+                  measurementUnit: was('measurementUnitNames'),
+                  amountPerPackage: was('amountPerPackage'),
+                }}
               />
 
               <div>
@@ -1243,13 +1297,6 @@ export function ItemForm({
           </Button>,
           submitSlot,
         )}
-      <ApplyTemplateDialog
-        returnFocusRef={nameInputRef}
-        entry={pickedTemplate}
-        current={templateCurrent}
-        onApply={applyTemplate}
-        onCancel={() => setPickedTemplate(null)}
-      />
     </form>
   )
 }

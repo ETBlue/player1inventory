@@ -18,6 +18,7 @@ const {
   StockSectionReadOnly,
   SaveInTopBar,
   NotConsumable,
+  AfterTemplatePick,
 } = composeStories(stories)
 
 describe('ItemForm stories smoke tests', () => {
@@ -128,5 +129,16 @@ describe('ItemForm stories smoke tests', () => {
     expect(screen.getByLabelText(/^amount \(/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/^unpacked/i)).not.toBeInTheDocument()
+  })
+
+  it('AfterTemplatePick shows the filled values and the "Was" lines', async () => {
+    const { container } = render(<AfterTemplatePick />)
+    await AfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
+      'Milk',
+    )
+    expect(screen.getByText('Was: milk')).toBeInTheDocument()
+    expect(screen.getByText('Was: 1 pack')).toBeInTheDocument()
+    expect(screen.getByLabelText(/amount per package/i)).toHaveValue(936)
   })
 })
