@@ -59,6 +59,18 @@ Mutation checks (each went red):
 | the `Link` replaced by a `div` with `onClick` | 3 tests: member top-level, member child, manager child (*No Tab stop shows the tag*) |
 | each of the six `aria-pressed` pinned to `false` | the matching toggle test, 6 of 6 |
 
+## Known gaps (fixed)
+
+The sweep left four gaps open. All four are fixed on branch `fix/a11y-remaining-gaps`;
+see `docs/global/bugs/2026-12-03-bug-a11y-remaining-gaps.md`.
+
+| Gap | State |
+|---|---|
+| `GroupCard`: `aria-label={name}` hid the counts from a screen reader | fixed |
+| Cooking: the recipe chevron had no `aria-expanded` | fixed |
+| `ItemCard`: the badge key handlers had no `event.repeat` check | fixed (they use `pressOnEnterOrSpace`) |
+| `LoadingSpinner`: no role and no text | fixed |
+
 ## PR / commit
 
 Branch `fix/a11y-keyboard-sweep`: `765a246b` (tags), `9ee45858` (toggles). PR: #480.

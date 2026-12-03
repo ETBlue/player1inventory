@@ -2208,7 +2208,11 @@ test.describe('offline banner a11y', () => {
       // When the network goes away and the banner appears
       await context.setOffline(true)
       await page.reload()
-      await expect(page.getByRole('status')).toBeVisible()
+      // Filtered by its text: while the pantry loads, LoadingSpinner is a
+      // status region too (since 2026-12-03)
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Offline' }),
+      ).toBeVisible()
 
       // Then the banner has no accessibility violations
       await injectAxe(page)

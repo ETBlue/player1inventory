@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import type React from 'react'
-import { Fragment } from 'react'
+import { Fragment, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemProgressBar } from '@/components/item/ItemProgressBar'
 import {
@@ -43,6 +43,15 @@ export function GroupCard({
 }: GroupCardProps) {
   const { t } = useTranslation()
   const { defaultPackageUnit } = useUnitName()
+  // Ids for the button's accessible name and description. The name is the
+  // group name only, so a search by name (tests, E2E `getGroupCard`) still
+  // finds the card. The totals and the counts are the description, so a
+  // screen reader says them after the name. An `aria-label` here would hide
+  // them: it replaces the whole name, and the content is not read.
+  const baseId = useId()
+  const nameId = `${baseId}-name`
+  const totalsId = `${baseId}-totals`
+  const countsId = `${baseId}-counts`
   const displayActiveCount = activeCount ?? itemCount
   // The group is grey ("inactive") only when NO item of it is active here.
   // A group of active items with no target (target 0) keeps its status
@@ -63,7 +72,8 @@ export function GroupCard({
       <CardContent
         role="button"
         tabIndex={0}
-        aria-label={name}
+        aria-labelledby={nameId}
+        aria-describedby={`${totalsId} ${countsId}`}
         className="flex-1 p-0 min-w-0 space-y-1 cursor-pointer"
         onClick={onClick}
         onKeyDown={(e) => {
@@ -75,7 +85,7 @@ export function GroupCard({
       >
         {/* Row 1: name + quantity label */}
         <div className="flex gap-1 items-baseline">
-          <CardTitle className={`flex-1 truncate ${nameClassName}`}>
+          <CardTitle id={nameId} className={`flex-1 truncate ${nameClassName}`}>
             {name}
           </CardTitle>
           {/* The unit is a trailing bare word in the same muted metadata
@@ -85,7 +95,9 @@ export function GroupCard({
               totals are genuinely pack-counted, so the unit is the default
               package unit, translated ("pack" / 包), rather than any item's
               own unit. */}
-          <CardMetadata>{`${displayPacked} / ${displayTarget} ${defaultPackageUnit}`}</CardMetadata>
+          <CardMetadata
+            id={totalsId}
+          >{`${displayPacked} / ${displayTarget} ${defaultPackageUnit}`}</CardMetadata>
         </div>
         {/* Row 2: progress bar */}
         <ItemProgressBar
@@ -97,7 +109,7 @@ export function GroupCard({
           unpacked={0}
         />
         {/* Row 3: counts and badges */}
-        <div className="flex items-center gap-1 flex-wrap">
+        <div id={countsId} className="flex items-center gap-1 flex-wrap">
           <span className="text-xs text-foreground-muted">
             {t('pantry.shelfCard.activeCount', {
               active: displayActiveCount,
@@ -134,7 +146,16 @@ export function GroupCard({
             .filter((item): item is NonNullable<typeof item> => item !== null)
             .map((item) => (
               <Fragment key={item.key}>
-                <span className="text-xs text-foreground-muted">·</span>
+                {/* The space is for the button's description: without it a
+                    screen reader joins the parts ("active1 empty"). A
+                    whitespace node in a flex row adds no visible space. The
+                    dot is only visual. */}{' '}
+                <span
+                  aria-hidden="true"
+                  className="text-xs text-foreground-muted"
+                >
+                  ·
+                </span>{' '}
                 <span className={item.className}>{item.label}</span>
               </Fragment>
             ))}

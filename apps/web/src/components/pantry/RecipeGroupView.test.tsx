@@ -14,13 +14,17 @@ import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
-// Every group card renders its name as `aria-label` on an explicit
-// role="button" (GroupCard). Toolbar controls are native <button>/<a>, which
+// Every group card is an explicit role="button" named by its title through
+// `aria-labelledby` (GroupCard). Toolbar controls are native <button>/<a>, which
 // carry no role attribute, so this selector matches group cards only.
 const cardsInDomOrder = () =>
   Array.from(
-    document.querySelectorAll<HTMLElement>('[role="button"][aria-label]'),
-  ).map((el) => el.getAttribute('aria-label') ?? '')
+    document.querySelectorAll<HTMLElement>('[role="button"][aria-labelledby]'),
+  ).map(
+    (el) =>
+      document.getElementById(el.getAttribute('aria-labelledby') ?? '')
+        ?.textContent ?? '',
+  )
 
 const divider = () => screen.getByText(/not stocked here/i)
 

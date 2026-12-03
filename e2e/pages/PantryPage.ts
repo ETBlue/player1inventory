@@ -48,8 +48,10 @@ export class PantryPage {
   }
 
   getGroupCard(name: string): Locator {
-    // GroupCard's clickable body: role="button" aria-label={name}
-    // (src/components/shared/GroupCard/GroupCard.tsx:56-57).
+    // GroupCard's clickable body: role="button", named by the group name
+    // only (aria-labelledby on the title, in
+    // src/components/shared/GroupCard/GroupCard.tsx). The totals and counts
+    // are its description, not its name, so `exact: true` still matches.
     // The unfiled buckets carry literal names: "Unsorted" (shelf group-by,
     // ShelfGroupView.tsx:217), "No vendor" (VendorGroupView.tsx:113) and
     // "Not added to recipe" (RecipeGroupView.tsx:123).

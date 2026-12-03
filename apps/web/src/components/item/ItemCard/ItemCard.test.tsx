@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -1084,6 +1084,46 @@ describe('ItemCard - keyboard interaction on badges', () => {
 
     // Then onRecipeClick is called with the recipe id
     expect(onRecipeClick).toHaveBeenCalledWith('r1')
+  })
+
+  it('user holding Enter or Space on a badge presses it once, not once per repeat', async () => {
+    // Given a tag, a vendor and a recipe badge, each with a press handler
+    const onTagClick = vi.fn()
+    const onVendorClick = vi.fn()
+    const onRecipeClick = vi.fn()
+
+    await renderWithRouter(
+      <ItemCard
+        lastPurchaseDate={lastPurchaseToday()}
+        item={mockItem}
+        tags={mockTags}
+        tagTypes={mockTagTypes}
+        showTags={true}
+        vendors={mockVendors}
+        recipes={mockRecipes}
+        onTagClick={onTagClick}
+        onVendorClick={onVendorClick}
+        onRecipeClick={onRecipeClick}
+      />,
+    )
+
+    // When the user holds Enter on each badge: the first keydown, then two
+    // keydowns the browser sends with `repeat: true` while the key stays down
+    // (and the same with Space on the tag badge)
+    const hold = (badge: HTMLElement, key: string) => {
+      fireEvent.keyDown(badge, { key })
+      fireEvent.keyDown(badge, { key, repeat: true })
+      fireEvent.keyDown(badge, { key, repeat: true })
+    }
+    hold(screen.getByTestId('tag-badge-Dairy'), 'Enter')
+    hold(screen.getByTestId('tag-badge-Dairy'), ' ')
+    hold(screen.getByTestId('vendor-badge-Costco'), 'Enter')
+    hold(screen.getByTestId('recipe-badge-Pancakes'), 'Enter')
+
+    // Then each hold pressed the badge once, like a real button
+    expect(onTagClick).toHaveBeenCalledTimes(2)
+    expect(onVendorClick).toHaveBeenCalledTimes(1)
+    expect(onRecipeClick).toHaveBeenCalledTimes(1)
   })
 
   it('tag badge has aria-pressed={false} when tag is not in activeTagIds', async () => {

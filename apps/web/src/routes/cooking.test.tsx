@@ -141,6 +141,37 @@ describe('Use (Cooking) Page', () => {
     })
   })
 
+  it('user with a screen reader hears whether a recipe is expanded', async () => {
+    // Given a recipe with an item
+    const item = await makeItem('Flour', 2)
+    await createRecipe({
+      name: 'Pasta',
+      items: [{ itemId: item.id, defaultAmount: 4 }],
+    })
+
+    renderPage()
+    const user = userEvent.setup()
+
+    // Then the closed recipe's chevron says it is collapsed, and controls
+    // nothing yet (the item list is not rendered)
+    const expand = await screen.findByRole('button', { name: /Expand Pasta/i })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    expect(expand).not.toHaveAttribute('aria-controls')
+
+    // When the user expands it
+    await user.click(expand)
+
+    // Then the chevron says it is expanded, and points at the item list
+    const collapse = await screen.findByRole('button', {
+      name: /Collapse Pasta/i,
+    })
+    expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    const listId = collapse.getAttribute('aria-controls') ?? ''
+    const list = document.getElementById(listId)
+    expect(list).not.toBeNull()
+    expect(list).toHaveTextContent('Flour')
+  })
+
   it('user can collapse an expanded recipe to hide its items', async () => {
     // Given a recipe with an item, expanded
     const item = await makeItem('Flour', 2)
