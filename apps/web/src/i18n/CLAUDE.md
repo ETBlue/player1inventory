@@ -98,7 +98,9 @@ template's `amountPerPackage`, `targetUnit` and `consumeAmount`. E2E:
 Rules from the sweep:
 
 - **A checkbox or button name may hold an entity name** (`"Add {{name}}"`): a name is not shown with `capitalize`, so the *Entity names stay out* rule above does not apply. Visible titles still follow that rule.
-- **In TW a shelf is 貨架** (owner, 2026-12-03). Three older texts said 層架; they were changed too. Vendor is 供應商 in the new texts. Some older texts say 廠商 (`shopping.noVendor`) or 商家 (`items.searchTail.filterPicks.vendorAxis`); they were not changed.
+- **In TW a shelf is 貨架** (owner, 2026-12-03). Three older texts said 層架; they were changed too.
+- **In TW a vendor is 供應商** (owner, 2026-12-03). Two older texts said otherwise and were changed: `shopping.noVendor` (未指定廠商 → 未指定供應商) and `items.searchTail.filterPicks.vendorAxis` (商家 → 供應商). The test *tw.json says vendor as 供應商 only* in `locales/locales.test.ts` fails when a `tw.json` text contains 廠商 or 商家. It checks `tw.json` only, not TW text in `.ts` / `.tsx` files.
+- **Old log rows keep the old text.** A purchase row of the no-vendor cart saved before the change stores 未指定廠商 as its vendor name. `noVendorNamesOf` (`lib/inventoryLogDisplay.ts`) lists it next to today's two texts, so such a row still shows "Bought", not "Bought at 未指定廠商". Do not remove it while old logs exist.
 - **Every new TW text is a draft** until the owner reviews it.
 - **TW tests.** Each converted area has a test that renders in TW and checks a Chinese text, so a return to English fails: `components/shared/sharedTexts.tw.test.tsx`, `components/item/ItemCard/ItemCard.tw.test.tsx`, `components/pantry/pantryTexts.tw.test.tsx`, `routes/cooking.tw.test.tsx`, `components/onboarding/templateRows.tw.test.tsx`, `routes/settings/household/settingsTexts.tw.test.tsx`, and the AddShelfDialog TW case in `components/catalogNames.create.test.tsx`.
 

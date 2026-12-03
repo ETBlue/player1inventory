@@ -15,6 +15,7 @@ import {
   type LogNameLookup,
   logAmountsOf,
   logLabelOf,
+  noVendorNamesOf,
   type ShownUnits,
 } from '@/lib/inventoryLogDisplay'
 import { convertDetectedLanguage } from '@/lib/language'
@@ -74,13 +75,7 @@ function ItemHistory() {
 
   // Older purchase rows of the no-vendor cart stored the translated text
   // "No vendor" as the vendor name, in the language of the day.
-  const noVendorNames = useMemo(
-    () => [
-      i18n.getFixedT('en')('shopping.noVendor'),
-      i18n.getFixedT('tw')('shopping.noVendor'),
-    ],
-    [i18n],
-  )
+  const noVendorNames = useMemo(() => noVendorNamesOf(i18n), [i18n])
 
   if (isLoading) {
     return <LoadingSpinner />

@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
 import {
   addToCart,
@@ -15,6 +15,7 @@ import {
   createVendor,
 } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
+import i18n from '@/i18n'
 import { routeTree } from '@/routeTree.gen'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
 
@@ -66,6 +67,10 @@ describe('Shopping index page', () => {
     })
   })
 
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
   const renderShoppingIndex = () => {
     const history = createMemoryHistory({ initialEntries: ['/shopping'] })
     const router = createRouter({
@@ -80,6 +85,21 @@ describe('Shopping index page', () => {
       </QueryClientProvider>,
     )
   }
+
+  it('user sees the no vendor card named 未指定供應商 in a TW app', async () => {
+    // Given a TW app and an item with no vendor
+    await i18n.changeLanguage('tw')
+    await stockItem('Milk', [], DEFAULT_LOCATION_ID)
+
+    // When the shopping page opens
+    renderShoppingIndex()
+
+    // Then the no vendor card uses the TW word for vendor.
+    // The first render of the router can take over 1 s on a loaded machine.
+    expect(
+      await screen.findByText('未指定供應商', {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
+  })
 
   it('user can see the shopping page title', async () => {
     // Given an empty database

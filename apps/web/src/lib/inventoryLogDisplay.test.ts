@@ -9,12 +9,13 @@ import {
   logKindOf,
   logLabelOf,
   logUnitOf,
+  noVendorNamesOf,
 } from '@/lib/inventoryLogDisplay'
 import { stockCountChange } from '@/types'
 
 const en = i18n.getFixedT('en')
 const tw = i18n.getFixedT('tw')
-const NO_VENDOR = [en('shopping.noVendor'), tw('shopping.noVendor')]
+const NO_VENDOR = noVendorNamesOf(i18n)
 
 // Current names: vendor `v-costco` was renamed, recipe `r-bread` was renamed.
 // `v-gone` and `r-gone` were deleted.
@@ -195,7 +196,13 @@ describe('the label of a log row, in English', () => {
   })
 
   it('an old no-vendor purchase row, in either language, shows "Bought"', () => {
-    for (const noVendor of NO_VENDOR) {
+    // 未指定廠商 is the TW text before 2026-12-03, when vendor became 供應商.
+    // Rows saved before that date still hold it.
+    for (const noVendor of [
+      en('shopping.noVendor'),
+      tw('shopping.noVendor'),
+      '未指定廠商',
+    ]) {
       expect(
         label({
           logKey: 'shopping.log.purchasedAt',
