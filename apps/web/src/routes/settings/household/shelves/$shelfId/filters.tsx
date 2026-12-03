@@ -23,6 +23,7 @@ import {
   type ConsumableFilter,
   filterItemsByConsumable,
 } from '@/lib/filterUtils'
+import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { buildFilterConfig, type FilterConfigPatch } from '@/lib/shelfUtils'
 import { cn } from '@/lib/utils'
@@ -49,7 +50,8 @@ function ShelfFiltersTab() {
   const { data: shelf } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
   // A household member sees which filters are on, and cannot change them
-  // (households H5 task F.5). The badges stay, marked `aria-disabled`.
+  // (households H5 task F.5). The badges stay, marked `aria-disabled`, and
+  // are not in the Tab order.
   const { canEditCatalog, roleKnown } = usePermissions()
   // The note says why, once the role is known (design guide, *Permissions
   // and read-only*)
@@ -78,6 +80,14 @@ function ShelfFiltersTab() {
   // save is read back would build from the old config and, in cloud, send
   // `consumable: null` and delete a rule just chosen (B.5 review).
   const canEdit = canEditCatalog && !updateShelf.isPending
+  // A badge is in the Tab order for an owner or manager, also while a save
+  // runs: taking it out then would drop the focus of the badge just pressed.
+  // A member's badges are not in the Tab order, the same as the item page's
+  // badges (`routes/items/$id/tags.tsx`). Enter and Space press a badge
+  // (docs/features/shelf/2026-12-03-bug-filter-badges-keyboard.md).
+  const badgeTabIndex = canEditCatalog ? 0 : undefined
+  const badgeKeys = (press: () => void) =>
+    canEditCatalog ? pressOnEnterOrSpace(press) : undefined
 
   // Every save goes through `buildFilterConfig` (decision C21), so a key
   // this patch does not name (the Consumable rule too) is kept
@@ -289,7 +299,9 @@ function ShelfFiltersTab() {
                               : 'cursor-default',
                             'z-10 relative',
                           )}
+                          tabIndex={badgeTabIndex}
                           onClick={() => toggleTag(tag.id)}
+                          onKeyDown={badgeKeys(() => toggleTag(tag.id))}
                         >
                           {displayName(tag)}
                           {` (${tagCounts.get(tag.id) ?? 0})`}
@@ -328,7 +340,9 @@ function ShelfFiltersTab() {
                     canEdit ? 'cursor-pointer' : 'cursor-default',
                     'normal-case',
                   )}
+                  tabIndex={badgeTabIndex}
                   onClick={() => toggleVendor(vendor.id)}
+                  onKeyDown={badgeKeys(() => toggleVendor(vendor.id))}
                 >
                   {displayName(vendor)}
                   {` (${vendorCounts.get(vendor.id) ?? 0})`}
@@ -381,7 +395,9 @@ function ShelfFiltersTab() {
                     rule === 'notConsumable' && !isSelected && 'opacity-50',
                     'capitalize',
                   )}
+                  tabIndex={badgeTabIndex}
                   onClick={() => toggleRecipe(recipe.id)}
+                  onKeyDown={badgeKeys(() => toggleRecipe(recipe.id))}
                 >
                   {displayName(recipe)}
                   {` (${recipeCounts.get(recipe.id) ?? 0})`}

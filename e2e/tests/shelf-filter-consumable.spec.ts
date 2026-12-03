@@ -360,6 +360,53 @@ test('user can make a recipe shelf Not consumable on the Filters tab', async ({
   await expect(pantry.getItemCard('Milk')).toHaveCount(0)
 })
 
+// docs/features/shelf/2026-12-03-bug-filter-badges-keyboard.md: Tab did not
+// reach a filter badge, and Enter and Space did nothing.
+test('user can turn a recipe filter on and off with the keyboard only', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given a filter shelf with no filters
+  await seedFixture(page, request, baseURL, {})
+  await gotoFilters(page)
+  const badge = page.getByRole('button', { name: /^Breakfast/ })
+  await expect(badge).toHaveAttribute('aria-pressed', 'false')
+
+  // When the user presses Tab until the Breakfast badge has the focus. The
+  // page starts with nothing focused, so the walk passes the navigation
+  // first.
+  let reached = false
+  for (let i = 0; i < 80 && !reached; i++) {
+    await page.keyboard.press('Tab')
+    reached = await badge.evaluate((el) => el === document.activeElement)
+  }
+  expect(reached).toBe(true)
+
+  // And presses Enter
+  await page.keyboard.press('Enter')
+
+  // Then the recipe filter is stored and the badge shows it is on
+  await expect
+    .poll(async () => await readShelf(page, request, baseURL, SHELF))
+    .toEqual({ name: 'Test Shelf', recipeIds: [BREAKFAST], consumable: null })
+  await expect(badge).toHaveAttribute('aria-pressed', 'true')
+  // And the focus stayed on the badge through the save. A browser moves the
+  // focus away from an element that leaves the Tab order, which jsdom does
+  // not do, so only this test can see it.
+  await expect(badge).toBeFocused()
+
+  // When the user presses Space
+  await page.keyboard.press(' ')
+
+  // Then the recipe filter is gone again
+  await expect
+    .poll(async () => await readShelf(page, request, baseURL, SHELF))
+    .toEqual({ name: 'Test Shelf', recipeIds: [], consumable: null })
+  await expect(badge).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('user can add a consumable item to a Not consumable shelf, and each location is converted', async ({
   page,
   request,

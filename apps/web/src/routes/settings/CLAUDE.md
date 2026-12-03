@@ -239,7 +239,7 @@ filter count lives only on the settings page row.
 
 ### Shelves for a household member (cloud, households H5 task F.5)
 
-There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. No note shows while `usePermissions().roleKnown` is `false`. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
+There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, is not in the Tab order, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. No note shows while `usePermissions().roleKnown` is `false`. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
 
 ### Shelf filters tab: the Consumable rule (shelf consumable PR B, task B.5)
 
@@ -254,6 +254,17 @@ Design `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md`, decis
 | every save | `buildFilterConfig(shelf.filterConfig, patch)` (`lib/shelfUtils.ts`). The Info tab's rename uses `buildFilterConfig(shelf.filterConfig, {})`. A hand-made copy would drop the rule, and in cloud `toGqlFilterConfig` then sends `consumable: null`, which deletes it |
 
 `AddShelfDialog` has the same rule: a `ConsumableFilterDropdown` after the recipe dropdown, the recipe dropdown turned off (`disabled`) with the same note, and the same question. Tests: `filters.test.tsx` (*consumable rule*), `$shelfId/index.test.tsx` (the rename keeps the rule), `components/shelf/AddShelfDialog/AddShelfDialog.test.tsx`.
+
+### Shelf filters tab: the badges work with the keyboard (since 2026-12-03)
+
+Each tag, vendor and recipe badge is a `Badge` (a `<div>`) with `role="button"` and
+`aria-pressed`. For an owner or manager it has `tabIndex={0}`, and Enter or Space press
+it (`pressOnEnterOrSpace`, `lib/pressKeys.ts`), the same as the item page's badges. It
+stays in the Tab order while a save runs and while it is `aria-disabled` (a Not consumable
+shelf's recipes): a browser moves the focus away from an element that leaves the Tab
+order, so the badge just pressed would lose it. A member's badges are not in the Tab
+order. Bug doc: `docs/features/shelf/2026-12-03-bug-filter-badges-keyboard.md`. Tests:
+`filters.test.tsx` (*Filters Tab keyboard*), E2E in `e2e/tests/shelf-filter-consumable.spec.ts`.
 
 ### Shelf filters tab shows global counts
 

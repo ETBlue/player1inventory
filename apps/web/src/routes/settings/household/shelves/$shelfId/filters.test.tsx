@@ -600,3 +600,218 @@ describe('Shelf Detail - Filters Tab consumable rule', () => {
     })
   })
 })
+
+// docs/features/shelf/2026-12-03-bug-filter-badges-keyboard.md: the badges
+// were `role="button"` divs with no `tabIndex` and no key handler, so Tab
+// never reached them and Enter and Space did nothing.
+describe('Shelf Detail - Filters Tab keyboard', () => {
+  let queryClient: QueryClient
+
+  beforeEach(async () => {
+    await Promise.all([
+      db.items.clear(),
+      db.itemStocks.clear(),
+      db.tags.clear(),
+      db.tagTypes.clear(),
+      db.vendors.clear(),
+      db.recipes.clear(),
+      db.shelves.clear(),
+    ])
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  })
+
+  afterEach(() => {
+    resetRole()
+    vi.restoreAllMocks()
+  })
+
+  const renderFiltersTab = (shelfId: string) => {
+    const history = createMemoryHistory({
+      initialEntries: [`/settings/household/shelves/${shelfId}/filters`],
+    })
+    const router = createRouter({ routeTree, history })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+  }
+
+  const storedConfig = async (id: string) =>
+    (await db.shelves.get(id))?.filterConfig
+
+  // Presses Tab until the element has the focus. Fails when Tab never
+  // reaches it, which is the bug.
+  const tabTo = async (
+    user: ReturnType<typeof userEvent.setup>,
+    element: HTMLElement,
+  ) => {
+    for (let i = 0; i < 40 && document.activeElement !== element; i++) {
+      await user.tab()
+    }
+    expect(element).toHaveFocus()
+  }
+
+  const seed = async (filterConfig: FilterConfig = {}) => {
+    const tagType = await createTagType({ name: 'Category' })
+    const dairy = await createTag({ name: 'Dairy', typeId: tagType.id })
+    const costco = await createVendor('Costco')
+    const milk = await createItem({
+      name: 'Milk',
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+      consumable: true,
+      tagIds: [dairy.id],
+      vendorIds: [costco.id],
+    })
+    const pancakes = await createRecipe({
+      name: 'Pancakes',
+      items: [{ itemId: milk.id, defaultAmount: 1 }],
+    })
+    const shelf = await createShelf({
+      name: 'Test Shelf',
+      type: 'filter',
+      order: 0,
+      filterConfig,
+    })
+    return { dairy, costco, pancakes, shelf }
+  }
+
+  it('user can turn on tag, vendor and recipe filters with the keyboard only', async () => {
+    // Given a filter shelf with no filters, one tag, one vendor, one recipe
+    const { dairy, costco, pancakes, shelf } = await seed()
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+    const tag = await screen.findByRole('button', { name: /dairy \(1\)/i })
+
+    // When the user tabs to the tag and presses Enter
+    await tabTo(user, tag)
+    await user.keyboard('{Enter}')
+
+    // Then the tag filter is on
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({ tagIds: [dairy.id] }),
+    )
+    await waitFor(() => expect(tag).toHaveAttribute('aria-pressed', 'true'))
+
+    // When the user tabs on to the vendor and presses Space
+    const vendor = screen.getByRole('button', { name: /costco \(1\)/i })
+    await tabTo(user, vendor)
+    await user.keyboard(' ')
+
+    // Then the vendor filter is on too
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({
+        tagIds: [dairy.id],
+        vendorIds: [costco.id],
+      }),
+    )
+
+    // When the user tabs on to the recipe and presses Enter
+    const recipe = screen.getByRole('button', { name: /pancakes \(1\)/i })
+    await waitFor(() => expect(recipe).not.toHaveAttribute('aria-disabled'))
+    await tabTo(user, recipe)
+    await user.keyboard('{Enter}')
+
+    // Then the recipe filter is on too
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({
+        tagIds: [dairy.id],
+        vendorIds: [costco.id],
+        recipeIds: [pancakes.id],
+      }),
+    )
+  })
+
+  it('user can turn a tag filter off and on again without moving the focus', async () => {
+    // Given a shelf that filters by one tag
+    const { dairy, shelf } = await seed()
+    await db.shelves.update(shelf.id, { filterConfig: { tagIds: [dairy.id] } })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+    const tag = await screen.findByRole('button', { name: /dairy \(1\)/i })
+    await waitFor(() => expect(tag).toHaveAttribute('aria-pressed', 'true'))
+
+    // And a write that does not finish yet
+    const realUpdate = db.shelves.update.bind(db.shelves)
+    let finish: (() => void) | undefined
+    vi.spyOn(db.shelves, 'update').mockImplementationOnce(
+      (...args: Parameters<typeof db.shelves.update>) =>
+        new Promise((resolve, reject) => {
+          finish = () => {
+            realUpdate(...args).then(resolve, reject)
+          }
+        }) as ReturnType<typeof db.shelves.update>,
+    )
+
+    // When the user presses Enter on it
+    await tabTo(user, tag)
+    await user.keyboard('{Enter}')
+
+    // Then, while it saves, the badge is off but stays in the Tab order. A
+    // browser moves the focus away from an element that leaves the Tab
+    // order; jsdom does not, so the attribute is what this test can check
+    await waitFor(() => expect(tag).toHaveAttribute('aria-disabled', 'true'))
+    expect(tag).toHaveAttribute('tabindex', '0')
+
+    // When the save finishes, the filter is off, and the focus is still on
+    // the badge, so the next key press reaches it
+    finish?.()
+    await waitFor(async () => expect(await storedConfig(shelf.id)).toEqual({}))
+    await waitFor(() => expect(tag).not.toHaveAttribute('aria-disabled'))
+    expect(tag).toHaveFocus()
+    await user.keyboard(' ')
+    await waitFor(async () =>
+      expect(await storedConfig(shelf.id)).toEqual({ tagIds: [dairy.id] }),
+    )
+  })
+
+  it('user cannot add a recipe filter with the keyboard on a Not consumable shelf', async () => {
+    // Given a Not consumable shelf
+    const { shelf } = await seed({ consumable: 'notConsumable' })
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+
+    // When the user tabs to the recipe and presses Enter
+    const recipe = await screen.findByRole('button', {
+      name: /pancakes \(1\)/i,
+    })
+    await tabTo(user, recipe)
+    await user.keyboard('{Enter}')
+
+    // Then the badge is still off and nothing is written. The badge stays
+    // in the Tab order, so a screen reader can read why it is off
+    expect(recipe).toHaveAttribute('aria-disabled', 'true')
+    expect(recipe).toHaveAttribute('aria-pressed', 'false')
+    expect(await storedConfig(shelf.id)).toEqual({
+      consumable: 'notConsumable',
+    })
+  })
+
+  it('household member cannot reach or press a filter badge', async () => {
+    // Given a household member
+    asHouseholdMember()
+    const { shelf } = await seed()
+    renderFiltersTab(shelf.id)
+    const user = userEvent.setup()
+    const tag = await screen.findByRole('button', { name: /dairy \(1\)/i })
+
+    // Then every badge says it is off and is not in the Tab order
+    for (const name of [/dairy \(1\)/i, /costco \(1\)/i, /pancakes \(1\)/i]) {
+      const badge = screen.getByRole('button', { name })
+      expect(badge).toHaveAttribute('aria-disabled', 'true')
+      expect(badge).not.toHaveAttribute('tabindex')
+    }
+
+    // And Enter on the badge, focused by hand, writes nothing
+    tag.focus()
+    await user.keyboard('{Enter}')
+    expect(await storedConfig(shelf.id)).toEqual({})
+  })
+})
