@@ -1,27 +1,30 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { hasAnyName, namesFromField } from '@/lib/nameField'
 import type { TemplateKind } from '@/lib/templateSuggestions'
-import type { LocalizedNames } from '@/types'
+import { type LocalizedNames, normaliseNames } from '@/types'
 import { AddNameDialog } from './AddNameDialog'
 
-// Catalog names tasks P.2 and P.3: the template list in `AddNameDialog`.
-// The item Tags tab passes it for New Tag and New Tag Type, the item
-// Vendors tab for New Vendor. Location and recipe callers pass nothing: no
-// list. A pick opens the apply dialog; Apply sets the name and hands the
-// whole map to the caller.
+// Catalog names task P.2, then the template fill form task F.7: the
+// template list in `AddNameDialog`. The item Tags tab passes it for New Tag
+// and New Tag Type, the item Vendors tab for New Vendor. Location and recipe
+// callers pass nothing: no list. A pick fills the name, turns the Other
+// languages fold on and opens it (T12). The caller keeps the whole map and
+// creates with it; editing the name after a pick keeps the other language
+// (T23).
 function Harness({
   kind,
   onAdd = vi.fn(),
-  onApply = vi.fn(),
 }: {
   kind?: TemplateKind
-  onAdd?: () => void
-  onApply?: (names: LocalizedNames) => void
+  /** Gets the map the caller would create the row with */
+  onAdd?: (names: LocalizedNames) => void
 }) {
+  const language = 'en'
   const [name, setName] = useState('')
-  const [appliedNames, setAppliedNames] = useState<LocalizedNames>({})
+  const [names, setNames] = useState<LocalizedNames>({})
   return (
     <AddNameDialog
       open
@@ -29,82 +32,79 @@ function Harness({
       submitLabel="Add Tag"
       name={name}
       onNameChange={setName}
-      onAdd={onAdd}
+      // The callers' rule: the map once a pick happened, else the text
+      onAdd={() =>
+        onAdd(
+          hasAnyName(names)
+            ? normaliseNames(names)
+            : namesFromField(name, language),
+        )
+      }
       onClose={vi.fn()}
       templateSuggestions={
-        kind
-          ? {
-              kind,
-              appliedNames,
-              onApply: (names) => {
-                setAppliedNames(names)
-                onApply(names)
-              },
-            }
-          : undefined
+        kind ? { kind, names, onNamesChange: setNames } : undefined
       }
     />
   )
 }
 
-describe('AddNameDialog template list (P.2)', () => {
-  it('user sees tag templates, and a pick opens the apply dialog', async () => {
-    const user = userEvent.setup()
+async function pickFrozen() {
+  const user = userEvent.setup()
+  const box = screen.getByRole('combobox', { name: /^name$/i })
+  await user.type(box, '冷凍')
+  await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
+  return { user, box }
+}
+
+describe('AddNameDialog template fill (F.7)', () => {
+  it('user picks a tag template and sees both names, the fold open', async () => {
     const onAdd = vi.fn()
-    const onApply = vi.fn()
-    render(<Harness kind="tag" onAdd={onAdd} onApply={onApply} />)
-    const box = screen.getByRole('combobox', { name: /^name$/i })
-    await user.type(box, '冷凍')
+    render(<Harness kind="tag" onAdd={onAdd} />)
+    const dialog = screen.getByRole('dialog', { name: 'Add Tag' })
+    // No fold before a pick (D3)
+    expect(dialog.querySelector('details')).toBeNull()
 
-    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
+    const { box } = await pickFrozen()
 
-    // The name is unchanged and nothing is added; the apply dialog asks
-    expect(box).toHaveValue('冷凍')
-    expect(onAdd).not.toHaveBeenCalled()
-    expect(
-      screen.getByRole('dialog', { name: 'Use template: Frozen · 冷凍' }),
-    ).toBeInTheDocument()
-    expect(onApply).not.toHaveBeenCalled()
-  })
-
-  it('user can apply a template: the name and both languages', async () => {
-    const user = userEvent.setup()
-    const onApply = vi.fn()
-    render(<Harness kind="tag" onApply={onApply} />)
-    const box = screen.getByRole('combobox', { name: /^name$/i })
-    // The typed TW text in an EN app sits under EN
-    await user.type(box, '冷凍')
-    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
-
-    // 冷凍 under EN is the template's TW name: a name in the wrong field, so
-    // the EN row starts checked (owner answer 2026-12-02)
-    expect(
-      screen.getByRole('checkbox', { name: 'Name (English)' }),
-    ).toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-
+    // The name fills, nothing is added, and no apply dialog opens
     expect(box).toHaveValue('Frozen')
-    expect(onApply).toHaveBeenCalledWith({ en: 'Frozen', tw: '冷凍' })
-    expect(
-      screen.queryByRole('dialog', { name: /use template/i }),
-    ).not.toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: /use template/i })).toBeNull()
+    // The fold is on and open with the TW name
+    expect(dialog.querySelector('details')).toHaveAttribute('open')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '冷凍',
+    )
   })
 
-  it('Cancel in the apply dialog changes nothing', async () => {
-    const user = userEvent.setup()
-    const onApply = vi.fn()
+  it('the add sends both names', async () => {
     const onAdd = vi.fn()
-    render(<Harness kind="tag" onApply={onApply} onAdd={onAdd} />)
-    const box = screen.getByRole('combobox', { name: /^name$/i })
-    await user.type(box, '冷凍')
-    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    render(<Harness kind="tag" onAdd={onAdd} />)
+    const { user } = await pickFrozen()
+    await user.click(screen.getByRole('button', { name: 'Add Tag' }))
+    expect(onAdd).toHaveBeenCalledWith({ en: 'Frozen', tw: '冷凍' })
+  })
 
-    expect(box).toHaveValue('冷凍')
-    expect(onApply).not.toHaveBeenCalled()
-    expect(onAdd).not.toHaveBeenCalled()
-    // The Add Tag dialog itself is still open
-    expect(screen.getByRole('dialog', { name: 'Add Tag' })).toBeInTheDocument()
+  it('editing the name after a pick keeps the other name', async () => {
+    const onAdd = vi.fn()
+    render(<Harness kind="tag" onAdd={onAdd} />)
+    const { user, box } = await pickFrozen()
+
+    // The person changes the app-language name (T23)
+    await user.clear(box)
+    await user.type(box, 'Deep frozen')
+
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '冷凍',
+    )
+    await user.click(screen.getByRole('button', { name: 'Add Tag' }))
+    expect(onAdd).toHaveBeenCalledWith({ en: 'Deep frozen', tw: '冷凍' })
+  })
+
+  it('the focus stays in the name after a pick', async () => {
+    render(<Harness kind="tag" />)
+    const { box } = await pickFrozen()
+    expect(box).toHaveFocus()
   })
 
   it('Enter with no highlighted row still adds', async () => {
@@ -128,32 +128,5 @@ describe('AddNameDialog template list (P.2)', () => {
     // Enter still adds
     await user.keyboard('{Enter}')
     expect(onAdd).toHaveBeenCalledTimes(1)
-  })
-
-  it.each([
-    ['Apply', 'Apply'],
-    ['Cancel', 'Cancel'],
-  ])('focus goes back to the name after %s', async (_, button) => {
-    const user = userEvent.setup()
-    render(<Harness kind="tag" />)
-    const box = screen.getByRole('combobox', { name: /^name$/i })
-    await user.type(box, '冷凍')
-    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
-    await screen.findByRole('dialog', { name: /use template/i })
-    await user.click(screen.getByRole('button', { name: button }))
-    await waitFor(() => expect(box).toHaveFocus())
-  })
-
-  it('focus goes back to the name after Escape', async () => {
-    const user = userEvent.setup()
-    render(<Harness kind="tag" />)
-    const box = screen.getByRole('combobox', { name: /^name$/i })
-    await user.type(box, '冷凍')
-    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
-    await screen.findByRole('dialog', { name: /use template/i })
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(box).toHaveFocus())
-    // Only the apply dialog closed
-    expect(screen.getByRole('dialog', { name: 'Add Tag' })).toBeInTheDocument()
   })
 })

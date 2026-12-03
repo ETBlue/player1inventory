@@ -444,14 +444,18 @@ describe('household manager: apply a template on each form (P.3)', () => {
     )
   })
 
-  it('user can apply a tag template in the New Tag dialog of the item Tags tab', async () => {
+  it('user picks a tag template in the New Tag dialog of the item Tags tab', async () => {
     await createTagType({ name: 'Storage' })
     const item = await createItem({ name: 'Dairy drink', tagIds: [] })
     renderAt(`/items/${item.id}/tags`)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'New Tag' }))
-    await applyBothNames(await dialogNameField(), '冷凍', 'Frozen · 冷凍')
+    await pickRow(await dialogNameField(), '冷凍', 'Frozen · 冷凍')
     const dialog = await screen.findByRole('dialog')
+    // The fold turned on and opened with the TW name (T12)
+    expect(
+      within(dialog).getByLabelText('Name (Traditional Chinese)'),
+    ).toHaveValue('冷凍')
     await user.click(within(dialog).getByRole('button', { name: 'Add Tag' }))
     await waitFor(async () =>
       expect((await db.tags.toArray()).map((t) => t.names)).toEqual([
@@ -460,19 +464,23 @@ describe('household manager: apply a template on each form (P.3)', () => {
     )
   })
 
-  it('user can apply a vendor template in the New Vendor dialog of the item Vendors tab', async () => {
+  it('user picks a vendor template in the New Vendor dialog of the item Vendors tab, then edits the name', async () => {
     const item = await createItem({ name: 'Dairy drink', tagIds: [] })
     renderAt(`/items/${item.id}/vendors`)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'New Vendor' }))
-    await applyBothNames(await dialogNameField(), '好市多', 'Costco · 好市多')
+    const name = await dialogNameField()
+    await pickRow(name, '好市多', 'Costco · 好市多')
+    // Editing the name keeps the TW name (T23)
+    await user.clear(name)
+    await user.type(name, 'Costco Hsinchu')
     const dialog = await screen.findByRole('dialog')
     await user.click(
       within(dialog).getByRole('button', { name: /^(add|create)/i }),
     )
     await waitFor(async () =>
       expect((await db.vendors.toArray()).map((v) => v.names)).toEqual([
-        { en: 'Costco', tw: '好市多' },
+        { en: 'Costco Hsinchu', tw: '好市多' },
       ]),
     )
   })

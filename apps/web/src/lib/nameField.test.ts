@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fieldNames, namesFromField } from './nameField'
+import { fieldNames, namesForCreate, namesFromField } from './nameField'
 
 // A create field with a template applied (catalog names task P.3): the
 // template's other language stays only while the field still holds the
@@ -37,5 +37,18 @@ describe('fieldNames', () => {
     expect(fieldNames('Milk', 'en', MILK)).toEqual(MILK)
     expect(fieldNames('Oat', 'en', MILK)).toEqual({ en: 'Oat' })
     expect(fieldNames('', 'en', MILK)).toEqual({})
+  })
+})
+
+// Template fill form task F.7: a create dialog creates with the picked map
+describe('namesForCreate', () => {
+  it('uses the typed text under the app language before a pick', () => {
+    expect(namesForCreate(' Ice ', 'en', {})).toEqual({ en: 'Ice' })
+  })
+
+  it('uses the whole picked map, trimmed, after a pick', () => {
+    expect(
+      namesForCreate('Deep frozen', 'en', { en: 'Deep frozen ', tw: '冷凍' }),
+    ).toEqual({ en: 'Deep frozen', tw: '冷凍' })
   })
 })

@@ -123,3 +123,20 @@ export function namesFromField(
 ): LocalizedNames {
   return normaliseNames(fieldNames(text, language, applied))
 }
+
+/**
+ * The map a create dialog with a template list creates its row with
+ * (template fill form task F.7; design T12, T23). After a pick the field
+ * edits the whole `picked` map (the fold shows the other languages), so it
+ * is sent as it is, trimmed. Before a pick (`{}`) it is the typed text under
+ * the app language.
+ */
+export function namesForCreate(
+  text: string,
+  language: NameLanguage,
+  picked: LocalizedNames,
+): LocalizedNames {
+  return hasAnyName(picked)
+    ? normaliseNames(picked)
+    : namesFromField(text, language)
+}
