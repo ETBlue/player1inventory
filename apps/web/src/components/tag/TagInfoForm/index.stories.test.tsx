@@ -10,6 +10,7 @@ const {
   Dirty,
   Saving,
   TypeReadonly,
+  AfterTemplatePick,
   ReadOnly,
 } = composeStories(stories)
 
@@ -48,5 +49,14 @@ describe('TagInfoForm stories smoke tests', () => {
     render(<ReadOnly />)
     expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
+  })
+
+  it('AfterTemplatePick shows the template name and the saved name under it', async () => {
+    const { container } = render(<AfterTemplatePick />)
+    await AfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
+      'Frozen',
+    )
+    expect(screen.getByText('Was: Cold')).toBeInTheDocument()
   })
 })

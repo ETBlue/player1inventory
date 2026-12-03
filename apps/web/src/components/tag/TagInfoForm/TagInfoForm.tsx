@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
-import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
+import {
+  useNameTemplateFill,
+  useTemplateSuggestions,
+} from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -19,7 +21,6 @@ import {
 } from '@/hooks/useSaveControl'
 import { rowNames, sortRowsByName } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
-import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import {
   type LocalizedNames,
   normaliseNames,
@@ -80,7 +81,9 @@ interface TagInfoFormProps {
    * Show the tag template list under the name while the person types
    * (catalog names, plan task P.2). The caller passes
    * `usePermissions().canEditCatalog`, so a household member never gets it.
-   * Off on a read-only form. A pick does not change the name.
+   * Off on a read-only form. A pick fills the name (template fill form,
+   * task F.6): the edit page shows "Was: …" under it, and with
+   * `fold={false}` the fold turns on and opens, so both names show (T12).
    */
   templateSuggestions?: boolean
 }
@@ -106,20 +109,6 @@ export function TagInfoForm({
   // The whole name map: the app-language field and the "Other languages"
   // fold both edit it (catalog names, plan task F.2)
   const [names, setNames] = useState<LocalizedNames>(() => rowNames(tag))
-  // The picked template (catalog names tasks P.2 and P.3). A pick does not
-  // change the name: it opens the apply dialog, and Apply writes the chosen
-  // names into this form as unsaved changes. Cancel changes nothing.
-  const [pickedTemplate, setPickedTemplate] =
-    useState<TemplateSuggestion<'tag'> | null>(null)
-  // The name input: the apply dialog puts the focus back here
-  const nameInputRef = useRef<HTMLInputElement>(null)
-  const nameSuggestions = useTemplateSuggestions({
-    kind: 'tag',
-    value: names,
-    onChange: setNames,
-    onPick: templateSuggestions ? setPickedTemplate : undefined,
-    enabled: !readOnly,
-  })
   const [typeId, setTypeId] = useState(tag.typeId)
   // Represent "no parent" with sentinel; convert undefined/missing parentId to NO_PARENT
   const [parentId, setParentId] = useState<string>(tag.parentId ?? NO_PARENT)
@@ -130,6 +119,24 @@ export function TagInfoForm({
     rowNames(tag),
   )
   const [committedTypeId] = useState(tag.typeId)
+
+  // A template pick fills the name and opens the fold (template fill form,
+  // task F.6). The "Was" line names the committed (saved) map (design T1).
+  // The Add Tag dialog (`fold={false}`) is a create form: its saved map is
+  // the blank tag, so it shows no line (T2).
+  const fill = useNameTemplateFill({
+    names,
+    setNames,
+    saved: committedNames,
+    createForm: !fold,
+  })
+  const nameSuggestions = useTemplateSuggestions({
+    kind: 'tag',
+    value: names,
+    onChange: setNames,
+    onPick: templateSuggestions ? fill.onPick : undefined,
+    enabled: !readOnly,
+  })
   const [committedParentId] = useState<string>(tag.parentId ?? NO_PARENT)
 
   const isDirty =
@@ -185,11 +192,14 @@ export function TagInfoForm({
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
-        ref={nameInputRef}
         id="tag-name"
         label={t('settings.tags.tag.nameLabel')}
         value={names}
-        fold={fold}
+        // A create form turns the fold on after a pick (T12)
+        fold={fold || fill.picked}
+        foldOpen={fill.foldOpen}
+        onFoldOpenChange={fill.onFoldOpenChange}
+        description={fill.description}
         autoFocus={!readOnly}
         readOnly={readOnly}
         inputClassName="capitalize"
@@ -261,16 +271,6 @@ export function TagInfoForm({
           {t('common.save')}
         </Button>
       )}
-      <ApplyTemplateDialog
-        returnFocusRef={nameInputRef}
-        entry={pickedTemplate}
-        current={{ names }}
-        onApply={(next) => {
-          setNames(next.names)
-          setPickedTemplate(null)
-        }}
-        onCancel={() => setPickedTemplate(null)}
-      />
     </form>
   )
 }

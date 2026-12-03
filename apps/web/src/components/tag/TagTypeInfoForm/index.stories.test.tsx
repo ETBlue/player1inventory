@@ -3,8 +3,15 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
 
-const { CreateMode, EditMode, WithValidationError, Dirty, Saving } =
-  composeStories(stories)
+const {
+  CreateMode,
+  EditMode,
+  WithValidationError,
+  Dirty,
+  Saving,
+  AfterTemplatePick,
+  CreateAfterTemplatePick,
+} = composeStories(stories)
 
 describe('TagTypeInfoForm stories smoke tests', () => {
   it('CreateMode renders name input', () => {
@@ -30,5 +37,23 @@ describe('TagTypeInfoForm stories smoke tests', () => {
   it('Saving renders disabled submit button', () => {
     render(<Saving />)
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+  })
+
+  it('AfterTemplatePick shows the template name and the saved name under it', async () => {
+    const { container } = render(<AfterTemplatePick />)
+    await AfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
+      'Preservation',
+    )
+    expect(screen.getByText('Was: Category')).toBeInTheDocument()
+  })
+
+  it('CreateAfterTemplatePick shows the TW name in the open fold', async () => {
+    const { container } = render(<CreateAfterTemplatePick />)
+    await CreateAfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '保存方式',
+    )
+    expect(container.querySelector('details')).toHaveAttribute('open')
   })
 })

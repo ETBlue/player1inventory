@@ -167,3 +167,73 @@ describe('TagInfoForm', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false)
   })
 })
+
+// Template fill form, plan task F.6: a pick fills the name (design T1, T6,
+// T12). The edit page shows "Was: …"; the Add Tag dialog (`fold={false}`)
+// turns the fold on and opens it.
+describe('TagInfoForm template fill (F.6)', () => {
+  async function pickFrozen(user: ReturnType<typeof userEvent.setup>) {
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.clear(box)
+    await user.type(box, '冷凍')
+    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
+    return box
+  }
+
+  it('user picks a tag template on the tag Info page and sees the old name under it', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <TagInfoForm
+        tag={{ ...baseTag, name: 'Cold', names: { en: 'Cold' } }}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={onSave}
+        templateSuggestions
+      />,
+    )
+    const box = await pickFrozen(user)
+    expect(box).toHaveValue('Frozen')
+    expect(screen.getByText('Was: Cold')).toBeInTheDocument()
+
+    // Save moves the saved baseline, so the line goes
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ names: { en: 'Frozen', tw: '冷凍' } }),
+    )
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+  })
+
+  it('user picks a tag template in the Add Tag dialog and sees both names in the open fold', async () => {
+    // Given the Add Tag form: a blank tag and no fold
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const { container } = render(
+      <TagInfoForm
+        tag={{ id: '', name: '', typeId: 'type-1' }}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={onSave}
+        fold={false}
+        templateSuggestions
+      />,
+    )
+    expect(container.querySelector('details')).toBeNull()
+
+    // When the person picks Frozen
+    await pickFrozen(user)
+
+    // Then the fold is on and open, with the TW name, and no "Was" line
+    expect(container.querySelector('details')).toHaveAttribute('open')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '冷凍',
+    )
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+
+    // And the create sends both names
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ names: { en: 'Frozen', tw: '冷凍' } }),
+    )
+  })
+})
