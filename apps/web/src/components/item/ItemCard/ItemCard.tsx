@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { computeExpiryDate, inferExpirationMode } from '@/lib/expiration'
+import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import {
   getCurrentQuantity,
   getPieceCounts,
@@ -434,12 +435,10 @@ export function ItemCard({
                         role: 'button',
                         tabIndex: 0,
                         'aria-pressed': isTagActive,
-                        onKeyDown: (e: React.KeyboardEvent) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            onTagClick(tag.id)
-                          }
-                        },
+                        // A held key does not press again (`event.repeat`)
+                        onKeyDown: pressOnEnterOrSpace(() =>
+                          onTagClick(tag.id),
+                        ),
                       }
                     : {})}
                   onClick={(e) => {
@@ -472,12 +471,10 @@ export function ItemCard({
                         role: 'button',
                         tabIndex: 0,
                         'aria-pressed': isVendorActive,
-                        onKeyDown: (e: React.KeyboardEvent) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            onVendorClick(vendor.id)
-                          }
-                        },
+                        // A held key does not press again (`event.repeat`)
+                        onKeyDown: pressOnEnterOrSpace(() =>
+                          onVendorClick(vendor.id),
+                        ),
                       }
                     : {})}
                   onClick={(e) => {
@@ -511,12 +508,10 @@ export function ItemCard({
                         role: 'button',
                         tabIndex: 0,
                         'aria-pressed': isRecipeActive,
-                        onKeyDown: (e: React.KeyboardEvent) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            onRecipeClick(recipe.id)
-                          }
-                        },
+                        // A held key does not press again (`event.repeat`)
+                        onKeyDown: pressOnEnterOrSpace(() =>
+                          onRecipeClick(recipe.id),
+                        ),
                       }
                     : {})}
                   onClick={(e) => {
