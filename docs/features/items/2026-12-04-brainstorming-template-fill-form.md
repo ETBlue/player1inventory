@@ -64,13 +64,21 @@ the code:
 - **One PR.** Two PRs would leave two rules for one pick between them, and the old pure rule
   and i18n keys would have to serve both.
 
-## Open questions left for the owner
+## Owner answers to the open questions (2026-12-04)
 
-See *Known gaps and open questions* in the design. Each has a recommended answer, and the
-design assumes it:
+The owner approved the design on 2026-12-04 and took every recommended answer. They are
+decisions B9 to B13 in the design.
 
-1. A tag create fails half way: stop before the item (recommended), or create it anyway.
-2. The first template's tags stay on after a second pick (recommended yes).
-3. The create dialogs with no fold get one after a pick (recommended yes).
-4. No Expiration in Add Item (recommended).
-5. No "New Tag" button in Add Item (recommended).
+| # | Question | Owner's answer |
+|---|---|---|
+| B9 | A tag create fails half way: stop before the item, or create it anyway? | Stop before creating the item. A retry creates only what is still missing |
+| B10 | After a second pick, do the first template's tags stay on? | Yes |
+| B11 | Do `AddNameDialog`, `NewVendorDialog` and Add Tag open the name fold after a pick? | Yes |
+| B12 | Does Add Item show Expiration? | No |
+| B13 | Does Add Item offer "New Tag" under each tag type? | No |
+
+## Found while planning (2026-12-04)
+
+Reading the code for the plan added T23 to T27 to the design (each says why there). One of
+them needs the owner: T23, the name map kept after a pick in a create dialog. It is the
+design's new open question 1, with the recommended answer "keep".
