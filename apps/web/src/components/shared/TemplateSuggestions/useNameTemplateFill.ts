@@ -11,9 +11,15 @@
 //
 // The "Was: …" line (`description`) names the SAVED map (T1). It shows only
 // after a pick, when the saved map is not empty (B8) and differs from the
-// map now (T4). A create form never shows it under the name (T2). The memory
-// clears when the saved map changes, that is after a Save.
-import { useEffect, useRef, useState } from 'react'
+// map now (T4). A create form never shows it under the name (T2).
+//
+// The memory holds the saved map of the pick. The line shows only while the
+// saved map is still that map, so it goes after a Save that changed the
+// name, and comes back when a failed save puts the old saved map back. A
+// form whose Save can keep the name (the tag form saves the type and parent
+// too) calls `forget()` after a Save that worked, so a name typed later shows
+// no line.
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
@@ -47,6 +53,8 @@ export interface NameTemplateFill {
   onFoldOpenChange: (open: boolean) => void
   /** `true` after the first pick: a create form turns its fold on (T12) */
   picked: boolean
+  /** Ends the fill after a Save that worked: the line goes (T4) */
+  forget: () => void
 }
 
 export function useNameTemplateFill({
@@ -61,20 +69,22 @@ export function useNameTemplateFill({
   const [foldOpen, setFoldOpen] = useState(false)
   const [picked, setPicked] = useState(false)
 
-  // A new saved map (after a Save) ends the fill: the line goes (T4)
-  const savedRef = useRef(saved)
-  useEffect(() => {
-    if (sameNames(savedRef.current, saved)) return
-    savedRef.current = saved
-    setMemory({})
-  }, [saved])
+  // The memory belongs to the saved map of the pick (see the header)
+  const memoryHolds =
+    'names' in memory && sameNames(memory.names as LocalizedNames, saved)
 
   const onPick = (entry: TemplateSuggestion) => {
     // A name entry has no consume amount, so `consumable` does not matter
     const fill = templateFill(entry, { consumable: false })
     // The old value is the SAVED map, never the search text (T1). A second
-    // pick keeps the first old value (T5).
-    setMemory((m) => rememberFill(m, ['names'], { names: saved }))
+    // pick keeps the first old value (T5), unless a Save came between.
+    setMemory((m) =>
+      rememberFill(
+        'names' in m && sameNames(m.names as LocalizedNames, saved) ? m : {},
+        ['names'],
+        { names: saved },
+      ),
+    )
     const held = normaliseNames(names)
     const otherChanged = NAME_LANGUAGES.some(
       (lang) => lang !== language && fill.names[lang] !== held[lang],
@@ -84,10 +94,9 @@ export function useNameTemplateFill({
     setNames(fill.names)
   }
 
-  const was =
-    'names' in memory
-      ? wasText('names', memory.names, names, { language, createForm })
-      : undefined
+  const was = memoryHolds
+    ? wasText('names', memory.names, names, { language, createForm })
+    : undefined
 
   return {
     onPick,
@@ -98,5 +107,6 @@ export function useNameTemplateFill({
     foldOpen,
     onFoldOpenChange: setFoldOpen,
     picked,
+    forget: () => setMemory({}),
   }
 }

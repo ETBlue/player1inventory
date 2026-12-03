@@ -172,6 +172,8 @@ export function TagInfoForm({
     setCommittedNames(trimmed)
     try {
       await result
+      // The fill ends here, also when the Save kept the name (design T4)
+      fill.forget()
       return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
