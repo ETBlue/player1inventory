@@ -832,7 +832,7 @@ async function pickTemplateInAddDialog(
   await pantry.clickAddItem()
   // The name field of `NewItemDialog`: a combobox labelled Name (名稱)
   const addDialog = page.getByRole('dialog')
-  const box = addDialog.getByRole('combobox').first()
+  const box = pantry.getAddItemNameInput()
   await box.fill(text)
   await page.getByRole('option', { name: option, exact: true }).click()
   // Only one dialog: the pick opened none
@@ -869,7 +869,7 @@ test('user can apply a template to a new item', async ({
   const addDialog = await pickTemplateInAddDialog(page, 'milk', '牛奶 · Milk')
 
   // Then Add Item is filled: the name, the units, 936 and 250, Consumable on
-  await expect(addDialog.getByRole('combobox').first()).toHaveValue('牛奶')
+  await expect(new PantryPage(page).getAddItemNameInput()).toHaveValue('牛奶')
   await expect(page.locator('#new-item-package-unit')).toHaveValue('瓶')
   await expect(page.locator('#new-item-measurement-unit')).toHaveValue('毫升')
   await expect(page.locator('#new-item-amount-per-package')).toHaveValue('936')
@@ -938,7 +938,7 @@ test('user can type a package unit in the Add item dialog and press Create', asy
 
   // When the user types a new name, then "bo" in the package unit field, so
   // the unit list is open (bottle, box, bowl)
-  await addDialog.getByRole('combobox').first().fill('Granola')
+  await pantry.getAddItemNameInput().fill('Granola')
   await addDialog
     .getByRole('combobox', { name: 'Package Unit', exact: true })
     .fill('bo')
@@ -1228,7 +1228,7 @@ for (const theme of ['light', 'dark'] as const) {
     await pantry.navigateTo()
     await pantry.clickAddItem()
     const addDialog = page.getByRole('dialog')
-    await addDialog.getByRole('combobox').first().fill('milk')
+    await pantry.getAddItemNameInput().fill('milk')
     await expect(
       page.getByRole('group', { name: 'Suggested names' }),
     ).toBeVisible()

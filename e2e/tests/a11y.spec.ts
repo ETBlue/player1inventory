@@ -9,6 +9,7 @@ import {
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { seedRows } from '../helpers/locationSeed'
+import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
 
 // The axe rule set (`WCAG_AA_TAGS`, `AXE_RUN_OPTIONS`, `AXE_OPTIONS`) lives in
@@ -942,7 +943,7 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Add item' }).click()
   const addDialog = page.getByRole('dialog')
-  await addDialog.getByRole('combobox').first().fill('milk')
+  await new PantryPage(page).getAddItemNameInput().fill('milk')
   await expect(
     page.getByRole('group', { name: 'Suggested names' }),
   ).toBeVisible()

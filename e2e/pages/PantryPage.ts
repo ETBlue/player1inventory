@@ -21,6 +21,17 @@ export class PantryPage {
       .click()
   }
 
+  getAddItemNameInput(): Locator {
+    // The Add Item name field: a combobox labelled t('common.nameLabel'),
+    // "Name" or 名稱 (src/components/item/NewItemDialog/NewItemDialog.tsx).
+    // Named on purpose: since the template fill form the dialog has a second
+    // combobox, the package unit field, so an unnamed `getByRole('combobox')`
+    // is a strict mode violation.
+    return this.page
+      .getByRole('dialog')
+      .getByRole('combobox', { name: /^(Name|名稱)$/ })
+  }
+
   async searchFor(name: string) {
     await this.page.getByRole('searchbox').fill(name)
   }
