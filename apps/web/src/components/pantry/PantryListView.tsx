@@ -304,11 +304,11 @@ export function PantryListView() {
             <Button
               size="icon"
               className="lg:w-auto lg:px-3"
-              aria-label="Add item"
+              aria-label={t('pantry.addItem')}
               onClick={() => setNewItemOpen(true)}
             >
               <Plus />
-              <span className="hidden lg:inline">Add</span>
+              <span className="hidden lg:inline">{t('common.add')}</span>
             </Button>
           )}
         </ItemListToolbar>

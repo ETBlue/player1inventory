@@ -271,10 +271,10 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   }
 
   const title = isUnsorted
-    ? 'No vendor'
+    ? t('pantry.group.noVendor')
     : vendor
       ? displayName(vendor)
-      : 'Vendor'
+      : t('pantry.detail.fallbackTitle.vendor')
 
   const renderItemCard = (item: PantryItem) => (
     <ItemCard
@@ -321,10 +321,10 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
                 onClick={() =>
                   navigate({ to: '/', search: { groupBy: 'vendor' } })
                 }
-                aria-label="Go back"
+                aria-label={t('common.goBack')}
               >
                 <ArrowLeft />
-                <span className="hidden lg:inline">Go back</span>
+                <span className="hidden lg:inline">{t('common.goBack')}</span>
               </Button>
               <h1 className="text-base font-regular truncate">{title}</h1>
             </>
@@ -334,7 +334,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
             <Link
               to="/settings/household/vendors/$id"
               params={{ id: vendorId }}
-              aria-label="Vendor settings"
+              aria-label={t('pantry.detail.vendorSettings')}
             >
               <Button
                 variant="neutral-ghost"

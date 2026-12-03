@@ -573,10 +573,10 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   }
 
   const shelfName = isUnsorted
-    ? 'Unsorted'
+    ? t('pantry.group.noShelf')
     : shelf
       ? displayName(shelf)
-      : 'Shelf'
+      : t('pantry.detail.fallbackTitle.shelf')
 
   const vendorMap = new Map(
     allItems.map((item) => [
@@ -627,10 +627,10 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                 onClick={() =>
                   navigate({ to: '/', search: { groupBy: 'shelf' } })
                 }
-                aria-label="Go back"
+                aria-label={t('common.goBack')}
               >
                 <ArrowLeft />
-                <span className="hidden lg:inline">Go back</span>
+                <span className="hidden lg:inline">{t('common.goBack')}</span>
               </Button>
               <h1 className="text-base font-regular truncate capitalize">
                 {shelfName}
@@ -642,7 +642,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             <Link
               to="/settings/household/shelves/$shelfId"
               params={{ shelfId }}
-              aria-label="Shelf settings"
+              aria-label={t('pantry.shelfCard.settings')}
             >
               <Button
                 variant="neutral-ghost"

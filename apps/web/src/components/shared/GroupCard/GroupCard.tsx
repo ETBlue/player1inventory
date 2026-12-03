@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import type React from 'react'
 import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ItemProgressBar } from '@/components/item/ItemProgressBar'
 import {
   Card,
@@ -40,6 +41,7 @@ export function GroupCard({
   totalRefillInPacks = 0,
   nameClassName = 'capitalize',
 }: GroupCardProps) {
+  const { t } = useTranslation()
   const { defaultPackageUnit } = useUnitName()
   const displayActiveCount = activeCount ?? itemCount
   // The group is grey ("inactive") only when NO item of it is active here.
@@ -97,21 +99,28 @@ export function GroupCard({
         {/* Row 3: counts and badges */}
         <div className="flex items-center gap-1 flex-wrap">
           <span className="text-xs text-foreground-muted">
-            {displayActiveCount} / {itemCount} active
+            {t('pantry.shelfCard.activeCount', {
+              active: displayActiveCount,
+              total: itemCount,
+            })}
           </span>
           {[
             outOfStockCount != null && outOfStockCount > 0
               ? {
                   key: 'out-of-stock',
                   className: 'text-status-error-foreground text-xs',
-                  label: `${outOfStockCount} empty`,
+                  label: t('cooking.recipe.emptyCount', {
+                    count: outOfStockCount,
+                  }),
                 }
               : null,
             lowStockCount != null && lowStockCount > 0
               ? {
                   key: 'low-stock',
                   className: 'text-status-warning-foreground text-xs',
-                  label: `${lowStockCount} low stock`,
+                  label: t('pantry.shelfCard.lowStock', {
+                    count: lowStockCount,
+                  }),
                 }
               : null,
             filterSummary

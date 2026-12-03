@@ -317,7 +317,9 @@ function DroppableTagTypeCard({
               trigger={<Trash2 />}
               buttonVariant="destructive-ghost"
               buttonSize="icon"
-              buttonAriaLabel={`Delete ${displayName(tagType)}`}
+              buttonAriaLabel={t('settings.locations.deleteLabel', {
+                name: displayName(tagType),
+              })}
               dialogTitle={t('settings.tags.tagType.deleteTitle')}
               dialogDescription={
                 tagCount > 0
@@ -336,8 +338,7 @@ function DroppableTagTypeCard({
       </CardHeader>
       <CardContent ref={setNodeRef} className="pl-6">
         <p className="sr-only" id={instructionsId}>
-          Press Enter to open a tag. Press Space to pick up a tag, use arrow
-          keys to move it, and press Space or Enter again to drop it.
+          {t('settings.tags.dragInstructions')}
         </p>
         <SortableContext
           items={sortedTypeTags.map((tag) => tag.id)}

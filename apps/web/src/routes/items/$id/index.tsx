@@ -549,7 +549,7 @@ function ItemInfoTab() {
       {canEditCatalog && (
         <div className="max-w-2xl mx-auto">
           <DeleteButton
-            trigger="Delete"
+            trigger={t('common.delete')}
             buttonClassName="w-full max-w-2xl mt-4"
             dialogTitle={t('items.detail.deleteDialog.title')}
             dialogDescription={t('items.detail.deleteDialog.description', {

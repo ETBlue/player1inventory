@@ -1,4 +1,5 @@
 import type React from 'react'
+import { useTranslation } from 'react-i18next'
 import { ItemCountBar } from '@/components/item/ItemCountBar'
 import { ItemProgressBar } from '@/components/item/ItemProgressBar'
 import { CardTitle } from '@/components/ui/card'
@@ -44,6 +45,7 @@ export function ItemStockSummary({
   name,
   nameAs = 'h3',
 }: ItemStockSummaryProps) {
+  const { t } = useTranslation()
   const displayName = useDisplayName()
   const { unit, packageUnit } = useUnitName()
   // The units in the app language (catalog names, plan task D.5). With no
@@ -86,7 +88,9 @@ export function ItemStockSummary({
     <>
       <CardTitle className="flex gap-1 items-baseline justify-between mb-1">
         <NameTag className="truncate capitalize">
-          {showsInactive && <span className="sr-only">Inactive </span>}
+          {showsInactive && (
+            <span className="sr-only">{`${t('items.card.inactive')} `}</span>
+          )}
           {name ?? displayName(item)}
         </NameTag>
         <div className="flex-1" />

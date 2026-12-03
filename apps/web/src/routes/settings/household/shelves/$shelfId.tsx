@@ -80,11 +80,7 @@ function ShelfDetailLayoutInner() {
   }
 
   if (!shelf) {
-    return (
-      <div className="p-4">
-        {t('settings.shelves.notFound', 'Shelf not found')}
-      </div>
-    )
+    return <div className="p-4">{t('settings.shelves.notFound')}</div>
   }
 
   return (
@@ -106,7 +102,9 @@ function ShelfDetailLayoutInner() {
                 {shelf.type === 'selection' && (
                   <SquareMousePointer className="h-3 w-3 text-foreground-muted" />
                 )}
-                {shelf.type}
+                {shelf.type === 'filter'
+                  ? t('settings.shelves.type.filter')
+                  : t('settings.shelves.type.selection')}
               </Badge>
             )}
             <div className="flex items-center -my-2">
@@ -114,7 +112,7 @@ function ShelfDetailLayoutInner() {
                 to="/settings/household/shelves/$shelfId"
                 params={{ shelfId }}
                 activeOptions={{ exact: true }}
-                aria-label="Shelf info tab"
+                aria-label={t('settings.shelves.tabs.info')}
                 className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
                 activeProps={{ className: 'border-foreground-muted' }}
                 onClick={(e) =>
@@ -127,7 +125,7 @@ function ShelfDetailLayoutInner() {
                 <Link
                   to="/settings/household/shelves/$shelfId/filters"
                   params={{ shelfId }}
-                  aria-label="Shelf filters tab"
+                  aria-label={t('settings.shelves.tabs.filters')}
                   className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
                   activeProps={{ className: 'border-foreground-muted' }}
                   onClick={(e) =>
@@ -144,7 +142,7 @@ function ShelfDetailLayoutInner() {
                 <Link
                   to="/settings/household/shelves/$shelfId/items"
                   params={{ shelfId }}
-                  aria-label="Shelf items tab"
+                  aria-label={t('settings.shelves.tabs.items')}
                   className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
                   activeProps={{ className: 'border-foreground-muted' }}
                   onClick={(e) =>

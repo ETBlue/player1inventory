@@ -59,8 +59,8 @@ export function DeleteButton({
   buttonSize,
   buttonClassName,
   buttonAriaLabel,
-  dialogTitle = 'Delete?',
-  dialogDescription = 'Are you sure?',
+  dialogTitle,
+  dialogDescription,
   confirmLabel,
   confirmName,
   confirmNameLabel,
@@ -134,9 +134,13 @@ export function DeleteButton({
       <AlertDialog open={open} onOpenChange={changeOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {dialogTitle ?? t('common.deleteConfirmTitle')}
+            </AlertDialogTitle>
           </AlertDialogHeader>
-          <AlertDialogDescription>{dialogDescription}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {dialogDescription ?? t('common.deleteConfirmDescription')}
+          </AlertDialogDescription>
           {typedMode && (
             <div className="space-y-1">
               {/* The name as stored: no `capitalize` (Name Display Convention).

@@ -102,7 +102,7 @@ export function VendorGroupView() {
     return (
       <GroupCard
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
-        name="No vendor"
+        name={t('pantry.group.noVendor')}
         itemCount={unsortedItems.length}
         outOfStockCount={getOutOfStockCount('unsorted')}
         lowStockCount={getLowStockCount('unsorted')}

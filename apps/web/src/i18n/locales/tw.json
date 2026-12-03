@@ -82,7 +82,14 @@
       "confirm": "建立標籤",
       "cancel": "不要建立",
       "createFailed": "部分標籤無法建立。品項只會加上已建立的標籤。"
-    }
+    },
+    "close": "關閉",
+    "deleteConfirmTitle": "要刪除嗎？",
+    "deleteConfirmDescription": "確定要刪除嗎？",
+    "addName": "加入 {{name}}",
+    "removeName": "移除 {{name}}",
+    "addingName": "正在加入 {{name}}",
+    "removingName": "正在移除 {{name}}"
   },
   "shopping": {
     "title": "購物",
@@ -162,7 +169,11 @@
       "lowStockCount_one": "{{count}} 項偏低",
       "lowStockCount_other": "{{count}} 項偏低",
       "noItems": "食譜裡還沒有任何品項喔。",
-      "unavailable": "此地點未庫存"
+      "unavailable": "此地點未庫存",
+      "collapseName": "收合 {{name}}",
+      "expandName": "展開 {{name}}",
+      "decreaseServings": "減少份數",
+      "increaseServings": "增加份數"
     },
     "log": {
       "consumedVia": "用在 {{recipes}} 上了",
@@ -226,6 +237,13 @@
         "shelf": "沒有符合搜尋條件的品項放上這個貨架",
         "shelfUnsorted": "沒有符合搜尋條件且未放上貨架的品項",
         "shelfUnsortedFilters": "沒有符合篩選條件且未放上貨架的品項"
+      },
+      "vendorSettings": "供應商設定",
+      "recipeSettings": "食譜設定",
+      "fallbackTitle": {
+        "vendor": "供應商",
+        "recipe": "食譜",
+        "shelf": "貨架"
       }
     },
     "empty": {
@@ -248,7 +266,8 @@
       "lowStock_other": "{{count}} 項偏低",
       "outOfStock_one": "{{count}} 項缺貨",
       "outOfStock_other": "{{count}} 項缺貨",
-      "settings": "貨架設定"
+      "settings": "貨架設定",
+      "activeCount": "{{active}} / {{total}} 項使用中"
     },
     "controlBar": {
       "expandAll": "展開全部",
@@ -290,6 +309,21 @@
         "confirmLocal": "消耗品、包裝單位和每次消耗量由所有據點共用，這個變更會套用到所有據點。",
         "apply": "套用"
       }
+    },
+    "groupBy": {
+      "shelf": "依貨架分組",
+      "vendor": "依供應商分組",
+      "recipe": "依食譜分組"
+    },
+    "view": {
+      "list": "清單檢視",
+      "group": "分組檢視"
+    },
+    "addItem": "加入品項",
+    "group": {
+      "noVendor": "未指定供應商",
+      "noRecipe": "未加入食譜",
+      "noShelf": "未放上貨架"
     }
   },
   "navigation": {
@@ -297,7 +331,9 @@
     "shopping": "補貨",
     "cooking": "消耗",
     "settings": "設定",
-    "back": "返回"
+    "back": "返回",
+    "bottomLabel": "底部導覽列",
+    "sidebarLabel": "側邊導覽列"
   },
   "items": {
     "createReadOnly": "只有家庭擁有者或管理者可以建立新的品項。",
@@ -321,9 +357,9 @@
       "inVendors": "屬於 {{vendors}}",
       "addToRecipe": "加入食譜",
       "inRecipes": "屬於 {{recipes}}",
-      "addToShelf": "加入層架",
+      "addToShelf": "加入貨架",
       "catalogReadOnly": "只有擁有者或管理者可以加到這裡。",
-      "notMatchingShelf": "不符合此層架的篩選條件",
+      "notMatchingShelf": "不符合此貨架的篩選條件",
       "filterPicks": {
         "consumableAxis": "消耗品",
         "markConsumable": "標記為消耗品",
@@ -332,7 +368,7 @@
         "vendorAxis": "商家",
         "recipeAxis": "食譜",
         "met": "已符合：{{name}}",
-        "error": "無法加入此層架，請再試一次。",
+        "error": "無法加入此貨架，請再試一次。",
         "confirm": "加入",
         "cancel": "取消"
       },
@@ -563,6 +599,23 @@
       "listSeparator": "、",
       "when": "{{date}}（{{weekday}}）{{time}}",
       "afterLabel": "變動後："
+    },
+    "card": {
+      "decreaseQuantity": "減少 {{name}} 的數量",
+      "increaseQuantity": "增加 {{name}} 的數量",
+      "updateQuantity": "更新 {{name}} 的數量",
+      "expiresIn_one": "{{count}} 天後到期",
+      "expiresIn_other": "{{count}} 天後到期",
+      "expiredAgo_one": "已過期 {{count}} 天",
+      "expiredAgo_other": "已過期 {{count}} 天",
+      "expiresOnDate": "{{date}} 到期",
+      "tagCount_one": "{{count}} 個標籤",
+      "tagCount_other": "{{count}} 個標籤",
+      "vendorCount_one": "{{count}} 個供應商",
+      "vendorCount_other": "{{count}} 個供應商",
+      "recipeCount_one": "{{count}} 個食譜",
+      "recipeCount_other": "{{count}} 個食譜",
+      "inactive": "暫時沒在用"
     }
   },
   "itemFilters": {
@@ -778,7 +831,12 @@
           "description": "可以透過搜尋功能新增可套用此標籤的品項喔"
         },
         "emptyFiltered": "沒有符合篩選條件的品項"
-      }
+      },
+      "tabs": {
+        "info": "標籤基本資訊分頁",
+        "items": "標籤品項分頁"
+      },
+      "dragInstructions": "按 Enter 開啟標籤。按空白鍵拿起標籤，使用方向鍵移動，再按一次空白鍵或 Enter 放下。"
     },
     "vendors": {
       "label": "供應商",
@@ -804,7 +862,11 @@
         }
       },
       "createForbidden": "只有家庭擁有者或管理者可以新增供應商。",
-      "createFailed": "無法新增{{name}}，請再試一次。"
+      "createFailed": "無法新增{{name}}，請再試一次。",
+      "tabs": {
+        "info": "供應商基本資訊分頁",
+        "items": "供應商品項分頁"
+      }
     },
     "locations": {
       "label": "據點",
@@ -885,6 +947,45 @@
           "description_other": "這個貨架依 {{count}} 個食譜篩選。食譜只能放消耗品，所以「非消耗品」貨架不能用食譜篩選。",
           "confirm": "移除並繼續",
           "cancel": "取消"
+        },
+        "onlyFilterShelves": "只有篩選貨架會使用篩選條件。",
+        "noTags": {
+          "title": "沒有標籤",
+          "description": "請先到設定新增標籤類型與標籤。"
+        }
+      },
+      "add": {
+        "title": "新增貨架"
+      },
+      "namePlaceholder": "貨架名稱",
+      "typeLabel": "類型",
+      "type": {
+        "filter": "篩選",
+        "selection": "手動挑選"
+      },
+      "filterCount_one": "{{count}} 個篩選條件",
+      "filterCount_other": "{{count}} 個篩選條件",
+      "deleteTitle": "要刪除「{{name}}」嗎？",
+      "deleteDescription": "品項會移到「未放上貨架」。",
+      "deleteButton": "刪除貨架",
+      "addLabel": "新增貨架",
+      "empty": {
+        "title": "尚未建立貨架",
+        "description": "請使用上方按鈕新增貨架。"
+      },
+      "dragInstructions": "按空白鍵或 Enter 拿起貨架，使用方向鍵移動，再按一次空白鍵或 Enter 放下。",
+      "notFound": "查無此貨架",
+      "tabs": {
+        "info": "貨架基本資訊分頁",
+        "filters": "貨架篩選條件分頁",
+        "items": "貨架品項分頁"
+      },
+      "notApplicable": "不適用",
+      "items": {
+        "notApplicable": "篩選貨架會自動放入符合條件的品項。",
+        "empty": {
+          "title": "這個貨架還沒有品項",
+          "description": "搜尋品項，把它放上這個貨架。"
         }
       }
     },
@@ -912,6 +1013,10 @@
         },
         "notConsumable": "非消耗品，不能加入食譜。",
         "notUsedInCooking": "不用於烹飪：這不是消耗品。"
+      },
+      "tabs": {
+        "info": "食譜基本資訊分頁",
+        "items": "食譜品項分頁"
       }
     },
     "language": {

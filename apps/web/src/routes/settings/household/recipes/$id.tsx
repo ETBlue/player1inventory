@@ -88,7 +88,7 @@ function RecipeDetailLayoutInner() {
               to="/settings/household/recipes/$id"
               params={{ id }}
               activeOptions={{ exact: true }}
-              aria-label="Recipe info tab"
+              aria-label={t('settings.recipes.tabs.info')}
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
@@ -100,7 +100,7 @@ function RecipeDetailLayoutInner() {
             <Link
               to="/settings/household/recipes/$id/items"
               params={{ id }}
-              aria-label="Recipe items tab"
+              aria-label={t('settings.recipes.tabs.items')}
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>

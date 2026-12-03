@@ -2584,7 +2584,7 @@ describe('ItemCard - catalog names in the app language (D.3)', () => {
 
     // Then the name, the checkbox label and every badge are TW
     expect(screen.getByRole('heading', { name: '牛奶' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Add 牛奶' })).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: '加入 牛奶' })).toBeVisible()
     expect(screen.getByTestId('tag-badge-乳製品')).toHaveTextContent('乳製品')
     expect(screen.getByTestId('vendor-badge-好市多')).toHaveTextContent(
       '好市多',

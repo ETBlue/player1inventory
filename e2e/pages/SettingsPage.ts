@@ -50,8 +50,10 @@ export class SettingsPage {
    */
   async openUserSidebar(): Promise<Locator> {
     await this.page.goto('/')
+    // The name is translated (navigation.sidebarLabel). A test that switches
+    // the language keeps this locator, so it matches both names.
     const sidebar = this.page.getByRole('navigation', {
-      name: 'Sidebar navigation',
+      name: /^(Sidebar navigation|側邊導覽列)$/,
     })
     await sidebar.getByRole('button', { name: 'Preferences' }).click()
     // The user view replaces the main view, and its Back button takes focus.

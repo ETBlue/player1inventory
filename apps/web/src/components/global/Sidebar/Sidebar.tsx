@@ -43,6 +43,7 @@ type SidebarRoute = {
 }
 
 export function Sidebar() {
+  const { t } = useTranslation()
   const location = useLocation()
   const desktop = useIsDesktop()
   const pathname = location.pathname
@@ -73,7 +74,7 @@ export function Sidebar() {
 
   return (
     <nav
-      aria-label="Sidebar navigation"
+      aria-label={t('navigation.sidebarLabel')}
       className="hidden lg:flex flex-col w-56 min-h-[100cqh] bg-background-surface border-r border-accessory-default"
     >
       {/* The URL decides the household view: on `/settings/household` and its

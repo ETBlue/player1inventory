@@ -86,7 +86,7 @@ export function AddShelfDialog({
   const { data: vendors } = useVendors()
   const { data: recipes } = useRecipes()
 
-  const nameError = !name.trim() ? 'Name is required' : undefined
+  const nameError = !name.trim() ? t('items.form.name.error') : undefined
 
   const resetForm = () => {
     setName('')
@@ -152,19 +152,19 @@ export function AddShelfDialog({
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create Shelf</DialogTitle>
+          <DialogTitle>{t('settings.shelves.add.title')}</DialogTitle>
         </DialogHeader>
         <DialogMain className="space-y-4">
           {/* Name */}
           {/* The app-language field only, no fold (decision D3) */}
           <LocalizedNameField
             id="shelfName"
-            label="Name"
+            label={t('common.nameLabel')}
             value={withNameFieldText({}, language, name)}
             onChange={(next) => setName(nameFieldText(next, language))}
             fold={false}
             autoFocus
-            placeholder="Shelf name"
+            placeholder={t('settings.shelves.namePlaceholder')}
             inputClassName="capitalize"
             onKeyDown={(e) => e.key === 'Enter' && !nameError && handleSubmit()}
             error={nameError}
@@ -172,15 +172,18 @@ export function AddShelfDialog({
 
           {/* Type */}
           <div className="space-y-2">
-            <Label>Type</Label>
+            <Label>{t('settings.shelves.typeLabel')}</Label>
             <RadioGroup
               value={type}
               onValueChange={(v) => setType(v as 'filter' | 'selection')}
               className="flex gap-4"
             >
               {[
-                { value: 'filter', label: 'Filter' },
-                { value: 'selection', label: 'Selection' },
+                { value: 'filter', label: t('settings.shelves.type.filter') },
+                {
+                  value: 'selection',
+                  label: t('settings.shelves.type.selection'),
+                },
               ].map(({ value, label }) => (
                 <div key={value} className="flex items-center gap-2">
                   <RadioGroupItem value={value} id={`shelf-type-${value}`} />
@@ -291,14 +294,14 @@ export function AddShelfDialog({
         </DialogMain>
         <DialogFooter>
           <Button variant="neutral-outline" onClick={handleClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={!!nameError || !!isPending}
             isLoading={!!isPending}
           >
-            Create Shelf
+            {t('settings.shelves.add.title')}
           </Button>
         </DialogFooter>
       </DialogContent>
