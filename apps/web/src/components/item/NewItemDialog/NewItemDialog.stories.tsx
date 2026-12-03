@@ -205,9 +205,9 @@ export const AfterTemplatePick: Story = {
 }
 
 // Template fill form task F.10: a household with no tags picks Soy Milk.
-// Its two tags show as selected "new" badges under two new tag type
-// headings, Drinks's parent Food & Dining shows off, and a note lists what
-// Create adds.
+// Its two tags show as chosen "new" tags in two new tag type rows (one
+// dropdown menu per type, design B14), Drinks's parent Food & Dining is in
+// the Category menu, off, and a note lists what Create adds.
 export const NewTemplateTags: Story = {
   render: () => <DialogHarness />,
   play: async () => {
@@ -218,6 +218,19 @@ export const NewTemplateTags: Story = {
     )
     await user.click(
       await screen.findByRole('option', { name: 'Soy Milk · 豆漿' }),
+    )
+  },
+}
+
+// The same, with the Category menu open (design B14): Food & Dining (new)
+// off, Drinks (new) on and indented under it
+export const TagMenuOpen: Story = {
+  render: () => <DialogHarness />,
+  play: async (context) => {
+    await NewTemplateTags.play?.(context)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Category \(new\): / }),
     )
   },
 }

@@ -600,6 +600,7 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
       names: { en: 'Fridge' },
       typeId: type.id,
     })
+    const user = userEvent.setup()
     renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
 
     // Then the three sections show, with nothing typed yet
@@ -610,9 +611,14 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: 'Tags' }),
     ).toBeInTheDocument()
+    // One menu per tag type, nothing chosen (design B14)
+    await user.click(
+      await screen.findByRole('button', { name: 'Storage: None' }),
+    )
     expect(
-      await screen.findByRole('button', { name: 'Fridge' }),
-    ).toHaveAttribute('aria-pressed', 'false')
+      await screen.findByRole('menuitemcheckbox', { name: 'Fridge' }),
+    ).toHaveAttribute('aria-checked', 'false')
+    await user.keyboard('{Escape}')
     // And the create defaults (T15)
     expect(screen.getByRole('switch', { name: 'Consumable' })).toBeChecked()
     expect(
@@ -720,10 +726,19 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
       'Butter',
     )
 
-    // When the person turns Fridge on
-    const badge = await screen.findByRole('button', { name: 'Fridge' })
-    await user.click(badge)
-    expect(badge).toHaveAttribute('aria-pressed', 'true')
+    // When the person turns Fridge on in the Storage menu
+    await user.click(
+      await screen.findByRole('button', { name: 'Storage: None' }),
+    )
+    const fridgeItem = await screen.findByRole('menuitemcheckbox', {
+      name: 'Fridge',
+    })
+    await user.click(fridgeItem)
+    expect(fridgeItem).toHaveAttribute('aria-checked', 'true')
+    await user.keyboard('{Escape}')
+    expect(
+      screen.getByRole('button', { name: 'Storage: Fridge' }),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create "Butter"' }))
 
     // Then the item has Fridge only

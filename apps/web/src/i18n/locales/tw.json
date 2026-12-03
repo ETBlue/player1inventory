@@ -326,6 +326,12 @@
       "tagsHeading": "標籤",
       "tagsLoadFailed": "無法載入標籤，所以不提供標籤。",
       "tagsLoading": "正在載入標籤。載入後才能建立品項。",
+      "tagMenu": {
+        "label": "{{type}}：{{tags}}",
+        "none": "無",
+        "newSuffix": "（{{mark}}）",
+        "empty": "這個標籤類型還沒有標籤。"
+      },
       "newRowsNote": "按下「建立」時，也會在家庭中新增：",
       "newTags_one": "標籤：{{names}}",
       "newTags_other": "標籤：{{names}}",

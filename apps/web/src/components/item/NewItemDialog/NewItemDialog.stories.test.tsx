@@ -18,6 +18,7 @@ const {
   NotConsumable,
   PhoneHeight,
   NewTemplateTags,
+  TagMenuOpen,
 } = composeStories(stories)
 
 // setup.ts globally stubs `usePantryDataQuery` to always return
@@ -108,8 +109,8 @@ describe('NewItemDialog stories smoke tests', () => {
     expect(await sectionHeading('Tags')).toBeInTheDocument()
     expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(1)
     expect(
-      await screen.findByRole('button', { name: 'Refrigerated' }),
-    ).toHaveAttribute('aria-pressed', 'false')
+      await screen.findByRole('button', { name: 'Preservation: None' }),
+    ).toBeInTheDocument()
   })
 
   it('AfterTemplatePick shows the filled fields and the tag on', async () => {
@@ -123,28 +124,34 @@ describe('NewItemDialog stories smoke tests', () => {
     )
     expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(2000)
     expect(
-      await screen.findByRole('button', { name: 'Refrigerated' }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      await screen.findByRole('button', { name: 'Preservation: Refrigerated' }),
+    ).toBeInTheDocument()
   })
 
-  it('NewTemplateTags shows new badges, new headings and the note', async () => {
+  it('NewTemplateTags shows new tag type rows, new tags and the note', async () => {
     const { container } = render(<NewTemplateTags />)
     await NewTemplateTags.play?.({ canvasElement: container } as never)
     expect(
-      await screen.findByRole('heading', { level: 3, name: 'Category new' }),
+      await screen.findByRole('button', {
+        name: 'Category (new): Drinks (new)',
+      }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Drinks new' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(
-      screen.getByRole('button', { name: 'Food & Dining new' }),
-    ).toHaveAttribute('aria-pressed', 'false')
     expect(
       screen.getByText(
         'When you press Create, these are added to the household too:',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('TagMenuOpen shows the Category menu with the new tags', async () => {
+    const { container } = render(<TagMenuOpen />)
+    await TagMenuOpen.play?.({ canvasElement: container } as never)
+    expect(
+      await screen.findByRole('menuitemcheckbox', { name: 'Drinks new' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Food & Dining new' }),
+    ).toHaveAttribute('aria-checked', 'false')
   })
 
   it('NotConsumable hides the measurement fields', async () => {
