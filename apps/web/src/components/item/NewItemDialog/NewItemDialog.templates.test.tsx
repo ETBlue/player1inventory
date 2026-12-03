@@ -386,6 +386,29 @@ describe('a template pick fills Add Item (F.9)', () => {
     expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(150)
   })
 
+  it('a non-consumable item gets the names and the package unit only', async () => {
+    // T9: with Consumable off, a pick does not set the hidden measurement
+    // fields, so they are still empty when Consumable is turned on again
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    await user.type(box, 'mil')
+    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
+    // Present first: the name and the package unit are set
+    expect(box).toHaveValue('Milk')
+    expect(packageUnit()).toHaveValue('bottle')
+
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('')
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(null)
+    expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(1)
+    expect(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    ).not.toBeChecked()
+  })
+
   it('the template turns on a tag the household has', async () => {
     // Given the household has the template's 冷藏 tag (under 保存方式), and
     // one more tag the template does not name

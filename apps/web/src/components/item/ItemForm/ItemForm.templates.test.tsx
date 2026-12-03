@@ -43,7 +43,8 @@ describe('ItemForm template list guards', () => {
 // with no dialog. Under each field the pick changed, "Was: …" names the
 // SAVED value (design T1), while it differs from the value now (T4) and is
 // not empty (B8). A second pick keeps it (T5). Save (`savedAt`) clears it.
-// No tags (T13). A non-consumable item gets names and units only (T9).
+// No tags (T13). A non-consumable item gets the names and the package unit
+// only (T9).
 async function pickTemplate(
   initialValues: Partial<ItemFormValues> = {},
   { text = 'milk', row = 'Milk · 牛奶' } = {},
@@ -183,5 +184,21 @@ describe('ItemForm template fill (F.8)', () => {
       consumeAmount: 1,
       targetUnit: 'package',
     })
+  })
+
+  it('a non-consumable item does not get the hidden measurement unit or amount', async () => {
+    // Given "Cup", not consumable: the measurement fields are hidden (T9)
+    const { user, onSubmit } = await pickTemplate({
+      names: { en: 'Cup' },
+      consumable: false,
+    })
+    expect(screen.queryByLabelText(/^measurement unit$/i)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    const saved = elementAt(onSubmit.mock.calls, 0)[0]
+    // Present first: the pick did set the names
+    expect(saved.names).toEqual({ en: 'Milk', tw: '牛奶' })
+    // Then Save writes no value the person cannot see
+    expect(saved.measurementUnitNames).toEqual({})
+    expect(saved.amountPerPackage).toBe('')
   })
 })

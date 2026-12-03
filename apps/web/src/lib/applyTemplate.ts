@@ -99,9 +99,12 @@ function templateTagTypesByKey(
 // The template fill form (plan task F.4; design decisions T1–T9)
 
 /**
- * What a pick sets (T9). Names always; each unit only when the template
- * has it; the consume amount and `targetUnit` only for a consumable item
- * (a non-consumable item counts whole packages). Never `consumable`.
+ * What a pick sets (T9). Names always; the package unit when the template
+ * has it. For a consumable item only: the measurement unit and the amount
+ * per package when the template has them, the consume amount and
+ * `targetUnit`. A non-consumable item counts whole packages and hides its
+ * measurement fields, so a pick leaves them alone: Save writes no value the
+ * person cannot see. Never `consumable`.
  */
 export interface TemplateFill {
   names: Required<LocalizedNames>
@@ -132,11 +135,11 @@ export function templateFill(
   } = entry.template
   fill.tagKeys = [...tagKeys]
   if (packageUnit !== undefined) fill.packageUnitNames = unitNames(packageUnit)
-  if (measurementUnit !== undefined) {
-    fill.measurementUnitNames = unitNames(measurementUnit)
-  }
-  if (amountPerPackage !== undefined) fill.amountPerPackage = amountPerPackage
   if (opts.consumable) {
+    if (measurementUnit !== undefined) {
+      fill.measurementUnitNames = unitNames(measurementUnit)
+    }
+    if (amountPerPackage !== undefined) fill.amountPerPackage = amountPerPackage
     fill.consumeAmount = consumeAmount
     fill.targetUnit = targetUnit
   }

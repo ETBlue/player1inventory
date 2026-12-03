@@ -90,14 +90,16 @@ describe('templateFill', () => {
     expect(fill.measurementUnitNames).toEqual({ en: 'mL', tw: '毫升' })
   })
 
-  it('a non-consumable item gets names and units only', () => {
-    // T9: a template must not move a cup to a measurement unit
+  it('a non-consumable item gets the names and the package unit only', () => {
+    // T9: a template must not move a cup to a measurement unit. The
+    // measurement fields are hidden for a non-consumable item, so a pick
+    // must not set them either.
     const fill = templateFill(MILK, { consumable: false })
-    expect(Object.keys(fill)).not.toContain('consumeAmount')
-    expect(Object.keys(fill)).not.toContain('targetUnit')
+    expect(Object.keys(fill).sort()).toEqual(
+      ['names', 'packageUnitNames', 'tagKeys'].sort(),
+    )
     expect(fill.names).toEqual({ en: 'Milk', tw: '牛奶' })
     expect(fill.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
-    expect(fill.measurementUnitNames).toEqual({ en: 'mL', tw: '毫升' })
   })
 
   it('a tag entry fills names only', () => {
