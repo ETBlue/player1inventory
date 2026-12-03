@@ -614,11 +614,19 @@ function CookingPage() {
                     {highlight(displayName(recipe), q)}
                   </Link>
                 </CardTitle>
-                {/* Chevron: toggles expand/collapse */}
+                {/* Chevron: toggles expand/collapse. `aria-expanded` says
+                    the state; the label alone ("Expand" / "Collapse") does
+                    not say that a region opens. `aria-controls` names the
+                    item list only while it is rendered: an id of an element
+                    that is not there is not a valid reference. */}
                 <Button
                   size="icon-sm"
                   variant="neutral-ghost"
                   className="shrink-0 -m-2"
+                  aria-expanded={isExpanded}
+                  aria-controls={
+                    isExpanded ? `recipe-items-${recipe.id}` : undefined
+                  }
                   aria-label={t(
                     isExpanded
                       ? 'cooking.recipe.collapseName'
@@ -707,7 +715,7 @@ function CookingPage() {
           </Card>
         </div>
         {isExpanded && (
-          <div className="space-y-px">
+          <div id={`recipe-items-${recipe.id}`} className="space-y-px">
             {recipe.items.length === 0 && (
               <p className="text-sm text-foreground-muted px-4">
                 {t('cooking.recipe.noItems')}
