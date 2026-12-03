@@ -54,6 +54,7 @@
     },
     "nameInLanguage": "{{label}}（{{language}}）",
     "templateFill": {
+      "was": "原本：{{value}}",
       "newTag": "新"
     },
     "templateApply": {

@@ -149,7 +149,7 @@ export function ApplyItemTemplateDialog({
     }
     // The chosen tags that were made (all of them, unless a create failed)
     const made = pending.missing.flatMap((row) => {
-      const id = result.tagIds[row.key]
+      const id = result.made.tags[row.key]
       return id === undefined ? [] : [{ ...row, tagId: id }]
     })
     const next: ApplyCurrent = {
