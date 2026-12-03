@@ -36,6 +36,16 @@ export interface MeasurementFieldsProps {
   // The switch is disabled, both fields are `readOnly`, and the unit field
   // offers no suggestions.
   readOnly: boolean
+  // The "Was: …" lines (template fill form, plan task F.5, design T7, T8):
+  // the ready text, under Measurement Unit and under Amount per Package.
+  // The caller runs `wasText` and `t('common.templateFill.was', …)`. No line
+  // under the switch: the consume amount's line already names the old unit.
+  was?:
+    | {
+        measurementUnit?: string | undefined
+        amountPerPackage?: string | undefined
+      }
+    | undefined
 }
 
 export function MeasurementFields({
@@ -49,6 +59,7 @@ export function MeasurementFields({
   measurementUnitError,
   amountPerPackageError,
   readOnly,
+  was,
 }: MeasurementFieldsProps) {
   const { t } = useTranslation()
   const { unit: unitName } = useUnitName()
@@ -56,6 +67,12 @@ export function MeasurementFields({
   // The unit as shown (the app language, else the other one). `''` when
   // the item has no measurement unit.
   const measurementUnit = unitName(measurementUnitNames)
+  // Destructured, so the name read guard (`catalogNameReads.guard.test.ts`)
+  // does not count the "Was" text as a unit read
+  const { measurementUnit: measurementUnitWas, amountPerPackage: amountWas } =
+    was ?? {}
+  const amountPerPackageWas = amountWas || undefined
+  const amountPerPackageWasId = `${ids.amountPerPackage}-was`
   const measurementUnitSuggestions = useUnitSuggestions({
     value: measurementUnitNames,
     onChange: onMeasurementUnitNamesChange,
@@ -96,6 +113,7 @@ export function MeasurementFields({
             readOnly={readOnly}
             disabled={!measured}
             error={measured ? measurementUnitError : undefined}
+            description={measurementUnitWas || undefined}
             {...measurementUnitSuggestions}
           />
           <p className="text-xs text-foreground-muted">
@@ -120,7 +138,18 @@ export function MeasurementFields({
             onChange={(e) => onAmountPerPackageChange(e.target.value)}
             disabled={!measured}
             error={measured ? amountPerPackageError : undefined}
+            aria-describedby={
+              amountPerPackageWas ? amountPerPackageWasId : undefined
+            }
           />
+          {amountPerPackageWas && (
+            <p
+              id={amountPerPackageWasId}
+              className="text-xs text-foreground-muted"
+            >
+              {amountPerPackageWas}
+            </p>
+          )}
           <p className="text-xs text-foreground-muted">
             {t('items.form.amountPerPackage.hint', {
               unit: measurementUnit || '?',

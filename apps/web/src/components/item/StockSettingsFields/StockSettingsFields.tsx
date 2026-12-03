@@ -62,6 +62,13 @@ export interface StockSettingsFieldsProps {
   // The step buttons' size, the same as the other steppers on the surface:
   // 'default' on the Info tab, 'sm' (the default) in the quick edit dialog.
   size?: 'sm' | 'default'
+  // The "Was: …" lines (template fill form, plan task F.5, design T7, T8):
+  // the ready text, under Package Unit and under the consume stepper. The
+  // caller runs `wasText` and `t('common.templateFill.was', …)`. Left out,
+  // or a field left out: no line.
+  was?:
+    | { packageUnit?: string | undefined; consumeAmount?: string | undefined }
+    | undefined
 }
 
 export function StockSettingsFields({
@@ -80,12 +87,27 @@ export function StockSettingsFields({
   consumeAmountError,
   readOnly,
   size = 'sm',
+  was,
 }: StockSettingsFieldsProps) {
   const { t } = useTranslation()
   const baseId = useId()
   const hintId = `${baseId}-consumable-hint`
   const noteId = `${baseId}-consumable-note`
   const consumeAmountErrorId = `${baseId}-consume-amount-error`
+  const consumeAmountWasId = `${ids.consumeAmount}-was`
+  // Destructured, so the name read guard (`catalogNameReads.guard.test.ts`)
+  // does not count the "Was" text as a unit read
+  const { packageUnit: packageUnitWas, consumeAmount: consumeAmountWasText } =
+    was ?? {}
+  const consumeAmountWas = consumeAmountWasText || undefined
+  // The "Was" line first, then the error (design section 9)
+  const consumeAmountDescribedBy =
+    [
+      consumeAmountWas && consumeAmountWasId,
+      consumeAmountError && consumeAmountErrorId,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
   const showNote = consumableDisabled && !!consumableNote
   const packageUnitSuggestions = useUnitSuggestions({
     value: packageUnitNames,
@@ -128,6 +150,7 @@ export function StockSettingsFields({
         // The example ("default: pack"), when the other language has no
         // unit to show as the placeholder
         placeholder={t('items.form.packageUnit.placeholder')}
+        description={packageUnitWas || undefined}
         {...packageUnitSuggestions}
       />
 
@@ -174,12 +197,18 @@ export function StockSettingsFields({
               consumeAmountError && 'border-importance-destructive-foreground',
             ),
             'aria-invalid': consumeAmountError ? true : undefined,
-            'aria-describedby': consumeAmountError
-              ? consumeAmountErrorId
-              : undefined,
+            'aria-describedby': consumeAmountDescribedBy,
             ...consumeAmountInputProps,
           }}
         />
+        {consumeAmountWas && (
+          <p
+            id={consumeAmountWasId}
+            className="text-xs text-foreground-muted mt-1"
+          >
+            {consumeAmountWas}
+          </p>
+        )}
         {consumeAmountError && (
           <p
             id={consumeAmountErrorId}

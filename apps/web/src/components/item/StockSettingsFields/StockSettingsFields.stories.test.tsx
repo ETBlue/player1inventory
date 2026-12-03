@@ -12,6 +12,7 @@ const {
   ConsumeAmountError,
   MeasuredStep,
   ConsumableBlocked,
+  WithWasLines,
 } = composeStories(stories)
 
 describe('StockSettingsFields stories smoke tests', () => {
@@ -68,5 +69,16 @@ describe('StockSettingsFields stories smoke tests', () => {
       screen.getByText(/To make it not consumable, use the item's Info tab/),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Amount per Consume (ml)')).toHaveValue(50)
+  })
+
+  it('WithWasLines shows both "Was" lines, each naming its field', () => {
+    render(<WithWasLines />)
+    expect(screen.getByText('Was: can · 罐')).toBeInTheDocument()
+    expect(screen.getByLabelText('Package Unit')).toHaveAccessibleDescription(
+      /Was: can · 罐/,
+    )
+    expect(
+      screen.getByLabelText('Amount per Consume (mL)'),
+    ).toHaveAccessibleDescription('Was: 1 pack')
   })
 })

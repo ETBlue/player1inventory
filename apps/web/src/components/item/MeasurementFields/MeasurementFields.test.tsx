@@ -189,4 +189,36 @@ describe('MeasurementFields', () => {
       'readonly',
     )
   })
+
+  // Template fill form, plan task F.5: the "Was" lines (design T7, T8).
+  // No line under the Track in measurement switch (T8).
+  describe('the "Was" lines', () => {
+    it('shows "Was: g · 克" under Measurement Unit and names it', () => {
+      renderFields({ was: { measurementUnit: 'Was: g · 克' } })
+      expect(screen.getByText('Was: g · 克')).toBeInTheDocument()
+      expect(
+        screen.getByLabelText('Measurement Unit', { exact: true }),
+      ).toHaveAccessibleDescription(/Was: g · 克/)
+    })
+
+    it('shows the amount per package line and names it on the input', () => {
+      renderFields({ was: { amountPerPackage: 'Was: 500' } })
+      const line = screen.getByText('Was: 500')
+      expect(line).toHaveClass('text-xs', 'text-foreground-muted')
+      expect(
+        screen.getByLabelText(/amount per package/i),
+      ).toHaveAccessibleDescription('Was: 500')
+    })
+
+    it('no line without was, and none under the switch', () => {
+      renderFields({ was: {} })
+      expect(screen.queryByText(/^Was:/)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(/amount per package/i)).not.toHaveAttribute(
+        'aria-describedby',
+      )
+      expect(
+        screen.getByRole('switch', { name: /track in measurement/i }),
+      ).not.toHaveAccessibleDescription(/Was:/)
+    })
+  })
 })

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './MeasurementFields.stories'
 
-const { Packages, Measurement, MeasurementWithErrors, ReadOnly } =
+const { Packages, Measurement, MeasurementWithErrors, ReadOnly, WithWasLines } =
   composeStories(stories)
 
 describe('MeasurementFields stories smoke tests', () => {
@@ -41,5 +41,15 @@ describe('MeasurementFields stories smoke tests', () => {
     expect(screen.getByLabelText(/amount per package/i)).toHaveAttribute(
       'readonly',
     )
+  })
+
+  it('WithWasLines shows both "Was" lines, each naming its field', () => {
+    render(<WithWasLines />)
+    expect(
+      screen.getByLabelText('Measurement Unit', { exact: true }),
+    ).toHaveAccessibleDescription(/Was: g · 克/)
+    expect(
+      screen.getByLabelText('Amount per Package (mL)'),
+    ).toHaveAccessibleDescription('Was: 500')
   })
 })

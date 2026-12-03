@@ -17,6 +17,7 @@ function Controlled(
     | 'measurementUnitError'
     | 'amountPerPackageError'
     | 'readOnly'
+    | 'was'
   >,
 ) {
   const [targetUnit, setTargetUnit] = useState(props.targetUnit)
@@ -41,6 +42,7 @@ function Controlled(
         measurementUnitError={props.measurementUnitError}
         amountPerPackageError={props.amountPerPackageError}
         readOnly={props.readOnly}
+        was={props.was}
       />
     </div>
   )
@@ -91,5 +93,17 @@ export const ReadOnly: Story = {
     measurementUnitNames: { en: 'g', tw: '克' },
     amountPerPackage: '500',
     readOnly: true,
+  },
+}
+
+// After a template pick (template fill form, plan task F.5): Milk set mL
+// and 936; the item had g and 500. A real caller builds the text with
+// `wasText`. No line under the switch (design T8).
+export const WithWasLines: Story = {
+  args: {
+    targetUnit: 'measurement',
+    measurementUnitNames: { en: 'mL', tw: '毫升' },
+    amountPerPackage: '936',
+    was: { measurementUnit: 'Was: g · 克', amountPerPackage: 'Was: 500' },
   },
 }
