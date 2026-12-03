@@ -6,6 +6,24 @@ import tw from './tw.json'
  * Recursively collect all leaf key paths from a nested object.
  * E.g. { a: { b: 'x' } } → ['a.b']
  */
+/** Every leaf `[key path, value]` pair of a locale file. */
+function collectEntries(
+  obj: Record<string, unknown>,
+  prefix = '',
+): Array<[string, unknown]> {
+  const entries: Array<[string, unknown]> = []
+  for (const key of Object.keys(obj)) {
+    const fullKey = prefix ? `${prefix}.${key}` : key
+    const value = obj[key]
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      entries.push(...collectEntries(value as Record<string, unknown>, fullKey))
+    } else {
+      entries.push([fullKey, value])
+    }
+  }
+  return entries
+}
+
 function collectKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const keys: string[] = []
   for (const key of Object.keys(obj)) {
@@ -36,5 +54,22 @@ describe('locale files', () => {
     // Then they are identical
     expect(missingInTw, 'Keys in en.json missing from tw.json').toEqual([])
     expect(missingInEn, 'Keys in tw.json missing from en.json').toEqual([])
+  })
+
+  it('tw.json says vendor as 供應商 only, never 廠商 or 商家', () => {
+    // Given the TW locale file
+    // When looking for the two old words for "vendor"
+    // (owner decision 2026-12-03: vendor is 供應商 in TW)
+    const oldWords = ['廠商', '商家']
+    const withOldWord = collectEntries(tw as Record<string, unknown>)
+      .filter(
+        ([, value]) =>
+          typeof value === 'string' &&
+          oldWords.some((word) => value.includes(word)),
+      )
+      .map(([key, value]) => `${key}: ${String(value)}`)
+
+    // Then no text uses them
+    expect(withOldWord, 'TW texts that say 廠商 or 商家').toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import type { FilterAxis } from '@/lib/shelfUtils'
 import { ShelfFilterPicksDialog } from './ShelfFilterPicksDialog'
@@ -760,5 +761,33 @@ describe('ShelfFilterPicksDialog consumable axis', () => {
       "Could not load this item's recipes or stock, so it cannot be saved.",
     )
     expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+})
+
+describe('ShelfFilterPicksDialog in a TW app', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user sees the vendor choice named 供應商', async () => {
+    // Given a TW app and a shelf rule with a vendor axis
+    await i18n.changeLanguage('tw')
+
+    // When the dialog opens
+    render(
+      <ShelfFilterPicksDialog
+        open
+        itemName="Oat Milk"
+        shelfName="Dairy"
+        axes={[vendorAxis]}
+        onConfirm={vi.fn()}
+        onOpenChange={vi.fn()}
+      />,
+    )
+
+    // Then the vendor choice is named with the TW word for vendor
+    expect(
+      screen.getByRole('radiogroup', { name: '供應商' }),
+    ).toBeInTheDocument()
   })
 })

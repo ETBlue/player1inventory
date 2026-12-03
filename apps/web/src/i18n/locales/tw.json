@@ -93,7 +93,7 @@
   },
   "shopping": {
     "title": "購物",
-    "noVendor": "未指定廠商",
+    "noVendor": "未指定供應商",
     "cartList": {
       "sort": {
         "recent": "最近購買",
@@ -365,7 +365,7 @@
         "markConsumable": "標記為消耗品",
         "markNotConsumable": "標記為非消耗品",
         "title": "將「{{name}}」加入「{{shelf}}」",
-        "vendorAxis": "商家",
+        "vendorAxis": "供應商",
         "recipeAxis": "食譜",
         "met": "已符合：{{name}}",
         "error": "無法加入此貨架，請再試一次。",
