@@ -61,5 +61,4 @@ Mutation checks (each went red):
 
 ## PR / commit
 
-Branch `fix/a11y-keyboard-sweep`: `765a246b` (tags), `9ee45858` (toggles). PR: *TBD by the
-main session*.
+Branch `fix/a11y-keyboard-sweep`: `765a246b` (tags), `9ee45858` (toggles). PR: #480.
