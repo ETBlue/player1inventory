@@ -15,7 +15,33 @@ describe('GroupCard', () => {
     expect(button).toHaveAttribute('tabIndex', '0')
   })
 
-  it('keeps descendant text queryable despite aria-label', () => {
+  it('user with a screen reader hears the totals and counts after the group name', () => {
+    // Given a group card with totals, an active count and stock counts
+    render(
+      <GroupCard
+        name="Pasta"
+        itemCount={5}
+        activeCount={2}
+        outOfStockCount={1}
+        lowStockCount={1}
+        onClick={() => {}}
+        totalPackedQuantity={5}
+        totalTargetInPacks={9}
+      />,
+    )
+
+    // Then the button's name is still only the group name, so a search by
+    // name finds it
+    const button = screen.getByRole('button', { name: 'Pasta' })
+
+    // And its description holds the totals and the counts, so a screen
+    // reader says them after the name
+    expect(button).toHaveAccessibleDescription(
+      '5 / 9 pack 2 / 5 active 1 empty 1 low stock',
+    )
+  })
+
+  it('keeps descendant text queryable inside the button', () => {
     // Given a group card with packed totals and a unit
     render(
       <GroupCard
