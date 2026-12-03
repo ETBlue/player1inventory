@@ -23,6 +23,12 @@ describe('Settings shelves page stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
+  it('Empty shows the empty state, not an Unsorted row', async () => {
+    render(<Empty />)
+    expect(await screen.findByText('No shelves yet')).toBeInTheDocument()
+    expect(screen.queryByText('Unsorted')).not.toBeInTheDocument()
+  })
+
   it('WithShelves renders a seeded shelf name', async () => {
     render(<WithShelves />)
     expect(await screen.findByText(/fridge/i)).toBeInTheDocument()
