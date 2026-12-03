@@ -227,6 +227,7 @@ export function TemplateItemsBrowser({
           variant={filtersVisible ? 'neutral' : 'neutral-ghost'}
           onClick={() => setFiltersVisible((v) => !v)}
           aria-label={t('common.filters')}
+          aria-pressed={filtersVisible}
           className="lg:w-auto lg:px-3"
         >
           <Filter />
@@ -241,6 +242,7 @@ export function TemplateItemsBrowser({
             setSearchVisible((v) => !v)
           }}
           aria-label={t('common.search')}
+          aria-pressed={searchVisible}
           className="lg:w-auto lg:px-3"
         >
           <Search />

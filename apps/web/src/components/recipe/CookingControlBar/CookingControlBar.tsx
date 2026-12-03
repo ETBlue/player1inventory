@@ -181,6 +181,7 @@ export function CookingControlBar({
           size="icon"
           className="lg:w-auto lg:px-3"
           aria-label={t('cookingControlBar.toggleSearch')}
+          aria-pressed={searchVisible}
           onClick={() => {
             if (searchVisible) setParam({ q: '' })
             setSearchVisible((v) => !v)

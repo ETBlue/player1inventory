@@ -1,5 +1,6 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
 
@@ -44,5 +45,20 @@ describe('CookingControlBar stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: /done/i }),
     ).toBeInTheDocument()
+  })
+
+  // A11y keyboard sweep: the search toggle showed on or off by color only
+  it('user hears whether the search toggle is on', async () => {
+    // Given the cooking page with the search row closed
+    const user = userEvent.setup()
+    render(<Default />)
+    const button = await screen.findByRole('button', { name: 'Toggle search' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+
+    // When the user opens the search row
+    await user.click(button)
+
+    // Then the toggle says it is on
+    expect(button).toHaveAttribute('aria-pressed', 'true')
   })
 })

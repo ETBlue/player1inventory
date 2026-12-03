@@ -245,6 +245,7 @@ export function ItemListToolbar({
               variant={isTagsVisible ? 'neutral' : 'neutral-ghost'}
               onClick={() => setIsTagsVisible(!isTagsVisible)}
               aria-label={t('itemListToolbar.toggleRelations')}
+              aria-pressed={isTagsVisible}
               className="lg:w-auto lg:px-3 flex-shrink-0"
             >
               <ListChevronsUpDown />
@@ -258,6 +259,7 @@ export function ItemListToolbar({
               variant={isFiltersVisible ? 'neutral' : 'neutral-ghost'}
               onClick={() => setIsFiltersVisible(!isFiltersVisible)}
               aria-label={t('itemListToolbar.toggleFilters')}
+              aria-pressed={isFiltersVisible}
               className="lg:w-auto lg:px-3 flex-shrink-0"
             >
               <Filter />
@@ -276,6 +278,7 @@ export function ItemListToolbar({
                 setSearchVisible((v) => !v)
               }}
               aria-label={t('itemListToolbar.toggleSearch')}
+              aria-pressed={searchVisible}
               className="lg:w-auto lg:px-3 flex-shrink-0"
             >
               <Search />

@@ -19,11 +19,12 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   createFileRoute,
+  Link,
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
 import { ArrowLeft, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { DeleteButton } from '@/components/shared/DeleteButton'
@@ -100,11 +101,14 @@ function DraggableTagBadge({
   tag,
   tagType,
   depth,
+  instructionsId,
   onDelete,
 }: {
   tag: Tag
   tagType: TagType
   depth: number
+  /** The id of the drag instructions of this tag type card. */
+  instructionsId: string
   /** Left out for a read-only household member: no delete, and no drag. */
   onDelete?: (() => void | Promise<void>) | undefined
 }) {
@@ -140,6 +144,29 @@ function DraggableTagBadge({
 
   const navigate = useNavigate()
 
+  const openTagPage = () => {
+    navigate({
+      to: '/settings/household/tags/$id',
+      params: { id: tag.id },
+    })
+  }
+
+  // dnd-kit's listeners, with Enter taken first (see the keyboard note below).
+  // The handler sits inside the spread object, the same way dnd-kit's own
+  // handlers do. dnd-kit's `attributes` give the wrapper role="button" and
+  // tabIndex 0.
+  const dragListeners = {
+    ...listeners,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && !isDragging) {
+        event.preventDefault()
+        if (!event.repeat) openTagPage()
+        return
+      }
+      listeners?.onKeyDown?.(event)
+    },
+  }
+
   // Note: Drag listeners and attributes are scoped to the TagBadge wrapper only,
   // so that the DeleteButton is a sibling (not nested inside an interactive element).
   // This avoids the nested-interactive a11y violation while preserving drag behavior.
@@ -148,6 +175,14 @@ function DraggableTagBadge({
   // - Short pointer movements (< 8px) trigger click navigation
   // - Longer movements (≥ 8px) trigger drag-and-drop
   // This allows both click-to-navigate and drag-to-move behaviors to coexist.
+  //
+  // Keyboard (a11y sweep, docs/global/bugs/2026-12-03-bug-a11y-keyboard-sweep.md):
+  // - A tag that can be dragged: Enter opens the tag page, Space picks it up.
+  //   dnd-kit's keyboard sensor starts a drag on Enter AND Space, so Enter is
+  //   taken here first and never reaches dnd-kit. While a drag runs, Enter is
+  //   passed on, so it still drops the tag.
+  // - A tag that cannot be dragged (a household member, or a child tag): a
+  //   real link, so it takes the focus and Enter opens the page.
   return (
     <div
       ref={setNodeRef}
@@ -169,24 +204,33 @@ function DraggableTagBadge({
       {depth > 0 && (
         <div className="absolute w-2 h-px bg-accessory-default -left-2" />
       )}
-      <div
-        className="inline-flex"
-        {...(isDragDisabled ? {} : attributes)}
-        aria-describedby={isDragDisabled ? undefined : 'dnd-instructions'}
-        {...(isDragDisabled ? {} : listeners)}
-      >
-        <TagBadge
-          tag={tag}
-          tagType={tagType}
-          className={`z-10 rounded-tr-none rounded-br-none`}
-          onClick={() => {
-            navigate({
-              to: '/settings/household/tags/$id',
-              params: { id: tag.id },
-            })
-          }}
-        />
-      </div>
+      {isDragDisabled ? (
+        <Link
+          to="/settings/household/tags/$id"
+          params={{ id: tag.id }}
+          className="inline-flex rounded-full"
+        >
+          <TagBadge
+            tag={tag}
+            tagType={tagType}
+            className={`z-10 rounded-tr-none rounded-br-none cursor-pointer`}
+          />
+        </Link>
+      ) : (
+        <div
+          className="inline-flex"
+          {...attributes}
+          aria-describedby={instructionsId}
+          {...dragListeners}
+        >
+          <TagBadge
+            tag={tag}
+            tagType={tagType}
+            className={`z-10 rounded-tr-none rounded-br-none`}
+            onClick={openTagPage}
+          />
+        </div>
+      )}
       {onDelete && (
         <DeleteButton
           trigger={<X />}
@@ -236,6 +280,9 @@ function DroppableTagTypeCard({
 }) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  // One id per card: every tag type card has its own instructions, and a
+  // fixed id was repeated once per card
+  const instructionsId = useId()
   const { setNodeRef } = useDroppable({
     id: tagType.id,
   })
@@ -288,9 +335,9 @@ function DroppableTagTypeCard({
         </div>
       </CardHeader>
       <CardContent ref={setNodeRef} className="pl-6">
-        <p className="sr-only" id="dnd-instructions">
-          Press Space or Enter to pick up a tag, use arrow keys to move it, and
-          press Space or Enter again to drop it.
+        <p className="sr-only" id={instructionsId}>
+          Press Enter to open a tag. Press Space to pick up a tag, use arrow
+          keys to move it, and press Space or Enter again to drop it.
         </p>
         <SortableContext
           items={sortedTypeTags.map((tag) => tag.id)}
@@ -303,6 +350,7 @@ function DroppableTagTypeCard({
                 tag={tag}
                 tagType={tagType}
                 depth={tag.depth}
+                instructionsId={instructionsId}
                 onDelete={onDeleteTag ? () => onDeleteTag(tag.id) : undefined}
               />
             ))}

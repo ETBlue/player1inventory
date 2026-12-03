@@ -22,6 +22,15 @@ Back button and post-action navigation use `useAppNavigation()`: the one Back ru
 
 **Entry point:** Click tag badge on tags list page (`/settings/household/tags`) to navigate to tag detail page.
 
+**Keyboard on the tags list** (a11y sweep, 2026-12-03, `docs/global/bugs/2026-12-03-bug-a11y-keyboard-sweep.md`):
+
+| Tag | Tab stop | Enter | Space |
+|---|---|---|---|
+| can be dragged (owner or manager, top-level tag) | the dnd-kit wrapper (`role="button"`, "sortable") | opens the tag page; during a drag it drops the tag | picks the tag up for a drag |
+| cannot be dragged (a household `member`, or any child tag) | a real `Link` | opens the tag page | nothing |
+
+dnd-kit's keyboard sensor starts a drag on Enter AND Space. `DraggableTagBadge` puts its own `onKeyDown` into the `listeners` object it spreads: Enter is taken first while no drag runs, and every other key goes on to dnd-kit. Each tag type card has its own drag instructions id (`useId()`); the text says "Press Enter to open a tag. Press Space to pick up a tag…". Tests: `tags/index.keyboard.test.tsx` (manager and member, top-level and child tag, Space then Enter); E2E in `e2e/tests/settings/tags.spec.ts` (*user can open a tag from the keyboard on the tags list*, local and cloud).
+
 **Nested tags**: Tags support a `parentId` field. Child tags appear indented under their parent in the list and filter dropdown, with tree connector lines (vertical `border-r` per ancestor level + horizontal connector). The parent selector is a Select in `TagInfoForm` showing tags of the same type. When deleting a parent tag that has children, a cascade-or-orphan dialog appears (cascade deletes children; orphan unsets their parentId). `useTagsWithDepth` computes `depth` for each tag via a depth-first traversal.
 
 **Tag type creation and editing**: "New Tag Type" button opens a top-bar dialog (`TagTypeInfoForm`) instead of an inline input. Edit tag type (name + color) via the pencil icon on each tag type card, also using `TagTypeInfoForm`. Both paths share the same form component.
