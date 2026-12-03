@@ -799,3 +799,26 @@ with "Was" lines; docs are complete.
 6. As a household `member`: no template list, no Add Item sections.
 7. Cloud: Create with a missing template tag while offline, then online again: the alert,
    then Create makes each tag once.
+
+## As built / corrections
+
+Written in task F.12 from the commits of each task. "As planned" means no difference was
+found in the commit. Commits: F.1 `a70024fa`, F.2 `617cbf63`, F.3 `dfee17b8`, F.4
+`be781d6c`, F.5 `80797575`, F.6 `c0aa062e`, F.7 `d02de1b8`, F.8 `7cc5dc7d`, F.9 `f744c650`,
+F.10 `da48b257`, F.11 to F.12: see the PR.
+
+| Task | As built, and what differs from this plan |
+|---|---|
+| F.1 | As planned. The line's id is `${id}-was`; the input names it in `aria-describedby` after the `inputProps` id and before the error id. Stories `WithWasLine`, `FoldOpenFromParent` |
+| F.2 | As planned. `MeasurementFields` calls `useUnitSuggestions` itself. The guard lists one unit read in it: the element id `ids.measurementUnit` |
+| F.3 | Two exports, not one: `TagTypeBadges` draws given rows and reads no data (Add Item needs it for a NEW tag type, which has no id), `TagTypeSection` reads the tags of a stored type. `mergePlannedRows` is exported and pure. The key `common.templateFill.newTag` was added here, not in F.10 |
+| F.4 | `made` is `{ tagTypes, tags }` (two maps, by key), as design section 6 says. Until F.11 `ApplyItemTemplateDialog` read `result.made.tags` |
+| F.5 | `was` is destructured in both components, so the catalog name read guard does not count `was.packageUnit` or `was.measurementUnit` as unit reads |
+| F.6 | The pick logic is ONE shared hook, `useNameTemplateFill` (`components/shared/TemplateSuggestions/`), not code in each form. **Correction:** step 2 said "clear the memory where the form resets its saved baseline"; the hook cleared it in an effect whenever the saved map changed. That gave two gaps (a failed save in `TagInfoForm` lost the line; a Save that kept the name kept the memory). Both fixed in F.12 (see below) |
+| F.7 | As planned, with one helper added: `namesForCreate(text, language, names)` in `lib/nameField.ts` (the map when it has a name, else the typed text under the app language). The item Tags and Vendors tabs use it |
+| F.8 | As planned. The "Was" lines read `baseValues`; Save (`savedAt`) and a reset clear them. Only the name fold opens after a pick; the unit folds stay closed (see F.12, gap 4) |
+| F.9 | Two additions: Create is off while a field has an error (the checks of `ItemForm`: consume amount above 0, and the measurement unit and amount per package while tracked in a measurement unit); and the consume amount's typed draft is a COPY of `ItemForm`'s `numericInputProps` rule for one field, not a moved helper. **Gap left:** Create while the tag lists load dropped the template tags (fixed in F.12) |
+| F.10 | A `FORBIDDEN` tag create shows `settings.catalogReadOnlyItem`, not `items.addDialog.tagsCreateFailed` (pressing Create again would not help). Stories `NewTemplateTags`. The test file holds a `tagsGate` to make the tag lists fail or stay stale |
+| F.11 | As planned. 29 keys removed (18 + 9 + 2). Web tests 5703 / 498 files before, 5638 / 494 after: 29 tests in the two dialog folders, 36 in `lib/applyTemplate.test.ts` (20 left: 2 `matchTemplateTags`, 18 for the fill rule). `ItemSettings` had no user outside the old tests, so it went too |
+| F.12 | The 8 E2E tests rewritten, 2 new E2E tests (*user sees the old values under the fields after picking a template on the Info tab*, *user can reach Create in a long Add Item on a phone*), the cloud and `a11y.spec.ts` scans now cover Add Item after a pick and the Info tab with a "Was" line. Gaps 1 to 3 of the earlier tasks are fixed, with tests; gap 4 is a known gap in the design. One new key, `items.addDialog.tagsLoading`. **Corrections:** the plan's Info tab test said "seed milk with bottle and consume 1" and expected "Was: 1 pack"; with a bottle unit the line reads "Was: 1 bottle", so the seed has no package unit. The plan's risk table said the scan of Add Item's tag badges needs `checkA11yAllowingKnownTagBadgeDefects` or a dialog form of it. Not needed: with plain `checkDialogA11y` (no tag badge exclusion) the light scan passes, because the Milk template's new tag types get template colours that pass. Measured by running the light scan with no exclusion |
+

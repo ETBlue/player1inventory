@@ -1,6 +1,7 @@
 # Design: a template fills the form (Add Item and the edit forms)
 
-Status: approved by the owner on 2026-12-04; 🔲 Pending implementation. Branch
+Status: approved by the owner on 2026-12-04; implemented on the branch (tasks F.1–F.12, see
+*As built* at the end), PR open, not merged. Branch
 `feature/template-fill-form`, from `develop` at `43ac536b`. Brainstorming log:
 [`2026-12-04-brainstorming-template-fill-form.md`](2026-12-04-brainstorming-template-fill-form.md).
 Plan: [`2026-12-04-template-fill-form-plan.md`](2026-12-04-template-fill-form-plan.md).
@@ -316,6 +317,13 @@ failure; drop `made` from the retry (a tag is created twice).
 
 Known gaps:
 
+- **The unit folds on the item Info tab stay closed after a pick** (found in task F.8,
+  decided in task F.12: left as is). Only the NAME fold opens (T12). A pick sets both
+  languages of each unit, but the person sees only the app-language unit and its "Was" line
+  until they open that fold. This follows T7: one "Was" line per field, under the
+  app-language input, and "the fold can stay closed in edit forms". A unit has no other
+  language to type by hand (a pick from the unit table sets both), so an open unit fold would
+  show one more field and nothing to check. Add Item opens no unit fold either.
 - **Cloud `useCreateTag` does not wait for its refetch** (from PR 6). Inside one Add Item
   session T16's `made` map covers it. A second Add Item opened right after may, for a moment,
   show a just-made tag as "new"; Create would then find it by name only after the refetch.
@@ -335,3 +343,39 @@ recommended answer):
 1. After a template pick in a create dialog, the person edits the app-language name. Keep
    the other language, which the open fold shows (T23), or drop it as PR 6 does?
    **Recommended: keep.**
+
+## As built (tasks F.1–F.12)
+
+Built on `feature/template-fill-form`, 2026-12-04, as one web-only PR. No server change, no
+migration, no Dexie version. Corrections per task are in the plan's *As built / corrections*.
+
+| Part | Where | Task |
+|---|---|---|
+| the "Was" slot and the controlled fold | `LocalizedNameField` (`description`, `foldOpen`, `onFoldOpenChange`) | F.1 |
+| the measurement fields | `components/item/MeasurementFields/`, used by `ItemForm` and Add Item | F.2 |
+| the tag badges of one type, with "new" rows | `components/tag/TagTypeSection/` (`TagTypeSection`, `TagTypeBadges`, `mergePlannedRows`) | F.3 |
+| the pure rule | `lib/applyTemplate.ts` (`templateFill`, `rememberFill`, `wasText`, `isCreateDefault`, `matchTemplateTags`); `runTemplateTagPlan` takes and returns `made` | F.4 |
+| "Was" lines on the stock settings | `StockSettingsFields` and `MeasurementFields` take `was` | F.5 |
+| tag, tag type and vendor forms | the shared hook `useNameTemplateFill` (`components/shared/TemplateSuggestions/`) | F.6 |
+| the create name dialogs | `AddNameDialog` (`templateSuggestions={{ kind, names, onNamesChange }}`), `NewVendorDialog`; the callers create with `namesForCreate` (`lib/nameField.ts`) | F.7 |
+| the item Info tab | `ItemForm`: `templateFill` and "Was" lines from `baseValues` | F.8 |
+| Add Item, sections and fill | `NewItemDialog`: Item info, Stock Settings, Tags; `consumable` sent; phone layout | F.9 |
+| Add Item, "new" badges | `NewItemDialog`: `displayPlan`, the note, the create order with `made` and a `running` ref | F.10 |
+| the deletes | `ApplyTemplateDialog`, `ApplyItemTemplateDialog`, `CreateTemplateTagsDialog`, the row rule, 29 i18n keys | F.11 |
+| E2E, a11y, three gap fixes | `catalog-names.spec.ts`, `a11y.spec.ts` (`scanTemplateFill`); `useNameTemplateFill.forget()` and the saved-map rule; Add Item waits for the tag lists | F.12 |
+
+**Known gaps fixed in task F.12** (each with a test that went red without the fix):
+
+| Gap | Fix |
+|---|---|
+| `TagInfoForm`: after a failed save the form put its saved baseline back, but the hook had already cleared its memory, so the "Was" line did not come back | the memory holds the saved map of the pick; the line shows only while the saved map still equals it |
+| a form whose Save keeps the name (a tag type or parent change) kept the memory, so a name typed after that Save showed "Was: …" again | `useNameTemplateFill` returns `forget()`; `TagInfoForm` calls it after a Save that worked |
+| Add Item: Create pressed while the tag lists were still loading left every template tag out of the item | while a pick has offered template tags and the lists load, Create (button, Create row, Enter) is off, and the Tags section says `items.addDialog.tagsLoading`, named by the button's `aria-describedby` |
+
+**One new i18n key** beyond the plan's 16: `items.addDialog.tagsLoading` ("Loading the
+tags. You can create the item when they are loaded." / 「正在載入標籤。載入後才能建立品項。」,
+a TW draft, D23).
+
+**T23** follows the recommended answer (keep the other language after editing the name). The
+owner has not answered open question 1 yet.
+
