@@ -55,7 +55,8 @@
     "nameInLanguage": "{{label}} ({{language}})",
     "templateFill": {
       "was": "Was: {{value}}",
-      "newTag": "new"
+      "newTag": "new",
+      "nameSeparator": ", "
     },
     "templateApply": {
       "title": "Use template: {{name}}",
@@ -356,7 +357,15 @@
       "createFailed": "Could not create {{name}}. Please try again.",
       "infoHeading": "Item info",
       "tagsHeading": "Tags",
-      "tagsLoadFailed": "The tags could not be loaded, so none are offered."
+      "tagsLoadFailed": "The tags could not be loaded, so none are offered.",
+      "newRowsNote": "When you press Create, these are added to the household too:",
+      "newTags_one": "Tag: {{names}}",
+      "newTags_other": "Tags: {{names}}",
+      "newParentTags_one": "Parent tag: {{names}}",
+      "newParentTags_other": "Parent tags: {{names}}",
+      "newTagTypes_one": "Tag type: {{names}}",
+      "newTagTypes_other": "Tag types: {{names}}",
+      "tagsCreateFailed": "Some tags could not be created, so the item was not created. Press Create to try again."
     },
     "searchTail": {
       "rowAction": "{{action}}: {{name}}",

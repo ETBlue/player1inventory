@@ -204,6 +204,24 @@ export const AfterTemplatePick: Story = {
   },
 }
 
+// Template fill form task F.10: a household with no tags picks Soy Milk.
+// Its two tags show as selected "new" badges under two new tag type
+// headings, Drinks's parent Food & Dining shows off, and a note lists what
+// Create adds.
+export const NewTemplateTags: Story = {
+  render: () => <DialogHarness />,
+  play: async () => {
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'soy',
+    )
+    await user.click(
+      await screen.findByRole('option', { name: 'Soy Milk · 豆漿' }),
+    )
+  },
+}
+
 // Consumable turned off: the measurement fields hide, like on the Info tab.
 export const NotConsumable: Story = {
   render: () => <DialogHarness initialName="Cup" withTags />,

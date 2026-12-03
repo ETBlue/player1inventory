@@ -55,7 +55,8 @@
     "nameInLanguage": "{{label}}（{{language}}）",
     "templateFill": {
       "was": "原本：{{value}}",
-      "newTag": "新"
+      "newTag": "新",
+      "nameSeparator": "、"
     },
     "templateApply": {
       "title": "套用範本：{{name}}",
@@ -356,7 +357,15 @@
       "createFailed": "無法建立「{{name}}」，請再試一次。",
       "infoHeading": "品項資訊",
       "tagsHeading": "標籤",
-      "tagsLoadFailed": "無法載入標籤，所以不提供標籤。"
+      "tagsLoadFailed": "無法載入標籤，所以不提供標籤。",
+      "newRowsNote": "按下「建立」時，也會在家庭中新增：",
+      "newTags_one": "標籤：{{names}}",
+      "newTags_other": "標籤：{{names}}",
+      "newParentTags_one": "上層標籤：{{names}}",
+      "newParentTags_other": "上層標籤：{{names}}",
+      "newTagTypes_one": "標籤類型：{{names}}",
+      "newTagTypes_other": "標籤類型：{{names}}",
+      "tagsCreateFailed": "有些標籤無法建立，所以品項也未建立。請再按一次「建立」。"
     },
     "searchTail": {
       "rowAction": "{{action}}：{{name}}",

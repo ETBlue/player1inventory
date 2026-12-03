@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -31,8 +31,10 @@ vi.mock('@/hooks/usePermissions', async (importOriginal) => {
   }
 })
 
-// Lets a test make the tag list fail (design T24)
-const tagsGate = { fail: false }
+// Lets a test make the tag list fail (design T24), or hold both tag lists at
+// what they were before the dialog made a tag: a list that has not refetched
+// yet, the way a cloud list can be (design T16)
+const tagsGate = { fail: false, stale: false }
 vi.mock('@/hooks/useTags', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/hooks/useTags')>()
   return {
@@ -40,8 +42,17 @@ vi.mock('@/hooks/useTags', async (importOriginal) => {
     useTags: () => {
       // The real hook always runs, so the hook order never changes
       const live = real.useTags()
-      return tagsGate.fail
-        ? { ...live, data: undefined, isLoading: false, isError: true }
+      if (tagsGate.fail) {
+        return { ...live, data: undefined, isLoading: false, isError: true }
+      }
+      return tagsGate.stale
+        ? { ...live, data: [], isLoading: false, isError: false }
+        : live
+    },
+    useTagTypes: () => {
+      const live = real.useTagTypes()
+      return tagsGate.stale
+        ? { ...live, data: [], isLoading: false, isError: false }
         : live
     },
   }
@@ -56,10 +67,14 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 const onOpenChange = vi.fn()
 
+// The last dialog's query client, so a test can refetch the tag lists
+let renderedQueryClient: QueryClient | undefined
+
 function renderDialog() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  renderedQueryClient = queryClient
   return render(
     <QueryClientProvider client={queryClient}>
       <ActiveLocationProvider>
@@ -77,6 +92,8 @@ beforeEach(async () => {
   navigate.mockClear()
   onOpenChange.mockClear()
   tagsGate.fail = false
+  tagsGate.stale = false
+  vi.restoreAllMocks()
 })
 
 afterEach(() => {
@@ -374,7 +391,11 @@ describe('a template pick fills Add Item (F.9)', () => {
       names: { tw: '冷藏' },
       typeId: type.id,
     })
-    await createTag({ name: '冷凍', names: { tw: '冷凍' }, typeId: type.id })
+    const frozen = await createTag({
+      name: '冷凍',
+      names: { tw: '冷凍' },
+      typeId: type.id,
+    })
     const { user } = await pickMilk()
 
     // Then 冷藏 is on and 冷凍 is not (T19)
@@ -389,7 +410,9 @@ describe('a template pick fills Add Item (F.9)', () => {
     await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
     await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
     const [item] = await db.items.toArray()
-    expect(item?.tagIds).toEqual([fridge.id])
+    // (The template's Drinks tag is new, so Create makes it too: task F.10)
+    expect(item?.tagIds).toContain(fridge.id)
+    expect(item?.tagIds).not.toContain(frozen.id)
   })
 
   it('editing the name after a pick keeps the other name', async () => {
@@ -444,5 +467,289 @@ describe('a template pick fills Add Item (F.9)', () => {
     await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
     const [item] = await db.items.toArray()
     expect(item?.tagIds).toEqual([])
+  })
+})
+
+// Template fill form task F.10 (design B3, B4, B9, B10, T16, T17, T19, T20,
+// T25): template tags the household lacks show as "new" badges, a note
+// names what Create adds, and Create makes them before the item.
+describe('template tags the household does not have (F.10)', () => {
+  async function pickMilk() {
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'mil')
+    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
+    return { user, box }
+  }
+  const badge = (name: string) => screen.findByRole('button', { name })
+  const NOTE = 'When you press Create, these are added to the household too:'
+  const createMilk = () => screen.getByRole('button', { name: 'Create "Milk"' })
+  const tagByEn = async (en: string) =>
+    (await db.tags.toArray()).find((tag) => tag.names?.en === en)
+
+  it('user sees a missing template tag as a selected new badge under its type', async () => {
+    // Given the household has the template's type 保存方式, with 冷凍 only
+    const type = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    await createTag({ name: '冷凍', names: { tw: '冷凍' }, typeId: type.id })
+    await pickMilk()
+
+    // Then Refrigerated is a selected "new" badge under 保存方式
+    const fridge = await badge('Refrigerated new')
+    expect(fridge).toHaveAttribute('aria-pressed', 'true')
+    const section = fridge.closest('.space-y-1') as HTMLElement
+    expect(
+      within(section).getByRole('button', { name: '冷凍' }),
+    ).toBeInTheDocument()
+    // And no new 保存方式 heading is made for it
+    expect(
+      screen.queryByRole('heading', { name: 'Preservation new' }),
+    ).toBeNull()
+  })
+
+  it('a missing tag type shows as a new heading', async () => {
+    // Given a household with no tags and no tag types
+    await pickMilk()
+    expect(
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Preservation new',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Category new' }),
+    ).toBeInTheDocument()
+    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a parent no template listed shows as a new badge, off', async () => {
+    await pickMilk()
+    // Drinks needs its parent Food & Dining (T20)
+    expect(await badge('Food & Dining new')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('the note names the tags, parent tags and tag types Create adds', async () => {
+    await pickMilk()
+    const note = (await screen.findByText(NOTE)).closest('p') as HTMLElement
+    expect(note).toHaveTextContent('Tags: Refrigerated, Drinks')
+    expect(note).toHaveTextContent('Parent tag: Food & Dining')
+    expect(note).toHaveTextContent('Tag types: Preservation, Category')
+    // Every new badge names the note
+    expect(await badge('Drinks new')).toHaveAttribute(
+      'aria-describedby',
+      note.id,
+    )
+    expect(await badge('Food & Dining new')).toHaveAttribute(
+      'aria-describedby',
+      note.id,
+    )
+  })
+
+  it('turning a new badge off removes it from the note and it is not created', async () => {
+    const { user } = await pickMilk()
+    await user.click(await badge('Drinks new'))
+    const note = (await screen.findByText(NOTE)).closest('p') as HTMLElement
+    expect(note).toHaveTextContent('Tag: Refrigerated')
+    expect(note).not.toHaveTextContent('Drinks')
+    expect(note).not.toHaveTextContent('Food & Dining')
+    expect(note).toHaveTextContent('Tag type: Preservation')
+    expect(note).not.toHaveTextContent('Category')
+
+    await user.click(createMilk())
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    expect((await db.tags.toArray()).map((tag) => tag.names?.en)).toEqual([
+      'Refrigerated',
+    ])
+    expect(await db.tagTypes.count()).toBe(1)
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toEqual([(await tagByEn('Refrigerated'))?.id])
+  })
+
+  it('user can create missing template tags with the item', async () => {
+    // Given a household with no tags and no tag types
+    const { user } = await pickMilk()
+    await badge('Drinks new')
+    await user.click(createMilk())
+
+    // Then the types, the parent and the tags exist, with both names
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const types = await db.tagTypes.toArray()
+    const category = types.find((type) => type.names?.en === 'Category')
+    expect(types).toHaveLength(2)
+    expect(await tagByEn('Drinks')).toMatchObject({
+      names: { en: 'Drinks', tw: '飲料' },
+      typeId: category?.id,
+      parentId: (await tagByEn('Food & Dining'))?.id,
+    })
+    expect(await db.tags.count()).toBe(3)
+    // And the item gets the two chosen tags, not the parent
+    const [item] = await db.items.toArray()
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [
+        (await tagByEn('Refrigerated'))?.id,
+        (await tagByEn('Drinks'))?.id,
+      ].sort(),
+    )
+  })
+
+  it('a second pick keeps the first template tags on', async () => {
+    const { user, box } = await pickMilk()
+    // The person turns Drinks off, then picks another template
+    await user.click(await badge('Drinks new'))
+    await user.clear(box)
+    await user.type(box, 'chicken br')
+    await user.click(
+      screen.getByRole('option', { name: 'Chicken Breast · 雞胸肉' }),
+    )
+
+    // The second template's tag turns on; the first template's tags stay,
+    // on or off as the person left them (T19, B10)
+    expect(await badge('Frozen new')).toHaveAttribute('aria-pressed', 'true')
+    expect(await badge('Refrigerated new')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('a tag create failure stops before the item and keeps the values', async () => {
+    // Given the first tag write fails
+    vi.spyOn(db.tags, 'add').mockRejectedValueOnce(new Error('disk full'))
+    const { user, box } = await pickMilk()
+    await badge('Drinks new')
+    await user.click(createMilk())
+
+    // Then the dialog says so, and no item is created (T16, B9)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some tags could not be created, so the item was not created. Press Create to try again.',
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await db.items.count()).toBe(0)
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    // And every value is still there
+    expect(box).toHaveValue('Milk')
+    expect(
+      screen.getByRole('combobox', { name: /^package unit$/i }),
+    ).toHaveValue('bottle')
+    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'true')
+    expect(createMilk()).toBeEnabled()
+  })
+
+  it('Create again creates only what is still missing, then the item', async () => {
+    // Given tag lists that do not refetch (like a cloud list before its
+    // refetch lands), and a second tag write that fails
+    tagsGate.stale = true
+    const realAdd = db.tags.add.bind(db.tags)
+    let tagWrites = 0
+    vi.spyOn(db.tags, 'add').mockImplementation(((
+      ...args: Parameters<typeof realAdd>
+    ) => {
+      tagWrites++
+      if (tagWrites === 2) return Promise.reject(new Error('disk full'))
+      return realAdd(...args)
+    }) as typeof realAdd)
+    const { user } = await pickMilk()
+    await badge('Drinks new')
+
+    // When the first Create fails half way
+    await user.click(createMilk())
+    await screen.findByRole('alert')
+    expect(await db.tagTypes.count()).toBe(2)
+    expect(await db.tags.count()).toBe(1)
+
+    // And the person presses Create again
+    await user.click(createMilk())
+
+    // Then nothing made before is made again, and the item is created
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    expect(await db.tagTypes.count()).toBe(2)
+    expect(await db.tags.count()).toBe(3)
+    const [item] = await db.items.toArray()
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [
+        (await tagByEn('Refrigerated'))?.id,
+        (await tagByEn('Drinks'))?.id,
+      ].sort(),
+    )
+  })
+
+  it('two presses create each tag once', async () => {
+    // Lists that do not refetch, so only the guard stops a second run
+    tagsGate.stale = true
+    await pickMilk()
+    await badge('Drinks new')
+    const create = createMilk()
+
+    // Two presses before React renders again (T17)
+    await act(async () => {
+      create.click()
+      create.click()
+    })
+
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await db.items.count()).toBe(1)
+    expect(await db.tags.count()).toBe(3)
+    expect(await db.tagTypes.count()).toBe(2)
+  })
+
+  it('a tag the household gets after the pick is used, not created', async () => {
+    const { user } = await pickMilk()
+    expect(await badge('Refrigerated new')).toBeInTheDocument()
+
+    // When the household gets 冷藏 (under 保存方式) after the pick, and the
+    // tag lists refetch
+    const type = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    const fridge = await createTag({
+      name: '冷藏',
+      names: { tw: '冷藏' },
+      typeId: type.id,
+    })
+    await act(async () => {
+      await renderedQueryClient?.invalidateQueries()
+    })
+
+    // Then the badge is the household's tag, still on (T25)
+    expect(await badge('冷藏')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.queryByRole('button', { name: 'Refrigerated new' }),
+    ).toBeNull()
+
+    // And Create does not make it again
+    await user.click(createMilk())
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const tags = await db.tags.toArray()
+    expect(tags.filter((tag) => tag.names?.tw === '冷藏')).toHaveLength(1)
+    expect(tags).toHaveLength(3)
+    expect(await db.tagTypes.count()).toBe(2)
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toContain(fridge.id)
+  })
+
+  it('a household member sees no badges', async () => {
+    asHouseholdMember()
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'milk',
+    )
+    expect(
+      await screen.findByText(
+        'Only a household owner or manager can create a new item.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).toBeNull()
+    expect(screen.queryByRole('button', { name: /new$/ })).toBeNull()
   })
 })

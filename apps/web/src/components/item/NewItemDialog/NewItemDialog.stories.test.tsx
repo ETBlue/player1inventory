@@ -17,6 +17,7 @@ const {
   AfterTemplatePick,
   NotConsumable,
   PhoneHeight,
+  NewTemplateTags,
 } = composeStories(stories)
 
 // setup.ts globally stubs `usePantryDataQuery` to always return
@@ -124,6 +125,26 @@ describe('NewItemDialog stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: 'Refrigerated' }),
     ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('NewTemplateTags shows new badges, new headings and the note', async () => {
+    const { container } = render(<NewTemplateTags />)
+    await NewTemplateTags.play?.({ canvasElement: container } as never)
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Category new' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Drinks new' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Food & Dining new' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByText(
+        'When you press Create, these are added to the household too:',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('NotConsumable hides the measurement fields', async () => {

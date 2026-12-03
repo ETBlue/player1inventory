@@ -5,7 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
-import { TagTypeSection } from '@/components/tag/TagTypeSection'
+import {
+  mergePlannedRows,
+  type PlannedTagRow,
+  TagTypeBadges,
+  TagTypeSection,
+} from '@/components/tag/TagTypeSection'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,6 +23,8 @@ import {
 import {
   useAddItemToLocation,
   useCreateItem,
+  useCreateTag,
+  useCreateTagType,
   useItems,
   useTags,
   useTagTypes,
@@ -44,6 +51,7 @@ import {
   rowNameIncludes,
   sortRowsByName,
 } from '@/lib/catalogNameRows'
+import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import {
   hasAnyName,
@@ -56,6 +64,12 @@ import {
   suggestionText,
   type TemplateSuggestion,
 } from '@/lib/templateSuggestions'
+import {
+  type PlanRef,
+  runTemplateTagPlan,
+  type TemplateTagMade,
+  templateTagPlan,
+} from '@/lib/templateTagCreate'
 import { cn } from '@/lib/utils'
 import {
   type LocalizedNames,
@@ -64,6 +78,11 @@ import {
   normaliseNames,
   type PantryItem,
 } from '@/types'
+
+const NOTHING_MADE: TemplateTagMade = { tagTypes: {}, tags: {} }
+
+/** A "new" badge's id (design section 5) */
+const newTagId = (key: string) => `template:${key}`
 
 /** The ids of `list` plus the ids of `more` it does not hold yet */
 const union = (list: readonly string[], more: readonly string[]) => [
@@ -195,6 +214,21 @@ export function NewItemDialog({
 
   // The old value of each field a pick set, for the "Was" lines (T1, T5)
   const [fillMemory, setFillMemory] = useState<FillMemory>({})
+
+  // ── The create of new template tags (design T16, T17) ──
+  const createTag = useCreateTag()
+  const createTagType = useCreateTagType()
+  // The rows an earlier Create made (key → id), kept for the next Create:
+  // after a failure, Create again makes only what is still missing (T16)
+  const [made, setMade] = useState<TemplateTagMade>(NOTHING_MADE)
+  // A tag create failed: the alert text, until the next Create
+  const [tagsCreateError, setTagsCreateError] = useState<string | undefined>(
+    undefined,
+  )
+  // A Create is running. A ref, not the `submitting` state: two presses
+  // before React renders again both read the same state value (T17)
+  const running = useRef(false)
+  const noteId = useId()
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -349,8 +383,11 @@ export function NewItemDialog({
   // a tag list that arrives after the pick is used (T25). Nothing matches
   // while the lists load or after they failed (T24).
   const keyMatches = tagsReady
-    ? matchTemplateTags(offeredTagKeys, tags, tagTypes)
+    ? matchTemplateTags(union(offeredTagKeys, selectedTagKeys), tags, tagTypes)
     : []
+  const matchedKeys = keyMatches.flatMap((match) =>
+    match.tagId !== undefined ? [match.key] : [],
+  )
   // The stored tags that are on: the ones turned on by hand, and the ones a
   // selected template key matches
   const shownTagIds = union(
@@ -376,9 +413,64 @@ export function NewItemDialog({
     }
   }
   const sortedTagTypes = sortRowsByName(tagTypes, language)
+
+  // The template tags the household lacks, as "new" badges (B3, T20, T25).
+  // Worked out on every render from the CURRENT lists, so a tag the
+  // household gets after the pick is used, not created. A planned parent
+  // that no template listed is shown, off.
+  const displayPlan = templateTagPlan(
+    tagsReady ? offeredTagKeys.filter((key) => !matchedKeys.includes(key)) : [],
+    tags,
+    tagTypes,
+  )
+  // What Create adds: the selected missing keys, the parents only they need
+  // (`chosen: false`), and the new types (B4)
+  const selectedMissingKeys = tagsReady
+    ? selectedTagKeys.filter((key) => !matchedKeys.includes(key))
+    : []
+  const createPlan = templateTagPlan(selectedMissingKeys, tags, tagTypes)
+  const createsTags =
+    createPlan.tags.length > 0 || createPlan.tagTypes.length > 0
+  const refId = (ref: PlanRef) => ('id' in ref ? ref.id : newTagId(ref.key))
+  const plannedRow = (tag: (typeof displayPlan.tags)[number]) => ({
+    id: newTagId(tag.key),
+    names: tag.names,
+    parentId: tag.parent ? refId(tag.parent) : undefined,
+  })
+  // The "new" badges under a stored tag type, or under a new type's key
+  const plannedRowsOf = (type: PlanRef): PlannedTagRow[] =>
+    displayPlan.tags
+      .filter((tag) =>
+        'id' in type
+          ? 'id' in tag.type && tag.type.id === type.id
+          : 'key' in tag.type && tag.type.key === type.key,
+      )
+      .map(plannedRow)
+  // The badges that are on: the stored tags, and the selected "new" ones
+  const shownIds = [...shownTagIds, ...selectedTagKeys.map(newTagId)]
+  const toggleBadge = (id: string) => {
+    if (!id.startsWith('template:')) {
+      toggleTag(id)
+      return
+    }
+    // A "new" badge turns its key on or off; off means it is not created
+    const key = id.slice('template:'.length)
+    setSelectedTagKeys((keys) =>
+      keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
+    )
+  }
+  // The names of the rows Create adds, in the app language
+  const nameList = (rows: readonly { names: LocalizedNames }[]) =>
+    rows
+      .map((row) => displayName(row))
+      .join(t('common.templateFill.nameSeparator'))
+  const noteChosen = createPlan.tags.filter((tag) => tag.chosen)
+  const noteParents = createPlan.tags.filter((tag) => !tag.chosen)
+
   // No tag type and nothing new: no Tags section (T27). A failed list
   // shows the section with its note (T24).
-  const showTagsSection = tagsFailed || sortedTagTypes.length > 0
+  const showTagsSection =
+    tagsFailed || sortedTagTypes.length > 0 || displayPlan.tagTypes.length > 0
 
   // The checks of `ItemForm`, for the fields this dialog has. A measurement
   // unit and an amount per package are needed only while the item is
@@ -516,6 +608,8 @@ export function NewItemDialog({
     setOfferedTagKeys([])
     setSelectedTagKeys([])
     setFillMemory({})
+    setMade(NOTHING_MADE)
+    setTagsCreateError(undefined)
     setActiveIndex(0)
     setSaveError(undefined)
   }
@@ -525,14 +619,58 @@ export function NewItemDialog({
     resetForm()
   }
 
-  // The tag ids the item gets: the stored tags that are on (by hand, or by
-  // a template key that matches one now, T25)
-  const itemTagIds = () => shownTagIds
-
+  // Create (design section 7): the new tag types, then the parent tags,
+  // then the chosen tags, then the item. A tag create that fails stops
+  // BEFORE the item (T16, owner answer B9); the rows made so far are kept in
+  // `made`, so Create again makes only what is still missing.
   const handleCreate = async () => {
-    if (!trimmed || submitting || fieldsInvalid) return
+    if (!trimmed || running.current || fieldsInvalid) return
+    running.current = true
     setSubmitting(true)
     setSaveError(undefined)
+    setTagsCreateError(undefined)
+    try {
+      await createWithTags()
+    } finally {
+      running.current = false
+      setSubmitting(false)
+    }
+  }
+
+  const createWithTags = async () => {
+    let madeNow = made
+    if (createsTags) {
+      const result = await runTemplateTagPlan(
+        createPlan,
+        {
+          createTagType: (input) => createTagType.mutateAsync(input),
+          createTag: (input) => createTag.mutateAsync(input),
+        },
+        made,
+      )
+      madeNow = result.made
+      setMade(result.made)
+      if (result.error !== undefined) {
+        // Every value stays; only the alert is new. A refusal by role gets
+        // the read-only text, the same as `showSaveError(…, { catalog })`:
+        // pressing Create again would not help then.
+        setTagsCreateError(
+          hasGraphQLErrorCode(result.error, 'FORBIDDEN')
+            ? t('settings.catalogReadOnlyItem')
+            : t('items.addDialog.tagsCreateFailed'),
+        )
+        return
+      }
+    }
+    // The stored tags that are on, plus the made rows of the SELECTED keys
+    // (not a parent made only because a chosen tag needs it, T20)
+    const tagIds = union(
+      shownTagIds,
+      selectedMissingKeys.flatMap((key) => {
+        const id = madeNow.tags[key]
+        return id === undefined ? [] : [id]
+      }),
+    )
     const measurementUnitSet = consumable && hasAnyName(measurementUnitNames)
     let item: Awaited<ReturnType<typeof createItem.mutateAsync>>
     try {
@@ -541,7 +679,7 @@ export function NewItemDialog({
         // Before a pick: the typed text under the app language (D3). After
         // a pick: the whole map, the other language kept (T23).
         names: namesForCreate(trimmed, language, picked ? names : {}),
-        tagIds: itemTagIds(),
+        tagIds,
         vendorIds: [],
         // The Stock Settings section (T15). A non-consumable item counts
         // whole packages, so it is always tracked in packages.
@@ -572,12 +710,10 @@ export function NewItemDialog({
           : {}),
       })
     } catch {
-      // A failed save: say so and keep the dialog open with every value.
-      // (Offline, `offlineWriteLink` also shows its own toast.)
+      // A failed save: say so and keep the dialog open with every value,
+      // and `made`. (Offline, `offlineWriteLink` also shows its own toast.)
       setSaveError(t('items.addDialog.createFailed', { name: trimmed }))
       return
-    } finally {
-      setSubmitting(false)
     }
     if (!item) return
     handleClose()
@@ -950,15 +1086,75 @@ export function NewItemDialog({
                       {t('items.addDialog.tagsLoadFailed')}
                     </p>
                   ) : (
-                    sortedTagTypes.map((tagType) => (
-                      <TagTypeSection
-                        key={tagType.id}
-                        tagType={tagType}
-                        headingLevel={3}
-                        shownIds={shownTagIds}
-                        onToggle={toggleTag}
-                      />
-                    ))
+                    <>
+                      {sortedTagTypes.map((tagType) => (
+                        <TagTypeSection
+                          key={tagType.id}
+                          tagType={tagType}
+                          headingLevel={3}
+                          plannedRows={plannedRowsOf({ id: tagType.id })}
+                          shownIds={shownIds}
+                          onToggle={toggleBadge}
+                          describedBy={createsTags ? noteId : undefined}
+                        />
+                      ))}
+                      {/* A tag type the household lacks: a new heading,
+                          drawn from the plan (it has no id to read tags
+                          with) */}
+                      {displayPlan.tagTypes.map((type) => (
+                        <TagTypeBadges
+                          key={newTagId(type.key)}
+                          heading={{
+                            names: type.names,
+                            color: type.color,
+                            isNew: true,
+                          }}
+                          headingLevel={3}
+                          rows={mergePlannedRows(
+                            [],
+                            plannedRowsOf({ key: type.key }),
+                          )}
+                          shownIds={shownIds}
+                          onToggle={toggleBadge}
+                          describedBy={createsTags ? noteId : undefined}
+                        />
+                      ))}
+                      {/* What Create adds (B4). Not a live region: it
+                          changes on every toggle, and each "new" badge
+                          names it in `aria-describedby` (section 9). */}
+                      {createsTags && (
+                        <p
+                          id={noteId}
+                          className="text-sm text-foreground-muted"
+                        >
+                          {t('items.addDialog.newRowsNote')}
+                          {noteChosen.length > 0 && (
+                            <span className="block">
+                              {t('items.addDialog.newTags', {
+                                count: noteChosen.length,
+                                names: nameList(noteChosen),
+                              })}
+                            </span>
+                          )}
+                          {noteParents.length > 0 && (
+                            <span className="block">
+                              {t('items.addDialog.newParentTags', {
+                                count: noteParents.length,
+                                names: nameList(noteParents),
+                              })}
+                            </span>
+                          )}
+                          {createPlan.tagTypes.length > 0 && (
+                            <span className="block">
+                              {t('items.addDialog.newTagTypes', {
+                                count: createPlan.tagTypes.length,
+                                names: nameList(createPlan.tagTypes),
+                              })}
+                            </span>
+                          )}
+                        </p>
+                      )}
+                    </>
                   )}
                 </>
               )}
@@ -967,12 +1163,12 @@ export function NewItemDialog({
         </DialogMain>
         {/* Outside the scrolling body, right above the buttons, so a failed
             save is seen also when the body is scrolled (design T21) */}
-        {saveError && (
+        {(tagsCreateError ?? saveError) && (
           <p
             role="alert"
             className="mx-4 mt-3 text-sm text-status-error-foreground"
           >
-            {saveError}
+            {tagsCreateError ?? saveError}
           </p>
         )}
         <DialogFooter>
