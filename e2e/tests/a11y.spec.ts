@@ -926,16 +926,23 @@ async function dialogSelector(
   return `[id="${id}"]`
 }
 
-// Scan, in a household with no tags: the Add item dialog with "milk" typed
-// (its inline list shows the "Suggested names" group), the apply dialog of
-// the Milk template, then the create tags dialog (Milk's two tags are
-// missing). Each dialog has a filled primary button, so `checkDialogA11y`
-// (the known `opacity-90` contrast defect, `e2e/helpers/axe.ts`).
-async function scanTemplateDialogs(page: import('@playwright/test').Page) {
+// Scan the template fill form (template fill form task F.12), in a
+// household with one item and no tags:
+// 1. Add Item with "milk" typed (its inline list shows the "Suggested names"
+//    group);
+// 2. Add Item after the Milk pick: the name fold open, two NEW tag types
+//    with "new" badges, and the note. The scan allows NO tag badge defect:
+//    the template tag types' colours pass (measured in task F.12, light);
+// 3. the seeded item's Info tab after a pick, with its "Was" line.
+// Add Item has a filled primary button, so `checkDialogA11y` (the known
+// `opacity-90` contrast defect).
+async function scanTemplateFill(page: import('@playwright/test').Page) {
+  const itemId = await seedItem(page)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Add item' }).click()
-  await page.getByRole('dialog').getByRole('combobox').first().fill('milk')
+  const addDialog = page.getByRole('dialog')
+  await addDialog.getByRole('combobox').first().fill('milk')
   await expect(
     page.getByRole('group', { name: 'Suggested names' }),
   ).toBeVisible()
@@ -943,18 +950,32 @@ async function scanTemplateDialogs(page: import('@playwright/test').Page) {
   await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
 
   await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
-  const applyName = 'Use template: Milk · 牛奶'
   await expect(
-    page.getByRole('dialog', { name: applyName, exact: true }),
+    addDialog.getByRole('heading', { name: 'Category new' }),
   ).toBeVisible()
-  await checkDialogA11y(page, await dialogSelector(page, applyName))
+  await expect(
+    addDialog.getByRole('button', { name: 'Drinks new', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    addDialog.getByText(
+      'When you press Create, these are added to the household too:',
+    ),
+  ).toBeVisible()
+  await expect(addDialog.locator('details').first()).toHaveAttribute('open', '')
+  await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
 
-  await page.getByRole('button', { name: 'Apply', exact: true }).click()
-  const tagsName = 'Create tags from the template?'
-  await expect(
-    page.getByRole('dialog', { name: tagsName, exact: true }),
-  ).toBeVisible()
-  await checkDialogA11y(page, await dialogSelector(page, tagsName))
+  await page.keyboard.press('Escape')
+  await page.goto(`/items/${itemId}/`)
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('combobox', { name: /^name$/i }).fill('Soy')
+  await page
+    .getByRole('listbox', { name: 'Suggested names' })
+    .getByRole('option', { name: 'Soy Milk · 豆漿', exact: true })
+    .click()
+  await expect(page.locator('#name-was')).toHaveText('Was: test item')
+  await expect(page.locator('#name')).toHaveValue('Soy Milk')
+  await injectAxe(page)
+  await checkA11y(page, undefined, AXE_OPTIONS)
 }
 
 // The template list of a plain name field (`TemplateSuggestions`, in the page
@@ -1229,13 +1250,15 @@ test.describe('detail page a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  // Catalog names PR 6 (task P.5): the template list and the two dialogs
-  test('user can view the template suggestion dialogs without accessibility violations', async ({
+  // Catalog names PR 6 (task P.5), rewritten for the template fill form
+  // (task F.12): the template list, the filled Add Item and the Info tab
+  test('user can view the template fill without accessibility violations', async ({
     page,
   }) => {
-    // Given a household with no tags: the list, the apply dialog and the
-    // create tags dialog, scanned in turn, have no violations
-    await scanTemplateDialogs(page)
+    // Given a household with one item and no tags: Add Item with the list,
+    // Add Item after the pick and the Info tab with a "Was" line, scanned in
+    // turn, have no violations
+    await scanTemplateFill(page)
   })
 
   test('user can view the tag name suggestion list without accessibility violations', async ({
@@ -1809,12 +1832,12 @@ test.describe('dark mode a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  test('user can view the template suggestion dialogs without accessibility violations in dark mode', async ({
+  test('user can view the template fill without accessibility violations in dark mode', async ({
     page,
   }) => {
-    // Given dark mode and a household with no tags: the list, the apply
-    // dialog and the create tags dialog have no violations
-    await scanTemplateDialogs(page)
+    // Given dark mode: Add Item with the list, Add Item after the pick and
+    // the Info tab with a "Was" line have no violations
+    await scanTemplateFill(page)
   })
 
   test('user can view the tag name suggestion list without accessibility violations in dark mode', async ({
