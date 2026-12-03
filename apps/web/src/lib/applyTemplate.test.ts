@@ -81,13 +81,24 @@ describe('templateFill', () => {
     })
   })
 
-  it('a template with no package unit leaves it out', () => {
+  it('a template with no package unit empties it (T28)', () => {
     // Every template item has a package unit today, so the test builds one
     const { packageUnit: _left, ...template } = MILK.template
     const noPackage: TemplateSuggestion<'item'> = { ...MILK, template }
     const fill = templateFill(noPackage, { consumable: true })
-    expect(Object.keys(fill)).not.toContain('packageUnitNames')
+    expect(fill.packageUnitNames).toEqual({})
     expect(fill.measurementUnitNames).toEqual({ en: 'mL', tw: '毫升' })
+  })
+
+  it('a package-only template empties the measurement unit and the amount (T28)', () => {
+    // Tofu: a box, no measurement unit, no amount per package. A pick sets
+    // the unit group as a whole, so Milk's mL and 936 do not stay.
+    const fill = templateFill(entry('item', 'tofu'), { consumable: true })
+    expect(fill.packageUnitNames).toEqual({ en: 'box', tw: '盒' })
+    expect(fill.measurementUnitNames).toEqual({})
+    expect(fill.amountPerPackage).toBeNull()
+    expect(fill.consumeAmount).toBe(1)
+    expect(fill.targetUnit).toBe('package')
   })
 
   it('a non-consumable item gets the names and the package unit only', () => {

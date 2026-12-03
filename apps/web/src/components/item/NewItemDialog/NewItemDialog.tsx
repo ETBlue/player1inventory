@@ -321,8 +321,10 @@ export function NewItemDialog({
   })
 
   // A template pick (template fill form task F.9; design B5, B6, T6, T9,
-  // T19): every field the template has is set, also over a value the person
-  // typed. Nothing is written to the household. The old values are the
+  // T19, T28): every field the template sets is set, also over a value the
+  // person typed. The unit group is set as a whole, so a unit the template
+  // lacks empties; with Consumable off only the names and the package unit
+  // (T9). Nothing is written to the household. The old values are the
   // values the fields held before the first pick that set them (T1, T5).
   const fillFromTemplate = (entry: TemplateSuggestion<'item'>) => {
     const fill = templateFill(entry, { consumable })
@@ -337,7 +339,10 @@ export function NewItemDialog({
     }
     if (fill.amountPerPackage !== undefined) {
       fields.push('amountPerPackage')
-      setAmountPerPackage(String(fill.amountPerPackage))
+      // `null`: the template has no amount, so the field empties (T28)
+      setAmountPerPackage(
+        fill.amountPerPackage === null ? '' : String(fill.amountPerPackage),
+      )
     }
     if (fill.consumeAmount !== undefined) {
       fields.push('consumeAmount')

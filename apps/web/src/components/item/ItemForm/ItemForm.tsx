@@ -491,8 +491,10 @@ export function ItemForm({
     consumeAmount: consumeValue(v),
   })
 
-  // A template pick (template fill form task F.8, design B5, T6, T9, T11):
-  // every field the template has becomes an unsaved change. A new
+  // A template pick (template fill form task F.8, design B5, T6, T9, T11,
+  // T28): every field the template sets becomes an unsaved change. The unit
+  // group is set as a whole, so a unit the template lacks empties. A
+  // non-consumable item gets the names and the package unit only (T9). A new
   // `targetUnit` is the same change as moving "Track in measurement" by
   // hand, so Save runs the same unit switch checks and stock conversion.
   // The consume amount comes in the template's unit, so it is set, not
@@ -511,7 +513,8 @@ export function ItemForm({
     }
     if (fill.amountPerPackage !== undefined) {
       fields.push('amountPerPackage')
-      setAmountPerPackage(fill.amountPerPackage)
+      // `null`: the template has no amount, so the field empties (T28)
+      setAmountPerPackage(fill.amountPerPackage ?? '')
     }
     if (fill.consumeAmount !== undefined) {
       fields.push('consumeAmount')

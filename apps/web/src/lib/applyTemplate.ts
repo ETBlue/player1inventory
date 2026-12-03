@@ -99,18 +99,26 @@ function templateTagTypesByKey(
 // The template fill form (plan task F.4; design decisions T1–T9)
 
 /**
- * What a pick sets (T9). Names always; the package unit when the template
- * has it. For a consumable item only: the measurement unit and the amount
- * per package when the template has them, the consume amount and
- * `targetUnit`. A non-consumable item counts whole packages and hides its
- * measurement fields, so a pick leaves them alone: Save writes no value the
- * person cannot see. Never `consumable`.
+ * What a pick sets (T9, T28). Names always. For an item entry:
+ * - the package unit, always: `{}` when the template has none;
+ * - for a consumable item only: the measurement unit (`{}` when none), the
+ *   amount per package (`null` when none), the consume amount and
+ *   `targetUnit`.
+ *
+ * A pick sets the unit group as a whole (T28): a unit or amount the
+ * template does not have becomes empty, so a second pick never keeps the
+ * first template's mL / 936. A non-consumable item hides its measurement
+ * fields, so a pick leaves them alone (T9): Save writes no value the person
+ * cannot see. Never `consumable`.
  */
 export interface TemplateFill {
   names: Required<LocalizedNames>
-  packageUnitNames?: Required<LocalizedNames>
-  measurementUnitNames?: Required<LocalizedNames>
-  amountPerPackage?: number
+  /** `{}` empties the field */
+  packageUnitNames?: LocalizedNames
+  /** `{}` empties the field */
+  measurementUnitNames?: LocalizedNames
+  /** `null` empties the field */
+  amountPerPackage?: number | null
   consumeAmount?: number
   targetUnit?: 'package' | 'measurement'
   /** The template tag keys; `[]` for a tag, tag type or vendor entry */
@@ -134,12 +142,12 @@ export function templateFill(
     targetUnit,
   } = entry.template
   fill.tagKeys = [...tagKeys]
-  if (packageUnit !== undefined) fill.packageUnitNames = unitNames(packageUnit)
+  fill.packageUnitNames =
+    packageUnit !== undefined ? unitNames(packageUnit) : {}
   if (opts.consumable) {
-    if (measurementUnit !== undefined) {
-      fill.measurementUnitNames = unitNames(measurementUnit)
-    }
-    if (amountPerPackage !== undefined) fill.amountPerPackage = amountPerPackage
+    fill.measurementUnitNames =
+      measurementUnit !== undefined ? unitNames(measurementUnit) : {}
+    fill.amountPerPackage = amountPerPackage ?? null
     fill.consumeAmount = consumeAmount
     fill.targetUnit = targetUnit
   }

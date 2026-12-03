@@ -44,7 +44,7 @@ describe('ItemForm template list guards', () => {
 // SAVED value (design T1), while it differs from the value now (T4) and is
 // not empty (B8). A second pick keeps it (T5). Save (`savedAt`) clears it.
 // No tags (T13). A non-consumable item gets the names and the package unit
-// only (T9).
+// only (T9). A pick sets the unit group as a whole (T28).
 async function pickTemplate(
   initialValues: Partial<ItemFormValues> = {},
   { text = 'milk', row = 'Milk · 牛奶' } = {},
@@ -200,5 +200,30 @@ describe('ItemForm template fill (F.8)', () => {
     // Then Save writes no value the person cannot see
     expect(saved.measurementUnitNames).toEqual({})
     expect(saved.amountPerPackage).toBe('')
+  })
+
+  it('a second pick empties the units the new template does not have', async () => {
+    // T28: Milk sets mL and 936; Tofu has a box only, so both go empty
+    const { user, name, onSubmit } = await pickTemplate({
+      amountPerPackage: 500,
+    })
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('mL')
+    await pickRow(user, name, 'tofu', 'Tofu · 豆腐')
+
+    expect(screen.getByLabelText(/^package unit$/i)).toHaveValue('box')
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('')
+    expect(screen.getByLabelText(/amount per package/i)).toHaveValue(null)
+    // The "Was" lines follow the normal rules: the saved 500 (T5); no line
+    // for a measurement unit that was empty when saved (B8)
+    expect(wasLine('amountPerPackage')).toHaveTextContent('Was: 500')
+    expect(wasLine('measurementUnit')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(elementAt(onSubmit.mock.calls, 0)[0]).toMatchObject({
+      packageUnitNames: { en: 'box', tw: '盒' },
+      measurementUnitNames: {},
+      amountPerPackage: '',
+      targetUnit: 'package',
+    })
   })
 })

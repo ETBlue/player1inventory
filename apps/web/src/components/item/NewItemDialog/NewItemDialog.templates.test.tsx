@@ -386,6 +386,29 @@ describe('a template pick fills Add Item (F.9)', () => {
     expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(150)
   })
 
+  it('a second pick empties the units the new template does not have', async () => {
+    // T28: Milk sets mL and 936; Tofu has a box only, so both go empty
+    const { user, box } = await pickMilk()
+    expect(measurementUnit()).toHaveValue('mL')
+    await user.clear(box)
+    await user.type(box, 'tofu')
+    await user.click(screen.getByRole('option', { name: 'Tofu · 豆腐' }))
+
+    expect(packageUnit()).toHaveValue('box')
+    // Disabled now (Track in measurement is off), so read it by its label
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('')
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(null)
+    // The old values were create defaults (empty), so no line (T3)
+    expect(screen.queryByText(/^Was: /)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Create "Tofu"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.packageUnitNames).toEqual({ en: 'box', tw: '盒' })
+    expect(item?.amountPerPackage).toBeUndefined()
+    expect(Object.keys(item?.measurementUnitNames ?? {})).toHaveLength(0)
+  })
+
   it('a non-consumable item gets the names and the package unit only', async () => {
     // T9: with Consumable off, a pick does not set the hidden measurement
     // fields, so they are still empty when Consumable is turned on again
