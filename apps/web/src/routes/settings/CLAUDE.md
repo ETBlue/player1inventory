@@ -237,6 +237,18 @@ untouched. Plurals follow the surrounding style: `filterCount === 1 ? 'filter' :
 The pantry `ShelfList` / `GroupCard` surface is unrelated and unchanged — the
 filter count lives only on the settings page row.
 
+### Shelves list: the empty state and the Unsorted row (since 2026-12-03)
+
+`/settings/household/shelves` shows the empty state ("No shelves yet") only when there is
+no shelf AND no item, after both lists have loaded. Then the virtual **Unsorted** row would
+only say "0 items", so it is left out. In every other case the Unsorted row shows last, as
+before (also "0 items" when shelves exist and hold every item). For a household member the
+empty state's text is the `settings.catalogReadOnly` note, so the separate note above the
+list is not shown with it. Until 2026-12-03 `hasUnsorted` was always `true`, so the empty
+state never showed. Bug doc: `docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md`.
+Tests: `shelves/index.test.tsx` (*empty state*), `household/catalogReadOnly.test.tsx`,
+`shelves/index.stories.test.tsx` (`Empty`), `household/settingsTexts.tw.test.tsx`, E2E in `e2e/tests/settings/shelves.spec.ts`.
+
 ### Shelves for a household member (cloud, households H5 task F.5)
 
 There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, is not in the Tab order, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. No note shows while `usePermissions().roleKnown` is `false`. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.

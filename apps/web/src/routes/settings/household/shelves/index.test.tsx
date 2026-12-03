@@ -9,7 +9,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { createShelf, createTag, createTagType } from '@/db/operations'
+import {
+  createItem,
+  createShelf,
+  createTag,
+  createTagType,
+} from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
@@ -156,5 +161,107 @@ describe('Shelf settings page — filter count', () => {
       rejections.stop()
       vi.restoreAllMocks()
     }
+  })
+})
+
+// The empty state (docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md).
+// Before the fix `hasUnsorted` was always `true`, so "No shelves yet" never
+// showed: an empty catalog showed only "Unsorted, 0 items".
+describe('Shelf settings page — empty state', () => {
+  let queryClient: QueryClient
+
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.tags.clear()
+    await db.tagTypes.clear()
+    await db.vendors.clear()
+    await db.recipes.clear()
+    await db.shelves.clear()
+    sessionStorage.clear()
+
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  })
+
+  const renderShelfSettingsPage = () => {
+    const history = createMemoryHistory({
+      initialEntries: ['/settings/household/shelves'],
+    })
+    const router = createRouter({ routeTree, history })
+
+    render(
+      <ApolloProvider client={noopApolloClient}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </ApolloProvider>,
+    )
+  }
+
+  const seedItem = (name: string) =>
+    createItem({
+      name,
+      tagIds: [],
+      vendorIds: [],
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+    })
+
+  it('user sees "No shelves yet" when there are no shelves and no items', async () => {
+    // Given no shelves and no items
+
+    // When the shelf settings page is rendered
+    renderShelfSettingsPage()
+
+    // Then the empty state shows, with how to add a shelf
+    expect(await screen.findByText('No shelves yet')).toBeInTheDocument()
+    expect(
+      screen.getByText('Add a shelf using the button above.'),
+    ).toBeInTheDocument()
+    // And there is no "Unsorted" row with nothing in it
+    expect(screen.queryByText('Unsorted')).not.toBeInTheDocument()
+  })
+
+  it('user sees the Unsorted row, not the empty state, when items exist but no shelves', async () => {
+    // Given two items and no shelves
+    await seedItem('Milk')
+    await seedItem('Eggs')
+
+    // When the shelf settings page is rendered
+    renderShelfSettingsPage()
+
+    // Then the Unsorted row holds both items (present first)
+    expect(await screen.findByText('2 items')).toBeInTheDocument()
+    expect(screen.getByText('Unsorted')).toBeInTheDocument()
+    // And the empty state does not show
+    expect(screen.queryByText('No shelves yet')).not.toBeInTheDocument()
+  })
+
+  it('user still sees the Unsorted row with 0 items when shelves exist and no items', async () => {
+    // Given one shelf and no items
+    await createShelf({
+      name: 'Fridge',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+    })
+
+    // When the shelf settings page is rendered
+    renderShelfSettingsPage()
+
+    // Then the shelf and the Unsorted row show, as before the fix
+    expect(
+      await screen.findByRole('link', { name: 'Fridge' }),
+    ).toBeInTheDocument()
+    const unsortedTitle = await screen.findByText('Unsorted')
+    // The row's own count (the Fridge row shows "0 items" too)
+    const unsortedRow = unsortedTitle.parentElement as HTMLElement
+    expect(within(unsortedRow).getByText('0 items')).toBeInTheDocument()
+    expect(screen.queryByText('No shelves yet')).not.toBeInTheDocument()
   })
 })

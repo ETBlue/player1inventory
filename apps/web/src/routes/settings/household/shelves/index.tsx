@@ -180,8 +180,8 @@ export function ShelfSettingsPage() {
   // `GetHousehold` failed, `canEditCatalog` is false for every role, and the
   // note would tell an owner they cannot edit.
   const showReadOnlyNote = roleKnown && !canEditCatalog
-  const { data: shelves = [] } = useShelvesQuery()
-  const { data: items = [] } = useItems()
+  const { data: shelves = [], isLoading: shelvesLoading } = useShelvesQuery()
+  const { data: items = [], isLoading: itemsLoading } = useItems()
   const { data: recipes = [] } = useRecipes()
   const { data: tags = [] } = useTags()
   const createShelf = useCreateShelfMutation()
@@ -193,7 +193,17 @@ export function ShelfSettingsPage() {
 
   // Split into user shelves (sortable) and virtual unsorted
   const userShelves = shelves.filter((s) => s.type !== undefined)
-  const hasUnsorted = true // always show the virtual Unsorted row
+  // The empty state shows when there is nothing to list: no shelf, and no
+  // item, so the Unsorted row would only say "0 items". It waits until both
+  // lists have loaded, so it never shows for a moment before the rows. In
+  // every other case the virtual Unsorted row shows, as before.
+  // docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md
+  const showEmptyState =
+    !shelvesLoading &&
+    !itemsLoading &&
+    userShelves.length === 0 &&
+    items.length === 0
+  const hasUnsorted = !showEmptyState
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -331,10 +341,9 @@ export function ShelfSettingsPage() {
 
         <div className="overflow-y-auto [container-type:size] space-y-px pb-4">
           {/* Why there is no add, edit or delete (H5 task F.5) */}
-          {showReadOnlyNote && (userShelves.length > 0 || hasUnsorted) && (
-            <ReadOnlyNote />
-          )}
-          {userShelves.length === 0 && !hasUnsorted ? (
+          {/* The empty state carries the same text, so it is not shown twice */}
+          {showReadOnlyNote && !showEmptyState && <ReadOnlyNote />}
+          {showEmptyState ? (
             <EmptyState
               title={t('settings.shelves.empty.title')}
               description={
@@ -366,7 +375,7 @@ export function ShelfSettingsPage() {
             </SortableContext>
           )}
 
-          {/* Virtual Unsorted row — always last, non-draggable, non-deletable */}
+          {/* Virtual Unsorted row — last, non-draggable, non-deletable */}
           {hasUnsorted && (
             <Card className="grid grid-cols-[auto_1fr_auto] items-center gap-4 h-10 px-4 py-0">
               <Lock className="h-4 w-4 text-foreground-muted" />

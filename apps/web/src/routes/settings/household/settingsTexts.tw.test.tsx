@@ -10,6 +10,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import {
+  createItem,
   createRecipe,
   createShelf,
   createTag,
@@ -94,14 +95,34 @@ describe('household settings pages in a TW app', () => {
       ),
     ).toBeInTheDocument()
   })
-  it('user sees the shelf list heading and the unsorted row in Chinese', async () => {
+  it('user sees the shelf list heading and the empty state in Chinese', async () => {
+    // No shelf and no item: the empty state shows
+    // (docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md)
     renderAt('/settings/household/shelves')
     expect(
       await screen.findByRole('heading', { level: 1, name: '貨架' }),
     ).toBeInTheDocument()
-    // The empty state cannot show: the Unsorted row is always there
-    expect(await screen.findByText('未放上貨架')).toBeInTheDocument()
+    expect(await screen.findByText('尚未建立貨架')).toBeInTheDocument()
+    expect(screen.getByText('請使用上方按鈕新增貨架。')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '新增貨架' })).toBeInTheDocument()
+  })
+
+  it('user sees the unsorted row in Chinese', async () => {
+    // One item on no shelf: the Unsorted row shows, not the empty state
+    await createItem({
+      name: 'Milk',
+      tagIds: [],
+      vendorIds: [],
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+    })
+    renderAt('/settings/household/shelves')
+    expect(await screen.findByText('未放上貨架')).toBeInTheDocument()
+    expect(screen.queryByText('尚未建立貨架')).not.toBeInTheDocument()
   })
 
   it('user sees a filter shelf row in Chinese', async () => {
