@@ -9,10 +9,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
+import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
-import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { UnitInline } from '@/components/shared/UnitInline'
@@ -252,11 +252,6 @@ export function ItemForm({
   // The units as shown (the app language, else the other one), for the
   // labels and the checks below. `''` when the item has no such unit.
   const packageUnit = unitName(packageUnitNames)
-  const measurementUnitSuggestions = useUnitSuggestions({
-    value: measurementUnitNames,
-    onChange: setMeasurementUnitNames,
-    enabled: !readOnly && targetUnit === 'measurement',
-  })
   const measurementUnit = unitName(measurementUnitNames)
   // What a unit label shows when the item has no such unit: the translated
   // default ("pack" / 包). `UnitInline`'s own fallback is the English word.
@@ -800,84 +795,22 @@ export function ItemForm({
                 <div className="h-px bg-accessory-emphasized" />
               </div>
 
-              <div>
-                <div className="flex items-center gap-3">
-                  <Switch
-                    id="targetUnit"
-                    checked={targetUnit === 'measurement'}
-                    onCheckedChange={handleTargetUnitChange}
-                    disabled={readOnly}
-                  />
-                  <Label htmlFor="targetUnit" className="cursor-pointer">
-                    {t('items.form.trackInMeasurement.label')}{' '}
-                    <UnitInline
-                      unit={measurementUnit || undefined}
-                      placeholder="?"
-                    />
-                  </Label>
-                </div>
-                <p className="text-xs text-foreground-muted">
-                  {t('items.form.trackInMeasurement.hint')}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  {/* The whole measurement unit map, with the other
-                      language in a fold and unit suggestions (catalog
-                      names, plan task F.3). Its own error: required only
-                      while the item is tracked in a measurement unit. */}
-                  <LocalizedNameField
-                    id="measurementUnit"
-                    label={t('items.form.measurementUnit.label')}
-                    value={measurementUnitNames}
-                    required={false}
-                    readOnly={readOnly}
-                    disabled={targetUnit !== 'measurement'}
-                    error={
-                      targetUnit === 'measurement'
-                        ? measurementUnitError
-                        : undefined
-                    }
-                    {...measurementUnitSuggestions}
-                  />
-                  <p className="text-xs text-foreground-muted">
-                    {t('items.form.measurementUnit.hint')}
-                  </p>
-                </div>
-
-                <div>
-                  <Label htmlFor="amountPerPackage">
-                    {t('items.form.amountPerPackage.label')}
-                    {measurementUnit && (
-                      <span className="text-xs font-normal">
-                        {' '}
-                        ({measurementUnit})
-                      </span>
-                    )}
-                  </Label>
-                  <Input
-                    id="amountPerPackage"
-                    readOnly={readOnly}
-                    type="number"
-                    step="1"
-                    min={1}
-                    value={amountPerPackage}
-                    onChange={(e) => setAmountPerPackage(e.target.value)}
-                    disabled={targetUnit !== 'measurement'}
-                    error={
-                      targetUnit === 'measurement'
-                        ? amountPerPackageError
-                        : undefined
-                    }
-                  />
-                  <p className="text-xs text-foreground-muted">
-                    {t('items.form.amountPerPackage.hint', {
-                      unit: measurementUnit || '?',
-                    })}
-                  </p>
-                </div>
-              </div>
+              <MeasurementFields
+                ids={{
+                  targetUnit: 'targetUnit',
+                  measurementUnit: 'measurementUnit',
+                  amountPerPackage: 'amountPerPackage',
+                }}
+                targetUnit={targetUnit}
+                onTargetUnitChange={handleTargetUnitChange}
+                measurementUnitNames={measurementUnitNames}
+                onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                amountPerPackage={amountPerPackage}
+                onAmountPerPackageChange={setAmountPerPackage}
+                measurementUnitError={measurementUnitError}
+                amountPerPackageError={amountPerPackageError}
+                readOnly={readOnly}
+              />
 
               <div>
                 <Label htmlFor="expirationMode">
