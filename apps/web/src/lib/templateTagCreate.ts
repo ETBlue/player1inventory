@@ -1,10 +1,11 @@
 // Template tags the household does not have yet (catalog names, plan task
-// P.4; design *Tags that do not exist yet*).
+// P.4; since the template fill form, design
+// docs/features/items/2026-12-04-template-fill-form-design.md, B3, B4, T16,
+// T20, T25).
 //
-// The apply dialog lists a template tag with no matching household tag as
-// "not in this household yet". When the person chooses some of them, a
-// second dialog (`CreateTemplateTagsDialog`) asks to create them. This
-// module decides WHAT is created and in which order (`templateTagPlan`, pure),
+// Add Item (`NewItemDialog`) shows a template tag with no matching household
+// tag as a "new" badge, and Create makes the selected ones before the item.
+// This module decides WHAT is created and in which order (`templateTagPlan`, pure),
 // and runs the creates in that order (`runTemplateTagPlan`, with the create
 // functions handed in, so the order is tested without the UI).
 //
@@ -23,7 +24,7 @@
 // A create can fail half way (offline, a role taken away). The run stops at
 // the first failure and returns the ids made so far with the error. Nothing
 // is rolled back: the tags made so far stay in the household, the same as a
-// tag made from the item Tags tab.
+// tag made from the item Tags tab. Add Item then stops before the item.
 //
 // A rerun (template fill form, plan task F.4, design T16) passes the `made`
 // map of the failed run back in. A planned row whose key is in `made` is not

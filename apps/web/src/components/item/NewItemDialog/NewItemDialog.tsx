@@ -565,7 +565,7 @@ export function NewItemDialog({
   // Keep the highlight on the SAME option whenever the option set changes,
   // by its identity, not its place. Typing one more letter can drop an item
   // above the Create row, and a template row then takes the Create row's old
-  // place: keeping the place would make Enter open the apply dialog by
+  // place: keeping the place would make Enter fill the form from a template by
   // surprise (review of catalog names task P.2). When the highlighted option
   // is gone, the first selectable option is highlighted. Without that, a
   // disabled (already-stocked) option sorted first could sit at index 0 with
