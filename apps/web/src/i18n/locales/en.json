@@ -353,7 +353,10 @@
       "alreadyStockedHere": "{{name}} is already in {{location}}.",
       "packageUnitLabel": "Package unit",
       "packageUnitPlaceholder": "e.g. bottle, kg",
-      "createFailed": "Could not create {{name}}. Please try again."
+      "createFailed": "Could not create {{name}}. Please try again.",
+      "infoHeading": "Item info",
+      "tagsHeading": "Tags",
+      "tagsLoadFailed": "The tags could not be loaded, so none are offered."
     },
     "searchTail": {
       "rowAction": "{{action}}: {{name}}",

@@ -9,11 +9,12 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { screen, userEvent } from 'storybook/test'
 import { db } from '@/db'
 import { GetLocationsDocument, PantryDataDocument } from '@/generated/graphql'
 import { ActiveLocationProvider } from '@/hooks/useActiveLocation'
 import { noopApolloClient } from '@/test/apolloStub'
-import { DEFAULT_LOCATION_ID } from '@/types'
+import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
 import { NewItemDialog } from './NewItemDialog'
 
 const meta = {
@@ -26,7 +27,18 @@ type Story = StoryObj<typeof meta>
 // Seeds a small catalog: some items stocked in the active ('local') location
 // and some only existing globally (not stocked here) so the combobox shows both
 // selectable and already-stocked rows.
-function DialogHarness({ initialName }: { initialName?: string }) {
+//
+// `withTags` adds two tag types with tags, so the Add Item Tags section shows
+// (template fill form task F.9; with no tag type it is left out, T27). The
+// Preservation type holds 冷藏 (Refrigerated), a tag the Soy Milk template
+// names.
+function DialogHarness({
+  initialName,
+  withTags = false,
+}: {
+  initialName?: string
+  withTags?: boolean
+}) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   )
@@ -72,10 +84,46 @@ function DialogHarness({ initialName }: { initialName?: string }) {
       // Not stocked here (selectable → copy-on-add)
       await ensureItem('item-butter', 'Butter')
       await ensureItem('item-flour', 'Flour')
+      if (withTags) {
+        await db.tagTypes.bulkPut([
+          {
+            id: 'type-preservation',
+            name: '保存方式',
+            names: { en: 'Preservation', tw: '保存方式' },
+            color: TagColor.blue,
+          },
+          {
+            id: 'type-diet',
+            name: 'Diet',
+            names: { en: 'Diet' },
+            color: TagColor.green,
+          },
+        ])
+        await db.tags.bulkPut([
+          {
+            id: 'tag-fridge',
+            name: 'Refrigerated',
+            names: { en: 'Refrigerated', tw: '冷藏' },
+            typeId: 'type-preservation',
+          },
+          {
+            id: 'tag-frozen',
+            name: 'Frozen',
+            names: { en: 'Frozen', tw: '冷凍' },
+            typeId: 'type-preservation',
+          },
+          {
+            id: 'tag-vegan',
+            name: 'Vegan',
+            names: { en: 'Vegan' },
+            typeId: 'type-diet',
+          },
+        ])
+      }
       setReady(true)
     }
     setup()
-  }, [])
+  }, [withTags])
 
   if (!ready) return <div>Loading…</div>
 
@@ -129,6 +177,47 @@ export const CreateNew: Story = {
 // skip to in the exact-match case).
 export const AlreadyStockedExactMatch: Story = {
   render: () => <DialogHarness initialName="Milk" />,
+}
+
+// Template fill form task F.9: nothing typed yet. The three sections show
+// (design B2): Item info, Stock Settings with the create defaults, and Tags
+// with every tag type of the household.
+export const Empty: Story = {
+  render: () => <DialogHarness withTags />,
+}
+
+// After picking the Soy Milk template: the name in both languages (the fold
+// is open), the units, 2000 and 200 mL, and the template's Refrigerated tag
+// on. (Not the Milk template: this catalog has a Milk item, so the list
+// leaves that template out.)
+export const AfterTemplatePick: Story = {
+  render: () => <DialogHarness withTags />,
+  play: async () => {
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'soy',
+    )
+    await user.click(
+      await screen.findByRole('option', { name: 'Soy Milk · 豆漿' }),
+    )
+  },
+}
+
+// Consumable turned off: the measurement fields hide, like on the Info tab.
+export const NotConsumable: Story = {
+  render: () => <DialogHarness initialName="Cup" withTags />,
+  play: async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('switch', { name: 'Consumable' }))
+  },
+}
+
+// A phone screen (design T21): the body scrolls, and Cancel and Create stay
+// at the bottom of the dialog.
+export const PhoneHeight: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  render: () => <DialogHarness initialName="Sparkling Water" withTags />,
 }
 
 // Cloud mode behaves exactly as local does since PR 2 Task 9b — the dialog no

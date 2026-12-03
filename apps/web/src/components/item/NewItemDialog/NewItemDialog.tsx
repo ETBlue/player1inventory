@@ -2,9 +2,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApplyItemTemplateDialog } from '@/components/item/ApplyTemplateDialog'
-import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
+import { MeasurementFields } from '@/components/item/MeasurementFields'
+import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { TagTypeSection } from '@/components/tag/TagTypeSection'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,21 +15,40 @@ import {
   DialogMain,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useAddItemToLocation, useCreateItem, useItems } from '@/hooks'
+import {
+  useAddItemToLocation,
+  useCreateItem,
+  useItems,
+  useTags,
+  useTagTypes,
+} from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
-import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
-import type { ApplyCurrent, TemplateTagMatch } from '@/lib/applyTemplate'
+import {
+  type ConsumeValue,
+  type FillField,
+  type FillMemory,
+  matchTemplateTags,
+  rememberFill,
+  templateFill,
+  wasText,
+} from '@/lib/applyTemplate'
 import {
   compareRowsByName,
   rowNameEquals,
   rowNameIncludes,
+  sortRowsByName,
 } from '@/lib/catalogNameRows'
+import { consumeAmountStep } from '@/lib/itemSettingsChange'
 import {
-  fieldNames,
   hasAnyName,
   nameFieldText,
-  namesFromField,
+  namesForCreate,
   withNameFieldText,
 } from '@/lib/nameField'
 import {
@@ -45,26 +65,22 @@ import {
   type PantryItem,
 } from '@/types'
 
-// What an applied template gave beyond the name and the package unit
-// (catalog names task P.3)
-interface AppliedTemplateValues {
-  tagIds: string[]
-  /** The applied tags' names, to list them under the fields */
-  tagNames: Required<LocalizedNames>[]
-  measurementUnitNames: LocalizedNames
-  amountPerPackage: number | undefined
-  consumeAmount: number
-  targetUnit: 'package' | 'measurement'
-}
+/** The ids of `list` plus the ids of `more` it does not hold yet */
+const union = (list: readonly string[], more: readonly string[]) => [
+  ...list,
+  ...more.filter((value) => !list.includes(value)),
+]
 
-// The create defaults: nothing applied
-const NOTHING_APPLIED: AppliedTemplateValues = {
-  tagIds: [],
-  tagNames: [],
-  measurementUnitNames: {},
-  amountPerPackage: undefined,
-  consumeAmount: 1,
-  targetUnit: 'package',
+// One section heading between two lines, the style of `ItemForm`'s headings.
+// An `h3`: the dialog title is the heading above (design section 9).
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center pt-2">
+      <div className="h-px bg-accessory-emphasized" />
+      <h3 className="text-sm font-medium uppercase">{children}</h3>
+      <div className="h-px bg-accessory-emphasized" />
+    </div>
+  )
 }
 
 // One row of the dialog's list
@@ -119,22 +135,66 @@ export function NewItemDialog({
   // stock. `stockId` is undefined when the item is not stocked here yet.
   const { data: allItems = [] } = useItems()
 
+  const { unit: unitName, defaultPackageUnit } = useUnitName()
+  // The tag lists, for the Tags section and the template tags (design T24,
+  // T25). Read on every open, like the Tags tab.
+  const tagsQuery = useTags()
+  const tagTypesQuery = useTagTypes()
+  // A list that failed: no tag is offered (an empty list would wrongly
+  // mark every template tag as missing, T24)
+  const tagsFailed = tagsQuery.isError || tagTypesQuery.isError
+  const tags = useMemo(
+    () => (tagsFailed ? [] : (tagsQuery.data ?? [])),
+    [tagsFailed, tagsQuery.data],
+  )
+  const tagTypes = useMemo(
+    () => (tagsFailed ? [] : (tagTypesQuery.data ?? [])),
+    [tagsFailed, tagTypesQuery.data],
+  )
+  // Both lists are here: only then can a template key be matched
+  const tagsReady =
+    !tagsFailed &&
+    tagsQuery.data !== undefined &&
+    tagTypesQuery.data !== undefined
+
+  // ── Item info ──
+  // The search text, which is also the app-language name
   const [name, setName] = useState(initialName)
-  // The package unit as a map: typing sets the app language, a unit
-  // suggestion sets both languages (catalog names, plan task F.3)
+  // The whole name map after a template pick (design T6, T23). `{}` before
+  // a pick: then the field has no fold and the typed text is the name (D3).
+  const [names, setNames] = useState<LocalizedNames>({})
+  const [picked, setPicked] = useState(false)
+  // The name fold, opened by a pick (B6, T12)
+  const [nameFoldOpen, setNameFoldOpen] = useState(false)
+
+  // ── Stock Settings (design B2, T15): the create defaults ──
+  const [consumable, setConsumable] = useState(true)
   const [packageUnitNames, setPackageUnitNames] = useState<LocalizedNames>({})
-  const packageUnitSuggestions = useUnitSuggestions({
-    value: packageUnitNames,
-    onChange: setPackageUnitNames,
-    // The field has no fold, so typing keeps only the app language
-    fold: false,
-  })
-  // What an applied template gave (catalog names task P.3). The dialog has
-  // fields for the name and the package unit only; the rest is kept here,
-  // listed under the fields, and passed to the create. The defaults are the
-  // create's own: consume 1 package, no measurement unit, no tags.
-  const [appliedNames, setAppliedNames] = useState<LocalizedNames>({})
-  const [applied, setApplied] = useState<AppliedTemplateValues>(NOTHING_APPLIED)
+  const [consumeAmount, setConsumeAmount] = useState(1)
+  // The typed text of the consume amount while it is not a number yet
+  // ('', '1.', '-'). The same draft rule as `ItemForm`'s `numericInputProps`.
+  const [consumeDraft, setConsumeDraft] = useState<
+    { text: string; value: number } | undefined
+  >(undefined)
+  const [targetUnit, setTargetUnit] = useState<'package' | 'measurement'>(
+    'package',
+  )
+  const [measurementUnitNames, setMeasurementUnitNames] =
+    useState<LocalizedNames>({})
+  // The text of the amount input, `''` for none
+  const [amountPerPackage, setAmountPerPackage] = useState('')
+
+  // ── Tags (design B3, T19, T25) ──
+  // Stored tags the person (or a template) turned on
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
+  // Template tag KEYS, not matches: the match is worked out on every render
+  // from the current tag lists (T25). `offered`: every key a pick offered;
+  // `selected`: the ones that are on.
+  const [offeredTagKeys, setOfferedTagKeys] = useState<string[]>([])
+  const [selectedTagKeys, setSelectedTagKeys] = useState<string[]>([])
+
+  // The old value of each field a pick set, for the "Was" lines (T1, T5)
+  const [fillMemory, setFillMemory] = useState<FillMemory>({})
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -204,44 +264,177 @@ export function NewItemDialog({
         : [],
     [showCreate, trimmed, allItems],
   )
-  // The picked template. A pick does not change the name and does not
-  // create the item: it opens the apply dialog (catalog names task P.3).
-  const [pickedTemplate, setPickedTemplate] =
-    useState<TemplateSuggestion<'item'> | null>(null)
-  // What the apply dialog compares the template with: the typed name, the
-  // package unit field and what an earlier Apply gave
-  const templateCurrent: ApplyCurrent = {
-    names: fieldNames(name, language, appliedNames),
-    tagIds: applied.tagIds,
-    settings: {
-      packageUnitNames,
-      measurementUnitNames: applied.measurementUnitNames,
-      amountPerPackage: applied.amountPerPackage,
-      consumeAmount: applied.consumeAmount,
-      targetUnit: applied.targetUnit,
-    },
-  }
-  const applyTemplate = (
-    next: ApplyCurrent,
-    tagMatches: readonly TemplateTagMatch[],
-  ) => {
-    setName(nameFieldText(next.names, language))
-    setAppliedNames(next.names)
-    if (next.settings) {
-      const tagIds = [...(next.tagIds ?? [])]
-      setPackageUnitNames(next.settings.packageUnitNames)
-      setApplied({
-        tagIds,
-        tagNames: tagMatches
-          .filter((match) => match.tagId && tagIds.includes(match.tagId))
-          .map((match) => match.names),
-        measurementUnitNames: next.settings.measurementUnitNames,
-        amountPerPackage: next.settings.amountPerPackage,
-        consumeAmount: next.settings.consumeAmount,
-        targetUnit: next.settings.targetUnit,
-      })
+  // The sections feed Create only (design T14): an editor sees them while
+  // Create is possible or before anything is typed. A household member
+  // never does. `canEditCatalog` is false while the role loads.
+  const showSections = canEditCatalog && !hasExactMatch
+
+  // The consume amount with its unit, the way "Was: 1 pack" shows it (T8)
+  const consumeValue = (): ConsumeValue => ({
+    amount: consumeAmount,
+    targetUnit,
+    unitNames:
+      targetUnit === 'measurement' ? measurementUnitNames : packageUnitNames,
+  })
+  // The value of each field a pick can set, in `wasText`'s shapes
+  const fillValues = (): Record<FillField, unknown> => ({
+    names: picked ? names : withNameFieldText({}, language, name),
+    packageUnitNames,
+    measurementUnitNames,
+    amountPerPackage,
+    consumeAmount: consumeValue(),
+  })
+
+  // A template pick (template fill form task F.9; design B5, B6, T6, T9,
+  // T19): every field the template has is set, also over a value the person
+  // typed. Nothing is written to the household. The old values are the
+  // values the fields held before the first pick that set them (T1, T5).
+  const fillFromTemplate = (entry: TemplateSuggestion<'item'>) => {
+    const fill = templateFill(entry, { consumable })
+    const fields: FillField[] = ['names']
+    if (fill.packageUnitNames) {
+      fields.push('packageUnitNames')
+      setPackageUnitNames(fill.packageUnitNames)
     }
-    setPickedTemplate(null)
+    if (fill.measurementUnitNames) {
+      fields.push('measurementUnitNames')
+      setMeasurementUnitNames(fill.measurementUnitNames)
+    }
+    if (fill.amountPerPackage !== undefined) {
+      fields.push('amountPerPackage')
+      setAmountPerPackage(String(fill.amountPerPackage))
+    }
+    if (fill.consumeAmount !== undefined) {
+      fields.push('consumeAmount')
+      setConsumeAmount(fill.consumeAmount)
+      setConsumeDraft(undefined)
+    }
+    if (fill.targetUnit !== undefined) setTargetUnit(fill.targetUnit)
+    setFillMemory((m) => rememberFill(m, fields, fillValues()))
+    // Open the name fold when the other names change (B6, T12)
+    const held = normaliseNames(picked ? names : {})
+    if (
+      NAME_LANGUAGES.some(
+        (lang) => lang !== language && fill.names[lang] !== held[lang],
+      )
+    ) {
+      setNameFoldOpen(true)
+    }
+    setPicked(true)
+    setNames(fill.names)
+    setName(nameFieldText(fill.names, language))
+    // A pick only ADDS tags: its own keys turn on, and every tag that is on
+    // stays on (T19, B10)
+    setOfferedTagKeys((keys) => union(keys, fill.tagKeys))
+    setSelectedTagKeys((keys) => union(keys, fill.tagKeys))
+    setSaveError(undefined)
+  }
+
+  // The "Was: …" text of a field, or `undefined` for no line. A create
+  // form: never under the name (T2), never for a create default (T3).
+  const nowValues = fillValues()
+  const was = (field: FillField): string | undefined => {
+    if (!(field in fillMemory)) return undefined
+    const text = wasText(field, fillMemory[field], nowValues[field], {
+      language,
+      createForm: true,
+      unitLabel: (unitNames) => unitName(unitNames) || defaultPackageUnit,
+    })
+    return text === undefined
+      ? undefined
+      : t('common.templateFill.was', { value: text })
+  }
+
+  // The template keys, matched to the household's tags on EVERY render, so
+  // a tag list that arrives after the pick is used (T25). Nothing matches
+  // while the lists load or after they failed (T24).
+  const keyMatches = tagsReady
+    ? matchTemplateTags(offeredTagKeys, tags, tagTypes)
+    : []
+  // The stored tags that are on: the ones turned on by hand, and the ones a
+  // selected template key matches
+  const shownTagIds = union(
+    selectedTagIds,
+    keyMatches.flatMap((match) =>
+      match.tagId !== undefined && selectedTagKeys.includes(match.key)
+        ? [match.tagId]
+        : [],
+    ),
+  )
+  const toggleTag = (tagId: string) => {
+    if (shownTagIds.includes(tagId)) {
+      setSelectedTagIds((ids) => ids.filter((id) => id !== tagId))
+      // A template key that matches this tag turns off with it
+      const keys = keyMatches
+        .filter((match) => match.tagId === tagId)
+        .map((match) => match.key)
+      setSelectedTagKeys((selected) =>
+        selected.filter((key) => !keys.includes(key)),
+      )
+    } else {
+      setSelectedTagIds((ids) => union(ids, [tagId]))
+    }
+  }
+  const sortedTagTypes = sortRowsByName(tagTypes, language)
+  // No tag type and nothing new: no Tags section (T27). A failed list
+  // shows the section with its note (T24).
+  const showTagsSection = tagsFailed || sortedTagTypes.length > 0
+
+  // The checks of `ItemForm`, for the fields this dialog has. A measurement
+  // unit and an amount per package are needed only while the item is
+  // tracked in a measurement unit.
+  const measured = consumable && targetUnit === 'measurement'
+  const measurementUnitError =
+    measured && !unitName(measurementUnitNames)
+      ? t('items.form.measurementUnit.error')
+      : undefined
+  const amountPerPackageNumber = Number(amountPerPackage)
+  const hasAmountPerPackage =
+    amountPerPackage.trim() !== '' &&
+    Number.isFinite(amountPerPackageNumber) &&
+    amountPerPackageNumber > 0
+  const amountPerPackageError =
+    measured && !hasAmountPerPackage
+      ? t('items.form.amountPerPackage.error')
+      : undefined
+  const consumeAmountError =
+    consumable && !(consumeAmount > 0)
+      ? t('validation.positiveNumber')
+      : undefined
+  const fieldsInvalid =
+    !!measurementUnitError || !!amountPerPackageError || !!consumeAmountError
+
+  // Consumable off: tracked in packages, like `ItemForm` (a new item has no
+  // stock to convert)
+  const handleConsumableChange = (checked: boolean) => {
+    if (!checked) setTargetUnit('package')
+    setConsumable(checked)
+  }
+
+  // `value` / `onChange` / `onBlur` of the consume amount input: the draft
+  // rule of `ItemForm`'s `numericInputProps`, for this one field. A draft
+  // describes one number; when the number moved, the number wins.
+  const consumeText =
+    consumeDraft && consumeDraft.value === consumeAmount
+      ? consumeDraft.text
+      : String(consumeAmount)
+  const consumeAmountInputProps = {
+    value: consumeText,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value
+      const parsed = Number(raw)
+      const isNumber = raw.trim() !== '' && Number.isFinite(parsed)
+      // '', '-' and '.' are not numbers yet: keep the text on screen
+      setConsumeDraft({ text: raw, value: isNumber ? parsed : consumeAmount })
+      if (isNumber) setConsumeAmount(parsed)
+    },
+    onBlur: () => {
+      setConsumeDraft(undefined)
+      const parsed = Number(consumeText)
+      const resolved =
+        consumeText.trim() !== '' && Number.isFinite(parsed) ? parsed : 0
+      if (resolved !== consumeAmount) setConsumeAmount(resolved)
+    },
   }
 
   // When the query exactly matches an item already stocked in the active
@@ -309,10 +502,20 @@ export function NewItemDialog({
 
   const resetForm = () => {
     setName(initialName)
+    setNames({})
+    setPicked(false)
+    setNameFoldOpen(false)
+    setConsumable(true)
     setPackageUnitNames({})
-    setAppliedNames({})
-    setApplied(NOTHING_APPLIED)
-    setPickedTemplate(null)
+    setConsumeAmount(1)
+    setConsumeDraft(undefined)
+    setTargetUnit('package')
+    setMeasurementUnitNames({})
+    setAmountPerPackage('')
+    setSelectedTagIds([])
+    setOfferedTagKeys([])
+    setSelectedTagKeys([])
+    setFillMemory({})
     setActiveIndex(0)
     setSaveError(undefined)
   }
@@ -322,40 +525,40 @@ export function NewItemDialog({
     resetForm()
   }
 
+  // The tag ids the item gets: the stored tags that are on (by hand, or by
+  // a template key that matches one now, T25)
+  const itemTagIds = () => shownTagIds
+
   const handleCreate = async () => {
-    if (!trimmed || submitting) return
+    if (!trimmed || submitting || fieldsInvalid) return
     setSubmitting(true)
     setSaveError(undefined)
+    const measurementUnitSet = consumable && hasAnyName(measurementUnitNames)
     let item: Awaited<ReturnType<typeof createItem.mutateAsync>>
     try {
       item = await createItem.mutateAsync({
         name: trimmed,
-        // The name and the unit are stored under the app language, not
-        // guessed from the text (catalog names, plan task F.2). An applied
-        // template adds its other language (task P.3).
-        names: namesFromField(trimmed, language, appliedNames),
-        tagIds: applied.tagIds,
+        // Before a pick: the typed text under the app language (D3). After
+        // a pick: the whole map, the other language kept (T23).
+        names: namesForCreate(trimmed, language, picked ? names : {}),
+        tagIds: itemTagIds(),
         vendorIds: [],
-        // The create defaults, or what an applied template gave (P.3).
-        // No `consumeAmount` unless a template gave one: the item then gets
-        // the shared create default of 1.
-        targetUnit: applied.targetUnit,
-        ...(applied.consumeAmount !== NOTHING_APPLIED.consumeAmount
-          ? { consumeAmount: applied.consumeAmount }
-          : {}),
-        ...(hasAnyName(applied.measurementUnitNames)
+        // The Stock Settings section (T15). A non-consumable item counts
+        // whole packages, so it is always tracked in packages.
+        consumable,
+        targetUnit: consumable ? targetUnit : 'package',
+        consumeAmount,
+        ...(measurementUnitSet
           ? {
               measurementUnit: nameIn(
-                normaliseNames(applied.measurementUnitNames),
+                normaliseNames(measurementUnitNames),
                 language,
               ),
-              measurementUnitNames: normaliseNames(
-                applied.measurementUnitNames,
-              ),
+              measurementUnitNames: normaliseNames(measurementUnitNames),
             }
           : {}),
-        ...(applied.amountPerPackage !== undefined
-          ? { amountPerPackage: applied.amountPerPackage }
+        ...(consumable && hasAmountPerPackage
+          ? { amountPerPackage: amountPerPackageNumber }
           : {}),
         targetQuantity: 0,
         refillThreshold: 0,
@@ -369,7 +572,7 @@ export function NewItemDialog({
           : {}),
       })
     } catch {
-      // A failed save: say so and keep the dialog open with the name typed.
+      // A failed save: say so and keep the dialog open with every value.
       // (Offline, `offlineWriteLink` also shows its own toast.)
       setSaveError(t('items.addDialog.createFailed', { name: trimmed }))
       return
@@ -437,7 +640,7 @@ export function NewItemDialog({
   const handleSelectOption = (opt: Option) => {
     if (!isSelectable(opt)) return
     if (opt.kind === 'template') {
-      setPickedTemplate(opt.entry)
+      fillFromTemplate(opt.entry)
       return
     }
     if (opt.kind === 'create') {
@@ -489,78 +692,42 @@ export function NewItemDialog({
   const activeOptionId =
     options.length > 0 ? `${listboxId}-opt-${activeIndex}` : undefined
 
-  // The applied values this dialog has no field for, listed under the
-  // fields so the person sees what the create will hold (task P.3)
-  const shownUnit = (names: LocalizedNames) =>
-    nameIn(normaliseNames(names), language)
-  const labelled = (label: string, value: string) =>
-    t('common.templateApply.line', { label, value })
-  const appliedParts: string[] = []
-  if (hasAnyName(applied.measurementUnitNames)) {
-    appliedParts.push(
-      labelled(
-        t('items.form.measurementUnit.label'),
-        shownUnit(applied.measurementUnitNames),
-      ),
-    )
-  }
-  if (applied.amountPerPackage !== undefined) {
-    appliedParts.push(
-      labelled(
-        t('items.form.amountPerPackage.label'),
-        String(applied.amountPerPackage),
-      ),
-    )
-  }
-  if (
-    applied.consumeAmount !== NOTHING_APPLIED.consumeAmount ||
-    applied.targetUnit !== NOTHING_APPLIED.targetUnit
-  ) {
-    const unit =
-      applied.targetUnit === 'measurement'
-        ? shownUnit(applied.measurementUnitNames)
-        : shownUnit(packageUnitNames) || t('common.defaultPackageUnit')
-    appliedParts.push(
-      labelled(
-        t('items.form.consumeAmount.label'),
-        `${applied.consumeAmount} ${unit}`,
-      ),
-    )
-  }
-  if (applied.tagNames.length > 0) {
-    appliedParts.push(
-      labelled(
-        t('common.templateApply.tagsHeading'),
-        applied.tagNames
-          .map((names) => nameIn(names, language))
-          .join(t('common.templateApply.nameSeparator')),
-      ),
-    )
-  }
-
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent>
+      {/* A height limit in `%` and its own scroll, so Create stays on screen
+          on a phone (design T21). A fixed element's `%` height is a share of
+          the viewport; a viewport unit is not allowed outside `Layout`
+          (`lib/pageHeightRule.test.ts`). The footer is outside the scroll. */}
+      <DialogContent className="flex flex-col max-h-[calc(100%-2rem)]">
         <DialogHeader>
           <DialogTitle>{t('items.addDialog.title')}</DialogTitle>
         </DialogHeader>
-        <DialogMain className="space-y-4">
+        <DialogMain className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1">
+          {showSections && (
+            <SectionHeading>{t('items.addDialog.infoHeading')}</SectionHeading>
+          )}
           <div className="space-y-2">
-            {/* The app-language field only, no fold (catalog names, plan
-                task F.2; decision D3). Not required: the field is a search
-                too, and an empty search shows the whole catalog. The list of
+            {/* Before a pick: the app-language field only, no fold (catalog
+                names, plan task F.2; decision D3). After a pick: the whole
+                map, with the fold open (B6, T12); editing the name keeps the
+                other language (T23). No "Was" line: the text before a pick
+                is a search (T2). Not required: the field is a search too,
+                and an empty search shows the whole catalog. The list of
                 matches sits in the `suggestions` slot, right under it. */}
             <LocalizedNameField
               id={inputId}
               ref={inputRef}
               label={t('common.nameLabel')}
-              value={withNameFieldText({}, language, name)}
+              value={picked ? names : withNameFieldText({}, language, name)}
               onChange={(next) => {
+                if (picked) setNames(next)
                 setName(nameFieldText(next, language))
                 setSaveError(undefined)
               }}
               required={false}
-              fold={false}
+              fold={picked}
+              foldOpen={nameFoldOpen}
+              onFoldOpenChange={setNameFoldOpen}
               autoFocus
               inputClassName="capitalize"
               placeholder={t('items.addDialog.searchPlaceholder')}
@@ -709,34 +876,105 @@ export function NewItemDialog({
               </p>
             )}
           </div>
-          {saveError && (
-            <p role="alert" className="text-sm text-status-error-foreground">
-              {saveError}
-            </p>
-          )}
-          {showCreate && (
-            // The app-language field, no fold (a create dialog, D3), with
-            // unit suggestions. A pick still stores both languages.
-            <LocalizedNameField
-              id="new-item-package-unit"
-              label={t('items.addDialog.packageUnitLabel')}
-              value={packageUnitNames}
-              required={false}
-              fold={false}
-              placeholder={t('items.addDialog.packageUnitPlaceholder')}
-              {...packageUnitSuggestions}
-            />
-          )}
-          {showCreate && appliedParts.length > 0 && (
-            <p className="text-sm text-foreground-muted">
-              {t('common.templateApply.appliedSummary', {
-                list: appliedParts.join(
-                  t('common.templateApply.listSeparator'),
-                ),
-              })}
-            </p>
+          {showSections && (
+            <>
+              <SectionHeading>
+                {t('items.form.stockSettingsHeading')}
+              </SectionHeading>
+              {/* The Info tab's fields (B2), each with its fold (T26) */}
+              <StockSettingsFields
+                ids={{
+                  consumable: 'new-item-consumable',
+                  packageUnit: 'new-item-package-unit',
+                  consumeAmount: 'new-item-consume-amount',
+                }}
+                consumable={consumable}
+                onConsumableChange={handleConsumableChange}
+                packageUnitNames={packageUnitNames}
+                onPackageUnitNamesChange={setPackageUnitNames}
+                consumeAmount={consumeAmount}
+                consumeAmountStep={consumeAmountStep({
+                  targetUnit,
+                  amountPerPackage,
+                })}
+                onConsumeAmountStep={(next) => {
+                  setConsumeAmount(next)
+                  setConsumeDraft(undefined)
+                }}
+                consumeAmountInputProps={consumeAmountInputProps}
+                consumeAmountUnit={
+                  targetUnit === 'measurement'
+                    ? unitName(measurementUnitNames) || defaultPackageUnit
+                    : unitName(packageUnitNames) || defaultPackageUnit
+                }
+                consumeAmountError={consumeAmountError}
+                readOnly={false}
+                was={{
+                  packageUnit: was('packageUnitNames'),
+                  consumeAmount: was('consumeAmount'),
+                }}
+              />
+              {/* Hidden for a non-consumable item, like on the Info tab */}
+              {consumable && (
+                <MeasurementFields
+                  ids={{
+                    targetUnit: 'new-item-target-unit',
+                    measurementUnit: 'new-item-measurement-unit',
+                    amountPerPackage: 'new-item-amount-per-package',
+                  }}
+                  targetUnit={targetUnit}
+                  // A plain setter: a new item has no stock to convert
+                  onTargetUnitChange={(checked) =>
+                    setTargetUnit(checked ? 'measurement' : 'package')
+                  }
+                  measurementUnitNames={measurementUnitNames}
+                  onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                  amountPerPackage={amountPerPackage}
+                  onAmountPerPackageChange={setAmountPerPackage}
+                  measurementUnitError={measurementUnitError}
+                  amountPerPackageError={amountPerPackageError}
+                  readOnly={false}
+                  was={{
+                    measurementUnit: was('measurementUnitNames'),
+                    amountPerPackage: was('amountPerPackage'),
+                  }}
+                />
+              )}
+              {showTagsSection && (
+                <>
+                  <SectionHeading>
+                    {t('items.addDialog.tagsHeading')}
+                  </SectionHeading>
+                  {tagsFailed ? (
+                    <p className="text-sm text-foreground-muted">
+                      {t('items.addDialog.tagsLoadFailed')}
+                    </p>
+                  ) : (
+                    sortedTagTypes.map((tagType) => (
+                      <TagTypeSection
+                        key={tagType.id}
+                        tagType={tagType}
+                        headingLevel={3}
+                        shownIds={shownTagIds}
+                        onToggle={toggleTag}
+                      />
+                    ))
+                  )}
+                </>
+              )}
+            </>
           )}
         </DialogMain>
+        {/* Outside the scrolling body, right above the buttons, so a failed
+            save is seen also when the body is scrolled (design T21) */}
+        {saveError && (
+          <p
+            role="alert"
+            className="mx-4 mt-3 text-sm text-status-error-foreground"
+          >
+            {saveError}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="neutral-outline" onClick={handleClose}>
             {t('common.cancel')}
@@ -744,7 +982,7 @@ export function NewItemDialog({
           {showCreate && (
             <Button
               onClick={handleCreate}
-              disabled={!trimmed || submitting}
+              disabled={!trimmed || submitting || fieldsInvalid}
               isLoading={submitting}
             >
               {t('items.addDialog.createButton', { name: trimmed })}
@@ -752,16 +990,6 @@ export function NewItemDialog({
           )}
         </DialogFooter>
       </DialogContent>
-      {/* Mounted only while a template is picked: it reads the tag lists */}
-      {pickedTemplate && (
-        <ApplyItemTemplateDialog
-          entry={pickedTemplate}
-          current={templateCurrent}
-          onApply={applyTemplate}
-          onCancel={() => setPickedTemplate(null)}
-          returnFocusRef={inputRef}
-        />
-      )}
     </Dialog>
   )
 }

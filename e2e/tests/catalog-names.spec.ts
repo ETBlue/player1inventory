@@ -924,7 +924,7 @@ test('user can type a package unit in the Add item dialog and press Create', asy
   // the unit list is open (bottle, box, bowl) right above the dialog footer
   await addDialog.getByRole('combobox').first().fill('Granola')
   await addDialog
-    .getByRole('combobox', { name: 'Package unit', exact: true })
+    .getByRole('combobox', { name: 'Package Unit', exact: true })
     .fill('bo')
   await expect(unitList(page)).toBeVisible()
 

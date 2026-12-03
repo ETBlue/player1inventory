@@ -85,7 +85,7 @@ Local mode has no roles, so none of this applies there. Every check reads `usePe
 | Page | What a member does not get | What says why |
 | --- | --- | --- |
 | Pantry list, shelf view, cart page (`ItemListToolbar` search) | `Create item` from search, and Enter does not create | a line under the search row, `items.createReadOnly` ("Only a household owner or manager can create a new item."), passed as `createReadOnlyNote` |
-| Pantry Add dialog (`NewItemDialog`) | the `Create "<name>"` option and button, and the package unit field | the same text, under the list of matches |
+| Pantry Add dialog (`NewItemDialog`) | the `Create "<name>"` option and button, and the Item info, Stock Settings and Tags sections (since template fill form task F.9) | the same text, under the list of matches |
 | The search tail on all five surfaces | the group action (Apply vendor, Add to recipe, Add to shelf) | `items.searchTail.catalogReadOnly` on the row ("Only an owner or manager can add it here.") |
 | Cooking (`CookingControlBar` search) | `Create` from search, and Enter does not create | `cookingControlBar.createReadOnly` ("Only a household owner or manager can create a new recipe.") under the search row |
 | Cooking empty state | `Create recipe` | `settings.catalogReadOnly` instead of "Create your first recipe" |
