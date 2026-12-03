@@ -56,4 +56,4 @@ Callers and tests that changed because of the fixes:
 
 ## PR / commit
 
-*TBD by the main session.*
+PR #484 (`fix/a11y-remaining-gaps`): `bd606dbc` (GroupCard), `571abc25` (cooking), `fdff7d37` (ItemCard), `b382c6ae` (LoadingSpinner).
