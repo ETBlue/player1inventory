@@ -69,4 +69,4 @@ state (the member test: 2 notes instead of 1).
 
 ## PR / commit
 
-*TBD by the main session*
+PR #483 (`fix/shelf-list-empty-state`): `db1f18d7` (fix and tests), `c6b449e8` (TW tests).
