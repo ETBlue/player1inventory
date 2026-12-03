@@ -35,6 +35,17 @@ async function expectToolbarSwitcher() {
   )
 }
 
+// The offline banner is a status region, and so is `LoadingSpinner` while
+// the pantry loads (since 2026-12-03), so find the one that says "Offline".
+const findOfflineBanner = () =>
+  waitFor(() => {
+    const banner = screen
+      .getAllByRole('status')
+      .find((el) => /offline/i.test(el.textContent ?? ''))
+    if (!banner) throw new Error('No status region says "Offline"')
+    return banner
+  })
+
 describe('Pantry index stories smoke tests', () => {
   it('Default renders without error', async () => {
     render(<Default />)
@@ -72,8 +83,7 @@ describe('Pantry index stories smoke tests', () => {
 
     it('shows the OfflineBanner with the seeded sync time', async () => {
       render(<Offline />)
-      const banner = await screen.findByRole('status')
-      expect(banner).toHaveTextContent(/offline/i)
+      const banner = await findOfflineBanner()
       // `waitFor`, not a bare `expect`. OfflineBanner starts with
       // `storedSyncedAt` null and fills it from
       // `void getLastSyncedAt().then(setStoredSyncedAt)` in a `useEffect`
@@ -89,7 +99,7 @@ describe('Pantry index stories smoke tests', () => {
 
     it('does not open PostLoginMigrationDialog on top of the page', async () => {
       render(<Offline />)
-      await screen.findByRole('status')
+      await findOfflineBanner()
       // Local Dexie has seeded items and cloud mode is on, which is exactly
       // what makes PostLoginMigrationDialog decide there is data to migrate
       // — MIGRATION_PROMPTED_KEY (set by setupOfflineStory) is meant to stop
