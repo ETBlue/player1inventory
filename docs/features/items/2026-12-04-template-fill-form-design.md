@@ -93,6 +93,7 @@ These cells describe the state after the PR is merged AND deployed.
 | B11 | (2026-12-04, open question 3) Do `AddNameDialog`, `NewVendorDialog` and Add Tag open the name fold after a pick? | Yes (T12) |
 | B12 | (2026-12-04, open question 4) Does Add Item show Expiration? | No (T22) |
 | B13 | (2026-12-04, open question 5) Does Add Item offer "New Tag" under each tag type? | No (section 5) |
+| B14 | (owner, 2026-12-04, after #486) "Use dropdown menus for tags to reduce dialog height." | In Add Item, one dropdown menu per tag type replaces the rows of toggle badges of B3. The item Tags tab keeps its badges. See *Tag menus in Add Item (B14)* |
 
 ### Design decisions
 
@@ -380,3 +381,49 @@ a TW draft, D23).
 **T23** follows the recommended answer (keep the other language after editing the name). The
 owner has not answered open question 1 yet.
 
+
+## Tag menus in Add Item (B14)
+
+Owner decision, 2026-12-04, after #486 merged: "Use dropdown menus for tags to reduce
+dialog height." The owner picked **one dropdown per tag type**. This replaces the badges of
+B3 **in Add Item only**. The item Tags tab keeps its badges (`TagTypeSection`).
+
+```
+── TAGS ─────────────────
+Preservation [Refrigerated     ▾]
+Category     [Drinks (new)     ▾]
+Diet         [None             ▾]
+
+New: Drinks (and its parent Food & Dining)
+will be created when you press Create.
+
+  menu open on Category:
+  ☐ Snacks
+  ☐ Food & Dining (new)
+  ☑   Drinks (new)
+```
+
+| Part | Rule |
+|---|---|
+| one row per tag type | the type name, then a button. A new tag type (from a template, no id yet) gets a row too, with the "new" mark after its name |
+| the button text | the chosen tags, in menu order, in app-language names, joined by `common.templateFill.nameSeparator`. A chosen "new" tag reads "Drinks (new)". Nothing chosen: "None". A long list is cut on screen (`truncate`); the full list stays in the accessible name |
+| the button name | "Category: Drinks (new)" (`items.addDialog.tagMenu.label`). It holds the visible text (WCAG 2.5.3) |
+| the menu | the type's tags in the same tree order and indent as the badges (`mergePlannedRows`), each a `DropdownMenuCheckboxItem`. A press toggles the tag and keeps the menu open. A "new" tag shows the visible mark "new", so its name is "Drinks new", and it names the Tags note in `aria-describedby` |
+| what does not change | the selection state and its rules in `NewItemDialog` (T19, T20, T24, T25, T27, B13), the Tags note, the create order. Only the drawing changes |
+
+Keyboard: Enter or Space opens the menu, the arrow keys move, Space toggles, Escape closes
+the menu (not the dialog) and puts the focus back on the button. The menu fits a 390 px
+screen and scrolls inside when it is long (`DropdownMenuContent` uses the available height).
+
+### As built (B14)
+
+| Part | Where |
+|---|---|
+| the row and its menu | `components/tag/TagTypeMenu/` (`TagTypeMenu`, `StoredTagTypeMenu`). Not named `TagTypeDropdown`: that name is the tag FILTER menu of `ItemFilters` and `AddShelfDialog` |
+| the shared rows | `useTagTypeRows(tagTypeId, plannedRows)`, exported by `TagTypeSection`, so the badges and the menu draw the same rows |
+| Add Item | `NewItemDialog` draws the menus in the Tags section; its state and rules did not change |
+| i18n | 4 new keys under `items.addDialog.tagMenu`: `label` ("{{type}}: {{tags}}" / 「{{type}}：{{tags}}」), `none` ("None" / 「無」), `newSuffix` (" ({{mark}})" / 「（{{mark}}）」), `empty` ("This tag type has no tags yet." / 「這個標籤類型還沒有標籤。」). TW texts are drafts (D23) |
+| a bug found on the way | `DropdownMenuCheckboxItem` (`components/ui/dropdown-menu.tsx`) did not pass `checked` on to Radix, so every checkbox item said `aria-checked="false"`, also in the tag, vendor and recipe filter menus. Fixed: it passes `checked` on |
+
+The menu is modal (the Radix default). While it is open, the Add Item dialog behind it is
+`aria-hidden`, so an axe scan of the open menu scans `[role="menu"]` alone.
