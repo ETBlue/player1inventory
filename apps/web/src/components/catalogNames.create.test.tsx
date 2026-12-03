@@ -68,7 +68,7 @@ describe('create dialogs store the name under the app language (F.2)', () => {
         'Milk',
       )
       await user.type(
-        screen.getByLabelText(i18n.t('items.addDialog.packageUnitLabel')),
+        screen.getByLabelText(i18n.t('items.form.packageUnit.label')),
         'bottle',
       )
       await user.click(

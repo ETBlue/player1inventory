@@ -3,7 +3,13 @@ import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { addItemToLocation, createItem, getItemStock } from '@/db/operations'
+import {
+  addItemToLocation,
+  createItem,
+  createTag,
+  createTagType,
+  getItemStock,
+} from '@/db/operations'
 import { ActiveLocationProvider } from '@/hooks/useActiveLocation'
 import i18n from '@/i18n'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
@@ -84,9 +90,9 @@ describe('NewItemDialog', () => {
     const items = await db.items.toArray()
     const milk = items.find((i) => i.name === 'Milk')
     expect(milk).toBeDefined()
-    // And it is created valid: consumeAmount 1, the single default shared by
-    // every interactive create path (local and cloud). The dialog passes no
-    // `consumeAmount` of its own — `createItem` is the one place that decides.
+    // And it is created valid: consumeAmount 1, the create default. Since
+    // template fill form task F.9 the dialog sends the value of its Amount
+    // per Consume field, which starts at that default (design T15).
     expect(milk?.consumeAmount).toBe(1)
     expect(
       await getItemStock(milk?.id ?? '', DEFAULT_LOCATION_ID),
@@ -484,7 +490,10 @@ describe('NewItemDialog - catalog names in the app language (D.3)', () => {
 
     // When the user types the item's name exactly, the "already here" note
     // names the item in TW
-    await user.type(screen.getByRole('combobox'), 'Milk')
+    await user.type(
+      screen.getByRole('combobox', { name: i18n.t('common.nameLabel') }),
+      'Milk',
+    )
     expect(
       await screen.findByText(/牛奶/, { selector: 'p' }),
     ).toBeInTheDocument()
@@ -525,7 +534,10 @@ describe('NewItemDialog - search and exact match by every name (D.4)', () => {
     await screen.findByRole('option', { name: /雞蛋/ })
 
     // When the user types the English name
-    await user.type(screen.getByRole('combobox'), 'milk')
+    await user.type(
+      screen.getByRole('combobox', { name: i18n.t('common.nameLabel') }),
+      'milk',
+    )
 
     // Then 牛奶 is listed, with its TW name only, and 雞蛋 is not
     const option = await screen.findByRole('option', { name: /牛奶/ })
@@ -542,7 +554,9 @@ describe('NewItemDialog - search and exact match by every name (D.4)', () => {
 
     // When the user types a name no item has, Create is offered (a control:
     // it proves the check below can see the option)
-    const box = screen.getByRole('combobox')
+    const box = screen.getByRole('combobox', {
+      name: i18n.t('common.nameLabel'),
+    })
     await user.type(box, 'Mil')
     expect(
       await screen.findByRole('option', { name: /建立「Mil」/ }),
@@ -556,5 +570,186 @@ describe('NewItemDialog - search and exact match by every name (D.4)', () => {
     expect(
       screen.queryByRole('option', { name: /建立「Milk」/ }),
     ).not.toBeInTheDocument()
+  })
+})
+
+// Template fill form task F.9 (design B2, T14, T15, T21, T27): Add Item has
+// three sections, Item info, Stock Settings and Tags. Create sends their
+// values, `consumable` too.
+describe('NewItemDialog - the Add Item sections (F.9)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.tags.clear()
+    await db.tagTypes.clear()
+    locationsGate.hang = false
+    mockNavigate.mockClear()
+  })
+
+  const heading = (name: string) =>
+    screen.queryByRole('heading', { level: 3, name })
+
+  it('user sees Item info, Stock Settings and Tags before typing', async () => {
+    // Given a household with one tag type and one tag
+    const type = await createTagType({
+      name: 'Storage',
+      names: { en: 'Storage' },
+    })
+    await createTag({
+      name: 'Fridge',
+      names: { en: 'Fridge' },
+      typeId: type.id,
+    })
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+
+    // Then the three sections show, with nothing typed yet
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Item info' }),
+    ).toBeInTheDocument()
+    expect(heading('Stock Settings')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Tags' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Fridge' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    // And the create defaults (T15)
+    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeChecked()
+    expect(
+      screen.getByRole('combobox', { name: /^package unit$/i }),
+    ).toHaveValue('')
+    expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(1)
+    expect(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    ).not.toBeChecked()
+  })
+
+  it('the Tags section is left out when the household has no tag type', async () => {
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+    expect(heading('Tags')).toBeNull()
+  })
+
+  it('the sections hide when the name matches an item', async () => {
+    // Given Bread exists, stocked only at another location
+    await createItem({ name: 'Bread', tagIds: [] }, 'loc-other')
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+
+    // When the person types its exact name (no Create then, T14)
+    await user.type(box, 'Bread')
+    await screen.findByRole('option', { name: 'Bread' })
+
+    // Then the sections are gone
+    expect(heading('Stock Settings')).toBeNull()
+    expect(heading('Item info')).toBeNull()
+  })
+
+  it('user can create a not consumable item', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Cup',
+    )
+
+    // When the person turns Consumable off
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+
+    // Then the measurement fields hide, like on the Info tab
+    expect(
+      screen.queryByRole('switch', { name: /track in measurement/i }),
+    ).toBeNull()
+
+    // And Create sends `consumable: false`
+    await user.click(screen.getByRole('button', { name: 'Create "Cup"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.consumable).toBe(false)
+    expect(item?.targetUnit).toBe('package')
+  })
+
+  it('a create with no template sends the defaults', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Tea',
+    )
+    await user.click(screen.getByRole('button', { name: 'Create "Tea"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item).toMatchObject({
+      names: { en: 'Tea' },
+      consumable: true,
+      consumeAmount: 1,
+      targetUnit: 'package',
+      tagIds: [],
+    })
+    expect(item?.packageUnitNames ?? {}).toEqual({})
+    expect(item?.measurementUnitNames ?? {}).toEqual({})
+    expect(item?.amountPerPackage).toBeUndefined()
+  })
+
+  it('user can turn an existing tag on and the item gets it', async () => {
+    // Given two tags, so a fixture that gives the item every tag fails
+    const type = await createTagType({
+      name: 'Storage',
+      names: { en: 'Storage' },
+    })
+    const fridge = await createTag({
+      name: 'Fridge',
+      names: { en: 'Fridge' },
+      typeId: type.id,
+    })
+    await createTag({
+      name: 'Freezer',
+      names: { en: 'Freezer' },
+      typeId: type.id,
+    })
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Butter',
+    )
+
+    // When the person turns Fridge on
+    const badge = await screen.findByRole('button', { name: 'Fridge' })
+    await user.click(badge)
+    expect(badge).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Create "Butter"' }))
+
+    // Then the item has Fridge only
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toEqual([fridge.id])
+  })
+
+  it('the dialog body scrolls and the footer does not', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'Tea')
+    const dialog = screen.getByRole('dialog')
+
+    // The dialog has a height limit in `%`, not a viewport unit (T21)
+    expect(dialog).toHaveClass('flex', 'flex-col', 'max-h-[calc(100%-2rem)]')
+    // The body around the fields scrolls
+    const body = box.closest('.overflow-y-auto')
+    expect(body).not.toBeNull()
+    expect(body).toContainElement(
+      screen.getByRole('heading', { level: 3, name: 'Stock Settings' }),
+    )
+    // And the footer is outside it, so Create stays on screen
+    const create = screen.getByRole('button', { name: 'Create "Tea"' })
+    expect(body).not.toContainElement(create)
+    expect(dialog).toContainElement(create)
   })
 })

@@ -19,6 +19,7 @@ interface HarnessProps {
   readOnly?: boolean
   consumableDisabled?: boolean
   consumableNote?: string
+  was?: { packageUnit?: string; consumeAmount?: string }
 }
 
 function StockSettingsFieldsHarness({
@@ -27,6 +28,7 @@ function StockSettingsFieldsHarness({
   readOnly = false,
   consumableDisabled,
   consumableNote,
+  was,
   ...initial
 }: HarnessProps) {
   const [consumable, setConsumable] = useState(initial.consumable)
@@ -85,6 +87,7 @@ function StockSettingsFieldsHarness({
             : undefined
         }
         readOnly={readOnly}
+        was={was}
       />
     </div>
   )
@@ -160,5 +163,19 @@ export const ConsumableBlocked: Story = {
     consumableDisabled: true,
     consumableNote:
       "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
+  },
+}
+
+// After a template pick (template fill form, plan task F.5): Milk set the
+// unit to bottle and the consume amount to 250 mL. The "Was" lines name
+// the saved values. A real caller builds the text with `wasText`.
+export const WithWasLines: Story = {
+  args: {
+    consumable: true,
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
+    consumeAmount: '250',
+    consumeAmountStep: 50,
+    consumeAmountUnit: 'mL',
+    was: { packageUnit: 'Was: can · 罐', consumeAmount: 'Was: 1 pack' },
   },
 }

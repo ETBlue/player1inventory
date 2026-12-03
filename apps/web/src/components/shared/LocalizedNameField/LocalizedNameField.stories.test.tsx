@@ -4,8 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import * as stories from './LocalizedNameField.stories'
 
-const { TwBothNames, TwEnglishOnly, EnApp, CreateMode } =
-  composeStories(stories)
+const {
+  TwBothNames,
+  TwEnglishOnly,
+  EnApp,
+  CreateMode,
+  WithWasLine,
+  FoldOpenFromParent,
+} = composeStories(stories)
 
 function foldSummary(): HTMLElement {
   return screen.getByText(/^(其他語言|Other languages)/, {
@@ -51,5 +57,21 @@ describe('LocalizedNameField stories smoke tests', () => {
       'e.g. Milk',
     )
     expect(document.querySelector('summary')).toBeNull()
+  })
+
+  it('WithWasLine shows the "Was" line under the field', async () => {
+    await i18n.changeLanguage('en')
+    render(<WithWasLine />)
+    expect(screen.getByText('Was: milk')).toHaveAttribute('id', 'name-was')
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute(
+      'aria-describedby',
+      'name-was',
+    )
+  })
+
+  it('FoldOpenFromParent shows the fold open', async () => {
+    await i18n.changeLanguage('en')
+    render(<FoldOpenFromParent />)
+    expect(foldSummary().closest('details')).toHaveAttribute('open')
   })
 })

@@ -1,10 +1,11 @@
 // Template tags the household does not have yet (catalog names, plan task
-// P.4; design *Tags that do not exist yet*).
+// P.4; since the template fill form, design
+// docs/features/items/2026-12-04-template-fill-form-design.md, B3, B4, T16,
+// T20, T25).
 //
-// The apply dialog lists a template tag with no matching household tag as
-// "not in this household yet". When the person chooses some of them, a
-// second dialog (`CreateTemplateTagsDialog`) asks to create them. This
-// module decides WHAT is created and in which order (`templateTagPlan`, pure),
+// Add Item (`NewItemDialog`) shows a template tag with no matching household
+// tag as a "new" badge, and Create makes the selected ones before the item.
+// This module decides WHAT is created and in which order (`templateTagPlan`, pure),
 // and runs the creates in that order (`runTemplateTagPlan`, with the create
 // functions handed in, so the order is tested without the UI).
 //
@@ -23,7 +24,12 @@
 // A create can fail half way (offline, a role taken away). The run stops at
 // the first failure and returns the ids made so far with the error. Nothing
 // is rolled back: the tags made so far stay in the household, the same as a
-// tag made from the item Tags tab. The caller says so and applies the rest.
+// tag made from the item Tags tab. Add Item then stops before the item.
+//
+// A rerun (template fill form, plan task F.4, design T16) passes the `made`
+// map of the failed run back in. A planned row whose key is in `made` is not
+// created again; its id is used, also as a parent or a type. The result's
+// `made` holds the given map plus what this run made.
 import {
   type TemplateTag,
   type TemplateTagType,
@@ -172,27 +178,43 @@ export interface CreateTemplateTagsActions {
   }) => Promise<{ id: string } | undefined>
 }
 
+/**
+ * The rows made so far, by template key. Two maps, because a tag type key
+ * and a tag key are different lists (`category` is a type key only).
+ */
+export interface TemplateTagMade {
+  tagTypes: Record<string, string>
+  tags: Record<string, string>
+}
+
 export interface TemplateTagRunResult {
-  /** The new tag ids by template key (parents included) */
-  tagIds: Record<string, string>
+  /** The `made` map given, plus the rows this run made (parents included) */
+  made: TemplateTagMade
   /** The first failure; the run stopped there. `undefined`: all made. */
   error: unknown
 }
 
 /**
- * Creates the plan's rows in order: the types, then the tags. Stops at the
- * first failure (see the header). Never throws.
+ * Creates the plan's rows in order: the types, then the tags. A row whose
+ * key is in `made` is skipped and its id used. Stops at the first failure
+ * (see the header). Never throws. Does not change the `made` it is given.
  */
 export async function runTemplateTagPlan(
   plan: TemplateTagPlan,
   actions: CreateTemplateTagsActions,
+  made: TemplateTagMade = { tagTypes: {}, tags: {} },
 ): Promise<TemplateTagRunResult> {
-  const typeIds: Record<string, string> = {}
-  const tagIds: Record<string, string> = {}
+  const typeIds: Record<string, string> = { ...made.tagTypes }
+  const tagIds: Record<string, string> = { ...made.tags }
   const resolve = (ref: PlanRef, ids: Record<string, string>) =>
     'id' in ref ? ref.id : ids[ref.key]
+  const result = (error: unknown): TemplateTagRunResult => ({
+    made: { tagTypes: typeIds, tags: tagIds },
+    error,
+  })
   try {
     for (const type of plan.tagTypes) {
+      if (typeIds[type.key] !== undefined) continue
       const created = await actions.createTagType({
         name: mirrorName(type.names),
         names: { ...type.names },
@@ -202,6 +224,7 @@ export async function runTemplateTagPlan(
       typeIds[type.key] = created.id
     }
     for (const tag of plan.tags) {
+      if (tagIds[tag.key] !== undefined) continue
       const typeId = resolve(tag.type, typeIds)
       const parentId = tag.parent ? resolve(tag.parent, tagIds) : undefined
       if (typeId === undefined || (tag.parent && parentId === undefined)) {
@@ -217,7 +240,7 @@ export async function runTemplateTagPlan(
       tagIds[tag.key] = created.id
     }
   } catch (error) {
-    return { tagIds, error }
+    return result(error)
   }
-  return { tagIds, error: undefined }
+  return result(undefined)
 }

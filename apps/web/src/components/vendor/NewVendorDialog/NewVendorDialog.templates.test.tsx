@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { NewVendorDialog } from './NewVendorDialog'
 
-// Catalog names tasks P.2 and P.3: the vendor template list in the New
-// Vendor dialog. Enter saves the typed name unless it picks a highlighted
-// row; a pick opens the apply dialog.
+// Catalog names task P.2, then the template fill form task F.7: the vendor
+// template list in the New Vendor dialog. Enter saves the typed name unless
+// it picks a highlighted row. A pick fills the name and opens the Other
+// languages fold (T12); editing the name after it keeps the other name (T23).
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const original =
     await importOriginal<typeof import('@tanstack/react-router')>()
@@ -56,46 +57,62 @@ describe('NewVendorDialog template list', () => {
     expect(vendors.map((v) => v.names)).toEqual([{ en: 'costco' }])
   })
 
-  it('user can apply a template: the vendor gets both names', async () => {
+  it('user picks a vendor template and sees both names, the fold open', async () => {
     const onSuccess = renderDialog()
     const user = userEvent.setup()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.querySelector('details')).toBeNull()
     const box = screen.getByRole('combobox', { name: /^name$/i })
     await user.type(box, 'costco')
 
     // When the person picks the row with the keyboard
     await user.keyboard('{ArrowDown}{Enter}')
-    expect(onSuccess).not.toHaveBeenCalled()
-    const apply = screen.getByRole('dialog', {
-      name: 'Use template: Costco · 好市多',
-    })
-    // EN is already set (case does not count); TW is empty and checked
-    expect(
-      screen.getByRole('checkbox', { name: 'Name (Traditional Chinese)' }),
-    ).toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    expect(apply).not.toBeInTheDocument()
 
-    // Then the typed EN text stays, and the create sends both names
-    expect(box).toHaveValue('costco')
+    // Then the name fills, nothing is created, no apply dialog opens, and
+    // the fold is on and open with the TW name
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: /use template/i })).toBeNull()
+    expect(box).toHaveValue('Costco')
+    expect(box).toHaveFocus()
+    expect(dialog.querySelector('details')).toHaveAttribute('open')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '好市多',
+    )
+  })
+
+  it('the add sends both names', async () => {
+    const onSuccess = renderDialog()
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByRole('combobox', { name: /^name$/i }),
+      'costco{ArrowDown}{Enter}',
+    )
     await user.click(screen.getByRole('button', { name: /new vendor/i }))
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled())
     const vendors = await db.vendors.toArray()
     expect(vendors.map((v) => v.names)).toEqual([
-      { en: 'costco', tw: '好市多' },
+      { en: 'Costco', tw: '好市多' },
     ])
   })
 
-  it('Cancel in the apply dialog changes nothing', async () => {
+  it('editing the name after a pick keeps the other name', async () => {
     const onSuccess = renderDialog()
     const user = userEvent.setup()
     const box = screen.getByRole('combobox', { name: /^name$/i })
-    await user.type(box, 'costco')
-    await user.keyboard('{ArrowDown}{Enter}')
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.type(box, 'costco{ArrowDown}{Enter}')
+
+    // The person changes the app-language name (T23)
+    await user.clear(box)
+    await user.type(box, 'Costco Hsinchu')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '好市多',
+    )
 
     await user.click(screen.getByRole('button', { name: /new vendor/i }))
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled())
     const vendors = await db.vendors.toArray()
-    expect(vendors.map((v) => v.names)).toEqual([{ en: 'costco' }])
+    expect(vendors.map((v) => v.names)).toEqual([
+      { en: 'Costco Hsinchu', tw: '好市多' },
+    ])
   })
 })

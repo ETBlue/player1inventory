@@ -3,8 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './AddNameDialog.stories'
 
-const { AddTag, AddVendor, AddRecipe, WithError, WithPending } =
-  composeStories(stories)
+const {
+  AddTag,
+  AddVendor,
+  AddRecipe,
+  WithError,
+  WithPending,
+  AfterTemplatePick,
+} = composeStories(stories)
 
 describe('AddNameDialog stories smoke tests', () => {
   it('AddTag renders without error', () => {
@@ -34,5 +40,16 @@ describe('AddNameDialog stories smoke tests', () => {
   it('WithPending renders disabled submit button', () => {
     render(<WithPending />)
     expect(screen.getByRole('button', { name: 'Add Tag' })).toBeDisabled()
+  })
+
+  it('AfterTemplatePick shows both names, the fold open', async () => {
+    const { container } = render(<AfterTemplatePick />)
+    await AfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
+      'Frozen',
+    )
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '冷凍',
+    )
   })
 })

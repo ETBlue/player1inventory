@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -31,6 +31,39 @@ vi.mock('@/hooks/usePermissions', async (importOriginal) => {
   }
 })
 
+// Lets a test make the tag list fail (design T24), or hold both tag lists at
+// what they were before the dialog made a tag: a list that has not refetched
+// yet, the way a cloud list can be (design T16), or keep both lists loading
+const tagsGate = { fail: false, stale: false, loading: false }
+vi.mock('@/hooks/useTags', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/hooks/useTags')>()
+  return {
+    ...real,
+    useTags: () => {
+      // The real hook always runs, so the hook order never changes
+      const live = real.useTags()
+      if (tagsGate.fail) {
+        return { ...live, data: undefined, isLoading: false, isError: true }
+      }
+      if (tagsGate.loading) {
+        return { ...live, data: undefined, isLoading: true, isError: false }
+      }
+      return tagsGate.stale
+        ? { ...live, data: [], isLoading: false, isError: false }
+        : live
+    },
+    useTagTypes: () => {
+      const live = real.useTagTypes()
+      if (tagsGate.loading) {
+        return { ...live, data: undefined, isLoading: true, isError: false }
+      }
+      return tagsGate.stale
+        ? { ...live, data: [], isLoading: false, isError: false }
+        : live
+    },
+  }
+})
+
 const navigate = vi.fn()
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const original =
@@ -40,10 +73,14 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 const onOpenChange = vi.fn()
 
+// The last dialog's query client, so a test can refetch the tag lists
+let renderedQueryClient: QueryClient | undefined
+
 function renderDialog() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  renderedQueryClient = queryClient
   return render(
     <QueryClientProvider client={queryClient}>
       <ActiveLocationProvider>
@@ -60,6 +97,10 @@ beforeEach(async () => {
   await db.tagTypes.clear()
   navigate.mockClear()
   onOpenChange.mockClear()
+  tagsGate.fail = false
+  tagsGate.stale = false
+  tagsGate.loading = false
+  vi.restoreAllMocks()
 })
 
 afterEach(() => {
@@ -91,46 +132,35 @@ describe('item templates in the pantry Add dialog (P.2)', () => {
     ).toBeInTheDocument()
   })
 
-  it('a pick does not change the name and does not create the item', async () => {
+  it('a pick fills the form and does not create the item', async () => {
     asHouseholdManager()
     renderDialog()
     const user = userEvent.setup()
     const box = await screen.findByRole('combobox', { name: /^name$/i })
-    await user.type(box, 'milk')
+    // A prefix, so "the typed text" and "the template name" differ
+    await user.type(box, 'mil')
 
     // When the person picks the template, with the mouse
     await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
 
-    // Then the name is what was typed, nothing was created, and the apply
-    // dialog asks (task P.3)
-    expect(box).toHaveValue('milk')
-    expect(
-      await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' }),
-    ).toBeInTheDocument()
+    // Then the name is the template's, no dialog opens, nothing is created
+    expect(box).toHaveValue('Milk')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await db.items.count()).toBe(0)
     expect(navigate).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: /use template/i }),
-      ).toBeNull(),
-    )
 
-    // And with the keyboard: the template row is the second option (the
-    // mouse left the highlight on it, so go up to Create and back down)
-    box.focus()
-    await user.keyboard('{ArrowUp}{ArrowDown}')
+    // And with the keyboard: arrow to the template row and press Enter
+    await user.clear(box)
+    await user.type(box, 'mil')
+    await user.keyboard('{ArrowDown}')
     expect(box).toHaveAttribute(
       'aria-activedescendant',
       screen.getByRole('option', { name: 'Milk · 牛奶' }).id,
     )
     await user.keyboard('{Enter}')
-    expect(
-      await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' }),
-    ).toBeInTheDocument()
-    expect(box).toHaveValue('milk')
+    expect(box).toHaveValue('Milk')
     expect(await db.items.count()).toBe(0)
   })
 
@@ -254,21 +284,157 @@ describe('item templates in the pantry Add dialog (P.2)', () => {
   })
 })
 
-describe('the apply dialog in the pantry Add dialog (P.3)', () => {
-  async function pickMilk() {
+// Template fill form task F.9 (design B5, B6, T2, T3, T6, T9, T19, T23, T24):
+// a pick fills every field of Add Item. No apply dialog.
+describe('a template pick fills Add Item (F.9)', () => {
+  async function pickMilk(typed = 'mil') {
     asHouseholdManager()
     renderDialog()
     const user = userEvent.setup()
     const box = await screen.findByRole('combobox', { name: /^name$/i })
-    await user.type(box, 'milk')
+    await user.type(box, typed)
     await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
-    await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' })
     return { user, box }
   }
+  const packageUnit = () =>
+    screen.getByRole('combobox', { name: /^package unit$/i })
+  const measurementUnit = () =>
+    screen.getByRole('combobox', { name: /^measurement unit$/i })
 
-  it('user can apply a template to a new item', async () => {
-    // Given the household has the template's 冷藏 tag (under 保存方式), but
-    // not its Drinks tag
+  it('user picks Milk and every field fills', async () => {
+    const { box } = await pickMilk()
+
+    // The name in both languages: the fold opens with 牛奶 (B6, T12)
+    expect(box).toHaveValue('Milk')
+    const fold = screen.getByRole('textbox', {
+      name: 'Name (Traditional Chinese)',
+    })
+    expect(fold).toHaveValue('牛奶')
+    expect(fold.closest('details')).toHaveAttribute('open')
+    // The units, the amounts and the switches
+    expect(packageUnit()).toHaveValue('bottle')
+    expect(measurementUnit()).toHaveValue('mL')
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(936)
+    expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(250)
+    expect(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    ).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeChecked()
+  })
+
+  it('the Create sends every filled value', async () => {
+    const { user } = await pickMilk()
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item).toMatchObject({
+      names: { en: 'Milk', tw: '牛奶' },
+      packageUnitNames: { en: 'bottle', tw: '瓶' },
+      measurementUnitNames: { en: 'mL', tw: '毫升' },
+      amountPerPackage: 936,
+      consumeAmount: 250,
+      targetUnit: 'measurement',
+      consumable: true,
+    })
+  })
+
+  it('no "Was" line under the name', async () => {
+    // The person typed "mil": a search, not a value (T2)
+    const { box } = await pickMilk()
+    expect(document.getElementById(`${box.id}-was`)).toBeNull()
+    expect(screen.queryByText('Was: mil')).toBeNull()
+  })
+
+  it('no "Was" line for a create default', async () => {
+    // The consume amount held 1 pack, a create default (T3)
+    await pickMilk()
+    expect(screen.queryByText(/^Was: /)).toBeNull()
+  })
+
+  it('a typed package unit shows "Was: bag"', async () => {
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(box, 'mil')
+    // The person types a unit first
+    await user.type(packageUnit(), 'bag')
+    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
+
+    // The template's unit replaces it, and the old one shows under it
+    expect(packageUnit()).toHaveValue('bottle')
+    expect(screen.getByText('Was: bag')).toBeInTheDocument()
+    // Only that field had a value of its own
+    expect(screen.getAllByText(/^Was: /)).toHaveLength(1)
+  })
+
+  it('a later pick sets every field again', async () => {
+    const { user, box } = await pickMilk()
+    // The person changes a field, then picks another template (B5)
+    await user.clear(screen.getByLabelText(/^amount per package/i))
+    await user.type(screen.getByLabelText(/^amount per package/i), '500')
+    await user.clear(box)
+    await user.type(box, 'chicken br')
+    await user.click(
+      screen.getByRole('option', { name: 'Chicken Breast · 雞胸肉' }),
+    )
+
+    expect(box).toHaveValue('Chicken Breast')
+    expect(packageUnit()).toHaveValue('pack')
+    expect(measurementUnit()).toHaveValue('g')
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(300)
+    expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(150)
+  })
+
+  it('a second pick empties the units the new template does not have', async () => {
+    // T28: Milk sets mL and 936; Tofu has a box only, so both go empty
+    const { user, box } = await pickMilk()
+    expect(measurementUnit()).toHaveValue('mL')
+    await user.clear(box)
+    await user.type(box, 'tofu')
+    await user.click(screen.getByRole('option', { name: 'Tofu · 豆腐' }))
+
+    expect(packageUnit()).toHaveValue('box')
+    // Disabled now (Track in measurement is off), so read it by its label
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('')
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(null)
+    // The old values were create defaults (empty), so no line (T3)
+    expect(screen.queryByText(/^Was: /)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Create "Tofu"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.packageUnitNames).toEqual({ en: 'box', tw: '盒' })
+    expect(item?.amountPerPackage).toBeUndefined()
+    expect(Object.keys(item?.measurementUnitNames ?? {})).toHaveLength(0)
+  })
+
+  it('a non-consumable item gets the names and the package unit only', async () => {
+    // T9: with Consumable off, a pick does not set the hidden measurement
+    // fields, so they are still empty when Consumable is turned on again
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    await user.type(box, 'mil')
+    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
+    // Present first: the name and the package unit are set
+    expect(box).toHaveValue('Milk')
+    expect(packageUnit()).toHaveValue('bottle')
+
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('')
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(null)
+    expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(1)
+    expect(
+      screen.getByRole('switch', { name: /track in measurement/i }),
+    ).not.toBeChecked()
+  })
+
+  it('the template turns on a tag the household has', async () => {
+    // Given the household has the template's 冷藏 tag (under 保存方式), and
+    // one more tag the template does not name
     const type = await createTagType({
       name: '保存方式',
       names: { tw: '保存方式' },
@@ -278,264 +444,417 @@ describe('the apply dialog in the pantry Add dialog (P.3)', () => {
       names: { tw: '冷藏' },
       typeId: type.id,
     })
-    const { user, box } = await pickMilk()
+    const frozen = await createTag({
+      name: '冷凍',
+      names: { tw: '冷凍' },
+      typeId: type.id,
+    })
+    const { user } = await pickMilk()
 
-    // The Drinks tag is listed as not in this household yet. The person
-    // unchecks it here (task P.4 creates it when it stays checked)
-    expect(screen.getByRole('checkbox', { name: 'Refrigerated' })).toBeChecked()
-    await user.click(
-      screen.getByRole('checkbox', {
-        name: 'Drinks (not in this household yet)',
-      }),
+    // Then 冷藏 is on and 冷凍 is not (T19)
+    expect(await screen.findByRole('button', { name: '冷藏' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
-
-    // When the person applies the defaults and creates the item
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    expect(box).toHaveValue('milk')
-    expect(screen.getByRole('combobox', { name: /package unit/i })).toHaveValue(
-      'bottle',
+    expect(screen.getByRole('button', { name: '冷凍' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     )
-    // The values the dialog has no field for are listed
-    expect(
-      screen.getByText(
-        'From the template: Measurement Unit: mL; Amount per Package: 936; Amount per Consume: 250 mL; Tags: Refrigerated',
-      ),
-    ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
-
-    // Then the item has everything that was applied
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
     await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
     const [item] = await db.items.toArray()
-    expect(item).toMatchObject({
-      names: { en: 'milk', tw: '牛奶' },
-      packageUnitNames: { en: 'bottle', tw: '瓶' },
-      measurementUnitNames: { en: 'mL', tw: '毫升' },
-      amountPerPackage: 936,
-      consumeAmount: 250,
-      targetUnit: 'measurement',
-      tagIds: [fridge.id],
-    })
+    // (The template's Drinks tag is new, so Create makes it too: task F.10)
+    expect(item?.tagIds).toContain(fridge.id)
+    expect(item?.tagIds).not.toContain(frozen.id)
   })
 
-  it('an edited name after Apply drops the template other name', async () => {
+  it('editing the name after a pick keeps the other name', async () => {
     const { user, box } = await pickMilk()
-    // Apply keeps "milk" and adds 牛奶; then the person types another name
-    await applyLeavingTagsOut(user)
-    expect(box).toHaveValue('milk')
+    // The fold is open and shows 牛奶, so the person can see it (T23)
     await user.clear(box)
     await user.type(box, 'Oat milk')
     await user.click(screen.getByRole('button', { name: 'Create "Oat milk"' }))
     await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
     const [item] = await db.items.toArray()
-    // 牛奶 was the name of milk, not of oat milk
-    expect(item?.names).toEqual({ en: 'Oat milk' })
+    expect(item?.names).toEqual({ en: 'Oat milk', tw: '牛奶' })
   })
 
-  it('Cancel changes nothing', async () => {
-    const { user } = await pickMilk()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByText(/^From the template/)).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
-    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
-    const [item] = await db.items.toArray()
-    expect(item?.names).toEqual({ en: 'milk' })
-    expect(item?.consumeAmount).toBe(1)
-    expect(item?.targetUnit).toBe('package')
-    expect(item?.tagIds).toEqual([])
-    expect(item?.packageUnitNames ?? {}).toEqual({})
-  })
-
-  it('unchecked rows are not applied', async () => {
-    const { user } = await pickMilk()
-    await user.click(
-      screen.getByRole('checkbox', { name: 'Name (Traditional Chinese)' }),
-    )
-    await user.click(screen.getByRole('checkbox', { name: 'Units' }))
-    await applyLeavingTagsOut(user)
-    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
-    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
-    const [item] = await db.items.toArray()
-    expect(item?.names).toEqual({ en: 'milk' })
-    expect(item?.targetUnit).toBe('package')
-    expect(item?.consumeAmount).toBe(1)
-  })
-
-  it.each([
-    'Apply',
-    'Cancel',
-  ])('focus goes back to the name after %s', async (button) => {
+  it('picking an existing item ignores the sections', async () => {
+    // Given Bread exists, stocked only at another location
+    const bread = await createItem({ name: 'Bread', tagIds: [] }, 'elsewhere')
     const { user, box } = await pickMilk()
-    // No missing tag is chosen, so Apply opens no second dialog
-    for (const name of [
-      'Refrigerated (not in this household yet)',
-      'Drinks (not in this household yet)',
-    ]) {
-      await user.click(screen.getByRole('checkbox', { name }))
-    }
-    await user.click(screen.getByRole('button', { name: button }))
+
+    // When the person searches again and picks Bread (copy-on-add)
+    await user.clear(box)
+    await user.type(box, 'Brea')
+    await user.click(await screen.findByRole('option', { name: 'Bread' }))
+
+    // Then no item is created, and Bread keeps its own settings
+    await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(await db.items.count()).toBe(1)
+    const [stored] = await db.items.toArray()
+    expect(stored?.id).toBe(bread.id)
+    expect(stored?.packageUnitNames ?? {}).toEqual({})
+  })
+
+  it('Create waits while the tags load, so the template tags are not left out', async () => {
+    // Given the household has the template's tag, and the tag lists are
+    // still loading when the person picks Milk
+    const type = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    const cold = await createTag({
+      name: '冷藏',
+      names: { tw: '冷藏' },
+      typeId: type.id,
+    })
+    tagsGate.loading = true
+    const { user, box } = await pickMilk()
+
+    // Then Create is off, and a line says why; the button names the line
+    const note = await screen.findByText(
+      'Loading the tags. You can create the item when they are loaded.',
+    )
+    const create = screen.getByRole('button', { name: 'Create "Milk"' })
+    expect(create).toBeDisabled()
+    expect(create.getAttribute('aria-describedby')).toBe(note.id)
+    // And the Create row of the list does not create the item either (a
+    // create would be written within a few ticks)
+    await user.click(screen.getByRole('option', { name: 'Create "Milk"' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(await db.items.count()).toBe(0)
+    expect(box).toHaveValue('Milk')
+
+    // When the lists load
+    tagsGate.loading = false
+    await act(async () => {
+      await renderedQueryClient?.invalidateQueries()
+    })
+
+    // Then Create works, and the item gets the template tags: the stored
+    // one, and Drinks, made as a "new" tag
+    await vi.waitFor(() => expect(create).toBeEnabled())
     expect(
-      screen.queryByRole('dialog', { name: 'Create tags from the template?' }),
+      screen.queryByText(
+        'Loading the tags. You can create the item when they are loaded.',
+      ),
     ).toBeNull()
-    await waitFor(() => expect(box).toHaveFocus())
+    await user.click(create)
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    const drinks = (await db.tags.toArray()).find((t) => t.name === 'Drinks')
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [cold.id, drinks?.id].sort(),
+    )
+  })
+
+  it('the tags fail to load: the note shows and no tag turns on', async () => {
+    // Given the household has the template's tag, but the tag list fails
+    const type = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    await createTag({ name: '冷藏', names: { tw: '冷藏' }, typeId: type.id })
+    tagsGate.fail = true
+    const { user } = await pickMilk()
+
+    // Then the Tags section says so, and offers no tag (T24)
+    expect(
+      await screen.findByText(
+        'The tags could not be loaded, so none are offered.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '冷藏' })).toBeNull()
+    // The other fields still fill, and Create still works with no tag
+    expect(packageUnit()).toHaveValue('bottle')
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toEqual([])
   })
 })
 
-// The household in these tests has no tags, so the template's two tags are
-// "not in this household yet" and start checked: Apply opens the second
-// dialog. Leave them out applies the rest.
-async function applyLeavingTagsOut(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Apply' }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Leave them out' }),
-  )
-}
-
-describe('template tags the household does not have (P.4)', () => {
+// Template fill form task F.10 (design B3, B4, B9, B10, T16, T17, T19, T20,
+// T25): template tags the household lacks show as "new" badges, a note
+// names what Create adds, and Create makes them before the item.
+describe('template tags the household does not have (F.10)', () => {
   async function pickMilk() {
     asHouseholdManager()
     renderDialog()
     const user = userEvent.setup()
     const box = await screen.findByRole('combobox', { name: /^name$/i })
-    await user.type(box, 'milk')
+    await user.type(box, 'mil')
     await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
-    await screen.findByRole('dialog', { name: 'Use template: Milk · 牛奶' })
     return { user, box }
   }
-  const secondDialog = () =>
-    screen.findByRole('dialog', { name: 'Create tags from the template?' })
+  const badge = (name: string) => screen.findByRole('button', { name })
+  const NOTE = 'When you press Create, these are added to the household too:'
+  const createMilk = () => screen.getByRole('button', { name: 'Create "Milk"' })
+  const tagByEn = async (en: string) =>
+    (await db.tags.toArray()).find((tag) => tag.names?.en === en)
 
-  it('user can create missing template tags', async () => {
-    // Given a household with no tags and no tag types
-    const { user, box } = await pickMilk()
-    // The two template tags are choosable, and checked
-    expect(
-      screen.getByRole('checkbox', {
-        name: 'Refrigerated (not in this household yet)',
-      }),
-    ).toBeChecked()
-
-    // When the person applies, the second dialog lists what is created
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    const dialog = await secondDialog()
-    expect(within(dialog).getByText('Refrigerated')).toBeInTheDocument()
-    expect(within(dialog).getByText('Drinks')).toBeInTheDocument()
-    expect(
-      within(dialog).getByText('Food & Dining (parent tag)'),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).getByText('Preservation (tag type)'),
-    ).toBeInTheDocument()
-    expect(within(dialog).getByText('Category (tag type)')).toBeInTheDocument()
-
-    // And confirms
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Create tags' }),
-    )
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: /create tags from/i }),
-      ).toBeNull(),
-    )
-    await waitFor(() => expect(box).toHaveFocus())
-
-    // Then the tags exist with both names, under their type and parent
-    const types = await db.tagTypes.toArray()
-    const tags = await db.tags.toArray()
-    const byEn = (en: string) => tags.find((tag) => tag.names?.en === en)
-    const category = types.find((type) => type.names?.en === 'Category')
-    expect(byEn('Drinks')).toMatchObject({
-      names: { en: 'Drinks', tw: '飲料' },
-      typeId: category?.id,
-      parentId: byEn('Food & Dining')?.id,
-    })
-    expect(byEn('Food & Dining')?.parentId).toBeUndefined()
-    expect(tags).toHaveLength(3)
-    expect(types).toHaveLength(2)
-
-    // And the new item gets the two chosen tags, not the parent
-    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
-    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
-    const [item] = await db.items.toArray()
-    expect([...(item?.tagIds ?? [])].sort()).toEqual(
-      [byEn('Refrigerated')?.id, byEn('Drinks')?.id].sort(),
-    )
-  })
-
-  it('Leave them out applies the rest and creates no tag', async () => {
-    const { user, box } = await pickMilk()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    const dialog = await secondDialog()
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Leave them out' }),
-    )
-    await waitFor(() => expect(box).toHaveFocus())
-    expect(await db.tags.count()).toBe(0)
-    expect(await db.tagTypes.count()).toBe(0)
-    // The units were still applied
-    expect(screen.getByRole('combobox', { name: /package unit/i })).toHaveValue(
-      'bottle',
-    )
-    await user.click(screen.getByRole('button', { name: 'Create "milk"' }))
-    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
-    const [item] = await db.items.toArray()
-    expect(item).toMatchObject({
-      names: { en: 'milk', tw: '牛奶' },
-      tagIds: [],
-      consumeAmount: 250,
-    })
-  })
-
-  it('a tag the household has under the right type is used, the missing one created beside it', async () => {
-    // Given two tags named Refrigerated: one under another type, one under
-    // 保存方式 (Preservation)
-    const other = await createTagType({ name: 'Other', names: { en: 'Other' } })
-    const pres = await createTagType({
+  it('user sees a missing template tag as a selected new badge under its type', async () => {
+    // Given the household has the template's type 保存方式, with 冷凍 only
+    const type = await createTagType({
       name: '保存方式',
       names: { tw: '保存方式' },
     })
-    await createTag({
-      name: 'Refrigerated',
-      names: { en: 'Refrigerated' },
-      typeId: other.id,
-    })
-    const right = await createTag({
-      name: '冷藏',
-      names: { tw: '冷藏' },
-      typeId: pres.id,
-    })
-    const { user } = await pickMilk()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    const dialog = await secondDialog()
-    // Only Drinks is missing; Refrigerated is not created again
-    expect(within(dialog).queryByText('Refrigerated')).toBeNull()
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Create tags' }),
-    )
-    await user.click(
-      await screen.findByRole('button', { name: 'Create "milk"' }),
-    )
-    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
-    const [item] = await db.items.toArray()
-    expect(item?.tagIds).toContain(right.id)
-    expect(item?.tagIds).toHaveLength(2)
+    await createTag({ name: '冷凍', names: { tw: '冷凍' }, typeId: type.id })
+    await pickMilk()
+
+    // Then Refrigerated is a selected "new" badge under 保存方式
+    const fridge = await badge('Refrigerated new')
+    expect(fridge).toHaveAttribute('aria-pressed', 'true')
+    const section = fridge.closest('.space-y-1') as HTMLElement
+    expect(
+      within(section).getByRole('button', { name: '冷凍' }),
+    ).toBeInTheDocument()
+    // And no new 保存方式 heading is made for it
+    expect(
+      screen.queryByRole('heading', { name: 'Preservation new' }),
+    ).toBeNull()
   })
 
-  it('a second pick starts with no second dialog', async () => {
-    const { user, box } = await pickMilk()
-    await user.click(screen.getByRole('button', { name: 'Apply' }))
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(box).toHaveFocus())
-    // Escape left the tags out, and the other choices still applied
-    expect(screen.getByRole('combobox', { name: /package unit/i })).toHaveValue(
-      'bottle',
-    )
-    // Pick again
-    await user.clear(box)
-    await user.type(box, 'milk')
-    await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
-    await screen.findByRole('dialog', { name: /use template/i })
+  it('a missing tag type shows as a new heading', async () => {
+    // Given a household with no tags and no tag types
+    await pickMilk()
     expect(
-      screen.queryByRole('dialog', { name: 'Create tags from the template?' }),
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Preservation new',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Category new' }),
+    ).toBeInTheDocument()
+    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a parent no template listed shows as a new badge, off', async () => {
+    await pickMilk()
+    // Drinks needs its parent Food & Dining (T20)
+    expect(await badge('Food & Dining new')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('the note names the tags, parent tags and tag types Create adds', async () => {
+    await pickMilk()
+    const note = (await screen.findByText(NOTE)).closest('p') as HTMLElement
+    expect(note).toHaveTextContent('Tags: Refrigerated, Drinks')
+    expect(note).toHaveTextContent('Parent tag: Food & Dining')
+    expect(note).toHaveTextContent('Tag types: Preservation, Category')
+    // Every new badge names the note
+    expect(await badge('Drinks new')).toHaveAttribute(
+      'aria-describedby',
+      note.id,
+    )
+    expect(await badge('Food & Dining new')).toHaveAttribute(
+      'aria-describedby',
+      note.id,
+    )
+  })
+
+  it('turning a new badge off removes it from the note and it is not created', async () => {
+    const { user } = await pickMilk()
+    await user.click(await badge('Drinks new'))
+    const note = (await screen.findByText(NOTE)).closest('p') as HTMLElement
+    expect(note).toHaveTextContent('Tag: Refrigerated')
+    expect(note).not.toHaveTextContent('Drinks')
+    expect(note).not.toHaveTextContent('Food & Dining')
+    expect(note).toHaveTextContent('Tag type: Preservation')
+    expect(note).not.toHaveTextContent('Category')
+
+    await user.click(createMilk())
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    expect((await db.tags.toArray()).map((tag) => tag.names?.en)).toEqual([
+      'Refrigerated',
+    ])
+    expect(await db.tagTypes.count()).toBe(1)
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toEqual([(await tagByEn('Refrigerated'))?.id])
+  })
+
+  it('user can create missing template tags with the item', async () => {
+    // Given a household with no tags and no tag types
+    const { user } = await pickMilk()
+    await badge('Drinks new')
+    await user.click(createMilk())
+
+    // Then the types, the parent and the tags exist, with both names
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const types = await db.tagTypes.toArray()
+    const category = types.find((type) => type.names?.en === 'Category')
+    expect(types).toHaveLength(2)
+    expect(await tagByEn('Drinks')).toMatchObject({
+      names: { en: 'Drinks', tw: '飲料' },
+      typeId: category?.id,
+      parentId: (await tagByEn('Food & Dining'))?.id,
+    })
+    expect(await db.tags.count()).toBe(3)
+    // And the item gets the two chosen tags, not the parent
+    const [item] = await db.items.toArray()
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [
+        (await tagByEn('Refrigerated'))?.id,
+        (await tagByEn('Drinks'))?.id,
+      ].sort(),
+    )
+  })
+
+  it('a second pick keeps the first template tags on', async () => {
+    const { user, box } = await pickMilk()
+    // The person turns Drinks off, then picks another template
+    await user.click(await badge('Drinks new'))
+    await user.clear(box)
+    await user.type(box, 'chicken br')
+    await user.click(
+      screen.getByRole('option', { name: 'Chicken Breast · 雞胸肉' }),
+    )
+
+    // The second template's tag turns on; the first template's tags stay,
+    // on or off as the person left them (T19, B10)
+    expect(await badge('Frozen new')).toHaveAttribute('aria-pressed', 'true')
+    expect(await badge('Refrigerated new')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('a tag create failure stops before the item and keeps the values', async () => {
+    // Given the first tag write fails
+    vi.spyOn(db.tags, 'add').mockRejectedValueOnce(new Error('disk full'))
+    const { user, box } = await pickMilk()
+    await badge('Drinks new')
+    await user.click(createMilk())
+
+    // Then the dialog says so, and no item is created (T16, B9)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some tags could not be created, so the item was not created. Press Create to try again.',
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await db.items.count()).toBe(0)
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    // And every value is still there
+    expect(box).toHaveValue('Milk')
+    expect(
+      screen.getByRole('combobox', { name: /^package unit$/i }),
+    ).toHaveValue('bottle')
+    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'true')
+    expect(createMilk()).toBeEnabled()
+  })
+
+  it('Create again creates only what is still missing, then the item', async () => {
+    // Given tag lists that do not refetch (like a cloud list before its
+    // refetch lands), and a second tag write that fails
+    tagsGate.stale = true
+    const realAdd = db.tags.add.bind(db.tags)
+    let tagWrites = 0
+    vi.spyOn(db.tags, 'add').mockImplementation(((
+      ...args: Parameters<typeof realAdd>
+    ) => {
+      tagWrites++
+      if (tagWrites === 2) return Promise.reject(new Error('disk full'))
+      return realAdd(...args)
+    }) as typeof realAdd)
+    const { user } = await pickMilk()
+    await badge('Drinks new')
+
+    // When the first Create fails half way
+    await user.click(createMilk())
+    await screen.findByRole('alert')
+    expect(await db.tagTypes.count()).toBe(2)
+    expect(await db.tags.count()).toBe(1)
+
+    // And the person presses Create again
+    await user.click(createMilk())
+
+    // Then nothing made before is made again, and the item is created
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    expect(await db.tagTypes.count()).toBe(2)
+    expect(await db.tags.count()).toBe(3)
+    const [item] = await db.items.toArray()
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [
+        (await tagByEn('Refrigerated'))?.id,
+        (await tagByEn('Drinks'))?.id,
+      ].sort(),
+    )
+  })
+
+  it('two presses create each tag once', async () => {
+    // Lists that do not refetch, so only the guard stops a second run
+    tagsGate.stale = true
+    await pickMilk()
+    await badge('Drinks new')
+    const create = createMilk()
+
+    // Two presses before React renders again (T17)
+    await act(async () => {
+      create.click()
+      create.click()
+    })
+
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await db.items.count()).toBe(1)
+    expect(await db.tags.count()).toBe(3)
+    expect(await db.tagTypes.count()).toBe(2)
+  })
+
+  it('a tag the household gets after the pick is used, not created', async () => {
+    const { user } = await pickMilk()
+    expect(await badge('Refrigerated new')).toBeInTheDocument()
+
+    // When the household gets 冷藏 (under 保存方式) after the pick, and the
+    // tag lists refetch
+    const type = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    const fridge = await createTag({
+      name: '冷藏',
+      names: { tw: '冷藏' },
+      typeId: type.id,
+    })
+    await act(async () => {
+      await renderedQueryClient?.invalidateQueries()
+    })
+
+    // Then the badge is the household's tag, still on (T25)
+    expect(await badge('冷藏')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.queryByRole('button', { name: 'Refrigerated new' }),
     ).toBeNull()
+
+    // And Create does not make it again
+    await user.click(createMilk())
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const tags = await db.tags.toArray()
+    expect(tags.filter((tag) => tag.names?.tw === '冷藏')).toHaveLength(1)
+    expect(tags).toHaveLength(3)
+    expect(await db.tagTypes.count()).toBe(2)
+    const [item] = await db.items.toArray()
+    expect(item?.tagIds).toContain(fridge.id)
+  })
+
+  it('a household member sees no badges', async () => {
+    asHouseholdMember()
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'milk',
+    )
+    expect(
+      await screen.findByText(
+        'Only a household owner or manager can create a new item.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).toBeNull()
+    expect(screen.queryByRole('button', { name: /new$/ })).toBeNull()
   })
 })

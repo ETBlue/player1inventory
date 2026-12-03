@@ -11,6 +11,7 @@ import type { Fixture, FixtureLocation } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows, seedRows } from '../helpers/locationSeed'
 import { readStockAt } from '../helpers/stockReadback'
+import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
 
 // The item-detail Stock tab (`/items/$id/stock`) is an all-locations pager
@@ -469,8 +470,8 @@ test.describe('items stock tab — location pager', () => {
     // But the global item survives, so the Add combobox still finds it
     await page.getByRole('button', { name: 'Add item' }).click()
     const dialog = page.getByRole('dialog')
-    // Combobox labelled "Name" (src/components/item/NewItemDialog/NewItemDialog.tsx)
-    await dialog.getByRole('combobox').fill('Mil')
+    // The name combobox, named: Add Item has a second combobox (PantryPage.ts)
+    await new PantryPage(page).getAddItemNameInput().fill('Mil')
     // Exact: the template row "Soy Milk · 豆漿" also holds "milk"
     const option = dialog.getByRole('option', { name: 'Milk', exact: true })
     await expect(option).toBeVisible()

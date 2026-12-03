@@ -2,8 +2,8 @@
 // right under it (catalog names PR 5 task F.3, made shared in PR 6 task P.2).
 //
 // Two lists use it: the unit list (`UnitSuggestions`, a pick sets both unit
-// languages) and the template list (`TemplateSuggestions`, a pick opens the
-// apply dialog and does not change the field). Both behave the same:
+// languages) and the template list (`TemplateSuggestions`, the caller fills
+// its form on a pick). Both behave the same:
 //
 // - The focus stays on the input. The highlighted row is named by
 //   `aria-activedescendant`, and the keys are handled on the input:

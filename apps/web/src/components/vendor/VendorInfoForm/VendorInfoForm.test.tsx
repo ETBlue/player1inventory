@@ -90,3 +90,128 @@ describe('VendorInfoForm validation', () => {
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 })
+
+// Template fill form, plan task F.6: a pick fills the name, and the
+// "Was: …" line under it names the SAVED name (design T1, T4, T5, T12)
+describe('VendorInfoForm template fill (F.6)', () => {
+  const bigStore: Vendor = {
+    id: 'vendor-2',
+    name: 'Big store',
+    names: { en: 'Big store' },
+    createdAt: new Date('2024-01-01'),
+  }
+
+  async function pick(
+    user: ReturnType<typeof userEvent.setup>,
+    text: string,
+    row: string,
+  ) {
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.clear(box)
+    await user.type(box, text)
+    await user.click(screen.getByRole('option', { name: row }))
+    return box
+  }
+
+  it('user picks a vendor template on the vendor Info page and sees the old name under it', async () => {
+    // Given a vendor saved as "Big store"
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const { rerender } = render(
+      <VendorInfoForm vendor={bigStore} onSave={onSave} templateSuggestions />,
+    )
+
+    // When the person searches "cos" and picks Costco
+    const box = await pick(user, 'cos', 'Costco · 好市多')
+
+    // Then the name fills, with no apply dialog, and the line names the
+    // saved name, not the search text
+    expect(box).toHaveValue('Costco')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Was: Big store')).toBeInTheDocument()
+    expect(box).toHaveAccessibleDescription(/Was: Big store/)
+
+    // And Save writes both names
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Costco',
+      names: { en: 'Costco', tw: '好市多' },
+    })
+
+    // And the line goes once the saved vendor holds the new names
+    rerender(
+      <VendorInfoForm
+        vendor={{
+          ...bigStore,
+          name: 'Costco',
+          names: { en: 'Costco', tw: '好市多' },
+        }}
+        onSave={onSave}
+        templateSuggestions
+      />,
+    )
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+  })
+
+  it('typing the old name back removes the line', async () => {
+    const user = userEvent.setup()
+    render(
+      <VendorInfoForm vendor={bigStore} onSave={vi.fn()} templateSuggestions />,
+    )
+    const box = await pick(user, 'cos', 'Costco · 好市多')
+    expect(screen.getByText('Was: Big store')).toBeInTheDocument()
+
+    // The TW name stays in the fold, so clear it there too
+    await user.clear(box)
+    await user.type(box, 'Big store')
+    await user.clear(screen.getByLabelText('Name (Traditional Chinese)'))
+
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+  })
+
+  it('a second pick still shows the saved name', async () => {
+    const user = userEvent.setup()
+    render(
+      <VendorInfoForm vendor={bigStore} onSave={vi.fn()} templateSuggestions />,
+    )
+    await pick(user, 'cos', 'Costco · 好市多')
+    const box = await pick(user, 'carre', 'Carrefour · 家樂福')
+
+    expect(box).toHaveValue('Carrefour')
+    expect(screen.getByText('Was: Big store')).toBeInTheDocument()
+  })
+
+  it('no line when the saved name equals the template', async () => {
+    const user = userEvent.setup()
+    render(
+      <VendorInfoForm
+        vendor={{
+          ...bigStore,
+          name: 'Costco',
+          names: { en: 'Costco', tw: '好市多' },
+        }}
+        onSave={vi.fn()}
+        templateSuggestions
+      />,
+    )
+    const box = await pick(user, 'cos', 'Costco · 好市多')
+    expect(box).toHaveValue('Costco')
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+  })
+
+  it('the fold opens after a pick when the other name changed', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <VendorInfoForm vendor={bigStore} onSave={vi.fn()} templateSuggestions />,
+    )
+    const fold = container.querySelector('details')
+    expect(fold).not.toHaveAttribute('open')
+
+    await pick(user, 'cos', 'Costco · 好市多')
+
+    expect(fold).toHaveAttribute('open')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '好市多',
+    )
+  })
+})

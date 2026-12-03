@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
-import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
+import {
+  useNameTemplateFill,
+  useTemplateSuggestions,
+} from '@/components/shared/TemplateSuggestions'
 import { ColorSelect } from '@/components/tag/ColorSelect'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
-import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { LocalizedNames, TagType } from '@/types'
 import { TagColor } from '@/types'
 
@@ -23,7 +24,9 @@ interface TagTypeInfoFormProps {
    * Show the tag type template list under the name while the person types
    * (catalog names, plan task P.2). The caller passes
    * `usePermissions().canEditCatalog`, so a household member never gets it.
-   * A pick does not change the name.
+   * A pick fills the name (template fill form, task F.6): in edit mode
+   * "Was: …" shows under it; in create mode the fold turns on and opens,
+   * so both names show (T12).
    */
   templateSuggestions?: boolean
 }
@@ -42,22 +45,25 @@ export function TagTypeInfoForm({
   // app-language field and the "Other languages" fold both edit it. In
   // create mode there is no fold, so the typed name is stored under the
   // app language (owner decision 2026-12-01), not guessed from the text.
+  // A template pick turns the fold on (template fill form, T12).
   const [stored] = useState<LocalizedNames>(() =>
     tagType ? rowNames(tagType) : {},
   )
   const [names, setNames] = useState<LocalizedNames>(stored)
-  // The picked template (catalog names tasks P.2 and P.3). A pick does not
-  // change the name: it opens the apply dialog, and Apply writes the chosen
-  // names into this form as unsaved changes. Cancel changes nothing.
-  const [pickedTemplate, setPickedTemplate] =
-    useState<TemplateSuggestion<'tagType'> | null>(null)
-  // The name input: the apply dialog puts the focus back here
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  // A template pick fills the name and opens the fold (template fill form,
+  // task F.6). The "Was" line names the stored map (design T1); create mode
+  // stores `{}`, so it shows none (T2).
+  const fill = useNameTemplateFill({
+    names,
+    setNames,
+    saved: stored,
+    createForm: tagType === undefined,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tagType',
     value: names,
     onChange: setNames,
-    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    onPick: templateSuggestions ? fill.onPick : undefined,
   })
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 
@@ -85,14 +91,17 @@ export function TagTypeInfoForm({
   return (
     <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
-        ref={nameInputRef}
         id="tag-type-name"
         label={t('settings.tags.tagType.nameLabel')}
         value={names}
         // `onChange`, the combobox props and the template list
         {...nameSuggestions}
-        // Create mode shows the app-language field only (D3)
-        fold={tagType !== undefined}
+        // Create mode shows the app-language field only (D3), until a pick
+        // turns the fold on (T12)
+        fold={tagType !== undefined || fill.picked}
+        foldOpen={fill.foldOpen}
+        onFoldOpenChange={fill.onFoldOpenChange}
+        description={fill.description}
         autoFocus
         // The other name wins over this placeholder (D5)
         placeholder={t('settings.tags.tagType.namePlaceholder')}
@@ -115,16 +124,6 @@ export function TagTypeInfoForm({
       >
         {t('common.save')}
       </Button>
-      <ApplyTemplateDialog
-        returnFocusRef={nameInputRef}
-        entry={pickedTemplate}
-        current={{ names }}
-        onApply={(next) => {
-          setNames(next.names)
-          setPickedTemplate(null)
-        }}
-        onCancel={() => setPickedTemplate(null)}
-      />
     </form>
   )
 }

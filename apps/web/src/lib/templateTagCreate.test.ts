@@ -130,10 +130,13 @@ describe('runTemplateTagPlan', () => {
     expect(elementAt(calls, 2).input.parentId).toBe('new-tag-2')
     expect(elementAt(calls, 0).input.parentId).toBeUndefined()
     expect(result).toEqual({
-      tagIds: {
-        'food-and-dining': 'new-tag-1',
-        produce: 'new-tag-2',
-        meat: 'new-tag-3',
+      made: {
+        tagTypes: {},
+        tags: {
+          'food-and-dining': 'new-tag-1',
+          produce: 'new-tag-2',
+          meat: 'new-tag-3',
+        },
       },
       error: undefined,
     })
@@ -168,8 +171,74 @@ describe('runTemplateTagPlan', () => {
     const result = await runTemplateTagPlan(plan, actions)
     // Then Meat is never tried, and Food & Dining stays made
     expect(calls).toHaveLength(2)
-    expect(result.tagIds).toEqual({ 'food-and-dining': 'new-tag-1' })
+    expect(result.made.tags).toEqual({ 'food-and-dining': 'new-tag-1' })
     expect(result.error).toBeInstanceOf(Error)
+  })
+
+  // Plan task F.4 (design T16): Add Item keeps what a failed run made, and
+  // Create again passes it back, so nothing is made twice.
+  it('a rerun with made creates only the missing rows', async () => {
+    // Given a first run that made the Preservation type and then failed
+    const plan = templateTagPlan(['frozen'], [], [])
+    const { calls, actions } = recorder()
+    const result = await runTemplateTagPlan(plan, actions, {
+      tagTypes: { preservation: 'type-made' },
+      tags: {},
+    })
+    // Then only the tag is created, under the type made before
+    expect(calls.map((c) => c.kind)).toEqual(['tag'])
+    expect(elementAt(calls, 0).input.typeId).toBe('type-made')
+    expect(result).toEqual({
+      made: {
+        tagTypes: { preservation: 'type-made' },
+        tags: { frozen: 'new-tag-1' },
+      },
+      error: undefined,
+    })
+  })
+
+  it('a rerun uses the made parent id for a child', async () => {
+    // Given Food & Dining and Produce were made by a run that failed on Meat
+    const plan = templateTagPlan(['meat'], [], [CATEGORY])
+    const { calls, actions } = recorder()
+    const result = await runTemplateTagPlan(plan, actions, {
+      tagTypes: {},
+      tags: { 'food-and-dining': 'made-1', produce: 'made-2' },
+    })
+    // Then only Meat is created, under the made Produce
+    expect(calls).toHaveLength(1)
+    expect(elementAt(calls, 0).input).toMatchObject({
+      names: { en: 'Meat', tw: '肉類' },
+      parentId: 'made-2',
+    })
+    expect(result.made.tags).toEqual({
+      'food-and-dining': 'made-1',
+      produce: 'made-2',
+      meat: 'new-tag-1',
+    })
+  })
+
+  it('a failure returns the made ids so far, types and tags', async () => {
+    // Given a new type, then Frozen fails
+    const plan = templateTagPlan(['frozen'], [], [])
+    const { calls, actions } = recorder('Frozen')
+    const result = await runTemplateTagPlan(plan, actions, {
+      tagTypes: {},
+      tags: { earlier: 'made-0' },
+    })
+    expect(calls.map((c) => c.kind)).toEqual(['tagType', 'tag'])
+    expect(result.made).toEqual({
+      tagTypes: { preservation: 'new-type-1' },
+      tags: { earlier: 'made-0' },
+    })
+    expect(result.error).toBeInstanceOf(Error)
+  })
+
+  it('does not change the made map it was given', async () => {
+    const made = { tagTypes: {}, tags: {} }
+    const { actions } = recorder()
+    await runTemplateTagPlan(templateTagPlan(['frozen'], [], []), actions, made)
+    expect(made).toEqual({ tagTypes: {}, tags: {} })
   })
 
   it('a create that answers no row counts as a failure', async () => {

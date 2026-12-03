@@ -349,4 +349,54 @@ describe('StockSettingsFields', () => {
       expect(increase()).toHaveClass('h-7')
     })
   })
+
+  // Template fill form, plan task F.5: the "Was" lines (design T7, T8).
+  // The caller hands over the ready text.
+  describe('the "Was" lines', () => {
+    it('shows "Was: bottle · 瓶" under Package Unit and names it', () => {
+      // Given a template set the unit to "can"; it was a bottle
+      renderFields({
+        packageUnitNames: { en: 'can', tw: '罐' },
+        was: { packageUnit: 'Was: bottle · 瓶' },
+      })
+      // Then the line shows, and the field is described by it
+      expect(screen.getByText('Was: bottle · 瓶')).toBeInTheDocument()
+      expect(screen.getByLabelText('Package Unit')).toHaveAccessibleDescription(
+        /Was: bottle · 瓶/,
+      )
+    })
+
+    it('shows the consume line under the stepper and names it on the input', () => {
+      renderFields({ was: { consumeAmount: 'Was: 1 pack' } })
+      const line = screen.getByText('Was: 1 pack')
+      expect(line).toHaveClass('text-xs', 'text-foreground-muted')
+      expect(
+        screen.getByLabelText(/amount per consume/i),
+      ).toHaveAccessibleDescription('Was: 1 pack')
+    })
+
+    it('names the consume line before the error', () => {
+      renderFields({
+        consumeAmount: 0,
+        consumeAmountInputProps: {
+          value: '0',
+          onChange: vi.fn(),
+          onBlur: vi.fn(),
+        },
+        consumeAmountError: i18n.t('validation.positiveNumber'),
+        was: { consumeAmount: 'Was: 1 pack' },
+      })
+      expect(
+        screen.getByLabelText(/amount per consume/i),
+      ).toHaveAccessibleDescription('Was: 1 pack Must be greater than 0.')
+    })
+
+    it('no line without was', () => {
+      renderFields({ was: {} })
+      expect(screen.queryByText(/^Was:/)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(/amount per consume/i)).not.toHaveAttribute(
+        'aria-describedby',
+      )
+    })
+  })
 })

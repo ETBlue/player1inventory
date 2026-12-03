@@ -1,6 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { screen, userEvent } from 'storybook/test'
 import type { Vendor } from '@/types'
 import { VendorInfoForm } from '.'
+
+// Types the search text, then picks the template row
+async function pickTemplate(text: string, row: string) {
+  const user = userEvent.setup()
+  const box = await screen.findByRole('combobox', { name: /^name$/i })
+  await user.clear(box)
+  await user.type(box, text)
+  await user.click(await screen.findByRole('option', { name: row }))
+}
 
 const meta: Meta<typeof VendorInfoForm> = {
   title: 'Components/Vendor/VendorInfoForm',
@@ -65,5 +75,18 @@ export const ReadOnly: Story = {
     vendor: { ...defaultVendor, name: 'iHerb' },
     onSave: (data) => console.log('save', data),
     readOnly: true,
+  },
+}
+
+// Template fill form, task F.6: after a pick the name holds the template,
+// the fold is open, and "Was: Big store" names the saved name
+export const AfterTemplatePick: Story = {
+  args: {
+    vendor: { ...defaultVendor, name: 'Big store', names: { en: 'Big store' } },
+    onSave: (data) => console.log('save', data),
+    templateSuggestions: true,
+  },
+  play: async () => {
+    await pickTemplate('cos', 'Costco · 好市多')
   },
 }

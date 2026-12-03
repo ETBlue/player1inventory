@@ -94,32 +94,38 @@ export function nameSave(
 
 /**
  * The map of a create field (no fold), not trimmed: the text under
- * `language`, plus the names an applied template gave (catalog names task
- * P.3). The applied names stay only while the text is still the applied
- * name in `language` (ignoring case and spaces at the ends). Once the person
- * types another name, the other languages belonged to the old name, and the
- * field has no fold to show them, so they are dropped.
+ * `language`. (Until the template fill form it also took the names an
+ * applied template gave, catalog names task P.3. Since then a create dialog
+ * with a template list uses `namesForCreate`, and nothing passed them.)
  */
 export function fieldNames(
   text: string,
   language: NameLanguage,
-  applied: LocalizedNames = {},
 ): LocalizedNames {
-  const appliedText = applied[language]
-  const stillApplied =
-    appliedText !== undefined &&
-    appliedText.trim().toLowerCase() === text.trim().toLowerCase()
-  return withNameFieldText(stillApplied ? applied : {}, language, text)
+  return withNameFieldText({}, language, text)
 }
 
-/**
- * The map a new row gets from one field: `{ [language]: text }`, trimmed,
- * plus the applied template names while `fieldNames` keeps them.
- */
+/** The map a new row gets from one field: `{ [language]: text }`, trimmed. */
 export function namesFromField(
   text: string,
   language: NameLanguage,
-  applied: LocalizedNames = {},
 ): LocalizedNames {
-  return normaliseNames(fieldNames(text, language, applied))
+  return normaliseNames(fieldNames(text, language))
+}
+
+/**
+ * The map a create dialog with a template list creates its row with
+ * (template fill form task F.7; design T12, T23). After a pick the field
+ * edits the whole `picked` map (the fold shows the other languages), so it
+ * is sent as it is, trimmed. Before a pick (`{}`) it is the typed text under
+ * the app language.
+ */
+export function namesForCreate(
+  text: string,
+  language: NameLanguage,
+  picked: LocalizedNames,
+): LocalizedNames {
+  return hasAnyName(picked)
+    ? normaliseNames(picked)
+    : namesFromField(text, language)
 }

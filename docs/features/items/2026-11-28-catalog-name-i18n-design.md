@@ -591,6 +591,9 @@ person sees suggestions and chooses what to apply.
 
 ### The apply dialog
 
+> **Replaced by the template fill form** ([`2026-12-04-template-fill-form-design.md`](2026-12-04-template-fill-form-design.md), built 2026-12-04). There is no apply dialog any more: a pick fills the form, and a "Was: …" line shows the old value. This section is kept as the record of PR 6.
+
+
 The dialog shows what would change, and the person chooses. Nothing is applied without
 that choice.
 
@@ -635,6 +638,9 @@ that choice.
 - **Cancel** changes nothing.
 
 ### Tags that do not exist yet
+
+> **Replaced by the template fill form** ([`2026-12-04-template-fill-form-design.md`](2026-12-04-template-fill-form-design.md), built 2026-12-04). There is no second dialog any more: Add Item shows a missing template tag as a "new" badge with a note, and Create makes it before the item. This section is kept as the record of PR 6.
+
 
 - A chosen template tag "exists" when a household tag matches it by `namesEqual` on either
   template name. When more than one tag matches, the one under the template's tag type wins.

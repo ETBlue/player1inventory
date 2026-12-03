@@ -2052,30 +2052,44 @@ has three folds. A fold is a `<details>`: check its `open` attribute.
 
 ### `catalog-names.spec.ts` — template suggestions (catalog names PR 6, 2026-12-02)
 
-Task P.5 added 2 tests and 2 cloud axe scans to the same spec. The household is EMPTY
-(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are
-missing. Every write is read back from the BACKEND with `expect.poll` (`readTemplateItem`,
-`readTags`: IndexedDB in `local`, GraphQL in `cloud`).
+**Rewritten for the template fill form** (task F.12, 2026-12-04; design
+`docs/features/items/2026-12-04-template-fill-form-design.md`). A pick fills the form; the
+apply dialog and the create tags dialog are deleted. Task P.5 added the first 2 tests and 2
+cloud axe scans; F.12 rewrote them and added 2 tests. The household is EMPTY
+(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are missing,
+except in the Info tab test (`OLD_MILK_FIXTURE`: one item saved as "milk", EN only, no units,
+consume 1 pack). Every write is read back from the BACKEND with `expect.poll`
+(`readTemplateItem`, `readTags`: IndexedDB in `local`, GraphQL in `cloud`).
 
-| Test | What it proves | Mutation that turned it red (`local`) |
+| Test | What it proves | Mutation that turned it red (`local`, task F.12) |
 |---|---|---|
-| *user can apply a template to a new item* | in a TW app, "milk" in the pantry Add dialog lists 牛奶 · Milk; the unit group and the consume row start checked; Apply, then 不要建立 at the tags dialog, then Create. The Info tab shows 瓶, 毫升, 936 and 250, and the item stores both names of the name and the two units, 936, 250, `measurement` and no tag | `NewItemDialog` create without the applied `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
-| *user can create missing template tags* | in an EN app, Apply then **Create tags**: the household gets Refrigerated, Food & Dining and Drinks with both names, Drinks under Food & Dining, the two types Category and Preservation; the item gets Refrigerated and Drinks, not the parent | the made tags not added to `tagIds` (`ApplyItemTemplateDialog`): the poll timed out; the child created with no `parentId` (`runTemplateTagPlan`): `parentIsFood` false |
-| *… without accessibility violations in cloud, light / dark mode* | axe on the Add item dialog with its "Suggested names" group, the apply dialog, then the create tags dialog, cloud only | — |
+| *user can apply a template to a new item* | in a TW app, "milk" in Add Item lists 牛奶 · Milk; a pick opens no dialog and fills 牛奶 (the fold open with Milk), 瓶, 毫升, 936, 250, Consumable and Track in measurement on. The two "new" badges (冷藏 新, 飲料 新) are turned off, the note goes, Create. The Info tab shows 瓶, 毫升, 936 and 250; the item stores both names of the name and the two units, 936, 250, `measurement` and no tag; the household has no tag and no tag type | `NewItemDialog` create without `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
+| *user can create missing template tags* | in an EN app: Refrigerated new and Drinks new are on, Food & Dining new (the parent) is off, Category new and Preservation new are headings, the note names them all. Create: the household gets the three tags with both names, Drinks under Food & Dining, in Category; the item gets Refrigerated and Drinks, not the parent | the made tag ids not added to `tagIds`: the `tagIds` poll timed out (expected 2 ids, received `[]`) |
+| *user can reach Create in a long Add Item on a phone* | at 390×844, after the Milk pick (two new headings and the note), Create is fully in the viewport with no scroll, and a normal click creates the item (design T21) | `DialogContent` without `max-h-[calc(100%-2rem)]`: `toBeInViewport`, "viewport ratio 0" |
+| *user sees the old values under the fields after picking a template on the Info tab* | "Mil" typed in the name, Milk picked: "Was: milk" (`#name-was`) and "Was: 1 pack" (`#consumeAmount-was`), no line under Package Unit or Amount per Package (their saved value was empty, B8). Save, the converted amounts dialog, **Update & Save**: the backend has the template values and the lines are gone | `ItemForm` remembers the CURRENT values, not the saved ones: expected "Was: milk", received "Was: Mil" |
+| *… template fill without accessibility violations in cloud, light / dark mode* | cloud only: Add Item with its "Suggested names" group; Add Item after the pick (fold open, new headings, the note); then Create, and the new item's Info tab after a Soy Milk pick, with "Was: Milk · 牛奶" | — |
 
-`a11y.spec.ts` gained 4 scans (`local` and `pwa`), light and dark: the same three dialogs
-(`scanTemplateDialogs`), and the tag detail page with "froz" typed, so the
-`TemplateSuggestions` popover list is open. Each dialog has a filled primary button, so the
-dialog scans use `checkDialogA11y` (the known `opacity-90` contrast defect). A dialog is
-found for the scan by its id (`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
-Proved by mutation: a choice row's `Label` without `htmlFor` failed the apply dialog scan
-with five `button-name` violations.
+`a11y.spec.ts` (`local` and `pwa`), light and dark: `scanTemplateFill` scans Add Item with
+the list, Add Item after the Milk pick, and a seeded item's Info tab after a Soy Milk pick
+with its "Was" line; plus the tag detail page with "froz" typed, so the `TemplateSuggestions`
+list is open. Add Item has a filled primary button, so its scans use `checkDialogA11y` (the
+known `opacity-90` contrast defect). **Add Item's Tags section draws tag badges, and the scan
+allows no tag badge defect.** The Milk template's new tag types get the template colours,
+and those pass: measured in task F.12, the light scan with no tag badge exclusion passed. A
+household with a stored tag type in a failing colour would show the known palette defect
+here (`KNOWN_TAG_BADGE_DEFECTS`, `e2e/helpers/axe.ts`); no test seeds one. A dialog is found for the scan by its id
+(`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
 
-First run (2026-12-02): `local` 2 passed (the cloud scans skip), `cloud` 4 passed.
+First runs (2026-12-04): `catalog-names.spec.ts` `local` 13 passed, 3 skipped (the cloud
+scans); `cloud` 15 passed, 1 skipped (the local Dexie test).
+
+**A template with the name of an item the household has is not offered in Add Item.** So a
+scan that needs the Milk row in Add Item cannot seed an item named "milk" first; the cloud
+scan creates Milk from the template, then picks Soy Milk on its Info tab.
 
 **A test for the list over the button under it** (added after the PR 6 gate, 2026-12-02):
 *user can type a package unit in the Add item dialog and press Create* types "Granola", then
-"bo" in Package unit (the list shows bottle, box, bowl right above the footer), and presses
+"bo" in Package Unit (the list shows bottle, box, bowl; since the template fill form the footer is outside the scrolling body), and presses
 `Create "Granola"` with a NORMAL click; the Info tab must show `bo`. Do not add `force: true`
 or an Escape first: the test is that a person can press the button. With the list as a
 popover on top of the page (or `absolute z-50` in the flow) the click times out with

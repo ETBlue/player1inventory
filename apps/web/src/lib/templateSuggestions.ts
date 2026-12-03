@@ -9,8 +9,9 @@
 // The index is built once, when this module loads, from `data/template.ts`.
 // `suggest` returns the same entry objects every time.
 //
-// A pick does not change the field: the caller opens the apply dialog with
-// the entry (plan task P.3). So each entry carries the whole template row.
+// A pick does not change the field here: the caller fills its form from the
+// entry (`templateFill`, template fill form). So each entry carries the whole
+// template row.
 import {
   type TemplateItem,
   type TemplateTag,

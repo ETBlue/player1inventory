@@ -83,9 +83,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 5,
     reason: 'location names',
   },
-  'components/item/ApplyTemplateDialog/ApplyTemplateDialog.tsx': {
-    unit: 2,
-    reason: 'template item unit KEYS (`units.ts`), not a stored row',
+  'components/item/MeasurementFields/MeasurementFields.tsx': {
+    unit: 1,
+    reason: 'the element id `ids.measurementUnit`, not a unit value',
   },
   'components/item/NewItemDialog/NewItemDialog.tsx': {
     name: 3,

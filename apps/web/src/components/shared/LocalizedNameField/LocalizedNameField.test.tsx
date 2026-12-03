@@ -436,3 +436,133 @@ describe('LocalizedNameField: review fixes', () => {
     )
   })
 })
+
+describe('LocalizedNameField: the description line and the controlled fold', () => {
+  it('shows the description under the input and names it in aria-describedby', () => {
+    // Given a field with a "Was" line
+    render(
+      <Host
+        initial={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{ description: 'Was: milk' }}
+      />,
+    )
+
+    // Then the line is a <p id="name-was"> that the input names
+    const line = screen.getByText('Was: milk')
+    expect(line.tagName).toBe('P')
+    expect(line).toHaveAttribute('id', 'name-was')
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveAttribute(
+      'aria-describedby',
+      'name-was',
+    )
+  })
+
+  it('names the description before the error', () => {
+    // Given a field with a "Was" line and an error
+    render(
+      <Host
+        initial={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{ description: 'Was: milk', error: 'Too long' }}
+      />,
+    )
+
+    // Then the description id comes first, then the error id
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveAttribute(
+      'aria-describedby',
+      'name-was name-error',
+    )
+  })
+
+  it('keeps inputProps aria-describedby first', () => {
+    // Given a caller's own description id and a "Was" line
+    render(
+      <Host
+        initial={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{
+          description: 'Was: milk',
+          inputProps: { 'aria-describedby': 'hint' },
+        }}
+      />,
+    )
+
+    // Then the caller's id comes first
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveAttribute(
+      'aria-describedby',
+      'hint name-was',
+    )
+  })
+
+  it('opens the fold when foldOpen turns true', () => {
+    // Given a controlled fold that is closed
+    const { rerender } = render(
+      <LocalizedNameField
+        id="name"
+        label="名稱"
+        value={{ en: 'Milk', tw: '牛奶' }}
+        onChange={vi.fn()}
+        foldOpen={false}
+      />,
+    )
+    const details = foldSummary().closest('details')
+    expect(details).not.toHaveAttribute('open')
+
+    // When the caller opens it
+    rerender(
+      <LocalizedNameField
+        id="name"
+        label="名稱"
+        value={{ en: 'Milk', tw: '牛奶' }}
+        onChange={vi.fn()}
+        foldOpen
+      />,
+    )
+
+    // Then the <details> is open
+    expect(details).toHaveAttribute('open')
+  })
+
+  it('tells the caller when the person toggles the fold', async () => {
+    // Given a controlled host that follows the field's report
+    const onFoldOpenChange = vi.fn()
+    function FoldHost() {
+      const [open, setOpen] = useState(false)
+      return (
+        <LocalizedNameField
+          id="name"
+          label="名稱"
+          value={{ en: 'Milk', tw: '牛奶' }}
+          onChange={vi.fn()}
+          foldOpen={open}
+          onFoldOpenChange={(next) => {
+            setOpen(next)
+            onFoldOpenChange(next)
+          }}
+        />
+      )
+    }
+    render(<FoldHost />)
+
+    // When the person clicks the summary
+    await userEvent.click(foldSummary())
+
+    // Then the caller hears "open"
+    expect(onFoldOpenChange).toHaveBeenCalledWith(true)
+    expect(foldSummary().closest('details')).toHaveAttribute('open')
+  })
+
+  it('works as today with no foldOpen', async () => {
+    // Given a field with no foldOpen
+    render(<Host initial={{ en: 'Milk', tw: '牛奶' }} onChange={vi.fn()} />)
+    const details = foldSummary().closest('details')
+    expect(details).not.toHaveAttribute('open')
+
+    // When the person clicks the summary
+    await userEvent.click(foldSummary())
+
+    // Then the fold opens on its own
+    expect(details).toHaveAttribute('open')
+  })
+})

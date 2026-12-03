@@ -15,7 +15,7 @@ import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
 import { useCreateVendor } from '@/hooks/useVendors'
 import { sortRowsByName } from '@/lib/catalogNameRows'
-import { namesFromField } from '@/lib/nameField'
+import { namesForCreate } from '@/lib/nameField'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
 import { showVendorCreateError } from '@/lib/vendorCreateError'
@@ -40,9 +40,9 @@ function VendorsTab() {
   const { canEditCatalog } = usePermissions()
   const [showDialog, setShowDialog] = useState(false)
   const [newVendorName, setNewVendorName] = useState('')
-  // The names an applied template gave (catalog names tasks P.2 and P.3).
-  // A pick opens the apply dialog inside `AddNameDialog`; Apply sets the
-  // name there and the whole map here, for the create.
+  // The whole name map once a template was picked (`{}` before one;
+  // template fill form task F.7). `AddNameDialog` edits it after a pick,
+  // and the create sends it (`namesForCreate`).
   const [newVendorNames, setNewVendorNames] = useState<LocalizedNames>({})
   // A press changes only the screen; the top bar Save writes the list (item
   // relations Save, design
@@ -106,7 +106,7 @@ function VendorsTab() {
       // The name is stored under the app language, not guessed from the
       // text (catalog names, plan task F.2)
       newVendor = await createVendor.mutateAsync(
-        namesFromField(name, language, newVendorNames),
+        namesForCreate(name, language, newVendorNames),
       )
     } catch (err) {
       // The dialog stays open, so the user can try again. Not
@@ -198,8 +198,8 @@ function VendorsTab() {
           canEditCatalog
             ? {
                 kind: 'vendor',
-                appliedNames: newVendorNames,
-                onApply: setNewVendorNames,
+                names: newVendorNames,
+                onNamesChange: setNewVendorNames,
               }
             : undefined
         }

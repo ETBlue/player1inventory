@@ -13,6 +13,11 @@ const {
   AlreadyStockedExactMatch,
   CloudMode,
   CloudExactMatch,
+  Empty,
+  AfterTemplatePick,
+  NotConsumable,
+  PhoneHeight,
+  NewTemplateTags,
 } = composeStories(stories)
 
 // setup.ts globally stubs `usePantryDataQuery` to always return
@@ -93,6 +98,76 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
 })
 
 describe('NewItemDialog stories smoke tests', () => {
+  const sectionHeading = (name: string) =>
+    screen.findByRole('heading', { level: 3, name })
+
+  it('Empty shows the three sections with the create defaults', async () => {
+    render(<Empty />)
+    expect(await sectionHeading('Item info')).toBeInTheDocument()
+    expect(await sectionHeading('Stock Settings')).toBeInTheDocument()
+    expect(await sectionHeading('Tags')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(1)
+    expect(
+      await screen.findByRole('button', { name: 'Refrigerated' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('AfterTemplatePick shows the filled fields and the tag on', async () => {
+    const { container } = render(<AfterTemplatePick />)
+    await AfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
+      'Soy Milk',
+    )
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '豆漿',
+    )
+    expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(2000)
+    expect(
+      await screen.findByRole('button', { name: 'Refrigerated' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('NewTemplateTags shows new badges, new headings and the note', async () => {
+    const { container } = render(<NewTemplateTags />)
+    await NewTemplateTags.play?.({ canvasElement: container } as never)
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Category new' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Drinks new' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Food & Dining new' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByText(
+        'When you press Create, these are added to the household too:',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('NotConsumable hides the measurement fields', async () => {
+    const { container } = render(<NotConsumable />)
+    await NotConsumable.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('switch', { name: 'Consumable' })).not.toBeChecked()
+    expect(
+      screen.queryByRole('switch', { name: /track in measurement/i }),
+    ).toBeNull()
+  })
+
+  it('PhoneHeight keeps Create outside the scrolling body', async () => {
+    render(<PhoneHeight />)
+    const create = await screen.findByRole('button', {
+      name: 'Create "Sparkling Water"',
+    })
+    const body = screen
+      .getByRole('combobox', { name: /^name$/i })
+      .closest('.overflow-y-auto')
+    expect(body).not.toBeNull()
+    expect(body).not.toContainElement(create)
+  })
+
   it('Default renders the dialog with a search combobox', async () => {
     render(<Default />)
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
