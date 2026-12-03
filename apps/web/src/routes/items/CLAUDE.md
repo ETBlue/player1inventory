@@ -175,6 +175,9 @@ The **cart rows themselves survive** (they are shared by every item in the locat
 
 **3. Tags (`/items/$id/tags`, `Tags` icon)**
 - Tag assignment interface with uppercase text styling for tag type names
+- Each tag type is drawn by the shared `TagTypeSection` (`components/tag/TagTypeSection/`,
+  since the template fill form task F.3; it was a private function of `tags.tsx`). Add Item
+  will use the same component for its Tags section (task F.10)
 - Press a badge to select or unselect a tag (a selected tag shows an X icon). A press changes
   only the screen; the top bar **Save** writes the list (see *Saving Tags, Vendors and
   Recipes* below)

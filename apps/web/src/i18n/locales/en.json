@@ -53,6 +53,9 @@
       "tw": "Traditional Chinese"
     },
     "nameInLanguage": "{{label}} ({{language}})",
+    "templateFill": {
+      "newTag": "new"
+    },
     "templateApply": {
       "title": "Use template: {{name}}",
       "description": "Choose what to copy into the form. Nothing changes until you press Apply.",

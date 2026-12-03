@@ -1,143 +1,32 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { TopBarSaveButton } from '@/components/item/TopBarSaveButton'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { Badge } from '@/components/ui/badge'
+import { TagTypeSection } from '@/components/tag/TagTypeSection'
 import { Button } from '@/components/ui/button'
 import {
   useCreateTag,
   useCreateTagType,
   useItem,
   useTags,
-  useTagsWithDepth,
   useTagTypes,
   useUpdateItem,
 } from '@/hooks'
-import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRelationDraft } from '@/hooks/useRelationDraft'
 import { useRelationTabSave } from '@/hooks/useRelationTabSave'
 import { sortRowsByName } from '@/lib/catalogNameRows'
 import { namesFromField } from '@/lib/nameField'
-import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import { showSaveError } from '@/lib/saveError'
-import type { LocalizedNames, TagColor } from '@/types'
+import type { LocalizedNames } from '@/types'
 
 export const Route = createFileRoute('/items/$id/tags')({
   component: TagsTab,
 })
-
-function TagTypeSection({
-  tagType,
-  shownTagIds,
-  onToggle,
-  onAddTag,
-  readOnly = false,
-  saving = false,
-}: {
-  tagType: { id: string; name: string; color: TagColor }
-  /** The tags shown as selected: the saved list with the draft applied. */
-  shownTagIds: readonly string[]
-  onToggle: (tagId: string) => void
-  /** Left out for a household member: no "New Tag" button. */
-  onAddTag?: ((typeId: string) => void) | undefined
-  /** A household member cannot toggle: the badges are aria-disabled. */
-  readOnly?: boolean
-  /**
-   * A Save is running. The badges are aria-disabled and a press does
-   * nothing, so the list sent is the list on screen (owner answer 9A).
-   */
-  saving?: boolean
-}) {
-  const { t } = useTranslation()
-  const displayName = useDisplayName()
-  const { data: tagsWithDepth = [] } = useTagsWithDepth(tagType.id)
-
-  return (
-    <div>
-      <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
-        <div className="h-px bg-accessory-emphasized" />
-        <h2 className="text-sm font-medium uppercase">
-          {displayName(tagType)}
-        </h2>
-        <div className="h-px bg-accessory-emphasized" />
-      </div>
-
-      <div className="space-y-1">
-        {tagsWithDepth.map((tag) => {
-          const isSelected = shownTagIds.includes(tag.id)
-          const depth = tag.depth ?? 0
-          return (
-            <div
-              key={tag.id}
-              className="relative"
-              style={depth > 0 ? { marginLeft: depth * 16 } : undefined}
-            >
-              {Array.from({ length: depth }, (_, i) => i * 16 + 8).map(
-                (leftPx) => (
-                  <div
-                    key={`connector-at-${leftPx}px`}
-                    className="border-r border-accessory-emphasized absolute"
-                    style={{
-                      right: 'auto',
-                      top: '-14px',
-                      bottom: '10px',
-                      left: `-${leftPx}px`,
-                    }}
-                  />
-                ),
-              )}
-              {depth > 0 && (
-                <div className="absolute w-2 h-px bg-accessory-emphasized -left-2 top-3" />
-              )}
-              <Badge
-                role="button"
-                aria-pressed={isSelected}
-                aria-disabled={readOnly || saving || undefined}
-                // Reached by Tab and pressed with Enter or Space (owner
-                // answer 8A). A read-only badge is not in the Tab order.
-                tabIndex={readOnly ? undefined : 0}
-                variant={
-                  isSelected ? tagType.color : `${tagType.color}-inverse`
-                }
-                className={`${readOnly ? 'cursor-default' : 'cursor-pointer'} z-10 relative`}
-                onClick={() => onToggle(tag.id)}
-                onKeyDown={
-                  readOnly
-                    ? undefined
-                    : pressOnEnterOrSpace(() => onToggle(tag.id))
-                }
-              >
-                {displayName(tag)}
-                {isSelected && <X className="ml-1 h-3 w-3" />}
-              </Badge>
-            </div>
-          )
-        })}
-        {onAddTag && (
-          <Button
-            variant="neutral-ghost"
-            size="sm"
-            // `-mb-1`, not `-my-1` (the Vendors and Recipes tabs): here the
-            // button sits BELOW the last tag badge, and a top margin of -4px
-            // left no gap. The badge is 20px high, so it needs 4px of clear
-            // space to meet axe's target-size rule (24px). The badges are
-            // focusable since owner answer 8A, so the rule checks them.
-            className="px-0 py-0 gap-1 text-xs -mb-1"
-            onClick={() => onAddTag(tagType.id)}
-          >
-            <Plus />
-            {t('items.tags.newTag.button')}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
-}
 
 function TagsTab() {
   const { t } = useTranslation()
@@ -266,7 +155,7 @@ function TagsTab() {
             <TagTypeSection
               key={tagType.id}
               tagType={tagType}
-              shownTagIds={draft.shown}
+              shownIds={draft.shown}
               onToggle={toggleTag}
               onAddTag={canEditCatalog ? setAddTagDialog : undefined}
               readOnly={!canEditCatalog}

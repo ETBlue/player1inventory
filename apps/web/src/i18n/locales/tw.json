@@ -53,6 +53,9 @@
       "tw": "繁體中文"
     },
     "nameInLanguage": "{{label}}（{{language}}）",
+    "templateFill": {
+      "newTag": "新"
+    },
     "templateApply": {
       "title": "套用範本：{{name}}",
       "description": "選擇要帶入表單的項目。按下「套用」之前，不會有任何變更。",
