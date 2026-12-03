@@ -229,6 +229,7 @@ export function NewItemDialog({
   // before React renders again both read the same state value (T17)
   const running = useRef(false)
   const noteId = useId()
+  const tagsLoadingId = useId()
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -467,10 +468,19 @@ export function NewItemDialog({
   const noteChosen = createPlan.tags.filter((tag) => tag.chosen)
   const noteParents = createPlan.tags.filter((tag) => !tag.chosen)
 
+  // A template offered tags, but the tag lists are still loading: no key
+  // can be matched yet, so a Create now would leave the template tags out.
+  // Create waits, and a line says why (template fill form task F.12).
+  const waitingForTags = offeredTagKeys.length > 0 && !tagsReady && !tagsFailed
+
   // No tag type and nothing new: no Tags section (T27). A failed list
-  // shows the section with its note (T24).
+  // shows the section with its note (T24), and so do lists still loading
+  // after a pick.
   const showTagsSection =
-    tagsFailed || sortedTagTypes.length > 0 || displayPlan.tagTypes.length > 0
+    tagsFailed ||
+    waitingForTags ||
+    sortedTagTypes.length > 0 ||
+    displayPlan.tagTypes.length > 0
 
   // The checks of `ItemForm`, for the fields this dialog has. A measurement
   // unit and an amount per package are needed only while the item is
@@ -624,7 +634,7 @@ export function NewItemDialog({
   // BEFORE the item (T16, owner answer B9); the rows made so far are kept in
   // `made`, so Create again makes only what is still missing.
   const handleCreate = async () => {
-    if (!trimmed || running.current || fieldsInvalid) return
+    if (!trimmed || running.current || fieldsInvalid || waitingForTags) return
     running.current = true
     setSubmitting(true)
     setSaveError(undefined)
@@ -1085,6 +1095,13 @@ export function NewItemDialog({
                     <p className="text-sm text-foreground-muted">
                       {t('items.addDialog.tagsLoadFailed')}
                     </p>
+                  ) : waitingForTags ? (
+                    <p
+                      id={tagsLoadingId}
+                      className="text-sm text-foreground-muted"
+                    >
+                      {t('items.addDialog.tagsLoading')}
+                    </p>
                   ) : (
                     <>
                       {sortedTagTypes.map((tagType) => (
@@ -1178,7 +1195,10 @@ export function NewItemDialog({
           {showCreate && (
             <Button
               onClick={handleCreate}
-              disabled={!trimmed || submitting || fieldsInvalid}
+              disabled={
+                !trimmed || submitting || fieldsInvalid || waitingForTags
+              }
+              aria-describedby={waitingForTags ? tagsLoadingId : undefined}
               isLoading={submitting}
             >
               {t('items.addDialog.createButton', { name: trimmed })}

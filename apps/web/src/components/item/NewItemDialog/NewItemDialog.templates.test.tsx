@@ -33,8 +33,8 @@ vi.mock('@/hooks/usePermissions', async (importOriginal) => {
 
 // Lets a test make the tag list fail (design T24), or hold both tag lists at
 // what they were before the dialog made a tag: a list that has not refetched
-// yet, the way a cloud list can be (design T16)
-const tagsGate = { fail: false, stale: false }
+// yet, the way a cloud list can be (design T16), or keep both lists loading
+const tagsGate = { fail: false, stale: false, loading: false }
 vi.mock('@/hooks/useTags', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/hooks/useTags')>()
   return {
@@ -45,12 +45,18 @@ vi.mock('@/hooks/useTags', async (importOriginal) => {
       if (tagsGate.fail) {
         return { ...live, data: undefined, isLoading: false, isError: true }
       }
+      if (tagsGate.loading) {
+        return { ...live, data: undefined, isLoading: true, isError: false }
+      }
       return tagsGate.stale
         ? { ...live, data: [], isLoading: false, isError: false }
         : live
     },
     useTagTypes: () => {
       const live = real.useTagTypes()
+      if (tagsGate.loading) {
+        return { ...live, data: undefined, isLoading: true, isError: false }
+      }
       return tagsGate.stale
         ? { ...live, data: [], isLoading: false, isError: false }
         : live
@@ -93,6 +99,7 @@ beforeEach(async () => {
   onOpenChange.mockClear()
   tagsGate.fail = false
   tagsGate.stale = false
+  tagsGate.loading = false
   vi.restoreAllMocks()
 })
 
@@ -442,6 +449,58 @@ describe('a template pick fills Add Item (F.9)', () => {
     const [stored] = await db.items.toArray()
     expect(stored?.id).toBe(bread.id)
     expect(stored?.packageUnitNames ?? {}).toEqual({})
+  })
+
+  it('Create waits while the tags load, so the template tags are not left out', async () => {
+    // Given the household has the template's tag, and the tag lists are
+    // still loading when the person picks Milk
+    const type = await createTagType({
+      name: '保存方式',
+      names: { tw: '保存方式' },
+    })
+    const cold = await createTag({
+      name: '冷藏',
+      names: { tw: '冷藏' },
+      typeId: type.id,
+    })
+    tagsGate.loading = true
+    const { user, box } = await pickMilk()
+
+    // Then Create is off, and a line says why; the button names the line
+    const note = await screen.findByText(
+      'Loading the tags. You can create the item when they are loaded.',
+    )
+    const create = screen.getByRole('button', { name: 'Create "Milk"' })
+    expect(create).toBeDisabled()
+    expect(create.getAttribute('aria-describedby')).toBe(note.id)
+    // And the Create row of the list does not create the item either (a
+    // create would be written within a few ticks)
+    await user.click(screen.getByRole('option', { name: 'Create "Milk"' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(await db.items.count()).toBe(0)
+    expect(box).toHaveValue('Milk')
+
+    // When the lists load
+    tagsGate.loading = false
+    await act(async () => {
+      await renderedQueryClient?.invalidateQueries()
+    })
+
+    // Then Create works, and the item gets the template tags: the stored
+    // one, and Drinks, made as a "new" tag
+    await vi.waitFor(() => expect(create).toBeEnabled())
+    expect(
+      screen.queryByText(
+        'Loading the tags. You can create the item when they are loaded.',
+      ),
+    ).toBeNull()
+    await user.click(create)
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    const drinks = (await db.tags.toArray()).find((t) => t.name === 'Drinks')
+    expect([...(item?.tagIds ?? [])].sort()).toEqual(
+      [cold.id, drinks?.id].sort(),
+    )
   })
 
   it('the tags fail to load: the note shows and no tag turns on', async () => {
