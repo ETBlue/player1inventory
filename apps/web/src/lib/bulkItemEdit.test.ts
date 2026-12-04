@@ -208,6 +208,25 @@ describe('plansForConsumableOff (B13)', () => {
   })
 })
 
+describe('plansForConsumableOff with no package size (review L4)', () => {
+  it('moves the item to packages and keeps its consume amount, like quick edit Q3', () => {
+    // Given an item in g with NO amount per package: nothing can convert
+    // grams to packages (`unitToggleScale` gives null). Quick edit's
+    // `handleConsumableChange` keeps the consume amount then too.
+    const [plan] = plansForConsumableOff({
+      items: [grams('flour', { amountPerPackage: undefined })],
+      recipes: [],
+      stocksByItem: new Map(),
+      locations: undefined,
+      language: 'en',
+    })
+    expect(plan?.perItem).toStrictEqual({
+      itemId: 'flour',
+      targetUnit: 'package',
+    })
+  })
+})
+
 describe('mergeRecipeUpdates (B17)', () => {
   it('two picked items in one recipe give one list with both new amounts', () => {
     // Given Soup holds Salt, Rice and Pepper (not picked)

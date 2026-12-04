@@ -47,7 +47,10 @@ export interface QuantityStepperProps {
   // 2026-12-05 bulk edit items, B9). The input shows the placeholder
   // "Mixed", and names a hidden "Mixed" text in `aria-describedby`, after
   // the caller's own ids: a placeholder is not a label. The caller passes an
-  // empty `value`.
+  // empty text in `inputProps.value`; `value` (the number the buttons step
+  // from) is the caller's choice. The bulk edit dialog passes 0, so `+`
+  // from Mixed gives one step and the field then shows that number (review
+  // L3).
   mixed?: boolean
 }
 
