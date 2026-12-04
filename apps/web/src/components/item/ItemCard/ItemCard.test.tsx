@@ -2712,4 +2712,109 @@ describe('ItemCard in Select mode (bulk edit items, design B5)', () => {
       screen.queryByRole('button', { name: /update quantity/i }),
     ).not.toBeInTheDocument()
   })
+
+  // Review L6 of tasks B.5 and B.6: the WHOLE card toggles, not only the name
+  it('a tap on the lower part of the card toggles it too', async () => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[{ id: 't1', name: 'Dairy', typeId: 'type1' }]}
+        tagTypes={[{ id: 'type1', name: 'Category', color: TagColor.blue }]}
+        showTags={false}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+      />,
+    )
+    // The tag count line sits below the header, in the card's content
+    await user.click(await screen.findByText('1 tag'))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a tap on the checkbox toggles once, not twice', async () => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+      />,
+    )
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Select Rice' }),
+    )
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a tap on a tag, vendor or recipe badge toggles the pick and sets no filter', async () => {
+    // Given badge filters wired, as the pantry list does
+    const onToggle = vi.fn()
+    const onTagClick = vi.fn()
+    const onVendorClick = vi.fn()
+    const onRecipeClick = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[{ id: 't1', name: 'Dairy', typeId: 'type1' }]}
+        tagTypes={[{ id: 'type1', name: 'Category', color: TagColor.blue }]}
+        vendors={[{ id: 'v1', name: 'Costco', createdAt: new Date() }]}
+        recipes={[
+          {
+            id: 'r1',
+            name: 'Pancakes',
+            items: [],
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+        onTagClick={onTagClick}
+        onVendorClick={onVendorClick}
+        onRecipeClick={onRecipeClick}
+      />,
+    )
+
+    // Then the badges are not buttons in Select mode
+    expect(await screen.findByTestId('vendor-badge-Costco')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Costco' })).toBeNull()
+
+    // When each badge is tapped
+    await user.click(screen.getByTestId('tag-badge-Dairy'))
+    await user.click(screen.getByTestId('vendor-badge-Costco'))
+    await user.click(screen.getByText('Pancakes'))
+
+    // Then no filter is set, and each tap toggled the pick (the whole card)
+    expect(onTagClick).not.toHaveBeenCalled()
+    expect(onVendorClick).not.toHaveBeenCalled()
+    expect(onRecipeClick).not.toHaveBeenCalled()
+    expect(onToggle).toHaveBeenCalledTimes(3)
+  })
+
+  it('a pending card in Select mode says it is saving, not adding', async () => {
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked
+        isPending
+        onCheckboxToggle={() => {}}
+      />,
+    )
+    expect(await screen.findByLabelText('Saving Rice')).toBeInTheDocument()
+  })
 })

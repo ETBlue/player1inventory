@@ -339,7 +339,8 @@
       "selectedCount_other": "已選取 {{count}} 個",
       "selectItem": "選取{{name}}",
       "edit": "編輯",
-      "selectBar": "已選取的品項"
+      "selectBar": "已選取的品項",
+      "savingItem": "正在儲存{{name}}"
     }
   },
   "navigation": {

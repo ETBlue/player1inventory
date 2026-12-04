@@ -106,7 +106,7 @@ export function ItemCard({
   tags,
   tagTypes,
   lastPurchaseDate,
-  onTagClick,
+  onTagClick: onTagClickProp,
   showTags = true,
   mode = 'pantry',
   isChecked,
@@ -122,8 +122,8 @@ export function ItemCard({
   isPending = false,
   vendors = [],
   recipes = [],
-  onVendorClick,
-  onRecipeClick,
+  onVendorClick: onVendorClickProp,
+  onRecipeClick: onRecipeClickProp,
   activeVendorIds,
   activeRecipeIds,
   activeTagIds,
@@ -136,6 +136,11 @@ export function ItemCard({
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const language = useAppLanguage()
+  // In Select mode a badge is not a filter: a tap on it picks the card, like
+  // a tap anywhere else on the card (bulk edit items, design B5).
+  const onTagClick = selectMode ? undefined : onTagClickProp
+  const onVendorClick = selectMode ? undefined : onVendorClickProp
+  const onRecipeClick = selectMode ? undefined : onRecipeClickProp
   // The item's name in the app language (catalog names, D.3).
   const itemName = displayName(item)
   const estimatedDueDate = computeExpiryDate(
@@ -185,8 +190,14 @@ export function ItemCard({
       variant={
         !showStock || isInactive(item) || status === 'ok' ? 'default' : status
       }
+      // Select mode: a tap anywhere on the card toggles the pick (design B5).
+      // The checkbox is the control for the keyboard and screen readers.
+      {...(selectMode && onCheckboxToggle
+        ? { onClick: () => onCheckboxToggle() }
+        : {})}
       className={cn(
         onCheckboxToggle ? 'ml-10' : '',
+        selectMode ? 'cursor-pointer' : '',
         // The right inset reserves room for the amount control, which sits
         // outside the card. The cart's one amount button (`onAmountEdit`) is
         // 3rem wide at `-right-14`, so it needs 4rem: 0.5rem on each side of it.
@@ -200,15 +211,20 @@ export function ItemCard({
           <Loader2
             className="h-4 w-4 animate-spin [transform-box:fill-box] absolute -ml-10"
             aria-label={
-              isChecked
-                ? t('common.removingName', { name: itemName })
-                : t('common.addingName', { name: itemName })
+              selectMode
+                ? t('pantry.bulkEdit.savingItem', { name: itemName })
+                : isChecked
+                  ? t('common.removingName', { name: itemName })
+                  : t('common.addingName', { name: itemName })
             }
           />
         ) : (
           <Checkbox
             checked={!!isChecked}
             onCheckedChange={() => onCheckboxToggle()}
+            // The card's own click toggles in Select mode; this click must
+            // not reach it, or one tap toggles twice
+            {...(selectMode ? { onClick: (e) => e.stopPropagation() } : {})}
             disabled={disabled}
             aria-describedby={controlsDescribedBy}
             aria-label={
@@ -297,14 +313,9 @@ export function ItemCard({
         )}
       >
         {selectMode ? (
-          // Not a link in Select mode (B5): a tap toggles the pick. The
-          // checkbox is the control for the keyboard and screen readers, so
-          // this click area is not focusable.
-          // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents lint/a11y/noNoninteractiveElementInteractions: the checkbox beside it is the keyboard control
-          <div
-            className="flex-1 min-w-0 cursor-pointer"
-            onClick={() => onCheckboxToggle?.()}
-          >
+          // Not a link in Select mode (B5): the whole card toggles the pick
+          // (its `onClick` above), so this part is a plain block.
+          <div className="flex-1 min-w-0">
             <ItemStockSummary
               item={item}
               showStock={showStock}

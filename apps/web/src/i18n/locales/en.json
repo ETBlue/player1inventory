@@ -339,7 +339,8 @@
       "selectedCount_other": "{{count}} selected",
       "selectItem": "Select {{name}}",
       "edit": "Edit",
-      "selectBar": "Selected items"
+      "selectBar": "Selected items",
+      "savingItem": "Saving {{name}}"
     }
   },
   "navigation": {
