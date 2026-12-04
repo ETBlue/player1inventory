@@ -18,6 +18,17 @@ import {
 } from './useActiveLocation'
 import { toBulkUpdateItemsInput, useBulkUpdateItems } from './useItems'
 
+// The reads after the write, recorded (review M2). The real helper needs a
+// real Apollo client; what matters here is the list the hook asks for.
+const refetchSpy = vi.hoisted(() => vi.fn(async (_list: unknown) => {}))
+vi.mock('@/apollo/refetchAfterWrite', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefetchAfterWrite: () => ({
+    refetchAfterWrite: refetchSpy,
+    isRefetching: false,
+  }),
+}))
+
 vi.mock('@/generated/graphql', async (importOriginal) => {
   const { stubGeneratedHooks } = await import('@/test/cloudServerStub')
   return stubGeneratedHooks(await importOriginal())
@@ -88,6 +99,21 @@ describe('useBulkUpdateItems — cloud mode', () => {
     expect(sent).toStrictEqual({
       input: { itemIds: ['item-a'], settings: { consumable: true } },
     })
+  })
+
+  it('user turning Consumable off sees the recipe item counts read again', async () => {
+    // Consumable off deletes recipe links, and this tab gets no CATALOG
+    // event of its own, so the counts are read again here (review M2)
+    refetchSpy.mockClear()
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    await result.current.mutateAsync({
+      itemIds: ['item-a'],
+      settings: { consumable: false },
+    })
+
+    expect(refetchSpy).toHaveBeenCalledTimes(1)
+    expect(refetchSpy.mock.calls[0]?.[0]).toContain('ItemCountByRecipe')
   })
 
   it('a refused bulk edit rejects', async () => {

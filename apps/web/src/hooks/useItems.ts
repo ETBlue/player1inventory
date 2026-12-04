@@ -1502,6 +1502,10 @@ export function useBulkUpdateItems() {
       await refetchAfterWrite([
         { query: GetItemsDocument },
         { query: GetRecipesDocument },
+        // Consumable off deletes recipe links, and this tab gets no CATALOG
+        // event of its own (by name: only a mounted count is read again;
+        // the same as `useApplyShelfFilterPicks`)
+        'ItemCountByRecipe',
         ...(pantryLocationId === undefined
           ? []
           : stockListRefetches(pantryLocationId)),
