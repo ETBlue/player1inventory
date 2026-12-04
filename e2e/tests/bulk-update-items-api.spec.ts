@@ -1,0 +1,337 @@
+import { expect, test } from '@playwright/test'
+import { E2E_SECOND_USER_ID } from '../constants'
+import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { addHouseholdMember } from '../helpers/cloudUsers'
+import { makeGql } from '../utils/cloud'
+
+// ── WHAT THIS FILE COVERS ────────────────────────────────────────────────────
+//
+// `bulkUpdateItems` on real Postgres (task A.7 of
+// docs/features/items/2026-12-05-bulk-edit-items-plan.md). The server unit
+// tests run it against the hand-written Prisma fake
+// (apps/server/src/resolvers/item-bulk.resolver.test.ts). This file runs the
+// one interactive transaction, its `updateMany` queries and its role checks on
+// real SQL:
+//
+//   | Test | What it proves on real SQL |
+//   |------|----------------------------|
+//   | 1    | an owner turns Consumable off and sets one package unit map on 3 items in one call; a fourth item keeps its values |
+//   | 2    | a household `member` who is a `participant` at Home sets Target for 2 items at Home only; the same member with one settings key is FORBIDDEN, and nothing changed |
+//   | 3    | a `manager` who is a `viewer` at Office sends a conversion at Office: FORBIDDEN, and nothing changed (owner answer O5) |
+//   | 4    | 200 items, one settings key, in one call (the time of the transaction is in `e2e-results/`) |
+//   | 5    | `updateItem` and `bulkUpdateItems` with `estimatedDueDays: null` clear the stored value (the bug fix of 2026-12-05, docs/features/items/2026-12-05-bug-update-item-null-does-not-clear.md) |
+//
+// | Person  | Household role | Home        | Office      |
+// |---------|----------------|-------------|-------------|
+// | owner   | owner          | organizer   | organizer   |
+// | member  | member         | participant | none        |
+// | manager | manager        | participant | viewer      |
+//
+// Every item is stocked at Home AND Office, so a write that ignored the
+// location would change Office too, and test 2 would see it.
+//
+// No browser: the web does not send `bulkUpdateItems` yet (PR B), and the
+// browser can only be `E2E_USER_ID`. Cloud only: it is in `CLOUD_SPECS` and in
+// the `local` project's `testIgnore` (e2e/playwright.config.ts). Also in
+// `NEON_SPECS` (e2e/neonSpecs.ts): one interactive transaction with a timeout,
+// and about 52 ms per query on Neon.
+
+const OWNER = `${E2E_SECOND_USER_ID}-bulk-owner`
+const MEMBER = `${E2E_SECOND_USER_ID}-bulk-member`
+const MANAGER = `${E2E_SECOND_USER_ID}-bulk-manager`
+
+type Gql = ReturnType<typeof makeGql>
+type Row = { id: string }
+type Pair = { lang: string; value: string }
+type ItemRow = {
+  id: string
+  consumable: boolean
+  packageUnit: string | null
+  packageUnitNames: Pair[]
+  estimatedDueDays: number | null
+}
+type StockRow = {
+  itemId: string
+  locationId: string
+  targetQuantity: number
+  refillThreshold: number
+  isActive: boolean
+}
+
+const ITEM_FIELDS =
+  'id consumable packageUnit packageUnitNames { lang value } estimatedDueDays'
+const LOCATIONS = `query { locations { id name } }`
+const CREATE_LOCATION = `mutation ($name: String!) { createLocation(name: $name) { id } }`
+const CREATE_ITEM = `mutation ($input: CreateItemInput!) { createItem(input: $input) { id } }`
+const UPDATE_ITEM = `mutation ($id: ID!, $input: UpdateItemInput!) {
+  updateItem(id: $id, input: $input) { ${ITEM_FIELDS} }
+}`
+const GET_ITEMS = `query { items { ${ITEM_FIELDS} } }`
+const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStockInput!) {
+  upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
+}`
+const STOCKS_FOR_ITEM = `query ($itemId: ID!) {
+  itemStocksForItem(itemId: $itemId) { itemId locationId targetQuantity refillThreshold isActive }
+}`
+const BULK_UPSERT_ITEMS = `mutation ($items: [ItemInput!]!) { bulkUpsertItems(items: $items) { id } }`
+const BULK_UPDATE = `mutation ($input: BulkUpdateItemsInput!) {
+  bulkUpdateItems(input: $input) { ${ITEM_FIELDS} }
+}`
+
+/** `makeGql` throws the GraphQL errors as JSON text. This matches a refusal. */
+const FORBIDDEN = /"code":"FORBIDDEN"/
+
+type Seed = { home: string; office: string; itemIds: string[] }
+
+/**
+ * The owner's household: Home (from first sign-in) and Office, and `count`
+ * items, each stocked at both (target 2 and refill 1 at Home, 5 and 2 at
+ * Office). Then the member and the manager are added, BEFORE they send any
+ * request (`addHouseholdMember` requires it).
+ */
+async function seed(
+  request: Parameters<typeof makeGql>[0],
+  gqlOwner: Gql,
+  count: number,
+): Promise<Seed> {
+  const { locations } = await gqlOwner<{ locations: Row[] }>(LOCATIONS)
+  const home = locations[0]?.id
+  if (!home) throw new Error('owner: no location after first sign-in')
+  const office = (
+    await gqlOwner<{ createLocation: Row }>(CREATE_LOCATION, { name: 'Office' })
+  ).createLocation.id
+
+  const itemIds: string[] = []
+  for (let i = 0; i < count; i++) {
+    const { createItem } = await gqlOwner<{ createItem: Row }>(CREATE_ITEM, {
+      input: { name: `Bulk item ${i}`, estimatedDueDays: 7 },
+    })
+    itemIds.push(createItem.id)
+    await stockAt(gqlOwner, createItem.id, home, office)
+  }
+
+  await addHouseholdMember(request, {
+    ownerUserId: OWNER,
+    memberUserId: MEMBER,
+    householdRole: 'member',
+    locations: [{ locationId: home, role: 'participant' }],
+  })
+  await addHouseholdMember(request, {
+    ownerUserId: OWNER,
+    memberUserId: MANAGER,
+    householdRole: 'manager',
+    locations: [
+      { locationId: home, role: 'participant' },
+      { locationId: office, role: 'viewer' },
+    ],
+  })
+  return { home, office, itemIds }
+}
+
+async function stockAt(gql: Gql, itemId: string, home: string, office: string) {
+  await gql(UPSERT_STOCK, {
+    itemId,
+    locationId: home,
+    input: { targetQuantity: 2, refillThreshold: 1, packedQuantity: 1 },
+  })
+  await gql(UPSERT_STOCK, {
+    itemId,
+    locationId: office,
+    input: { targetQuantity: 5, refillThreshold: 2, packedQuantity: 1 },
+  })
+}
+
+async function itemsById(gql: Gql): Promise<Map<string, ItemRow>> {
+  const { items } = await gql<{ items: ItemRow[] }>(GET_ITEMS)
+  return new Map(items.map((item) => [item.id, item]))
+}
+
+async function stocksOf(gql: Gql, itemId: string): Promise<StockRow[]> {
+  const { itemStocksForItem } = await gql<{ itemStocksForItem: StockRow[] }>(
+    STOCKS_FOR_ITEM,
+    { itemId },
+  )
+  return [...itemStocksForItem].sort((a, b) =>
+    a.locationId.localeCompare(b.locationId),
+  )
+}
+
+test.beforeEach(async ({ request }) => {
+  // The only cleanup of each test (E2E speed plan, D7): every user at once.
+  await cleanupCloudData(request, [MEMBER, MANAGER, OWNER])
+})
+
+test('user can change Consumable and the package unit of 3 items in one call', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  // Given 4 items
+  const { itemIds } = await seed(request, gqlOwner, 4)
+  const [a, b, c, untouched] = itemIds as [string, string, string, string]
+
+  // When the owner changes 3 of them in one call
+  const unit = [
+    { lang: 'en', value: 'box' },
+    { lang: 'tw', value: '盒' },
+  ]
+  await gqlOwner(BULK_UPDATE, {
+    input: {
+      itemIds: [a, b, c],
+      settings: { consumable: false, packageUnitNames: unit },
+    },
+  })
+
+  // Then the 3 items are read back with both changes, and the fourth is not
+  const items = await itemsById(gqlOwner)
+  for (const id of [a, b, c]) {
+    expect(items.get(id)).toMatchObject({
+      consumable: false,
+      packageUnit: 'box',
+      packageUnitNames: unit,
+    })
+  }
+  expect(items.get(untouched)).toMatchObject({
+    consumable: true,
+    packageUnit: null,
+    packageUnitNames: [],
+  })
+})
+
+test('household member who is a participant can set Target here, but not a setting', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  const { home, office, itemIds } = await seed(request, gqlOwner, 2)
+  const gqlMember = makeGql(request, MEMBER)
+
+  // When the member sets Target 4 for both items at Home
+  await gqlMember(BULK_UPDATE, {
+    input: { itemIds, locationId: home, stock: { targetQuantity: 4 } },
+  })
+
+  // Then Home has 4, and Office keeps its 5
+  for (const id of itemIds) {
+    const [first, second] = await stocksOf(gqlOwner, id)
+    const byLocation = new Map(
+      [first, second].map((row) => [row?.locationId, row]),
+    )
+    expect(byLocation.get(home)?.targetQuantity).toBe(4)
+    expect(byLocation.get(office)?.targetQuantity).toBe(5)
+  }
+
+  // When the same member also sends one settings key
+  const itemsBefore = await itemsById(gqlOwner)
+  const stocksBefore = await Promise.all(
+    itemIds.map((id) => stocksOf(gqlOwner, id)),
+  )
+  await expect(
+    gqlMember(BULK_UPDATE, {
+      input: {
+        itemIds,
+        locationId: home,
+        stock: { targetQuantity: 6 },
+        settings: { estimatedDueDays: 3 },
+      },
+    }),
+  ).rejects.toThrow(FORBIDDEN)
+
+  // Then nothing changed
+  expect(await itemsById(gqlOwner)).toEqual(itemsBefore)
+  expect(
+    await Promise.all(itemIds.map((id) => stocksOf(gqlOwner, id))),
+  ).toEqual(stocksBefore)
+})
+
+test('location viewer cannot send a conversion there, and nothing changes', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  const { home, office, itemIds } = await seed(request, gqlOwner, 1)
+  const [itemId] = itemIds as [string]
+  const gqlManager = makeGql(request, MANAGER)
+  const itemsBefore = await itemsById(gqlOwner)
+  const stocksBefore = await stocksOf(gqlOwner, itemId)
+
+  // When the manager, a viewer at Office, turns Consumable off with
+  // conversions at Home and Office
+  await expect(
+    gqlManager(BULK_UPDATE, {
+      input: {
+        itemIds: [itemId],
+        settings: { consumable: false },
+        stockConversions: [
+          { itemId, locationId: home, quantities: { targetQuantity: 3 } },
+          { itemId, locationId: office, quantities: { targetQuantity: 3 } },
+        ],
+      },
+    }),
+  ).rejects.toThrow(FORBIDDEN)
+
+  // Then nothing changed: not the item, not the Home row
+  expect(await itemsById(gqlOwner)).toEqual(itemsBefore)
+  expect(await stocksOf(gqlOwner, itemId)).toEqual(stocksBefore)
+})
+
+test('user can change one setting on 200 items in one call', async ({
+  request,
+}) => {
+  // Measured on Neon (2026-12-05): 86 s for the whole test, most of it the
+  // 200-item import that seeds it.
+  test.setTimeout(180_000)
+  const gqlOwner = makeGql(request, OWNER)
+  await gqlOwner(LOCATIONS) // first sign-in
+
+  // Given 200 items, written by the import mutation in batches of 50
+  const now = new Date().toISOString()
+  const itemIds = Array.from({ length: 200 }, (_, i) => `item-bulk-200-${i}`)
+  for (let start = 0; start < itemIds.length; start += 50) {
+    await gqlOwner(BULK_UPSERT_ITEMS, {
+      items: itemIds.slice(start, start + 50).map((id) => ({
+        id,
+        name: id,
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    })
+  }
+
+  // When the owner sets "Expires in" 10 days on all 200 in one call
+  const started = Date.now()
+  const { bulkUpdateItems } = await gqlOwner<{ bulkUpdateItems: ItemRow[] }>(
+    BULK_UPDATE,
+    { input: { itemIds, settings: { estimatedDueDays: 10 } } },
+  )
+  // The time of the one call (checks, transaction, answer), kept in the report
+  test.info().annotations.push({
+    type: 'bulkUpdateItems ms',
+    description: String(Date.now() - started),
+  })
+
+  // Then the answer and the read-back both have 10 on every item
+  expect(bulkUpdateItems.map((item) => item.id)).toEqual(itemIds)
+  const items = await itemsById(gqlOwner)
+  for (const id of itemIds) expect(items.get(id)?.estimatedDueDays).toBe(10)
+})
+
+test('null clears Expires in, with updateItem and with bulkUpdateItems', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  // Given 2 items with "Expires in" 7 days
+  const { itemIds } = await seed(request, gqlOwner, 2)
+  const [one, two] = itemIds as [string, string]
+
+  // When updateItem sends null for the first, and bulkUpdateItems for the second
+  await gqlOwner(UPDATE_ITEM, { id: one, input: { estimatedDueDays: null } })
+  await gqlOwner(BULK_UPDATE, {
+    input: { itemIds: [two], settings: { estimatedDueDays: null } },
+  })
+
+  // Then both are cleared in the database
+  const items = await itemsById(gqlOwner)
+  expect(items.get(one)?.estimatedDueDays).toBeNull()
+  expect(items.get(two)?.estimatedDueDays).toBeNull()
+})

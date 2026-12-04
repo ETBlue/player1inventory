@@ -1,5 +1,6 @@
 // The spec files of the `cloud-neon` project (E2E speed plan, task S.8,
-// decision D13, owner answer P8-A: the 8 core files, 38 tests).
+// decision D13, owner answer P8-A: the 8 core files, 38 tests). The 9th,
+// `bulk-update-items-api.spec.ts`, joined on 2026-12-05 (bulk edit items, task A.7).
 //
 // WHY A SECOND CLOUD PROJECT. The `cloud` project runs on a Postgres on this
 // Mac (decision D9, owner answer P7-A). A local database hides what only Neon
@@ -39,6 +40,10 @@ export const NEON_SPECS: readonly { spec: string; why: string }[] = [
   {
     spec: 'live-pantry.spec.ts',
     why: "the same, and `deleteItem`'s read before the cascade",
+  },
+  {
+    spec: 'bulk-update-items-api.spec.ts',
+    why: 'one interactive transaction with a timeout; 52 ms per query',
   },
   {
     spec: 'cleanup-endpoint.spec.ts',
