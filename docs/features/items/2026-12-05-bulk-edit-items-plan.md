@@ -131,6 +131,20 @@ item in the list AND the location; an unknown `where` key throws.
 
 **Mutation check:** make the fake ignore `locationId` → the new test goes red.
 
+As built (task A.3):
+
+- `itemStock.updateMany` refuses `id`, `itemId` and `locationId` in `data` (moving many
+  rows onto one pair breaks the unique key), and refuses `isActive: null` even when no row
+  matches. `itemId` in a stock `where` now takes `{ in: [...] }` too, in every
+  `itemStock` method (the check 6 read needs it in `findMany`).
+- `ownedRowFake.updateMany` already handled `id: { in }` with the `householdId` scope, but
+  no test held the two together. One test now does (`ownedRowFake.test.ts`).
+- `runInTransaction(stores, txClient, arg)` is never handed the options object. Each fake's
+  `$transaction(arg)` wrapper takes one parameter, and JavaScript drops a second argument,
+  so `prisma.$transaction(fn, { timeout })` works with no change. A test file that types
+  its own `$transaction` with one parameter still compiles: the resolver calls the real
+  Prisma type, not the mock's. Nothing to change and nothing pinned.
+
 **Commit:** `test(server): model itemStock.updateMany in the stock fake`
 
 ### A.4 The resolver: checks

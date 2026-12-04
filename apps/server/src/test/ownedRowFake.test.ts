@@ -675,6 +675,34 @@ describe('ownedRowFake scope: householdId for the six catalog models (H3a)', () 
     expect(rows.map((r) => r.id)).toEqual(['v_ours'])
   })
 
+  it('updateMany with id { in } and householdId changes only the listed rows of that household', async () => {
+    // Bulk edit (plan 2026-12-05, task A.3) writes the settings of many
+    // items with ONE `item.updateMany({ where: { id: { in }, householdId } })`.
+    // Given two of ours, one of ours not listed, and one of another
+    // household that IS listed (an id the scope must stop)
+    const fake = vendorFake([
+      { id: 'v_1', householdId: OURS, name: 'One' },
+      { id: 'v_2', householdId: OURS, name: 'Two' },
+      { id: 'v_3', householdId: OURS, name: 'Three' },
+      { id: 'v_other', householdId: OTHER, name: 'Other' },
+    ])
+
+    // When the listed rows of our household are renamed
+    const result = await fake.client.updateMany({
+      where: { id: { in: ['v_1', 'v_2', 'v_other'] }, householdId: OURS },
+      data: { name: 'Renamed' },
+    })
+
+    // Then only v_1 and v_2 changed
+    expect(result.count).toBe(2)
+    expect(fake.state.rows.map((r) => [r.id, r.name])).toEqual([
+      ['v_1', 'Renamed'],
+      ['v_2', 'Renamed'],
+      ['v_3', 'Three'],
+      ['v_other', 'Other'],
+    ])
+  })
+
   it('a household-scoped store refuses userId in the where, even when empty', async () => {
     // Given an empty household-scoped store
     const fake = vendorFake()
