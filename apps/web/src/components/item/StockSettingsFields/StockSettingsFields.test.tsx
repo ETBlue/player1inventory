@@ -433,3 +433,44 @@ describe('StockSettingsFields with Mixed values', () => {
     ).not.toHaveAccessibleDescription()
   })
 })
+
+describe('StockSettingsFields in a bulk edit (design B10, B12)', () => {
+  it('user sees Amount per Consume off, with the note that says why', () => {
+    // Given the consume amount turned off with a note
+    renderFields({
+      consumeAmountDisabled: true,
+      consumeAmountNote: 'Change Consumable first. Then change the numbers.',
+    })
+
+    // Then the field and both buttons are off, and the field names the note
+    const field = screen.getByLabelText(/amount per consume/i)
+    expect(field).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /increase consume amount/i }),
+    ).toBeDisabled()
+    expect(field).toHaveAccessibleDescription(
+      /change consumable first\. then change the numbers\./i,
+    )
+    // The other two fields stay on
+    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeEnabled()
+  })
+
+  it('user sees a control the caller puts after each field', () => {
+    renderFields({
+      fieldEnd: {
+        consumable: <button type="button">Reset Consumable</button>,
+        packageUnit: <button type="button">Reset Package Unit</button>,
+        consumeAmount: <button type="button">Reset Amount</button>,
+      },
+    })
+    expect(
+      screen.getByRole('button', { name: 'Reset Consumable' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Reset Package Unit' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Reset Amount' }),
+    ).toBeInTheDocument()
+  })
+})

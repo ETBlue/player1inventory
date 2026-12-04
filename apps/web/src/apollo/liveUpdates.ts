@@ -49,6 +49,7 @@ export const LIVE_BATCH_MS = 300
  * |------------------------|--------------------------------------------|------------------|
  * | `PantryData`           | `items { name … }` and `itemStocks`        | CATALOG, STOCK   |
  * | `ItemStocksForItem`    | `itemStocksForItem` (stock rows only)      | STOCK            |
+ * | `AllItemStocks`        | `allItemStocks` (every stock row; the bulk edit dialog watches it, task B.5) | STOCK |
  * | `ItemLogs`             | `itemLogs`                                 | LOG              |
  * | `InventoryLogCountByItem` | a count of logs                         | LOG              |
  * | `LastPurchaseDates`    | dates read from purchase logs              | LOG              |
@@ -83,8 +84,10 @@ export const LIVE_BATCH_MS = 300
  *
  * Left out on purpose, because they are never ACTIVE (no mounted component
  * watches them; `lib/exportData.ts` and `lib/importData.ts` run them once
- * with `client.query`): `InventoryLogs`, `ShoppingCarts` and `AllItemStocks`
- * (`export.graphql`). `AllCartItems` is in `export.graphql` too, but
+ * with `client.query`): `InventoryLogs` and `ShoppingCarts`
+ * (`export.graphql`). `AllItemStocks` is in `export.graphql` too, but since
+ * bulk edit items task B.5 `useBulkItemEdit` watches it while the dialog is
+ * open, so it is in `STOCK`. `AllCartItems` is in `export.graphql` too, but
  * `useShoppingCart` also watches it, so it is in `CART`.
  * `ItemStockIdsAtLocation` (`itemStocks.graphql`) is left out for the same
  * reason: `lib/importData.ts` runs it once, with `fetchPolicy: 'no-cache'`,
@@ -144,7 +147,12 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'CartItemCountByItem',
     'HouseholdActivity',
   ],
-  STOCK: ['PantryData', 'ItemStocksForItem', 'HouseholdActivity'],
+  STOCK: [
+    'PantryData',
+    'ItemStocksForItem',
+    'AllItemStocks',
+    'HouseholdActivity',
+  ],
   LOG: ['ItemLogs', 'InventoryLogCountByItem', 'LastPurchaseDates'],
   LOCATION: 'all',
   CATALOG: [

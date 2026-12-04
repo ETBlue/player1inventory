@@ -1,5 +1,5 @@
 import { Calendar, Clock, InfinityIcon } from 'lucide-react'
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -48,6 +48,15 @@ export interface ExpirationFieldsProps {
         expirationThreshold?: boolean | undefined
       }
     | undefined
+  // A control the caller puts after a field: the bulk edit dialog's Reset
+  // buttons (design 2026-12-05 bulk edit items, B9). Left out: nothing.
+  fieldEnd?:
+    | {
+        expirationMode?: ReactNode
+        estimatedDueDays?: ReactNode
+        expirationThreshold?: ReactNode
+      }
+    | undefined
 }
 
 export function ExpirationFields({
@@ -60,6 +69,7 @@ export function ExpirationFields({
   onExpirationThresholdChange,
   readOnly,
   mixed,
+  fieldEnd,
 }: ExpirationFieldsProps) {
   const { t } = useTranslation()
   const mixedText = t('pantry.bulkEdit.mixed')
@@ -126,6 +136,7 @@ export function ExpirationFields({
           </SelectContent>
         </Select>
         {mixedNote('expirationMode')}
+        {fieldEnd?.expirationMode}
         {!modeMixed && expirationMode === 'date' && (
           <p className="text-xs text-foreground-muted">
             {t('items.form.expirationMode.dateHint')}
@@ -154,6 +165,7 @@ export function ExpirationFields({
                 {...describedBy('estimatedDueDays')}
               />
               {mixedNote('estimatedDueDays')}
+              {fieldEnd?.estimatedDueDays}
             </div>
           )}
           <div>
@@ -174,6 +186,7 @@ export function ExpirationFields({
               {...describedBy('expirationThreshold')}
             />
             {mixedNote('expirationThreshold')}
+            {fieldEnd?.expirationThreshold}
             <p className="text-xs text-foreground-muted">
               {t('items.form.expirationThreshold.hint')}
             </p>

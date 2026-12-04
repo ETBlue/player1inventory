@@ -10,7 +10,9 @@
 // | `numberUnitLabel` | B10 | the unit after those three labels |
 // | `wholeNumbersOnly` | B11 | Target and Refill take whole numbers only |
 // | `plansForConsumableOff` | B13 | one plan per picked item that turns Consumable off |
+// | `plansForConsumeAmount` | B17 | one plan per picked item whose consume amount changes |
 // | `mergeRecipeUpdates` | B17 | one full item list per recipe, from every item's plan |
+// | `stockConversionsFromPlans` | B14 | the conversion rows to send, with the typed numbers |
 // | `bulkInput` | B9, Q4 | the save's input, with only the changed keys |
 // | `bulkCanEditCatalog` | B21, B22 | show the two catalog sections? |
 
@@ -22,6 +24,8 @@ import type {
 import { rowUnitNames, type UnitRow } from '@/lib/catalogNameRows'
 import {
   CONSUME_AMOUNT_MIN,
+  type ConversionEdits,
+  conversionsWithEdits,
   type ItemSettingsPlan,
   planItemSettingsChange,
   storedExpirationMode,
@@ -52,8 +56,8 @@ import {
  */
 export interface BulkItem extends UnitRow {
   id: string
-  name?: string | undefined
-  names?: LocalizedNames | undefined
+  name?: string
+  names?: LocalizedNames
   targetUnit: Item['targetUnit']
   consumeAmount: number
   amountPerPackage?: number | undefined
@@ -284,6 +288,74 @@ export function plansForConsumableOff({
       : undefined
     return [{ itemId: item.id, plan, ...(perItem ? { perItem } : {}) }]
   })
+}
+
+/**
+ * One plan per picked item whose Amount per Consume changes (B17). The plan
+ * holds the recipe amounts snapped to the new consume amount
+ * (`calcNewDefault`, through `planItemSettingsChange`). Consumable and the
+ * tracked unit do not change here: B12 turns the numbers off while
+ * Consumable changes. An item that already has this consume amount gets no
+ * plan. `recipes` must have loaded (the caller keeps Update off until then).
+ */
+export function plansForConsumeAmount({
+  items,
+  consumeAmount,
+  recipes,
+  language,
+}: {
+  items: readonly BulkItem[]
+  consumeAmount: number
+  recipes: Pick<Recipe, 'id' | 'name' | 'names' | 'items'>[]
+  language: Language
+}): { itemId: string; plan: ItemSettingsPlan }[] {
+  return items.flatMap((item) => {
+    if (item.consumeAmount === consumeAmount) return []
+    const plan = planItemSettingsChange({
+      item: {
+        id: item.id,
+        targetUnit: item.targetUnit,
+        consumeAmount: item.consumeAmount,
+        consumable: isConsumable(item),
+      },
+      next: {
+        consumable: isConsumable(item),
+        consumeAmount,
+        targetUnit: item.targetUnit,
+        amountPerPackage: item.amountPerPackage,
+      },
+      recipes,
+      // No unit change and no Consumable change: no location row moves
+      stocks: [],
+      locations: undefined,
+      language,
+    })
+    return [{ itemId: item.id, plan }]
+  })
+}
+
+/**
+ * The conversion rows to send when Consumable goes off (B14): every row of
+ * every plan, with the whole numbers the person typed in the converted
+ * amounts step (`editsByItem`: item id → the table's edits). A row keeps
+ * the plan's numbers when it has no edit. No `isActive` key: the server
+ * joins the `stock` keys to the row at the active location itself.
+ */
+export function stockConversionsFromPlans(
+  plans: readonly Pick<ConsumableOffPlan, 'itemId' | 'plan'>[],
+  editsByItem: Readonly<Record<string, ConversionEdits>>,
+): NonNullable<BulkUpdateItemsBatchInput['stockConversions']> {
+  return plans.flatMap(({ itemId, plan }) =>
+    conversionsWithEdits(plan, editsByItem[itemId] ?? {}).map((c) => ({
+      itemId,
+      locationId: c.locationId,
+      quantities: {
+        unpackedQuantity: c.after.unpackedQuantity,
+        targetQuantity: c.after.targetQuantity,
+        refillThreshold: c.after.refillThreshold,
+      },
+    })),
+  )
 }
 
 /**

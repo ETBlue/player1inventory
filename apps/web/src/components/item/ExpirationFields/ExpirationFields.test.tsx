@@ -113,3 +113,19 @@ describe('ExpirationFields with Mixed values', () => {
     )
   })
 })
+
+describe('ExpirationFields in a bulk edit', () => {
+  it('user sees a control the caller puts after each field', () => {
+    renderFields({
+      expirationMode: 'days from purchase',
+      fieldEnd: {
+        expirationMode: <button type="button">Reset mode</button>,
+        estimatedDueDays: <button type="button">Reset days</button>,
+        expirationThreshold: <button type="button">Reset warning</button>,
+      },
+    })
+    for (const name of ['Reset mode', 'Reset days', 'Reset warning']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+  })
+})

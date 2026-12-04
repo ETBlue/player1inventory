@@ -134,6 +134,18 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // Called in both modes by `useBulkItemEdit` (the bulk edit dialog's
+    // reads and save, bulk edit items task B.5): a hook cannot sit behind
+    // the `mode === 'cloud'` branch.
+    useAllItemStocksQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useBulkUpdateItemsMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      { loading: false },
+    ],
     useAddItemToLocationMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),
       {},

@@ -542,6 +542,31 @@ red.
 
 **Commit:** `feat(items): add the bulk edit dialog`
 
+As built (task B.5):
+
+- The dialog reads nothing itself. `useBulkItemEdit(itemIds, { enabled })` gives
+  `{ access, save, isPending }`; the dialog takes `access` (a `BulkEditAccess`) and
+  `onSave` (the hook's `save`). Tests and stories pass `src/test/bulkEditAccess.ts`.
+- The stock rows: cloud `AllItemStocks` (one request, the picked items kept), local
+  `getItemStocksForItems` (new, `db/operations.ts`). `AllItemStocks` is now in
+  `QUERIES_BY_KIND.STOCK`, because the open dialog watches it (it was left out as an
+  export-only query). `src/test/setup.ts` stubs `useAllItemStocksQuery` and
+  `useBulkUpdateItemsMutation`.
+- Two pure helpers were added to `lib/bulkItemEdit.ts`: `plansForConsumeAmount` (B17: the
+  recipe amounts when Amount per Consume changes; B.3 had only the Consumable off plans) and
+  `stockConversionsFromPlans` (B14: the rows to send, with the typed whole numbers).
+- `StockSettingsFields` got `consumeAmountDisabled`, `consumeAmountNote` and `fieldEnd`;
+  `ExpirationFields` got `fieldEnd` (the Reset buttons go after each field).
+- The three sections are plain `h3` sections, all open. Quick edit's accordion is not used:
+  B8 asks for Advanced open, and a closed Stock Settings would hide Mixed values.
+- A Consumable change drops a typed Target, Refill and Amount per Consume (B12); turned off
+  fields still show the common value.
+- From Mixed, `+` steps from 0; the field then shows the number and Reset (review L3).
+- Leaving "days from purchase" sends `estimatedDueDays: null` (B18), so the confirm lists
+  "Expires in" too.
+- The converted amounts step and the confirm are one `AlertDialog`; the step lists only items
+  whose plan rewrites more (`planRewritesMore`).
+
 ### B.6 Select mode pieces
 
 **Files:** `hooks/useSelectMode.ts` (+ test), `components/pantry/SelectModeBar/` (component,

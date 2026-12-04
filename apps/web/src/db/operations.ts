@@ -161,6 +161,18 @@ export async function getItemStocks(itemId: string): Promise<ItemStock[]> {
   return db.itemStocks.where('itemId').equals(itemId).toArray()
 }
 
+// Every location's row of several items, in one read (the bulk edit dialog,
+// design 2026-12-05 bulk edit items, B13).
+export async function getItemStocksForItems(
+  itemIds: readonly string[],
+): Promise<ItemStock[]> {
+  if (itemIds.length === 0) return []
+  return db.itemStocks
+    .where('itemId')
+    .anyOf([...itemIds])
+    .toArray()
+}
+
 export async function getItemStocksByLocation(
   locationId: string,
 ): Promise<ItemStock[]> {

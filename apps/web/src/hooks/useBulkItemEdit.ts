@@ -1,0 +1,137 @@
+import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { getItemStocksForItems } from '@/db/operations'
+import { useAllItemStocksQuery } from '@/generated/graphql'
+import { bulkCanEditCatalog } from '@/lib/bulkItemEdit'
+import { deserializeItemStock } from '@/lib/deserialization'
+import {
+  type LocationRolesStatus,
+  locationRolesStatus,
+} from '@/lib/itemSettingsChange'
+import type { ItemStock, Location, Recipe } from '@/types'
+import { useActiveLocation } from './useActiveLocation'
+import { useDataMode } from './useDataMode'
+import { useBulkUpdateItems } from './useItems'
+import { useLocations } from './useLocations'
+import { usePermissions } from './usePermissions'
+import { useRecipes } from './useRecipes'
+
+// What the bulk edit dialog needs to show and check its fields (design
+// docs/features/items/2026-12-05-bulk-edit-items-design.md, B8 to B22; plan
+// task B.5). Built by `useBulkItemEdit`. Tests and stories of the dialog pass
+// a plain object, so they need no Dexie or Apollo.
+export interface BulkEditAccess {
+  // Show the two catalog sections (B21, B22): `bulkCanEditCatalog`.
+  canEditCatalog: boolean
+  // "Only a household owner or manager can change item settings." The role
+  // is known, and it is not owner or manager (B21).
+  showMemberNote: boolean
+  // Who shares the catalog settings: the household (cloud) or this device.
+  scope: 'household' | 'device'
+  // The active location: the "At {location}" fields write only there.
+  locationId: string
+  locationName: string
+  // `undefined` while loading. Update stays off until both have loaded
+  // (B13; bug 2026-11-26-bug-save-before-recipes-load.md).
+  recipes: Recipe[] | undefined
+  // Every location's row of each picked item (item id → rows).
+  stocksByItem: ReadonlyMap<string, ItemStock[]> | undefined
+  // Names and orders the conversion rows. Not waited for.
+  locations: Location[] | undefined
+  // A read the plan needs failed, and nothing is cached.
+  readsFailed: boolean
+  // May the person write this location's stock (B14, shelf design C33)?
+  canEditLocation: (locationId: string) => boolean
+  locationRoles: LocationRolesStatus
+}
+
+function groupByItem(
+  rows: readonly ItemStock[],
+  itemIds: readonly string[],
+): Map<string, ItemStock[]> {
+  const picked = new Set(itemIds)
+  const map = new Map<string, ItemStock[]>()
+  for (const row of rows) {
+    if (!picked.has(row.itemId)) continue
+    map.set(row.itemId, [...(map.get(row.itemId) ?? []), row])
+  }
+  return map
+}
+
+/**
+ * The reads of the bulk edit dialog, and its save (`useBulkUpdateItems`).
+ *
+ * The stock rows of every picked item come from ONE read: cloud
+ * `AllItemStocks` (the household's rows; the picked ones are kept), local
+ * `db.itemStocks` by item ids (design B13). `enabled: false` reads nothing,
+ * so a list can call the hook before the dialog opens.
+ */
+export function useBulkItemEdit(
+  itemIds: readonly string[],
+  { enabled }: { enabled: boolean },
+): {
+  access: BulkEditAccess
+  save: ReturnType<typeof useBulkUpdateItems>['mutateAsync']
+  isPending: boolean
+} {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+  const { activeLocationId, activeLocation } = useActiveLocation()
+  const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
+  const { data: recipes, isError: recipesFailed } = useRecipes()
+  const { data: locations, isError: locationsFailed } = useLocations()
+  const bulk = useBulkUpdateItems()
+
+  const idsKey = [...itemIds].sort().join(',')
+  const local = useQuery({
+    queryKey: ['itemStocks', 'forItems', idsKey],
+    queryFn: () => getItemStocksForItems(itemIds),
+    enabled: enabled && !isCloud,
+  })
+
+  // `cache-and-network`, the app's cloud read rule (hooks/CLAUDE.md).
+  const cloud = useAllItemStocksQuery({
+    skip: !enabled || !isCloud,
+    fetchPolicy: 'cache-and-network',
+  })
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `idsKey` stands for `itemIds`
+  const stocksByItem = useMemo(() => {
+    if (isCloud) {
+      if (!cloud.data) return undefined
+      const rows = cloud.data.allItemStocks.map((row) =>
+        deserializeItemStock(row as Record<string, unknown>),
+      )
+      return groupByItem(rows, itemIds)
+    }
+    return local.data ? groupByItem(local.data, itemIds) : undefined
+  }, [isCloud, cloud.data, local.data, idsKey])
+
+  const stocksFailed = isCloud ? !!cloud.error && !cloud.data : local.isError
+  const readsFailed =
+    (recipes === undefined && recipesFailed) ||
+    (stocksByItem === undefined && stocksFailed)
+
+  // A location name, not a catalog name: destructured, so the catalog name
+  // read guard (`catalogNameReads.guard.test.ts`) does not count it.
+  const { name: activeLocationName = '' } = activeLocation ?? {}
+
+  const access: BulkEditAccess = {
+    canEditCatalog: bulkCanEditCatalog({ roleKnown, canEditCatalog }),
+    showMemberNote: roleKnown && !canEditCatalog,
+    scope: isCloud ? 'household' : 'device',
+    locationId: activeLocationId,
+    locationName: activeLocationName,
+    recipes,
+    stocksByItem,
+    locations,
+    readsFailed,
+    canEditLocation,
+    locationRoles: locationRolesStatus({
+      data: locations,
+      isError: locationsFailed,
+    }),
+  }
+
+  return { access, save: bulk.mutateAsync, isPending: bulk.isPending }
+}

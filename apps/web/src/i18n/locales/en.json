@@ -303,7 +303,36 @@
       "noShelf": "Unsorted"
     },
     "bulkEdit": {
-      "mixed": "Mixed"
+      "mixed": "Mixed",
+      "title_one": "Edit {{count}} item",
+      "title_other": "Edit {{count}} items",
+      "atLocation": "At {{location}}",
+      "onlyAtLocation": "Only at {{location}}.",
+      "inEveryLocation": "In every location.",
+      "memberNote": "Only a household owner or manager can change item settings.",
+      "unitsDiffer": "These items are tracked in different units. Pick items tracked in packages only, or in one measurement unit, to change these numbers.",
+      "consumableFirst": "Change Consumable first. Then change the numbers.",
+      "packs": "packs",
+      "reset": "Reset",
+      "resetField": "Reset {{field}}",
+      "targetField": "Target quantity",
+      "refillField": "Refill threshold",
+      "readsFailed": "Could not load the recipes or the stock of these items, so they cannot be saved. Reload the page to try again.",
+      "nothingChanged": "Change a field to update the items.",
+      "confirmTitle_one": "Change {{count}} item?",
+      "confirmTitle_other": "Change {{count}} items?",
+      "confirm_one": "This changes {{count}} item.",
+      "confirm_other": "This changes {{count}} items.",
+      "recipeAmounts_one": "The amounts in {{count}} recipe change too.",
+      "recipeAmounts_other": "The amounts in {{count}} recipes change too.",
+      "itemsHeading": "Items",
+      "andMore_one": "and {{count}} more",
+      "andMore_other": "and {{count}} more",
+      "conversionsTitle": "Converted amounts",
+      "conversionsIntro": "These items become not consumable. Check the new numbers at each location.",
+      "next": "Next",
+      "numberError": "Enter a number, 0 or more.",
+      "daysError": "Enter a whole number of days, 1 or more."
     }
   },
   "navigation": {

@@ -8,6 +8,8 @@ import {
   numbersEnabled,
   numberUnitLabel,
   plansForConsumableOff,
+  plansForConsumeAmount,
+  stockConversionsFromPlans,
   wholeNumbersOnly,
 } from './bulkItemEdit'
 import { planItemSettingsChange } from './itemSettingsChange'
@@ -339,5 +341,110 @@ describe('bulkCanEditCatalog (B21)', () => {
     expect(bulkCanEditCatalog({ roleKnown: false, canEditCatalog: true })).toBe(
       false,
     )
+  })
+})
+
+describe('plansForConsumeAmount (B17)', () => {
+  const recipe = {
+    id: 'r1',
+    name: 'Soup',
+    items: [
+      { itemId: 'a', defaultAmount: 2 },
+      { itemId: 'b', defaultAmount: 3 },
+      { itemId: 'c', defaultAmount: 1 },
+    ],
+  }
+
+  it('gives one plan per picked item, with the recipe amounts re-snapped', () => {
+    // Given two picked items in one recipe, and a third item not picked
+    const plans = plansForConsumeAmount({
+      items: [item('a'), item('b')],
+      consumeAmount: 2,
+      recipes: [recipe],
+      language: 'en',
+    })
+
+    // Then each picked item has its own plan, and the third has none
+    expect(plans.map((p) => p.itemId)).toEqual(['a', 'b'])
+    // 3 snapped to a step of 2 is 4 (Math.round(1.5) * 2)
+    expect(mergeRecipeUpdates(plans, [recipe])).toEqual([
+      {
+        recipeId: 'r1',
+        items: [
+          { itemId: 'a', defaultAmount: 2 },
+          { itemId: 'b', defaultAmount: 4 },
+          { itemId: 'c', defaultAmount: 1 },
+        ],
+      },
+    ])
+  })
+
+  it('gives no plan for an item whose consume amount does not change', () => {
+    const plans = plansForConsumeAmount({
+      items: [item('a', { consumeAmount: 2 }), item('b')],
+      consumeAmount: 2,
+      recipes: [recipe],
+      language: 'en',
+    })
+    expect(plans.map((p) => p.itemId)).toEqual(['b'])
+  })
+})
+
+describe('stockConversionsFromPlans (B14)', () => {
+  const stocks = new Map([
+    [
+      'a',
+      [
+        {
+          locationId: 'home',
+          unpackedQuantity: 0.5,
+          targetQuantity: 2.5,
+          refillThreshold: 1,
+        },
+        {
+          locationId: 'office',
+          unpackedQuantity: 0,
+          targetQuantity: 1.5,
+          refillThreshold: 0.5,
+        },
+      ],
+    ],
+  ])
+
+  it('sends every row of every plan, with the typed whole numbers', () => {
+    const plans = plansForConsumableOff({
+      items: [item('a')],
+      recipes: [],
+      stocksByItem: stocks,
+      locations: undefined,
+      language: 'en',
+    })
+
+    const rows = stockConversionsFromPlans(plans, {
+      a: { office: { targetQuantity: '5', refillThreshold: '2' } },
+    })
+
+    // The row the person did not edit keeps the plan's numbers; the edited
+    // row takes the typed numbers. No `isActive` key (B14).
+    expect(rows).toStrictEqual([
+      {
+        itemId: 'a',
+        locationId: 'home',
+        quantities: {
+          unpackedQuantity: 0,
+          targetQuantity: 3,
+          refillThreshold: 1,
+        },
+      },
+      {
+        itemId: 'a',
+        locationId: 'office',
+        quantities: {
+          unpackedQuantity: 0,
+          targetQuantity: 5,
+          refillThreshold: 2,
+        },
+      },
+    ])
   })
 })

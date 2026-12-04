@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
@@ -83,6 +83,23 @@ export interface StockSettingsFieldsProps {
         consumeAmount?: boolean | undefined
       }
     | undefined
+  // The bulk edit dialog turns Amount per Consume off when the picked items
+  // count in different units, or while Consumable changes (design
+  // 2026-12-05 bulk edit items, B10, B12). The field and both buttons are
+  // disabled; the other two fields stay on.
+  consumeAmountDisabled?: boolean | undefined
+  // A line under the consume amount that says why it is off. The field
+  // names it in `aria-describedby` (design section 11).
+  consumeAmountNote?: string | undefined
+  // A control the caller puts after a field: the bulk edit dialog's Reset
+  // buttons (design B9). Left out: nothing.
+  fieldEnd?:
+    | {
+        consumable?: ReactNode
+        packageUnit?: ReactNode
+        consumeAmount?: ReactNode
+      }
+    | undefined
 }
 
 export function StockSettingsFields({
@@ -103,6 +120,9 @@ export function StockSettingsFields({
   size = 'sm',
   was,
   mixed,
+  consumeAmountDisabled = false,
+  consumeAmountNote,
+  fieldEnd,
 }: StockSettingsFieldsProps) {
   const { t } = useTranslation()
   const baseId = useId()
@@ -112,6 +132,7 @@ export function StockSettingsFields({
   // Destructured, like `was` above, so the name read guard does not count
   // the Mixed flag as a unit read
   const { packageUnit: packageUnitMixed = false } = mixed ?? {}
+  const { packageUnit: packageUnitEnd } = fieldEnd ?? {}
   const consumableDescribedBy = [
     hintId,
     consumableNote && consumableNoteId,
@@ -121,6 +142,7 @@ export function StockSettingsFields({
     .join(' ')
   const consumeAmountErrorId = `${baseId}-consume-amount-error`
   const consumeAmountWasId = `${ids.consumeAmount}-was`
+  const consumeAmountNoteId = `${baseId}-consume-amount-note`
   // Destructured, so the name read guard (`catalogNameReads.guard.test.ts`)
   // does not count the "Was" text as a unit read
   const { packageUnit: packageUnitWas, consumeAmount: consumeAmountWasText } =
@@ -131,6 +153,7 @@ export function StockSettingsFields({
     [
       consumeAmountWas && consumeAmountWasId,
       consumeAmountError && consumeAmountErrorId,
+      consumeAmountNote && consumeAmountNoteId,
     ]
       .filter(Boolean)
       .join(' ') || undefined
@@ -162,6 +185,7 @@ export function StockSettingsFields({
               {t('pantry.bulkEdit.mixed')}
             </span>
           )}
+          {fieldEnd?.consumable}
         </div>
         <p id={hintId} className="text-xs text-foreground-muted">
           {t('items.form.consumable.hint')}
@@ -187,6 +211,7 @@ export function StockSettingsFields({
         mixed={packageUnitMixed}
         {...packageUnitSuggestions}
       />
+      {packageUnitEnd}
 
       <div>
         <Label htmlFor={ids.consumeAmount}>
@@ -214,6 +239,7 @@ export function StockSettingsFields({
           decreaseLabel={t('items.form.consumeAmount.decrease')}
           increaseLabel={t('items.form.consumeAmount.increase')}
           readOnly={readOnly}
+          disabled={consumeAmountDisabled}
           size={size}
           mixed={mixed?.consumeAmount ?? false}
           inputProps={{
@@ -252,9 +278,18 @@ export function StockSettingsFields({
             {consumeAmountError}
           </p>
         )}
+        {consumeAmountNote && (
+          <p
+            id={consumeAmountNoteId}
+            className="text-xs text-foreground-muted mt-1"
+          >
+            {consumeAmountNote}
+          </p>
+        )}
         <p className="text-xs text-foreground-muted">
           {t('items.form.consumeAmount.hint')}
         </p>
+        {fieldEnd?.consumeAmount}
       </div>
     </>
   )
