@@ -34,11 +34,39 @@ export function toGraphQL(item: PrismaItem & { tags: ItemTag[]; vendors: ItemVen
   } as unknown as Item
 }
 
-// Convert GraphQL expirationMode string ('days from purchase') to Prisma enum value
-function toExpirationMode(value: string | null | undefined): ExpirationMode | undefined {
+/** `extensions.reason` of a refused expiration mode. */
+export const UNKNOWN_EXPIRATION_MODE = 'UNKNOWN_EXPIRATION_MODE'
+
+// The GraphQL `expirationMode` strings and the Prisma enum value each one is.
+// The input type is a plain `String`, so any text can arrive. The Prisma
+// spelling `days_from_purchase` is taken too: no web sends it, but it is the
+// stored value, and refusing it would change what an old client could send.
+const EXPIRATION_MODES: Record<string, ExpirationMode> = {
+  disabled: 'disabled',
+  date: 'date',
+  'days from purchase': 'days_from_purchase',
+  days_from_purchase: 'days_from_purchase',
+}
+
+/**
+ * Convert a GraphQL `expirationMode` string to the Prisma enum value.
+ * `null` and `undefined` give `undefined` ("leave it": the column is NOT
+ * NULL). Any other unknown text is refused with `BAD_USER_INPUT`, reason
+ * `UNKNOWN_EXPIRATION_MODE`. Until 2026-12-05 it was cast as it came, and
+ * Postgres refused it later with a raw error. Exported for
+ * `bulkUpdateItems`, which checks it before its transaction.
+ */
+export function toExpirationMode(value: string | null | undefined): ExpirationMode | undefined {
   if (value === null || value === undefined) return undefined
-  if (value === 'days from purchase') return 'days_from_purchase'
-  return value as ExpirationMode
+  const mode = Object.prototype.hasOwnProperty.call(EXPIRATION_MODES, value)
+    ? EXPIRATION_MODES[value]
+    : undefined
+  if (mode === undefined) {
+    throw new GraphQLError(`Unknown expiration mode: ${value}`, {
+      extensions: { code: 'BAD_USER_INPUT', reason: UNKNOWN_EXPIRATION_MODE },
+    })
+  }
+  return mode
 }
 
 // Convert GraphQL targetUnit string to Prisma TargetUnit enum
@@ -100,8 +128,11 @@ export async function readStoredItemNames(
  * Build the `prisma.item.update` data for an `UpdateItemInput`.
  *
  * Only keys the input actually CARRIED become columns. An absent key means
- * "leave it alone", a key present with null means "clear it" — which is why
- * every line tests `!== undefined` on the input rather than on the value.
+ * "leave it alone". A key present with null means "clear it" for a NULLABLE
+ * column (`amountPerPackage`, `estimatedDueDays`, `expirationThreshold`,
+ * `note`, `wikidataUrl`, and the two units through `unitNamesForWrite`), and
+ * "leave it alone" for a NOT NULL column (`consumeAmount`, `targetUnit`,
+ * `expirationMode`, `consumable`), which cannot be cleared.
  *
  * Extracted from `updateItem` so `applyUnitSwitch`
  * (itemStock.resolver.ts) writes the Item half of a unit switch through the
@@ -136,10 +167,19 @@ export function buildItemUpdateData(
       stored: stored?.measurementUnitNames,
     }),
     ...(targetUnit !== undefined && targetUnit !== null ? { targetUnit: toTargetUnit(targetUnit) } : {}),
+    // NOT NULL column: `null` means "leave it", like an absent key.
     ...(rest.consumeAmount !== undefined ? { consumeAmount: numOr(rest.consumeAmount) } : {}),
-    ...(rest.amountPerPackage !== undefined ? { amountPerPackage: numOr(rest.amountPerPackage) } : {}),
-    ...(rest.estimatedDueDays !== undefined ? { estimatedDueDays: numOr(rest.estimatedDueDays) } : {}),
-    ...(rest.expirationThreshold !== undefined ? { expirationThreshold: numOr(rest.expirationThreshold) } : {}),
+    // Three NULLABLE number columns: `null` CLEARS the column, an absent key
+    // leaves it. The web clears each by sending `null` (`toUpdateItemInput`
+    // in apps/web/src/hooks/useItems.ts). Until 2026-12-05 these went
+    // through `numOr`, which turned `null` into "leave it", so a cloud user
+    // could never clear them (docs/features/items/2026-12-05-bug-update-item-
+    // null-does-not-clear.md).
+    ...(rest.amountPerPackage !== undefined ? { amountPerPackage: rest.amountPerPackage } : {}),
+    ...(rest.estimatedDueDays !== undefined ? { estimatedDueDays: rest.estimatedDueDays } : {}),
+    ...(rest.expirationThreshold !== undefined ? { expirationThreshold: rest.expirationThreshold } : {}),
+    // NOT NULL column (default 'disabled', which is "no expiration"): `null`
+    // means "leave it".
     ...(expirationMode !== undefined ? { expirationMode: toExpirationMode(expirationMode) } : {}),
     // Issue #335. Both are nullable TEXT columns, so `strOr` turning an
     // explicit null into `undefined` would mean "leave it alone" and the user

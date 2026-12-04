@@ -113,10 +113,13 @@ describe('stockFake refuses an unknown where key', () => {
     ).rejects.toThrow(/'location\.notAColumn'/)
   })
 
-  it('refuses an operator object on a plain-equality key', async () => {
+  // `itemStock` has no plain-equality key left: bulk edit (plan 2026-12-05,
+  // task A.3) made `itemId` accept `{ in }`, like `id` and `locationId`. So
+  // the stock half now checks an operator an `in` key does not model.
+  it('refuses an operator object it does not model', async () => {
     const fake = stockFakeWithOneRow()
     await expect(
-      fake.client.itemStock.findMany({ where: { itemId: { in: ['item-1'] } } }),
+      fake.client.itemStock.findMany({ where: { itemId: { not: 'item-1' } } }),
     ).rejects.toThrow(UnsupportedWhereFilterError)
     await expect(
       fake.client.location.findMany({ where: { householdId: { not: 'hh-2' } } }),

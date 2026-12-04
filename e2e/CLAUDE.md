@@ -90,7 +90,7 @@ more than two at a time.
 ## `pnpm test:e2e:all` runs four rows in one command
 
 `e2e/run-all.sh` runs `local`, `cloud` (`E2E_DATABASE=local`), `cloud-neon`
-(`E2E_DATABASE=neon`, the 8 files of `e2e/neonSpecs.ts`) and `pwa` as four separate
+(`E2E_DATABASE=neon`, the 9 files of `e2e/neonSpecs.ts` since 2026-12-05; 8 before) and `pwa` as four separate
 Playwright invocations (since E2E speed plan task S.8, 2026-11-23; three before). With
 `--full-neon` (`pnpm test:e2e:all:neon`, the checkpoint gate) it runs three: `local`,
 `cloud-neon` with the WHOLE cloud list (`E2E_NEON_FULL=1`), and `pwa`. See *Which database
@@ -409,12 +409,12 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (48 on 2026-11-30, after catalog names PR 4) |
-| `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 8 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (52 on 2026-12-05, after bulk edit items PR A; 48 on 2026-11-30) |
+| `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 9 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason; 8 until 2026-12-05), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
 |---|---|
-| `pnpm test:e2e:all` | the release gate, run only on a PR into `main` (owner rule, 2026-12-05): `local`, `cloud` (local database), `cloud-neon` (8 files on Neon), `pwa`. A PR into `develop` runs only its touched spec files |
+| `pnpm test:e2e:all` | the release gate, run only on a PR into `main` (owner rule, 2026-12-05): `local`, `cloud` (local database), `cloud-neon` (9 files on Neon), `pwa`. A PR into `develop` runs only its touched spec files |
 | `pnpm test:e2e:all:neon` | the checkpoint gate: `local`, `cloud-neon` with the WHOLE cloud list on Neon, `pwa`. A named step of every checkpoint release (section 15 of `docs/global/backend/2026-11-17-deploy-runbook-households-h4.md`) |
 | `pnpm test:e2e --project=cloud <files>` | some cloud files on the local database |
 | `E2E_DATABASE=neon pnpm test:e2e --project=cloud-neon <files>` | some cloud files on Neon |
@@ -922,7 +922,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 51 files today, of 55 spec files** (measured 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 52 files today, of 56 spec files** (measured 2026-12-05 after bulk edit items PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -2527,3 +2527,34 @@ Playwright does read a `tsconfig.json` next to a spec, but it uses only `allowJs
 and `paths` from it (`playwright/lib/transform/transform.js:76-82`). `e2e/tsconfig.json`
 sets none of the three, so adding it cannot change how a spec transpiles. **Do not add
 `paths` or `baseUrl` to it without checking what Playwright then does with them.**
+
+### `bulk-update-items-api.spec.ts` — `bulkUpdateItems` on real SQL (2026-12-05)
+
+Added by bulk edit items PR A, task A.7 (plan
+`docs/features/items/2026-12-05-bulk-edit-items-plan.md`). Cloud only, no browser: it is in
+`CLOUD_SPECS` and in the `local` project's `testIgnore`. Every call goes through `makeGql`;
+the web does not send the mutation yet (PR B). **It is in `NEON_SPECS`** (the 9th file):
+one interactive transaction with a 20 s timeout, and about 52 ms per query on Neon. Three
+people: OWNER, MEMBER (household `member`, `participant` at Home) and MANAGER (`manager`,
+`participant` at Home, `viewer` at Office), added with `addHouseholdMember` BEFORE their first
+request. Every item is stocked at Home AND Office with different numbers. 5 tests:
+
+| Test | What it proves |
+|---|---|
+| 1 | an owner turns Consumable off and sets one package unit map on 3 items in one call; a fourth item keeps its values |
+| 2 | MEMBER sets Target 4 for 2 items at Home: Home has 4, Office keeps 5. The same member with one `settings` key: `FORBIDDEN`, and nothing changed |
+| 3 | MANAGER, a viewer at Office, sends conversions at Home and Office: `FORBIDDEN`, and nothing changed (owner answer O5) |
+| 4 | 200 items (seeded by `bulkUpsertItems` in 4 batches of 50) get one settings key in one call. The time of the call is the `bulkUpdateItems ms` annotation |
+| 5 | `updateItem` and `bulkUpdateItems` with `estimatedDueDays: null` clear the stored value (the bug fix of 2026-12-05) |
+
+Measured 2026-12-05: `cloud` 5 passed in 4.9 s; `cloud-neon` 5 passed in 2.1 to 2.2 min.
+On Neon test 4 took 85 to 86 s, most of it the 200-item import; the `bulkUpdateItems` call
+itself took **1112 ms**. Test 4 carries `test.setTimeout(180_000)`.
+
+Proved by mutation, each in `cloud`, restored from a copy:
+
+| Mutation | Red test, failure |
+|---|---|
+| check 1 always asks `member` (`itemBulk.resolver.ts`) | 2: `Received promise resolved instead of rejected` |
+| the `stock` `updateMany` without `locationId` | 2: Office target, Expected 5, Received 4 |
+| `updateItem` treats `estimatedDueDays: null` as "not changed" (`item.resolver.ts`) | 5: `toBeNull`, Received 7 |

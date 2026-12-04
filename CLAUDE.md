@@ -17,7 +17,7 @@ pnpm test:server  # Run server tests only
 pnpm test:watch   # Run web tests in watch mode
 pnpm test:ui      # Run web tests with UI browser interface
 pnpm test:e2e      # Run E2E tests with Playwright (headless) — ONE project at a time, or narrowed by path
-pnpm test:e2e:all  # THE RELEASE GATE (PRs into main only) — runs local, cloud (local Postgres), cloud-neon (8 files on Neon) and pwa, one after another
+pnpm test:e2e:all  # THE RELEASE GATE (PRs into main only) — runs local, cloud (local Postgres), cloud-neon (9 files on Neon) and pwa, one after another
 pnpm test:e2e:all:neon # The checkpoint gate — local, the WHOLE cloud list on Neon, and pwa
 pnpm test:e2e:ui   # Run E2E tests with Playwright UI (interactive)
 pnpm test:e2e:debug # Debug E2E tests step-by-step
@@ -380,6 +380,8 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | tests | web **3899 / 378 files**, server **2834 / 89**, `scripts/spec` **70** |
 > | cloud spec files | **40 of 44** in `e2e/tests/`; `--list` collects **218** in `cloud`, **190** in `local`, **73** in `pwa` |
 >
+> **`bulkUpdateItems` asks `member`, not `manager`, for a call with ONLY location fields** (bulk edit items, owner answer O4; `apps/server/src/resolvers/itemBulk.resolver.ts`). Any catalog field (`settings`, `perItem`, `stockConversions`, `recipeUpdates`) asks `manager`; the `stock` location always asks `participant`. Design: `docs/features/items/2026-12-05-bulk-edit-items-design.md`, section 6.
+>
 > **`removeItemFromLocation` needs `organizer`, not `participant`** (owner decision 2026-11-11, `f4d993db`). It deletes every log of the item at that location, including other members' logs.
 >
 > **`ItemStock` carries no `userId` column at all**, by design from before households. It is scoped *through* its location: `requireLocationRole` for one location, `locationIdsWithRole` for several. Do not add a `userId` column there.
@@ -619,10 +621,13 @@ and no server change).
 >
 > **Every `Mutation` field must be in one of two lists** in
 > `apps/server/src/resolvers/live-publish.guard.test.ts`: `publishes` (with its kinds) or
-> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 85
-> fields, 78 in `publishes` and 7 in `publishesNothing` (measured 2026-11-27 on
-> `feature/item-relations-save-server`; count with the two commands in the H6b *Counts*
-> table above). The item relations Save PR A added `setItemRecipes` to `publishes`
+> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 86
+> fields, 79 in `publishes` and 7 in `publishesNothing` (measured 2026-12-05 on
+> `feature/bulk-edit-items`; count with the two commands in the H6b *Counts* table above).
+> Bulk edit items PR A added `bulkUpdateItems` to `publishes` (household-level `CATALOG`
+> when item rows or recipe lists changed, and ONE `STOCK` call at the `stock` location plus
+> every conversion location; tested in `item-bulk.resolver.test.ts`). Before it: 85, 78 and
+> 7, measured 2026-11-27 on `feature/item-relations-save-server`. The item relations Save PR A added `setItemRecipes` to `publishes`
 > (household-level `CATALOG`, only when the list changed something). Before it: 84, 77
 > and 7, measured 2026-11-22 after households H7b. H7b added
 > `markLocationVisited` and `setLocationSort` to `publishesNothing`, and moved
@@ -1400,7 +1405,7 @@ time, not at PR time. (Until 2026-12-05 every PR ran `pnpm test:e2e:all`.)
 
 | Gate | Command | Rows | When |
 |---|---|---|---|
-| release | `pnpm test:e2e:all` | `local`; `cloud`, the whole cloud list on the **local** E2E database; `cloud-neon`, the 8 files of `e2e/neonSpecs.ts` on the **Neon test branch**; `pwa` | every PR into `main`, before the merge |
+| release | `pnpm test:e2e:all` | `local`; `cloud`, the whole cloud list on the **local** E2E database; `cloud-neon`, the 9 files of `e2e/neonSpecs.ts` on the **Neon test branch**; `pwa` | every PR into `main`, before the merge |
 | checkpoint | `pnpm test:e2e:all:neon` (`run-all.sh --full-neon`) | `local`; `cloud-neon` with the WHOLE cloud list on Neon; `pwa`. No `cloud` row | before each checkpoint release, as a named step of the deploy runbook (section 15 of `docs/global/backend/2026-11-17-deploy-runbook-households-h4.md`) |
 
 **`cloud` green on the local database is not Neon green.** A local query takes well under

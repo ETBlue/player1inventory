@@ -1,4 +1,3 @@
-import { GraphQLError } from 'graphql'
 import { STOCK_COUNT_LOG_KEY, stockCountChange } from '@p1i/types'
 import { requireAuth } from '../context.js'
 import {
@@ -18,7 +17,8 @@ import {
   writeStockConversions,
   type StockInput,
 } from '../lib/stockConversions.js'
-import { nonConsumableItemIds, notConsumableError } from '../lib/consumable.js'
+import { nonConsumableItemIds } from '../lib/consumable.js'
+import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -367,48 +367,18 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
           (await nonConsumableItemIds(householdId, [itemId])).has(itemId))
       checkStockConversions(stockConversions, { leavesNonConsumable })
 
-      // Every recipe, also before the transaction. A query SCOPE
-      // (`where: { id, householdId }`), the same shape `updateRecipe` uses —
-      // not a `row.householdId === …` comparison, which plan H3a rule 9
-      // forbids as an authorization check.
-      for (const update of recipeUpdates) {
-        const recipe = await prisma.recipe.findFirst({
-          where: { id: update.recipeId, householdId },
-        })
-        if (!recipe) {
-          throw new GraphQLError('Recipe not found', { extensions: { code: 'NOT_FOUND' } })
-        }
-      }
-
-      // ── ONLY CONSUMABLE ITEMS IN A RECIPE (lib/consumable.ts) ────────────
-      //
-      // Also before the transaction. A recipe list may not ATTACH a
-      // non-consumable item. The switched item counts as it will be AFTER
-      // this switch (`updates.consumable`), the others as they are stored.
-      // A link the recipe already holds is not "attached", so a switch that
-      // turns the item off may still name its own old links: they are
-      // deleted in the transaction below.
+      // Every recipe, also before the transaction: the household's, and no
+      // list may ATTACH a non-consumable item. The switched item counts as it
+      // will be AFTER this switch (`updates.consumable`), the others as they
+      // are stored. A link the recipe already holds is not "attached", so a
+      // switch that turns the item off may still name its own old links: they
+      // are deleted in the transaction below. The rules are with the helper
+      // (lib/recipeUpdates.ts), shared with `bulkUpdateItems`.
       const switchedTo = updates.consumable
-      const blocked = await nonConsumableItemIds(
-        householdId,
-        recipeUpdates.flatMap((update) => update.items.map((i) => i.itemId)),
-      )
-      if (switchedTo === true) blocked.delete(itemId)
-      if (switchedTo === false) blocked.add(itemId)
-      for (const update of recipeUpdates) {
-        const named = update.items.map((i) => i.itemId).filter((id) => blocked.has(id))
-        if (named.length === 0) continue
-        const linked = new Set(
-          (
-            await prisma.recipeItem.findMany({
-              where: { recipeId: update.recipeId },
-              select: { itemId: true },
-            })
-          ).map((r) => r.itemId),
-        )
-        const attached = named.filter((id) => !linked.has(id))
-        if (attached.length > 0) throw notConsumableError(attached)
-      }
+      await requireRecipeUpdates(householdId, recipeUpdates, {
+        itemIds: [itemId],
+        consumable: switchedTo,
+      })
 
       // Whether the switch changed the catalog (the item's own settings, or a
       // recipe's item list). Set inside the callback, read only after
@@ -439,21 +409,8 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         // `tx` is required there).
         await writeStockConversions(tx, itemId, stockConversions)
 
-        // Replace each recipe's item list wholesale — the shape
-        // `updateRecipe(items:)` already takes, and the same full replacement
-        // local mode writes to `Recipe.items`.
-        for (const update of recipeUpdates) {
-          await tx.recipeItem.deleteMany({ where: { recipeId: update.recipeId } })
-          if (update.items.length) {
-            await tx.recipeItem.createMany({
-              data: update.items.map((i) => ({
-                recipeId: update.recipeId,
-                itemId: i.itemId,
-                defaultAmount: i.defaultAmount,
-              })),
-            })
-          }
-        }
+        // Replace each recipe's item list wholesale (lib/recipeUpdates.ts).
+        await writeRecipeUpdates(tx, recipeUpdates)
 
         // The switch makes the item non-consumable: its recipe links go, in
         // this same transaction (lib/consumable.ts). After the recipe updates

@@ -174,6 +174,11 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // STOCK only at the locations its `stockConversions` name ("Mark as not
   // consumable" from a shelf, shelf PR A task A.4).
   applyShelfFilterPicks: { kinds: ['CATALOG', 'STOCK'] },
+  // Bulk edit (design 2026-12-05). CATALOG is household-level, when item
+  // rows or recipes changed. STOCK at the active location (`stock`) and at
+  // every location of `stockConversions`, in one call. No LOG: a settings
+  // change is not a stock count. The resolver is a stub until plan task A.4.
+  bulkUpdateItems: { kinds: ['CATALOG', 'STOCK'] },
   // The imports publish once, in `finally`, when they saved at least one
   // row (`withCatalogEvent` in import.resolver.ts).
   bulkCreateItems: { kinds: ['CATALOG'] },

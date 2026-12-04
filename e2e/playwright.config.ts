@@ -196,6 +196,8 @@ const CLOUD_SPECS = [
   // The shelf Consumable rule from the web, shelf PR B task B.7 (2026-12-03).
   // Runs in local too; its view-only location test is cloud only.
   '**/shelf-filter-consumable.spec.ts',
+  // Bulk edit items, PR A task A.7 (2026-12-05). Cloud only, no browser.
+  '**/bulk-update-items-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -308,6 +310,7 @@ export default defineConfig({
         '**/location-sort.spec.ts',
         '**/catalog-names-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
+        '**/bulk-update-items-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },
