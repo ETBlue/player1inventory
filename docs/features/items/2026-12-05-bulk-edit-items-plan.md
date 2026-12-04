@@ -404,6 +404,22 @@ red; skip the missing-row check → its test red.
 
 **Commit:** `feat(items): add the local bulk item batch and the cloud document`
 
+As built (task B.1):
+
+- `NotStockedHereError` and `UnitsDifferError` did not exist. They are new, in
+  `lib/bulkUpdateErrors.ts`, with `isNotStockedHereError` and `isUnitsDifferError`, which
+  also read the server's `extensions.reason`. The catalog name guard
+  (`catalogNameReads.guard.test.ts`) counts their two `this.name` lines, so the file is in its
+  `NOT_CATALOG` list ("error names").
+- The batch input is `BulkUpdateItemsBatchInput` (`db/operations.ts`): the server's input
+  with local types (a name map, not pairs; `null` clears `estimatedDueDays` and
+  `expirationThreshold`, which Dexie deletes as `undefined`).
+- Every check of the server runs inside the transaction BEFORE the first write, in the
+  server's order (limits, nothing to change, stock rows, conversion rows and the merge with
+  `stock`, the same unit, whole numbers, the recipe lists). The units are read through
+  `withItemNames`, so a row with no unit map uses its old `measurementUnit`.
+- Tests: 13 in `operations.test.ts` (*bulkUpdateItemsBatch*), 3 in `bulkUpdateErrors.test.ts`.
+
 ### B.2 The hook
 
 **Files:** `apps/web/src/hooks/useItems.ts` (`useBulkUpdateItems`),
@@ -420,6 +436,15 @@ and recipe queries.
 once; both reject on failure.
 
 **Commit:** `feat(items): add useBulkUpdateItems`
+
+As built (task B.2):
+
+- The cloud test uses `cloudServerStub` (the real cloud branch, every request recorded), not
+  `vi.mocked` mocks. `toBulkUpdateItemsInput` (exported) writes every key by name.
+- The hook returns `{ mutateAsync, isPending }`, no `mutate`.
+- The local test checks `queryClient.isFetching() === 0` right after `mutateAsync`, then
+  waits for the screens. A first version read `result.current` right after the call and
+  failed once under a load average of about 50 (one reader had re-rendered, the other not).
 
 ### B.3 Pure rules
 
@@ -442,6 +467,19 @@ test red; `bulkInput` sends every field → the "only Refill" test red.
 
 **Commit:** `feat(items): add the pure rules of bulk edit`
 
+As built (task B.3):
+
+- `numberUnitLabel` returns `{ kind: 'unit', unit }`, `{ kind: 'packs' }` or
+  `{ kind: 'none' }`, not a text: a pure function cannot translate "packs". The dialog turns
+  `packs` into its own key.
+- `plansForConsumableOff` gives each measurement item a `perItem` row (`targetUnit:
+  'package'`, the consume amount divided by the package size, never below
+  `CONSUME_AMOUNT_MIN`, because the server refuses 0).
+- `bulkFieldValues(item)` reads one item the way the fields show it; `BulkChanges` is the
+  dialog's changed fields. `bulkCanEditCatalog({ roleKnown, canEditCatalog })`.
+- **Trap:** the `bulkInput` tests must use `toStrictEqual`. With `toEqual` the mutation
+  "send every field" stayed green, because a key sent as `undefined` is ignored.
+
 ### B.4 Optional "Mixed" props on the shared fields
 
 **Files:** `StockSettingsFields`, `ExpirationFields`, `ActiveHereSwitch`,
@@ -455,6 +493,16 @@ smoke tests assert the visible "Mixed" text.
 **Mutation check:** drop the `aria-describedby` → the a11y test red.
 
 **Commit:** `feat(items): let the stock setting fields show Mixed`
+
+As built (task B.4):
+
+- One prop, `mixed` (a boolean, or one boolean per field for `StockSettingsFields` and
+  `ExpirationFields`). No `placeholder` or `describedBy` prop was needed: `LocalizedNameField`
+  already had `placeholder`, and `QuantityStepper` takes ids through `inputProps`, joined
+  with the Mixed id.
+- A Mixed expiration mode hides "Expires in" (it counts in one mode only) and keeps
+  "Warning in".
+- New key `pantry.bulkEdit.mixed` (EN "Mixed", TW draft 不一致).
 
 ### B.5 `BulkEditDialog`
 
