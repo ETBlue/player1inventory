@@ -115,6 +115,9 @@ interface Pending {
   // {location}" fields there, even if the active location changes while the
   // steps are open (main session review M1 of tasks B.7 and B.8).
   locationId: string
+  // Its name, for the confirm: it names where Apply writes, not the live
+  // active location (final review of PR B, item 2)
+  locationName: string
   changes: BulkChanges
   offPlans: ConsumableOffPlan[]
   recipeUpdates: { recipeId: string; items: RecipeItem[] }[]
@@ -383,6 +386,7 @@ export function BulkEditDialog({
     setPending({
       items,
       locationId: access.locationId,
+      locationName: access.locationName,
       changes,
       offPlans,
       recipeUpdates,
@@ -542,6 +546,8 @@ export function BulkEditDialog({
     : []
   // The confirm names the items Update took (review M2)
   const confirmItems = pending?.items ?? items
+  // and the location Update took (final review of PR B, item 2)
+  const confirmLocationName = pending?.locationName ?? access.locationName
   const confirmCount = confirmItems.length
   const shownNames = confirmItems.slice(0, NAMES_SHOWN)
   const moreCount = confirmItems.length - shownNames.length
@@ -882,12 +888,12 @@ export function BulkEditDialog({
                     <div>
                       <h3 className="font-medium text-foreground">
                         {t('pantry.bulkEdit.atLocation', {
-                          location: access.locationName,
+                          location: confirmLocationName,
                         })}
                       </h3>
                       <span className="block">
                         {t('pantry.bulkEdit.onlyAtLocation', {
-                          location: access.locationName,
+                          location: confirmLocationName,
                         })}
                       </span>
                       <ul className="list-disc pl-5">

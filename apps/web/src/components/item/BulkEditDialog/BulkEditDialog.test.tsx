@@ -547,9 +547,14 @@ describe('BulkEditDialog', () => {
         access={editableAccess({ locationId: OFFICE, locationName: 'Office' })}
       />,
     )
+
+    // Then the confirm still names Home, where Apply writes
+    expect(within(confirm).getByText('At Home')).toBeInTheDocument()
+    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(within(confirm).queryByText(/Office/)).toBeNull()
     await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
 
-    // Then the save still writes at Home
+    // And the save writes at Home
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     expect(callArgs(onSave.mock, 0)[0].locationId).toBe(HOME)
   })
