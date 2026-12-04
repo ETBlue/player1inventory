@@ -277,6 +277,7 @@ export function PantryListView() {
             setSortDirection(direction)
           }}
           isRelationsToggleEnabled
+          stackOnPhone
           items={items}
           className="border-b"
           onCreateFromSearch={
