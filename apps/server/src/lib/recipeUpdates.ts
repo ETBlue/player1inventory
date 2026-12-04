@@ -49,6 +49,25 @@ export async function requireRecipeUpdates(
   recipeUpdates: readonly RecipeUpdate[],
   changed: { itemIds: readonly string[]; consumable: boolean | null | undefined },
 ): Promise<void> {
+  // 0. No recipe twice, and no item twice in one list. Either would make the
+  // write's `createMany` hit the `(recipeId, itemId)` key, or let the second
+  // list silently win. Refused here, before any read or write.
+  const recipeIds = new Set<string>()
+  for (const update of recipeUpdates) {
+    if (recipeIds.has(update.recipeId)) {
+      throw new GraphQLError(`A recipe is named twice: ${update.recipeId}`, {
+        extensions: { code: 'BAD_USER_INPUT' },
+      })
+    }
+    recipeIds.add(update.recipeId)
+    const itemIds = update.items.map((i) => i.itemId)
+    if (new Set(itemIds).size !== itemIds.length) {
+      throw new GraphQLError(`A recipe list names one item twice: ${update.recipeId}`, {
+        extensions: { code: 'BAD_USER_INPUT' },
+      })
+    }
+  }
+
   for (const update of recipeUpdates) {
     const recipe = await prisma.recipe.findFirst({
       where: { id: update.recipeId, householdId },
