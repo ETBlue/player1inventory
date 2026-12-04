@@ -38,6 +38,7 @@ import {
   type BulkField,
   type BulkItem,
   bulkFieldState,
+  bulkFieldValues,
   bulkInput,
   type ConsumableOffPlan,
   mergeRecipeUpdates,
@@ -274,9 +275,24 @@ export function BulkEditDialog({
     if (draft.expirationMode !== undefined) {
       changes.expirationMode = draft.expirationMode
       // Leaving "days from purchase" clears "Expires in" (B18, quick edit
-      // Q10)
+      // Q10). The confirm then lists "Expires in" too, though the person did
+      // not touch it: it is true, the stored days are cleared (review L2).
       if (draft.expirationMode !== 'days from purchase')
         changes.estimatedDueDays = null
+      // Moving INTO "days from purchase" while "Expires in" is Mixed: the
+      // field shows no number, so saving nothing would keep each item's old
+      // days, which the person cannot see. Ask for the days (review L1).
+      // When every item holds the same days, the field shows them, and
+      // nothing is hidden.
+      else if (
+        draft.estimatedDueDays === undefined &&
+        stateOf('estimatedDueDays').kind === 'mixed' &&
+        items.some(
+          (item) =>
+            bulkFieldValues(item).expirationMode !== 'days from purchase',
+        )
+      )
+        errors.estimatedDueDays = t('pantry.bulkEdit.daysRequired')
     }
     if (
       draft.estimatedDueDays !== undefined &&

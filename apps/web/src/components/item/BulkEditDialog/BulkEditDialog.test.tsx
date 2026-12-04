@@ -570,6 +570,74 @@ describe('BulkEditDialog', () => {
       )
     }
 
+    it('user moving items into days from purchase must type the days when they differ (review L1)', async () => {
+      // Given rice in days mode (7 days) and salt with no expiration (30
+      // stored), so Expires in is Mixed
+      const user = userEvent.setup()
+      const { onSave } = renderDialog({
+        items: [
+          bulkItem('rice', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+          bulkItem('salt', { estimatedDueDays: 30 }),
+        ],
+      })
+
+      // When both move into days from purchase with Expires in left Mixed
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: /days from purchase/i }),
+      )
+
+      // Then Update is off, and the field says why
+      const days = screen.getByRole('spinbutton', { name: /expires in/i })
+      expect(updateButton()).toBeDisabled()
+      expect(days).toHaveAccessibleDescription(
+        expect.stringContaining('Enter the days for these items.'),
+      )
+
+      // When 10 is typed, the save sends it for both
+      await user.type(days, '10')
+      await pressUpdateAndApply(user)
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      expect(callArgs(vi.mocked(onSave).mock, 0)[0].settings).toStrictEqual({
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 10,
+      })
+    })
+
+    it('user leaving days from purchase sends estimatedDueDays: null (B18)', async () => {
+      const user = userEvent.setup()
+      const { onSave } = renderDialog({
+        items: [
+          bulkItem('rice', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+          bulkItem('salt', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+        ],
+      })
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: 'No expiration' }),
+      )
+      await pressUpdateAndApply(user)
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      expect(callArgs(vi.mocked(onSave).mock, 0)[0].settings).toStrictEqual({
+        expirationMode: 'disabled',
+        estimatedDueDays: null,
+      })
+    })
+
     it('an invalid Expires in keeps Update off and is named by its input', async () => {
       const user = userEvent.setup()
       renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
@@ -603,6 +671,59 @@ describe('BulkEditDialog', () => {
         screen.getByRole('spinbutton', { name: /warning in/i }),
       ).toHaveAttribute('aria-invalid', 'true')
     })
+  })
+
+  it('user who changes the package unit sends the whole unit map', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [bulkItem('rice'), bulkItem('salt')],
+    })
+    const unit = screen.getByRole('combobox', { name: /^package unit$/i })
+    await user.clear(unit)
+    await user.type(unit, 'tin')
+    await user.keyboard('{Escape}')
+    await pressUpdateAndApply(user)
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0].settings).toStrictEqual({
+      packageUnitNames: { en: 'tin' },
+    })
+  })
+
+  it('user who changes the consume amount also sends the new recipe amounts (B17)', async () => {
+    // Given rice in a recipe, 3 per cook at 1 per consume
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [bulkItem('rice'), bulkItem('salt')],
+      access: editableAccess({
+        recipes: [
+          {
+            id: 'bread',
+            name: 'Bread',
+            names: { en: 'Bread' },
+            items: [{ itemId: 'rice', defaultAmount: 3 }],
+            createdAt: new Date(0),
+            updatedAt: new Date(0),
+          },
+        ],
+      }),
+    })
+
+    // When Amount per Consume is set to 2 (3 snaps to 4)
+    const consume = screen.getByRole('spinbutton', {
+      name: /amount per consume/i,
+    })
+    await user.clear(consume)
+    await user.type(consume, '2')
+    await pressUpdateAndApply(user)
+
+    // Then the input carries the recipe list with its new amount
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const input = callArgs(vi.mocked(onSave).mock, 0)[0]
+    expect(input.settings).toStrictEqual({ consumeAmount: 2 })
+    expect(input.recipeUpdates).toStrictEqual([
+      { recipeId: 'bread', items: [{ itemId: 'rice', defaultAmount: 4 }] },
+    ])
   })
 
   describe('the limits (review M1)', () => {
