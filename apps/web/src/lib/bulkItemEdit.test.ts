@@ -330,6 +330,32 @@ describe('bulkInput', () => {
   })
 })
 
+describe('bulkInput and the number lock (B12, review M1)', () => {
+  it('a Consumable change drops Target, Refill and Amount per Consume', () => {
+    // Given numbers typed BEFORE Consumable changed: the server refuses a
+    // conversion and `stock` that both set Target, and `perItem` with
+    // `settings.consumeAmount`
+    expect(
+      bulkInput({
+        itemIds: ['a'],
+        changes: {
+          consumable: false,
+          targetQuantity: 4,
+          refillThreshold: 1,
+          consumeAmount: 2,
+          isActive: false,
+        },
+        locationId: 'home',
+      }),
+    ).toStrictEqual({
+      itemIds: ['a'],
+      locationId: 'home',
+      stock: { isActive: false },
+      settings: { consumable: false },
+    })
+  })
+})
+
 describe('bulkCanEditCatalog (B21)', () => {
   it('only once the role is known and allows the catalog', () => {
     expect(bulkCanEditCatalog({ roleKnown: true, canEditCatalog: true })).toBe(

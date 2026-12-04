@@ -438,12 +438,17 @@ export function bulkInput({
   recipeUpdates?: { recipeId: string; items: RecipeItem[] }[] | undefined
 }): BulkUpdateItemsBatchInput {
   const input: BulkUpdateItemsBatchInput = { itemIds: [...itemIds] }
+  // B12 (review M1): while Consumable changes, Target, Refill and Amount per
+  // Consume are locked. A number typed before the change is dropped here
+  // too, because the server refuses a conversion and `stock` that both set
+  // Target, and `perItem` with `settings.consumeAmount`.
+  const numbersLocked = changes.consumable !== undefined
 
   const stock: BulkItemStock = {}
-  if (changes.targetQuantity !== undefined) {
+  if (!numbersLocked && changes.targetQuantity !== undefined) {
     stock.targetQuantity = changes.targetQuantity
   }
-  if (changes.refillThreshold !== undefined) {
+  if (!numbersLocked && changes.refillThreshold !== undefined) {
     stock.refillThreshold = changes.refillThreshold
   }
   if (changes.isActive !== undefined) stock.isActive = changes.isActive
@@ -456,7 +461,7 @@ export function bulkInput({
   if (changes.consumable !== undefined) {
     settings.consumable = changes.consumable
   }
-  if (changes.consumeAmount !== undefined) {
+  if (!numbersLocked && changes.consumeAmount !== undefined) {
     settings.consumeAmount = changes.consumeAmount
   }
   if (changes.packageUnitNames !== undefined) {
