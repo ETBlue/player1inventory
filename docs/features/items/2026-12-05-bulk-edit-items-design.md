@@ -351,6 +351,9 @@ updates; skip check 6; skip `checkStockConversions` for `stock`.
 | A large pick in local mode | One Dexie transaction; Dexie has no timeout. No risk known |
 | A member sends catalog fields by hand (not through the web) | The server asks `manager` for any catalog field (check 1). Tested |
 | A role is taken away between the checks and the transaction | Known gap, no code change. The role reads run before the transaction, with no lock, the same as `updateItem` and `applyUnitSwitch`. The window is one request long |
+| A stock row is deleted (for example by `removeItemFromLocation` in another tab) between the checks and the transaction | Known gap, no code change. A conversion then upserts and creates the row again, against B4. The same window as `applyUnitSwitch`, one request long. A fix would write conversions with `update` (P2025) instead of `upsert` |
+| The merge of `stock` keys into a conversion row has no real-SQL test | Known gap. Covered by the Prisma fake only (`item-bulk.resolver.test.ts`, the Grams scenario). The test also cannot see that the merged item is skipped by the `stock` `updateMany`, because both writes give the same value |
+| Check 9b reads the units as stored, not after `perItem.targetUnit` | Not reachable today: B12/O6 lock Target, Refill and Amount per Consume on any Consumable change, so PR B never sends both. Relax only together with that lock |
 | Two measurement items whose unit maps are BOTH empty | They count as different units (`sameTrackingUnit`), so a shared Target, Refill or consume amount is refused with `UNITS_DIFFER`. Accepted: such an item has no unit to show, and the person can set the numbers one item at a time |
 
 ## 13. Owner answers (2026-12-05)
