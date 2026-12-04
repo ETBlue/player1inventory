@@ -4699,7 +4699,10 @@ describe('bulkUpdateItemsBatch', () => {
           recipeUpdates: [
             {
               recipeId: seed.porridge.id,
-              items: [...porridgeItems, porridgeItems[0] ?? porridgeItems[1]],
+              items: [
+                ...porridgeItems,
+                { itemId: seed.rice.id, defaultAmount: 1 },
+              ],
             },
           ],
         },
