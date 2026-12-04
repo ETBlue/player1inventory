@@ -2652,3 +2652,64 @@ describe('ItemCard - catalog names in the app language (D.3)', () => {
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
   })
 })
+
+describe('ItemCard in Select mode (bulk edit items, design B5)', () => {
+  const stocked = () =>
+    makeItem({
+      name: 'Rice',
+      names: { en: 'Rice' },
+      targetUnit: 'package',
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    })
+
+  it('user sees the checkbox named "Select {name}"', async () => {
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={() => {}}
+      />,
+    )
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Rice' }),
+    ).not.toBeChecked()
+  })
+
+  it('a tap on the card toggles it and does not open the item', async () => {
+    // Given a card in Select mode, with the quick edit callback passed
+    const onToggle = vi.fn()
+    const onQuickUpdate = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+        onQuickUpdate={onQuickUpdate}
+      />,
+    )
+    const name = await screen.findByText('Rice')
+
+    // When the card body is tapped
+    await user.click(name)
+
+    // Then it toggles once, there is no link to the item (a tap cannot
+    // navigate), and there is no quick edit button
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /update quantity/i }),
+    ).not.toBeInTheDocument()
+  })
+})

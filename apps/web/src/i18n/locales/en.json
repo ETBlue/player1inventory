@@ -332,7 +332,14 @@
       "conversionsIntro": "These items become not consumable. Check the new numbers at each location.",
       "next": "Next",
       "numberError": "Enter a number, 0 or more.",
-      "daysError": "Enter a whole number of days, 1 or more."
+      "daysError": "Enter a whole number of days, 1 or more.",
+      "select": "Select",
+      "selectAllShown": "Select all shown",
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected",
+      "selectItem": "Select {{name}}",
+      "edit": "Edit",
+      "selectBar": "Selected items"
     }
   },
   "navigation": {

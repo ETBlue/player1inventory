@@ -14,6 +14,8 @@ const {
   ExpiringRelativeNoPurchaseDate,
   WithQuickUpdate,
   WithQuickUpdatePending,
+  Selectable,
+  Selected,
 } = composeStories(stories)
 
 describe('ItemCard pantry stories smoke tests', () => {
@@ -93,5 +95,20 @@ describe('ItemCard pantry stories smoke tests', () => {
     await waitFor(() =>
       expect(screen.getByText('Yogurt (plain)')).toBeInTheDocument(),
     )
+  })
+
+  it('Selectable shows the Select checkbox, not checked, and no link', async () => {
+    render(<Selectable />)
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Yogurt (plain)' }),
+    ).not.toBeChecked()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('Selected shows the Select checkbox checked', async () => {
+    render(<Selected />)
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Yogurt (plain)' }),
+    ).toBeChecked()
   })
 })

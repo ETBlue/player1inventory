@@ -94,6 +94,11 @@ interface ItemCardProps {
   // rather than content, and are exactly the ones a partial gate misses.
   showStock?: boolean
   highlightedName?: React.ReactNode
+  // Select mode of a pantry list (bulk edit items, design B5): the checkbox
+  // is named "Select {name}", a tap on the card body toggles it, and the
+  // card is not a link. The quick edit button does not show. Pass
+  // `isChecked` and `onCheckboxToggle` with it.
+  selectMode?: boolean
 }
 
 export function ItemCard({
@@ -126,6 +131,7 @@ export function ItemCard({
   showTagSummary = true,
   showStock = true,
   highlightedName,
+  selectMode = false,
 }: ItemCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -206,9 +212,11 @@ export function ItemCard({
             disabled={disabled}
             aria-describedby={controlsDescribedBy}
             aria-label={
-              isChecked
-                ? t('common.removeName', { name: itemName })
-                : t('common.addName', { name: itemName })
+              selectMode
+                ? t('pantry.bulkEdit.selectItem', { name: itemName })
+                : isChecked
+                  ? t('common.removeName', { name: itemName })
+                  : t('common.addName', { name: itemName })
             }
             className="absolute -ml-10"
           />
@@ -288,18 +296,35 @@ export function ItemCard({
           showsInactive ? 'opacity-80' : '',
         )}
       >
-        <Link
-          to="/items/$id"
-          params={{ id: item.id }}
-          className="flex-1 min-w-0"
-        >
-          <ItemStockSummary
-            item={item}
-            showStock={showStock}
-            name={highlightedName}
-          />
-        </Link>
-        {onQuickUpdate && mode === 'pantry' && (
+        {selectMode ? (
+          // Not a link in Select mode (B5): a tap toggles the pick. The
+          // checkbox is the control for the keyboard and screen readers, so
+          // this click area is not focusable.
+          // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents lint/a11y/noNoninteractiveElementInteractions: the checkbox beside it is the keyboard control
+          <div
+            className="flex-1 min-w-0 cursor-pointer"
+            onClick={() => onCheckboxToggle?.()}
+          >
+            <ItemStockSummary
+              item={item}
+              showStock={showStock}
+              name={highlightedName}
+            />
+          </div>
+        ) : (
+          <Link
+            to="/items/$id"
+            params={{ id: item.id }}
+            className="flex-1 min-w-0"
+          >
+            <ItemStockSummary
+              item={item}
+              showStock={showStock}
+              name={highlightedName}
+            />
+          </Link>
+        )}
+        {onQuickUpdate && mode === 'pantry' && !selectMode && (
           <Button
             variant="neutral-outline"
             size="icon"

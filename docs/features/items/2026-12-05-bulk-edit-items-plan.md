@@ -584,6 +584,17 @@ red.
 
 **Commit:** `feat(pantry): add select mode for item lists`
 
+As built (task B.6):
+
+- `useSelectMode(existingIds)` returns `{ active, pickedIds, start, end, toggle,
+  selectAllShown, isPicked }`. `existingIds` must be every pickable item at the location
+  (not only the shown ones), so a hidden pick stays (O3) and a deleted one leaves.
+- `SelectModeBar` holds "{count} selected" (an `<output aria-live="polite">`), **Select all
+  shown**, Cancel and Edit (off at 0), in a `section` named "Selected items". The design put
+  Select all shown nowhere in particular; it is in the bar.
+- `ItemCard`'s `selectMode`: the checkbox is "Select {name}", the body is a click area (not
+  a link, not focusable; the checkbox is the keyboard control), and no quick edit button.
+
 ### B.7 Pantry list
 
 **Files:** `components/pantry/PantryListView.tsx` (+ tests).

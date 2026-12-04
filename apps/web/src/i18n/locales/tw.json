@@ -332,7 +332,14 @@
       "conversionsIntro": "這些品項會改為不可消耗。請確認每個據點的新數量。",
       "next": "下一步",
       "numberError": "請輸入 0 或以上的數字。",
-      "daysError": "請輸入 1 或以上的整數天數。"
+      "daysError": "請輸入 1 或以上的整數天數。",
+      "select": "選取",
+      "selectAllShown": "選取所有顯示的品項",
+      "selectedCount_one": "已選取 {{count}} 個",
+      "selectedCount_other": "已選取 {{count}} 個",
+      "selectItem": "選取{{name}}",
+      "edit": "編輯",
+      "selectBar": "已選取的品項"
     }
   },
   "navigation": {
