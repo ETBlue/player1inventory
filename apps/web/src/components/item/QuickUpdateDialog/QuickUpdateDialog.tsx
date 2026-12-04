@@ -93,7 +93,7 @@ interface QuickUpdateDialogProps {
     updates: QuickUpdateStockValues,
     settings?: QuickUpdateSettingsChange,
   ) => Promise<void>
-  // What the person may do with the three stock settings, and the plan
+  // What the person may do with the nine stock settings, and the plan
   // builder (`useQuickUpdateSave`). Required, so `tsc` finds a caller, a
   // story or a test that forgets it.
   settingsAccess: QuickUpdateSettingsAccess
@@ -149,8 +149,10 @@ export function QuickUpdateDialog({
   const itemDueDateString = dueDateString(item)
   const [localDueDate, setLocalDueDate] = useState(itemDueDateString)
 
-  // The three stock settings (plan task Q.6). Shared by every location; the
-  // dialog compares them with the item's STORED values (decision 2).
+  // The stock settings (plan task Q.6; nine since the Advanced section,
+  // decision Q6). Shared by every location; the dialog compares them with
+  // the item's STORED values (decision 2). The first three are here, the
+  // Advanced six below.
   const storedConsumable = isConsumable(item)
   const [localConsumable, setLocalConsumable] = useState(storedConsumable)
   const [localPackageUnitNames, setLocalPackageUnitNames] = useState(
@@ -940,8 +942,10 @@ export function QuickUpdateDialog({
 
               {/* Expires on row — the due date is the one expiration field
                 that is genuinely per-location — "when THIS one expires".
-                The mode that gates it is global (set on the Info tab) and is
-                read here, never written. Mirrors the same block in
+                The mode that gates it is global. The LOCAL mode gates it:
+                since 2026-12-04 the Advanced section can change the mode
+                (decision Q9), and the row follows before Update. Mirrors the
+                same block in
                 ItemForm's Stock tab. Joins the same grid as every other
                 row (a fragment, not a wrapping element, so the three cells
                 land in their own grid columns rather than as one item) so
@@ -1105,10 +1109,11 @@ export function QuickUpdateDialog({
               </Label>
             </div>
 
-            {/* Stock settings — the three settings every location shares
-              (plan decision 8). Closed each time the dialog opens: no
-              `defaultValue`, and Radix unmounts closed content, so the
-              three field ids do not exist until it is opened. */}
+            {/* Stock settings — the nine settings every location shares
+              (plan decision 8; the Advanced six since decision Q6). Closed
+              each time the dialog opens: no `defaultValue`, and Radix
+              unmounts closed content, so their field ids do not exist until
+              it is opened. */}
             <Accordion type="single" collapsible className="mt-4">
               <AccordionItem value="settings" className="border-b-0">
                 <AccordionTrigger className="py-2 text-sm">
@@ -1293,7 +1298,7 @@ export function QuickUpdateDialog({
         </DialogContent>
       </Dialog>
 
-      {/* The confirm (plan task Q.7, owner decision 3): the three settings are
+      {/* The confirm (plan task Q.7, owner decision 3): the settings are
         shared by every location, so the person agrees to that first. When
         the change also rewrites recipes or other locations' numbers, the
         same lines and tables as the Info tab's dialog show what. */}
