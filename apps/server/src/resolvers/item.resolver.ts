@@ -34,11 +34,39 @@ export function toGraphQL(item: PrismaItem & { tags: ItemTag[]; vendors: ItemVen
   } as unknown as Item
 }
 
-// Convert GraphQL expirationMode string ('days from purchase') to Prisma enum value
-function toExpirationMode(value: string | null | undefined): ExpirationMode | undefined {
+/** `extensions.reason` of a refused expiration mode. */
+export const UNKNOWN_EXPIRATION_MODE = 'UNKNOWN_EXPIRATION_MODE'
+
+// The GraphQL `expirationMode` strings and the Prisma enum value each one is.
+// The input type is a plain `String`, so any text can arrive. The Prisma
+// spelling `days_from_purchase` is taken too: no web sends it, but it is the
+// stored value, and refusing it would change what an old client could send.
+const EXPIRATION_MODES: Record<string, ExpirationMode> = {
+  disabled: 'disabled',
+  date: 'date',
+  'days from purchase': 'days_from_purchase',
+  days_from_purchase: 'days_from_purchase',
+}
+
+/**
+ * Convert a GraphQL `expirationMode` string to the Prisma enum value.
+ * `null` and `undefined` give `undefined` ("leave it": the column is NOT
+ * NULL). Any other unknown text is refused with `BAD_USER_INPUT`, reason
+ * `UNKNOWN_EXPIRATION_MODE`. Until 2026-12-05 it was cast as it came, and
+ * Postgres refused it later with a raw error. Exported for
+ * `bulkUpdateItems`, which checks it before its transaction.
+ */
+export function toExpirationMode(value: string | null | undefined): ExpirationMode | undefined {
   if (value === null || value === undefined) return undefined
-  if (value === 'days from purchase') return 'days_from_purchase'
-  return value as ExpirationMode
+  const mode = Object.prototype.hasOwnProperty.call(EXPIRATION_MODES, value)
+    ? EXPIRATION_MODES[value]
+    : undefined
+  if (mode === undefined) {
+    throw new GraphQLError(`Unknown expiration mode: ${value}`, {
+      extensions: { code: 'BAD_USER_INPUT', reason: UNKNOWN_EXPIRATION_MODE },
+    })
+  }
+  return mode
 }
 
 // Convert GraphQL targetUnit string to Prisma TargetUnit enum

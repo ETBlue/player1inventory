@@ -750,6 +750,56 @@ describe('Item note and wikidataUrl', () => {
     }
   })
 
+  it('updateItem refuses an unknown expiration mode and writes nothing', async () => {
+    // `toExpirationMode` used to cast any string to the Prisma enum, so a
+    // bad value reached Postgres and failed there with a raw error.
+    mockPrisma.item.findFirst.mockResolvedValue(makeItem({ id: 'item_1' }))
+
+    const result = await execOp(
+      `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
+        updateItem(id: $id, input: $input) { id }
+      }`,
+      { id: 'item_1', input: { expirationMode: 'weekly' } },
+    )
+
+    expect(result?.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(result?.errors?.[0]?.extensions?.reason).toBe('UNKNOWN_EXPIRATION_MODE')
+    expect(mockPrisma.item.update).not.toHaveBeenCalled()
+  })
+
+  it('createItem refuses an unknown expiration mode and writes nothing', async () => {
+    const result = await execOp(
+      `mutation CreateItem($input: CreateItemInput!) {
+        createItem(input: $input) { id }
+      }`,
+      { input: { name: 'Flour', expirationMode: 'weekly' } },
+    )
+
+    expect(result?.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(mockPrisma.item.create).not.toHaveBeenCalled()
+  })
+
+  it('updateItem still takes the three known expiration modes', async () => {
+    for (const [sent, stored] of [
+      ['disabled', 'disabled'],
+      ['date', 'date'],
+      ['days from purchase', 'days_from_purchase'],
+    ] as const) {
+      vi.clearAllMocks()
+      mockPrisma.item.findFirst.mockResolvedValue(makeItem({ id: 'item_1' }))
+      mockPrisma.item.update.mockResolvedValue(makeItem({ id: 'item_1' }))
+      mockPrisma.item.findUniqueOrThrow.mockResolvedValue(makeItem({ id: 'item_1' }))
+      const result = await execOp(
+        `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
+          updateItem(id: $id, input: $input) { id }
+        }`,
+        { id: 'item_1', input: { expirationMode: sent } },
+      )
+      expect(result?.errors).toBeUndefined()
+      expect(mockPrisma.item.update.mock.calls[0][0].data.expirationMode).toBe(stored)
+    }
+  })
+
   it('updateItem names neither column when the input omits both', async () => {
     // Given an item whose note must survive an unrelated rename
     const existing = makeItem({ id: 'item_1', name: 'Oil' })
