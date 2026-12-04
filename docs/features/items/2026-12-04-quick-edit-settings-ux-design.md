@@ -30,7 +30,8 @@ Earlier work on the same dialog:
 ## What the user gets
 
 - On a phone, the dialog body scrolls. The title, Cancel and Update stay on screen.
-- **Active here** is a checkbox under Refill, with its label on the right.
+- **Active here** is a switch under Refill, with its label on the right. The item Stock tab
+  has the same switch in the same place (*Change after merge*, below).
 - Consumable can be turned off for an item tracked in g or ml too. Update then shows the
   converted amounts for every location before anything is saved.
 - An **Advanced Stock Settings** section (open when the Stock settings open): Track in
@@ -53,7 +54,7 @@ Earlier work on the same dialog:
 | # | Decision |
 |---|---|
 | Q1 | Scroll like Add Item: `DialogContent` is `flex flex-col max-h-[calc(100%-2rem)]`, `DialogMain` is `overflow-y-auto min-h-0 flex-1`, the footer is outside it. No viewport unit (`lib/pageHeightRule.test.ts`). |
-| Q2 | Active here is a `Checkbox` + `Label` row (`flex items-center gap-2`) after the Refill row, outside the grid. Its accessible name stays "Active here". The dialog no longer shows `items.form.isActive.hint`; the key stays, because the item Stock tab still uses it. |
+| Q2 | Active here is a row after the Refill row, outside the grid. Its accessible name stays "Active here". The dialog no longer shows `items.form.isActive.hint`; the key stays, because the item Stock tab still uses it. **Changed after merge (2026-12-04):** the row is `ActiveHereSwitch`, a `Switch` + `Label`, not a `Checkbox` (see *Change after merge*). |
 | Q3 | The measurement lock is removed (`consumableLocked`, `consumableOnInfoTab`). Turning Consumable off on an item tracked in a measurement unit does what the Info tab does: the dialog moves the item to packages (`targetUnit: 'package'`), divides the consume amount by the amount per package (the Info tab's `handleTargetUnitChange` rule), and rounds the dialog's own target and refill up to whole packs. Turning it on again before Update puts the numbers, the unit and the consume amount back. |
 | Q4 | Update with Consumable off on such an item opens the existing confirm. The plan now gets the dialog's LOCAL `targetUnit` and `amountPerPackage` (before: the stored ones), so `planItemSettingsChange` builds the same rows as on the Info tab. Apply writes `applyUnitSwitch` with `consumable: false`, `targetUnit: 'package'` and the new consume amount, then the stock. |
 | Q5 | `items.form.consumable.hint` is shortened. It is shared by the Info tab and Add Item, so they get the shorter text too. |
@@ -68,6 +69,21 @@ Earlier work on the same dialog:
 | Q14 | The confirm lists the CHANGED fields under the heading of their form section: "Stock Settings" (Consumable, Package Unit, Amount per Consume) and "Advanced Stock Settings" (Track in measurement, Measurement Unit, Amount per Package and the three expiration fields). A group with no changed field is left out. Each group is an `h3` followed by a `ul` (a `role="group"` was tried; Biome's `useSemanticElements` asks for a `fieldset`, which is for form controls). Names only, no values: the confirm showed no values before. The rule is one pure function, `changedSettingGroups` (`lib/itemSettingsChange.ts`). The confirm exists only in the quick edit dialog; the Info tab's "converted amounts" dialog is another dialog and lists no fields. The groups sit inside the confirm's one description (`AlertDialogDescription asChild` on a `div`, because a `p` may not hold a `ul`), after the sentence. |
 | Q15 | (Review of 2026-12-04.) The dialog's unpacked, target, refill and consume amount follow the FINAL tracked unit, package size and measurement unit, by the same rule as every other location. When Track in measurement first moves away from the stored unit, the dialog keeps a snapshot of those four amounts in the STORED unit. On every change of the tracked unit, the amount per package or the measurement unit, it works the shown amounts out from the snapshot again with `amountsInTrackedUnit` (`lib/itemSettingsChange.ts`): `convertTrackedQuantities` for the three per-location numbers (the plan's rule, so the active row and the other rows agree) and `unitToggleScale` for the consume amount (the Info tab's rule). The fields rescale live, before Update, so the person sees the numbers that will be saved and the bar is right. A field the person changed by hand after the switch keeps their number (rule: a field whose value still equals the one the dialog last worked out follows; any other value was typed). Back to the stored unit: every field not changed by hand gets its stored number back exactly, with no inverse scale (100 ml no longer comes back as 99.999); a field changed by hand is converted back with the package size of now. |
 
+## Change after merge (2026-12-04, PR #489 follow-up)
+
+Owner request, the same day #489 merged: "Active here" should look and sit the same in the
+quick edit dialog and on the item Stock tab.
+
+| Place | Before | After |
+|---|---|---|
+| quick edit dialog | a `Checkbox`, then the label, below Refill, no hint | a `Switch`, then the label, below Refill, no hint |
+| item Stock tab | a `Switch`, then the label and the hint, ABOVE Target Quantity | the same switch and hint, BELOW Refill When Below |
+
+Both use one component, `ActiveHereSwitch` (`components/item/ActiveHereSwitch`). The Stock
+tab passes `showHint`, so it keeps `items.form.isActive.hint`; the dialog does not (decision
+Q2 still holds). The accessible name, the read-only rule (`disabled={readOnly}` on the Stock
+tab for a location viewer), and the save logic of both places are unchanged.
+
 ## Sketch (phone width, Stock settings open)
 
 ```
@@ -77,7 +93,7 @@ Earlier work on the same dialog:
 │ ◀ ████████░░░░  1.2 / 2 pack ▶  │
 │ Target (g)        [−][2][+]  hint│   ← scrolls
 │ Refill (g)        [−][1][+]  hint│
-│ ☑ Active here                   │
+│ ◉ Active here                   │
 │ ▾ Stock settings                │
 │   These settings apply to every │
 │   location in this household…   │
@@ -105,7 +121,7 @@ Earlier work on the same dialog:
 ## A11y
 
 - The scroll area is the dialog body; the footer is not in it, so Update is never off screen.
-- The checkbox's name is its `Label` ("Active here").
+- The switch's name is its `Label` ("Active here").
 - The warning line is visible text, first in the section, and named by the section region's
   `aria-describedby`.
 - The Advanced trigger shows `aria-expanded`.
@@ -114,7 +130,7 @@ Earlier work on the same dialog:
 
 ## Tests
 
-- Unit (`QuickUpdateDialog.test.tsx`): the scroll classes, the checkbox saves, the lock is
+- Unit (`QuickUpdateDialog.test.tsx`): the scroll classes, the switch saves, the lock is
   gone and the confirm shows the converted rows for a measurement item, the Advanced section
   is open, a Track in measurement change goes through the confirm, the warning line.
 - `lib/itemSettingsChange.test.ts`: the new fields in `storedStockSettings`,

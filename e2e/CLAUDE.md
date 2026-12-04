@@ -1732,9 +1732,9 @@ touches it. Cloud always answers a boolean (`ItemStock.isActive: Boolean!`).
 
 **`item-stock-active.spec.ts`** runs in `local` and `cloud` (it is in `CLOUD_SPECS`). In
 cloud it is the first real-SQL run of `ItemStock.isActive` through `upsertItemStock` and
-`itemStocksForItem`. 4 tests. In the quick edit dialog "Active here" is a CHECKBOX since
-2026-12-04 (quick edit settings UX, decision Q2; `checkboxIn`); the Stock tab keeps its switch
-(`switchIn`):
+`itemStocksForItem`. 4 tests. "Active here" is a switch in both places (`ActiveHereSwitch`,
+below Refill), so one helper, `switchIn`, finds it in the quick edit dialog and on the Stock
+tab. (For a few hours on 2026-12-04 the dialog had a checkbox and a `checkboxIn` helper.)
 
 | Test | What it proves |
 |---|---|

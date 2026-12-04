@@ -323,6 +323,11 @@ database. `upgradeV21.test.ts` must check `verno` is at least 21, not exactly 21
 
 ### The switch
 
+> **Changed 2026-12-04:** in both places the switch is now `ActiveHereSwitch`
+> (`components/item/ActiveHereSwitch`), placed BELOW the refill row, not above the target
+> row. See `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`, decision Q2
+> and *Change after merge*.
+
 - **Quick edit dialog** (`components/item/QuickUpdateDialog/QuickUpdateDialog.tsx`): a new
   local state `localActive`, starting at `isStockActive(item)`. One row with a `Switch`
   (`components/ui/switch`) and its `Label`, placed above the target row. It joins the
