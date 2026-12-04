@@ -2571,7 +2571,7 @@ with Jam and Tea. Every write is read back from the backend (`readStockAt`, and 
 query or IndexedDB). Page object: the Select mode helpers of `e2e/pages/PantryPage.ts`
 (`getSelectButton`, `getSelectCheckbox`, `getSelectBar`, `selectAllShown`,
 `getBulkEditButton`, `openSearch`, `getBulkEditDialog`, `getBulkConversionsDialog`,
-`getBulkConfirmDialog`, `submitBulkEdit`, `applyBulkEdit`). 7 tests, 6 run in each project:
+`getBulkConfirmDialog`, `submitBulkEdit`, `applyBulkEdit`). 7 tests, 6 run in `local`, 5 in `cloud`:
 
 | Test | What it proves |
 |---|---|
@@ -2581,7 +2581,7 @@ query or IndexedDB). Page object: the Select mode helpers of `e2e/pages/PantryPa
 | 4 | the shelf view: the `h1`'s row holds no Select or search button (the second toolbar row, design B2); Active here off for Jam and Tea; read back, targets kept |
 | 5, local only | 201 items, Select all shown: "201 selected", Edit off with "You can edit up to 200 items at once." as its description; one unticked: Edit on |
 | 6, cloud only | a household `member` who participates at My Home (`addHouseholdMember` BEFORE `newUserContext` opens a page): "At My Home" and the member note, Active here, no Consumable switch and no Stock settings heading (a present field first); an axe scan of the dialog (`checkDialogA11y`); Target 7 for Jam and Tea, read back; Jam still consumable |
-| 7, local only | at 390, 360 and 320 px every Pantry list toolbar button is inside the screen and painted at its left and right edge (`elementFromPoint`). It logs each button's box (`toolbar at …px:`) |
+| 7, local only | at 390, 360 and 320 px every Pantry list toolbar button is inside the screen and painted at its left and right edge (`elementFromPoint`). Each button's box is in the `toolbar at …px` annotation of the HTML report |
 
 **Trap: the toolbar search field is not a `searchbox`.** It is a plain text input with the
 placeholder "Search items...", so `PantryPage.searchFor` (which finds `getByRole('searchbox')`)

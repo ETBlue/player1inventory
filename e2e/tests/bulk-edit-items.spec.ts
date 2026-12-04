@@ -744,8 +744,6 @@ test('user can reach every pantry toolbar button on a narrow phone', async ({
           }
         })
       })
-    // The measured boxes, in the run's output
-    console.log(`toolbar at ${width}px: ${JSON.stringify(report)}`)
     test.info().annotations.push({
       type: `toolbar at ${width}px`,
       description: JSON.stringify(report),
