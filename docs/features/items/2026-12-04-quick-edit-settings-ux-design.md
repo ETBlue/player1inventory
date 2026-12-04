@@ -25,6 +25,7 @@ Earlier work on the same dialog:
 | 3 | Consumable: let the user turn it on and off for every item. Owner answer: **confirm on Update**, with the same "converted amounts" step as the Info tab. Shorten its description. |
 | 4 | "add advanced stock settings section to the dialog as an expanded section." |
 | 5 | Warn that stock settings apply to the whole household (every location), not only this location. |
+| 6 | (Added later the same day.) The confirm: "instead of listing every field plainly, write the content in field group with list like 'stock settings (... unordered list of fields)' 'advanced stock settings (... ul of fields)'". |
 
 ## What the user gets
 
@@ -64,6 +65,7 @@ Earlier work on the same dialog:
 | Q11 | The warning is one line, first in the Stock settings section: `pantry.quickUpdate.settings.sharedCloud` or `.sharedLocal` (by `settingsAccess.scope`). It has an id, and the section region names it in `aria-describedby`. The item page has no such line today (it says it only in the confirm), so the text is new. |
 | Q12 | The confirm text now says "Stock settings" instead of naming three fields, because there are more fields now (`confirmCloud`, `confirmLocal`). |
 | Q13 | A household `member` sees every Advanced field read only (switch and select disabled, text fields `readOnly`), as before for the three fields. |
+| Q14 | The confirm lists the CHANGED fields under the heading of their form section: "Stock Settings" (Consumable, Package Unit, Amount per Consume) and "Advanced Stock Settings" (Track in measurement, Measurement Unit, Amount per Package and the three expiration fields). A group with no changed field is left out. Each group is an `h3` followed by a `ul` (a `role="group"` was tried; Biome's `useSemanticElements` asks for a `fieldset`, which is for form controls). Names only, no values: the confirm showed no values before. The rule is one pure function, `changedSettingGroups` (`lib/itemSettingsChange.ts`). The confirm exists only in the quick edit dialog; the Info tab's "converted amounts" dialog is another dialog and lists no fields. The groups sit inside the confirm's one description (`AlertDialogDescription asChild` on a `div`, because a `p` may not hold a `ul`), after the sentence. |
 
 ## Sketch (phone width, Stock settings open)
 

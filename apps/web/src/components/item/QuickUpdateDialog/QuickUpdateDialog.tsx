@@ -43,6 +43,7 @@ import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
   CONVERSION_LOCK_NOTE_KEY,
   type ConversionEdits,
+  changedSettingGroups,
   changedStockSettings,
   consumeAmountStep,
   conversionEditState,
@@ -192,6 +193,7 @@ export function QuickUpdateDialog({
     | null
   >(null)
   const sharedLineId = useId()
+  const groupIdBase = useId()
 
   const [isPending, setIsPending] = useState(false)
   // Shown inline when a save fails, the same way `ShelfFilterPicksDialog`
@@ -1210,25 +1212,54 @@ export function QuickUpdateDialog({
           {/* ONE description element (Radix points aria-describedby at it):
             the confirm sentence, then the change lines. The lines start
             with no top margin of their own, so their block gets `mt-2`. */}
-          <AlertDialogDescription>
-            <span className="block">
-              {settingsAccess.scope === 'household'
-                ? t('pantry.quickUpdate.settings.confirmCloud')
-                : t('pantry.quickUpdate.settings.confirmLocal')}
-            </span>
-            {confirm && planRewritesMore(confirm.settings.plan) && (
-              <span className="mt-2 block">
-                <ItemSettingsChangeLines
-                  plan={confirm.settings.plan}
-                  fromConsumeAmount={confirm.fromConsumeAmount}
-                  toConsumeAmount={
-                    confirm.settings.updates.consumeAmount ??
-                    confirm.fromConsumeAmount
-                  }
-                  switchedToUnit={confirm.switchedToUnit}
-                />
+          {/* A `div` (`asChild`), not Radix's `p`: the field groups hold a
+            heading and a `ul`, which a `p` may not hold. */}
+          <AlertDialogDescription asChild>
+            <div>
+              <span className="block">
+                {settingsAccess.scope === 'household'
+                  ? t('pantry.quickUpdate.settings.confirmCloud')
+                  : t('pantry.quickUpdate.settings.confirmLocal')}
               </span>
-            )}
+              {/* The changed fields, under the heading of their form section
+              (owner request 6 of 2026-12-04, decision Q14). A group with no
+              changed field is left out. Each group is an `h3` and a `ul`,
+              so a screen reader reads the section name, then the list. */}
+              {confirm &&
+                changedSettingGroups(confirm.settings.updates).map(
+                  (group, index) => {
+                    const headingId = `${groupIdBase}-${index}`
+                    return (
+                      <div key={group.headingKey} className="mt-2">
+                        <h3
+                          id={headingId}
+                          className="font-medium text-foreground"
+                        >
+                          {t(group.headingKey)}
+                        </h3>
+                        <ul className="list-disc pl-5">
+                          {group.fieldKeys.map((fieldKey) => (
+                            <li key={fieldKey}>{t(fieldKey)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  },
+                )}
+              {confirm && planRewritesMore(confirm.settings.plan) && (
+                <span className="mt-2 block">
+                  <ItemSettingsChangeLines
+                    plan={confirm.settings.plan}
+                    fromConsumeAmount={confirm.fromConsumeAmount}
+                    toConsumeAmount={
+                      confirm.settings.updates.consumeAmount ??
+                      confirm.fromConsumeAmount
+                    }
+                    switchedToUnit={confirm.switchedToUnit}
+                  />
+                </span>
+              )}
+            </div>
           </AlertDialogDescription>
 
           {confirm && (

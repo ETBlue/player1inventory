@@ -424,6 +424,13 @@ describe('QuickUpdateDialog — confirm stories', () => {
     expect(confirm).toHaveAccessibleDescription(
       expect.stringContaining('every location in this household'),
     )
+    // The changed field under its group heading (owner request 6)
+    expect(
+      within(confirm).getByRole('heading', { name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+    expect(within(confirm).getByRole('listitem')).toHaveTextContent(
+      'Package Unit',
+    )
     expect(within(confirm).getByRole('button', { name: 'Apply' })).toBeEnabled()
   })
 

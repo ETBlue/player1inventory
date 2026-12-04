@@ -715,6 +715,52 @@ export function unitToggleScale({
   return (value) => Math.round(value * factor * 1000) / 1000
 }
 
+// The changed settings in the groups of the item form, for the quick edit
+// confirm (owner request 6 of 2026-12-04, design decision Q14): each group
+// is its heading key and the label keys of its CHANGED fields, in form
+// order. A group with no changed field is left out.
+export interface SettingsChangeGroup {
+  headingKey: string
+  fieldKeys: string[]
+}
+
+const SETTINGS_GROUPS: {
+  headingKey: string
+  fields: [keyof StockSettingsValues, string][]
+}[] = [
+  {
+    headingKey: 'items.form.stockSettingsHeading',
+    fields: [
+      ['consumable', 'items.form.consumable.label'],
+      ['packageUnitNames', 'items.form.packageUnit.label'],
+      ['consumeAmount', 'items.form.consumeAmount.label'],
+    ],
+  },
+  {
+    headingKey: 'items.form.advancedStockSettingsHeading',
+    fields: [
+      ['targetUnit', 'items.form.trackInMeasurement.label'],
+      ['measurementUnitNames', 'items.form.measurementUnit.label'],
+      ['amountPerPackage', 'items.form.amountPerPackage.label'],
+      ['expirationMode', 'items.form.expirationMode.label'],
+      ['estimatedDueDays', 'items.form.estimatedDueDays.label'],
+      ['expirationThreshold', 'items.form.expirationThreshold.label'],
+    ],
+  },
+]
+
+export function changedSettingGroups(
+  updates: Partial<StockSettingsValues>,
+): SettingsChangeGroup[] {
+  return SETTINGS_GROUPS.flatMap(({ headingKey, fields }) => {
+    // `in`, not `!== undefined`: an emptied number is a change to undefined
+    const fieldKeys = fields
+      .filter(([field]) => field in updates)
+      .map(([, labelKey]) => labelKey)
+    return fieldKeys.length > 0 ? [{ headingKey, fieldKeys }] : []
+  })
+}
+
 // The 12 significant figures rule `convertTrackedQuantities` already uses.
 // It removes float noise such as 0.30000000000000004 and keeps every digit a
 // person can type.

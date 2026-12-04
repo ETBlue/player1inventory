@@ -1780,7 +1780,11 @@ describe('QuickUpdateDialog — confirm', () => {
     expect(confirmDialog()).toHaveAccessibleName(
       'Change settings for all locations?',
     )
-    expect(confirmDialog()).toHaveAccessibleDescription(CLOUD_TEXT)
+    // The sentence, then the changed field under its group heading
+    // (owner request 6, decision Q14)
+    expect(confirmDialog()).toHaveAccessibleDescription(
+      `${CLOUD_TEXT} Stock Settings Package Unit`,
+    )
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -1794,7 +1798,11 @@ describe('QuickUpdateDialog — confirm', () => {
     await user.click(updateButton())
 
     // Then the confirm uses the local wording, not the household one
-    expect(confirmDialog()).toHaveAccessibleDescription(LOCAL_TEXT)
+    // The sentence, then the changed field under its group heading
+    // (owner request 6, decision Q14)
+    expect(confirmDialog()).toHaveAccessibleDescription(
+      `${LOCAL_TEXT} Stock Settings Package Unit`,
+    )
     expect(
       within(confirmDialog()).queryByText(CLOUD_TEXT),
     ).not.toBeInTheDocument()

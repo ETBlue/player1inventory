@@ -453,3 +453,79 @@ describe('QuickUpdateDialog — the settings apply to every location (Q11)', () 
     expect(screen.getByText(LOCAL)).toBeInTheDocument()
   })
 })
+
+// Owner request 6 (2026-12-04): "instead of listing every field plainly,
+// write the content in field group with list like 'stock settings (...
+// unordered list of fields)' 'advanced stock settings (... ul of fields)'".
+// Design decision Q14.
+describe('QuickUpdateDialog — the confirm groups the changed fields (Q14)', () => {
+  // The group heading `name` in the confirm
+  const groupHeading = (name: string) =>
+    within(confirmDialog()).getByRole('heading', { name, level: 3 })
+  // The listed fields of one group: the list right after its heading
+  const groupFields = (name: string) => {
+    const list = groupHeading(name).nextElementSibling
+    if (!(list instanceof HTMLElement)) throw new Error(`no list after ${name}`)
+    expect(list).toHaveRole('list')
+    return within(list)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+  }
+
+  it('user sees a changed package unit under Stock Settings, and no Advanced group', async () => {
+    // Given the dialog
+    const user = userEvent.setup()
+    renderDialog(makeItem())
+    await openSettings(user)
+
+    // When the user changes only the package unit and presses Update
+    await user.clear(screen.getByLabelText('Package Unit'))
+    await user.type(screen.getByLabelText('Package Unit'), 'box')
+    await user.click(updateButton())
+
+    // Then the confirm has a Stock Settings heading with a list of one field
+    expect(groupFields('Stock Settings')).toEqual(['Package Unit'])
+    // And no Advanced Stock Settings group, because nothing changed there
+    expect(
+      within(confirmDialog()).queryByRole('heading', {
+        name: 'Advanced Stock Settings',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user sees each changed field in its own group when both groups changed', async () => {
+    // Given Rice in bags of 1000 g, with a warning threshold of 2 days
+    const user = userEvent.setup()
+    const item = makeRice({
+      expirationMode: 'date',
+      expirationThreshold: 2,
+    })
+    renderDialog(item, submitSpy(), realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user tracks it in grams (the consume amount converts too)
+    // and types 3 days of warning, then presses Update
+    await user.click(trackSwitch())
+    await user.clear(screen.getByLabelText(/Warning in/))
+    await user.type(screen.getByLabelText(/Warning in/), '3')
+    await user.click(updateButton())
+
+    // Then each group lists only its own changed fields, in form order
+    expect(groupFields('Stock Settings')).toEqual(['Amount per Consume'])
+    expect(groupFields('Advanced Stock Settings')).toEqual([
+      'Track in measurement',
+      'Warning in',
+    ])
+    // And the groups follow the confirm sentence, Stock Settings first
+    expectDocumentOrder([
+      [
+        'sentence',
+        within(confirmDialog()).getByText(
+          'Stock settings are shared by every location. The change applies to all of them.',
+        ),
+      ],
+      ['Stock Settings', groupHeading('Stock Settings')],
+      ['Advanced Stock Settings', groupHeading('Advanced Stock Settings')],
+    ])
+  })
+})

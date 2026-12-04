@@ -3,6 +3,7 @@ import {
   CONSUME_AMOUNT_MIN,
   calcNewDefault,
   calcRecipeDefaultAfterUnitSwitch,
+  changedSettingGroups,
   changedStockSettings,
   consumeAmountStep,
   conversionEditErrors,
@@ -629,6 +630,31 @@ describe('settingsToItemUpdates', () => {
     expect(
       settingsToItemUpdates({ consumable: false, consumeAmount: 2 }, 'en'),
     ).toEqual({ updates: { consumable: false, consumeAmount: 2 } })
+  })
+})
+
+describe('changedSettingGroups', () => {
+  it('puts each changed field in its group, in form order, and leaves out an empty group', () => {
+    expect(
+      changedSettingGroups({ consumeAmount: 2, packageUnitNames: {} }),
+    ).toEqual([
+      {
+        headingKey: 'items.form.stockSettingsHeading',
+        fieldKeys: [
+          'items.form.packageUnit.label',
+          'items.form.consumeAmount.label',
+        ],
+      },
+    ])
+  })
+
+  it('lists an emptied number, whose value is undefined', () => {
+    expect(changedSettingGroups({ amountPerPackage: undefined })).toEqual([
+      {
+        headingKey: 'items.form.advancedStockSettingsHeading',
+        fieldKeys: ['items.form.amountPerPackage.label'],
+      },
+    ])
   })
 })
 
