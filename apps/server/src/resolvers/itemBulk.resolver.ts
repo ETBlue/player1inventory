@@ -92,6 +92,12 @@ export type CheckedBulkUpdate = {
   itemIds: string[]
   /** `locationId` when `stock` writes something there, else `null`. */
   stockLocationId: string | null
+  /**
+   * The items the `stock` `updateMany` writes: every picked item, minus the
+   * items whose conversion at `locationId` carries the `stock` keys instead
+   * (check 9). Empty when `stock` writes nothing.
+   */
+  stockItemIds: string[]
   conversionsByItem: Map<string, StockConversion[]>
 }
 
@@ -159,7 +165,9 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   if ((stock == null) !== (locationId == null)) {
     throw badInput('`stock` and `locationId` must be sent together.')
   }
-  if (locationId != null) {
+  // The location is checked only when `stock` really writes there: a
+  // settings call that also sends `stock: {}` asks nothing of the location.
+  if (locationId != null && stockWrites.length > 0) {
     await requireLocationRole(ctx, locationId, 'participant')
     await requireLocationInHousehold(ctx, locationId, householdId)
     await requireLocationItems(ctx, locationId, itemIds)
@@ -180,7 +188,13 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
     }
   }
 
-  // ── 7. The per-item overrides ──
+  // ── 7. The per-item overrides and the conversions ──
+  //
+  // Both exist only for turning Consumable off (design B13): a conversion
+  // with no Consumable change would rewrite stock rows for no reason.
+  if (conversions.length > 0 && settings?.consumable !== false) {
+    throw badInput('`stockConversions` are only for turning Consumable off.')
+  }
   if (perItem.length > 0) {
     if (settings?.consumable !== false) {
       throw badInput('`perItem` is only for turning Consumable off.')
@@ -209,12 +223,28 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
     unitNamesForWrite('packageUnit', { names: settings.packageUnitNames })
   }
   toExpirationMode(settings?.expirationMode)
+  // A consume amount is how much one "consume" takes, so it must be above 0.
+  const consumeAmounts = [settings?.consumeAmount, ...perItem.map((row) => row.consumeAmount)]
+  if (consumeAmounts.some((amount) => amount != null && amount <= 0)) {
+    throw badInput('A consume amount must be above 0.')
+  }
 
   // ── 9. The stock conversions ──
   //
-  // Each for a picked item, one per (item, location), none at the location
-  // `stock` writes. Then `participant` on EVERY named location (one location
-  // below that refuses the whole call: the applyUnitSwitch rule).
+  // Each for a picked item, one per (item, location). A conversion at the
+  // location `stock` writes may not set a field `stock` also sets (two values
+  // for one field). Otherwise the `stock` keys join that conversion row, and
+  // the `stock` `updateMany` skips the item, so the row is written once with
+  // both (Consumable off plus Active here off, for an item with opened stock
+  // here). Then `participant` on EVERY named location (one location below
+  // that refuses the whole call: the applyUnitSwitch rule), and an
+  // `ItemStock` row for every pair: a bulk edit never adds an item to a
+  // location (design B4).
+  const stockValues: Stock = {}
+  if (stock?.targetQuantity != null) stockValues.targetQuantity = stock.targetQuantity
+  if (stock?.refillThreshold != null) stockValues.refillThreshold = stock.refillThreshold
+  if (stock?.isActive != null) stockValues.isActive = stock.isActive
+  const mergedIntoConversion = new Set<string>()
   const conversionsByItem = new Map<string, StockConversion[]>()
   if (conversions.length > 0) {
     const picked = new Set(itemIds)
@@ -226,15 +256,38 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
       const pair = `${conversion.itemId}\u0000${conversion.locationId}`
       if (pairs.has(pair)) throw badInput('A stock conversion names one item and location twice.')
       pairs.add(pair)
-      if (locationId != null && conversion.locationId === locationId) {
-        throw badInput('A stock conversion names the location `stock` already writes.')
+      let quantities = conversion.quantities
+      if (stockWrites.length > 0 && conversion.locationId === locationId) {
+        const both = stockWrites.filter((key) => conversion.quantities[key] != null)
+        if (both.length > 0) {
+          throw badInput(`A stock conversion and \`stock\` both set ${both.join(', ')} at one location.`)
+        }
+        quantities = { ...conversion.quantities, ...stockValues }
+        mergedIntoConversion.add(conversion.itemId)
       }
       const list = conversionsByItem.get(conversion.itemId) ?? []
-      list.push({ locationId: conversion.locationId, quantities: conversion.quantities })
+      list.push({ locationId: conversion.locationId, quantities })
       conversionsByItem.set(conversion.itemId, list)
     }
     for (const [itemId, list] of conversionsByItem) {
       await requireStockConversions(ctx, itemId, list)
+    }
+    const rows = await prisma.itemStock.findMany({
+      where: {
+        itemId: { in: [...conversionsByItem.keys()] },
+        locationId: { in: [...new Set(conversions.map((c) => c.locationId))] },
+      },
+      select: { itemId: true, locationId: true },
+    })
+    const stocked = new Set(rows.map((row) => `${row.itemId}\u0000${row.locationId}`))
+    const missing = [
+      ...new Set(conversions.filter((c) => !stocked.has(`${c.itemId}\u0000${c.locationId}`)).map((c) => c.itemId)),
+    ]
+    if (missing.length > 0) {
+      throw badInput(`A stock conversion names a location where the item is not stocked: ${missing.join(', ')}`, {
+        reason: NOT_STOCKED_HERE,
+        itemIds: missing,
+      })
     }
   }
 
@@ -273,7 +326,10 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
     for (const itemId of itemIds) {
       const leavesNonConsumable = settings?.consumable === false || storedNotConsumable.has(itemId)
       const list = [...(conversionsByItem.get(itemId) ?? [])]
-      if (stockNumbers != null && locationId != null) list.push({ locationId, quantities: stockNumbers })
+      // A merged conversion already carries the `stock` numbers.
+      if (stockNumbers != null && locationId != null && !mergedIntoConversion.has(itemId)) {
+        list.push({ locationId, quantities: stockNumbers })
+      }
       checkStockConversions(list, { leavesNonConsumable })
     }
   }
@@ -291,6 +347,7 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
     householdId,
     itemIds,
     stockLocationId: stockWrites.length > 0 ? locationId : null,
+    stockItemIds: stockWrites.length > 0 ? itemIds.filter((id) => !mergedIntoConversion.has(id)) : [],
     conversionsByItem,
   }
 }
@@ -310,14 +367,23 @@ function settingsData(settings: Settings | null): Prisma.ItemUpdateManyMutationI
   if (settings.estimatedDueDays !== undefined) input.estimatedDueDays = settings.estimatedDueDays
   if (settings.expirationThreshold !== undefined) input.expirationThreshold = settings.expirationThreshold
   // Every key `buildItemUpdateData` can emit from these six inputs is a plain
-  // column, so the update data is also valid `updateMany` data.
-  return buildItemUpdateData(input) as Prisma.ItemUpdateManyMutationInput
+  // column, so the update data is also valid `updateMany` data. It maps a
+  // `null` on a NOT NULL column to `undefined` ("not changed"); those keys
+  // are dropped here, so an empty result really means "no item write" (no
+  // empty `updateMany`, no `CATALOG` event).
+  const data = buildItemUpdateData(input) as Record<string, unknown>
+  return Object.fromEntries(
+    Object.entries(data).filter(([, value]) => value !== undefined),
+  ) as Prisma.ItemUpdateManyMutationInput
 }
 
 export const itemBulkResolvers: Resolvers = {
   Mutation: {
     bulkUpdateItems: async (_, { input }, ctx) => {
-      const { householdId, itemIds, stockLocationId, conversionsByItem } = await checkBulkUpdate(ctx, input)
+      const { householdId, itemIds, stockLocationId, stockItemIds, conversionsByItem } = await checkBulkUpdate(
+        ctx,
+        input,
+      )
       const settings = input.settings ?? null
       const itemData = settingsData(settings)
       const stockData = input.stock ? toStockData(input.stock) : {}
@@ -345,9 +411,11 @@ export const itemBulkResolvers: Resolvers = {
           }
 
           // The state at the active location. Every row exists (check 6).
-          if (stockLocationId != null && Object.keys(stockData).length > 0) {
+          // An item whose conversion there carries the `stock` keys (check 9)
+          // is written by its conversion below instead.
+          if (stockLocationId != null && stockItemIds.length > 0 && Object.keys(stockData).length > 0) {
             await tx.itemStock.updateMany({
-              where: { itemId: { in: itemIds }, locationId: stockLocationId },
+              where: { itemId: { in: stockItemIds }, locationId: stockLocationId },
               data: stockData,
             })
           }
@@ -381,7 +449,9 @@ export const itemBulkResolvers: Resolvers = {
         Object.keys(itemData).length > 0 || (input.perItem ?? []).length > 0 || recipeUpdates.length > 0
       if (catalogChanged) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       const stockLocations = [
-        ...(stockLocationId != null && Object.keys(stockData).length > 0 ? [stockLocationId] : []),
+        ...(stockLocationId != null && stockItemIds.length > 0 && Object.keys(stockData).length > 0
+          ? [stockLocationId]
+          : []),
         ...[...conversionsByItem.values()].flatMap((list) => list.map((c) => c.locationId)),
       ]
       if (stockLocations.length > 0) {

@@ -302,6 +302,27 @@ As built (task A.6):
 
 **Commit:** `feat(server): publish live events for bulkUpdateItems`
 
+### A.6b Review fixes (after a read-only review of A.4 and A.5)
+
+| Finding | Fix | Test (each went red under its mutation) |
+|---|---|---|
+| Check 9 refused EVERY conversion at `locationId`, so Consumable off (a conversion at the active location) plus Active here off was refused | refuse only a field both set; else the `stock` keys join that conversion row, and the `stock` `updateMany` skips the item | "refuses a conversion that sets a field stock also sets at that location"; "user can turn Consumable and Active here off together for an item with opened stock here" |
+| A conversion could CREATE a stock row (`writeStock` upserts) | one `findMany`; a pair with no row is `NOT_STOCKED_HERE`; conversions only with `settings.consumable: false` | "refuses a conversion for an item and location with no stock row, and names the item"; "refuses stock conversions without Consumable off" |
+| `consumeAmount: null` gave an empty `item.updateMany` and a `CATALOG` event | `settingsData` drops `undefined` keys; the event uses the same data | "a NOT NULL setting sent as null writes no item row and publishes no CATALOG" |
+| `stock: {}` with a settings call still ran checks 5 and 6 | checks 5 and 6 run only when `stock` writes a key | "does not check the location when stock writes nothing there" |
+| No check for a repeated recipe, a repeated item in one list, or a consume amount of 0 or less | `requireRecipeUpdates` refuses the first two (so `applyUnitSwitch` does too); check 8 the third | "refuses the same recipe twice"; "refuses the same item twice in one recipe list"; the `applyUnitSwitch` test "the same recipe twice, or one item twice in a list, is refused before any write"; "refuses a consume amount of 0 or less, in settings and in perItem" |
+
+Design: checks 5 to 11, the transaction table, B14 and *Risks* (the role read with no lock,
+and two empty measurement unit maps) are updated.
+
+**What PR B's web sends (B.3 `bulkInput`, B.5):** Consumable off sends `stockConversions`
+for every row the plan gives, the active location included, with NO `isActive` in those
+rows. Active here goes in `stock.isActive` as for any other change. Target and Refill are
+never in `stock` while Consumable changes (B12).
+
+**Commits:** `fix(server): refuse a repeated recipe or item in a recipe update list` and
+`fix(server): let a bulk conversion go with Active here at the same location`
+
 ### A.7 E2E API spec and docs
 
 **Files:** `e2e/tests/bulk-update-items-api.spec.ts` (new, no browser, `makeGql`,

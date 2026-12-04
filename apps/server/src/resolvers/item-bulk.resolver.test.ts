@@ -107,7 +107,7 @@ type Row = Record<string, unknown> & { id: string }
 type Link = { recipeId: string; itemId: string; defaultAmount: number }
 const handles = prisma as unknown as {
   $world: HouseholdWorld
-  $items: { state: { rows: Row[] }; reset: (rows: Row[]) => void }
+  $items: { state: { rows: Row[] }; reset: (rows: Row[]) => void; client: { updateMany: (...args: never[]) => unknown } }
   $recipes: { state: { rows: Row[] }; reset: (rows: Row[]) => void }
   $extra: { links: Link[]; failCreateMany: boolean }
 }
@@ -388,6 +388,16 @@ describe('bulkUpdateItems checks 4 to 6: items and the location', () => {
     await expectRefused({ itemIds: [BAG], locationId: FAR_LOC, stock: { targetQuantity: 3 } }, 'FORBIDDEN')
   })
 
+  it('does not check the location when stock writes nothing there', async () => {
+    // VIC is only a viewer at Home; LOOSE is not stocked at Home
+    expectPassedChecks(
+      await run({ itemIds: [BAG], settings: { expirationMode: 'date' }, locationId: HOME, stock: {} }, VIC),
+    )
+    expectPassedChecks(
+      await run({ itemIds: [LOOSE], settings: { expirationMode: 'date' }, locationId: HOME, stock: { isActive: null } }),
+    )
+  })
+
   it('refuses a picked item that is not stocked at the location, and names it', async () => {
     const result = await expectRefused(
       { itemIds: [BAG, LOOSE], locationId: HOME, stock: { targetQuantity: 3 } },
@@ -439,6 +449,15 @@ describe('bulkUpdateItems checks 7 and 8: per-item overrides and values', () => 
     )
   })
 
+  it('refuses a consume amount of 0 or less, in settings and in perItem', async () => {
+    await expectRefused({ itemIds: [BAG], settings: { consumeAmount: 0 } }, 'BAD_USER_INPUT')
+    await expectRefused({ itemIds: [BAG], settings: { consumeAmount: -1 } }, 'BAD_USER_INPUT')
+    await expectRefused(
+      { itemIds: [GRAMS], settings: { consumable: false }, perItem: [{ itemId: GRAMS, consumeAmount: 0 }] },
+      'BAD_USER_INPUT',
+    )
+  })
+
   it('refuses an unknown expiration mode', async () => {
     await expectRefused(
       { itemIds: [BAG], settings: { expirationMode: 'weekly' } },
@@ -477,15 +496,83 @@ describe('bulkUpdateItems check 9: stock conversions', () => {
     )
   })
 
-  it('refuses a conversion at the location stock already writes', async () => {
+  it('refuses a conversion that sets a field stock also sets at that location', async () => {
+    await expectRefused(
+      {
+        itemIds: [BAG],
+        locationId: HOME,
+        stock: { targetQuantity: 3 },
+        settings: { consumable: false },
+        stockConversions: [{ itemId: BAG, locationId: HOME, quantities: { targetQuantity: 3 } }],
+      },
+      'BAD_USER_INPUT',
+    )
     await expectRefused(
       {
         itemIds: [BAG],
         locationId: HOME,
         stock: { isActive: false },
         settings: { consumable: false },
-        stockConversions: [{ itemId: BAG, locationId: HOME, quantities: { targetQuantity: 3 } }],
+        stockConversions: [{ itemId: BAG, locationId: HOME, quantities: { targetQuantity: 3, isActive: true } }],
       },
+      'BAD_USER_INPUT',
+    )
+  })
+
+  it('user can turn Consumable and Active here off together for an item with opened stock here', async () => {
+    // Given GRAMS has 250 g opened at Home, so Consumable off converts its Home row
+    Object.assign(stockRow(GRAMS, HOME), { unpackedQuantity: 250, packedQuantity: 0 })
+
+    // When Consumable off and Active here off are saved for GRAMS and BAG at Home
+    const result = await run({
+      itemIds: [GRAMS, BAG],
+      settings: { consumable: false },
+      perItem: [{ itemId: GRAMS, targetUnit: 'package', consumeAmount: 1 }],
+      locationId: HOME,
+      stock: { isActive: false },
+      stockConversions: [
+        {
+          itemId: GRAMS,
+          locationId: HOME,
+          quantities: { targetQuantity: 1, refillThreshold: 1, packedQuantity: 1, unpackedQuantity: 0 },
+        },
+      ],
+    })
+
+    // Then the call is saved: GRAMS' Home row has the conversion AND Active here off
+    expectPassedChecks(result)
+    expect(stockRow(GRAMS, HOME)).toMatchObject({
+      targetQuantity: 1,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      isActive: false,
+    })
+    // BAG, with no conversion, gets Active here off from `stock`
+    expect(stockRow(BAG, HOME)).toMatchObject({ isActive: false, targetQuantity: 2 })
+    // The other location keeps its rows
+    expect(stockRow(GRAMS, OFFICE)).toMatchObject({ isActive: true, targetQuantity: 5 })
+  })
+
+  it('refuses a conversion for an item and location with no stock row, and names the item', async () => {
+    // LOOSE is stocked at Office only
+    const result = await expectRefused(
+      {
+        itemIds: [LOOSE],
+        settings: { consumable: false },
+        stockConversions: [{ itemId: LOOSE, locationId: HOME, quantities: { targetQuantity: 1 } }],
+      },
+      'BAD_USER_INPUT',
+      'NOT_STOCKED_HERE',
+    )
+    expect(result.errors?.[0]?.extensions?.itemIds).toEqual([LOOSE])
+  })
+
+  it('refuses stock conversions without Consumable off', async () => {
+    const conversion = { itemId: BAG, locationId: OFFICE, quantities: { targetQuantity: 3 } }
+    await expectRefused({ itemIds: [BAG], stockConversions: [conversion] }, 'BAD_USER_INPUT')
+    await expectRefused(
+      { itemIds: [BAG], settings: { expirationMode: 'date' }, stockConversions: [conversion] },
       'BAD_USER_INPUT',
     )
   })
@@ -584,6 +671,33 @@ describe('bulkUpdateItems check 11: the recipe lists', () => {
       },
       'BAD_USER_INPUT',
       'NOT_CONSUMABLE',
+    )
+  })
+
+  it('refuses the same recipe twice', async () => {
+    const update = { recipeId: BREAKFAST, items: [{ itemId: BAG, defaultAmount: 2 }] }
+    await expectRefused(
+      { itemIds: [BAG], settings: { consumeAmount: 2 }, recipeUpdates: [update, update] },
+      'BAD_USER_INPUT',
+    )
+  })
+
+  it('refuses the same item twice in one recipe list', async () => {
+    await expectRefused(
+      {
+        itemIds: [BAG],
+        settings: { consumeAmount: 2 },
+        recipeUpdates: [
+          {
+            recipeId: BREAKFAST,
+            items: [
+              { itemId: BAG, defaultAmount: 2 },
+              { itemId: BAG, defaultAmount: 3 },
+            ],
+          },
+        ],
+      },
+      'BAD_USER_INPUT',
     )
   })
 
@@ -869,6 +983,21 @@ describe('bulkUpdateItems: live events (task A.6)', () => {
 
     expectPassedChecks(result)
     expect(kinds()).toEqual([['CATALOG', null]])
+  })
+
+  it('a NOT NULL setting sent as null writes no item row and publishes no CATALOG', async () => {
+    const updateMany = vi.spyOn(handles.$items.client, 'updateMany')
+
+    const result = await run({
+      itemIds: [BAG],
+      settings: { consumable: null, consumeAmount: null, expirationMode: null },
+      locationId: HOME,
+      stock: { isActive: false },
+    })
+
+    expectPassedChecks(result)
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(kinds()).toEqual([['STOCK', HOME]])
   })
 
   it('publishes nothing when the transaction throws', async () => {
