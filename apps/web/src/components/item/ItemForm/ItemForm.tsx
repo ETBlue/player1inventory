@@ -27,7 +27,7 @@ import {
   templateFill,
   wasText,
 } from '@/lib/applyTemplate'
-import { consumeAmountStep } from '@/lib/itemSettingsChange'
+import { consumeAmountStep, unitToggleScale } from '@/lib/itemSettingsChange'
 import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
   computeFillToFull,
@@ -391,15 +391,20 @@ export function ItemForm({
   // in practice only `consumeAmount` is persisted by this conversion. The
   // quantity conversions stay because the values are still in form state and a
   // section showing both would need them.
+  //
+  // The rule is `unitToggleScale` (`lib/itemSettingsChange.ts`), shared with
+  // the quick edit dialog.
   const handleTargetUnitChange = (checked: boolean) => {
-    const amount = Number(amountPerPackage)
-    if (amountPerPackage && measurementUnit && amount > 0) {
-      const factor = checked ? amount : 1 / amount
-      const round = (v: number) => Math.round(v * 1000) / 1000
-      setUnpackedQuantity((prev) => round(prev * factor))
-      setTargetQuantity((prev) => round(prev * factor))
-      setRefillThreshold((prev) => round(prev * factor))
-      setConsumeAmount((prev) => round(prev * factor))
+    const scale = unitToggleScale({
+      toMeasurement: checked,
+      amountPerPackage,
+      hasMeasurementUnit: !!measurementUnit,
+    })
+    if (scale) {
+      setUnpackedQuantity((prev) => scale(prev))
+      setTargetQuantity((prev) => scale(prev))
+      setRefillThreshold((prev) => scale(prev))
+      setConsumeAmount((prev) => scale(prev))
     }
     setTargetUnit(checked ? 'measurement' : 'package')
   }

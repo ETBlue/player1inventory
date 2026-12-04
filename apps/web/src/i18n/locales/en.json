@@ -277,11 +277,13 @@
       "submit": "Update",
       "settings": {
         "toggle": "Stock settings",
+        "sharedCloud": "These settings apply to every location in this household, not only this one.",
+        "sharedLocal": "These settings apply to every location, not only this one.",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
         "activeRowNote": "Set in the quick edit.",
         "confirmTitle": "Change settings for all locations?",
-        "confirmCloud": "Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
-        "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",
+        "confirmCloud": "Stock settings are shared by every location in this household. The change applies to all of them.",
+        "confirmLocal": "Stock settings are shared by every location. The change applies to all of them.",
         "apply": "Apply"
       }
     },
@@ -507,7 +509,7 @@
       "pack": "Pack",
       "consumable": {
         "label": "Consumable",
-        "hint": "Used up over time, like tissue paper. Turn it off for things you keep, like cups: the item then counts whole pieces only, and measurement, opened packs and expiration are hidden."
+        "hint": "Used up over time, like tissue paper. Turn it off for things you keep, like cups: they are then counted as whole pieces."
       }
     },
     "detail": {

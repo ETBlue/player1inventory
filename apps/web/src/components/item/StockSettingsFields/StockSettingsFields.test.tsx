@@ -201,7 +201,7 @@ describe('StockSettingsFields', () => {
       screen.getByText('Use the Info tab to change this.'),
     ).toBeInTheDocument()
     expect(consumable).toHaveAccessibleDescription(
-      /^Used up over time.*expiration are hidden\. Use the Info tab to change this\.$/,
+      /^Used up over time.*whole pieces\. Use the Info tab to change this\.$/,
     )
     // And the other two fields stay editable
     expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(

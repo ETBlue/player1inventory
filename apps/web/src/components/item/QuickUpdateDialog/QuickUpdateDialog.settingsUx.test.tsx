@@ -1,0 +1,455 @@
+// The quick edit dialog's settings UX (owner requests of 2026-12-04; design
+// `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`). One
+// file for the five requests: the phone scroll, the Active here checkbox,
+// Consumable for every item, the Advanced Stock Settings section and the
+// line that the settings apply to every location.
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  planItemSettingsChange,
+  type QuickUpdateSettingsAccess,
+  type QuickUpdateSettingsChange,
+  type QuickUpdateStockValues,
+} from '@/lib/itemSettingsChange'
+import { elementAt } from '@/test/narrow'
+import {
+  EDITABLE_SETTINGS,
+  READ_ONLY_SETTINGS,
+} from '@/test/quickUpdateSettings'
+import { expectDocumentOrder } from '@/test/utils'
+import type { PantryItem } from '@/types'
+import { QuickUpdateDialog } from '.'
+
+const makeItem = (overrides: Partial<PantryItem> = {}): PantryItem => ({
+  id: 'item-1',
+  name: 'Flour',
+  packageUnit: 'bag',
+  targetUnit: 'package',
+  tagIds: [],
+  targetQuantity: 4,
+  refillThreshold: 1,
+  packedQuantity: 1,
+  unpackedQuantity: 0,
+  consumeAmount: 1,
+  locationId: 'loc-kitchen',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  ...overrides,
+})
+
+// Milk, tracked in ml, 500 ml per bottle. Its numbers are not whole
+// bottles, so a dialog that does not convert them shows the wrong numbers.
+const makeMilk = (overrides: Partial<PantryItem> = {}): PantryItem =>
+  makeItem({
+    name: 'Milk',
+    packageUnit: 'bottle',
+    measurementUnit: 'ml',
+    amountPerPackage: 500,
+    targetUnit: 'measurement',
+    consumeAmount: 100,
+    targetQuantity: 1000,
+    refillThreshold: 500,
+    packedQuantity: 2,
+    unpackedQuantity: 250,
+    ...overrides,
+  })
+
+// Rice, tracked in bags of 1000 g, with a measurement unit ready.
+const makeRice = (overrides: Partial<PantryItem> = {}): PantryItem =>
+  makeItem({
+    name: 'Rice',
+    measurementUnit: 'g',
+    amountPerPackage: 1000,
+    consumeAmount: 0.1,
+    targetQuantity: 2,
+    refillThreshold: 1,
+    ...overrides,
+  })
+
+// The real plan builder, with the item stocked here AND in "my Garage": a
+// plan that only converted this location would show one row.
+const realPlanSettings = (item: PantryItem): QuickUpdateSettingsAccess => ({
+  ...EDITABLE_SETTINGS,
+  plan: (next) =>
+    planItemSettingsChange({
+      item,
+      next,
+      recipes: [],
+      stocks: [
+        {
+          locationId: 'loc-kitchen',
+          unpackedQuantity: item.unpackedQuantity,
+          targetQuantity: item.targetQuantity,
+          refillThreshold: item.refillThreshold,
+        },
+        {
+          locationId: 'loc-garage',
+          unpackedQuantity: item.unpackedQuantity,
+          targetQuantity: item.targetQuantity * 1.5,
+          refillThreshold: item.refillThreshold,
+        },
+      ],
+      locations: [
+        { id: 'loc-kitchen', name: 'Kitchen' },
+        { id: 'loc-garage', name: 'my Garage' },
+      ],
+      language: 'en',
+    }),
+})
+
+const submitSpy = () =>
+  vi.fn<
+    (
+      updates: QuickUpdateStockValues,
+      settings?: QuickUpdateSettingsChange,
+    ) => Promise<void>
+  >(async () => {})
+
+const renderDialog = (
+  item: PantryItem,
+  onSubmit: ReturnType<typeof submitSpy> = submitSpy(),
+  settingsAccess: QuickUpdateSettingsAccess = EDITABLE_SETTINGS,
+) =>
+  render(
+    <QuickUpdateDialog
+      item={item}
+      isOpen={true}
+      onClose={() => {}}
+      onSubmit={onSubmit}
+      settingsAccess={settingsAccess}
+    />,
+  )
+
+type User = ReturnType<typeof userEvent.setup>
+
+const updateButton = () => screen.getByRole('button', { name: 'Update' })
+const settingsToggle = () =>
+  screen.getByRole('button', { name: 'Stock settings' })
+const openSettings = (user: User) => user.click(settingsToggle())
+const consumableSwitch = () =>
+  screen.getByRole('switch', { name: 'Consumable' })
+const advancedToggle = () =>
+  screen.getByRole('button', { name: 'Advanced Stock Settings' })
+const trackSwitch = () =>
+  screen.getByRole('switch', { name: /Track in measurement/ })
+const targetInput = (unit: string) =>
+  screen.getByRole('spinbutton', { name: `Target quantity (${unit})` })
+const refillInput = (unit: string) =>
+  screen.getByRole('spinbutton', { name: `Refill threshold (${unit})` })
+const confirmDialog = () => screen.getByRole('alertdialog')
+const applyConfirm = (user: User) =>
+  user.click(within(confirmDialog()).getByRole('button', { name: 'Apply' }))
+
+describe('QuickUpdateDialog — phone scroll (Q1)', () => {
+  it('user can scroll the dialog body while Cancel and Update stay outside it', () => {
+    // Given the dialog is open
+    renderDialog(makeItem())
+
+    // Then the dialog is never taller than the screen, and lays out as a
+    // column
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveClass('flex', 'flex-col', 'max-h-[calc(100%-2rem)]')
+    // And the body scrolls: the Stock settings toggle is inside it
+    const body = settingsToggle().closest('.overflow-y-auto')
+    expect(body).not.toBeNull()
+    expect(body).toHaveClass('min-h-0')
+    // And Update and Cancel are outside the scroll area
+    expect(body?.contains(updateButton())).toBe(false)
+    expect(body?.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(
+      false,
+    )
+  })
+})
+
+describe('QuickUpdateDialog — Active here checkbox (Q2)', () => {
+  const activeBox = () => screen.getByRole('checkbox', { name: 'Active here' })
+
+  it('user sees a checkbox, with no description, below the refill threshold', () => {
+    // Given an active item
+    renderDialog(makeItem({ isActive: true }))
+
+    // Then "Active here" is a checked checkbox with no description
+    expect(activeBox()).toBeChecked()
+    expect(activeBox()).not.toHaveAccessibleDescription()
+    expect(
+      screen.queryByRole('switch', { name: 'Active here' }),
+    ).not.toBeInTheDocument()
+    // And it comes after the refill threshold, outside the steppers' grid
+    expectDocumentOrder([
+      ['Target', targetInput('bag')],
+      ['Refill', refillInput('bag')],
+      ['Active here', activeBox()],
+    ])
+    // (the checkbox itself has a `grid` class, so start at its parent)
+    expect(activeBox().parentElement?.closest('.grid')).toBeNull()
+  })
+
+  it('user can turn the checkbox off, and Update saves the item as inactive here', async () => {
+    // Given an active item
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    renderDialog(makeItem({ isActive: true }), onSubmit)
+
+    // When the user clicks the label and presses Update
+    await user.click(screen.getByText('Active here'))
+    await user.click(updateButton())
+
+    // Then the save carries isActive false
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ isActive: false }),
+    )
+  })
+})
+
+describe('QuickUpdateDialog — Consumable for every item (Q3, Q4)', () => {
+  it('user can turn Consumable off on an item tracked in ml, and sees whole bottles at once', async () => {
+    // Given Milk tracked in ml
+    const user = userEvent.setup()
+    renderDialog(makeMilk())
+    await openSettings(user)
+
+    // Then the switch is on and can be used, with no Info tab line
+    expect(consumableSwitch()).toBeEnabled()
+    expect(screen.queryByText(/Info tab/)).not.toBeInTheDocument()
+
+    // When the user turns Consumable off
+    await user.click(consumableSwitch())
+
+    // Then the dialog counts bottles: 1000 ml → 2, 500 ml → 1
+    expect(targetInput('bottle')).toHaveValue(2)
+    expect(refillInput('bottle')).toHaveValue(1)
+  })
+
+  it('user gets the ml numbers back when Consumable is turned on again before Update', async () => {
+    // Given Milk with Consumable turned off in the dialog
+    const user = userEvent.setup()
+    renderDialog(makeMilk())
+    await openSettings(user)
+    await user.click(consumableSwitch())
+
+    // When the user turns it on again
+    await user.click(consumableSwitch())
+
+    // Then the numbers are in ml again, as stored
+    expect(targetInput('ml')).toHaveValue(1000)
+    expect(refillInput('ml')).toHaveValue(500)
+  })
+
+  it('user sees the converted amounts on Update, and Apply hands over packages and the divided consume amount', async () => {
+    // Given Milk, stocked here and in my Garage, with the real plan
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    const item = makeMilk()
+    renderDialog(item, onSubmit, realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user turns Consumable off and presses Update
+    await user.click(consumableSwitch())
+    await user.click(updateButton())
+
+    // Then nothing is saved yet: the converted amounts show first, with a
+    // row for each location
+    expect(onSubmit).not.toHaveBeenCalled()
+    const confirm = confirmDialog()
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('Now counting whole bottle.'),
+    )
+    expect(within(confirm).getByText('my Garage')).toBeInTheDocument()
+
+    // When the user applies
+    await applyConfirm(user)
+
+    // Then the item goes to packages, not consumable, 100 ml → 0.2 bottle
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({
+      consumable: false,
+      targetUnit: 'package',
+      consumeAmount: 0.2,
+    })
+    // And my Garage's row is in whole bottles: 1500 ml → 3
+    expect(
+      settings?.stockConversions.find((c) => c.locationId === 'loc-garage')
+        ?.after.targetQuantity,
+    ).toBe(3)
+  })
+})
+
+describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
+  it('user sees the Advanced section open as soon as the Stock settings open', async () => {
+    // Given the dialog
+    const user = userEvent.setup()
+    renderDialog(makeRice())
+
+    // When the user opens the Stock settings
+    await openSettings(user)
+
+    // Then the Advanced section is open, with its fields
+    expect(advancedToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(trackSwitch()).not.toBeChecked()
+    expect(screen.getByLabelText('Amount per Package (g)')).toHaveValue(1000)
+    expect(
+      screen.getByLabelText('Calculate Expiration based on'),
+    ).toBeInTheDocument()
+  })
+
+  it('user does not see the Advanced section while Consumable is off', async () => {
+    // Given a consumable item with the settings open
+    const user = userEvent.setup()
+    renderDialog(makeRice())
+    await openSettings(user)
+
+    // When the user turns Consumable off
+    await user.click(consumableSwitch())
+
+    // Then the Advanced section is gone
+    expect(
+      screen.queryByRole('button', { name: 'Advanced Stock Settings' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user can track an item in grams, sees the numbers convert, and Update shows the converted amounts', async () => {
+    // Given Rice in bags of 1000 g, stocked here and in my Garage
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    const item = makeRice()
+    renderDialog(item, onSubmit, realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user turns Track in measurement on
+    await user.click(trackSwitch())
+
+    // Then the dialog's numbers are in grams
+    expect(targetInput('g')).toHaveValue(2000)
+    expect(refillInput('g')).toHaveValue(1000)
+
+    // When the user presses Update
+    await user.click(updateButton())
+
+    // Then the converted amounts show, and nothing is saved yet
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(confirmDialog()).toHaveAccessibleDescription(
+      expect.stringContaining('Now tracking in g.'),
+    )
+
+    // When the user applies
+    await applyConfirm(user)
+
+    // Then the unit and the consume amount (0.1 bag → 100 g) are handed
+    // over, and my Garage converts too (3 bags → 3000 g)
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    expect(settings?.updates).toEqual({
+      targetUnit: 'measurement',
+      consumeAmount: 100,
+    })
+    expect(
+      settings?.stockConversions.find((c) => c.locationId === 'loc-garage')
+        ?.after.targetQuantity,
+    ).toBe(3000)
+  })
+
+  it('user sees Update off while an item tracked in a measurement unit has no unit', async () => {
+    // Given an item with no measurement unit
+    const user = userEvent.setup()
+    renderDialog(makeItem({ measurementUnit: undefined }))
+    await openSettings(user)
+
+    // When the user turns Track in measurement on
+    await user.click(trackSwitch())
+
+    // Then the two errors show and Update is off
+    expect(
+      screen.getByText('Measurement unit is required.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Amount per package is required.'),
+    ).toBeInTheDocument()
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user can change the warning days, and only they are handed over', async () => {
+    // Given an item in days-from-purchase mode
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    renderDialog(
+      makeItem({
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 7,
+        expirationThreshold: 2,
+      }),
+      onSubmit,
+    )
+    await openSettings(user)
+    expect(screen.getByLabelText(/Expires in/)).toHaveValue(7)
+
+    // When the user types 3 days of warning and applies
+    await user.clear(screen.getByLabelText(/Warning in/))
+    await user.type(screen.getByLabelText(/Warning in/), '3')
+    await user.click(updateButton())
+    await applyConfirm(user)
+
+    // Then only the threshold is handed over (`Object.keys`: `toEqual`
+    // would not see a key whose value is `undefined`, which means "clear")
+    const updates = elementAt(onSubmit.mock.calls, 0)[1]?.updates ?? {}
+    expect(Object.keys(updates)).toEqual(['expirationThreshold'])
+    expect(updates.expirationThreshold).toBe(3)
+  })
+
+  it("user sees a member's Advanced fields read only", async () => {
+    // Given a household member
+    const user = userEvent.setup()
+    renderDialog(makeRice(), submitSpy(), READ_ONLY_SETTINGS)
+    await openSettings(user)
+
+    // Then the Advanced section shows, but nothing can be changed
+    expect(trackSwitch()).toBeDisabled()
+    expect(screen.getByLabelText('Amount per Package (g)')).toHaveAttribute(
+      'readonly',
+    )
+    expect(
+      screen.getByLabelText('Calculate Expiration based on'),
+    ).toBeDisabled()
+  })
+})
+
+describe('QuickUpdateDialog — the settings apply to every location (Q11)', () => {
+  const CLOUD =
+    'These settings apply to every location in this household, not only this one.'
+  const LOCAL = 'These settings apply to every location, not only this one.'
+
+  it('user reads the household line first in the Stock settings, and the section names it', async () => {
+    // Given a cloud household
+    const user = userEvent.setup()
+    renderDialog(makeRice(), submitSpy(), {
+      ...EDITABLE_SETTINGS,
+      scope: 'household',
+    })
+
+    // When the user opens the Stock settings
+    await openSettings(user)
+
+    // Then the line shows before the first field
+    const line = screen.getByText(CLOUD)
+    expectDocumentOrder([
+      ['household line', line],
+      ['Consumable', consumableSwitch()],
+      ['Advanced', advancedToggle()],
+    ])
+    // And the section region is described by it
+    expect(
+      screen.getByRole('region', { name: 'Stock settings' }),
+    ).toHaveAccessibleDescription(CLOUD)
+  })
+
+  it('user reads the device line in local mode', async () => {
+    // Given local mode
+    const user = userEvent.setup()
+    renderDialog(makeRice())
+
+    // When the user opens the Stock settings
+    await openSettings(user)
+
+    // Then the line names every location, with no household
+    expect(screen.getByText(LOCAL)).toBeInTheDocument()
+  })
+})
