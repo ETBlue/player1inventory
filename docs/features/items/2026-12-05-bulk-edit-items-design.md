@@ -1,6 +1,7 @@
 # Design: bulk edit items
 
-Date: 2026-12-05. Status: 🔲 Pending (design only; no code yet).
+Date: 2026-12-05. Status: 🔲 Pending (design only; no code yet). Owner answers of 2026-12-05
+are in (see *Owner answers*). Plan: [`2026-12-05-bulk-edit-items-plan.md`](2026-12-05-bulk-edit-items-plan.md).
 Branch: `feature/bulk-edit-items`, from `develop` at `995d7d5e`.
 Brainstorming log: [`2026-12-05-brainstorming-bulk-edit-items.md`](2026-12-05-brainstorming-bulk-edit-items.md).
 
@@ -26,8 +27,9 @@ not consumable at once.
 |---|---|---|
 | household owner or manager who is a participant or organizer at this location | to pick several items in the Pantry list and change their settings together | fix many items in one step, not one dialog per item |
 | household owner or manager (same location rights) | to pick items inside a shelf, vendor or recipe view | edit a group I already sorted, for example every item on my "Cleaning" shelf |
+| household member who is a participant or organizer at this location | to change Target, Refill and Active here for many items at this location | keep my location's stock rules up to date without asking a manager (owner answer O4) |
 | household owner or manager | the save to be all or nothing | trust that the list is either fully changed or not changed at all |
-| household member, location viewer | no Select button | not start an edit the server would refuse |
+| location viewer | no Select button | not start an edit the server would refuse |
 | app coder (a person or an AI agent) | one mutation that reuses the quick edit rules | keep one copy of the unit, consumable and recipe rules |
 
 ## 2. What the user gets
@@ -56,15 +58,15 @@ not consumable at once.
 |---|---|
 | B1 | **Where.** Select mode on four lists: Pantry list (`PantryListView`), and the three group detail views (`ShelfDetailView`, `VendorDetailView`, `RecipeDetailView`). Not the group overview pages, not the search tail (its rows are items NOT stocked here, see B4), not Shopping or Cooking |
 | B2 | **The detail views get two toolbar rows** (owner Q1). Row 1: `LocationSwitcher` (phone), Back, the title, and the settings link (shelf, vendor or recipe settings). Row 2: `ItemListToolbar` (sort, filters, search), with **Select** at its right end (its `children` slot). Today all of row 1 sits in `ItemListToolbar`'s `leading` and `children`. The Pantry list keeps one row: **Select** goes next to **Add** in `ItemListToolbar`'s `children` |
-| B3 | **Who sees Select.** `canEditCatalog` (from `usePermissions()`) AND `canEditHere` (from `useActiveLocationRights()`). Owner default D5. A person with only one of the two rights sees no Select button. The server checks again (B15) |
+| B3 | **Who sees Select.** Everyone with `canEditHere` (from `useActiveLocationRights()`: `participant` or `organizer` at the active location). Owner answer O4 (2026-12-05) replaced default D5, which also asked for `canEditCatalog`. A location viewer sees no Select button. What the dialog lets each person change is B21. The server checks again (section 6, *Checks*) |
 | B4 | **What can be picked.** Only rows the list shows as stocked at the active location: the main rows and the rows under "Inactive here". Not the search tail (`ItemSearchTail`). So every picked item has an `ItemStock` row at the active location |
 | B5 | **Select mode.** Each card shows its checkbox (`ItemCard`'s existing `isChecked` / `onCheckboxToggle`, label "Select {name}"). A tap on the card toggles it; the card's link and the quick edit button do not show. Search, filters and sort still work (D2). Select mode is page state, not URL state: leaving the page ends it |
 | B6 | **Select all shown** picks every pickable row the list shows now (B4). Picks hidden later by a filter or a search STAY picked; the bar count includes them. See open question O3 |
 | B7 | **The bottom bar.** Fixed under the list: "{count} selected", **Edit** (off at 0), **Cancel** (ends Select mode, clears the picks). The count is in a polite live region. A picked item deleted by another tab (live update) leaves the picks |
 | B8 | **The dialog.** Title "Edit {count} items". Body scrolls, footer stays (quick edit Q1). Three sections, in this order: (1) **At {location}**: Target, Refill, Active here; a line "Only at {location}." (2) **Stock Settings** (Consumable, Package Unit, Amount per Consume) with quick edit's line that it applies to every location. (3) **Advanced Stock Settings**, open: the expiration fields only (`ExpirationFields`: mode, "Expires in", "Warn before"). Not Track in measurement, Measurement Unit or Amount per Package (owner Q2) |
 | B9 | **Not changed / Mixed / changed.** Each field has three states. It starts "not changed". It shows the common value when every picked item holds the same value, else **Mixed** (a number field: empty with the placeholder "Mixed"; the expiration select: "Mixed"; the package unit: placeholder "Mixed"; a switch: off look, with "Mixed" after its label and in its accessible description). Any change makes it "changed", and a **Reset** button appears next to it, which puts it back to "not changed". Update sends only changed fields (owner Q4). The rule is a pure function, `bulkFieldState(items, field)`, in `lib/bulkItemEdit.ts` |
-| B10 | **The same-unit rule** (owner Q3). Target, Refill and Amount per Consume are on only when every picked item tracks in the same unit: the same `targetUnit` AND the same unit name shown in the app language (`useUnitName()`: the measurement unit when tracked in a measurement, else the package unit, with the default "pack" for none). Otherwise they are off, with the note "These items use different units ({unit list}). Pick items with one unit to change these numbers." See open question O2 |
-| B11 | **Numbers for non-consumable items.** When any picked item is, or will be, non-consumable, Target and Refill take whole numbers only (step 1, an error under the field for a fraction). The server checks the same (B18) |
+| B10 | **The same-unit rule** (owner Q3, and owner answer O2 of 2026-12-05: **same kind only**). Target, Refill and Amount per Consume are on only when the picked items are ONE of: (a) all tracked in packages, whatever the package is called ("bag" and "bottle" count as the same); or (b) all tracked in a measurement unit, and the SAME measurement unit (all "g"). Two measurement unit maps are the same when they agree in every language both hold (trimmed, case ignored) and share at least one language: `{ en: 'g' }` and `{ en: 'g', tw: '克' }` match; `{ en: 'g' }` and `{ tw: '克' }` do not (nothing shared). The rule is ONE pure function, `sameTrackingUnit(items)`, in `packages/types/src/trackingUnit.ts`, so the web and the server use the same code (like `canChangeLocationRole`). Otherwise the three fields are off, with the note "These items are tracked in different units. Pick items tracked in packages only, or in one measurement unit, to change these numbers." The field label shows the unit when every item has the same shown name (for example "Target (g)"), else no unit ("Target (packs)" for kind (a) with different package names) |
+| B11 | **Numbers for non-consumable items.** When any picked item is, or will be, non-consumable, Target and Refill take whole numbers only (step 1, an error under the field for a fraction). The server checks the same (section 6, check 10) |
 | B12 | **Consumable changed → numbers locked.** When the person changes Consumable in this dialog, Target, Refill and Amount per Consume are reset to "not changed" and turned off, with the note "Change Consumable first. Then change the numbers." Reason: Consumable off rewrites those numbers per item and per location (B13); two sources for one number would be unclear. Turning Consumable back to "not changed" turns them on again |
 | B13 | **Consumable off.** The web builds one plan per picked item with `planItemSettingsChange` (`next.consumable: false`; for an item tracked in a measurement unit also `targetUnit: 'package'` and the consume amount divided with `unitToggleScale`, as quick edit Q3). Items already non-consumable need no plan. The plans need every picked item's stock rows: cloud reads `allItemStocks` (one request), local reads `db.itemStocks` by item ids. Recipes come from `useRecipes()`. Update is off until both have loaded (bug `2026-11-26-bug-save-before-recipes-load.md`) |
 | B14 | **The converted amounts step.** When any plan has conversions, Update opens a step that lists, per item (a heading with the item name), quick edit's table: `Location \| Unpacked \| Target \| Refill`, Unpacked as `before → 0`, Target and Refill as whole-number fields (shelf C29). The recipes each item leaves are listed too (`ItemSettingsChangeLines`). A location where the person is below `participant` locks the step, with quick edit's note (`conversionEditState`, `CONVERSION_LOCK_NOTE_KEY`) |
@@ -72,8 +74,10 @@ not consumable at once.
 | B16 | **Package unit** (owner default D9). It sets the unit NAME only. No amount depends on it, so nothing is converted. It is a name map in two languages, so the field is a `LocalizedNameField` with the "Other languages" fold. Update sends the WHOLE map to every item (`packageUnitNames`), so both languages end the same on every item. An empty map clears the unit. This is quick edit's write (`settingsToItemUpdates`). See open question O1 |
 | B17 | **Amount per Consume.** Changing it re-snaps every recipe amount of each picked item (`calcNewDefault`, the plan's `adjustments`). The web merges the adjustments of all picked items into ONE full item list per recipe (a recipe may hold several picked items), and sends them as recipe updates |
 | B18 | **Expiration.** The mode select, "Expires in" and "Warn before" are three fields, each with its own state (B9). Leaving "days from purchase" clears "Expires in" (quick edit Q10). Entering or leaving "date" mode writes no `dueDate` (quick edit Q9): a stored date stays; an item moved into "date" mode shows no date until one is set on its Stock tab |
-| B19 | **After Update.** The dialog closes, Select mode ends (D10), the picked cards show their pending state until the refetch lands. A refusal or a network error keeps the dialog open with `common.saveFailed`; nothing was written (B23) |
+| B19 | **After Update.** The dialog closes, Select mode ends (D10), the picked cards show their pending state until the refetch lands. A refusal or a network error keeps the dialog open with `common.saveFailed`; nothing was written (section 6, *The transaction*) |
 | B20 | **Local mode.** The same UI. The save is one Dexie transaction (see *Local mode*) |
+| B21 | **A household member** (owner answer O4). A member with `canEditHere` sees Select and the dialog, with ONLY the "At {location}" section (Target, Refill, Active here). The two catalog sections are HIDDEN, not shown read-only, and one line says "Only a household owner or manager can change item settings." Why hidden: quick edit shows the catalog fields read-only for a member (quick edit Q13) because there they show ONE item's real values, which is useful to read. In a bulk dialog most of them would show "Mixed", which tells the member nothing, and a long read-only block pushes the three fields they CAN change apart from Update. The confirm then has only the "At {location}" group. A manager or owner sees all three sections (B22) |
+| B22 | **Rights inside the dialog for a manager or owner.** All three sections. They still need `canEditHere` to see Select at all (B3), because the "At {location}" fields are location writes. Consumable off also needs `participant` at every location of the conversions (B14) |
 
 ## 5. Sketch (phone width)
 
@@ -160,9 +164,13 @@ is written from the map (`unitNamesForWrite`, `mirrorName`), as for every catalo
 
 ### Checks, in order, all before the transaction
 
+"Catalog fields" means any of `settings` (with a key), `perItem`, `stockConversions` or
+`recipeUpdates`. "Location fields" means `stock`. Owner answer O4: a call that sends ONLY
+location fields must not need `manager`.
+
 | # | Check | Answer when it fails |
 |---|---|---|
-| 1 | `requireCatalogRole(ctx, 'manager')` (also gives `HOUSEHOLD_CHANGED` for a stale tab, through `requireHousehold`) | `FORBIDDEN` |
+| 1 | With catalog fields: `requireCatalogRole(ctx, 'manager')`. With location fields only: `requireCatalogRole(ctx, 'member')`, which only finds the household (the items must be in it). Both also give `HOUSEHOLD_CHANGED` for a stale tab, through `requireHousehold` | `FORBIDDEN` |
 | 2 | `itemIds`: 1 to 200, no repeats; `stockConversions` at most 1000; `recipeUpdates` at most 200 | `BAD_USER_INPUT`, `extensions.reason` `BULK_LIMIT` |
 | 3 | Something to write: at least one of `settings` (with a key), `stock` (with a key), `stockConversions`, `recipeUpdates` | `BAD_USER_INPUT`, reason `NOTHING_TO_CHANGE` |
 | 4 | `requireCatalogIds(ctx, householdId, 'item', [...itemIds, ...recipe item ids])` | another household's id `FORBIDDEN`, an unknown id `BAD_USER_INPUT` |
@@ -171,6 +179,7 @@ is written from the map (`unitNamesForWrite`, `mirrorName`), as for every catalo
 | 7 | `perItem` only with `settings.consumable === false`; its ids are in `itemIds`, no repeats; `targetUnit` only `'package'`; not together with `settings.consumeAmount` | `BAD_USER_INPUT` |
 | 8 | `settings.packageUnitNames` through `unitNamesForWrite` (unknown language) | `BAD_USER_INPUT`, `UNKNOWN_NAME_LANGUAGE` |
 | 9 | `stockConversions`: each `itemId` in `itemIds`; no repeated (item, location) pair; no pair that `stock` also writes. Then `requireStockConversions(ctx, itemId, list)` per item: `participant` on EVERY named location, each in the household. One location below `participant` refuses the whole call (the `applyUnitSwitch` rule of 2026-09-20) | `BAD_USER_INPUT` / `FORBIDDEN` |
+| 9b | The same-unit rule (B10), with the shared `sameTrackingUnit`, on the STORED items, when the call sends `stock.targetQuantity`, `stock.refillThreshold` or `settings.consumeAmount` (one `findMany` of `targetUnit` and `measurementUnitNames`) | `BAD_USER_INPUT`, reason `UNITS_DIFFER` |
 | 10 | `checkStockConversions` per item, with `leavesNonConsumable` = `settings.consumable === false`, or no change and the stored item is not consumable (`nonConsumableItemIds`, one read). The `stock` numbers go through the same check, as one conversion per item at `locationId` (so a fraction for a non-consumable item is refused, B11) | `BAD_USER_INPUT`, `INVALID_STOCK_CONVERSION` |
 | 11 | Each recipe of `recipeUpdates` is the household's (`findFirst({ id, householdId })`); the recipe lists may not ATTACH a non-consumable item (the `applyUnitSwitch` code, with every picked item counted as it will be after this call) | `NOT_FOUND` / `BAD_USER_INPUT`, `NOT_CONSUMABLE` |
 
@@ -292,6 +301,8 @@ right code from a wrong one (root `CLAUDE.md`, *Proving a Test Works*):
 | unit map: both languages written, mirror written | a stored `{ en, tw }` map that differs from the sent one |
 | household scope | one person in two households (`householdWorld`) |
 | live events | `CATALOG` once, `STOCK` at the union of locations, nothing on a refusal |
+| member rights (O4) | a member + location participant: a `stock`-only call writes; the same call plus one `settings` key is `FORBIDDEN` and writes nothing; a member who is a viewer at the location is `FORBIDDEN` |
+| same kind (O2) | packages named "bag" and "bottle" pass; "g" and "ml" give `UNITS_DIFFER`; a package item and a "g" item give `UNITS_DIFFER` |
 
 Mutation checks to run and report: drop `householdId` from the `updateMany` `where`; drop the
 `locationId` from the stock `updateMany`; move the recipe link delete before the recipe
@@ -304,15 +315,15 @@ updates; skip check 6; skip `checkStockConversions` for `stock`.
 - `BulkEditDialog.test.tsx`: Update sends only changed fields; Reset; numbers off for
   different units; Consumable change locks numbers; the conversion step; the confirm groups.
 - `useBulkUpdateItems` local test against Dexie: a thrown write leaves every item unchanged.
-- View tests: Select hidden for a member and for a viewer; a tap toggles in Select mode;
+- View tests: Select hidden for a location viewer; a member sees Select and only the "At {location}" section; a tap toggles in Select mode;
   Select all shown skips the search tail; the two rows in each detail view.
 
 ### E2E
 
 | Spec | Project | What |
 |---|---|---|
-| `bulk-update-items-api.spec.ts` (PR A) | `cloud`, no browser (`makeGql`) | real SQL: 3 items changed in one call and read back; a refusal (a viewer location in the conversions) changes none; `updateMany` stays inside one household (two households). The all-or-nothing case INSIDE the transaction: see open question O5. Also in `e2e/neonSpecs.ts`, because the transaction time matters on Neon (about 52 ms per query) |
-| `bulk-edit-items.spec.ts` (PR B) | `local` and `cloud` | Select mode on the Pantry list: mark 3 items not consumable, one tracked in g (the conversion step), read back; the units-differ note; Select on a shelf view (the two rows); Mixed shows; a member sees no Select (cloud) |
+| `bulk-update-items-api.spec.ts` (PR A) | `cloud`, no browser (`makeGql`) | real SQL: 3 items changed in one call and read back; a member's stock-only call passes and the same member's `settings` call is `FORBIDDEN`; a refusal (a viewer location in the conversions) changes none; `updateMany` stays inside one household (two households). The all-or-nothing case INSIDE the transaction: see open question O5. Also in `e2e/neonSpecs.ts`, because the transaction time matters on Neon (about 52 ms per query) |
+| `bulk-edit-items.spec.ts` (PR B) | `local` and `cloud` | Select mode on the Pantry list: mark 3 items not consumable, one tracked in g (the conversion step), read back; the units-differ note (g and ml); bag and bottle items CAN share a Target; Select on a shelf view (the two rows); Mixed shows; a member changes Target for 2 items and sees no catalog section (cloud, a second browser) |
 | `a11y.spec.ts` (PR B) | `local`, `pwa` | Select mode with picks; the dialog with Mixed fields; the conversion step; the confirm; light and dark; one phone-width scan |
 
 ## 11. A11y
@@ -335,9 +346,21 @@ updates; skip check 6; skip `checkStockConversions` for `stock`.
 | A recipe list built from a stale recipe read drops a link another person just added | The same gap as `applyUnitSwitch`. Known |
 | Sending the whole unit map overwrites a per-item other-language name (for example `tw: 袋` on one, `tw: 瓶` on another) | That is the intent: "the same unit for all". The fold shows the other language as Mixed when it differs. Open question O1 |
 | A large pick in local mode | One Dexie transaction; Dexie has no timeout. No risk known |
-| A member who organizes a location sees no Select, though they may change Target and Refill one by one | On purpose (owner default D5). Open question O4 |
+| A member sends catalog fields by hand (not through the web) | The server asks `manager` for any catalog field (check 1). Tested |
 
-## 13. Open questions (each with a recommendation)
+## 13. Owner answers (2026-12-05)
+
+| # | Answer | Where it changed the design |
+|---|---|---|
+| "At {location}" group | **Accepted**: Target, Refill and Active here change the active location only | B8, B15 |
+| O2 same unit | **Same KIND only** (the owner chose this over the recommendation): all in packages, any package name; or all in the same measurement unit | B10, server check 9b |
+| O3 hidden picks | **Keep them**; the confirm lists every picked item name | B6, B15 |
+| O4 members | **Yes** (the owner chose this over the recommendation): a member with a participant or organizer role here sees Select; only "At {location}" is editable | B3, B21, B22, server check 1 |
+| O1 package unit map | not answered. **Main session default, owner may change:** the whole map | B16 |
+| O5 rollback proof | not answered. **Main session default, owner may change:** unit tests prove the rollback; the cloud spec proves one request writes every item and one refusal writes none | section 10 |
+| O6 lock when Consumable turns on | not answered. **Main session default, owner may change:** keep the number lock for both directions | B12 |
+
+## 14. Open questions (asked 2026-12-05; answers in section 13)
 
 | # | Question | Recommendation |
 |---|---|---|

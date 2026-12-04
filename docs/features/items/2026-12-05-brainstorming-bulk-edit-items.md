@@ -59,9 +59,25 @@ Found while writing the design, from the code on `develop` at `995d7d5e`:
 The decisions are in the design doc, *Decisions* (B1 to B20) and *Open questions* (O1 to O6). The short version:
 
 - Select mode on four lists; the detail views get a second toolbar row.
+- A household member with a location role here may use it for the "At {location}" fields.
 - One dialog, quick edit's controls, every field starts as "not changed".
 - One mutation, one transaction; the web works out every number, the server checks them.
 - Two PRs, two releases: server first.
+
+## Owner answers to the design's open questions (2026-12-05)
+
+| # | Question | Owner's answer | Final decision |
+|---|---|---|---|
+| — | The "At {location}" group: Target, Refill and Active here change only the current location | Yes | design B8, B15 |
+| O2 | "The same unit" for Target, Refill and Amount per Consume: same kind, or also the same name? | **Same kind only.** All in packages (any package name: "bag" and "bottle" count as the same), or all in the same measurement unit (all "g") | design B10; server check 9b refuses other mixes with `UNITS_DIFFER`; one shared function `sameTrackingUnit` in `packages/types` |
+| O3 | Picks hidden by a later filter or search | Keep them; the confirm lists every picked item name | design B6, B15 |
+| O4 | May a household member with a participant or organizer role here use bulk edit? | **Yes**, with only the "At {location}" group editable | design B3, B21: the member sees Select; the catalog sections are HIDDEN for them (not read-only: in a bulk dialog they would mostly say "Mixed", which tells the member nothing). Server: a call with only `stock` needs household `member` and location `participant`; any catalog field needs `manager` |
+| O1 | Package unit: whole map or app-language name only? | Not answered | **Main session default, owner may change:** the whole map |
+| O5 | How to prove the rollback | Not answered | **Main session default, owner may change:** unit tests prove the rollback; the cloud spec proves one request writes every item and one refusal writes none |
+| O6 | Keep the number lock when Consumable turns ON too? | Not answered | **Main session default, owner may change:** yes, both directions |
+
+The owner chose against the recommendation twice: O2 (the recommendation was "same kind AND
+same name") and O4 (the recommendation was "no member access now").
 
 ## Rationale
 
