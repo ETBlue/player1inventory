@@ -16,6 +16,7 @@ import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
 import { readStockAt } from '../helpers/stockReadback'
 import { newUserContext } from '../helpers/userContext'
+import { AddItemDialog } from '../pages/AddItemDialog'
 import { PantryPage } from '../pages/PantryPage'
 import { makeGql } from '../utils/cloud'
 
@@ -634,6 +635,15 @@ test('user can create an item from the search on a Not consumable shelf', async 
   const pantry = new PantryPage(page)
   await pantry.gotoWithSearch({ groupBy: 'shelf', id: SHELF, q: 'Plates' })
   await pantry.getCreateItemButton().click()
+  // Add Item opens with the name, and Consumable fixed off (search Create
+  // design, D6)
+  const addItem = new AddItemDialog(page)
+  const consumable = addItem
+    .getDialog()
+    .getByRole('switch', { name: 'Consumable' })
+  await expect(consumable).not.toBeChecked()
+  await expect(consumable).toBeDisabled()
+  await addItem.createTypedName('Plates')
 
   // Then the stored item is not consumable (decision C14)
   await expect
