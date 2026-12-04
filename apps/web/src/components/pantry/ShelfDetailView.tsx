@@ -101,6 +101,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { packageUnit } = useUnitName()
 
   const updateShelf = useUpdateShelfMutation()
+  // Its own instance, so the toolbar's Create spins for this write only, not
+  // for the search tail's "Add to shelf" (which uses `updateShelf`)
+  const addCreatedToShelfWrite = useUpdateShelfMutation()
   const addItemDialog = useAddItemDialog()
   const showStock = useShowStock()
   const applyPicks = useApplyShelfFilterPicks()
@@ -544,7 +547,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     try {
       const currentIds = shelf.itemIds ?? []
       // Awaited, so a failed shelf write reaches the catch below
-      await updateShelf.mutateAsync({
+      await addCreatedToShelfWrite.mutateAsync({
         id: shelf.id,
         data: { itemIds: [...currentIds, newItem.id] },
       })
@@ -615,7 +618,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           }
           createReadOnlyNote={createReadOnlyNote}
           hasExactMatch={hasExactGlobalMatch}
-          isCreating={updateShelf.isPending}
+          isCreating={addCreatedToShelfWrite.isPending}
           leading={
             <>
               {/* Leftmost, ahead of the back button — the placement every

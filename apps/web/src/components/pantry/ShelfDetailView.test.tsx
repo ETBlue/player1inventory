@@ -379,6 +379,37 @@ describe('ShelfDetailView search tail', () => {
       screen.getByRole('button', { name: `Update quantity of ${milk.name}` }),
     ).toBeInTheDocument()
   })
+
+  it('user can still press Create while an Add to shelf write is open', async () => {
+    // Given an empty selection shelf, Milk stocked here, and the search
+    // "Mil": Milk is a tail row, and no item is named "Mil", so Create shows
+    await stockMilk()
+    const shelf = await createShelf({
+      name: 'Fridge',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+    })
+    await renderSearching(shelf.id, 'Mil')
+    expect(
+      await screen.findByRole('button', { name: 'Create item' }),
+    ).toBeEnabled()
+
+    // When the user presses Add to shelf and its refetch is held open
+    shelfGate.hold = true
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add to shelf: Milk' }),
+      )
+    })
+    await waitFor(() => expect(shelfGate.release).not.toBeNull())
+    expect(
+      screen.getByRole('button', { name: 'Add to shelf: Milk' }),
+    ).toBeDisabled()
+
+    // Then Create does not spin: that write is not a create
+    expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
+  })
 })
 
 // Field defaults `createItem` needs beyond `name`/`tagIds` — not stock-specific
