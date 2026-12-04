@@ -329,7 +329,10 @@ export function BulkEditDialog({
   // B13: the plans need every picked item's stock rows and the recipes
   const readsReady =
     access.recipes !== undefined && access.stocksByItem !== undefined
-  const updateOff = !hasChanges || hasErrors || !readsReady || isSaving
+  // `count === 0`: a live update can leave no picked item (main session
+  // review L2 of tasks B.7 and B.8)
+  const updateOff =
+    count === 0 || !hasChanges || hasErrors || !readsReady || isSaving
 
   function handleUpdate() {
     if (updateOff || !access.recipes || !access.stocksByItem) return

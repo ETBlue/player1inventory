@@ -554,6 +554,29 @@ describe('BulkEditDialog', () => {
     expect(callArgs(onSave.mock, 0)[0].locationId).toBe(HOME)
   })
 
+  // Main session review L2 of tasks B.7 and B.8
+  it('Update is off when a live update leaves no picked item', async () => {
+    const user = userEvent.setup()
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      access: editableAccess(),
+      onSave: vi.fn(async () => {}),
+    }
+    const { rerender } = render(
+      <BulkEditDialog {...props} items={[bulkItem('rice')]} />,
+    )
+    await user.type(refillField(), '4')
+    expect(updateButton()).toBeEnabled()
+
+    // When the only picked item leaves the list
+    rerender(<BulkEditDialog {...props} items={[]} />)
+
+    // Then Update is off, and no "too large" message shows
+    expect(updateButton()).toBeDisabled()
+    expect(screen.queryByText(/too large/i)).toBeNull()
+  })
+
   it('Update is off when the only typed field is a number a live update turned off (review L3)', async () => {
     // Given Target typed for two items in packages
     const user = userEvent.setup()
