@@ -283,7 +283,9 @@ export function BulkEditDialog({
     }
   }
 
-  const hasChanges = Object.keys(draft).length > 0
+  // From the built changes, not the draft: a typed number that a live update
+  // turned off (B10) is in the draft but is not sent (review L3)
+  const hasChanges = Object.keys(changes).length > 0
   const hasErrors = Object.keys(errors).length > 0
   // B13: the plans need every picked item's stock rows and the recipes
   const readsReady =

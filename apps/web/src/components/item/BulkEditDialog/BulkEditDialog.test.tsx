@@ -458,6 +458,40 @@ describe('BulkEditDialog', () => {
     ])
   })
 
+  it('Update is off when the only typed field is a number a live update turned off (review L3)', async () => {
+    // Given Target typed for two items in packages
+    const user = userEvent.setup()
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      access: editableAccess(),
+      onSave: vi.fn(async () => {}),
+    }
+    const { rerender } = render(
+      <BulkEditDialog
+        {...props}
+        items={[bulkItem('rice'), bulkItem('salt')]}
+      />,
+    )
+    await user.type(targetField(), '5')
+    expect(updateButton()).toBeEnabled()
+
+    // When a live update moves one item to g and the other to ml
+    rerender(
+      <BulkEditDialog
+        {...props}
+        items={[
+          gramsItem('rice'),
+          gramsItem('salt', { measurementUnitNames: { en: 'ml' } }),
+        ]}
+      />,
+    )
+
+    // Then the number is off, and there is nothing left to update
+    expect(targetField()).toBeDisabled()
+    expect(updateButton()).toBeDisabled()
+  })
+
   describe('the limits (review M1)', () => {
     const TOO_LARGE =
       'This edit is too large to save at once. Pick fewer items.'
