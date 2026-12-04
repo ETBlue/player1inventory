@@ -11,8 +11,8 @@ import type { LocalizedNames } from '@/types'
 // The measurement settings of an item: the "Track in measurement" switch,
 // Measurement Unit and Amount per Package (template fill form, plan task
 // F.2). Moved out of `ItemForm`, which shows them under its "Advanced Stock
-// Settings" heading; Add Item will show them too (task F.9). Expiration
-// stays in `ItemForm`.
+// Settings" heading; Add Item shows them too (task F.9), and so does the
+// quick edit dialog. Expiration is `ExpirationFields`.
 //
 // It holds no state, like `StockSettingsFields`. The caller owns the values
 // and what a change of the tracked unit does: `ItemForm` passes

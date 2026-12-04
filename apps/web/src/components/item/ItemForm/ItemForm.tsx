@@ -1,13 +1,8 @@
-import {
-  Calendar,
-  Clock,
-  Infinity as InfinityIcon,
-  Package,
-  PackageOpen,
-} from 'lucide-react'
+import { Package, PackageOpen } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { ExpirationFields } from '@/components/item/ExpirationFields'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
@@ -18,13 +13,6 @@ import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useAppLanguage, useUnitName } from '@/hooks/useDisplayName'
 import {
@@ -869,97 +857,20 @@ export function ItemForm({
                 }}
               />
 
-              <div>
-                <Label htmlFor="expirationMode">
-                  {t('items.form.expirationMode.label')}
-                </Label>
-                <Select
-                  value={expirationMode}
-                  onValueChange={(value: ExpirationMode) =>
-                    setExpirationMode(value)
-                  }
-                  disabled={readOnly}
-                >
-                  <SelectTrigger id="expirationMode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="disabled">
-                      <div className="flex items-center gap-2">
-                        <InfinityIcon className="h-4 w-4" />
-                        <span>
-                          {t('items.form.expirationMode.options.disabled')}
-                        </span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="date">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        <span>
-                          {t('items.form.expirationMode.options.date')}
-                        </span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="days from purchase">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
-                        <span>
-                          {t(
-                            'items.form.expirationMode.options.daysFromPurchase',
-                          )}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                {expirationMode === 'date' && (
-                  <p className="text-xs text-foreground-muted">
-                    {t('items.form.expirationMode.dateHint')}
-                  </p>
-                )}
-              </div>
-
-              {expirationMode !== 'disabled' && (
-                <div className="grid grid-cols-2 gap-4">
-                  {expirationMode === 'days from purchase' && (
-                    <div>
-                      <Label htmlFor="expirationDueDays">
-                        {t('items.form.estimatedDueDays.label')}{' '}
-                        <span className="text-xs font-normal">
-                          {t('items.form.daysUnit')}
-                        </span>
-                      </Label>
-                      <Input
-                        id="expirationDueDays"
-                        readOnly={readOnly}
-                        type="number"
-                        min={1}
-                        value={estimatedDueDays}
-                        onChange={(e) => setEstimatedDueDays(e.target.value)}
-                      />
-                    </div>
-                  )}
-                  <div>
-                    <Label htmlFor="expirationThreshold">
-                      {t('items.form.expirationThreshold.label')}{' '}
-                      <span className="text-xs font-normal">
-                        {t('items.form.daysUnit')}
-                      </span>
-                    </Label>
-                    <Input
-                      id="expirationThreshold"
-                      readOnly={readOnly}
-                      type="number"
-                      min={0}
-                      value={expirationThreshold}
-                      onChange={(e) => setExpirationThreshold(e.target.value)}
-                    />
-                    <p className="text-xs text-foreground-muted">
-                      {t('items.form.expirationThreshold.hint')}
-                    </p>
-                  </div>
-                </div>
-              )}
+              <ExpirationFields
+                ids={{
+                  expirationMode: 'expirationMode',
+                  estimatedDueDays: 'expirationDueDays',
+                  expirationThreshold: 'expirationThreshold',
+                }}
+                expirationMode={expirationMode}
+                onExpirationModeChange={setExpirationMode}
+                estimatedDueDays={estimatedDueDays}
+                onEstimatedDueDaysChange={setEstimatedDueDays}
+                expirationThreshold={expirationThreshold}
+                onExpirationThresholdChange={setExpirationThreshold}
+                readOnly={readOnly}
+              />
             </>
           )}
         </div>
