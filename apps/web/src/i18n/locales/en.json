@@ -340,7 +340,6 @@
       "selectItem": "Select {{name}}",
       "edit": "Edit",
       "selectBar": "Selected items",
-      "savingItem": "Saving {{name}}",
       "tooManyPicked": "You can edit up to {{max}} items at once.",
       "tooLarge": "This edit is too large to save at once. Pick fewer items.",
       "daysRequired": "Enter the days for these items. Their stored days differ.",

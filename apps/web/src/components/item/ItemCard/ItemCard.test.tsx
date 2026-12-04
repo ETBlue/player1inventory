@@ -2802,7 +2802,14 @@ describe('ItemCard in Select mode (bulk edit items, design B5)', () => {
     expect(onToggle).toHaveBeenCalledTimes(3)
   })
 
-  it('a pending card in Select mode says it is saving, not adding', async () => {
+  // Main session review L4 of tasks B.7 and B.8: a card that cannot be
+  // changed now must not toggle from a tap on its body either.
+  it.each([
+    ['disabled', { disabled: true }],
+    ['pending', { isPending: true }],
+  ] as const)('a %s card in Select mode does not toggle', async (_name, props) => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
     await renderWithRouter(
       <ItemCard
         item={stocked()}
@@ -2810,11 +2817,19 @@ describe('ItemCard in Select mode (bulk edit items, design B5)', () => {
         tagTypes={[]}
         lastPurchaseDate={undefined}
         selectMode
-        isChecked
-        isPending
-        onCheckboxToggle={() => {}}
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+        {...props}
       />,
     )
-    expect(await screen.findByLabelText('Saving Rice')).toBeInTheDocument()
+
+    // When the card body and the checkbox are tapped
+    await user.click(await screen.findByText('Rice'))
+    const checkbox = screen.getByRole('checkbox', { name: 'Select Rice' })
+    await user.click(checkbox)
+
+    // Then nothing toggles, and the checkbox says it is off
+    expect(checkbox).toBeDisabled()
+    expect(onToggle).not.toHaveBeenCalled()
   })
 })

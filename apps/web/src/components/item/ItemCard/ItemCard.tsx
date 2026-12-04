@@ -185,6 +185,9 @@ export function ItemCard({
     if (!isPending) setPendingDirection(null)
   }, [isPending])
 
+  // Select mode: a disabled or pending card cannot be picked now
+  const selectLocked = selectMode && (!!disabled || isPending)
+
   return (
     <Card
       variant={
@@ -192,7 +195,9 @@ export function ItemCard({
       }
       // Select mode: a tap anywhere on the card toggles the pick (design B5).
       // The checkbox is the control for the keyboard and screen readers.
-      {...(selectMode && onCheckboxToggle
+      // Not while the card is disabled or pending (main session review L4
+      // of tasks B.7 and B.8).
+      {...(selectMode && onCheckboxToggle && !selectLocked
         ? { onClick: () => onCheckboxToggle() }
         : {})}
       className={cn(
@@ -206,16 +211,17 @@ export function ItemCard({
         isAmountControllable ? (onAmountEdit ? 'mr-16' : 'mr-28') : '',
       )}
     >
+      {/* Select mode shows no spinner: no list saves one card at a time
+          there (main session review L5 of tasks B.7 and B.8). A pending card
+          keeps its checkbox, turned off. */}
       {onCheckboxToggle &&
-        (isPending ? (
+        (isPending && !selectMode ? (
           <Loader2
             className="h-4 w-4 animate-spin [transform-box:fill-box] absolute -ml-10"
             aria-label={
-              selectMode
-                ? t('pantry.bulkEdit.savingItem', { name: itemName })
-                : isChecked
-                  ? t('common.removingName', { name: itemName })
-                  : t('common.addingName', { name: itemName })
+              isChecked
+                ? t('common.removingName', { name: itemName })
+                : t('common.addingName', { name: itemName })
             }
           />
         ) : (
@@ -225,7 +231,7 @@ export function ItemCard({
             // The card's own click toggles in Select mode; this click must
             // not reach it, or one tap toggles twice
             {...(selectMode ? { onClick: (e) => e.stopPropagation() } : {})}
-            disabled={disabled}
+            disabled={disabled || selectLocked}
             aria-describedby={controlsDescribedBy}
             aria-label={
               selectMode
