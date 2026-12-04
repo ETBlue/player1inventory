@@ -715,6 +715,50 @@ export function unitToggleScale({
   return (value) => Math.round(value * factor * 1000) / 1000
 }
 
+// The amounts the quick edit dialog holds in the tracked unit: the three
+// per-location numbers and the consume amount.
+export interface TrackedAmounts extends TrackedQuantities {
+  consumeAmount: number
+}
+
+// The dialog's amounts in `targetUnit`, worked out from the amounts in the
+// item's STORED unit (review of the quick edit settings UX, 2026-12-04,
+// decision Q15). The three per-location numbers use
+// `convertTrackedQuantities`, the rule `planItemSettingsChange` uses for
+// every OTHER location, so the active location gets the same numbers. The
+// consume amount uses `unitToggleScale`, the Info tab's rule.
+//
+// - `targetUnit` is the stored unit: the stored amounts, exactly. No inverse
+//   scale, so switching away and back never gives 99.999 for 100.
+// - Nothing converts (no measurement unit, no package size above 0): the
+//   stored amounts, unchanged. They convert as soon as both are there.
+export function amountsInTrackedUnit(
+  stored: TrackedAmounts,
+  {
+    storedUnit,
+    targetUnit,
+    amountPerPackage,
+    hasMeasurementUnit,
+  }: {
+    storedUnit: 'package' | 'measurement'
+    targetUnit: 'package' | 'measurement'
+    amountPerPackage: number | string | undefined
+    hasMeasurementUnit: boolean
+  },
+): TrackedAmounts {
+  if (targetUnit === storedUnit) return stored
+  const scale = unitToggleScale({
+    toMeasurement: targetUnit === 'measurement',
+    amountPerPackage,
+    hasMeasurementUnit,
+  })
+  const tracked = scale
+    ? convertTrackedQuantities(stored, Number(amountPerPackage), targetUnit)
+    : null
+  if (!scale || !tracked) return stored
+  return { ...tracked, consumeAmount: scale(stored.consumeAmount) }
+}
+
 // The changed settings in the groups of the item form, for the quick edit
 // confirm (owner request 6 of 2026-12-04, design decision Q14): each group
 // is its heading key and the label keys of its CHANGED fields, in form

@@ -264,6 +264,75 @@ describe('Quick edit stock settings, cloud', APP_TEST_TIMEOUT, () => {
     ])
   })
 
+  // Review finding 1 of 2026-12-04: the switch moved first, the unit and
+  // the package size typed after it. Both writes must hold grams for the
+  // active location, the same as for LOC_B.
+  it('user sends grams for the active location too when the unit and the package size are typed after the switch', async () => {
+    // Given Flour in packs with no measurement unit, at both locations
+    renderPantry()
+
+    // When the user turns Track in measurement on, types g and 1000, Update,
+    // Apply
+    const { user, dialog } = await openSettings()
+    await user.click(
+      within(dialog).getByRole('switch', { name: /Track in measurement/ }),
+    )
+    await user.type(
+      within(dialog).getByLabelText('Measurement Unit', { exact: true }),
+      'g',
+    )
+    await user.keyboard('{Escape}')
+    await user.type(
+      within(dialog).getByLabelText(/^Amount per Package/),
+      '1000',
+    )
+    await updateAndApply(user, dialog)
+
+    // Then the unit switch converts BOTH locations to grams
+    await waitFor(() =>
+      expect(order).toEqual([
+        'useApplyUnitSwitchMutation',
+        'useUpsertItemStockMutation',
+      ]),
+    )
+    const input = cloudServer.calls.useApplyUnitSwitchMutation?.[0]?.input as
+      | { stockConversions?: unknown }
+      | undefined
+    const conversions = input?.stockConversions
+    expect(conversions).toEqual([
+      {
+        locationId: LOC_A,
+        quantities: {
+          unpackedQuantity: 500,
+          targetQuantity: 2500,
+          refillThreshold: 1500,
+        },
+      },
+      {
+        locationId: LOC_B,
+        quantities: {
+          unpackedQuantity: 0,
+          targetQuantity: 3500,
+          refillThreshold: 1000,
+        },
+      },
+    ])
+    // And the stock write of the active location holds the same grams
+    expect(cloudServer.calls.useUpsertItemStockMutation).toEqual([
+      {
+        itemId: 'item-flour',
+        locationId: LOC_A,
+        input: {
+          packedQuantity: 2,
+          unpackedQuantity: 500,
+          targetQuantity: 2500,
+          refillThreshold: 1500,
+          isActive: true,
+        },
+      },
+    ])
+  })
+
   // Quick edit settings UX (design
   // `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
   // decisions Q3 and Q4): until 2026-12-04 Consumable was locked for an item

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  amountsInTrackedUnit,
   CONSUME_AMOUNT_MIN,
   calcNewDefault,
   calcRecipeDefaultAfterUnitSwitch,
@@ -1161,5 +1162,53 @@ describe('reseedEdits', () => {
       shed: { targetQuantity: '4', refillThreshold: '0' },
     }
     expect(reseedEdits(seed, seed, suggested)).toEqual(suggested)
+  })
+})
+
+describe('amountsInTrackedUnit', () => {
+  const stored = {
+    unpackedQuantity: 0.5,
+    targetQuantity: 2,
+    refillThreshold: 1,
+    consumeAmount: 0.1,
+  }
+  const settings = {
+    storedUnit: 'package' as const,
+    amountPerPackage: '500',
+    hasMeasurementUnit: true,
+  }
+
+  it('converts the stored amounts with the package size it is given', () => {
+    expect(
+      amountsInTrackedUnit(stored, { ...settings, targetUnit: 'measurement' }),
+    ).toEqual({
+      unpackedQuantity: 250,
+      targetQuantity: 1000,
+      refillThreshold: 500,
+      consumeAmount: 50,
+    })
+  })
+
+  it('gives the stored amounts back exactly for the stored unit', () => {
+    expect(
+      amountsInTrackedUnit(stored, { ...settings, targetUnit: 'package' }),
+    ).toBe(stored)
+  })
+
+  it('gives the stored amounts while there is no package size or no unit', () => {
+    expect(
+      amountsInTrackedUnit(stored, {
+        ...settings,
+        targetUnit: 'measurement',
+        amountPerPackage: '',
+      }),
+    ).toBe(stored)
+    expect(
+      amountsInTrackedUnit(stored, {
+        ...settings,
+        targetUnit: 'measurement',
+        hasMeasurementUnit: false,
+      }),
+    ).toBe(stored)
   })
 })

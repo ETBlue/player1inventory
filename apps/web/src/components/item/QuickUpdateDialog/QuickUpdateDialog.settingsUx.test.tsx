@@ -530,3 +530,173 @@ describe('QuickUpdateDialog — the confirm groups the changed fields (Q14)', ()
     ])
   })
 })
+
+// Review finding 1 of 2026-12-04: the active location must follow the FINAL
+// unit and package size, the same rule as every other location
+// (`planItemSettingsChange`). Until the fix the dialog converted its numbers
+// only when the switch moved, so a package size typed or changed after the
+// switch was missed for the active location only.
+describe('QuickUpdateDialog — the numbers follow the final package size', () => {
+  const measurementUnitInput = () =>
+    screen.getByLabelText('Measurement Unit', { exact: true })
+  const amountInput = () => screen.getByLabelText(/^Amount per Package/)
+  const activeAndGarage = (onSubmit: ReturnType<typeof submitSpy>) => {
+    const settings = elementAt(onSubmit.mock.calls, 0)[1]
+    const rowAfter = (id: string) =>
+      settings?.stockConversions.find((c) => c.locationId === id)?.after
+    return {
+      stock: elementAt(onSubmit.mock.calls, 0)[0],
+      settings,
+      kitchen: rowAfter('loc-kitchen'),
+      garage: rowAfter('loc-garage'),
+    }
+  }
+
+  it('user turns Track in measurement on, then types the unit and the package size, and the active location is saved in grams too', async () => {
+    // Given Flour in bags, with no measurement unit and no package size:
+    // target 4 here (Kitchen) and 6 in my Garage
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    const item = makeItem()
+    renderDialog(item, onSubmit, realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user turns Track in measurement on (nothing converts yet),
+    // then types g and 1000
+    await user.click(trackSwitch())
+    expect(targetInput('bag')).toHaveValue(4)
+    await user.type(measurementUnitInput(), 'g')
+    await user.keyboard('{Escape}')
+    await user.type(amountInput(), '1000')
+
+    // Then the dialog already shows the target in grams
+    expect(targetInput('g')).toHaveValue(4000)
+    expect(refillInput('g')).toHaveValue(1000)
+
+    // When the user presses Update and Apply
+    await user.click(updateButton())
+    await applyConfirm(user)
+
+    // Then Kitchen and my Garage are both saved in grams
+    const { stock, kitchen, garage } = activeAndGarage(onSubmit)
+    expect(kitchen?.targetQuantity).toBe(4000)
+    expect(garage?.targetQuantity).toBe(6000)
+    expect(stock.targetQuantity).toBe(4000)
+    expect(stock.refillThreshold).toBe(1000)
+  })
+
+  it('user sees the numbers convert when the measurement unit is typed last', async () => {
+    // Given Flour in bags, with no measurement unit and no package size
+    const user = userEvent.setup()
+    const item = makeItem()
+    renderDialog(item, submitSpy(), realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user turns the switch on, types 1000 (nothing converts: no
+    // unit yet), then types g
+    await user.click(trackSwitch())
+    await user.type(amountInput(), '1000')
+    expect(targetInput('bag')).toHaveValue(4)
+    await user.type(measurementUnitInput(), 'g')
+
+    // Then the target is in grams
+    expect(targetInput('g')).toHaveValue(4000)
+  })
+
+  it('user turns Track in measurement on, then changes the package size, and the active location follows the new size', async () => {
+    // Given Rice, 1000 g per bag, target 2 here and 3 in my Garage
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    const item = makeRice()
+    renderDialog(item, onSubmit, realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user turns the switch on (2 → 2000 g), then changes the
+    // package size to 500
+    await user.click(trackSwitch())
+    expect(targetInput('g')).toHaveValue(2000)
+    await user.clear(amountInput())
+    await user.type(amountInput(), '500')
+
+    // Then the dialog shows 2 bags of 500 g
+    expect(targetInput('g')).toHaveValue(1000)
+
+    // When the user presses Update and Apply
+    await user.click(updateButton())
+    await applyConfirm(user)
+
+    // Then Kitchen is 1000 g and my Garage 1500 g, and the consume amount
+    // (0.1 bag) is 50 g
+    const { stock, settings, kitchen, garage } = activeAndGarage(onSubmit)
+    expect(kitchen?.targetQuantity).toBe(1000)
+    expect(garage?.targetQuantity).toBe(1500)
+    expect(stock.targetQuantity).toBe(1000)
+    expect(settings?.updates.consumeAmount).toBe(50)
+  })
+
+  it('user keeps a number typed by hand after the switch when the package size changes', async () => {
+    // Given Rice, 1000 g per bag, target 2 and refill 1
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    const item = makeRice()
+    renderDialog(item, onSubmit, realPlanSettings(item))
+    await openSettings(user)
+
+    // When the user turns the switch on, types a target of 2500 g by hand,
+    // then changes the package size to 500
+    await user.click(trackSwitch())
+    await user.clear(targetInput('g'))
+    await user.type(targetInput('g'), '2500')
+    await user.clear(amountInput())
+    await user.type(amountInput(), '500')
+
+    // Then the typed target stays, and the refill (not typed) follows
+    expect(targetInput('g')).toHaveValue(2500)
+    expect(refillInput('g')).toHaveValue(500)
+
+    // And Apply saves the typed target for the active location
+    await user.click(updateButton())
+    await applyConfirm(user)
+    const { stock, kitchen } = activeAndGarage(onSubmit)
+    expect(kitchen?.targetQuantity).toBe(2500)
+    expect(kitchen?.refillThreshold).toBe(500)
+    expect(stock.targetQuantity).toBe(2500)
+  })
+})
+
+// Review finding 2 of 2026-12-04: moving the switch away and back must give
+// the stored numbers back exactly, not the inverse scale rounded to 3 places
+// (100 ml → 33.333 → 99.999).
+describe('QuickUpdateDialog — the switch back gives the stored numbers', () => {
+  it('user turns Track in measurement off and on again, and sees the stored numbers with Update off', async () => {
+    // Given Milk tracked in ml, 3 ml per bottle: 100 ml is 33.33… bottles
+    const user = userEvent.setup()
+    renderDialog(
+      makeMilk({
+        amountPerPackage: 3,
+        targetQuantity: 100,
+        refillThreshold: 50,
+        unpackedQuantity: 10,
+        consumeAmount: 1,
+      }),
+    )
+    await openSettings(user)
+
+    // When the user turns the switch off, then on again
+    await user.click(trackSwitch())
+    // (12 significant figures, the plan's rule for every location)
+    expect(targetInput('bottle')).toHaveValue(33.3333333333)
+    await user.click(trackSwitch())
+
+    // Then the stored numbers are back, and nothing counts as a change
+    expect(targetInput('ml')).toHaveValue(100)
+    expect(refillInput('ml')).toHaveValue(50)
+    expect(
+      screen.getByRole('spinbutton', { name: 'Unpacked (ml)' }),
+    ).toHaveValue(10)
+    expect(
+      screen.getByRole('spinbutton', { name: /amount per consume/i }),
+    ).toHaveValue(1)
+    expect(updateButton()).toBeDisabled()
+  })
+})

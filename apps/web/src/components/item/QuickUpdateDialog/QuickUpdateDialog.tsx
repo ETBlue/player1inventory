@@ -41,6 +41,7 @@ import { Label } from '@/components/ui/label'
 import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
+  amountsInTrackedUnit,
   CONVERSION_LOCK_NOTE_KEY,
   type ConversionEdits,
   changedSettingGroups,
@@ -56,6 +57,7 @@ import {
   type StockSettingsValues,
   storedExpirationMode,
   switchedToUnitOf,
+  type TrackedAmounts,
   unitToggleScale,
 } from '@/lib/itemSettingsChange'
 import {
@@ -192,6 +194,16 @@ export function QuickUpdateDialog({
       })
     | null
   >(null)
+  // While the tracked unit differs from the stored one (decision Q15): the
+  // dialog's amounts in the STORED unit, taken when the switch first moved
+  // (`stored`), and the amounts the dialog itself last worked out from them
+  // (`shown`). A field that still holds its `shown` value follows the
+  // package size and the measurement unit; a field the person changed by
+  // hand keeps their number. `null` while the unit is the stored one.
+  const [unitBase, setUnitBase] = useState<{
+    stored: TrackedAmounts
+    shown: TrackedAmounts
+  } | null>(null)
   const sharedLineId = useId()
   const groupIdBase = useId()
 
@@ -234,6 +246,7 @@ export function QuickUpdateDialog({
       setLocalDueDays(storedDueDaysText)
       setLocalThreshold(storedThresholdText)
       setBeforeNotConsumable(null)
+      setUnitBase(null)
       setSaveFailed(false)
       setConfirm(null)
     }
@@ -331,15 +344,108 @@ export function QuickUpdateDialog({
     setConsumeDraft(null)
   }
 
-  function handleTargetUnitChange(checked: boolean) {
-    const scale = scaleTo(checked)
-    if (scale) {
-      setLocalUnpacked(scale(localUnpacked))
-      setLocalTarget(scale(localTarget))
-      setLocalRefill(scale(localRefill))
-      setConsumeAmountNumber(scale(localConsumeAmount))
+  // The tracked amounts after a change of the tracked unit, the package size
+  // or the measurement unit (review of 2026-12-04, decision Q15). They are
+  // always worked out from the amounts in the STORED unit with the CURRENT
+  // settings (`amountsInTrackedUnit`), the rule the plan uses for every other
+  // location. So the active location never ends in a different scale, and
+  // the dialog shows before Update the numbers that will be saved.
+  //
+  // - A field the person changed by hand after the switch keeps their
+  //   number when the package size or the measurement unit changes.
+  // - Back to the stored unit: every field the person did not change gets
+  //   its stored number back exactly (no inverse scale, so no 99.999). A
+  //   field they changed is converted back with the package size of now.
+  function followUnit(next: {
+    targetUnit: 'package' | 'measurement'
+    amountPerPackage: string
+    measurementUnitNames: LocalizedNames
+  }) {
+    const current: TrackedAmounts = {
+      unpackedQuantity: localUnpacked,
+      targetQuantity: localTarget,
+      refillThreshold: localRefill,
+      consumeAmount: localConsumeAmount,
     }
-    setLocalTargetUnit(checked ? 'measurement' : 'package')
+    // The first move away from the stored unit takes the base: the
+    // dialog's amounts are in the stored unit then.
+    const base =
+      unitBase ??
+      (localTargetUnit === item.targetUnit
+        ? { stored: current, shown: current }
+        : null)
+    // No base: the unit was moved by Consumable off, which sets its own
+    // numbers (decision Q3). Nothing to follow.
+    if (!base) return
+    const hasMeasurementUnit = !!unit(next.measurementUnitNames)
+    const backToStored = next.targetUnit === item.targetUnit
+    const wanted = amountsInTrackedUnit(base.stored, {
+      storedUnit: item.targetUnit,
+      targetUnit: next.targetUnit,
+      amountPerPackage: next.amountPerPackage,
+      hasMeasurementUnit,
+    })
+    // A field changed by hand, on the way back to the stored unit.
+    const handBack = backToStored
+      ? unitToggleScale({
+          toMeasurement: next.targetUnit === 'measurement',
+          amountPerPackage: next.amountPerPackage,
+          hasMeasurementUnit,
+        })
+      : null
+    const pick = (key: keyof TrackedAmounts) => {
+      if (current[key] === base.shown[key]) return wanted[key]
+      if (handBack && localTargetUnit !== next.targetUnit)
+        return handBack(current[key])
+      return current[key]
+    }
+    const result: TrackedAmounts = {
+      unpackedQuantity: pick('unpackedQuantity'),
+      targetQuantity: pick('targetQuantity'),
+      refillThreshold: pick('refillThreshold'),
+      consumeAmount: pick('consumeAmount'),
+    }
+    setLocalUnpacked(result.unpackedQuantity)
+    setLocalTarget(result.targetQuantity)
+    setLocalRefill(result.refillThreshold)
+    if (result.consumeAmount !== localConsumeAmount) {
+      setConsumeAmountNumber(result.consumeAmount)
+    }
+    // A field changed by hand stays changed: its `shown` value is the one
+    // the dialog would have given it.
+    setUnitBase(backToStored ? null : { stored: base.stored, shown: wanted })
+  }
+
+  function handleTargetUnitChange(checked: boolean) {
+    const targetUnit = checked ? 'measurement' : 'package'
+    followUnit({
+      targetUnit,
+      amountPerPackage: localAmountPerPackage,
+      measurementUnitNames: localMeasurementUnitNames,
+    })
+    setLocalTargetUnit(targetUnit)
+  }
+
+  function handleAmountPerPackageChange(text: string) {
+    setLocalAmountPerPackage(text)
+    if (unitBase) {
+      followUnit({
+        targetUnit: localTargetUnit,
+        amountPerPackage: text,
+        measurementUnitNames: localMeasurementUnitNames,
+      })
+    }
+  }
+
+  function handleMeasurementUnitNamesChange(names: LocalizedNames) {
+    setLocalMeasurementUnitNames(names)
+    if (unitBase) {
+      followUnit({
+        targetUnit: localTargetUnit,
+        amountPerPackage: localAmountPerPackage,
+        measurementUnitNames: names,
+      })
+    }
   }
 
   // Consumable can be turned off for every item (owner request 2026-12-04,
@@ -629,7 +735,10 @@ export function QuickUpdateDialog({
   // The confirm's table (shelf design C29, C33, C34). The ACTIVE location's
   // row is set by the numbers typed in this dialog: the second write of
   // `useQuickUpdateSave` writes them. So the row shows those numbers as
-  // text, and they are also what the first write sends for it. A location
+  // text, and they are also what the first write sends for it. After a unit
+  // switch these numbers follow the FINAL unit and package size
+  // (`followUnit`, decision Q15), so they are in the same scale as every
+  // other location's row. A location
   // the person may not write is read-only, and Apply is off.
   const activeLocationId = item.locationId
   const activeRowAfter: TrackedQuantities | null = confirm
@@ -1122,10 +1231,12 @@ export function QuickUpdateDialog({
                             onTargetUnitChange={handleTargetUnitChange}
                             measurementUnitNames={localMeasurementUnitNames}
                             onMeasurementUnitNamesChange={
-                              setLocalMeasurementUnitNames
+                              handleMeasurementUnitNamesChange
                             }
                             amountPerPackage={localAmountPerPackage}
-                            onAmountPerPackageChange={setLocalAmountPerPackage}
+                            onAmountPerPackageChange={
+                              handleAmountPerPackageChange
+                            }
                             measurementUnitError={measurementUnitError}
                             amountPerPackageError={amountPerPackageError}
                             readOnly={!settingsAccess.canEdit || isPending}
