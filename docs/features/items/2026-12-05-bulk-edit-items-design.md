@@ -409,6 +409,86 @@ Counts, measured 2026-12-05 after task A.7: live guard fields **79** in `publish
 server tests **3417 / 104 files** (3402 / 104 before task A.6); cloud spec files **52 of 56**;
 `NEON_SPECS` **9** files.
 
+## As built: PR B (web, 2026-12-05)
+
+Built on `feature/bulk-edit-items-web` (tasks B.1 to B.11 of the plan, the review fixes of
+B.5 to B.8, and the main session review fixes M1, M2, L1 to L5 and T1 to T4 of B.7 and B.8).
+Not merged, not deployed. **Release only after PR A's server is deployed** (Railway shows
+the deployment of PR A's commit as active): the web document selects `bulkUpdateItems`.
+
+| Part | Where |
+|---|---|
+| the local batch and the cloud document | `db/operations.ts` (`bulkUpdateItemsBatch`), `apollo/operations/items.graphql` (`BulkUpdateItems`) |
+| the save hook | `useBulkUpdateItems` (`hooks/useItems.ts`) |
+| the pure rules | `lib/bulkItemEdit.ts`; the limits and error names in `lib/bulkUpdateErrors.ts` |
+| the dialog | `components/item/BulkEditDialog`, its reads in `hooks/useBulkItemEdit.ts` |
+| Select mode | `hooks/useSelectMode.ts`, `components/pantry/SelectModeBar`, `components/pantry/SelectModeButton`, `ItemCard`'s `selectMode` |
+| the four lists | `hooks/usePantryBulkEdit.ts`, used by `PantryListView`, `ShelfDetailView`, `VendorDetailView` and `RecipeDetailView` |
+| E2E | `e2e/tests/bulk-edit-items.spec.ts` (7 tests, `local` and `cloud`), 3 scans in `a11y.spec.ts` |
+
+What changed from this design while building it:
+
+- **Picks belong to one location** (main session review M1). When the active location
+  changes, or `canEditHere` turns false, Select mode ends and the dialog closes. The dialog
+  keeps the location of Update in `Pending`, so Apply writes where the confirm said.
+- **The Pantry list toolbar has two rows on a phone** (main session review M2). B2 kept it one
+  row. Measured: at 360 px the sort direction button was covered, at 320 px three buttons
+  were cut off. Below `sm` the sort, relations, filters and search buttons now go to a second
+  row (`ItemListToolbar`'s `stackOnPhone`); from `sm` up it is one row.
+- **Moving into "days from purchase" with Mixed days asks for the days** (review L1 of B.5 and
+  B.6), and a field typed and emptied still asks (main session review L1).
+- Update is off with 0 items (L2). The dialog says "Loading the stock…" until the fresh stock
+  read answers (L3); there is no Retry button: after a failed read the message asks to
+  reload.
+- A disabled or pending card does not toggle in Select mode (L4). The "Saving {name}"
+  spinner (`pantry.bulkEdit.savingItem`) is deleted (L5): no list saves one card at a time in
+  Select mode, so it could never show.
+- **Select all shown** sits in the bar (the design placed it nowhere in particular).
+- Leaving "days from purchase" sends `estimatedDueDays: null` (B18), so the confirm lists
+  "Expires in" too.
+
+### i18n: TW drafts to review
+
+Every key is under `pantry.bulkEdit`. The TW texts are drafts; the owner reviews them.
+
+| Key | EN | TW draft |
+|---|---|---|
+| `mixed` | Mixed | 不一致 |
+| `title_one` / `title_other` | Edit {{count}} item(s) | 編輯 {{count}} 個品項 |
+| `atLocation` | At {{location}} | 在{{location}} |
+| `onlyAtLocation` | Only at {{location}}. | 只套用到{{location}}。 |
+| `inEveryLocation` | In every location. | 套用到所有據點。 |
+| `memberNote` | Only a household owner or manager can change item settings. | 只有家庭擁有者或管理者可以變更品項設定。 |
+| `unitsDiffer` | These items are tracked in different units. Pick items tracked in packages only, or in one measurement unit, to change these numbers. | 這些品項的計算單位不同。請只選以包裝計算的品項，或只選同一個計量單位的品項，才能變更這些數量。 |
+| `consumableFirst` | Change Consumable first. Then change the numbers. | 請先變更「可消耗」，再變更這些數量。 |
+| `packs` | packs | 包 |
+| `reset` | Reset | 重設 |
+| `resetField` | Reset {{field}} | 重設{{field}} |
+| `targetField` | Target quantity | 目標數量 |
+| `refillField` | Refill threshold | 補貨門檻 |
+| `readsFailed` | Could not load the recipes or the stock of these items, so they cannot be saved. Reload the page to try again. | 無法載入這些品項的食譜或庫存，因此無法儲存。請重新載入頁面再試一次。 |
+| `nothingChanged` | Change a field to update the items. | 變更一個欄位後才能更新這些品項。 |
+| `confirmTitle_one` / `_other` | Change {{count}} item(s)? | 變更 {{count}} 個品項？ |
+| `confirm_one` / `_other` | This changes {{count}} item(s). | 這會變更 {{count}} 個品項。 |
+| `recipeAmounts_one` / `_other` | The amounts in {{count}} recipe(s) change too. | {{count}} 個食譜裡的數量也會變更。 |
+| `itemsHeading` | Items | 品項 |
+| `andMore_one` / `_other` | and {{count}} more | 還有 {{count}} 個 |
+| `conversionsTitle` | Converted amounts | 換算後的數量 |
+| `conversionsIntro` | These items become not consumable. Check the new numbers at each location. | 這些品項會改為不可消耗。請確認每個據點的新數量。 |
+| `next` | Next | 下一步 |
+| `numberError` | Enter a number, 0 or more. | 請輸入 0 或以上的數字。 |
+| `daysError` | Enter a whole number of days, 1 or more. | 請輸入 1 或以上的整數天數。 |
+| `select` | Select | 選取 |
+| `selectAllShown` | Select all shown | 選取所有顯示的品項 |
+| `selectedCount_one` / `_other` | {{count}} selected | 已選取 {{count}} 個 |
+| `selectItem` | Select {{name}} | 選取{{name}} |
+| `edit` | Edit | 編輯 |
+| `selectBar` | Selected items | 已選取的品項 |
+| `tooManyPicked` | You can edit up to {{max}} items at once. | 一次最多可編輯 {{max}} 個品項。 |
+| `tooLarge` | This edit is too large to save at once. Pick fewer items. | 這次編輯的內容太多，無法一次儲存。請少選一些品項。 |
+| `daysRequired` | Enter the days for these items. Their stored days differ. | 請輸入這些品項的天數。它們目前儲存的天數不同。 |
+| `loadingStock` | Loading the stock… | 正在載入庫存… |
+
 ## What the brief got wrong
 
 | The brief said | What was true | What was done instead |

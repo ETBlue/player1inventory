@@ -688,7 +688,7 @@ Done on this branch after B.8, one commit each, TDD, one mutation check each:
 | L3 | Update reads the built `changes`, not the draft |
 | L4 | The numbers typed on the converted amounts step are kept after a failed save |
 | L5 | After Next the confirm's Cancel takes the focus; `ExpirationFields` has an `errors` prop (each day field's error under it, `aria-invalid`, `aria-describedby`) |
-| L6 | `ItemCard` in Select mode: the whole card toggles, the checkbox toggles once, badges are not filters, the pending spinner says "Saving {name}" (`pantry.bulkEdit.savingItem`). The list callers already passed only stocked-here items and only shown ids; `bulkSelect.test.tsx` now also checks that Edit gets a hidden pick |
+| L6 | `ItemCard` in Select mode: the whole card toggles, the checkbox toggles once, badges are not filters, the pending spinner says "Saving {name}" (`pantry.bulkEdit.savingItem`; deleted again by the main session review L5 below). The list callers already passed only stocked-here items and only shown ids; `bulkSelect.test.tsx` now also checks that Edit gets a hidden pick |
 | L7 | No code change; a line in the design's *Risks* |
 | Tests | The "failed save" test's two checks that could not fail are replaced. New dialog tests: B17 recipe amounts, B18 `estimatedDueDays: null`, the package unit map, an invalid Expires in / Warning in |
 
@@ -726,6 +726,35 @@ the same with `--project=cloud` (without a11y), then the three group view specs.
 
 **Commit:** `test(e2e): bulk edit items from the pantry and the group views`
 
+As built (task B.9):
+
+- `e2e/tests/bulk-edit-items.spec.ts`, 7 tests (table and mutation checks in `e2e/CLAUDE.md`,
+  *`bulk-edit-items.spec.ts`*). The plan's tests 1 and 5 are one test: Jam is picked, hidden by
+  a search, and Select all shown adds the two shown items. The plan's 200 note is test 5
+  (local only, 201 items). Test 7 is new: every Pantry list toolbar button at 390, 360 and
+  320 px (the guard of the main session review M2).
+- The plan said the member view scan uses `checkDialogA11y`: it does, in test 6. The three
+  `a11y.spec.ts` scans share one helper, `scanBulkEdit`.
+- **The plan said to run the three group specs because the detail toolbar changed.** No
+  selector there needed a change (B.8 already found this). They ran in the final phase.
+- **Trap:** `PantryPage.searchFor` finds `getByRole('searchbox')`, and the toolbar's search
+  field is a plain text input. Test 1 fills it by its placeholder.
+- The plan's two named mutations (send the whole settings object; show the catalog sections
+  to a member) went red, and so did one per other test and one per scan kind.
+
+### Main session review of B.7 and B.8 (done before B.9 was committed)
+
+| Item | What was done |
+|---|---|
+| M1 | `usePantryBulkEdit` reads the active location and `canEditHere`; a change of location or a lost right ends Select mode and closes the dialog during that render; `active` and `dialogOpen` are false while `canEditHere` is false. `BulkEditDialog` keeps `locationId` in `Pending`. Unit tests: the location switcher and a live role change, per view (`bulkSelect.test.tsx`, which now reads the role with `useRoleOverride`), and Apply after the location changed (`BulkEditDialog.test.tsx`). No E2E: the unit tests drive the real switcher through the route |
+| M2 | Measured first in E2E (`elementFromPoint` at each button's edges): 390 px fine; 360 px the sort direction covered; 320 px the sort trigger, the sort direction and Search cut off. Fixed with `ItemListToolbar`'s `stackOnPhone` (a second row below `sm`), passed only by `PantryListView`. After: every button painted at all three widths. Guard: test 7 of the new spec |
+| L1 | A blank "Expires in" counts as not typed while moving into days mode with Mixed days |
+| L2 | `count === 0` turns Update off |
+| L3 | "Loading the stock…" (`pantry.bulkEdit.loadingStock`, TW draft 正在載入庫存…) while the fresh read is pending. No Retry: the failed-read message already says to reload |
+| L4 | A disabled or pending card does not toggle, and its checkbox is off |
+| L5 | Deleted: the Select mode spinner branch, `pantry.bulkEdit.savingItem` (EN and TW) and its test |
+| T1 to T4 | `bulkSelect.test.tsx`: an item outside the group stays out of Select all shown (3 detail views); an "Inactive here" row is pickable and in Select all shown (4 views); a tap on "1 vendor" picks the card. `useBulkItemEdit.test.tsx`: a failed fresh read gives `readsFailed: true` |
+
 ### B.10 Docs
 
 **Files:** `apps/web/src/components/CLAUDE.md` (the dialog, the bar, Select mode),
@@ -734,6 +763,12 @@ the same with `--project=cloud` (without a11y), then the three group view specs.
 `docs/INDEX.md` (status).
 
 **Commit:** `docs(items): record bulk edit PR B as built`
+
+As built (task B.10): `components/CLAUDE.md` (*Select mode and bulk edit*, `stackOnPhone`),
+`hooks/CLAUDE.md` (`useBulkItemEdit`, `useSelectMode`, `usePantryBulkEdit`),
+`routes/CLAUDE.md` (the pantry views), `e2e/CLAUDE.md` (the new spec, the cloud list count),
+the design's *As built: PR B* with the TW drafts, and `docs/INDEX.md`. Root `CLAUDE.md` quotes
+no count this PR changes.
 
 ### B.11 Final phase
 
