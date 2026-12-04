@@ -83,3 +83,23 @@ describe('StockSettingsFields stories smoke tests', () => {
     ).toHaveAccessibleDescription('Was: 1 pack')
   })
 })
+
+describe('StockSettingsFields Mixed story', () => {
+  const { Mixed } = composeStories(stories)
+
+  it('Mixed shows "Mixed" on all three settings', () => {
+    render(<Mixed />)
+    const mixed = i18n.t('pantry.bulkEdit.mixed')
+    expect(
+      screen.getByRole('switch', { name: 'Consumable' }),
+    ).toHaveAccessibleDescription(new RegExp(`${mixed}$`))
+    expect(screen.getByLabelText('Package Unit')).toHaveAttribute(
+      'placeholder',
+      mixed,
+    )
+    expect(screen.getByLabelText(/amount per consume/i)).toHaveAttribute(
+      'placeholder',
+      mixed,
+    )
+  })
+})

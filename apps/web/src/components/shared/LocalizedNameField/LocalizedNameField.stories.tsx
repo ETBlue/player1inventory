@@ -73,3 +73,16 @@ export const FoldOpenFromParent: Story = {
   globals: { locale: 'en' },
   args: { value: { en: 'Milk', tw: '牛奶' }, foldOpen: true },
 }
+
+// A bulk edit where the picked items hold different units (design
+// 2026-12-05, B9): the field is empty, with the placeholder "Mixed".
+export const Mixed: Story = {
+  args: {
+    id: 'packageUnit',
+    label: 'Package Unit',
+    value: {},
+    required: false,
+    inputClassName: '',
+    mixed: true,
+  },
+}

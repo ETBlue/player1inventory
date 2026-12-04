@@ -80,3 +80,36 @@ describe('ExpirationFields', () => {
     expect(screen.getByLabelText(/Warning in/)).toHaveAttribute('readonly')
   })
 })
+
+describe('ExpirationFields with Mixed values', () => {
+  it('user sees "Mixed" in the mode select, and only the warn field', () => {
+    // Given the picked items use different modes (bulk edit, design B9)
+    renderFields({
+      mixed: { expirationMode: true, expirationThreshold: true },
+    })
+
+    // Then the select shows "Mixed" and is described by it
+    const select = screen.getByLabelText('Calculate Expiration based on')
+    expect(select).toHaveTextContent('Mixed')
+    expect(select).toHaveAccessibleDescription('Mixed')
+    // "Expires in" counts only in one mode, so it is not shown; the warn
+    // field is, empty, with the Mixed placeholder and description
+    expect(screen.queryByLabelText(/Expires in/)).not.toBeInTheDocument()
+    const warn = screen.getByLabelText(/Warning in/)
+    expect(warn).toHaveAttribute('placeholder', 'Mixed')
+    expect(warn).toHaveAccessibleDescription(/Mixed/)
+  })
+
+  it('user sees "Mixed" in Expires in when only the days differ', () => {
+    renderFields({
+      expirationMode: 'days from purchase',
+      mixed: { estimatedDueDays: true },
+    })
+    const days = screen.getByLabelText(/Expires in/)
+    expect(days).toHaveAttribute('placeholder', 'Mixed')
+    expect(days).toHaveAccessibleDescription('Mixed')
+    expect(screen.getByLabelText(/Warning in/)).not.toHaveAttribute(
+      'placeholder',
+    )
+  })
+})

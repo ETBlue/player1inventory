@@ -301,6 +301,9 @@
       "noVendor": "No vendor",
       "noRecipe": "Not added to recipe",
       "noShelf": "Unsorted"
+    },
+    "bulkEdit": {
+      "mixed": "Mixed"
     }
   },
   "navigation": {

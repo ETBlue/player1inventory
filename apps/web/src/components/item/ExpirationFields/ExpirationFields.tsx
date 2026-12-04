@@ -1,4 +1,5 @@
 import { Calendar, Clock, InfinityIcon } from 'lucide-react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -35,6 +36,18 @@ export interface ExpirationFieldsProps {
   onExpirationThresholdChange: (value: string) => void
   // The select is disabled and both number fields are `readOnly`.
   readOnly: boolean
+  // The fields where the picked items of a bulk edit differ (design
+  // 2026-12-05 bulk edit items, B9, B18). A Mixed select shows "Mixed" and
+  // no mode; then only "Warning in" is shown, because "Expires in" counts
+  // in one mode only. A Mixed number field shows the placeholder "Mixed".
+  // Each names a hidden "Mixed" text in `aria-describedby`.
+  mixed?:
+    | {
+        expirationMode?: boolean | undefined
+        estimatedDueDays?: boolean | undefined
+        expirationThreshold?: boolean | undefined
+      }
+    | undefined
 }
 
 export function ExpirationFields({
@@ -46,8 +59,28 @@ export function ExpirationFields({
   expirationThreshold,
   onExpirationThresholdChange,
   readOnly,
+  mixed,
 }: ExpirationFieldsProps) {
   const { t } = useTranslation()
+  const mixedText = t('pantry.bulkEdit.mixed')
+  const baseId = useId()
+  const mixedIds = {
+    expirationMode: `${baseId}-mode-mixed`,
+    estimatedDueDays: `${baseId}-days-mixed`,
+    expirationThreshold: `${baseId}-threshold-mixed`,
+  }
+  const modeMixed = !!mixed?.expirationMode
+  // A hidden "Mixed" text, named by the field: a placeholder is not a label
+  const mixedNote = (field: keyof typeof mixedIds) =>
+    mixed?.[field] ? (
+      <span id={mixedIds[field]} className="sr-only">
+        {mixedText}
+      </span>
+    ) : null
+  const describedBy = (field: keyof typeof mixedIds) =>
+    mixed?.[field] ? { 'aria-describedby': mixedIds[field] } : {}
+  const mixedPlaceholder = (field: keyof typeof mixedIds) =>
+    mixed?.[field] ? { placeholder: mixedText } : {}
 
   return (
     <>
@@ -56,14 +89,18 @@ export function ExpirationFields({
           {t('items.form.expirationMode.label')}
         </Label>
         <Select
-          value={expirationMode}
+          // '' shows the placeholder, "Mixed"
+          value={modeMixed ? '' : expirationMode}
           onValueChange={(value: ExpirationMode) =>
             onExpirationModeChange(value)
           }
           disabled={readOnly}
         >
-          <SelectTrigger id={ids.expirationMode}>
-            <SelectValue />
+          <SelectTrigger
+            id={ids.expirationMode}
+            {...describedBy('expirationMode')}
+          >
+            <SelectValue {...(modeMixed ? { placeholder: mixedText } : {})} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="disabled">
@@ -88,16 +125,17 @@ export function ExpirationFields({
             </SelectItem>
           </SelectContent>
         </Select>
-        {expirationMode === 'date' && (
+        {mixedNote('expirationMode')}
+        {!modeMixed && expirationMode === 'date' && (
           <p className="text-xs text-foreground-muted">
             {t('items.form.expirationMode.dateHint')}
           </p>
         )}
       </div>
 
-      {expirationMode !== 'disabled' && (
+      {(modeMixed || expirationMode !== 'disabled') && (
         <div className="grid grid-cols-2 gap-4">
-          {expirationMode === 'days from purchase' && (
+          {!modeMixed && expirationMode === 'days from purchase' && (
             <div>
               <Label htmlFor={ids.estimatedDueDays}>
                 {t('items.form.estimatedDueDays.label')}{' '}
@@ -112,7 +150,10 @@ export function ExpirationFields({
                 min={1}
                 value={estimatedDueDays}
                 onChange={(e) => onEstimatedDueDaysChange(e.target.value)}
+                {...mixedPlaceholder('estimatedDueDays')}
+                {...describedBy('estimatedDueDays')}
               />
+              {mixedNote('estimatedDueDays')}
             </div>
           )}
           <div>
@@ -129,7 +170,10 @@ export function ExpirationFields({
               min={0}
               value={expirationThreshold}
               onChange={(e) => onExpirationThresholdChange(e.target.value)}
+              {...mixedPlaceholder('expirationThreshold')}
+              {...describedBy('expirationThreshold')}
             />
+            {mixedNote('expirationThreshold')}
             <p className="text-xs text-foreground-muted">
               {t('items.form.expirationThreshold.hint')}
             </p>

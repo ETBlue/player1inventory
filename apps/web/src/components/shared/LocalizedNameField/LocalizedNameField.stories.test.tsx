@@ -75,3 +75,15 @@ describe('LocalizedNameField stories smoke tests', () => {
     expect(foldSummary().closest('details')).toHaveAttribute('open')
   })
 })
+
+describe('LocalizedNameField Mixed story', () => {
+  const { Mixed } = composeStories(stories)
+
+  it('Mixed shows an empty field with the "Mixed" placeholder', () => {
+    render(<Mixed />)
+    const mixed = i18n.t('pantry.bulkEdit.mixed')
+    const input = screen.getByLabelText('Package Unit')
+    expect(input).toHaveValue('')
+    expect(input).toHaveAttribute('placeholder', mixed)
+  })
+})

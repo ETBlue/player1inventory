@@ -72,6 +72,17 @@ export interface StockSettingsFieldsProps {
   was?:
     | { packageUnit?: string | undefined; consumeAmount?: string | undefined }
     | undefined
+  // The fields where the picked items of a bulk edit differ (design
+  // 2026-12-05 bulk edit items, B9). Consumable shows "Mixed" after its
+  // label and names it in `aria-describedby`; the two text fields show the
+  // placeholder "Mixed" and name it the same way. Left out: nothing is Mixed.
+  mixed?:
+    | {
+        consumable?: boolean | undefined
+        packageUnit?: boolean | undefined
+        consumeAmount?: boolean | undefined
+      }
+    | undefined
 }
 
 export function StockSettingsFields({
@@ -91,11 +102,23 @@ export function StockSettingsFields({
   consumableNote,
   size = 'sm',
   was,
+  mixed,
 }: StockSettingsFieldsProps) {
   const { t } = useTranslation()
   const baseId = useId()
   const hintId = `${baseId}-consumable-hint`
   const consumableNoteId = `${baseId}-consumable-note`
+  const consumableMixedId = `${baseId}-consumable-mixed`
+  // Destructured, like `was` above, so the name read guard does not count
+  // the Mixed flag as a unit read
+  const { packageUnit: packageUnitMixed = false } = mixed ?? {}
+  const consumableDescribedBy = [
+    hintId,
+    consumableNote && consumableNoteId,
+    mixed?.consumable && consumableMixedId,
+  ]
+    .filter(Boolean)
+    .join(' ')
   const consumeAmountErrorId = `${baseId}-consume-amount-error`
   const consumeAmountWasId = `${ids.consumeAmount}-was`
   // Destructured, so the name read guard (`catalogNameReads.guard.test.ts`)
@@ -126,13 +149,19 @@ export function StockSettingsFields({
             checked={consumable}
             onCheckedChange={onConsumableChange}
             disabled={readOnly || consumableDisabled}
-            aria-describedby={
-              consumableNote ? `${hintId} ${consumableNoteId}` : hintId
-            }
+            aria-describedby={consumableDescribedBy}
           />
           <Label htmlFor={ids.consumable} className="cursor-pointer">
             {t('items.form.consumable.label')}
           </Label>
+          {mixed?.consumable && (
+            <span
+              id={consumableMixedId}
+              className="text-xs text-foreground-muted"
+            >
+              {t('pantry.bulkEdit.mixed')}
+            </span>
+          )}
         </div>
         <p id={hintId} className="text-xs text-foreground-muted">
           {t('items.form.consumable.hint')}
@@ -155,6 +184,7 @@ export function StockSettingsFields({
         // unit to show as the placeholder
         placeholder={t('items.form.packageUnit.placeholder')}
         description={packageUnitWas || undefined}
+        mixed={packageUnitMixed}
         {...packageUnitSuggestions}
       />
 
@@ -185,6 +215,7 @@ export function StockSettingsFields({
           increaseLabel={t('items.form.consumeAmount.increase')}
           readOnly={readOnly}
           size={size}
+          mixed={mixed?.consumeAmount ?? false}
           inputProps={{
             id: ids.consumeAmount,
             step: '0.01',

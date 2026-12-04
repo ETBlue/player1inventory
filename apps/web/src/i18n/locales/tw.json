@@ -301,6 +301,9 @@
       "noVendor": "未指定供應商",
       "noRecipe": "未加入食譜",
       "noShelf": "未放上貨架"
+    },
+    "bulkEdit": {
+      "mixed": "不一致"
     }
   },
   "navigation": {

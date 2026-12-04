@@ -396,3 +396,40 @@ describe('StockSettingsFields', () => {
     })
   })
 })
+
+describe('StockSettingsFields with Mixed values', () => {
+  it('user sees and hears "Mixed" on each field the picked items differ in', () => {
+    // Given the three settings differ across the picked items (bulk edit, B9)
+    renderFields({
+      consumable: false,
+      packageUnitNames: {},
+      consumeAmount: 0,
+      consumeAmountInputProps: {
+        value: '',
+        onChange: vi.fn(),
+        onBlur: vi.fn(),
+      },
+      consumeAmountUnit: undefined,
+      mixed: { consumable: true, packageUnit: true, consumeAmount: true },
+    })
+
+    // Then the switch shows "Mixed" after its label, in its description
+    const consumable = screen.getByRole('switch', { name: 'Consumable' })
+    expect(consumable).toHaveAccessibleDescription(/Mixed$/)
+    // And both fields have the placeholder and the description
+    const packageUnit = screen.getByLabelText('Package Unit')
+    expect(packageUnit).toHaveAttribute('placeholder', 'Mixed')
+    expect(packageUnit).toHaveAccessibleDescription('Mixed')
+    const consumeAmount = screen.getByLabelText(/amount per consume/i)
+    expect(consumeAmount).toHaveAttribute('placeholder', 'Mixed')
+    expect(consumeAmount).toHaveAccessibleDescription('Mixed')
+  })
+
+  it('user sees no "Mixed" without the prop', () => {
+    renderFields()
+    expect(screen.queryByText('Mixed')).not.toBeInTheDocument()
+    expect(
+      screen.getByLabelText('Package Unit'),
+    ).not.toHaveAccessibleDescription()
+  })
+})

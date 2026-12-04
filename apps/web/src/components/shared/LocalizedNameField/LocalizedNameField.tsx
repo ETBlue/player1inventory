@@ -111,6 +111,14 @@ export interface LocalizedNameFieldProps {
   foldOpen?: boolean | undefined
   /** Called with the new state when the fold opens or closes */
   onFoldOpenChange?: ((open: boolean) => void) | undefined
+  /**
+   * The picked items of a bulk edit hold different names (design 2026-12-05
+   * bulk edit items, B9). The app-language input shows the placeholder
+   * "Mixed" (it wins over every other placeholder), and names a hidden
+   * "Mixed" text, id `${id}-mixed`, in `aria-describedby`, after the
+   * `inputProps` id. The caller passes an empty map as `value`.
+   */
+  mixed?: boolean | undefined
 }
 
 export const LocalizedNameField = forwardRef<
@@ -136,6 +144,7 @@ export const LocalizedNameField = forwardRef<
     description,
     foldOpen,
     onFoldOpenChange,
+    mixed = false,
   },
   ref,
 ) {
@@ -154,6 +163,7 @@ export const LocalizedNameField = forwardRef<
     .filter((name): name is string => name !== undefined)
   const errorId = `${id}-error`
   const wasId = `${id}-was`
+  const mixedId = `${id}-mixed`
   const hasDescription =
     description !== undefined && description !== null && description !== ''
   // The order matters (design section 9): the caller's own id, then the
@@ -161,6 +171,7 @@ export const LocalizedNameField = forwardRef<
   const describedBy =
     [
       inputProps?.['aria-describedby'],
+      mixed ? mixedId : undefined,
       hasDescription ? wasId : undefined,
       shownError ? errorId : undefined,
     ]
@@ -177,7 +188,11 @@ export const LocalizedNameField = forwardRef<
           ref={ref}
           id={id}
           value={nameFieldText(value, language)}
-          placeholder={nameFieldPlaceholder(value, language) ?? placeholder}
+          placeholder={
+            mixed
+              ? t('pantry.bulkEdit.mixed')
+              : (nameFieldPlaceholder(value, language) ?? placeholder)
+          }
           onChange={(e) =>
             onChange(withNameFieldText(value, language, e.target.value))
           }
@@ -196,6 +211,11 @@ export const LocalizedNameField = forwardRef<
           {...inputProps}
           aria-describedby={describedBy}
         />
+        {mixed && (
+          <span id={mixedId} className="sr-only">
+            {t('pantry.bulkEdit.mixed')}
+          </span>
+        )}
         {hasDescription && (
           <p id={wasId} className="text-xs text-foreground-muted">
             {description}

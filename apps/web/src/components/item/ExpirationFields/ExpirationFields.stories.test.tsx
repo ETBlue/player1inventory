@@ -36,3 +36,18 @@ describe('ExpirationFields stories smoke tests', () => {
     ).toBeDisabled()
   })
 })
+
+describe('ExpirationFields Mixed story', () => {
+  const { Mixed } = composeStories(stories)
+
+  it('Mixed shows "Mixed" in the select and in the warn field', () => {
+    render(<Mixed />)
+    expect(
+      screen.getByLabelText('Calculate Expiration based on'),
+    ).toHaveTextContent('Mixed')
+    expect(screen.getByLabelText(/Warning in/)).toHaveAttribute(
+      'placeholder',
+      'Mixed',
+    )
+  })
+})
