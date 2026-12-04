@@ -19,6 +19,8 @@ const {
   PhoneHeight,
   NewTemplateTags,
   TagMenuOpen,
+  FromTagPage,
+  FromRecipePage,
 } = composeStories(stories)
 
 // setup.ts globally stubs `usePantryDataQuery` to always return
@@ -152,6 +154,26 @@ describe('NewItemDialog stories smoke tests', () => {
     expect(
       screen.getByRole('menuitemcheckbox', { name: 'Food & Dining new' }),
     ).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('FromTagPage says where the item goes and keeps the tag on', async () => {
+    render(<FromTagPage />)
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(
+      'It will get this tag: Refrigerated',
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Preservation: Refrigerated' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('option', { name: /Butter/ }),
+    ).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('FromRecipePage fixes Consumable on', async () => {
+    render(<FromRecipePage />)
+    const consumable = await screen.findByRole('switch', { name: 'Consumable' })
+    expect(consumable).toBeChecked()
+    expect(consumable).toBeDisabled()
   })
 
   it('NotConsumable hides the measurement fields', async () => {

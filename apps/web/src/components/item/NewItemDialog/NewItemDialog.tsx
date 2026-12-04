@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogMain,
@@ -114,6 +115,28 @@ function optionKey(opt: Option): string {
   return 'create'
 }
 
+/**
+ * Where the new item must end up, when Add Item opens from a search Create
+ * on another page (search Create design,
+ * `docs/features/items/2026-12-04-search-create-add-item-design.md`). With a
+ * context the dialog creates only: an existing item in the list is shown,
+ * but cannot be picked (D7).
+ */
+export interface NewItemDialogContext {
+  /** No stock row: `useCreateItem({ catalogOnly: true })` (D3) */
+  catalogOnly?: boolean | undefined
+  /** Tags shown checked and fixed in the tag menus, sent in the create (D1) */
+  tagIds?: readonly string[] | undefined
+  /** Vendors sent in the create; Add Item has no vendor field (D1) */
+  vendorIds?: readonly string[] | undefined
+  /** The Consumable switch is fixed to this value (D6) */
+  consumable?: boolean | undefined
+  /** Why the switch is fixed, under its hint */
+  consumableNote?: string | undefined
+  /** One line under the title: where the item goes ("…this recipe: X") */
+  note?: { text: string; name: string; nameClassName?: string } | undefined
+}
+
 interface NewItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -125,7 +148,11 @@ interface NewItemDialogProps {
    * pass this and handle navigation themselves.
    */
   onSuccess?: (item: PantryItem) => void
+  /** The page the dialog was opened from; see `NewItemDialogContext` */
+  context?: NewItemDialogContext | undefined
 }
+
+const NO_IDS: readonly string[] = []
 
 // The "Add" dialog is a searchable combobox over all items the user can access.
 // Typing filters the global catalog by name. Selecting an item already in the
@@ -136,6 +163,7 @@ export function NewItemDialog({
   onOpenChange,
   initialName = '',
   onSuccess,
+  context,
 }: NewItemDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -147,7 +175,15 @@ export function NewItemDialog({
   // `useAddItemToLocation` is dual-mode, sending `addItemToLocation` in cloud
   // rather than writing Dexie. Nothing below branches on the data mode.
   const { activeLocation } = useActiveLocation()
-  const createItem = useCreateItem()
+  // With a context the dialog only creates (D7)
+  const createOnly = context !== undefined
+  const lockedTagIds = context?.tagIds ?? NO_IDS
+  const contextVendorIds = context?.vendorIds ?? NO_IDS
+  // The page fixed the Consumable switch (D6)
+  const fixedConsumable = context?.consumable
+  const createItem = useCreateItem(
+    context?.catalogOnly ? { catalogOnly: true } : undefined,
+  )
   const addItemToLocation = useAddItemToLocation()
   // The full accessible catalog: every global Item joined with active-location
   // stock. `stockId` is undefined when the item is not stocked here yet.
@@ -186,7 +222,7 @@ export function NewItemDialog({
   const [nameFoldOpen, setNameFoldOpen] = useState(false)
 
   // ── Stock Settings (design B2, T15): the create defaults ──
-  const [consumable, setConsumable] = useState(true)
+  const [consumable, setConsumable] = useState(fixedConsumable ?? true)
   const [packageUnitNames, setPackageUnitNames] = useState<LocalizedNames>({})
   const [consumeAmount, setConsumeAmount] = useState(1)
   // The typed text of the consume amount while it is not a number yet
@@ -396,7 +432,7 @@ export function NewItemDialog({
   // The stored tags that are on: the ones turned on by hand, and the ones a
   // selected template key matches
   const shownTagIds = union(
-    selectedTagIds,
+    union(lockedTagIds, selectedTagIds),
     keyMatches.flatMap((match) =>
       match.tagId !== undefined && selectedTagKeys.includes(match.key)
         ? [match.tagId]
@@ -404,6 +440,8 @@ export function NewItemDialog({
     ),
   )
   const toggleTag = (tagId: string) => {
+    // The page's own tag stays on (D1, D2)
+    if (lockedTagIds.includes(tagId)) return
     if (shownTagIds.includes(tagId)) {
       setSelectedTagIds((ids) => ids.filter((id) => id !== tagId))
       // A template key that matches this tag turns off with it
@@ -514,6 +552,7 @@ export function NewItemDialog({
   // Consumable off: tracked in packages, like `ItemForm` (a new item has no
   // stock to convert)
   const handleConsumableChange = (checked: boolean) => {
+    if (fixedConsumable !== undefined) return
     if (!checked) setTargetUnit('package')
     setConsumable(checked)
   }
@@ -557,7 +596,10 @@ export function NewItemDialog({
   // list is in flight. The sibling dialog in items/$id/stock.tsx guards the
   // same way (PR D review m-5).
   const alreadyStockedExactMatch =
-    trimmed.length > 0 && exactMatchItem?.stockId && activeLocation
+    !createOnly &&
+    trimmed.length > 0 &&
+    exactMatchItem?.stockId &&
+    activeLocation
       ? exactMatchItem
       : undefined
 
@@ -572,9 +614,11 @@ export function NewItemDialog({
 
   // Selectable options exclude items already stocked in the active location —
   // in both modes, since `stockId` now means the same thing in both.
+  // With a context no existing item can be picked (D7): a pick would stock
+  // it here and skip the page's own write.
   const isSelectable = useCallback(
-    (opt: Option) => opt.kind !== 'item' || !opt.item.stockId,
-    [],
+    (opt: Option) => opt.kind !== 'item' || (!createOnly && !opt.item.stockId),
+    [createOnly],
   )
 
   // Keep the highlight on the SAME option whenever the option set changes,
@@ -612,7 +656,7 @@ export function NewItemDialog({
     setNames({})
     setPicked(false)
     setNameFoldOpen(false)
-    setConsumable(true)
+    setConsumable(fixedConsumable ?? true)
     setPackageUnitNames({})
     setConsumeAmount(1)
     setConsumeDraft(undefined)
@@ -695,7 +739,8 @@ export function NewItemDialog({
         // a pick: the whole map, the other language kept (T23).
         names: namesForCreate(trimmed, language, picked ? names : {}),
         tagIds,
-        vendorIds: [],
+        // The page's vendor (cart, vendor Items tab), D1
+        vendorIds: [...contextVendorIds],
         // The Stock Settings section (T15). A non-consumable item counts
         // whole packages, so it is always tracked in packages.
         consumable,
@@ -852,6 +897,17 @@ export function NewItemDialog({
       <DialogContent className="flex flex-col max-h-[calc(100%-2rem)]">
         <DialogHeader>
           <DialogTitle>{t('items.addDialog.title')}</DialogTitle>
+          {/* Where the item will go (search Create design, D1). The name
+              keeps its own casing class: a tag or recipe name is shown in
+              title case, a vendor or shelf name as stored. */}
+          {context?.note && (
+            <DialogDescription>
+              {context.note.text}{' '}
+              <span className={context.note.nameClassName}>
+                {context.note.name}
+              </span>
+            </DialogDescription>
+          )}
         </DialogHeader>
         <DialogMain className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1">
           {showSections && (
@@ -939,7 +995,8 @@ export function NewItemDialog({
                         </div>
                       )
                     }
-                    const stocked = !!opt.item.stockId
+                    // With a context an existing item cannot be picked (D7)
+                    const stocked = createOnly || !!opt.item.stockId
                     return (
                       // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
                       // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
@@ -967,7 +1024,9 @@ export function NewItemDialog({
                         {stocked && (
                           <span className="flex items-center gap-1 text-xs normal-case shrink-0">
                             <Check className="h-3 w-3" />
-                            {t('items.addDialog.alreadyStocked')}
+                            {createOnly
+                              ? t('items.addDialog.alreadyInCatalog')
+                              : t('items.addDialog.alreadyStocked')}
                           </span>
                         )}
                       </div>
@@ -1018,6 +1077,11 @@ export function NewItemDialog({
                 {t('items.createReadOnly')}
               </p>
             )}
+            {createOnly && hasExactMatch && (
+              <p className="text-sm text-foreground-muted">
+                {t('items.addDialog.alreadyExists')}
+              </p>
+            )}
             {alreadyStockedExactMatch && (
               <p className="text-sm text-foreground-muted">
                 {t('items.addDialog.alreadyStockedHere', {
@@ -1060,6 +1124,8 @@ export function NewItemDialog({
                 }
                 consumeAmountError={consumeAmountError}
                 readOnly={false}
+                consumableDisabled={fixedConsumable !== undefined}
+                consumableNote={context?.consumableNote}
                 was={{
                   packageUnit: was('packageUnitNames'),
                   consumeAmount: was('consumeAmount'),
@@ -1121,6 +1187,7 @@ export function NewItemDialog({
                             shownIds={shownIds}
                             onToggle={toggleBadge}
                             describedBy={createsTags ? noteId : undefined}
+                            lockedIds={lockedTagIds}
                           />
                         ))}
                         {/* A tag type the household lacks: a new row,
