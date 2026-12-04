@@ -1,16 +1,293 @@
 import { GraphQLError } from 'graphql'
-import type { Resolvers } from '../generated/graphql.js'
+import { type LocalizedNames, sameTrackingUnit } from '@p1i/types'
+import {
+  requireCatalogIds,
+  requireCatalogRole,
+  requireLocationInHousehold,
+  requireLocationItems,
+  requireLocationRole,
+} from '../lib/authz.js'
+import { unitNamesForWrite } from '../lib/catalogNames.js'
+import { nonConsumableItemIds } from '../lib/consumable.js'
+import { prisma } from '../lib/prisma.js'
+import { requireRecipeUpdates } from '../lib/recipeUpdates.js'
+import {
+  checkStockConversions,
+  requireStockConversions,
+  type StockConversion,
+} from '../lib/stockConversions.js'
+import type { BulkUpdateItemsInput, Resolvers } from '../generated/graphql.js'
+import type { Context } from '../context.js'
+import { toExpirationMode } from './item.resolver.js'
 
-// `bulkUpdateItems`: many items, one change, one transaction (design
-// docs/features/items/2026-12-05-bulk-edit-items-design.md, section 6).
+// ══════════════════════════════════════════════════════════════════════════
+// `bulkUpdateItems`: many items, one change, one transaction.
+// ══════════════════════════════════════════════════════════════════════════
 //
-// A STUB until task A.4 of the plan
-// (docs/features/items/2026-12-05-bulk-edit-items-plan.md). It exists so the
-// schema field has a resolver: `lib/mutationRoleCache.test.ts` fails on a
-// Mutation field with no resolver. It writes nothing.
+// Design: docs/features/items/2026-12-05-bulk-edit-items-design.md, section 6.
+// Plan: docs/features/items/2026-12-05-bulk-edit-items-plan.md, tasks A.4 to
+// A.6.
+//
+// Every check runs BEFORE the transaction, in the design's order, so a
+// refused call writes nothing even if a rollback were broken. The numbers in
+// the comments below are the design's check numbers.
+
+/** At most this many items in one call (check 2). */
+export const MAX_BULK_ITEMS = 200
+/** At most this many stock conversions in one call (check 2). */
+export const MAX_BULK_CONVERSIONS = 1000
+/** At most this many recipe lists in one call (check 2). */
+export const MAX_BULK_RECIPES = 200
+
+/** `extensions.reason` of each refusal this file adds. */
+export const BULK_LIMIT = 'BULK_LIMIT'
+export const NOTHING_TO_CHANGE = 'NOTHING_TO_CHANGE'
+export const NOT_STOCKED_HERE = 'NOT_STOCKED_HERE'
+export const UNITS_DIFFER = 'UNITS_DIFFER'
+
+function badInput(message: string, extensions: Record<string, unknown> = {}): GraphQLError {
+  return new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT', ...extensions } })
+}
+
+type Settings = NonNullable<BulkUpdateItemsInput['settings']>
+type Stock = NonNullable<BulkUpdateItemsInput['stock']>
+
+/**
+ * The settings keys that WRITE something.
+ *
+ * | Key | Writes when |
+ * |---|---|
+ * | `estimatedDueDays`, `expirationThreshold` | the key is present: a number sets it, `null` CLEARS it (nullable columns) |
+ * | `packageUnitNames` | not `null`: a list sets the map, `[]` clears the unit |
+ * | `consumable`, `consumeAmount`, `expirationMode` | not `null`: NOT NULL columns, so `null` means "not changed" |
+ *
+ * The same rule as `updateItem`'s `buildItemUpdateData`
+ * (docs/features/items/2026-12-05-bug-update-item-null-does-not-clear.md).
+ */
+export function settingsKeysThatWrite(settings: Settings | null | undefined): (keyof Settings)[] {
+  if (!settings) return []
+  const keys: (keyof Settings)[] = []
+  for (const key of ['estimatedDueDays', 'expirationThreshold'] as const) {
+    if (settings[key] !== undefined) keys.push(key)
+  }
+  for (const key of ['packageUnitNames', 'consumable', 'consumeAmount', 'expirationMode'] as const) {
+    if (settings[key] != null) keys.push(key)
+  }
+  return keys
+}
+
+/** The stock keys that write something. All three columns are NOT NULL. */
+function stockKeysThatWrite(stock: Stock | null | undefined): (keyof Stock)[] {
+  if (!stock) return []
+  return (['targetQuantity', 'refillThreshold', 'isActive'] as const).filter((key) => stock[key] != null)
+}
+
+/** What the checks found, for the write. */
+export type CheckedBulkUpdate = {
+  householdId: string
+  itemIds: string[]
+}
+
+/**
+ * Checks 1 to 11 of the design (section 6, *Checks*). Throws on the first
+ * refusal. Reads only; writes nothing.
+ */
+export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput): Promise<CheckedBulkUpdate> {
+  const settings = input.settings ?? null
+  const stock = input.stock ?? null
+  const perItem = input.perItem ?? []
+  const conversions = input.stockConversions ?? []
+  const recipeUpdates = input.recipeUpdates ?? []
+  const itemIds = [...input.itemIds]
+
+  // ── 1. The role (owner answer O4) ──
+  //
+  // Catalog fields need household `manager`. A call with ONLY location
+  // fields (`stock`) needs only `member`, which finds the household the
+  // items must be in. Location rights are check 5. A settings key sent as
+  // `null` still counts as a catalog field here: the caller asked for one.
+  const settingsGiven = settings != null && Object.values(settings).some((v) => v !== undefined)
+  const catalogFields =
+    settingsGiven || perItem.length > 0 || conversions.length > 0 || recipeUpdates.length > 0
+  const householdId = await requireCatalogRole(ctx, catalogFields ? 'manager' : 'member')
+
+  // ── 2. The limits ──
+  if (itemIds.length === 0 || itemIds.length > MAX_BULK_ITEMS) {
+    throw badInput(`Pick 1 to ${MAX_BULK_ITEMS} items.`, { reason: BULK_LIMIT })
+  }
+  if (new Set(itemIds).size !== itemIds.length) {
+    throw badInput('An item is picked twice.', { reason: BULK_LIMIT })
+  }
+  if (conversions.length > MAX_BULK_CONVERSIONS) {
+    throw badInput(`At most ${MAX_BULK_CONVERSIONS} stock conversions.`, { reason: BULK_LIMIT })
+  }
+  if (recipeUpdates.length > MAX_BULK_RECIPES) {
+    throw badInput(`At most ${MAX_BULK_RECIPES} recipe updates.`, { reason: BULK_LIMIT })
+  }
+
+  // ── 3. Something to write ──
+  const settingsWrites = settingsKeysThatWrite(settings)
+  const stockWrites = stockKeysThatWrite(stock)
+  if (
+    settingsWrites.length === 0 &&
+    stockWrites.length === 0 &&
+    conversions.length === 0 &&
+    recipeUpdates.length === 0
+  ) {
+    throw badInput('Nothing to change.', { reason: NOTHING_TO_CHANGE })
+  }
+
+  // ── 4. Every item, and every item a recipe list names, is the household's ──
+  //
+  // Another household's id: FORBIDDEN. An id no row holds: BAD_USER_INPUT.
+  const recipeItemIds = recipeUpdates.flatMap((update) => update.items.map((i) => i.itemId))
+  await requireCatalogIds(ctx, householdId, 'item', [...new Set([...itemIds, ...recipeItemIds])])
+
+  // ── 5. The location of `stock` ──
+  //
+  // `stock` and `locationId` come together. `participant` there, a location
+  // of THIS household (a person in two households holds roles in both), and
+  // every item in its household.
+  const locationId = input.locationId ?? null
+  if ((stock == null) !== (locationId == null)) {
+    throw badInput('`stock` and `locationId` must be sent together.')
+  }
+  if (locationId != null) {
+    await requireLocationRole(ctx, locationId, 'participant')
+    await requireLocationInHousehold(ctx, locationId, householdId)
+    await requireLocationItems(ctx, locationId, itemIds)
+
+    // ── 6. Every item is stocked there ──
+    //
+    // A bulk edit never adds an item to a location (design B4).
+    const rows = await prisma.itemStock.findMany({
+      where: { itemId: { in: itemIds }, locationId },
+    })
+    const stocked = new Set(rows.map((row) => row.itemId))
+    const missing = itemIds.filter((id) => !stocked.has(id))
+    if (missing.length > 0) {
+      throw badInput(`Not stocked at this location: ${missing.join(', ')}`, {
+        reason: NOT_STOCKED_HERE,
+        itemIds: missing,
+      })
+    }
+  }
+
+  // ── 7. The per-item overrides ──
+  if (perItem.length > 0) {
+    if (settings?.consumable !== false) {
+      throw badInput('`perItem` is only for turning Consumable off.')
+    }
+    if (settings.consumeAmount != null) {
+      throw badInput('`perItem` cannot be sent with `settings.consumeAmount`.')
+    }
+    const picked = new Set(itemIds)
+    const seen = new Set<string>()
+    for (const row of perItem) {
+      if (!picked.has(row.itemId)) throw badInput(`\`perItem\` names an item that is not picked: ${row.itemId}`)
+      if (seen.has(row.itemId)) throw badInput(`\`perItem\` names an item twice: ${row.itemId}`)
+      seen.add(row.itemId)
+      if (row.targetUnit != null && row.targetUnit !== 'package') {
+        throw badInput("`perItem.targetUnit` can only be 'package'.")
+      }
+    }
+  }
+
+  // ── 8. The values themselves ──
+  //
+  // An unknown name language (UNKNOWN_NAME_LANGUAGE) and an unknown
+  // expiration mode (UNKNOWN_EXPIRATION_MODE). Both helpers throw; their
+  // answers are built again for the write.
+  if (settings?.packageUnitNames != null) {
+    unitNamesForWrite('packageUnit', { names: settings.packageUnitNames })
+  }
+  toExpirationMode(settings?.expirationMode)
+
+  // ── 9. The stock conversions ──
+  //
+  // Each for a picked item, one per (item, location), none at the location
+  // `stock` writes. Then `participant` on EVERY named location (one location
+  // below that refuses the whole call: the applyUnitSwitch rule).
+  const conversionsByItem = new Map<string, StockConversion[]>()
+  if (conversions.length > 0) {
+    const picked = new Set(itemIds)
+    const pairs = new Set<string>()
+    for (const conversion of conversions) {
+      if (!picked.has(conversion.itemId)) {
+        throw badInput(`A stock conversion names an item that is not picked: ${conversion.itemId}`)
+      }
+      const pair = `${conversion.itemId}\u0000${conversion.locationId}`
+      if (pairs.has(pair)) throw badInput('A stock conversion names one item and location twice.')
+      pairs.add(pair)
+      if (locationId != null && conversion.locationId === locationId) {
+        throw badInput('A stock conversion names the location `stock` already writes.')
+      }
+      const list = conversionsByItem.get(conversion.itemId) ?? []
+      list.push({ locationId: conversion.locationId, quantities: conversion.quantities })
+      conversionsByItem.set(conversion.itemId, list)
+    }
+    for (const [itemId, list] of conversionsByItem) {
+      await requireStockConversions(ctx, itemId, list)
+    }
+  }
+
+  // ── 9b. The same tracking unit (design B10, owner answer O2) ──
+  //
+  // A target, a refill or a consume amount is one number for every item, so
+  // every item must count in the same kind of unit. Read from the STORED
+  // items, with the shared rule the web uses too.
+  if (stock?.targetQuantity != null || stock?.refillThreshold != null || settings?.consumeAmount != null) {
+    const rows = await prisma.item.findMany({
+      where: { id: { in: itemIds }, householdId },
+      select: { id: true, targetUnit: true, measurementUnitNames: true },
+    })
+    const units = rows.map((row) => ({
+      targetUnit: row.targetUnit,
+      measurementUnitNames: row.measurementUnitNames as LocalizedNames | null,
+    }))
+    if (!sameTrackingUnit(units)) {
+      throw badInput('These items are tracked in different units.', { reason: UNITS_DIFFER })
+    }
+  }
+
+  // ── 10. The stock numbers (design C32, B11) ──
+  //
+  // An item that ends NOT consumable counts whole pieces and has no opened
+  // stock. "Ends not consumable": `settings.consumable === false`, or no
+  // change and the stored item is not consumable. The `stock` numbers are
+  // checked the same way, as one conversion per item at `locationId`.
+  const stockNumbers =
+    stock?.targetQuantity != null || stock?.refillThreshold != null
+      ? { targetQuantity: stock.targetQuantity, refillThreshold: stock.refillThreshold }
+      : null
+  if (conversionsByItem.size > 0 || stockNumbers != null) {
+    const storedNotConsumable =
+      settings?.consumable == null ? await nonConsumableItemIds(householdId, itemIds) : new Set<string>()
+    for (const itemId of itemIds) {
+      const leavesNonConsumable = settings?.consumable === false || storedNotConsumable.has(itemId)
+      const list = [...(conversionsByItem.get(itemId) ?? [])]
+      if (stockNumbers != null && locationId != null) list.push({ locationId, quantities: stockNumbers })
+      checkStockConversions(list, { leavesNonConsumable })
+    }
+  }
+
+  // ── 11. The recipe lists ──
+  //
+  // Each recipe is the household's, and no list ATTACHES a non-consumable
+  // item. Every picked item counts as it will be after this call.
+  await requireRecipeUpdates(householdId, recipeUpdates, {
+    itemIds,
+    consumable: settings?.consumable,
+  })
+
+  return { householdId, itemIds }
+}
+
 export const itemBulkResolvers: Resolvers = {
   Mutation: {
-    bulkUpdateItems: async () => {
+    bulkUpdateItems: async (_, { input }, ctx) => {
+      await checkBulkUpdate(ctx, input)
+      // The write is task A.5 of the plan.
       throw new GraphQLError('Not implemented', {
         extensions: { code: 'NOT_IMPLEMENTED' },
       })

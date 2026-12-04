@@ -73,7 +73,7 @@ not consumable at once.
 | B15 | **The confirm.** Always shown before the save. One sentence: "This changes {count} items." Then the changed fields under their group heading (`h3` + `ul`, quick edit Q14): "At {location}" (Target, Refill, Active here), "Stock Settings", "Advanced Stock Settings". The "At {location}" group says "Only at {location}"; the other groups say "In every location". Then the names of the picked items (a `ul`; more than 10 shows the first 10 and "and {n} more"). Owner default D8 named only "in all locations"; that is not true for the first group (see *What the brief got wrong*) |
 | B16 | **Package unit** (owner default D9). It sets the unit NAME only. No amount depends on it, so nothing is converted. It is a name map in two languages, so the field is a `LocalizedNameField` with the "Other languages" fold. Update sends the WHOLE map to every item (`packageUnitNames`), so both languages end the same on every item. An empty map clears the unit. This is quick edit's write (`settingsToItemUpdates`). See open question O1 |
 | B17 | **Amount per Consume.** Changing it re-snaps every recipe amount of each picked item (`calcNewDefault`, the plan's `adjustments`). The web merges the adjustments of all picked items into ONE full item list per recipe (a recipe may hold several picked items), and sends them as recipe updates |
-| B18 | **Expiration.** The mode select, "Expires in" and "Warn before" are three fields, each with its own state (B9). Leaving "days from purchase" clears "Expires in" (quick edit Q10). Entering or leaving "date" mode writes no `dueDate` (quick edit Q9): a stored date stays; an item moved into "date" mode shows no date until one is set on its Stock tab |
+| B18 | **Expiration.** The mode select, "Expires in" and "Warn before" are three fields, each with its own state (B9). Leaving "days from purchase" clears "Expires in" (quick edit Q10): the web sends `estimatedDueDays: null`, and the server clears it. Emptying "Expires in" or "Warn before" sends `null` the same way. An unknown mode is refused (`UNKNOWN_EXPIRATION_MODE`). Entering or leaving "date" mode writes no `dueDate` (quick edit Q9): a stored date stays; an item moved into "date" mode shows no date until one is set on its Stock tab |
 | B19 | **After Update.** The dialog closes, Select mode ends (D10), the picked cards show their pending state until the refetch lands. A refusal or a network error keeps the dialog open with `common.saveFailed`; nothing was written (section 6, *The transaction*) |
 | B20 | **Local mode.** The same UI. The save is one Dexie transaction (see *Local mode*) |
 | B21 | **A household member** (owner answer O4). A member with `canEditHere` sees Select and the dialog, with ONLY the "At {location}" section (Target, Refill, Active here). The two catalog sections are HIDDEN, not shown read-only, and one line says "Only a household owner or manager can change item settings." Why hidden: quick edit shows the catalog fields read-only for a member (quick edit Q13) because there they show ONE item's real values, which is useful to read. In a bulk dialog most of them would show "Mixed", which tells the member nothing, and a long read-only block pushes the three fields they CAN change apart from Update. The confirm then has only the "At {location}" group. A manager or owner sees all three sections (B22) |
@@ -115,10 +115,11 @@ extend type Mutation {
 input BulkUpdateItemsInput {
   # 1 to 200 ids, no repeats. Every id an item of the household the caller acts in.
   itemIds: [ID!]!
-  # The same change for every item. Absent key or `null`: not changed (the
-  # `buildItemUpdateData` rule; it turns `null` into "leave it" for every key
-  # of BulkItemSettingsInput, the nullable columns included. Corrected in
-  # task A.2: this said `null` clears a nullable column).
+  # The same change for every item. Absent key: not changed. `null` CLEARS a
+  # nullable column (`estimatedDueDays`, `expirationThreshold`) and means
+  # "not changed" for a NOT NULL one (`consumable`, `consumeAmount`,
+  # `expirationMode`). The `updateItem` rule, after the fix of 2026-12-05
+  # (2026-12-05-bug-update-item-null-does-not-clear.md).
   settings: BulkItemSettingsInput
   # Per-location state at ONE location: the active location.
   locationId: ID

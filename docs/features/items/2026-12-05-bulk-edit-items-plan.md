@@ -102,6 +102,14 @@ field with no resolver. `null` means "not changed" for EVERY settings key, not "
 clears it). The design's schema comment said `null` clears a nullable column; it is
 corrected.
 
+**Reversed after the review of A.1 to A.3 (main session, 2026-12-05).** `numOr` turning
+`null` into "leave it" was a bug in `updateItem`: the web clears `amountPerPackage`,
+`estimatedDueDays` and `expirationThreshold` by sending `null`, so a cloud user could not
+clear them (`2026-12-05-bug-update-item-null-does-not-clear.md`, fixed before A.4). Bulk
+edit uses the fixed rule: absent = not changed; `null` CLEARS `estimatedDueDays` and
+`expirationThreshold`; `null` means "not changed" for the NOT NULL `consumable`,
+`consumeAmount` and `expirationMode`. The `BulkItemSettingsInput` comment says so.
+
 **Failing test first:** `live-publish.guard.test.ts` fails with the new field in no list.
 Add it to `publishes` with `['CATALOG', 'STOCK']` and the reason. That turns it green.
 
@@ -194,6 +202,22 @@ store before and after:
 - drop check 6 → "one picked item with no row".
 - drop check 9b → "g + ml".
 - skip `checkStockConversions` for `stock` → "1.5 on a non-consumable item".
+
+As built (task A.4):
+
+- The recipe check and the recipe list write of `applyUnitSwitch` moved to
+  `lib/recipeUpdates.ts` first (`requireRecipeUpdates`, `writeRecipeUpdates`), in their
+  own commit. The helper takes a list of changed item ids.
+- Check 8 also refuses an unknown `settings.expirationMode` (`UNKNOWN_EXPIRATION_MODE`,
+  through `toExpirationMode`, which `createItem` and `updateItem` now share).
+- Check 3 counts `null` on `estimatedDueDays` or `expirationThreshold` as a change (it
+  clears). Check 1 counts ANY settings key that is sent, `null` included, as a catalog
+  field, so it asks `manager`.
+- Until A.5 the resolver answers `NOT_IMPLEMENTED` after its checks. The tests read that
+  answer as "every check passed" (`expectPassedChecks`); A.5 changes the helper.
+- `requireLocationInHousehold` in check 5 is a second guard: with it removed, the
+  "location of the other household" test stays green, because `requireLocationItems`
+  refuses the same call. Removing both turns it red.
 
 **Commit:** `feat(server): check bulkUpdateItems input and rights`
 

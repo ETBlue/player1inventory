@@ -73,11 +73,12 @@ input BulkUpdateItemsInput {
   recipeUpdates: [UnitSwitchRecipeUpdateInput!]
 }
 
-# The same item settings for every picked item. For EVERY key, absent and
-# `null` both mean "not changed". This is the `buildItemUpdateData` rule of
-# `updateItem`: it turns `null` into "leave it" for each of these keys, the
-# nullable columns (`estimatedDueDays`, `expirationThreshold`,
-# `expirationMode`) included.
+# The same item settings for every picked item. An absent key means "not
+# changed". `null` depends on the column, the same rule as `updateItem`:
+# - `estimatedDueDays`, `expirationThreshold` (nullable): `null` CLEARS it.
+# - `consumable`, `consumeAmount`, `expirationMode` (NOT NULL): `null` means
+#   "not changed". "No expiration" is the mode 'disabled', not `null`.
+# - `packageUnitNames`: see its own comment.
 input BulkItemSettingsInput {
   consumable: Boolean
   consumeAmount: Float
@@ -86,6 +87,8 @@ input BulkItemSettingsInput {
   # value). The old single `packageUnit` is not accepted here: a new bundle
   # sends the map, and the mirror column is written from it.
   packageUnitNames: [LocalizedNameInput!]
+  # 'disabled', 'date' or 'days from purchase'. Any other text is refused
+  # (BAD_USER_INPUT, reason UNKNOWN_EXPIRATION_MODE).
   expirationMode: String
   estimatedDueDays: Int
   expirationThreshold: Int
