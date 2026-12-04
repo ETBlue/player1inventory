@@ -156,6 +156,12 @@ export function BulkEditDialog({
 
   const [draft, setDraft] = useState<Draft>({})
   const [pending, setPending] = useState<Pending | null>(null)
+  // The numbers typed on the converted amounts step of a save that failed,
+  // by item id. The next Update starts from them (review L4).
+  const [keptEdits, setKeptEdits] = useState<Record<string, ConversionEdits>>(
+    {},
+  )
+
   const [isSaving, setIsSaving] = useState(false)
   // A failed save: `tooLarge` when it was refused for its size (review M1)
   const [saveError, setSaveError] = useState<'failed' | 'tooLarge' | null>(null)
@@ -168,6 +174,7 @@ export function BulkEditDialog({
     if (isOpen) {
       setDraft({})
       setPending(null)
+      setKeptEdits({})
       setSaveError(null)
     }
   }
@@ -319,7 +326,15 @@ export function BulkEditDialog({
     )
     const rewrites = offPlans.some((p) => planRewritesMore(p.plan))
     const edits = Object.fromEntries(
-      offPlans.map((p) => [p.itemId, editsFromPlan(p.plan)]),
+      offPlans.map((p) => {
+        const fromPlan = editsFromPlan(p.plan)
+        const kept = keptEdits[p.itemId] ?? {}
+        // A kept number counts only for a location the new plan still has
+        const keptHere = Object.fromEntries(
+          Object.entries(kept).filter(([locationId]) => locationId in fromPlan),
+        )
+        return [p.itemId, { ...fromPlan, ...keptHere }]
+      }),
     )
     // The server and the local batch refuse more than this many conversion
     // rows. Say so now, before any step opens (review M1).
@@ -385,6 +400,7 @@ export function BulkEditDialog({
       // The caller closes the dialog and ends Select mode (B19)
     } catch (err) {
       setSaveError(isBulkLimitError(err) ? 'tooLarge' : 'failed')
+      setKeptEdits(pending.edits)
     } finally {
       setIsSaving(false)
       setPending(null)

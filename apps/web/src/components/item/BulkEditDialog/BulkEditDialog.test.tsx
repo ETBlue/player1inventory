@@ -336,6 +336,50 @@ describe('BulkEditDialog', () => {
       ])
     })
 
+    it('user who tries again after a failed save finds the numbers typed in the step (review L4)', async () => {
+      // Given a save that fails
+      const user = userEvent.setup()
+      const onSave = vi.fn(async () => {
+        throw new Error('refused')
+      })
+      renderDialog({
+        items: [flour, bulkItem('rice')],
+        access: editableAccess({ stocksByItem: stocks }),
+        onSave,
+      })
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+      const step = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      const office = within(step).getByRole('spinbutton', {
+        name: /new target quantity at office/i,
+      })
+      await user.clear(office)
+      await user.type(office, '4')
+      await user.click(within(step).getByRole('button', { name: 'Next' }))
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Change 2 items?',
+      })
+      await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+      expect(
+        await screen.findByText('Could not save the change. Please try again.'),
+      ).toBeInTheDocument()
+
+      // When Update is pressed again
+      await user.click(updateButton())
+
+      // Then the Office target is still the typed 4, not the suggestion 3
+      const again = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      expect(
+        within(again).getByRole('spinbutton', {
+          name: /new target quantity at office/i,
+        }),
+      ).toHaveValue(4)
+    })
+
     it('a location the person may only view locks the step', async () => {
       const user = userEvent.setup()
       renderDialog({
