@@ -66,6 +66,7 @@ Earlier work on the same dialog:
 | Q12 | The confirm text now says "Stock settings" instead of naming three fields, because there are more fields now (`confirmCloud`, `confirmLocal`). |
 | Q13 | A household `member` sees every Advanced field read only (switch and select disabled, text fields `readOnly`), as before for the three fields. |
 | Q14 | The confirm lists the CHANGED fields under the heading of their form section: "Stock Settings" (Consumable, Package Unit, Amount per Consume) and "Advanced Stock Settings" (Track in measurement, Measurement Unit, Amount per Package and the three expiration fields). A group with no changed field is left out. Each group is an `h3` followed by a `ul` (a `role="group"` was tried; Biome's `useSemanticElements` asks for a `fieldset`, which is for form controls). Names only, no values: the confirm showed no values before. The rule is one pure function, `changedSettingGroups` (`lib/itemSettingsChange.ts`). The confirm exists only in the quick edit dialog; the Info tab's "converted amounts" dialog is another dialog and lists no fields. The groups sit inside the confirm's one description (`AlertDialogDescription asChild` on a `div`, because a `p` may not hold a `ul`), after the sentence. |
+| Q15 | (Review of 2026-12-04.) The dialog's unpacked, target, refill and consume amount follow the FINAL tracked unit, package size and measurement unit, by the same rule as every other location. When Track in measurement first moves away from the stored unit, the dialog keeps a snapshot of those four amounts in the STORED unit. On every change of the tracked unit, the amount per package or the measurement unit, it works the shown amounts out from the snapshot again with `amountsInTrackedUnit` (`lib/itemSettingsChange.ts`): `convertTrackedQuantities` for the three per-location numbers (the plan's rule, so the active row and the other rows agree) and `unitToggleScale` for the consume amount (the Info tab's rule). The fields rescale live, before Update, so the person sees the numbers that will be saved and the bar is right. A field the person changed by hand after the switch keeps their number (rule: a field whose value still equals the one the dialog last worked out follows; any other value was typed). Back to the stored unit: every field not changed by hand gets its stored number back exactly, with no inverse scale (100 ml no longer comes back as 99.999); a field changed by hand is converted back with the package size of now. |
 
 ## Sketch (phone width, Stock settings open)
 
@@ -126,8 +127,6 @@ Earlier work on the same dialog:
 ## Known gaps
 
 - The shortened Consumable hint also changes the Info tab and Add Item (Q5).
-- `StockSettingsFields`' `consumableDisabled` / `consumableNote` props are now passed by no
-  caller. They are kept, with their tests.
 - The Not consumable shelf view still says "use the item's Info tab" for an item tracked in a
   measurement unit (shelf design C11), though the quick edit dialog can now do it. Not changed
   here: the shelf dialog has its own write path.
@@ -160,3 +159,25 @@ What changed from the plan above:
   "Advanced Stock Settings" too.
 - Q14 first used `role="group"` for each group. Biome's `useSemanticElements` asks for a
   `fieldset`, which is for form controls, so each group is an `h3` followed by a `ul`.
+
+### Review fixes (2026-12-04)
+
+An independent review found four problems after the E2E gate passed. Each is fixed in its
+own commit.
+
+| Finding | Cause | Fix |
+|---|---|---|
+| HIGH: the active location was saved in another scale. Flour in bags with no unit and no package size: switch on, type g and 1000. My Home saved 4 g, my Garage 6000 g. Rice 1000 g per bag: switch on, then 500 per bag. My Home 2000 g, my Garage 1500 g | the dialog converted its own numbers only when the switch moved, with the package size of that moment. `handleApply` then put the dialog's numbers into the active row, while the plan converted every other row from the stored rows with the FINAL package size | decision Q15: a snapshot in the stored unit, and `amountsInTrackedUnit` on every change of the unit, the package size or the measurement unit |
+| LOW: round trip drift (100 → 33.333 → 99.999) | the switch back applied the inverse scale, rounded to 3 places | decision Q15: back to the stored unit restores the snapshot |
+| LOW: `StockSettingsFields`' `consumableDisabled` / `consumableNote` had no caller | the lock they served is gone (Q3) | removed, with the `ConsumableBlocked` story and its tests |
+| LOW: stale comments and docs ("three stock settings", "the mode is never written", 6 i18n keys) | not updated with Q6, Q9, Q11 and Q14 | updated; `pantry.quickUpdate.settings.*` has 9 keys |
+
+What changed because of Q15:
+
+- The shown numbers after a unit switch use `convertTrackedQuantities`, which keeps 12
+  significant figures (`stripFloatDust`), not 3 decimal places. So 100 ml at 3 ml per bottle
+  shows 33.3333333333, not 33.333. This is the number the plan already saved for every other
+  location, and the number the Info tab saves for every location.
+- Not changed: turning Consumable off after a unit switch still divides the consume amount
+  with `unitToggleScale` (3 places). No drift case was found there, so it was left alone.
+
