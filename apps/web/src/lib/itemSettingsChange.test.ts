@@ -777,7 +777,10 @@ describe('stepConsumeAmount', () => {
     expect(up).toBe(1.1)
     expect(back).toBe(1)
     expect(
-      changedStockSettings(stored, { ...stored, consumeAmount: back }),
+      changedStockSettings(stored, {
+        ...storedStockSettings(stored),
+        consumeAmount: back,
+      }),
     ).toEqual({})
   })
 
@@ -800,7 +803,10 @@ describe('stepConsumeAmount', () => {
     // And 0.3 is the stored value to 12 significant figures, so it is no
     // change the user could see
     expect(
-      changedStockSettings(stored, { ...stored, consumeAmount: back }),
+      changedStockSettings(stored, {
+        ...storedStockSettings(stored),
+        consumeAmount: back,
+      }),
     ).toEqual({})
   })
 
@@ -811,7 +817,10 @@ describe('stepConsumeAmount', () => {
       consumeAmount: 0.3,
     }
     expect(
-      changedStockSettings(stored, { ...stored, consumeAmount: 0.31 }),
+      changedStockSettings(stored, {
+        ...storedStockSettings(stored),
+        consumeAmount: 0.31,
+      }),
     ).toEqual({ consumeAmount: 0.31 })
   })
 

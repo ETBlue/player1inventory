@@ -351,7 +351,8 @@ describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
   it('user sees Update off while an item tracked in a measurement unit has no unit', async () => {
     // Given an item with no measurement unit
     const user = userEvent.setup()
-    renderDialog(makeItem({ measurementUnit: undefined }))
+    // (`makeItem` sets no measurement unit)
+    renderDialog(makeItem())
     await openSettings(user)
 
     // When the user turns Track in measurement on
