@@ -185,7 +185,7 @@ describe('NewItemDialog with a page context', () => {
     // Given Add Item opened from the recipe Pancakes
     renderDialog({
       catalogOnly: true,
-      note: { text: 'It will be added to this recipe:', name: 'Pancakes' },
+      note: { text: 'It will be added to this recipe:', target: 'Pancakes' },
     })
 
     // Then the dialog says so, and the dialog is described by it

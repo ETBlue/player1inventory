@@ -315,8 +315,8 @@ function TagItemsTab() {
             ? {
                 note: {
                   text: t('items.addDialog.context.tag'),
-                  name: displayName(tag),
-                  nameClassName: 'capitalize',
+                  target: displayName(tag),
+                  targetClassName: 'capitalize',
                 },
               }
             : {}),

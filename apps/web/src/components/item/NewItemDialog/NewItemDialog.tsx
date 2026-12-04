@@ -134,7 +134,7 @@ export interface NewItemDialogContext {
   /** Why the switch is fixed, under its hint */
   consumableNote?: string | undefined
   /** One line under the title: where the item goes ("…this recipe: X") */
-  note?: { text: string; name: string; nameClassName?: string } | undefined
+  note?: { text: string; target: string; targetClassName?: string } | undefined
 }
 
 interface NewItemDialogProps {
@@ -903,8 +903,8 @@ export function NewItemDialog({
           {context?.note && (
             <DialogDescription>
               {context.note.text}{' '}
-              <span className={context.note.nameClassName}>
-                {context.note.name}
+              <span className={context.note.targetClassName}>
+                {context.note.target}
               </span>
             </DialogDescription>
           )}

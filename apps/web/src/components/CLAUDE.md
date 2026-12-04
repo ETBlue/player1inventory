@@ -304,7 +304,7 @@ Note: Fixed nav bars (item detail, vendor detail) use `bg-background-elevated` a
 - `tagIds`: shown checked in their tag menu as a disabled menu item (`TagTypeMenu`'s `lockedIds`), and always sent in the create. A template pick never removes them (D1, D2).
 - `vendorIds`: sent in the create. Add Item has no vendor field.
 - `consumable`: the switch is fixed to that value (`StockSettingsFields`' `consumableDisabled`), and `consumableNote` shows under its hint, named by the switch's `aria-describedby` (D6).
-- `note`: `{ text, name, nameClassName? }`, a `DialogDescription` under the title ("It will get this tag: Dairy"); the name keeps its own casing class (`capitalize` for a tag, recipe or shelf, none for a vendor).
+- `note`: `{ text, target, targetClassName? }` (not `name`: `lib/catalogNameReads.guard.test.ts` counts every `.name` read), a `DialogDescription` under the title ("It will get this tag: Dairy"); the name keeps its own casing class (`capitalize` for a tag, recipe or shelf, none for a vendor).
 - **With a context the dialog creates only** (D7): an existing item is listed disabled, "Already exists" (`items.addDialog.alreadyInCatalog`), and an exact match says `items.addDialog.alreadyExists` instead of the "already in {location}" line. A pick would stock the item here and skip the page's own write.
 - A page with `onSuccess` gets no navigation. A follow-up write runs after the dialog closed, so its failure shows the page's save toast and Create cannot make a second item.
 - `useAddItemDialog()` (same folder) holds the open state: `openWith(query)` for the toolbar, `dialogProps` to spread.

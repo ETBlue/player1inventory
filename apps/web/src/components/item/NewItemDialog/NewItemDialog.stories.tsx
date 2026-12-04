@@ -252,8 +252,8 @@ export const FromTagPage: Story = {
         tagIds: ['tag-fridge'],
         note: {
           text: 'It will get this tag:',
-          name: 'Refrigerated',
-          nameClassName: 'capitalize',
+          target: 'Refrigerated',
+          targetClassName: 'capitalize',
         },
       }}
     />
@@ -272,8 +272,8 @@ export const FromRecipePage: Story = {
         consumableNote: 'An item in a recipe must be consumable.',
         note: {
           text: 'It will be added to this recipe:',
-          name: 'Pancakes',
-          nameClassName: 'capitalize',
+          target: 'Pancakes',
+          targetClassName: 'capitalize',
         },
       }}
     />

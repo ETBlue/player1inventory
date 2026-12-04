@@ -438,8 +438,8 @@ function RecipeItemsTab() {
             ? {
                 note: {
                   text: t('items.addDialog.context.recipe'),
-                  name: displayName(recipe),
-                  nameClassName: 'capitalize',
+                  target: displayName(recipe),
+                  targetClassName: 'capitalize',
                 },
               }
             : {}),

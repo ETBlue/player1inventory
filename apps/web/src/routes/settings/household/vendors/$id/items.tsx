@@ -319,7 +319,7 @@ function VendorItemsTab() {
                 // A vendor name keeps its own casing (no `capitalize`)
                 note: {
                   text: t('items.addDialog.context.vendor'),
-                  name: displayName(vendor),
+                  target: displayName(vendor),
                 },
               }
             : {}),

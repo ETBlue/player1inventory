@@ -779,8 +779,8 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             ? {
                 note: {
                   text: t('items.addDialog.context.shelf'),
-                  name: displayName(shelf),
-                  nameClassName: 'capitalize',
+                  target: displayName(shelf),
+                  targetClassName: 'capitalize',
                 },
               }
             : {}),
