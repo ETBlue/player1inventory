@@ -1180,11 +1180,14 @@ describe('stockFake itemStock.updateMany', () => {
     expect(fake.state.itemStocks.find((s) => s.id === 'st_1a')?.locationId).toBe('loc_a')
   })
 
-  it('refuses null for isActive, as for the other writes', async () => {
+  it('refuses null for isActive, as for the other writes, even when no row matches', async () => {
+    // The `where` matches NO row on purpose. With a matching row the per-row
+    // write would refuse the null too, so the up-front check would be unproven.
+    // Real Postgres checks the value type before it looks for rows.
     const fake = bulkFake()
     await expect(
       fake.client.itemStock.updateMany({
-        where: { itemId: { in: ['item_1'] }, locationId: 'loc_a' },
+        where: { itemId: { in: ['item_9'] }, locationId: 'loc_a' },
         data: { isActive: null },
       }),
     ).rejects.toThrow(/NOT NULL/)
