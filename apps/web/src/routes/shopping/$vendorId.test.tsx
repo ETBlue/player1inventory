@@ -790,6 +790,41 @@ describe('Vendor cart page', () => {
       ).not.toBeInTheDocument()
     })
 
+    // Since #492 a search Create opens Add Item; it never creates at once.
+    // Owner report 2026-12-05: "the item was created directly". Both ways
+    // to press Create are checked, on a vendor cart and on the no-vendor cart.
+    for (const cart of ['vendor', 'no-vendor'] as const) {
+      for (const how of ['Enter', 'click'] as const) {
+        it(`user who presses Create (${how}) in a ${cart} cart's search sees Add Item, and nothing is created yet`, async () => {
+          // Given a cart searched for a name nothing matches
+          const vendor = await createVendor('Costco')
+          renderVendorCart(cart === 'vendor' ? vendor.id : 'no-vendor', 'mil')
+          const user = userEvent.setup()
+          const create = await screen.findByRole('button', {
+            name: 'Create item',
+          })
+
+          // When the user presses Enter in the search, or clicks Create
+          if (how === 'Enter') {
+            await user.click(screen.getByDisplayValue('mil'))
+            await user.keyboard('{Enter}')
+          } else {
+            await user.click(create)
+          }
+
+          // Then Add Item opens with the typed name
+          const dialog = await screen.findByRole('dialog', {
+            name: 'Add Item',
+          })
+          expect(
+            within(dialog).getByRole('combobox', { name: /^name$/i }),
+          ).toHaveValue('mil')
+          // And no item was written: only the dialog's own Create writes one
+          expect(await db.items.count()).toBe(0)
+        })
+      }
+    }
+
     it('user is still offered Create when no global item matches', async () => {
       // Given nothing in the catalog matches
       const vendor = await createVendor('Costco')
