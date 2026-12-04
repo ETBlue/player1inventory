@@ -161,9 +161,10 @@ describe('Item stock tab — cloud mode', () => {
     // Then there is one page per CLOUD location, opened on the active one,
     // which shows the not-stocked empty state rather than a form full of zeros
     expect(within(tablist).getAllByRole('tab')).toHaveLength(2)
-    expect(
-      screen.getByRole('tab', { name: /cloud kitchen.*current location/i }),
-    ).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Cloud Kitchen' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     expect(await screen.findByText(/not stocked here/i)).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /add to location/i }),

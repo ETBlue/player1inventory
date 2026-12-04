@@ -156,12 +156,13 @@ describe('Item detail stock tab stories smoke tests', () => {
       name: /stock by location/i,
     })
     expect(within(tablist).getAllByRole('tab')).toHaveLength(3)
-    expect(
-      await screen.findByRole('tab', { name: /my home.*current location/i }),
-    ).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
   })
 
-  it('ViewingAnotherLocation shows the viewed location stock while My Home stays named the current location', async () => {
+  it('ViewingAnotherLocation shows the viewed location stock and My Home is no longer selected', async () => {
     render(<ViewingAnotherLocation />)
     const user = userEvent.setup()
 
@@ -169,9 +170,10 @@ describe('Item detail stock tab stories smoke tests', () => {
     await user.click(await screen.findByRole('tab', { name: 'Cabin' }))
 
     expect(await screen.findByLabelText(/^packed/i)).toHaveValue(7)
-    expect(
-      screen.getByRole('tab', { name: /my home.*current location/i }),
-    ).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    )
   })
 
   it('NotStockedHere shows the empty state and the Add to location button', async () => {

@@ -22,23 +22,12 @@ export class StockPagerPage {
   }
 
   getDot(locationName: string): Locator {
-    // Each dot is role="tab". Its accessible name is the location name, or
-    // "{{location}} (current location)" for the globally active one
-    // (items.detail.locationPager.pageCurrent — LocationPager.tsx:149-159).
-    // The regex matches both forms so callers need not know which is active.
+    // Each dot is role="tab", named by its location name only (since
+    // 2026-12-04: the dots do not show "current" on screen, so the name does
+    // not say it either; LocationPager.tsx).
     return this.getTablist().getByRole('tab', {
-      name: new RegExp(
-        `^${escapeRegExp(locationName)}( \\(current location\\))?$`,
-      ),
+      name: new RegExp(`^${escapeRegExp(locationName)}$`),
     })
-  }
-
-  getActiveDot(): Locator {
-    // Only the globally active location's dot carries the "(current location)"
-    // suffix — it keeps it while the user pages elsewhere (LocationPager.tsx:153-158).
-    // This is a name-only distinction: the dots themselves draw page position
-    // and nothing else, so there is no visual active marker to locate.
-    return this.getTablist().getByRole('tab', { name: /\(current location\)$/ })
   }
 
   getPreviousButton(): Locator {
@@ -55,8 +44,9 @@ export class StockPagerPage {
 
   getViewedLocationCaption(): Locator {
     // Visually hidden aria-live region: items.detail.locationPager.viewing
-    // → "Viewing stock for {{location}}" (LocationPager.tsx:199-201)
-    return this.page.getByText(/^Viewing stock for /)
+    // → "{{location}}: {{status}}", where the status is the same caption the
+    // page shows, "Current location" or "Not current location" (LocationPager.tsx)
+    return this.page.getByText(/^.+: (Not current location|Current location)$/)
   }
 
   getActiveHint(): Locator {

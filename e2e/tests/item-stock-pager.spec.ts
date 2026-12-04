@@ -389,45 +389,44 @@ test.describe('items stock tab — location pager', () => {
     // Then the pager opens on the active location, which is also page 1 —
     // so the left chevron is disabled and the right one is not
     await expect(stockTab.getViewedLocationCaption()).toHaveText(
-      'Viewing stock for My Home',
+      'My Home: Current location',
     )
     await expect(stockTab.getPreviousButton()).toBeDisabled()
     await expect(stockTab.getNextButton()).toBeEnabled()
 
-    // And the active location is named on its own dot's accessible name — the
-    // dots draw only page position, so this is where the fact lives for AT
-    await expect(stockTab.getActiveDot()).toHaveAccessibleName(
-      'My Home (current location)',
-    )
+    // And the caption says it is the current location. The dot is named by
+    // the location only, as it looks (since 2026-12-04)
+    await expect(stockTab.getActiveHint()).toHaveText('Current location')
+    await expect(stockTab.getDot('My Home')).toHaveAccessibleName('My Home')
 
     // When the user pages right twice with the chevron
     await stockTab.goToNext()
     await expect(stockTab.getViewedLocationCaption()).toHaveText(
-      'Viewing stock for Office',
+      'Office: Not current location',
     )
     await stockTab.goToNext()
 
     // Then the last page is reached and the right chevron disables — movement
     // clamps at the ends rather than wrapping
     await expect(stockTab.getViewedLocationCaption()).toHaveText(
-      'Viewing stock for Storage',
+      'Storage: Not current location',
     )
     await expect(stockTab.getNextButton()).toBeDisabled()
     await expect(stockTab.getPreviousButton()).toBeEnabled()
 
-    // And the caption says this page is not the current location, while the
-    // current location's dot still names it
+    // And the caption says this page is not the current location, and no
+    // dot says "current" to a screen reader either
     await expect(stockTab.getActiveHint()).toHaveText('Not current location')
-    await expect(stockTab.getActiveDot()).toHaveAccessibleName(
-      'My Home (current location)',
-    )
+    await expect(
+      stockTab.getTablist().getByRole('tab', { name: /current location/i }),
+    ).toHaveCount(0)
 
     // When the user jumps straight back with a dot
     await stockTab.goToLocation('My Home')
 
     // Then that page is shown, with its stock form and its dot selected
     await expect(stockTab.getViewedLocationCaption()).toHaveText(
-      'Viewing stock for My Home',
+      'My Home: Current location',
     )
     await expect(stockTab.getStockForm()).toBeVisible()
     await expect(stockTab.getDot('My Home')).toHaveAttribute(

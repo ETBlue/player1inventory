@@ -12,11 +12,12 @@ const {
 } = composeStories(stories)
 
 describe('LocationPager stories smoke tests', () => {
-  it('OnTheActiveLocation selects My Home and says it is the current location', () => {
+  it('OnTheActiveLocation selects My Home and its caption says it is the current location', () => {
     render(<OnTheActiveLocation />)
-    expect(
-      screen.getByRole('tab', { name: /my home.*current location/i }),
-    ).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     expect(screen.getByText('Current location')).toBeInTheDocument()
   })
 
