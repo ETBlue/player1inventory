@@ -414,7 +414,7 @@ database.
 
 | Command | Runs |
 |---|---|
-| `pnpm test:e2e:all` | the per-PR gate: `local`, `cloud` (local database), `cloud-neon` (8 files on Neon), `pwa` |
+| `pnpm test:e2e:all` | the release gate, run only on a PR into `main` (owner rule, 2026-12-05): `local`, `cloud` (local database), `cloud-neon` (8 files on Neon), `pwa`. A PR into `develop` runs only its touched spec files |
 | `pnpm test:e2e:all:neon` | the checkpoint gate: `local`, `cloud-neon` with the WHOLE cloud list on Neon, `pwa`. A named step of every checkpoint release (section 15 of `docs/global/backend/2026-11-17-deploy-runbook-households-h4.md`) |
 | `pnpm test:e2e --project=cloud <files>` | some cloud files on the local database |
 | `E2E_DATABASE=neon pnpm test:e2e --project=cloud-neon <files>` | some cloud files on Neon |

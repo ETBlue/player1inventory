@@ -17,7 +17,7 @@ pnpm test:server  # Run server tests only
 pnpm test:watch   # Run web tests in watch mode
 pnpm test:ui      # Run web tests with UI browser interface
 pnpm test:e2e      # Run E2E tests with Playwright (headless) — ONE project at a time, or narrowed by path
-pnpm test:e2e:all  # THE GATE — runs local, cloud (local Postgres), cloud-neon (8 files on Neon) and pwa, one after another
+pnpm test:e2e:all  # THE RELEASE GATE (PRs into main only) — runs local, cloud (local Postgres), cloud-neon (8 files on Neon) and pwa, one after another
 pnpm test:e2e:all:neon # The checkpoint gate — local, the WHOLE cloud list on Neon, and pwa
 pnpm test:e2e:ui   # Run E2E tests with Playwright UI (interactive)
 pnpm test:e2e:debug # Debug E2E tests step-by-step
@@ -1370,8 +1370,9 @@ could be seen under load. If a script imports a `src` file that imports more, Ty
 pulls those in too, and the saving shrinks. Correct either way, but measure before adding
 such an import.
 
-**Final phase only** — after all steps are complete, run the **whole** E2E suite with one
-command:
+**When to run the whole E2E suite: only for a PR into `main`** (owner rule, 2026-12-05).
+That is a release PR (`develop` → `main`), or a hotfix that goes straight to `main`. Run it
+on the release branch before the merge, with one command:
 
 ```bash
 pnpm test:e2e:all
@@ -1386,26 +1387,34 @@ failed. Each row writes its own HTML report (`playwright-report/local`, `/cloud`
 `/cloud-neon`, `/pwa`), and the reporter never opens a browser, so the command is safe to
 run non-interactively.
 
+**A feature or fix PR into `develop` does NOT run the whole suite.** Its final phase runs
+the spec files of the areas it touched, by path (see *If you must narrow the run* below),
+plus `a11y.spec.ts` when it changed UI: `local`, and `cloud` for files in the cloud list.
+The full run moved to the release PR because each PR's full run took about 25 minutes on a
+shared, loaded machine, and the release PR runs everything that went into `develop`
+together anyway. The cost: a break in an area the PR did not touch is found at release
+time, not at PR time. (Until 2026-12-05 every PR ran `pnpm test:e2e:all`.)
+
 **Two gates, two commands** (owner answers P6-A and P10-A of the E2E speed plan,
 `docs/global/testing/2026-11-22-e2e-speed-plan.md`):
 
 | Gate | Command | Rows | When |
 |---|---|---|---|
-| per PR | `pnpm test:e2e:all` | `local`; `cloud`, the whole cloud list on the **local** E2E database; `cloud-neon`, the 8 files of `e2e/neonSpecs.ts` on the **Neon test branch**; `pwa` | the final phase of every branch |
+| release | `pnpm test:e2e:all` | `local`; `cloud`, the whole cloud list on the **local** E2E database; `cloud-neon`, the 8 files of `e2e/neonSpecs.ts` on the **Neon test branch**; `pwa` | every PR into `main`, before the merge |
 | checkpoint | `pnpm test:e2e:all:neon` (`run-all.sh --full-neon`) | `local`; `cloud-neon` with the WHOLE cloud list on Neon; `pwa`. No `cloud` row | before each checkpoint release, as a named step of the deploy runbook (section 15 of `docs/global/backend/2026-11-17-deploy-runbook-households-h4.md`) |
 
 **`cloud` green on the local database is not Neon green.** A local query takes well under
 1 ms, a Neon query about 52 ms. A fast database closes latency races and makes a short wait
 pass. The `cloud-neon` row covers the pooler, the live socket and the lock races on every
-PR; the checkpoint gate covers the rest. See `e2e/CLAUDE.md`, *Which database each cloud
+release; the checkpoint gate covers the rest. See `e2e/CLAUDE.md`, *Which database each cloud
 project uses*.
 
-Measured 2026-11-23 (E2E speed plan task S.9), all green: the per-PR gate **21m44s** and
+Measured 2026-11-23 (E2E speed plan task S.9), all green: the full gate (`pnpm test:e2e:all`) **21m44s** and
 **21m24s** (two runs; `cloud` 4m16s and 4m04s, `cloud-neon` 12m01s and 11m51s), the
 checkpoint gate **44m33s** (`cloud-neon` with all 40 files, 39m10s). Before the plan: 69m26s.
 The numbers per row are in `e2e/CLAUDE.md`, *Cloud E2E is not database-isolated*.
 
-**The per-PR gate needs the local E2E database on this machine**, migrated to the newest
+**The full gate needs the local E2E database on this machine**, migrated to the newest
 migration. One-time setup and the rule "run `pnpm --filter server e2e:db:migrate` after
 every new migration" are in `e2e/CLAUDE.md`, *The local E2E database*. A database that is
 behind stops the run at the start (`globalSetup`), with a message that names the command.
@@ -1569,7 +1578,7 @@ Always include `a11y.spec.ts` — it is the axe-playwright accessibility scan, a
 pnpm test:e2e <your filters> --list | sed -nE 's/.*› ([^:]+):.*/\1/p' | sort | uniq -c
 ```
 
-A narrowed run is for the fast loop while you work. The final phase runs everything.
+A narrowed run is the final phase of a PR into `develop` (since 2026-12-05). Only a PR into `main` runs everything.
 
 **Pick the spec FILES from what you touched, not from route names** — `ls e2e/tests/ e2e/tests/settings/` and choose. Route names alone miss specs whose filename does not contain them: `shelves.spec.ts`, `vendors-group.spec.ts` and `recipes-group.spec.ts` all cover the pantry page (`/`) yet none of them is named after a route, which is how two broken tests in `shelves.spec.ts` sat undetected across several branches. **When pantry group views are touched, the list must include `shelves`, `vendors-group` and `recipes-group`.**
 
@@ -1919,7 +1928,7 @@ git status
 - Design docs and plans are part of the feature and should be in the PR
 - A clean working tree ensures nothing is left behind
 
-**Completeness audit (mandatory):** When the `finishing-a-development-branch` skill is invoked, it automatically audits 6 areas using the branch diff: (1) CLAUDE.md — architecture/pattern updates; (2) Storybook stories — `.stories.tsx` for new/modified components and page-level routes (`.tsx` files in `src/routes/` that render visible UI, excluding layout wrappers and generated files); (3) Tests — `.test.ts`/`.test.tsx` for new/modified behaviors; (4) Design docs — whether implementation matches the plan (N/A if no plan file); (5) Inline comments — no stale references; (6) E2E tests — audit `e2e/tests/*.spec.ts` for changed routes/pages (add or update specs as needed), then run the whole suite with `pnpm test:e2e:all` (**not** the bare `pnpm test:e2e`, and no `--grep` — see the Verification Gate for both reasons) — any failure is a hard stop and the branch must not be pushed until fixed. Gaps must be fixed or explicitly skipped (type "skip") before merge/PR/cleanup options are presented.
+**Completeness audit (mandatory):** When the `finishing-a-development-branch` skill is invoked, it automatically audits 6 areas using the branch diff: (1) CLAUDE.md — architecture/pattern updates; (2) Storybook stories — `.stories.tsx` for new/modified components and page-level routes (`.tsx` files in `src/routes/` that render visible UI, excluding layout wrappers and generated files); (3) Tests — `.test.ts`/`.test.tsx` for new/modified behaviors; (4) Design docs — whether implementation matches the plan (N/A if no plan file); (5) Inline comments — no stale references; (6) E2E tests — audit `e2e/tests/*.spec.ts` for changed routes/pages (add or update specs as needed), then run the spec files of the changed areas by path, plus `a11y.spec.ts` when UI changed, in `local` and (for files in the cloud list) `cloud` (no `--grep` — see the Verification Gate). The whole suite, `pnpm test:e2e:all`, runs only on a PR into `main` (owner rule, 2026-12-05). Any failure is a hard stop and the branch must not be pushed until fixed. Gaps must be fixed or explicitly skipped (type "skip") before merge/PR/cleanup options are presented.
 
 **Advanced: Git Worktrees**
 
