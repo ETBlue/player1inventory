@@ -637,6 +637,36 @@ describe('BulkEditDialog', () => {
       })
     })
 
+    // Main session review L1 of tasks B.7 and B.8: a digit typed and
+    // deleted leaves '' in the draft. That must still ask for the days, not
+    // send `estimatedDueDays: null`.
+    it('user who types the days and deletes them must still type the days', async () => {
+      const user = userEvent.setup()
+      renderDialog({
+        items: [
+          bulkItem('rice', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+          bulkItem('salt', { estimatedDueDays: 30 }),
+        ],
+      })
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: /days from purchase/i }),
+      )
+      const days = screen.getByRole('spinbutton', { name: /expires in/i })
+      await user.type(days, '5')
+      await user.clear(days)
+
+      expect(updateButton()).toBeDisabled()
+      expect(days).toHaveAccessibleDescription(
+        expect.stringContaining('Enter the days for these items.'),
+      )
+    })
+
     it('user leaving days from purchase sends estimatedDueDays: null (B18)', async () => {
       const user = userEvent.setup()
       const { onSave } = renderDialog({

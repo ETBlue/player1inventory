@@ -288,8 +288,10 @@ export function BulkEditDialog({
       // days, which the person cannot see. Ask for the days (review L1).
       // When every item holds the same days, the field shows them, and
       // nothing is hidden.
+      // A field left blank counts as not typed: a digit typed and deleted
+      // leaves '' (main session review L1 of tasks B.7 and B.8).
       else if (
-        draft.estimatedDueDays === undefined &&
+        (draft.estimatedDueDays ?? '').trim() === '' &&
         stateOf('estimatedDueDays').kind === 'mixed' &&
         items.some(
           (item) =>
@@ -300,7 +302,8 @@ export function BulkEditDialog({
     }
     if (
       draft.estimatedDueDays !== undefined &&
-      !('estimatedDueDays' in changes)
+      !('estimatedDueDays' in changes) &&
+      !('estimatedDueDays' in errors)
     ) {
       const n = numberOf(draft.estimatedDueDays)
       if (draft.estimatedDueDays.trim() === '') changes.estimatedDueDays = null
