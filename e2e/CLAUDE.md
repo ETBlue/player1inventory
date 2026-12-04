@@ -1732,7 +1732,9 @@ touches it. Cloud always answers a boolean (`ItemStock.isActive: Boolean!`).
 
 **`item-stock-active.spec.ts`** runs in `local` and `cloud` (it is in `CLOUD_SPECS`). In
 cloud it is the first real-SQL run of `ItemStock.isActive` through `upsertItemStock` and
-`itemStocksForItem`. 4 tests:
+`itemStocksForItem`. 4 tests. In the quick edit dialog "Active here" is a CHECKBOX since
+2026-12-04 (quick edit settings UX, decision Q2; `checkboxIn`); the Stock tab keeps its switch
+(`switchIn`):
 
 | Test | What it proves |
 |---|---|
@@ -1830,8 +1832,9 @@ Added by task Q.9 of `docs/features/pantry/2026-11-30-quick-edit-stock-settings-
 Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: one write at a
 time, no lock race, the same reason as `item-stock-active.spec.ts`). Seeds through
 `helpers/fixture.ts`, two locations. In cloud, test 3 is the first real-SQL run of
-`applyUnitSwitch` from the pantry. 12 tests, 9 of them run in `local` (12 and 9 since the
-shelf plan's task E.5, 2026-12-02; 11 and 9 before):
+`applyUnitSwitch` from the pantry. 14 tests, 12 of them run in `local` (since the quick edit
+settings UX, 2026-12-04; 12 and 9 since the shelf plan's task E.5, 2026-12-02; 11 and 9
+before):
 
 | Test | What it proves |
 |---|---|
@@ -1842,8 +1845,10 @@ shelf plan's task E.5, 2026-12-02; 11 and 9 before):
 | 4, cloud only | a household `member` (`addHouseholdMember` BEFORE `newUserContext` opens a page) sees the three settings read only, with the note |
 | 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
 | 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
-| 7, cloud only | an item tracked in grams: the Consumable switch is disabled and the Info tab line shows (owner decision P1) |
-| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
+| 7 | (since 2026-12-04, quick edit settings UX; it was cloud only and checked the measurement lock of owner decision P1, which is gone) Flour, tracked in grams: Consumable off shows whole packs at once (2000 g → 2), Update shows the confirm with the changed fields grouped (owner request 6: "Stock Settings" lists Consumable and Amount per Consume, "Advanced Stock Settings" lists Track in measurement) and "Now counting whole pack.", nothing is written before Apply, then the item is tracked in packs and My Home holds whole packs |
+| 7b | (2026-12-04) Milk, tracked in ml: the Advanced Stock Settings section is open with the Stock settings; Track in measurement off shows packs (1000 ml → 2), the confirm lists it under "Advanced Stock Settings", Apply; the item is tracked in packs and My Home holds the dialog's numbers |
+| 7c | (2026-12-04) a phone, 390×844, Milk's settings open: the dialog fits the screen, Update is in view, and after scrolling to the last field (`#quickUpdateExpirationMode`) Update is still in view |
+| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844; since 2026-12-04 with the Advanced section open, the phone scan scrolled to its last field) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
 
 The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
 `getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,

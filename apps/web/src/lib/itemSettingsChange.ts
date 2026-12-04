@@ -10,6 +10,7 @@ import {
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
 import type {
+  ExpirationMode,
   Item,
   ItemStock,
   LocalizedNames,
@@ -543,41 +544,111 @@ export function recipeUpdatesFor(
   })
 }
 
-// The three settings the quick edit dialog can change (plan, decision 3).
-// The package unit is its MAP of names (catalog names, D.5): the dialog's
-// field edits the app language only, and the other language is kept.
+// The settings the quick edit dialog can change: the three of the Info
+// tab's "Stock Settings" block (plan, decision 3), and since 2026-12-04 the
+// six of its "Advanced Stock Settings" block (quick edit settings UX, design
+// `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
+// decisions Q6 to Q10). The units are their MAPS of names (catalog names,
+// D.5): a field edits the app language only, and the other language is kept.
+//
+// The three numbers that may be empty are `undefined` when empty, as the
+// Info tab's `buildInfoUpdates` sends them. `estimatedDueDays` counts only
+// in "days from purchase" mode (`effectiveDueDays`).
 export interface StockSettingsValues {
   consumable: boolean
   packageUnitNames: LocalizedNames
   consumeAmount: number
+  targetUnit: 'package' | 'measurement'
+  measurementUnitNames: LocalizedNames
+  amountPerPackage: number | undefined
+  expirationMode: ExpirationMode
+  estimatedDueDays: number | undefined
+  expirationThreshold: number | undefined
 }
 
 // The stock settings fields of an item, as `storedStockSettings` reads them.
-type StockSettingsItem = Pick<Item, 'consumable' | 'consumeAmount'> & UnitRow
+// Only the consume amount is required: an old row may miss the rest.
+type StockSettingsItem = Pick<Item, 'consumeAmount'> &
+  Partial<
+    Pick<
+      Item,
+      | 'consumable'
+      | 'targetUnit'
+      | 'amountPerPackage'
+      | 'expirationMode'
+      | 'estimatedDueDays'
+      | 'expirationThreshold'
+    >
+  > &
+  UnitRow & { dueDate?: Date | undefined }
+
+// The expiration mode of a stored item. A row from before the field was
+// added has none: it is inferred from what it holds, the same rule the
+// Info tab's form uses (`itemToFormValues`).
+export function storedExpirationMode(item: {
+  expirationMode?: ExpirationMode | undefined
+  estimatedDueDays?: number | undefined
+  dueDate?: Date | undefined
+}): ExpirationMode {
+  return (
+    item.expirationMode ??
+    (item.estimatedDueDays != null
+      ? 'days from purchase'
+      : item.dueDate
+        ? 'date'
+        : 'disabled')
+  )
+}
+
+// The days count only in "days from purchase" mode (decision Q10): the
+// Info tab sends no days in any other mode, which clears them.
+function effectiveDueDays(
+  mode: ExpirationMode,
+  days: number | undefined,
+): number | undefined {
+  return mode === 'days from purchase' ? days : undefined
+}
 
 // The item's STORED settings, in the shape the fields show them: a missing
-// package unit map is filled from the old `packageUnit` (`rowUnitNames`), a
-// missing Consumable is on (`isConsumable`).
+// unit map is filled from the old field (`rowUnitNames`), a missing
+// Consumable is on (`isConsumable`), a missing unit is packages.
 export function storedStockSettings(
   item: StockSettingsItem,
 ): StockSettingsValues {
+  const expirationMode = storedExpirationMode(item)
+  // `?? undefined`: a cloud item answers `null` for an empty number, though
+  // the type says `undefined`. A `null` here would differ from the dialog's
+  // `undefined`, and every Update would send it as a change (found by
+  // `quickEditSettings.cloud.test.tsx`).
   return {
     consumable: isConsumable(item),
     packageUnitNames: rowUnitNames(item, 'packageUnit'),
     consumeAmount: item.consumeAmount,
+    targetUnit: item.targetUnit ?? 'package',
+    measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
+    amountPerPackage: item.amountPerPackage ?? undefined,
+    expirationMode,
+    estimatedDueDays: effectiveDueDays(
+      expirationMode,
+      item.estimatedDueDays ?? undefined,
+    ),
+    expirationThreshold: item.expirationThreshold ?? undefined,
   }
 }
 
 // Only the settings whose local value differs from the STORED value (plan,
 // decision 2). A value typed back to the original is not a change. The
-// package unit maps are compared after trimming (`sameNames`), the same as
-// the Info tab's form (catalog names, D.5). `{}` when nothing changed.
+// unit maps are compared after trimming (`sameNames`), the same as the Info
+// tab's form (catalog names, D.5). `{}` when nothing changed.
 //
 // The consume amount is compared to 12 significant figures. A value stored
 // before the steps cleaned their sums can hold float noise
 // (`0.30000000000000004`). `+` then `−` gives the clean `0.3`, and that must
 // not count as a change. A NaN still counts as a change (NaN is never equal
 // to anything), so the caller must keep an invalid value from being saved.
+//
+// An emptied number is a change to `undefined`, with the key PRESENT: the
+// write then clears it (`settingsToItemUpdates`).
 export function changedStockSettings(
   item: StockSettingsItem,
   local: StockSettingsValues,
@@ -596,7 +667,142 @@ export function changedStockSettings(
   ) {
     changed.consumeAmount = local.consumeAmount
   }
+  if (local.targetUnit !== stored.targetUnit) {
+    changed.targetUnit = local.targetUnit
+  }
+  if (!sameNames(local.measurementUnitNames, stored.measurementUnitNames)) {
+    changed.measurementUnitNames = local.measurementUnitNames
+  }
+  if (local.amountPerPackage !== stored.amountPerPackage) {
+    changed.amountPerPackage = local.amountPerPackage
+  }
+  if (local.expirationMode !== stored.expirationMode) {
+    changed.expirationMode = local.expirationMode
+  }
+  const localDays = effectiveDueDays(
+    local.expirationMode,
+    local.estimatedDueDays,
+  )
+  if (localDays !== stored.estimatedDueDays) {
+    changed.estimatedDueDays = localDays
+  }
+  if (local.expirationThreshold !== stored.expirationThreshold) {
+    changed.expirationThreshold = local.expirationThreshold
+  }
   return changed
+}
+
+// What moving "Track in measurement" does to the amounts held in the
+// tracked unit (unpacked, target, refill, consume amount): times the
+// amount per package to the measurement unit, divided by it back to
+// packages, rounded to 3 places. `null` when nothing converts: no
+// measurement unit, or no amount per package above 0.
+//
+// The one rule for the Info tab (`ItemForm`'s `handleTargetUnitChange`)
+// and the quick edit dialog (quick edit settings UX, decisions Q3 and Q7).
+export function unitToggleScale({
+  toMeasurement,
+  amountPerPackage,
+  hasMeasurementUnit,
+}: {
+  toMeasurement: boolean
+  amountPerPackage: number | string | undefined
+  hasMeasurementUnit: boolean
+}): ((value: number) => number) | null {
+  const amount = Number(amountPerPackage)
+  if (!amountPerPackage || !hasMeasurementUnit || !(amount > 0)) return null
+  const factor = toMeasurement ? amount : 1 / amount
+  return (value) => Math.round(value * factor * 1000) / 1000
+}
+
+// The amounts the quick edit dialog holds in the tracked unit: the three
+// per-location numbers and the consume amount.
+export interface TrackedAmounts extends TrackedQuantities {
+  consumeAmount: number
+}
+
+// The dialog's amounts in `targetUnit`, worked out from the amounts in the
+// item's STORED unit (review of the quick edit settings UX, 2026-12-04,
+// decision Q15). The three per-location numbers use
+// `convertTrackedQuantities`, the rule `planItemSettingsChange` uses for
+// every OTHER location, so the active location gets the same numbers. The
+// consume amount uses `unitToggleScale`, the Info tab's rule.
+//
+// - `targetUnit` is the stored unit: the stored amounts, exactly. No inverse
+//   scale, so switching away and back never gives 99.999 for 100.
+// - Nothing converts (no measurement unit, no package size above 0): the
+//   stored amounts, unchanged. They convert as soon as both are there.
+export function amountsInTrackedUnit(
+  stored: TrackedAmounts,
+  {
+    storedUnit,
+    targetUnit,
+    amountPerPackage,
+    hasMeasurementUnit,
+  }: {
+    storedUnit: 'package' | 'measurement'
+    targetUnit: 'package' | 'measurement'
+    amountPerPackage: number | string | undefined
+    hasMeasurementUnit: boolean
+  },
+): TrackedAmounts {
+  if (targetUnit === storedUnit) return stored
+  const scale = unitToggleScale({
+    toMeasurement: targetUnit === 'measurement',
+    amountPerPackage,
+    hasMeasurementUnit,
+  })
+  const tracked = scale
+    ? convertTrackedQuantities(stored, Number(amountPerPackage), targetUnit)
+    : null
+  if (!scale || !tracked) return stored
+  return { ...tracked, consumeAmount: scale(stored.consumeAmount) }
+}
+
+// The changed settings in the groups of the item form, for the quick edit
+// confirm (owner request 6 of 2026-12-04, design decision Q14): each group
+// is its heading key and the label keys of its CHANGED fields, in form
+// order. A group with no changed field is left out.
+export interface SettingsChangeGroup {
+  headingKey: string
+  fieldKeys: string[]
+}
+
+const SETTINGS_GROUPS: {
+  headingKey: string
+  fields: [keyof StockSettingsValues, string][]
+}[] = [
+  {
+    headingKey: 'items.form.stockSettingsHeading',
+    fields: [
+      ['consumable', 'items.form.consumable.label'],
+      ['packageUnitNames', 'items.form.packageUnit.label'],
+      ['consumeAmount', 'items.form.consumeAmount.label'],
+    ],
+  },
+  {
+    headingKey: 'items.form.advancedStockSettingsHeading',
+    fields: [
+      ['targetUnit', 'items.form.trackInMeasurement.label'],
+      ['measurementUnitNames', 'items.form.measurementUnit.label'],
+      ['amountPerPackage', 'items.form.amountPerPackage.label'],
+      ['expirationMode', 'items.form.expirationMode.label'],
+      ['estimatedDueDays', 'items.form.estimatedDueDays.label'],
+      ['expirationThreshold', 'items.form.expirationThreshold.label'],
+    ],
+  },
+]
+
+export function changedSettingGroups(
+  updates: Partial<StockSettingsValues>,
+): SettingsChangeGroup[] {
+  return SETTINGS_GROUPS.flatMap(({ headingKey, fields }) => {
+    // `in`, not `!== undefined`: an emptied number is a change to undefined
+    const fieldKeys = fields
+      .filter(([field]) => field in updates)
+      .map(([, labelKey]) => labelKey)
+    return fieldKeys.length > 0 ? [{ headingKey, fieldKeys }] : []
+  })
 }
 
 // The 12 significant figures rule `convertTrackedQuantities` already uses.
@@ -733,40 +939,66 @@ export function planRewritesMore(plan: ItemSettingsPlan): boolean {
 // The changed settings as an item write, the Info tab's rule
 // (`buildInfoUpdates` and `infoNameMaps`, catalog names D.5):
 //
-// - a changed package unit goes in `newNames` as its trimmed map, and in
-//   `updates.packageUnit` as the unit shown in `language` (the mirror a
-//   local write stores; the server ignores it when a map is sent);
-// - an empty package unit is sent as `packageUnit: undefined` with the key
-//   present: cloud sends `null` and local `updateItem` clears it.
+// - a changed unit goes in `newNames` as its trimmed map, and in
+//   `updates.packageUnit` / `updates.measurementUnit` as the unit shown in
+//   `language` (the mirror a local write stores; the server ignores it when
+//   a map is sent);
+// - an empty unit, amount, days or threshold is sent with the key present
+//   and the value `undefined`: cloud sends `null` and local `updateItem`
+//   clears it.
 //
-// `newNames` is absent when the package unit did not change.
+// `newNames` is absent when no unit changed.
+export interface StockSettingsItemUpdates {
+  consumable?: boolean
+  packageUnit?: string | undefined
+  consumeAmount?: number
+  targetUnit?: 'package' | 'measurement'
+  measurementUnit?: string | undefined
+  amountPerPackage?: number | undefined
+  expirationMode?: ExpirationMode
+  estimatedDueDays?: number | undefined
+  expirationThreshold?: number | undefined
+}
+
 export function settingsToItemUpdates(
   updates: Partial<StockSettingsValues>,
   language: Language,
 ): {
-  updates: {
-    consumable?: boolean
-    packageUnit?: string | undefined
-    consumeAmount?: number
-  }
+  updates: StockSettingsItemUpdates
   newNames?: ItemNameMaps
 } {
-  const result: {
-    consumable?: boolean
-    packageUnit?: string | undefined
-    consumeAmount?: number
-  } = {}
+  const result: StockSettingsItemUpdates = {}
+  const newNames: ItemNameMaps = {}
   if (updates.consumable !== undefined) result.consumable = updates.consumable
-  let newNames: ItemNameMaps | undefined
   if (updates.packageUnitNames !== undefined) {
     const map = normaliseNames(updates.packageUnitNames)
     const shown = displayName(map, language)
     // `undefined` with the key present clears the unit.
     Object.assign(result, { packageUnit: shown ? shown : undefined })
-    newNames = { packageUnitNames: map }
+    newNames.packageUnitNames = map
   }
   if (updates.consumeAmount !== undefined) {
     result.consumeAmount = updates.consumeAmount
   }
-  return newNames ? { updates: result, newNames } : { updates: result }
+  if (updates.targetUnit !== undefined) result.targetUnit = updates.targetUnit
+  if (updates.measurementUnitNames !== undefined) {
+    const map = normaliseNames(updates.measurementUnitNames)
+    const shown = displayName(map, language)
+    Object.assign(result, { measurementUnit: shown ? shown : undefined })
+    newNames.measurementUnitNames = map
+  }
+  if (updates.expirationMode !== undefined) {
+    result.expirationMode = updates.expirationMode
+  }
+  // The three numbers: the key decides, because `undefined` means "clear".
+  for (const key of [
+    'amountPerPackage',
+    'estimatedDueDays',
+    'expirationThreshold',
+  ] as const) {
+    if (key in updates) Object.assign(result, { [key]: updates[key] })
+  }
+  return Object.keys(newNames).length > 0
+    ? { updates: result, newNames }
+    : { updates: result }
 }

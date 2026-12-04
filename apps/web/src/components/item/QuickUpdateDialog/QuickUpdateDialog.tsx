@@ -1,10 +1,12 @@
 import { Package, PackageOpen } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ExpirationFields } from '@/components/item/ExpirationFields'
 import {
   ItemSettingsChangeLines,
   ItemSettingsChangeTables,
 } from '@/components/item/ItemSettingsChangeSummary'
+import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
@@ -25,6 +27,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -35,12 +38,13 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
+  amountsInTrackedUnit,
   CONVERSION_LOCK_NOTE_KEY,
   type ConversionEdits,
+  changedSettingGroups,
   changedStockSettings,
   consumeAmountStep,
   conversionEditState,
@@ -51,7 +55,10 @@ import {
   type QuickUpdateSettingsChange,
   type QuickUpdateStockValues,
   type StockSettingsValues,
+  storedExpirationMode,
   switchedToUnitOf,
+  type TrackedAmounts,
+  unitToggleScale,
 } from '@/lib/itemSettingsChange'
 import {
   computeFillToFull,
@@ -62,11 +69,11 @@ import {
   type TrackedQuantities,
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
-import type { PantryItem } from '@/types'
+import type { ExpirationMode, LocalizedNames, PantryItem } from '@/types'
 import { isConsumable, isStockActive } from '@/types'
 
 // `dueDate` is deliberately OPTIONAL, not always-present: the field only
-// renders when `item.expirationMode === 'date'` (see the render block below),
+// renders when the LOCAL expiration mode is 'date' (see the render block below),
 // and the key must be entirely ABSENT from the submitted object otherwise.
 // `toUpdateItemInput()` (cloud) and `updateItem()` (local) both read "key
 // absent" as "leave the stored value alone" and "key present, even as
@@ -86,7 +93,7 @@ interface QuickUpdateDialogProps {
     updates: QuickUpdateStockValues,
     settings?: QuickUpdateSettingsChange,
   ) => Promise<void>
-  // What the person may do with the three stock settings, and the plan
+  // What the person may do with the nine stock settings, and the plan
   // builder (`useQuickUpdateSave`). Required, so `tsc` finds a caller, a
   // story or a test that forgets it.
   settingsAccess: QuickUpdateSettingsAccess
@@ -125,7 +132,9 @@ export function QuickUpdateDialog({
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const { unit, defaultPackageUnit } = useUnitName()
-  const shownMeasurementUnit = unit(rowUnitNames(item, 'measurementUnit'))
+  // The stored measurement unit as a map of names. The Advanced section can
+  // change it (quick edit settings UX, decision Q7).
+  const storedMeasurementUnitNames = rowUnitNames(item, 'measurementUnit')
   // The stored package unit as a map of names (catalog names, D.5). The
   // field edits one language at a time; a unit suggestion sets both (F.3).
   const storedPackageUnitNames = rowUnitNames(item, 'packageUnit')
@@ -140,8 +149,10 @@ export function QuickUpdateDialog({
   const itemDueDateString = dueDateString(item)
   const [localDueDate, setLocalDueDate] = useState(itemDueDateString)
 
-  // The three stock settings (plan task Q.6). Shared by every location; the
-  // dialog compares them with the item's STORED values (decision 2).
+  // The stock settings (plan task Q.6; nine since the Advanced section,
+  // decision Q6). Shared by every location; the dialog compares them with
+  // the item's STORED values (decision 2). The first three are here, the
+  // Advanced six below.
   const storedConsumable = isConsumable(item)
   const [localConsumable, setLocalConsumable] = useState(storedConsumable)
   const [localPackageUnitNames, setLocalPackageUnitNames] = useState(
@@ -157,10 +168,46 @@ export function QuickUpdateDialog({
     text: string
     value: number
   } | null>(null)
-  // The stock numbers from before Consumable was turned off, put back when
-  // it is turned on again (decision 4).
-  const [beforeNotConsumable, setBeforeNotConsumable] =
-    useState<TrackedQuantities | null>(null)
+  // The Advanced Stock Settings (quick edit settings UX, design
+  // `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
+  // decisions Q6 to Q10). The three numbers are kept as the typed text
+  // ('' is none), the same as the Info tab's form.
+  const storedAmountText = String(item.amountPerPackage ?? '')
+  const storedDueDaysText = String(item.estimatedDueDays ?? '')
+  const storedThresholdText = String(item.expirationThreshold ?? '')
+  const storedMode = storedExpirationMode(item)
+  const [localTargetUnit, setLocalTargetUnit] = useState(item.targetUnit)
+  const [localMeasurementUnitNames, setLocalMeasurementUnitNames] =
+    useState<LocalizedNames>(storedMeasurementUnitNames)
+  const [localAmountPerPackage, setLocalAmountPerPackage] =
+    useState(storedAmountText)
+  const [localExpirationMode, setLocalExpirationMode] =
+    useState<ExpirationMode>(storedMode)
+  const [localDueDays, setLocalDueDays] = useState(storedDueDaysText)
+  const [localThreshold, setLocalThreshold] = useState(storedThresholdText)
+  // What was there before Consumable was turned off, put back when it is
+  // turned on again (decision 4). Since 2026-12-04 also the tracked unit and
+  // the consume amount: turning Consumable off moves an item tracked in a
+  // measurement unit to packages (decision Q3).
+  const [beforeNotConsumable, setBeforeNotConsumable] = useState<
+    | (TrackedQuantities & {
+        targetUnit: 'package' | 'measurement'
+        consumeAmount: number
+      })
+    | null
+  >(null)
+  // While the tracked unit differs from the stored one (decision Q15): the
+  // dialog's amounts in the STORED unit, taken when the switch first moved
+  // (`stored`), and the amounts the dialog itself last worked out from them
+  // (`shown`). A field that still holds its `shown` value follows the
+  // package size and the measurement unit; a field the person changed by
+  // hand keeps their number. `null` while the unit is the stored one.
+  const [unitBase, setUnitBase] = useState<{
+    stored: TrackedAmounts
+    shown: TrackedAmounts
+  } | null>(null)
+  const sharedLineId = useId()
+  const groupIdBase = useId()
 
   const [isPending, setIsPending] = useState(false)
   // Shown inline when a save fails, the same way `ShelfFilterPicksDialog`
@@ -194,7 +241,14 @@ export function QuickUpdateDialog({
       setLocalPackageUnitNames(storedPackageUnitNames)
       setLocalConsumeAmount(item.consumeAmount)
       setConsumeDraft(null)
+      setLocalTargetUnit(item.targetUnit)
+      setLocalMeasurementUnitNames(storedMeasurementUnitNames)
+      setLocalAmountPerPackage(storedAmountText)
+      setLocalExpirationMode(storedMode)
+      setLocalDueDays(storedDueDaysText)
+      setLocalThreshold(storedThresholdText)
       setBeforeNotConsumable(null)
+      setUnitBase(null)
       setSaveFailed(false)
       setConfirm(null)
     }
@@ -205,6 +259,15 @@ export function QuickUpdateDialog({
   // (decision 4). A non-consumable item (cups) counts whole packs: no opened
   // packs and no due date (design, PR 2).
   const consumable = localConsumable
+
+  // The tracked unit, the measurement unit and the package size the dialog
+  // shows: the LOCAL ones, so a change in the Advanced section shows before
+  // Update (decision Q7).
+  const shownMeasurementUnit = unit(localMeasurementUnitNames)
+  const amountNumber =
+    Number(localAmountPerPackage) > 0 ? Number(localAmountPerPackage) : 0
+  const amountProp = amountNumber > 0 ? { amountPerPackage: amountNumber } : {}
+  const unitChanged = localTargetUnit !== item.targetUnit
 
   // The consume amount text shown in the field, and the number it means.
   // '' and '-' mean no number: NaN, which counts as a change and keeps
@@ -221,10 +284,18 @@ export function QuickUpdateDialog({
       : Number.NaN
   const consumeAmountInvalid = !(typedConsumeAmount > 0)
 
+  // The Info tab's rule for the three numbers: '' is none (`undefined`).
+  const numberOrNone = (text: string) => (text ? Number(text) : undefined)
   const localSettings: StockSettingsValues = {
     consumable: localConsumable,
     packageUnitNames: localPackageUnitNames,
     consumeAmount: typedConsumeAmount,
+    targetUnit: localTargetUnit,
+    measurementUnitNames: localMeasurementUnitNames,
+    amountPerPackage: numberOrNone(localAmountPerPackage),
+    expirationMode: localExpirationMode,
+    estimatedDueDays: numberOrNone(localDueDays),
+    expirationThreshold: numberOrNone(localThreshold),
   }
   // A person who may not change the catalog cannot change a field, but the
   // rule is kept here too: nothing is handed over for them.
@@ -244,35 +315,176 @@ export function QuickUpdateDialog({
   // An old item can be stored with consume amount 0 (the field shows the
   // error). That must not block a stock-only Update: only a CHANGED consume
   // amount has to be valid.
+  // The Info tab's checks (decision Q8): while tracked in a measurement
+  // unit, the unit and the package size are required. Shown only while the
+  // fields show (Consumable on).
+  const measurementUnitError =
+    consumable && localTargetUnit === 'measurement' && !shownMeasurementUnit
+      ? t('items.form.measurementUnit.error')
+      : undefined
+  const amountPerPackageError =
+    consumable && localTargetUnit === 'measurement' && !localAmountPerPackage
+      ? t('items.form.amountPerPackage.error')
+      : undefined
   const settingsBlocked =
     ('consumeAmount' in settingsChanges && consumeAmountInvalid) ||
-    (settingsChanged && settingsAccess.plan === null)
+    (settingsChanged && settingsAccess.plan === null) ||
+    (settingsChanged && !!(measurementUnitError || amountPerPackageError))
 
-  // P1 (decision 3): Consumable off on an item tracked in a measurement unit
-  // also needs the unit switch, which only the Info tab does. So the switch
-  // is off here for such an item, and a line says where to do it.
-  const consumableLocked = storedConsumable && item.targetUnit === 'measurement'
+  // Moving the tracked unit converts every amount held in it, the Info
+  // tab's rule (`unitToggleScale`). Nothing converts with no measurement
+  // unit or no package size.
+  const scaleTo = (toMeasurement: boolean) =>
+    unitToggleScale({
+      toMeasurement,
+      amountPerPackage: localAmountPerPackage,
+      hasMeasurementUnit: !!shownMeasurementUnit,
+    })
 
+  function setConsumeAmountNumber(next: number) {
+    setLocalConsumeAmount(next)
+    setConsumeDraft(null)
+  }
+
+  // The tracked amounts after a change of the tracked unit, the package size
+  // or the measurement unit (review of 2026-12-04, decision Q15). They are
+  // always worked out from the amounts in the STORED unit with the CURRENT
+  // settings (`amountsInTrackedUnit`), the rule the plan uses for every other
+  // location. So the active location never ends in a different scale, and
+  // the dialog shows before Update the numbers that will be saved.
+  //
+  // - A field the person changed by hand after the switch keeps their
+  //   number when the package size or the measurement unit changes.
+  // - Back to the stored unit: every field the person did not change gets
+  //   its stored number back exactly (no inverse scale, so no 99.999). A
+  //   field they changed is converted back with the package size of now.
+  function followUnit(next: {
+    targetUnit: 'package' | 'measurement'
+    amountPerPackage: string
+    measurementUnitNames: LocalizedNames
+  }) {
+    const current: TrackedAmounts = {
+      unpackedQuantity: localUnpacked,
+      targetQuantity: localTarget,
+      refillThreshold: localRefill,
+      consumeAmount: localConsumeAmount,
+    }
+    // The first move away from the stored unit takes the base: the
+    // dialog's amounts are in the stored unit then.
+    const base =
+      unitBase ??
+      (localTargetUnit === item.targetUnit
+        ? { stored: current, shown: current }
+        : null)
+    // No base: the unit was moved by Consumable off, which sets its own
+    // numbers (decision Q3). Nothing to follow.
+    if (!base) return
+    const hasMeasurementUnit = !!unit(next.measurementUnitNames)
+    const backToStored = next.targetUnit === item.targetUnit
+    const wanted = amountsInTrackedUnit(base.stored, {
+      storedUnit: item.targetUnit,
+      targetUnit: next.targetUnit,
+      amountPerPackage: next.amountPerPackage,
+      hasMeasurementUnit,
+    })
+    // A field changed by hand, on the way back to the stored unit.
+    const handBack = backToStored
+      ? unitToggleScale({
+          toMeasurement: next.targetUnit === 'measurement',
+          amountPerPackage: next.amountPerPackage,
+          hasMeasurementUnit,
+        })
+      : null
+    const pick = (key: keyof TrackedAmounts) => {
+      if (current[key] === base.shown[key]) return wanted[key]
+      if (handBack && localTargetUnit !== next.targetUnit)
+        return handBack(current[key])
+      return current[key]
+    }
+    const result: TrackedAmounts = {
+      unpackedQuantity: pick('unpackedQuantity'),
+      targetQuantity: pick('targetQuantity'),
+      refillThreshold: pick('refillThreshold'),
+      consumeAmount: pick('consumeAmount'),
+    }
+    setLocalUnpacked(result.unpackedQuantity)
+    setLocalTarget(result.targetQuantity)
+    setLocalRefill(result.refillThreshold)
+    if (result.consumeAmount !== localConsumeAmount) {
+      setConsumeAmountNumber(result.consumeAmount)
+    }
+    // A field changed by hand stays changed: its `shown` value is the one
+    // the dialog would have given it.
+    setUnitBase(backToStored ? null : { stored: base.stored, shown: wanted })
+  }
+
+  function handleTargetUnitChange(checked: boolean) {
+    const targetUnit = checked ? 'measurement' : 'package'
+    followUnit({
+      targetUnit,
+      amountPerPackage: localAmountPerPackage,
+      measurementUnitNames: localMeasurementUnitNames,
+    })
+    setLocalTargetUnit(targetUnit)
+  }
+
+  function handleAmountPerPackageChange(text: string) {
+    setLocalAmountPerPackage(text)
+    if (unitBase) {
+      followUnit({
+        targetUnit: localTargetUnit,
+        amountPerPackage: text,
+        measurementUnitNames: localMeasurementUnitNames,
+      })
+    }
+  }
+
+  function handleMeasurementUnitNamesChange(names: LocalizedNames) {
+    setLocalMeasurementUnitNames(names)
+    if (unitBase) {
+      followUnit({
+        targetUnit: localTargetUnit,
+        amountPerPackage: localAmountPerPackage,
+        measurementUnitNames: names,
+      })
+    }
+  }
+
+  // Consumable can be turned off for every item (owner request 2026-12-04,
+  // decision Q3; until then it was locked for an item tracked in a
+  // measurement unit). Like the Info tab, turning it off on such an item
+  // also moves it to packages; Update then shows the converted amounts
+  // (decision Q4).
   function handleConsumableChange(checked: boolean) {
     if (!checked) {
       // Turning it off: the same numbers the save will write at every
       // location (unpacked 0, target and refill rounded up to whole pieces).
-      const snapshot: TrackedQuantities = {
+      const snapshot = {
         unpackedQuantity: localUnpacked,
         targetQuantity: localTarget,
         refillThreshold: localRefill,
+        targetUnit: localTargetUnit,
+        consumeAmount: localConsumeAmount,
       }
       const next = toNonConsumableQuantities(snapshot, {
-        targetUnit: item.targetUnit,
+        targetUnit: localTargetUnit,
+        ...amountProp,
       })
       setBeforeNotConsumable(snapshot)
       setLocalUnpacked(next.unpackedQuantity)
       setLocalTarget(next.targetQuantity)
       setLocalRefill(next.refillThreshold)
+      if (localTargetUnit === 'measurement') {
+        const scale = scaleTo(false)
+        if (scale) setConsumeAmountNumber(scale(localConsumeAmount))
+        setLocalTargetUnit('package')
+      }
     } else if (beforeNotConsumable) {
       setLocalUnpacked(beforeNotConsumable.unpackedQuantity)
       setLocalTarget(beforeNotConsumable.targetQuantity)
       setLocalRefill(beforeNotConsumable.refillThreshold)
+      setLocalTargetUnit(beforeNotConsumable.targetUnit)
+      setConsumeAmountNumber(beforeNotConsumable.consumeAmount)
       setBeforeNotConsumable(null)
     }
     setLocalConsumable(checked)
@@ -288,7 +500,11 @@ export function QuickUpdateDialog({
   // all, so it needs *some* unit; a free-text number field can simply accept
   // whatever the user types and leave the unset consume amount visible as the
   // unconfigured setting it is.
-  const step = item.consumeAmount > 0 ? item.consumeAmount : 1
+  //
+  // After a unit change in this dialog the stored consume amount is in the
+  // old unit, so the steppers use the converted one (decision Q7).
+  const stepBase = unitChanged ? localConsumeAmount : item.consumeAmount
+  const step = stepBase > 0 ? stepBase : 1
 
   // Labels — matches item info tab format exactly. They read the LOCAL
   // package unit, so a new one shows before Update (decision 4). It is the
@@ -300,7 +516,7 @@ export function QuickUpdateDialog({
   // target and refill threshold are in the package unit too, whatever the
   // measurement settings say (owner decision 2026-11-26).
   const unpackedUnit =
-    consumable && item.targetUnit === 'measurement'
+    consumable && localTargetUnit === 'measurement'
       ? shownMeasurementUnit || packedUnit
       : packedUnit
   // A non-consumable item has ONE stock field, "Amount", in whole pieces. It
@@ -331,12 +547,12 @@ export function QuickUpdateDialog({
   //
   // A non-consumable item: both are whole pieces, so both step by 1 and a
   // typed fraction is rounded up, the same rule as `getPieceCounts`.
-  const targetStep = !consumable || item.targetUnit === 'package' ? 1 : step
+  const targetStep = !consumable || localTargetUnit === 'package' ? 1 : step
   const refillStep = consumable ? step : 1
   const normalizeTarget = (value: number) =>
     !consumable
       ? Math.ceil(value)
-      : item.targetUnit === 'package'
+      : localTargetUnit === 'package'
         ? value
         : roundToStep(value, step)
   const normalizeRefill = (value: number) =>
@@ -344,20 +560,26 @@ export function QuickUpdateDialog({
   const normalizePacked = (value: number) =>
     consumable ? value : Math.floor(value)
 
+  // The item as the pack, unpack and fill rules see it: the LOCAL unit and
+  // package size (decision Q7).
+  const liveItem = {
+    targetUnit: localTargetUnit,
+    consumeAmount: stepBase,
+    ...amountProp,
+  }
+
   // Progress display values — every display below reads the LOCAL
   // target/refill, never the stored ones, so the preview follows what has
   // been typed but not yet saved.
   const preview = getStockPreview(
     {
-      targetUnit: item.targetUnit,
+      targetUnit: localTargetUnit,
       ...(shownMeasurementUnit
         ? { measurementUnit: shownMeasurementUnit }
         : {}),
       packageUnit: packedUnit,
-      ...(item.amountPerPackage
-        ? { amountPerPackage: item.amountPerPackage }
-        : {}),
-      consumeAmount: item.consumeAmount,
+      ...amountProp,
+      consumeAmount: stepBase,
       consumable,
     },
     {
@@ -384,7 +606,7 @@ export function QuickUpdateDialog({
   // stock (`preview.target` is already in pieces).
   const fillToFullState = consumable
     ? computeFillToFull({
-        ...item,
+        ...liveItem,
         targetQuantity: localTarget,
       })
     : { packedQuantity: preview.target, unpackedQuantity: 0 }
@@ -402,7 +624,7 @@ export function QuickUpdateDialog({
   const unpackDisabled = localPacked < 1 || isPending
 
   function handleUnpack() {
-    const next = computeUnpack(item, {
+    const next = computeUnpack(liveItem, {
       packedQuantity: localPacked,
       unpackedQuantity: localUnpacked,
     })
@@ -413,15 +635,14 @@ export function QuickUpdateDialog({
   // Pack: consolidate unpacked → packed. Mirrors item info tab exactly.
   const packDisabled =
     isPending ||
-    (item.targetUnit === 'package'
+    (localTargetUnit === 'package'
       ? localUnpacked < 1
-      : item.targetUnit === 'measurement'
-        ? !item.amountPerPackage ||
-          localUnpacked < Number(item.amountPerPackage)
+      : localTargetUnit === 'measurement'
+        ? !amountNumber || localUnpacked < amountNumber
         : true)
 
   function handlePack() {
-    const next = computePack(item, {
+    const next = computePack(liveItem, {
       packedQuantity: localPacked,
       unpackedQuantity: localUnpacked,
     })
@@ -444,7 +665,9 @@ export function QuickUpdateDialog({
       // `QuickUpdateDialogProps.onSubmit` above. An item in another mode
       // must submit no `dueDate` key at all, not an undefined one.
       // A non-consumable item hides the field, so it sends no key either.
-      ...(consumable && item.expirationMode === 'date'
+      // Since 2026-12-04 the mode is the LOCAL one (decision Q9): leaving
+      // date mode sends no key, so the stored date is kept.
+      ...(consumable && localExpirationMode === 'date'
         ? { dueDate: localDueDate ? new Date(localDueDate) : undefined }
         : {}),
     }
@@ -500,10 +723,10 @@ export function QuickUpdateDialog({
       settings: { updates: settingsChanges, plan },
       edits: editsFromPlan(plan),
       fromConsumeAmount: item.consumeAmount,
-      // The dialog cannot change the unit an item is tracked in, so only the
-      // package unit can be new here.
+      // The unit the item is tracked in after the change: the Advanced
+      // section and Consumable off can change it (decisions Q3, Q7).
       switchedToUnit: switchedToUnitOf({
-        targetUnit: item.targetUnit,
+        targetUnit: localTargetUnit,
         shownMeasurementUnit,
         shownPackageUnit: shownLocalPackageUnit,
         defaultPackageUnit,
@@ -514,7 +737,10 @@ export function QuickUpdateDialog({
   // The confirm's table (shelf design C29, C33, C34). The ACTIVE location's
   // row is set by the numbers typed in this dialog: the second write of
   // `useQuickUpdateSave` writes them. So the row shows those numbers as
-  // text, and they are also what the first write sends for it. A location
+  // text, and they are also what the first write sends for it. After a unit
+  // switch these numbers follow the FINAL unit and package size
+  // (`followUnit`, decision Q15), so they are in the same scale as every
+  // other location's row. A location
   // the person may not write is read-only, and Apply is off.
   const activeLocationId = item.locationId
   const activeRowAfter: TrackedQuantities | null = confirm
@@ -562,7 +788,11 @@ export function QuickUpdateDialog({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent>
+        {/* A phone (decision Q1): the dialog is never taller than the
+          screen, the body scrolls, and the footer stays outside the scroll
+          area, so Cancel and Update are always on screen. The same layout
+          as Add Item; no viewport unit (`lib/pageHeightRule.test.ts`). */}
+        <DialogContent className="flex flex-col max-h-[calc(100%-2rem)]">
           <DialogHeader>
             <DialogTitle>
               {t('pantry.quickUpdate.title')}{' '}
@@ -570,7 +800,7 @@ export function QuickUpdateDialog({
             </DialogTitle>
           </DialogHeader>
 
-          <DialogMain>
+          <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1">
             <div className="grid grid-cols-[auto_auto_auto] items-center gap-2">
               {/* ONE grid for the whole body, the progress bar included. The
                 label column and the stepper column have to line up above AND
@@ -712,14 +942,16 @@ export function QuickUpdateDialog({
 
               {/* Expires on row — the due date is the one expiration field
                 that is genuinely per-location — "when THIS one expires".
-                The mode that gates it is global (set on the Info tab) and is
-                read here, never written. Mirrors the same block in
+                The mode that gates it is global. The LOCAL mode gates it:
+                since 2026-12-04 the Advanced section can change the mode
+                (decision Q9), and the row follows before Update. Mirrors the
+                same block in
                 ItemForm's Stock tab. Joins the same grid as every other
                 row (a fragment, not a wrapping element, so the three cells
                 land in their own grid columns rather than as one item) so
                 its label/hint line up with Packed and Unpacked above it and
                 with Target/Refill below the progress bar. */}
-              {consumable && item.expirationMode === 'date' && (
+              {consumable && localExpirationMode === 'date' && (
                 <>
                   <Label
                     htmlFor="quickUpdateDueDate"
@@ -754,15 +986,13 @@ export function QuickUpdateDialog({
                   status={localProgressStatus}
                   // Squares for a non-consumable item, like its pantry card.
                   consumable={consumable}
-                  targetUnit={item.targetUnit}
+                  targetUnit={localTargetUnit}
                   packed={localDisplayPacked}
                   unpacked={localUnpacked}
                   {...(shownMeasurementUnit
                     ? { measurementUnit: shownMeasurementUnit }
                     : {})}
-                  {...(item.amountPerPackage
-                    ? { amountPerPackage: item.amountPerPackage }
-                    : {})}
+                  {...amountProp}
                   // From the live stepper value, not item.refillThreshold, so
                   // the tick moves before Update is pressed (whole pieces for a
                   // non-consumable item).
@@ -781,33 +1011,6 @@ export function QuickUpdateDialog({
                   fillLabel={t('common.fillToFull')}
                 />
               </div>
-
-              {/* Active here row — the first stock setting, above Target, the
-                same place as on the Stock tab (`ItemForm`). Off makes the
-                item inactive at this location. Target and Refill stay
-                editable and keep their values (owner answer 2). The hint
-                spans columns 2-3, below the switch, because it is longer
-                than the other hints and would widen column 3. */}
-              <Label
-                htmlFor="quickUpdateIsActive"
-                className="text-sm text-foreground-muted shrink-0"
-              >
-                {t('items.form.isActive.label')}
-              </Label>
-              <Switch
-                id="quickUpdateIsActive"
-                checked={localActive}
-                onCheckedChange={setLocalActive}
-                disabled={isPending}
-                aria-describedby="quickUpdateIsActiveHint"
-              />
-              <span />
-              <span
-                id="quickUpdateIsActiveHint"
-                className="col-start-2 col-span-2 text-xs text-foreground-muted"
-              >
-                {t('items.form.isActive.hint')}
-              </span>
 
               {/* Stock settings — the same per-location target/refill pair the
                 item form owns, editable here so a low-stock warning can be
@@ -889,16 +1092,49 @@ export function QuickUpdateDialog({
               </span>
             </div>
 
-            {/* Stock settings — the three settings every location shares
-              (plan decision 8). Closed each time the dialog opens: no
-              `defaultValue`, and Radix unmounts closed content, so the
-              three field ids do not exist until it is opened. */}
+            {/* Active here (owner request 2026-12-04, decision Q2): a
+              checkbox with its label on the right, below Refill and outside
+              the grid, with no description. Off makes the item inactive at
+              this location; Target and Refill keep their values (owner
+              answer 2 of 2026-11-27). */}
+            <div className="mt-4 flex items-center gap-2">
+              <Checkbox
+                id="quickUpdateIsActive"
+                checked={localActive}
+                onCheckedChange={(checked) => setLocalActive(checked === true)}
+                disabled={isPending}
+              />
+              <Label htmlFor="quickUpdateIsActive" className="cursor-pointer">
+                {t('items.form.isActive.label')}
+              </Label>
+            </div>
+
+            {/* Stock settings — the nine settings every location shares
+              (plan decision 8; the Advanced six since decision Q6). Closed
+              each time the dialog opens: no `defaultValue`, and Radix
+              unmounts closed content, so their field ids do not exist until
+              it is opened. */}
             <Accordion type="single" collapsible className="mt-4">
               <AccordionItem value="settings" className="border-b-0">
                 <AccordionTrigger className="py-2 text-sm">
                   {t('pantry.quickUpdate.settings.toggle')}
                 </AccordionTrigger>
-                <AccordionContent className="space-y-4 pt-2">
+                <AccordionContent
+                  className="space-y-4 pt-2"
+                  aria-describedby={sharedLineId}
+                >
+                  {/* The settings are shared by every location (owner
+                    request 2026-12-04, decision Q11). First in the section,
+                    and the section's description, so a screen reader reads
+                    it with the section. */}
+                  <p
+                    id={sharedLineId}
+                    className="text-sm text-foreground-muted"
+                  >
+                    {settingsAccess.scope === 'household'
+                      ? t('pantry.quickUpdate.settings.sharedCloud')
+                      : t('pantry.quickUpdate.settings.sharedLocal')}
+                  </p>
                   {settingsAccess.showReadOnlyNote && (
                     <ReadOnlyNote
                       text={t('settings.catalogReadOnlyItem')}
@@ -918,25 +1154,19 @@ export function QuickUpdateDialog({
                     }}
                     consumable={localConsumable}
                     onConsumableChange={handleConsumableChange}
-                    consumableDisabled={consumableLocked}
-                    consumableNote={t(
-                      'pantry.quickUpdate.settings.consumableOnInfoTab',
-                    )}
                     // The whole map: the field edits one language, a unit
                     // suggestion sets both (catalog names, plan task F.3)
                     packageUnitNames={localPackageUnitNames}
                     onPackageUnitNamesChange={setLocalPackageUnitNames}
                     consumeAmount={localConsumeAmount}
-                    // The dialog cannot change the unit or the package size,
-                    // so the step reads the item's STORED values (decision 1c).
+                    // The LOCAL unit and package size, so the step follows
+                    // the Advanced section before Update (decision Q7; until
+                    // 2026-12-04 the stored ones, decision 1c).
                     consumeAmountStep={consumeAmountStep({
-                      targetUnit: item.targetUnit,
-                      amountPerPackage: item.amountPerPackage,
+                      targetUnit: localTargetUnit,
+                      amountPerPackage: localAmountPerPackage,
                     })}
-                    onConsumeAmountStep={(next) => {
-                      setLocalConsumeAmount(next)
-                      setConsumeDraft(null)
-                    }}
+                    onConsumeAmountStep={setConsumeAmountNumber}
                     consumeAmountInputProps={{
                       value: consumeAmountText,
                       onChange: (e) => {
@@ -968,7 +1198,7 @@ export function QuickUpdateDialog({
                     consumeAmountUnit={
                       // Shown in the app language. With no unit: the
                       // translated default, never `UnitInline`'s 'pack'.
-                      item.targetUnit === 'measurement'
+                      localTargetUnit === 'measurement'
                         ? shownMeasurementUnit || packedUnit
                         : packedUnit
                     }
@@ -980,6 +1210,60 @@ export function QuickUpdateDialog({
                     readOnly={!settingsAccess.canEdit || isPending}
                     size="sm"
                   />
+
+                  {/* Advanced Stock Settings (owner request 2026-12-04,
+                    decision Q6): the Info tab's block, as a section that
+                    starts OPEN each time the Stock settings open. Only while
+                    Consumable is on, as on the Info tab. */}
+                  {consumable && (
+                    <Accordion
+                      type="single"
+                      collapsible
+                      defaultValue="advanced"
+                    >
+                      <AccordionItem value="advanced" className="border-b-0">
+                        <AccordionTrigger className="py-2 text-sm">
+                          {t('items.form.advancedStockSettingsHeading')}
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-4 pt-2">
+                          <MeasurementFields
+                            ids={{
+                              targetUnit: 'quickUpdateTargetUnit',
+                              measurementUnit: 'quickUpdateMeasurementUnit',
+                              amountPerPackage: 'quickUpdateAmountPerPackage',
+                            }}
+                            targetUnit={localTargetUnit}
+                            onTargetUnitChange={handleTargetUnitChange}
+                            measurementUnitNames={localMeasurementUnitNames}
+                            onMeasurementUnitNamesChange={
+                              handleMeasurementUnitNamesChange
+                            }
+                            amountPerPackage={localAmountPerPackage}
+                            onAmountPerPackageChange={
+                              handleAmountPerPackageChange
+                            }
+                            measurementUnitError={measurementUnitError}
+                            amountPerPackageError={amountPerPackageError}
+                            readOnly={!settingsAccess.canEdit || isPending}
+                          />
+                          <ExpirationFields
+                            ids={{
+                              expirationMode: 'quickUpdateExpirationMode',
+                              estimatedDueDays: 'quickUpdateDueDays',
+                              expirationThreshold: 'quickUpdateThreshold',
+                            }}
+                            expirationMode={localExpirationMode}
+                            onExpirationModeChange={setLocalExpirationMode}
+                            estimatedDueDays={localDueDays}
+                            onEstimatedDueDaysChange={setLocalDueDays}
+                            expirationThreshold={localThreshold}
+                            onExpirationThresholdChange={setLocalThreshold}
+                            readOnly={!settingsAccess.canEdit || isPending}
+                          />
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
+                  )}
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
@@ -1014,7 +1298,7 @@ export function QuickUpdateDialog({
         </DialogContent>
       </Dialog>
 
-      {/* The confirm (plan task Q.7, owner decision 3): the three settings are
+      {/* The confirm (plan task Q.7, owner decision 3): the settings are
         shared by every location, so the person agrees to that first. When
         the change also rewrites recipes or other locations' numbers, the
         same lines and tables as the Info tab's dialog show what. */}
@@ -1044,25 +1328,54 @@ export function QuickUpdateDialog({
           {/* ONE description element (Radix points aria-describedby at it):
             the confirm sentence, then the change lines. The lines start
             with no top margin of their own, so their block gets `mt-2`. */}
-          <AlertDialogDescription>
-            <span className="block">
-              {settingsAccess.scope === 'household'
-                ? t('pantry.quickUpdate.settings.confirmCloud')
-                : t('pantry.quickUpdate.settings.confirmLocal')}
-            </span>
-            {confirm && planRewritesMore(confirm.settings.plan) && (
-              <span className="mt-2 block">
-                <ItemSettingsChangeLines
-                  plan={confirm.settings.plan}
-                  fromConsumeAmount={confirm.fromConsumeAmount}
-                  toConsumeAmount={
-                    confirm.settings.updates.consumeAmount ??
-                    confirm.fromConsumeAmount
-                  }
-                  switchedToUnit={confirm.switchedToUnit}
-                />
+          {/* A `div` (`asChild`), not Radix's `p`: the field groups hold a
+            heading and a `ul`, which a `p` may not hold. */}
+          <AlertDialogDescription asChild>
+            <div>
+              <span className="block">
+                {settingsAccess.scope === 'household'
+                  ? t('pantry.quickUpdate.settings.confirmCloud')
+                  : t('pantry.quickUpdate.settings.confirmLocal')}
               </span>
-            )}
+              {/* The changed fields, under the heading of their form section
+              (owner request 6 of 2026-12-04, decision Q14). A group with no
+              changed field is left out. Each group is an `h3` and a `ul`,
+              so a screen reader reads the section name, then the list. */}
+              {confirm &&
+                changedSettingGroups(confirm.settings.updates).map(
+                  (group, index) => {
+                    const headingId = `${groupIdBase}-${index}`
+                    return (
+                      <div key={group.headingKey} className="mt-2">
+                        <h3
+                          id={headingId}
+                          className="font-medium text-foreground"
+                        >
+                          {t(group.headingKey)}
+                        </h3>
+                        <ul className="list-disc pl-5">
+                          {group.fieldKeys.map((fieldKey) => (
+                            <li key={fieldKey}>{t(fieldKey)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  },
+                )}
+              {confirm && planRewritesMore(confirm.settings.plan) && (
+                <span className="mt-2 block">
+                  <ItemSettingsChangeLines
+                    plan={confirm.settings.plan}
+                    fromConsumeAmount={confirm.fromConsumeAmount}
+                    toConsumeAmount={
+                      confirm.settings.updates.consumeAmount ??
+                      confirm.fromConsumeAmount
+                    }
+                    switchedToUnit={confirm.switchedToUnit}
+                  />
+                </span>
+              )}
+            </div>
           </AlertDialogDescription>
 
           {confirm && (

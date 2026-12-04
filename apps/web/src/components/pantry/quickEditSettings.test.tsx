@@ -249,6 +249,51 @@ describe('Quick edit stock settings, local', APP_TEST_TIMEOUT, () => {
     })
   })
 
+  // Review finding 1 of 2026-12-04: the switch moved first, the unit and
+  // the package size typed after it. The active location was saved in
+  // packs (2.5) while Cabin was converted to grams (3500).
+  it('user can track Flour in grams, typing the unit and the package size after the switch, and both locations are saved in grams', async () => {
+    // Given Flour in packs with no measurement unit, here and at Cabin
+    const { flour, cabin } = await stockFlourAtTwoLocations()
+    const user = userEvent.setup()
+    renderApp('/')
+
+    // When the user turns Track in measurement on, types g and 1000, Update,
+    // Apply
+    const dialog = await openQuickEdit(user, 'Flour')
+    await user.click(
+      within(dialog).getByRole('switch', { name: /Track in measurement/ }),
+    )
+    await user.type(
+      within(dialog).getByLabelText('Measurement Unit', { exact: true }),
+      'g',
+    )
+    await user.keyboard('{Escape}')
+    await user.type(
+      within(dialog).getByLabelText(/^Amount per Package/),
+      '1000',
+    )
+    await updateAndApply(user, dialog)
+
+    // Then both locations hold grams: here 2.5 packs → 2500 g, Cabin 3500 g
+    await waitFor(async () =>
+      expect((await db.items.get(flour.id))?.targetUnit).toBe('measurement'),
+    )
+    const rows = new Map(
+      (await getItemStocks(flour.id)).map((r) => [r.locationId, r]),
+    )
+    expect(rows.get(DEFAULT_LOCATION_ID)).toMatchObject({
+      unpackedQuantity: 500,
+      targetQuantity: 2500,
+      refillThreshold: 1500,
+    })
+    expect(rows.get(cabin.id)).toMatchObject({
+      unpackedQuantity: 500,
+      targetQuantity: 3500,
+      refillThreshold: 1200,
+    })
+  })
+
   describe('a shelf page (ShelfDetailView)', () => {
     it('user can change the package unit from a shelf page and see it on the card', async () => {
       // Given Milk on a selection shelf

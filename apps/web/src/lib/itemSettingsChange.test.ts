@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  amountsInTrackedUnit,
   CONSUME_AMOUNT_MIN,
   calcNewDefault,
   calcRecipeDefaultAfterUnitSwitch,
+  changedSettingGroups,
   changedStockSettings,
   consumeAmountStep,
   conversionEditErrors,
@@ -19,6 +21,7 @@ import {
   stepConsumeAmount,
   storedStockSettings,
   switchedToUnitOf,
+  unitToggleScale,
 } from './itemSettingsChange'
 
 const ITEM_ID = 'item-rice'
@@ -293,7 +296,46 @@ describe('storedStockSettings', () => {
       consumable: true,
       packageUnitNames: {},
       consumeAmount: 2,
+      targetUnit: 'package',
+      measurementUnitNames: {},
+      amountPerPackage: undefined,
+      expirationMode: 'disabled',
+      estimatedDueDays: undefined,
+      expirationThreshold: undefined,
     })
+  })
+
+  it('reads the advanced settings of a measured item with an expiration', () => {
+    expect(
+      storedStockSettings({
+        consumeAmount: 50,
+        targetUnit: 'measurement',
+        measurementUnit: 'g',
+        amountPerPackage: 500,
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 7,
+        expirationThreshold: 2,
+      }),
+    ).toMatchObject({
+      targetUnit: 'measurement',
+      measurementUnitNames: { en: 'g' },
+      amountPerPackage: 500,
+      expirationMode: 'days from purchase',
+      estimatedDueDays: 7,
+      expirationThreshold: 2,
+    })
+  })
+
+  it('shows the days only in days-from-purchase mode', () => {
+    // An old row in date mode that still holds days: the days are not a
+    // setting of that mode
+    expect(
+      storedStockSettings({
+        consumeAmount: 1,
+        expirationMode: 'date',
+        estimatedDueDays: 7,
+      }).estimatedDueDays,
+    ).toBeUndefined()
   })
 
   it('reads the package unit map, and fills it from the old field when missing', () => {
@@ -314,12 +356,23 @@ describe('storedStockSettings', () => {
 describe('changedStockSettings', () => {
   // An item with no package unit stored.
   const stored = { consumable: true, consumeAmount: 1 }
+  // The advanced settings of an item that has none stored: tracked in
+  // packages, no measurement unit, no expiration (quick edit settings UX).
+  const ADV = {
+    targetUnit: 'package' as const,
+    measurementUnitNames: {},
+    amountPerPackage: undefined,
+    expirationMode: 'disabled' as const,
+    estimatedDueDays: undefined,
+    expirationThreshold: undefined,
+  }
 
   it('returns no key for a value typed back to the original', () => {
     // The package unit was typed and then cleared again: '' is the stored
     // "no package unit", not a change
     expect(
       changedStockSettings(stored, {
+        ...ADV,
         consumable: true,
         packageUnitNames: {},
         consumeAmount: 1,
@@ -333,7 +386,7 @@ describe('changedStockSettings', () => {
     expect(
       changedStockSettings(
         { consumeAmount: 1 },
-        { consumable: true, packageUnitNames: {}, consumeAmount: 1 },
+        { ...ADV, consumable: true, packageUnitNames: {}, consumeAmount: 1 },
       ),
     ).toEqual({})
   })
@@ -342,7 +395,7 @@ describe('changedStockSettings', () => {
     expect(
       changedStockSettings(
         { ...stored, packageUnit: 'bag' },
-        { consumable: true, packageUnitNames: {}, consumeAmount: 1 },
+        { ...ADV, consumable: true, packageUnitNames: {}, consumeAmount: 1 },
       ),
     ).toEqual({ packageUnitNames: {} })
   })
@@ -352,6 +405,7 @@ describe('changedStockSettings', () => {
       changedStockSettings(
         { ...stored, packageUnit: 'bag' },
         {
+          ...ADV,
           consumable: false,
           packageUnitNames: { en: 'bag' },
           consumeAmount: 2,
@@ -370,6 +424,7 @@ describe('changedStockSettings', () => {
     // Then the same map, with spaces at the ends, is no change
     expect(
       changedStockSettings(both, {
+        ...ADV,
         consumable: true,
         packageUnitNames: { en: 'bag ', tw: '袋' },
         consumeAmount: 1,
@@ -378,11 +433,119 @@ describe('changedStockSettings', () => {
     // And a new TW unit is a change, with the EN unit kept
     expect(
       changedStockSettings(both, {
+        ...ADV,
         consumable: true,
         packageUnitNames: { en: 'bag', tw: '包' },
         consumeAmount: 1,
       }),
     ).toEqual({ packageUnitNames: { en: 'bag', tw: '包' } })
+  })
+
+  it('sees a change of the tracked unit, the measurement unit and the amount per package', () => {
+    // Given an item tracked in packages with no measurement settings
+    // When the person tracks it in g, 500 g per package
+    expect(
+      changedStockSettings(stored, {
+        ...ADV,
+        consumable: true,
+        packageUnitNames: {},
+        consumeAmount: 1,
+        targetUnit: 'measurement',
+        measurementUnitNames: { en: 'g' },
+        amountPerPackage: 500,
+      }),
+    ).toEqual({
+      targetUnit: 'measurement',
+      measurementUnitNames: { en: 'g' },
+      amountPerPackage: 500,
+    })
+  })
+
+  it('sees an emptied amount per package as a change to undefined, with the key present', () => {
+    const changed = changedStockSettings(
+      { ...stored, amountPerPackage: 500 },
+      { ...ADV, consumable: true, packageUnitNames: {}, consumeAmount: 1 },
+    )
+    expect(Object.keys(changed)).toEqual(['amountPerPackage'])
+    expect(changed.amountPerPackage).toBeUndefined()
+  })
+
+  it('reads a stored item with no expiration mode the way the Info tab does', () => {
+    // Given an old row with days but no mode: it is in days-from-purchase
+    // mode, so the same values are no change
+    expect(
+      Object.keys(
+        changedStockSettings(
+          { ...stored, estimatedDueDays: 7 },
+          {
+            ...ADV,
+            consumable: true,
+            packageUnitNames: {},
+            consumeAmount: 1,
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          },
+        ),
+      ),
+    ).toEqual([])
+  })
+
+  it('counts the days only in days-from-purchase mode, so leaving that mode clears them', () => {
+    // Given an item in days-from-purchase mode with 7 days
+    const days = {
+      ...stored,
+      expirationMode: 'days from purchase' as const,
+      estimatedDueDays: 7,
+    }
+    // When the person moves it to date mode (the days text is still 7)
+    const changed = changedStockSettings(days, {
+      ...ADV,
+      consumable: true,
+      packageUnitNames: {},
+      consumeAmount: 1,
+      expirationMode: 'date',
+      estimatedDueDays: 7,
+    })
+    // Then the mode changes and the days are cleared, the key present
+    expect(changed.expirationMode).toBe('date')
+    expect(Object.keys(changed)).toContain('estimatedDueDays')
+    expect(changed.estimatedDueDays).toBeUndefined()
+  })
+
+  it('treats a null number from GraphQL as none, so an untouched field is no change', () => {
+    // A cloud item answers `null` for an empty amount, days or threshold,
+    // though the type says `undefined`. Without care, `null !== undefined`
+    // counts as a change, and every Update would send a setting.
+    const fromCloud = {
+      ...stored,
+      amountPerPackage: null,
+      estimatedDueDays: null,
+      expirationThreshold: null,
+    } as unknown as typeof stored
+    // `Object.keys`, not `toEqual({})`: `toEqual` ignores a key whose value
+    // is `undefined`, and such a key is exactly the change that would be sent
+    expect(
+      Object.keys(
+        changedStockSettings(fromCloud, {
+          ...ADV,
+          consumable: true,
+          packageUnitNames: {},
+          consumeAmount: 1,
+        }),
+      ),
+    ).toEqual([])
+  })
+
+  it('sees a new warning threshold', () => {
+    expect(
+      changedStockSettings(stored, {
+        ...ADV,
+        consumable: true,
+        packageUnitNames: {},
+        consumeAmount: 1,
+        expirationThreshold: 3,
+      }),
+    ).toEqual({ expirationThreshold: 3 })
   })
 })
 
@@ -406,10 +569,132 @@ describe('settingsToItemUpdates', () => {
     expect(write.newNames).toEqual({ packageUnitNames: {} })
   })
 
+  it('sends the advanced settings, the measurement unit as its map and as the old field', () => {
+    const write = settingsToItemUpdates(
+      {
+        targetUnit: 'measurement',
+        measurementUnitNames: { en: 'g ', tw: '克' },
+        amountPerPackage: 500,
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 7,
+        expirationThreshold: 2,
+      },
+      'en',
+    )
+    expect(write).toEqual({
+      updates: {
+        targetUnit: 'measurement',
+        measurementUnit: 'g',
+        amountPerPackage: 500,
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 7,
+        expirationThreshold: 2,
+      },
+      newNames: { measurementUnitNames: { en: 'g', tw: '克' } },
+    })
+  })
+
+  it('clears an emptied amount, days or threshold with the key present', () => {
+    const write = settingsToItemUpdates(
+      {
+        amountPerPackage: undefined,
+        estimatedDueDays: undefined,
+        expirationThreshold: undefined,
+        measurementUnitNames: {},
+      },
+      'en',
+    )
+    expect(Object.keys(write.updates).sort()).toEqual([
+      'amountPerPackage',
+      'estimatedDueDays',
+      'expirationThreshold',
+      'measurementUnit',
+    ])
+    expect(Object.values(write.updates).every((v) => v === undefined)).toBe(
+      true,
+    )
+  })
+
+  it('sends both maps when both units changed', () => {
+    expect(
+      settingsToItemUpdates(
+        { packageUnitNames: { en: 'bag' }, measurementUnitNames: { en: 'g' } },
+        'en',
+      ).newNames,
+    ).toEqual({
+      packageUnitNames: { en: 'bag' },
+      measurementUnitNames: { en: 'g' },
+    })
+  })
+
   it('sends no map when the package unit did not change', () => {
     expect(
       settingsToItemUpdates({ consumable: false, consumeAmount: 2 }, 'en'),
     ).toEqual({ updates: { consumable: false, consumeAmount: 2 } })
+  })
+})
+
+describe('changedSettingGroups', () => {
+  it('puts each changed field in its group, in form order, and leaves out an empty group', () => {
+    expect(
+      changedSettingGroups({ consumeAmount: 2, packageUnitNames: {} }),
+    ).toEqual([
+      {
+        headingKey: 'items.form.stockSettingsHeading',
+        fieldKeys: [
+          'items.form.packageUnit.label',
+          'items.form.consumeAmount.label',
+        ],
+      },
+    ])
+  })
+
+  it('lists an emptied number, whose value is undefined', () => {
+    expect(changedSettingGroups({ amountPerPackage: undefined })).toEqual([
+      {
+        headingKey: 'items.form.advancedStockSettingsHeading',
+        fieldKeys: ['items.form.amountPerPackage.label'],
+      },
+    ])
+  })
+})
+
+describe('unitToggleScale', () => {
+  it('multiplies by the amount per package when the item moves to its measurement unit', () => {
+    const scale = unitToggleScale({
+      toMeasurement: true,
+      amountPerPackage: 500,
+      hasMeasurementUnit: true,
+    })
+    expect(scale?.(2)).toBe(1000)
+  })
+
+  it('divides, rounded to 3 places, when the item moves to packages', () => {
+    const scale = unitToggleScale({
+      toMeasurement: false,
+      amountPerPackage: '300',
+      hasMeasurementUnit: true,
+    })
+    expect(scale?.(100)).toBe(0.333)
+  })
+
+  it('is null with no measurement unit or no usable amount: nothing converts', () => {
+    expect(
+      unitToggleScale({
+        toMeasurement: false,
+        amountPerPackage: 500,
+        hasMeasurementUnit: false,
+      }),
+    ).toBeNull()
+    for (const amountPerPackage of ['', 0, -5, undefined]) {
+      expect(
+        unitToggleScale({
+          toMeasurement: true,
+          amountPerPackage,
+          hasMeasurementUnit: true,
+        }),
+      ).toBeNull()
+    }
   })
 })
 
@@ -493,7 +778,10 @@ describe('stepConsumeAmount', () => {
     expect(up).toBe(1.1)
     expect(back).toBe(1)
     expect(
-      changedStockSettings(stored, { ...stored, consumeAmount: back }),
+      changedStockSettings(stored, {
+        ...storedStockSettings(stored),
+        consumeAmount: back,
+      }),
     ).toEqual({})
   })
 
@@ -516,7 +804,10 @@ describe('stepConsumeAmount', () => {
     // And 0.3 is the stored value to 12 significant figures, so it is no
     // change the user could see
     expect(
-      changedStockSettings(stored, { ...stored, consumeAmount: back }),
+      changedStockSettings(stored, {
+        ...storedStockSettings(stored),
+        consumeAmount: back,
+      }),
     ).toEqual({})
   })
 
@@ -527,7 +818,10 @@ describe('stepConsumeAmount', () => {
       consumeAmount: 0.3,
     }
     expect(
-      changedStockSettings(stored, { ...stored, consumeAmount: 0.31 }),
+      changedStockSettings(stored, {
+        ...storedStockSettings(stored),
+        consumeAmount: 0.31,
+      }),
     ).toEqual({ consumeAmount: 0.31 })
   })
 
@@ -868,5 +1162,53 @@ describe('reseedEdits', () => {
       shed: { targetQuantity: '4', refillThreshold: '0' },
     }
     expect(reseedEdits(seed, seed, suggested)).toEqual(suggested)
+  })
+})
+
+describe('amountsInTrackedUnit', () => {
+  const stored = {
+    unpackedQuantity: 0.5,
+    targetQuantity: 2,
+    refillThreshold: 1,
+    consumeAmount: 0.1,
+  }
+  const settings = {
+    storedUnit: 'package' as const,
+    amountPerPackage: '500',
+    hasMeasurementUnit: true,
+  }
+
+  it('converts the stored amounts with the package size it is given', () => {
+    expect(
+      amountsInTrackedUnit(stored, { ...settings, targetUnit: 'measurement' }),
+    ).toEqual({
+      unpackedQuantity: 250,
+      targetQuantity: 1000,
+      refillThreshold: 500,
+      consumeAmount: 50,
+    })
+  })
+
+  it('gives the stored amounts back exactly for the stored unit', () => {
+    expect(
+      amountsInTrackedUnit(stored, { ...settings, targetUnit: 'package' }),
+    ).toBe(stored)
+  })
+
+  it('gives the stored amounts while there is no package size or no unit', () => {
+    expect(
+      amountsInTrackedUnit(stored, {
+        ...settings,
+        targetUnit: 'measurement',
+        amountPerPackage: '',
+      }),
+    ).toBe(stored)
+    expect(
+      amountsInTrackedUnit(stored, {
+        ...settings,
+        targetUnit: 'measurement',
+        hasMeasurementUnit: false,
+      }),
+    ).toBe(stored)
   })
 })

@@ -17,8 +17,6 @@ interface HarnessProps {
   consumeAmountStep?: number
   consumeAmountUnit?: string
   readOnly?: boolean
-  consumableDisabled?: boolean
-  consumableNote?: string
   was?: { packageUnit?: string; consumeAmount?: string }
 }
 
@@ -26,8 +24,6 @@ function StockSettingsFieldsHarness({
   consumeAmountStep = 0.1,
   consumeAmountUnit,
   readOnly = false,
-  consumableDisabled,
-  consumableNote,
   was,
   ...initial
 }: HarnessProps) {
@@ -59,8 +55,6 @@ function StockSettingsFieldsHarness({
         }}
         consumable={consumable}
         onConsumableChange={setConsumable}
-        consumableDisabled={consumableDisabled}
-        consumableNote={consumableNote}
         packageUnitNames={packageUnitNames}
         onPackageUnitNamesChange={setPackageUnitNames}
         consumeAmount={consumeAmount}
@@ -149,20 +143,6 @@ export const MeasuredStep: Story = {
     consumeAmount: '100',
     consumeAmountStep: 50,
     consumeAmountUnit: 'g',
-  },
-}
-
-// The caller blocks the switch and says why (the quick edit dialog does this
-// for an item tracked in a measurement unit).
-export const ConsumableBlocked: Story = {
-  args: {
-    consumable: true,
-    packageUnitNames: { en: 'bottle', tw: '瓶' },
-    consumeAmount: '50',
-    consumeAmountUnit: 'ml',
-    consumableDisabled: true,
-    consumableNote:
-      "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
   },
 }
 

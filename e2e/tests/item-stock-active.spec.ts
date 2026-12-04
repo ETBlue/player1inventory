@@ -141,10 +141,16 @@ function cardOf(page: Page, name: string) {
 }
 
 function switchIn(scope: Locator) {
-  // `items.form.isActive.label`. The dialog's switch is
-  // id="quickUpdateIsActive" (QuickUpdateDialog.tsx), the Stock tab's
-  // id="isActive" (ItemForm.tsx); both have a <Label htmlFor>.
+  // `items.form.isActive.label`. The Stock tab's switch is id="isActive"
+  // (ItemForm.tsx), with a <Label htmlFor>.
   return scope.getByRole('switch', { name: 'Active here' })
+}
+
+function checkboxIn(scope: Locator) {
+  // The quick edit dialog's "Active here" is a checkbox since 2026-12-04
+  // (quick edit settings UX, decision Q2): id="quickUpdateIsActive"
+  // (QuickUpdateDialog.tsx), with a <Label htmlFor> on its right.
+  return scope.getByRole('checkbox', { name: 'Active here' })
 }
 
 test.beforeEach(async ({ page, request, baseURL }) => {
@@ -210,9 +216,9 @@ test('user can turn an item off in the quick edit dialog and see it in the inact
   // When the user turns "Active here" off for Rice in the quick edit dialog
   await pantry.clickQuickUpdate('Rice')
   const dialog = pantry.getQuickUpdateDialog()
-  await expect(switchIn(dialog)).toBeChecked()
-  await switchIn(dialog).click()
-  await expect(switchIn(dialog)).not.toBeChecked()
+  await expect(checkboxIn(dialog)).toBeChecked()
+  await checkboxIn(dialog).click()
+  await expect(checkboxIn(dialog)).not.toBeChecked()
   // And the target stays editable with its value
   await expect(pantry.getQuickUpdateTargetInput()).toHaveValue('5')
   await expect(pantry.getQuickUpdateTargetInput()).toBeEnabled()
@@ -236,8 +242,8 @@ test('user can turn an item off in the quick edit dialog and see it in the inact
 
   // When the user turns it on again
   await pantry.clickQuickUpdate('Rice')
-  await expect(switchIn(dialog)).not.toBeChecked()
-  await switchIn(dialog).click()
+  await expect(checkboxIn(dialog)).not.toBeChecked()
+  await checkboxIn(dialog).click()
   await pantry.submitQuickUpdate()
   await expect(dialog).toHaveCount(0)
 
@@ -332,7 +338,7 @@ async function scanActiveSwitch(
   await checkA11y(page, undefined, AXE_OPTIONS)
   await pantry.clickQuickUpdate('Rice')
   const dialog = pantry.getQuickUpdateDialog()
-  await expect(switchIn(dialog)).not.toBeChecked()
+  await expect(checkboxIn(dialog)).not.toBeChecked()
   await checkDialogA11y(page, '[role="dialog"]')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)

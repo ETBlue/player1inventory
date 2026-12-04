@@ -23,7 +23,8 @@ import { useRecipes } from './useRecipes'
 // The save behind the pantry's quick edit dialog, for all four pantry views
 // (plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`,
 // task Q.5, decisions 5 to 7). It replaces the four copies of the same save
-// code, and it adds the three stock settings.
+// code, and it adds the stock settings (three at first, nine since the
+// Advanced section of 2026-12-04, decision Q6).
 //
 // `settingsAccess` is what the dialog needs to show the settings. `save` is
 // what the view's `onSubmit` calls, inside its own pending `try`/`finally`.
@@ -77,13 +78,11 @@ export function useQuickUpdateSave(item: PantryItem | null): {
     return (next: StockSettingsValues): ItemSettingsPlan =>
       planItemSettingsChange({
         item,
-        // The dialog cannot change the unit or the package size, so the
-        // plan reads the item's stored ones.
-        next: {
-          ...next,
-          targetUnit: item.targetUnit,
-          amountPerPackage: item.amountPerPackage,
-        },
+        // The dialog's own unit and package size (quick edit settings UX,
+        // decisions Q4 and Q7): Track in measurement can change there, and
+        // Consumable off moves an item to packages. Until 2026-12-04 the
+        // dialog could not change them, so the plan read the stored ones.
+        next,
         recipes,
         stocks,
         locations,
