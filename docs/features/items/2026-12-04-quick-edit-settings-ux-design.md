@@ -97,7 +97,7 @@ Earlier work on the same dialog:
 | Key | Change |
 |---|---|
 | `items.form.consumable.hint` | shortened (EN, TW draft) |
-| `pantry.quickUpdate.settings.consumableOnInfoTab` | removed |
+| `pantry.quickUpdate.settings.consumableOnInfoTab` | kept: the dialog no longer shows it, but the Not consumable shelf view (`ShelfDetailView`, shelf design C11) still does |
 | `pantry.quickUpdate.settings.sharedCloud`, `.sharedLocal` | added |
 | `pantry.quickUpdate.settings.confirmCloud`, `.confirmLocal` | reworded (Q12) |
 
@@ -126,7 +126,37 @@ Earlier work on the same dialog:
 ## Known gaps
 
 - The shortened Consumable hint also changes the Info tab and Add Item (Q5).
+- `StockSettingsFields`' `consumableDisabled` / `consumableNote` props are now passed by no
+  caller. They are kept, with their tests.
+- The Not consumable shelf view still says "use the item's Info tab" for an item tracked in a
+  measurement unit (shelf design C11), though the quick edit dialog can now do it. Not changed
+  here: the shelf dialog has its own write path.
+- No E2E test changes the expiration mode through the Radix select in the dialog; the unit
+  tests change the warning days only (a Radix Select is slow to drive in jsdom).
+
+## Open questions
+
+- Q5: is a shorter Consumable hint on the Info tab and in Add Item also wanted? It is one key.
+- The confirm lists field NAMES only (Q14). The owner's words did not ask for values; the
+  confirm showed none before.
 
 ## As built
 
-(Filled in after the code is done.)
+| Commit | What |
+|---|---|
+| `b8011a2e` | `ExpirationFields` out of `ItemForm`, no behaviour change |
+| `274eeed9` | the settings model (`StockSettingsValues` with 9 fields, `changedStockSettings`, `settingsToItemUpdates`, `unitToggleScale`, the hook plans with the local unit) and the dialog (Q1 to Q13) |
+| `0b0c6a03` | request 6: the confirm groups the changed fields (Q14) |
+
+What changed from the plan above:
+
+- `consumableOnInfoTab` is kept (see *i18n*).
+- A bug found by `quickEditSettings.cloud.test.tsx`: a cloud item answers `null` for an empty
+  amount per package or threshold. `storedStockSettings` read it as stored `null`, and the
+  dialog's `undefined` differed, so EVERY Update sent `amountPerPackage: null,
+  expirationThreshold: null` as a setting change. It now reads `null` as `undefined`.
+- Turning Consumable off on an item tracked in a measurement unit also changes "Track in
+  measurement" (the item moves to packages), so the confirm lists that field under
+  "Advanced Stock Settings" too.
+- Q14 first used `role="group"` for each group. Biome's `useSemanticElements` asks for a
+  `fieldset`, which is for form controls, so each group is an `h3` followed by a `ul`.
