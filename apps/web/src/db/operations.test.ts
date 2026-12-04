@@ -4525,7 +4525,7 @@ describe('bulkUpdateItemsBatch', () => {
     expect((await db.items.get(seed.sugar.id))?.estimatedDueDays).toBe(90)
   })
 
-  it('user turning Consumable off writes each conversion row, with Active here merged at the location', async () => {
+  it('user turning Consumable off ends with each conversion row written and Active here off at the location', async () => {
     // Given Flour (g) with opened stock at Home, and Rice
     const seed = await seedBulk()
     await upsertItemStock(seed.flour.id, seed.cabin.id, {
@@ -4654,6 +4654,131 @@ describe('bulkUpdateItemsBatch', () => {
       }),
     ).rejects.toThrow('must be a whole number')
     expect(await snapshot()).toEqual(before)
+  })
+
+  it('a bulk edit is refused, and writes nothing, for each bad input (review)', async () => {
+    // Given the seed, and a snapshot of every table the batch may write
+    const seed = await seedBulk()
+    const before = await snapshot()
+    const porridgeItems = [
+      { itemId: seed.rice.id, defaultAmount: 1 },
+      { itemId: seed.sugar.id, defaultAmount: 2 },
+    ]
+    const cases: [
+      string,
+      Parameters<typeof bulkUpdateItemsBatch>[0],
+      string,
+    ][] = [
+      [
+        'a consume amount of 0',
+        { itemIds: [seed.rice.id], settings: { consumeAmount: 0 } },
+        'A consume amount must be above 0.',
+      ],
+      [
+        'a negative consume amount',
+        { itemIds: [seed.rice.id], settings: { consumeAmount: -1 } },
+        'A consume amount must be above 0.',
+      ],
+      [
+        'one recipe twice',
+        {
+          itemIds: [seed.rice.id],
+          settings: { consumeAmount: 2 },
+          recipeUpdates: [
+            { recipeId: seed.porridge.id, items: porridgeItems },
+            { recipeId: seed.porridge.id, items: porridgeItems },
+          ],
+        },
+        'A recipe is named twice',
+      ],
+      [
+        'one item twice in a list',
+        {
+          itemIds: [seed.rice.id],
+          settings: { consumeAmount: 2 },
+          recipeUpdates: [
+            {
+              recipeId: seed.porridge.id,
+              items: [...porridgeItems, porridgeItems[0] ?? porridgeItems[1]],
+            },
+          ],
+        },
+        'A recipe list names one item twice',
+      ],
+      [
+        'a recipe that does not exist',
+        {
+          itemIds: [seed.rice.id],
+          settings: { consumeAmount: 2 },
+          recipeUpdates: [{ recipeId: 'no-such-recipe', items: [] }],
+        },
+        'Recipe not found: no-such-recipe',
+      ],
+      [
+        'an item in a recipe list that does not exist (server check 4)',
+        {
+          itemIds: [seed.rice.id],
+          settings: { consumeAmount: 2 },
+          recipeUpdates: [
+            {
+              recipeId: seed.porridge.id,
+              items: [
+                ...porridgeItems,
+                { itemId: 'no-such-item', defaultAmount: 1 },
+              ],
+            },
+          ],
+        },
+        'Item not found: no-such-item',
+      ],
+      [
+        '`perItem` with `settings.consumeAmount`',
+        {
+          itemIds: [seed.flour.id],
+          settings: { consumable: false, consumeAmount: 1 },
+          perItem: [{ itemId: seed.flour.id, targetUnit: 'package' }],
+        },
+        '`perItem` cannot be sent with `settings.consumeAmount`.',
+      ],
+    ]
+    for (const [label, input, message] of cases) {
+      await expect(bulkUpdateItemsBatch(input), label).rejects.toThrow(message)
+    }
+
+    // A list that ATTACHES an item that will not be consumable
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.salt.id],
+        settings: { consumable: false },
+        recipeUpdates: [
+          {
+            recipeId: seed.porridge.id,
+            items: [
+              ...porridgeItems,
+              { itemId: seed.salt.id, defaultAmount: 1 },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(NotConsumableError)
+
+    // Then nothing was written by any of them
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('user can clear the package unit and its mirror with an empty map', async () => {
+    const seed = await seedBulk()
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.salt.id],
+      settings: { packageUnitNames: {} },
+    })
+    for (const id of [seed.rice.id, seed.salt.id]) {
+      const item = defined(await db.items.get(id), id)
+      expect(item.packageUnitNames ?? {}).toEqual({})
+      expect(item.packageUnit).toBeUndefined()
+    }
+    // Sugar is not picked and keeps its unit
+    expect((await db.items.get(seed.sugar.id))?.packageUnit).toBe('bag')
   })
 
   it('a bulk edit with nothing to change or a repeated item is refused', async () => {

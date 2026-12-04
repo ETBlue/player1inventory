@@ -703,14 +703,18 @@ async function writeStockConversions(
 // The local twin of the server's `bulkUpdateItems`
 // (apps/server/src/resolvers/itemBulk.resolver.ts). Design:
 // docs/features/items/2026-12-05-bulk-edit-items-design.md, sections 6 and 8.
-// The same rules, in the same order, and the same all-or-nothing:
+// The same rules and the same all-or-nothing. The ORDER of the checks is
+// not the server's (review L1): the checks that need no read run first,
+// outside the transaction. So an input with two faults can be refused for
+// another fault than on the server. Either way it is refused, and nothing
+// is written:
 //
 // | Rule | A refusal |
 // |---|---|
 // | 1 to 200 items, no repeats; at most 1000 conversions and 200 recipe lists | `Error` |
 // | something to write | `Error` |
 // | `stock` and `locationId` come together | `Error` |
-// | every item exists | `Error` |
+// | every item exists, the picked items and the items the recipe lists name | `Error` |
 // | `stock` writes only rows that exist at `locationId` | `NotStockedHereError` |
 // | `perItem` and `stockConversions` only with `settings.consumable: false`; `perItem` not with `settings.consumeAmount` | `Error` |
 // | a consume amount is above 0 | `Error` |
@@ -955,6 +959,19 @@ export async function bulkUpdateItemsBatch(
       const missingItems = itemIds.filter((_, i) => !items[i])
       if (missingItems.length > 0) {
         throw new Error(`Item not found: ${missingItems.join(', ')}`)
+      }
+      // The items the recipe lists name exist too (the server's check 4,
+      // review L2): a list that names a deleted item is refused, not
+      // written.
+      const listedIds = [
+        ...new Set(
+          recipeUpdates.flatMap((u) => u.items.map((ri) => ri.itemId)),
+        ),
+      ].filter((id) => !itemIds.includes(id))
+      const listed = await db.items.bulkGet(listedIds)
+      const missingListed = listedIds.filter((_, i) => !listed[i])
+      if (missingListed.length > 0) {
+        throw new Error(`Item not found: ${missingListed.join(', ')}`)
       }
       const stored = items.filter((item): item is Item => !!item)
 
