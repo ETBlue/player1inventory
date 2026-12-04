@@ -2,10 +2,13 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpFromLine, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { SelectModeBar } from '@/components/pantry/SelectModeBar'
+import { SelectModeButton } from '@/components/pantry/SelectModeButton'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -16,6 +19,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
@@ -94,6 +98,10 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
     const ids = new Set(recipe.items.map((ri) => ri.itemId))
     return allItems.filter((i) => ids.has(i.id))
   }, [isUnsorted, allItems, recipes, recipe])
+
+  // Select mode (bulk edit items, design B3 to B7). Every item of this group
+  // stocked here can be picked, also one a search hides now (owner answer O3).
+  const bulk = usePantryBulkEdit(inScopeItems)
 
   const sortedItems = useMemo((): PantryItem[] => {
     return sortItems(
@@ -313,6 +321,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
       {...(canEditHere && {
         onQuickUpdate: () => setQuickUpdateItemId(item.id),
       })}
+      {...bulk.cardProps(item)}
     />
   )
 
@@ -320,7 +329,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const inactiveDisplayed = displayedItems.filter((item) => isInactive(item))
 
   return (
-    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+    <div className="h-[100cqh] grid grid-rows-[auto_1fr_auto]">
       <div>
         {/* Two rows (bulk edit items, design B2, owner Q1). Row 1: the
             location switcher (phone), Back, the title and the settings link.
@@ -367,7 +376,15 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
           isRelationsToggleEnabled={true}
           hideFiltersToggle={true}
           items={inScopeItems}
-        />
+        >
+          {/* Select mode writes stock here: the location right (design B3) */}
+          {canEditHere && (
+            <SelectModeButton
+              active={bulk.active}
+              onToggle={bulk.active ? bulk.end : bulk.start}
+            />
+          )}
+        </ItemListToolbar>
       </div>
 
       <div className="overflow-y-auto">
@@ -435,6 +452,27 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
           )}
         </div>
       </div>
+      {bulk.active && (
+        <SelectModeBar
+          count={bulk.pickedIds.length}
+          // The shown main and "Inactive here" rows; never the search tail
+          // (design B4, B6)
+          onSelectAllShown={() =>
+            bulk.selectAllShown(displayedItems.map((item) => item.id))
+          }
+          onCancel={bulk.end}
+          onEdit={bulk.openDialog}
+        />
+      )}
+      {bulk.dialogOpen && (
+        <BulkEditDialog
+          items={bulk.pickedItems}
+          isOpen={true}
+          onClose={bulk.closeDialog}
+          access={bulk.access}
+          onSave={bulk.onSave}
+        />
+      )}
       {quickUpdateItem && (
         <QuickUpdateDialog
           item={quickUpdateItem}

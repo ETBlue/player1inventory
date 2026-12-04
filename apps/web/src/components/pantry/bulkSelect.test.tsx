@@ -9,7 +9,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { createItem, createLocation, getItemStock } from '@/db/operations'
+import {
+  createItem,
+  createLocation,
+  createRecipe,
+  createShelf,
+  createVendor,
+  getItemStock,
+} from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { asLocationRole, resetRole } from '@/test/rolePermissions'
@@ -108,15 +115,63 @@ async function search(user: ReturnType<typeof userEvent.setup>, query: string) {
   if (query) await user.type(input, query)
 }
 
-// The pantry lists that get Select mode. B.8 adds the three detail views.
-const views = [{ name: 'Pantry list', path: () => '/' }] as const
+/** The ids of the items stocked at the active local location. */
+async function stockedHereIds() {
+  const rows = await db.itemStocks
+    .where('locationId')
+    .equals(DEFAULT_LOCATION_ID)
+    .toArray()
+  return rows.map((row) => row.itemId)
+}
+
+// The four pantry lists that get Select mode (design B1). Each `path()`
+// makes its group hold every item stocked here, so the four views show the
+// same rows; an item stocked only elsewhere stays out of the group.
+const views = [
+  { name: 'Pantry list', path: async () => '/' },
+  {
+    name: 'shelf view',
+    path: async () => {
+      const shelf = await createShelf({
+        name: 'Fridge',
+        type: 'selection',
+        order: 0,
+        itemIds: await stockedHereIds(),
+      })
+      return `/?groupBy=shelf&id=${shelf.id}`
+    },
+  },
+  {
+    name: 'vendor view',
+    path: async () => {
+      const vendor = await createVendor('Corner shop')
+      for (const id of await stockedHereIds()) {
+        await db.items.update(id, { vendorIds: [vendor.id] })
+      }
+      return `/?groupBy=vendor&id=${vendor.id}`
+    },
+  },
+  {
+    name: 'recipe view',
+    path: async () => {
+      const recipe = await createRecipe({
+        name: 'Breakfast',
+        items: (await stockedHereIds()).map((itemId) => ({
+          itemId,
+          defaultAmount: 1,
+        })),
+      })
+      return `/?groupBy=recipe&id=${recipe.id}`
+    },
+  },
+] as const
 
 describe.each(views)('$name Select mode', (view) => {
   it('location viewer sees no Select button', async () => {
     // Given a person who is only a viewer of the active location
     await makeItem('Milk')
     asLocationRole('viewer')
-    renderAt(view.path())
+    renderAt(await view.path())
 
     // When the list has rendered
     expect(await screen.findByText('Milk')).toBeInTheDocument()
@@ -129,7 +184,7 @@ describe.each(views)('$name Select mode', (view) => {
     // Given a household member with the participant role here (owner answer O4)
     await makeItem('Milk')
     asLocationRole('participant', 'member')
-    renderAt(view.path())
+    renderAt(await view.path())
 
     // Then Select shows
     expect(await screen.findByRole('button', { name: 'Select' })).toBeVisible()
@@ -139,7 +194,7 @@ describe.each(views)('$name Select mode', (view) => {
     await makeItem('Milk')
     await makeItem('Bread')
     const user = userEvent.setup()
-    renderAt(view.path())
+    renderAt(await view.path())
 
     // When Select is pressed and the Milk card is tapped
     await user.click(await screen.findByRole('button', { name: 'Select' }))
@@ -166,7 +221,7 @@ describe.each(views)('$name Select mode', (view) => {
     await makeItem('Milk')
     await makeItem('Mints', {}, garage.id)
     const user = userEvent.setup()
-    renderAt(view.path())
+    renderAt(await view.path())
 
     // When Select mode is on and the search matches both
     await user.click(await screen.findByRole('button', { name: 'Select' }))
@@ -183,7 +238,7 @@ describe.each(views)('$name Select mode', (view) => {
     await makeItem('Bread')
     await makeItem('Butter')
     const user = userEvent.setup()
-    renderAt(view.path())
+    renderAt(await view.path())
 
     // Given Bread picked
     await user.click(await screen.findByRole('button', { name: 'Select' }))
@@ -210,7 +265,7 @@ describe.each(views)('$name Select mode', (view) => {
     const milk = await makeItem('Milk')
     const bread = await makeItem('Bread')
     const user = userEvent.setup()
-    renderAt(view.path())
+    renderAt(await view.path())
 
     // Given Milk picked
     await user.click(await screen.findByRole('button', { name: 'Select' }))

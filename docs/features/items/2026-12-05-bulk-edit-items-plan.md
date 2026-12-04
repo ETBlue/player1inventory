@@ -650,6 +650,26 @@ per view.
 **Commits:** `refactor(pantry): move the detail view item toolbar to a second row` and
 `feat(pantry): bulk edit from shelf, vendor and recipe views`
 
+As built (task B.8):
+
+- Row 1 is the shared `Toolbar` (`border-b-1`): `LocationSwitcher` (`lg:hidden`), Back, the
+  `h1` (now `flex-1 min-w-0`, so the settings link sits at the end) and the settings link.
+  Row 2 is `ItemListToolbar` with no `leading`; Select is its `children`.
+- **The plan's test said "query by `role="toolbar"` order".** `Toolbar` is a plain `div`
+  with no role, and adding `role="toolbar"` app-wide would promise arrow-key navigation
+  that it does not have. The test (`components/pantry/detailToolbarRows.test.tsx`) uses the
+  `h1`'s parent as row 1 instead: it holds Back and the settings link, does not hold the
+  sort button, and comes before it.
+- **The plan said a story at 390 px.** Storybook here has no 390 px viewport, only the
+  built-in ones. The story `ShelfDetailViewPhone` uses `mobile1` (320 px), which is
+  narrower, so it is the stricter check.
+- Select uses `usePantryBulkEdit` with the group's stocked-here items (`inScopeItems`,
+  `inShelfItems`); Select all shown passes the shown rows (`displayedItems`,
+  `displayedInShelfItems`). The same six tests as B.7 run per view (`bulkSelect.test.tsx`,
+  `describe.each` over four views).
+- No E2E selector broke: the page objects find the title, Back and the settings link by
+  role. Only a comment in `e2e/pages/PantryPage.ts` named the old `leading` slot.
+
 ### B.9 E2E
 
 **Files:** `e2e/pages/PantryPage.ts` (select mode helpers, each with the aria-label and the
