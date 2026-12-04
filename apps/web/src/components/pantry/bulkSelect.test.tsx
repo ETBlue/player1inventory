@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -16,6 +16,7 @@ import {
   createShelf,
   createVendor,
   getItemStock,
+  upsertItemStock,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -28,13 +29,15 @@ import { DEFAULT_LOCATION_ID } from '@/types'
 // data (Dexie). Roles come from `test/rolePermissions.ts`.
 vi.mock('@/hooks/usePermissions', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/hooks/usePermissions')>()
-  const { roleOverride } = await import('@/test/rolePermissions')
+  const { useRoleOverride } = await import('@/test/rolePermissions')
   return {
     ...real,
     usePermissions: () => {
-      // The real hook always runs, so the hook order never changes
+      // The real hook always runs, so the hook order never changes. A hook
+      // (not `roleOverride()`): one test changes the role while the page is
+      // open, and the page must render again.
       const live = real.usePermissions()
-      const role = roleOverride()
+      const role = useRoleOverride()
       return role ? real.permissionsFor(role) : live
     },
   }
@@ -267,6 +270,74 @@ describe.each(views)('$name Select mode', (view) => {
     expect(
       await screen.findByRole('dialog', { name: 'Edit 2 items' }),
     ).toBeInTheDocument()
+  })
+
+  // Main session review M1 of tasks B.7 and B.8: picks made at one location
+  // must never become edits at another one.
+  it('user leaves Select mode when the active location changes', async () => {
+    // Given Milk stocked here AND in the Garage, with different numbers
+    const garage = await createLocation('Garage')
+    const milk = await makeItem('Milk')
+    await upsertItemStock(milk.id, garage.id, {
+      packedQuantity: 5,
+      unpackedQuantity: 0,
+      targetQuantity: 6,
+      refillThreshold: 3,
+    })
+    const user = userEvent.setup()
+    renderAt(await view.path())
+
+    // And Milk picked
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
+    expect(
+      within(selectBar() as HTMLElement).getByText('1 selected'),
+    ).toBeInTheDocument()
+
+    // When the location switcher moves the page to the Garage
+    const [switcher] = screen.getAllByRole('button', {
+      name: /switch location/i,
+    })
+    await user.click(switcher as HTMLElement)
+    await user.click(await screen.findByRole('menuitem', { name: 'Garage' }))
+
+    // Then Milk still shows (the Garage stocks it), and Select mode is over:
+    // no bar, no checkbox
+    await waitFor(() => expect(selectBar()).toBeNull())
+    expect(screen.getByText('Milk')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Select Milk' })).toBeNull()
+
+    // And Select starts again with nothing picked
+    await user.click(screen.getByRole('button', { name: 'Select' }))
+    expect(
+      within(selectBar() as HTMLElement).getByText('0 selected'),
+    ).toBeInTheDocument()
+
+    // And nothing was written at either location
+    expect((await getItemStock(milk.id, garage.id))?.refillThreshold).toBe(3)
+    expect(
+      (await getItemStock(milk.id, DEFAULT_LOCATION_ID))?.refillThreshold,
+    ).toBe(1)
+  })
+
+  it('user leaves Select mode when they lose the right to change stock here', async () => {
+    // Given a participant here, in Select mode with Milk picked
+    await makeItem('Milk')
+    asLocationRole('participant')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
+    expect(selectBar()).not.toBeNull()
+
+    // When their role here becomes viewer (a live role change)
+    act(() => asLocationRole('viewer'))
+
+    // Then the bar, the checkboxes and the Select button are gone
+    await waitFor(() => expect(selectBar()).toBeNull())
+    expect(screen.getByText('Milk')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Select Milk' })).toBeNull()
+    expect(selectButton()).toBeNull()
   })
 
   it('user leaves Select mode after Update, and the picked items change', async () => {

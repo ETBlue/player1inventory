@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { BulkUpdateItemsBatchInput } from '@/db/operations'
 import type { PantryItem } from '@/types'
+import { useActiveLocation } from './useActiveLocation'
+import { useActiveLocationRights } from './useActiveLocationRights'
 import { useBulkItemEdit } from './useBulkItemEdit'
 import { useSelectMode } from './useSelectMode'
 
@@ -16,6 +18,13 @@ import { useSelectMode } from './useSelectMode'
  * that a later search or filter hides stays picked (owner answer O3),
  * because it is still in `pickable`.
  *
+ * Picks belong to ONE location. When the active location changes (the
+ * switcher, or the tab moved after a lost role or a deleted location), or
+ * the person may no longer change stock here (`canEditHere` turns false),
+ * Select mode ends and the dialog closes, so picks never become edits at
+ * another place (main session review M1 of tasks B.7 and B.8). `active` is
+ * also `false` while `canEditHere` is false, so the bar never shows then.
+ *
  * The list renders `SelectModeBar` while `active`, passes `cardProps(item)`
  * to each main row's `ItemCard`, and renders `BulkEditDialog` while
  * `dialogOpen`, with `pickedItems`, `access` and `onSave`.
@@ -24,6 +33,19 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
   const pickableIds = useMemo(() => pickable.map((i) => i.id), [pickable])
   const select = useSelectMode(pickableIds)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const { activeLocationId } = useActiveLocation()
+  const { canEditHere } = useActiveLocationRights()
+
+  // End Select mode during the render that sees the change (React's "adjust
+  // state on a prop change" pattern), so no render shows old picks at the
+  // new location.
+  const [pickLocationId, setPickLocationId] = useState(activeLocationId)
+  if (pickLocationId !== activeLocationId || !canEditHere) {
+    if (pickLocationId !== activeLocationId) setPickLocationId(activeLocationId)
+    if (select.active) select.end()
+    if (dialogOpen) setDialogOpen(false)
+  }
+  const active = select.active && canEditHere
 
   const pickedItems = useMemo(() => {
     const picked = new Set(select.pickedIds)
@@ -49,20 +71,21 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
   // The props a main row's `ItemCard` gets: nothing outside Select mode.
   const cardProps = useCallback(
     (item: PantryItem) =>
-      select.active
+      active
         ? {
             selectMode: true,
             isChecked: isPicked(item.id),
             onCheckboxToggle: () => toggle(item.id),
           }
         : {},
-    [select.active, isPicked, toggle],
+    [active, isPicked, toggle],
   )
 
   return {
     ...select,
+    active,
     pickedItems,
-    dialogOpen,
+    dialogOpen: dialogOpen && canEditHere,
     openDialog: useCallback(() => setDialogOpen(true), []),
     closeDialog: useCallback(() => setDialogOpen(false), []),
     access,

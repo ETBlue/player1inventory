@@ -111,6 +111,10 @@ interface Pending {
   // the save all use these, so a live update that drops an item while the
   // steps are open changes nothing the person reads or sends (review M2).
   items: BulkItem[]
+  // The active location when Update was pressed. Apply writes the "At
+  // {location}" fields there, even if the active location changes while the
+  // steps are open (main session review M1 of tasks B.7 and B.8).
+  locationId: string
   changes: BulkChanges
   offPlans: ConsumableOffPlan[]
   recipeUpdates: { recipeId: string; items: RecipeItem[] }[]
@@ -372,6 +376,7 @@ export function BulkEditDialog({
     setSaveError(null)
     setPending({
       items,
+      locationId: access.locationId,
       changes,
       offPlans,
       recipeUpdates,
@@ -407,7 +412,7 @@ export function BulkEditDialog({
     const input = bulkInput({
       itemIds: pending.items.map((item) => item.id),
       changes: pending.changes,
-      locationId: access.locationId,
+      locationId: pending.locationId,
       consumableOff:
         pending.offPlans.length > 0
           ? {

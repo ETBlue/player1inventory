@@ -526,6 +526,34 @@ describe('BulkEditDialog', () => {
     ])
   })
 
+  // Main session review M1 of tasks B.7 and B.8: the location Update took is
+  // the one Apply writes, even when the active location changes meanwhile.
+  it('user applies at the location the confirm showed, even when the active location changes', async () => {
+    // Given Refill changed at Home, and the confirm open
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_input: BulkUpdateItemsBatchInput) => {})
+    const props = { isOpen: true, onClose: vi.fn(), onSave, items: DIFFERENT }
+    const { rerender } = render(
+      <BulkEditDialog {...props} access={editableAccess()} />,
+    )
+    await user.type(refillField(), '4')
+    await user.click(updateButton())
+    const confirm = await screen.findByRole('alertdialog')
+
+    // When the active location becomes Office before Apply
+    rerender(
+      <BulkEditDialog
+        {...props}
+        access={editableAccess({ locationId: OFFICE, locationName: 'Office' })}
+      />,
+    )
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+
+    // Then the save still writes at Home
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(onSave.mock, 0)[0].locationId).toBe(HOME)
+  })
+
   it('Update is off when the only typed field is a number a live update turned off (review L3)', async () => {
     // Given Target typed for two items in packages
     const user = userEvent.setup()
