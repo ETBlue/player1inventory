@@ -61,9 +61,9 @@ export class StockPagerPage {
 
   getActiveHint(): Locator {
     // The caption under the viewed location's name. "Current location" when
-    // standing on it, "Current location: {{name}}" while viewing another page
-    // (items.detail.locationPager.currentHint / .currentElsewhere — LocationPager.tsx:119-127).
-    return this.page.getByText(/^Current location(: .+)?$/)
+    // standing on it, "Not current location" while viewing another page
+    // (items.detail.locationPager.currentHint / .notCurrent — LocationPager.tsx).
+    return this.page.getByText(/^(Not current location|Current location)$/)
   }
 
   async goToNext() {

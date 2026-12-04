@@ -44,9 +44,10 @@ interface LocationPagerProps {
 //     calls it the CURRENT location (designer ruling; the code keeps "active"
 //     for `activeLocationId` and `useActiveLocation`, which are app-wide). The
 //     dots do not mark it at all — fill is spent on page position — so the
-//     caption under the heading carries it on every page: "Current location"
-//     when you are standing on it, "Current location: <name>" while you are
-//     looking elsewhere. That dot's accessible name also keeps its
+//     caption under the heading says on every page whether THIS page is the
+//     current location: "Current location" when you are standing on it, "Not
+//     current location" on any other page (since 2026-12-04; until then it
+//     read "Current location: <name>" there). That dot's accessible name also keeps its
 //     "(current location)" suffix wherever it sits in the list, so assistive
 //     tech gets the fact per-dot too.
 //
@@ -121,14 +122,15 @@ export function LocationPager({
       <div className="flex min-w-0 flex-col items-center gap-0.5">
         <p className="min-w-0 truncate text-sm font-medium">{current.name}</p>
 
-        {/* Always present, so the active location never stops being named. */}
+        {/* Always present, and it means the same thing on every page: is
+            THIS page the current location or not (owner request
+            2026-12-04). It no longer names the current location on the
+            other pages; that dot's accessible name still says it. */}
         {activeLocation && (
           <p className="min-w-0 truncate text-xs text-foreground-muted">
             {activeLocation.id === current.id
               ? t('items.detail.locationPager.currentHint')
-              : t('items.detail.locationPager.currentElsewhere', {
-                  location: activeLocation.name,
-                })}
+              : t('items.detail.locationPager.notCurrent')}
           </p>
         )}
 

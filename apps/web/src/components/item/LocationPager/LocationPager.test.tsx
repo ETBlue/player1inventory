@@ -84,22 +84,31 @@ describe('LocationPager', () => {
     ).toHaveLength(1)
   })
 
-  it('names the active location in words on every page', async () => {
+  it('user sees on every page whether it is the current location', async () => {
     const user = userEvent.setup()
 
-    // Given the pager opens on the active location
+    // Given the pager opens on the current location
     render(<Harness />)
     expect(screen.getByText('Current location')).toBeInTheDocument()
 
     // When the user pages to each other location
-    // Then the caption keeps naming the active one — the dots do not mark it
-    // at all, so this caption is the ONLY sighted cue for which location is
-    // active while browsing elsewhere
+    // Then the caption says this page is not the current location, and does
+    // not name the current one (owner request 2026-12-04: the caption means
+    // the same thing on every page)
     await user.click(screen.getByRole('tab', { name: 'Cabin' }))
-    expect(screen.getByText('Current location: My Home')).toBeInTheDocument()
+    expect(screen.getByText('Not current location')).toBeInTheDocument()
+    expect(screen.queryByText(/^Current location/)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Office' }))
-    expect(screen.getByText('Current location: My Home')).toBeInTheDocument()
+    expect(screen.getByText('Not current location')).toBeInTheDocument()
+    expect(screen.queryByText(/^Current location/)).not.toBeInTheDocument()
+
+    // When the user goes back to the current location
+    await user.click(screen.getByRole('tab', { name: /My Home/ }))
+
+    // Then the caption says so again
+    expect(screen.getByText('Current location')).toBeInTheDocument()
+    expect(screen.queryByText('Not current location')).not.toBeInTheDocument()
   })
 
   it('keeps focus on the selected dot when the parent refuses the change', async () => {

@@ -563,7 +563,7 @@
         "next": "Next location",
         "pageCurrent": "{{location}} (current location)",
         "currentHint": "Current location",
-        "currentElsewhere": "Current location: {{location}}",
+        "notCurrent": "Not current location",
         "viewing": "Viewing stock for {{location}}",
         "notStockedTitle": "Not stocked here",
         "notStockedDescription": "{{name}} has no stock in {{location}} yet.",

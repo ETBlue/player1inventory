@@ -80,7 +80,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'household name',
   },
   'components/item/LocationPager/LocationPager.tsx': {
-    name: 5,
+    name: 4,
     reason: 'location names',
   },
   'components/item/MeasurementFields/MeasurementFields.tsx': {

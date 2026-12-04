@@ -1066,7 +1066,7 @@ describe('Item stock tab', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
-  it('names the active location in the pager while another page is viewed', async () => {
+  it('user sees "Not current location" in the pager while another page is viewed', async () => {
     const user = userEvent.setup()
 
     // Given two locations, the default one active
@@ -1082,11 +1082,9 @@ describe('Item stock tab', () => {
     // When the user pages away from it
     await user.click(screen.getByRole('tab', { name: 'Cabin' }))
 
-    // Then the pager still names it, in words — the dots mark page position
-    // only, so this caption is the sole sighted cue for the current location
-    expect(
-      await screen.findByText('Current location: My Home'),
-    ).toBeInTheDocument()
+    // Then the caption says this page is not the current location
+    expect(await screen.findByText('Not current location')).toBeInTheDocument()
+    expect(screen.queryByText(/^Current location/)).not.toBeInTheDocument()
   })
 
   it('announces the location being viewed in a live region', async () => {

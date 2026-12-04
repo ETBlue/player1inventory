@@ -20,13 +20,14 @@ describe('LocationPager stories smoke tests', () => {
     expect(screen.getByText('Current location')).toBeInTheDocument()
   })
 
-  it('ViewingAnotherLocation selects Cabin while naming My Home as the current location', () => {
+  it('ViewingAnotherLocation selects Cabin and says it is not the current location', () => {
     render(<ViewingAnotherLocation />)
     expect(screen.getByRole('tab', { name: 'Cabin' })).toHaveAttribute(
       'aria-selected',
       'true',
     )
-    expect(screen.getByText('Current location: My Home')).toBeInTheDocument()
+    expect(screen.getByText('Not current location')).toBeInTheDocument()
+    expect(screen.queryByText(/^Current location/)).not.toBeInTheDocument()
   })
 
   it('OnTheLastLocation disables the next chevron', () => {

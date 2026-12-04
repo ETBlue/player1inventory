@@ -563,7 +563,7 @@
         "next": "下一個據點",
         "pageCurrent": "{{location}}（目前所在據點）",
         "currentHint": "目前所在",
-        "currentElsewhere": "目前所在：{{location}}",
+        "notCurrent": "非目前所在據點",
         "viewing": "正在檢視 {{location}} 的庫存",
         "notStockedTitle": "這個據點還沒有庫存",
         "notStockedDescription": "{{name}} 尚未在 {{location}} 建立庫存。",

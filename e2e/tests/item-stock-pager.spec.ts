@@ -415,11 +415,9 @@ test.describe('items stock tab — location pager', () => {
     await expect(stockTab.getNextButton()).toBeDisabled()
     await expect(stockTab.getPreviousButton()).toBeEnabled()
 
-    // And the active location is still marked while viewing another page,
-    // named in words as well as on the dot
-    await expect(stockTab.getActiveHint()).toHaveText(
-      'Current location: My Home',
-    )
+    // And the caption says this page is not the current location, while the
+    // current location's dot still names it
+    await expect(stockTab.getActiveHint()).toHaveText('Not current location')
     await expect(stockTab.getActiveDot()).toHaveAccessibleName(
       'My Home (current location)',
     )
@@ -436,6 +434,8 @@ test.describe('items stock tab — location pager', () => {
       'aria-selected',
       'true',
     )
+    // And the caption says it is the current location again
+    await expect(stockTab.getActiveHint()).toHaveText('Current location')
   })
 
   test('user can re-add an item removed from its last location', async ({
