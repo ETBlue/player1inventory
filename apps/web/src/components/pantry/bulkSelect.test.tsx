@@ -1,0 +1,253 @@
+import { ApolloProvider } from '@apollo/client/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/db'
+import { createItem, createLocation, getItemStock } from '@/db/operations'
+import { routeTree } from '@/routeTree.gen'
+import { noopApolloClient } from '@/test/apolloStub'
+import { asLocationRole, resetRole } from '@/test/rolePermissions'
+import { DEFAULT_LOCATION_ID } from '@/types'
+
+// Select mode on the pantry lists (bulk edit items, design
+// docs/features/items/2026-12-05-bulk-edit-items-design.md, B3 to B7 and
+// B19; plan task B.7). The pages render through the real route, with local
+// data (Dexie). Roles come from `test/rolePermissions.ts`.
+vi.mock('@/hooks/usePermissions', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/hooks/usePermissions')>()
+  const { roleOverride } = await import('@/test/rolePermissions')
+  return {
+    ...real,
+    usePermissions: () => {
+      // The real hook always runs, so the hook order never changes
+      const live = real.usePermissions()
+      const role = roleOverride()
+      return role ? real.permissionsFor(role) : live
+    },
+  }
+})
+
+let queryClient: QueryClient
+
+beforeEach(async () => {
+  await Promise.all([
+    db.items.clear(),
+    db.itemStocks.clear(),
+    db.vendors.clear(),
+    db.recipes.clear(),
+    db.shelves.clear(),
+    db.inventoryLogs.clear(),
+  ])
+  await db.locations.where('id').notEqual(DEFAULT_LOCATION_ID).delete()
+  sessionStorage.clear()
+  localStorage.setItem('e2e-skip-onboarding', 'true')
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+})
+
+afterEach(() => {
+  resetRole()
+  localStorage.removeItem('e2e-skip-onboarding')
+})
+
+function renderAt(path: string) {
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    context: { queryClient },
+  })
+  render(
+    <ApolloProvider client={noopApolloClient}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ApolloProvider>,
+  )
+}
+
+/** An item stocked at the active local location (or at `locationId`). */
+function makeItem(
+  name: string,
+  extra: Record<string, unknown> = {},
+  locationId: string = DEFAULT_LOCATION_ID,
+) {
+  return createItem(
+    {
+      name,
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+      tagIds: [],
+      vendorIds: [],
+      ...extra,
+    },
+    locationId,
+  )
+}
+
+const selectButton = () => screen.queryByRole('button', { name: 'Select' })
+const selectBar = () => screen.queryByRole('region', { name: 'Selected items' })
+
+async function search(user: ReturnType<typeof userEvent.setup>, query: string) {
+  const box = screen.queryByPlaceholderText(/search items/i)
+  if (!box) {
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+  }
+  const input = await screen.findByPlaceholderText(/search items/i)
+  await user.clear(input)
+  if (query) await user.type(input, query)
+}
+
+// The pantry lists that get Select mode. B.8 adds the three detail views.
+const views = [{ name: 'Pantry list', path: () => '/' }] as const
+
+describe.each(views)('$name Select mode', (view) => {
+  it('location viewer sees no Select button', async () => {
+    // Given a person who is only a viewer of the active location
+    await makeItem('Milk')
+    asLocationRole('viewer')
+    renderAt(view.path())
+
+    // When the list has rendered
+    expect(await screen.findByText('Milk')).toBeInTheDocument()
+
+    // Then there is no Select button (B3)
+    expect(selectButton()).toBeNull()
+  })
+
+  it('household member who is a participant here sees Select', async () => {
+    // Given a household member with the participant role here (owner answer O4)
+    await makeItem('Milk')
+    asLocationRole('participant', 'member')
+    renderAt(view.path())
+
+    // Then Select shows
+    expect(await screen.findByRole('button', { name: 'Select' })).toBeVisible()
+  })
+
+  it('user can pick items by tapping the cards, and Cancel ends Select mode', async () => {
+    await makeItem('Milk')
+    await makeItem('Bread')
+    const user = userEvent.setup()
+    renderAt(view.path())
+
+    // When Select is pressed and the Milk card is tapped
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByText('Milk'))
+
+    // Then Milk is picked and the bar counts 1
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Bread' }),
+    ).not.toBeChecked()
+    expect(
+      within(selectBar() as HTMLElement).getByText('1 selected'),
+    ).toBeInTheDocument()
+
+    // When Cancel is pressed, Select mode ends
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(selectBar()).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Select Milk' })).toBeNull()
+  })
+
+  it('user sees no checkbox on a search row that is not stocked here', async () => {
+    // Given Milk stocked here and Mints stocked only in the Garage
+    const garage = await createLocation('Garage')
+    await makeItem('Milk')
+    await makeItem('Mints', {}, garage.id)
+    const user = userEvent.setup()
+    renderAt(view.path())
+
+    // When Select mode is on and the search matches both
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await search(user, 'mi')
+
+    // Then the tail row Mints shows (present first), with no checkbox (B4)
+    expect(await screen.findByText('Mints')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeVisible()
+    expect(screen.queryByRole('checkbox', { name: 'Select Mints' })).toBeNull()
+  })
+
+  it('user picks only the shown rows with Select all shown, and keeps hidden picks', async () => {
+    await makeItem('Milk')
+    await makeItem('Bread')
+    await makeItem('Butter')
+    const user = userEvent.setup()
+    renderAt(view.path())
+
+    // Given Bread picked
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bread' }))
+
+    // When a search shows only Milk, and Select all shown is pressed
+    await search(user, 'milk')
+    await waitFor(() => expect(screen.queryByText('Butter')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
+
+    // Then Milk and the hidden Bread are picked, Butter is not (O3)
+    expect(
+      within(selectBar() as HTMLElement).getByText('2 selected'),
+    ).toBeInTheDocument()
+    await search(user, '')
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Butter' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select Bread' })).toBeChecked()
+  })
+
+  it('user leaves Select mode after Update, and the picked items change', async () => {
+    const milk = await makeItem('Milk')
+    const bread = await makeItem('Bread')
+    const user = userEvent.setup()
+    renderAt(view.path())
+
+    // Given Milk picked
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
+
+    // When Edit opens the dialog, Refill is set to 4, and Update, Apply
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit 1 item' })
+    const refill = within(dialog).getByRole('spinbutton', {
+      name: /refill threshold/i,
+    })
+    await user.clear(refill)
+    await user.type(refill, '4')
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Update' }),
+      ).toBeEnabled(),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Update' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+
+    // Then the dialog closes and Select mode ends (B19)
+    // (the open confirm hides the dialog from role queries, so wait for the
+    // bar to go, then check both dialogs are gone)
+    await waitFor(() => expect(selectBar()).toBeNull())
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Select Milk' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Select' })).toBeVisible()
+
+    // And only Milk got the new Refill
+    expect(
+      (await getItemStock(milk.id, DEFAULT_LOCATION_ID))?.refillThreshold,
+    ).toBe(4)
+    expect(
+      (await getItemStock(bread.id, DEFAULT_LOCATION_ID))?.refillThreshold,
+    ).toBe(1)
+  })
+})

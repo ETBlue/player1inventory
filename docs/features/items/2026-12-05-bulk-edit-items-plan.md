@@ -611,6 +611,24 @@ the shown rows; after a save Select mode is off.
 
 **Commit:** `feat(pantry): bulk edit from the pantry list`
 
+As built (task B.7):
+
+- One hook for the four lists: `hooks/usePantryBulkEdit.ts` (`usePantryBulkEdit(pickable)`).
+  It joins `useSelectMode`, `useBulkItemEdit` (reads only while the dialog is open) and the
+  dialog state, and gives `cardProps(item)` for each main row and `onSave` (save, close, end
+  Select mode; B19). `pickable` is every item stocked at the active location (`items` from
+  `useStockedItems`), so a pick hidden by a search or filter stays and goes to the dialog (O3).
+- New component `components/pantry/SelectModeButton` (story + smoke test): a toggle like the
+  toolbar's other toggles (`aria-pressed`, icon only on a phone, the word from `lg`), name
+  "Select". Pressing it again ends Select mode, like Cancel.
+- `SelectModeBar` is the third row of the page grid (`grid-rows-[auto_1fr_auto]`), so it stays
+  under the list. Select all shown passes the shown main and "Inactive here" rows
+  (`sortedItems`); the search tail is never passed (B4).
+- The dialog is mounted only while open (`isOpen` true), like `QuickUpdateDialog`.
+- Tests: `components/pantry/bulkSelect.test.tsx` (route tree, local Dexie, roles through
+  `test/rolePermissions.ts`; a `describe.each` over the views, so B.8 adds rows); the route
+  story smoke test checks the Select button on `WithItems`.
+
 ### B.8 Detail views: the second toolbar row, then Select
 
 **Files:** `ShelfDetailView.tsx`, `VendorDetailView.tsx`, `RecipeDetailView.tsx` (+ tests,

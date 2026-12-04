@@ -66,6 +66,14 @@ describe('Pantry index stories smoke tests', () => {
     expect(await screen.findByText(/milk/i)).toBeInTheDocument()
   })
 
+  it('WithItems shows the Select button of Select mode', async () => {
+    render(<WithItems />)
+    const main = await screen.findByRole('main')
+    expect(
+      await within(main).findByRole('button', { name: 'Select' }),
+    ).toBeInTheDocument()
+  })
+
   describe('Offline', () => {
     // Storybook runs this story's own `beforeEach` field when the story is
     // opened for real, but `composeStories` + `render()` here does not — so
