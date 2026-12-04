@@ -259,6 +259,14 @@ describe.each(views)('$name Select mode', (view) => {
     ).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Select Bread' })).toBeChecked()
+
+    // And Edit, with Bread hidden by a search again, edits both picks (O3)
+    await search(user, 'milk')
+    await waitFor(() => expect(screen.queryByText('Bread')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Edit 2 items' }),
+    ).toBeInTheDocument()
   })
 
   it('user leaves Select mode after Update, and the picked items change', async () => {

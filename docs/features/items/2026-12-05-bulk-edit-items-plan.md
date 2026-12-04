@@ -670,6 +670,24 @@ As built (task B.8):
 - No E2E selector broke: the page objects find the title, Back and the settings link by
   role. Only a comment in `e2e/pages/PantryPage.ts` named the old `leading` slot.
 
+### Review fixes of B.5 to B.8 (main session's read-only review of B.5 and B.6)
+
+Done on this branch after B.8, one commit each, TDD, one mutation check each:
+
+| Item | What was done |
+|---|---|
+| M1 | `MAX_BULK_ITEMS`, `MAX_BULK_CONVERSIONS`, `MAX_BULK_RECIPES` and `BULK_LIMIT` live in `lib/bulkUpdateErrors.ts`; the local batch throws `BulkLimitError`; `isBulkLimitError` reads both modes. `SelectModeBar` turns Edit off above 200 picks with a note (`pantry.bulkEdit.tooManyPicked`). The dialog checks the conversions at Update and shows `pantry.bulkEdit.tooLarge` with no step and no request; a size refusal from the save shows the same text |
+| M2 | `Pending.items` keeps the items Update took; Apply, the step and the confirm list use them |
+| M3 | `useBulkItemEdit` calls `refetch` each time it is enabled and gives no rows until that read answers |
+| L1 | Moving INTO "days from purchase" while "Expires in" is Mixed asks for the days (`pantry.bulkEdit.daysRequired`); Update stays off. Chosen over "always send null", which would clear the days of items already in that mode |
+| L2 | Kept: leaving "days from purchase" lists "Expires in" in the confirm (it is true). A comment says why |
+| L3 | Update reads the built `changes`, not the draft |
+| L4 | The numbers typed on the converted amounts step are kept after a failed save |
+| L5 | After Next the confirm's Cancel takes the focus; `ExpirationFields` has an `errors` prop (each day field's error under it, `aria-invalid`, `aria-describedby`) |
+| L6 | `ItemCard` in Select mode: the whole card toggles, the checkbox toggles once, badges are not filters, the pending spinner says "Saving {name}" (`pantry.bulkEdit.savingItem`). The list callers already passed only stocked-here items and only shown ids; `bulkSelect.test.tsx` now also checks that Edit gets a hidden pick |
+| L7 | No code change; a line in the design's *Risks* |
+| Tests | The "failed save" test's two checks that could not fail are replaced. New dialog tests: B17 recipe amounts, B18 `estimatedDueDays: null`, the package unit map, an invalid Expires in / Warning in |
+
 ### B.9 E2E
 
 **Files:** `e2e/pages/PantryPage.ts` (select mode helpers, each with the aria-label and the
