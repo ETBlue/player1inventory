@@ -255,6 +255,16 @@ read after the commit, through `item.resolver.ts`'s `toGraphQL` (export it if ne
 - move the recipe link delete before the recipe lists → "cannot bring it back".
 - write the settings with `item.update` on the first id only → "every picked item".
 
+As built (task A.5):
+
+- The settings go through `buildItemUpdateData` (cast to `ItemUpdateManyMutationInput`:
+  the six bulk keys map to plain columns only), so `null` clears `estimatedDueDays` and
+  `expirationThreshold` the same way `updateItem` does since the 2026-12-05 bug fix.
+- The answer keeps the picked order.
+- Two more mutation checks than the plan named: `numOr` put back on `estimatedDueDays`
+  turns "leaving days from purchase clears Expires in" red; running the callback with no
+  transaction turns "a failure inside the transaction rolls back every write" red.
+
 **Commit:** `feat(server): write bulkUpdateItems in one transaction`
 
 ### A.6 Live events

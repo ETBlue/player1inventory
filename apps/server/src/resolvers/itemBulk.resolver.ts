@@ -10,15 +10,18 @@ import {
 import { unitNamesForWrite } from '../lib/catalogNames.js'
 import { nonConsumableItemIds } from '../lib/consumable.js'
 import { prisma } from '../lib/prisma.js'
-import { requireRecipeUpdates } from '../lib/recipeUpdates.js'
+import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import {
   checkStockConversions,
   requireStockConversions,
   type StockConversion,
+  toStockData,
+  writeStockConversions,
 } from '../lib/stockConversions.js'
-import type { BulkUpdateItemsInput, Resolvers } from '../generated/graphql.js'
+import type { BulkUpdateItemsInput, Resolvers, UpdateItemInput } from '../generated/graphql.js'
+import type { Prisma } from '@prisma/client'
 import type { Context } from '../context.js'
-import { toExpirationMode } from './item.resolver.js'
+import { buildItemUpdateData, toExpirationMode, toGraphQL } from './item.resolver.js'
 
 // ══════════════════════════════════════════════════════════════════════════
 // `bulkUpdateItems`: many items, one change, one transaction.
@@ -86,6 +89,9 @@ function stockKeysThatWrite(stock: Stock | null | undefined): (keyof Stock)[] {
 export type CheckedBulkUpdate = {
   householdId: string
   itemIds: string[]
+  /** `locationId` when `stock` writes something there, else `null`. */
+  stockLocationId: string | null
+  conversionsByItem: Map<string, StockConversion[]>
 }
 
 /**
@@ -280,16 +286,100 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
     consumable: settings?.consumable,
   })
 
-  return { householdId, itemIds }
+  return {
+    householdId,
+    itemIds,
+    stockLocationId: stockWrites.length > 0 ? locationId : null,
+    conversionsByItem,
+  }
+}
+
+/**
+ * The `item.updateMany` data for the settings: the SAME mapping as
+ * `updateItem` (`buildItemUpdateData`), so the name, unit, number and
+ * expiration rules cannot drift apart. Only the keys the input carried.
+ */
+function settingsData(settings: Settings | null): Prisma.ItemUpdateManyMutationInput {
+  if (!settings) return {}
+  const input: UpdateItemInput = {}
+  if (settings.consumable !== undefined) input.consumable = settings.consumable
+  if (settings.consumeAmount !== undefined) input.consumeAmount = settings.consumeAmount
+  if (settings.packageUnitNames !== undefined) input.packageUnitNames = settings.packageUnitNames
+  if (settings.expirationMode !== undefined) input.expirationMode = settings.expirationMode
+  if (settings.estimatedDueDays !== undefined) input.estimatedDueDays = settings.estimatedDueDays
+  if (settings.expirationThreshold !== undefined) input.expirationThreshold = settings.expirationThreshold
+  // Every key `buildItemUpdateData` can emit from these six inputs is a plain
+  // column, so the update data is also valid `updateMany` data.
+  return buildItemUpdateData(input) as Prisma.ItemUpdateManyMutationInput
 }
 
 export const itemBulkResolvers: Resolvers = {
   Mutation: {
     bulkUpdateItems: async (_, { input }, ctx) => {
-      await checkBulkUpdate(ctx, input)
-      // The write is task A.5 of the plan.
-      throw new GraphQLError('Not implemented', {
-        extensions: { code: 'NOT_IMPLEMENTED' },
+      const { householdId, itemIds, stockLocationId, conversionsByItem } = await checkBulkUpdate(ctx, input)
+      const settings = input.settings ?? null
+      const itemData = settingsData(settings)
+      const stockData = input.stock ? toStockData(input.stock) : {}
+      const recipeUpdates = input.recipeUpdates ?? []
+
+      // ── THE TRANSACTION (design section 6, *The transaction*) ──
+      //
+      // One transaction, so a failure anywhere writes nothing. The writes
+      // that are the same for every item are ONE query each, so the time
+      // does not grow with the item count. 20 s, not Prisma's 5 s default:
+      // 200 items with conversions on Neon (about 52 ms per query) need it.
+      await prisma.$transaction(
+        async (tx: Prisma.TransactionClient) => {
+          // The settings, on every picked item. `householdId` in the `where`
+          // is a second guard: check 4 already refused another household's id.
+          if (Object.keys(itemData).length > 0) {
+            await tx.item.updateMany({ where: { id: { in: itemIds }, householdId }, data: itemData })
+          }
+
+          // What differs per item when Consumable turns off (quick edit Q3):
+          // a measurement item moves to packages, with its own consume amount.
+          for (const row of input.perItem ?? []) {
+            const data = buildItemUpdateData({ targetUnit: row.targetUnit, consumeAmount: row.consumeAmount })
+            if (Object.keys(data).length > 0) await tx.item.update({ where: { id: row.itemId }, data })
+          }
+
+          // The state at the active location. Every row exists (check 6).
+          if (stockLocationId != null && Object.keys(stockData).length > 0) {
+            await tx.itemStock.updateMany({
+              where: { itemId: { in: itemIds }, locationId: stockLocationId },
+              data: stockData,
+            })
+          }
+
+          // Each item's numbers after Consumable off, at every named location.
+          for (const [itemId, list] of conversionsByItem) {
+            await writeStockConversions(tx, itemId, list)
+          }
+
+          // The recipe lists whose amounts change (design B17).
+          await writeRecipeUpdates(tx, recipeUpdates)
+
+          // Consumable off: the picked items leave every recipe
+          // (lib/consumable.ts). AFTER the recipe lists, so a list that
+          // still names a picked item cannot bring its link back.
+          if (settings?.consumable === false) {
+            await tx.recipeItem.deleteMany({ where: { itemId: { in: itemIds } } })
+          }
+        },
+        { timeout: 20_000 },
+      )
+
+      // ── THE ANSWER ──
+      //
+      // The items as they are now, in the order they were picked.
+      const rows = await prisma.item.findMany({
+        where: { id: { in: itemIds }, householdId },
+        include: { tags: true, vendors: true },
+      })
+      const byId = new Map(rows.map((row) => [row.id, row]))
+      return itemIds.flatMap((id) => {
+        const row = byId.get(id)
+        return row ? [toGraphQL(row)] : []
       })
     },
   },

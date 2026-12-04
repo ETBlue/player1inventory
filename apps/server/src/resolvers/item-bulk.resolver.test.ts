@@ -267,13 +267,20 @@ async function expectRefused(
   return result
 }
 
-/**
- * A call that passed every check. Until the write exists (task A.5) the
- * resolver answers NOT_IMPLEMENTED after its checks; that answer means
- * "every check passed".
- */
+/** A call that passed every check and was written. */
 function expectPassedChecks(result: Result) {
-  expect(result.errors?.[0]?.extensions?.code, result.errors?.[0]?.message).toBe('NOT_IMPLEMENTED')
+  expect(result.errors, result.errors?.[0]?.message).toBeUndefined()
+}
+
+const itemRow = (id: string) => {
+  const row = handles.$items.state.rows.find((r) => r.id === id)
+  if (!row) throw new Error(`no item ${id}`)
+  return row
+}
+const stockRow = (itemId: string, locationId: string) => {
+  const row = world.stock.state.itemStocks.find((s) => s.itemId === itemId && s.locationId === locationId)
+  if (!row) throw new Error(`no stock ${itemId} at ${locationId}`)
+  return row
 }
 
 describe('bulkUpdateItems check 1: the role (owner answer O4)', () => {
@@ -585,5 +592,191 @@ describe('bulkUpdateItems check 11: the recipe lists', () => {
       },
       'NOT_FOUND',
     )
+  })
+})
+
+describe('bulkUpdateItems: the write (task A.5)', () => {
+  it('user can change a setting on every picked item, and an item not picked keeps its value', async () => {
+    // Given BAG, BOTTLE and LOOSE, with only BAG and BOTTLE picked
+    // When the expiration settings change for the two
+    const result = await run({
+      itemIds: [BAG, BOTTLE],
+      settings: { expirationMode: 'date', expirationThreshold: 3, consumeAmount: 4 },
+    })
+
+    // Then both picked items hold them, in one answer in the picked order
+    expectPassedChecks(result)
+    expect(result.data?.bulkUpdateItems).toEqual([
+      expect.objectContaining({ id: BAG, consumeAmount: 4, expirationThreshold: 3 }),
+      expect.objectContaining({ id: BOTTLE, consumeAmount: 4, expirationThreshold: 3 }),
+    ])
+    for (const id of [BAG, BOTTLE]) {
+      expect(itemRow(id)).toMatchObject({ expirationMode: 'date', expirationThreshold: 3, consumeAmount: 4 })
+    }
+    // And LOOSE keeps its own
+    expect(itemRow(LOOSE)).toMatchObject({ expirationMode: 'disabled', expirationThreshold: null, consumeAmount: 1 })
+  })
+
+  it('user can change the state at one location, and the other location keeps its numbers', async () => {
+    // Given BAG and BOTTLE stocked at Home (2 / 1) and Office (5 / 2)
+    const result = await run({
+      itemIds: [BAG, BOTTLE],
+      locationId: HOME,
+      stock: { targetQuantity: 4, refillThreshold: 3, isActive: false },
+    })
+
+    expectPassedChecks(result)
+    for (const id of [BAG, BOTTLE]) {
+      expect(stockRow(id, HOME)).toMatchObject({ targetQuantity: 4, refillThreshold: 3, isActive: false })
+      expect(stockRow(id, OFFICE)).toMatchObject({ targetQuantity: 5, refillThreshold: 2, isActive: true })
+    }
+    // And an item not picked keeps its row at Home
+    expect(stockRow(GRAMS, HOME)).toMatchObject({ targetQuantity: 2, refillThreshold: 1 })
+  })
+
+  it('user can set one package unit for every item: both languages, and the mirror', async () => {
+    // Given BAG with { en: bag, tw: 袋 } and BOTTLE with { en: bottle }
+    const result = await run({
+      itemIds: [BAG, BOTTLE],
+      settings: {
+        packageUnitNames: [
+          { lang: 'tw', value: '盒' },
+          { lang: 'en', value: 'box' },
+        ],
+      },
+    })
+
+    // Then both hold the whole sent map, and the mirror is mirrorName(map), EN first
+    expectPassedChecks(result)
+    for (const id of [BAG, BOTTLE]) {
+      expect(itemRow(id).packageUnitNames).toEqual({ en: 'box', tw: '盒' })
+      expect(itemRow(id).packageUnit).toBe('box')
+    }
+  })
+
+  it('an empty package unit map clears the unit', async () => {
+    const result = await run({ itemIds: [BAG], settings: { packageUnitNames: [] } })
+
+    expectPassedChecks(result)
+    expect(itemRow(BAG).packageUnitNames).toEqual({})
+    expect(itemRow(BAG).packageUnit).toBeNull()
+  })
+
+  it('user leaving "days from purchase" clears Expires in, and null clears Warn before', async () => {
+    // Given two items with stored days and a stored warning
+    for (const id of [BAG, BOTTLE]) {
+      Object.assign(itemRow(id), {
+        expirationMode: 'days_from_purchase',
+        estimatedDueDays: 7,
+        expirationThreshold: 2,
+      })
+    }
+
+    // When the mode moves to "date", and both numbers are sent as null
+    const result = await run({
+      itemIds: [BAG, BOTTLE],
+      settings: { expirationMode: 'date', estimatedDueDays: null, expirationThreshold: null },
+    })
+
+    // Then both are cleared on both items
+    expectPassedChecks(result)
+    for (const id of [BAG, BOTTLE]) {
+      expect(itemRow(id)).toMatchObject({ expirationMode: 'date', estimatedDueDays: null, expirationThreshold: null })
+    }
+  })
+
+  it('an absent key leaves Expires in alone', async () => {
+    Object.assign(itemRow(BAG), { estimatedDueDays: 7 })
+    const result = await run({ itemIds: [BAG], settings: { expirationThreshold: 1 } })
+    expectPassedChecks(result)
+    expect(itemRow(BAG).estimatedDueDays).toBe(7)
+  })
+
+  it('user turning Consumable off removes only the picked items from recipes', async () => {
+    // Given BREAKFAST holding BAG (picked) and LOOSE (not picked)
+    const result = await run({ itemIds: [BAG], settings: { consumable: false } })
+
+    expectPassedChecks(result)
+    expect(itemRow(BAG).consumable).toBe(false)
+    expect(itemRow(LOOSE).consumable).toBe(true)
+    expect(extra.links).toEqual([{ recipeId: BREAKFAST, itemId: LOOSE, defaultAmount: 1 }])
+  })
+
+  it('a recipe list that still names a picked item cannot bring it back after Consumable off', async () => {
+    // Given the list sent with the change still names BAG, its own old link
+    const result = await run({
+      itemIds: [BAG],
+      settings: { consumable: false },
+      recipeUpdates: [
+        {
+          recipeId: BREAKFAST,
+          items: [
+            { itemId: BAG, defaultAmount: 1 },
+            { itemId: LOOSE, defaultAmount: 2 },
+          ],
+        },
+      ],
+    })
+
+    // Then the link delete runs after the list: BAG is out, LOOSE has its new amount
+    expectPassedChecks(result)
+    expect(extra.links).toEqual([{ recipeId: BREAKFAST, itemId: LOOSE, defaultAmount: 2 }])
+  })
+
+  it('user turning Consumable off moves each measurement item to packages with its own consume amount', async () => {
+    // Given GRAMS (consume 1) and ML (consume 250), both in a measurement unit
+    Object.assign(itemRow(ML), { consumeAmount: 250 })
+
+    const result = await run({
+      itemIds: [GRAMS, ML],
+      settings: { consumable: false },
+      perItem: [
+        { itemId: GRAMS, targetUnit: 'package', consumeAmount: 0.5 },
+        { itemId: ML, targetUnit: 'package', consumeAmount: 2 },
+      ],
+      stockConversions: [
+        { itemId: GRAMS, locationId: OFFICE, quantities: { targetQuantity: 3, refillThreshold: 1, unpackedQuantity: 0 } },
+      ],
+    })
+
+    expectPassedChecks(result)
+    expect(itemRow(GRAMS)).toMatchObject({ targetUnit: 'package', consumeAmount: 0.5, consumable: false })
+    expect(itemRow(ML)).toMatchObject({ targetUnit: 'package', consumeAmount: 2, consumable: false })
+    // And the conversion wrote its row, and only that row
+    expect(stockRow(GRAMS, OFFICE)).toMatchObject({ targetQuantity: 3, refillThreshold: 1, unpackedQuantity: 0 })
+    expect(stockRow(GRAMS, HOME)).toMatchObject({ targetQuantity: 2, refillThreshold: 1 })
+  })
+
+  it('a failure inside the transaction rolls back every write', async () => {
+    // Given the recipe list write fails AFTER the item, stock and conversion writes
+    extra.failCreateMany = true
+    const before = snapshot()
+
+    const result = await run({
+      itemIds: [BAG],
+      settings: { consumable: false },
+      locationId: HOME,
+      stock: { isActive: false },
+      stockConversions: [
+        { itemId: BAG, locationId: OFFICE, quantities: { targetQuantity: 5, refillThreshold: 2, unpackedQuantity: 0 } },
+      ],
+      recipeUpdates: [{ recipeId: BREAKFAST, items: [{ itemId: LOOSE, defaultAmount: 3 }] }],
+    })
+
+    // Then the call fails and every store is as it was
+    expect(result.errors?.[0]?.message).toMatch(/createMany failed/)
+    expect(snapshot()).toBe(before)
+  })
+
+  it('a household member who is a participant here can change the target and refill', async () => {
+    const result = await run(
+      { itemIds: [BAG, BOTTLE], locationId: HOME, stock: { targetQuantity: 4, refillThreshold: 1 } },
+      MAY,
+    )
+
+    expectPassedChecks(result)
+    for (const id of [BAG, BOTTLE]) {
+      expect(stockRow(id, HOME)).toMatchObject({ targetQuantity: 4, refillThreshold: 1 })
+    }
   })
 })
