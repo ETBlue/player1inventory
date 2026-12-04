@@ -5,7 +5,7 @@ Since households phase H1, every settings page except `/settings` itself lives u
 
 | Route | File | What it shows |
 |---|---|---|
-| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: a top bar with a **Back** icon (since 2026-11-23; `useAppNavigation('/')`, the one Back rule of `lib/backTarget.ts`, the same Back as the desktop household sidebar's since 2026-11-30) and the title, then an accordion with two items. The household item (open), labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. "Preferences" (closed) holds `UserSettingsPanel`. |
+| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: a top bar with a **Back** icon (since 2026-11-23; `useAppNavigation('/')`, the one Back rule of `lib/backTarget.ts`, the same Back as the desktop household sidebar's since 2026-11-30) and the title, then an accordion with two items. Both items start open (since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with both open. The household item, labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. "Preferences" (open) holds `UserSettingsPanel`. |
 | `/settings/household` | `settings/household/index.tsx` | A **Go back** icon on mobile only (`lg:hidden`, `useAppNavigation('/settings')`, since 2026-11-23), title "General" (`settings.household.general.label`, the label of its own sidebar link, in both modes, since 2026-11-23; it was `HouseholdLabel` before), then `HouseholdNameCard` (cloud only), `ExportCard`, `ImportCard` and, for the cloud owner only, `HouseholdDangerZone` (households H6 task J.7: Clear household, Delete all locations, Delete household, each confirmed by typing the household name exactly as stored) |
 
 **The household name (households H3a task 3.13).** In cloud mode the 🏠 sidebar link, the
@@ -219,8 +219,9 @@ own metadata segments. Strings on this page are hardcoded English, not i18n.
 
 **The filter count is selected OPTIONS, not axes.** It comes from
 `countSelectedFilters()` (`lib/shelfUtils.ts`) — `tagIds.length +
-vendorIds.length + recipeIds.length`, i.e. exactly the badges the user toggled on
-the Filters tab. It is deliberately **not** `deriveFilterAxes().length`, which
+vendorIds.length + recipeIds.length`, plus 1 when the shelf has a Consumable rule
+(since shelf consumable task B.1, decision C22), i.e. exactly the badges the user
+toggled on the Filters tab, plus the rule. It is deliberately **not** `deriveFilterAxes().length`, which
 collapses every tag of one tag type into a single axis and would report 2 where
 three badges are lit. A filter shelf whose `filterConfig` is absent, `{}`, or
 all-empty reads 0 and still renders "0 filters" — it is still a filter shelf.
@@ -236,9 +237,46 @@ untouched. Plurals follow the surrounding style: `filterCount === 1 ? 'filter' :
 The pantry `ShelfList` / `GroupCard` surface is unrelated and unchanged — the
 filter count lives only on the settings page row.
 
+### Shelves list: the empty state and the Unsorted row (since 2026-12-03)
+
+`/settings/household/shelves` shows the empty state ("No shelves yet") only when there is
+no shelf AND no item, after both lists have loaded. Then the virtual **Unsorted** row would
+only say "0 items", so it is left out. In every other case the Unsorted row shows last, as
+before (also "0 items" when shelves exist and hold every item). For a household member the
+empty state's text is the `settings.catalogReadOnly` note, so the separate note above the
+list is not shown with it. Until 2026-12-03 `hasUnsorted` was always `true`, so the empty
+state never showed. Bug doc: `docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md`.
+Tests: `shelves/index.test.tsx` (*empty state*), `household/catalogReadOnly.test.tsx`,
+`shelves/index.stories.test.tsx` (`Empty`), `household/settingsTexts.tw.test.tsx`, E2E in `e2e/tests/settings/shelves.spec.ts`.
+
 ### Shelves for a household member (cloud, households H5 task F.5)
 
-There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, and a press writes nothing. No note shows while `usePermissions().roleKnown` is `false`. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
+There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, is not in the Tab order, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. No note shows while `usePermissions().roleKnown` is `false`. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
+
+### Shelf filters tab: the Consumable rule (shelf consumable PR B, task B.5)
+
+Design `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md`, decisions C17 to C21.
+
+| Part | What |
+|---|---|
+| Consumable section | FIRST on the tab. A `RadioGroup` (labelled by its heading) with All, Consumable and Not consumable (`itemFilters.consumable.*`), each with a count from `filterItemsByConsumable` over `useItems()`. Saved at once. All is no rule |
+| Recipes while Not consumable | the note `settings.shelves.filters.recipesNeedConsumable` under the heading. Each recipe badge names it in `aria-describedby`. An unselected badge is `aria-disabled` and faded, and `toggleRecipe` refuses to ADD. A selected badge (old data) can still be pressed to remove it |
+| Not consumable with recipes chosen | `ClearRecipeFiltersDialog` asks first. Cancel writes nothing. Confirm writes ONE `filterConfig` with the rule and no `recipeIds` |
+| while a save is in flight | every control is off (`updateShelf.isPending`; since task B.8, the B.5 review). Each save builds from the cached config, so a second press before the first save was read back would build from the old config and, in cloud, delete a rule just chosen |
+| every save | `buildFilterConfig(shelf.filterConfig, patch)` (`lib/shelfUtils.ts`). The Info tab's rename uses `buildFilterConfig(shelf.filterConfig, {})`. A hand-made copy would drop the rule, and in cloud `toGqlFilterConfig` then sends `consumable: null`, which deletes it |
+
+`AddShelfDialog` has the same rule: a `ConsumableFilterDropdown` after the recipe dropdown, the recipe dropdown turned off (`disabled`) with the same note, and the same question. Tests: `filters.test.tsx` (*consumable rule*), `$shelfId/index.test.tsx` (the rename keeps the rule), `components/shelf/AddShelfDialog/AddShelfDialog.test.tsx`.
+
+### Shelf filters tab: the badges work with the keyboard (since 2026-12-03)
+
+Each tag, vendor and recipe badge is a `Badge` (a `<div>`) with `role="button"` and
+`aria-pressed`. For an owner or manager it has `tabIndex={0}`, and Enter or Space press
+it (`pressOnEnterOrSpace`, `lib/pressKeys.ts`), the same as the item page's badges. It
+stays in the Tab order while a save runs and while it is `aria-disabled` (a Not consumable
+shelf's recipes): a browser moves the focus away from an element that leaves the Tab
+order, so the badge just pressed would lose it. A member's badges are not in the Tab
+order. Bug doc: `docs/features/shelf/2026-12-03-bug-filter-badges-keyboard.md`. Tests:
+`filters.test.tsx` (*Filters Tab keyboard*), E2E in `e2e/tests/shelf-filter-consumable.spec.ts`.
 
 ### Shelf filters tab shows global counts
 

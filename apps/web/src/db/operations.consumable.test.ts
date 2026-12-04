@@ -11,8 +11,10 @@ import {
   consumeRecipesBatch,
   createItem,
   createRecipe,
+  getItemStock,
   updateItem,
   updateRecipe,
+  upsertItemStock,
 } from './operations'
 
 // Only consumable items can be in a recipe (owner decision 2026-11-26).
@@ -280,5 +282,246 @@ describe('import and non-consumable items (local)', () => {
 
     expect(await linkIds('recipe-imported')).toEqual([flour.id])
     expect((await db.items.get(cups.id))?.consumable).toBe(false)
+  })
+})
+
+// Shelf consumable plan task B.3: "Add to shelf" on a filter shelf with a
+// Consumable rule. The same cases as the server's `applyShelfFilterPicks`
+// (plan task A.4), in C10's order: the flag, the stock conversions, the
+// recipe link delete, then tags, vendor and recipe.
+describe('shelf picks with the Consumable flag (local)', () => {
+  let cake: string
+  let soup: string
+
+  beforeEach(async () => {
+    cake = (
+      await createRecipe({
+        name: 'Cake',
+        items: [
+          { itemId: flour.id, defaultAmount: 1 },
+          { itemId: eggs.id, defaultAmount: 2 },
+        ],
+      })
+    ).id
+    soup = (
+      await createRecipe({
+        name: 'Soup',
+        items: [{ itemId: flour.id, defaultAmount: 1 }],
+      })
+    ).id
+  })
+
+  it('user who marks an item not consumable from a shelf removes it from every recipe', async () => {
+    // Given flour is in two recipes
+    // When "Add to shelf" marks it not consumable and adds one tag
+    await applyShelfFilterPicksBatch({
+      itemId: flour.id,
+      addTagIds: ['tag-dry'],
+      addVendorIds: [],
+      consumable: false,
+    })
+
+    // Then flour is not consumable, both links are gone, the tag is added,
+    // and the other item keeps its link
+    const stored = await db.items.get(flour.id)
+    expect(stored?.consumable).toBe(false)
+    expect(stored?.tagIds).toEqual(['tag-dry'])
+    expect(await linkIds(cake)).toEqual([eggs.id])
+    expect(await linkIds(soup)).toEqual([])
+  })
+
+  it('user who marks an item consumable from a shelf can add it to the recipe in the same press', async () => {
+    // Given cups are not consumable
+    // When "Add to shelf" marks them consumable AND adds them to Soup
+    await applyShelfFilterPicksBatch({
+      itemId: cups.id,
+      addTagIds: [],
+      addVendorIds: [],
+      addRecipeId: soup,
+      consumable: true,
+    })
+
+    // Then the recipe check read the NEW value: cups are consumable and in Soup
+    expect((await db.items.get(cups.id))?.consumable).toBe(true)
+    expect(await linkIds(soup)).toEqual([cups.id, flour.id].sort())
+  })
+
+  it('marking an item not consumable AND adding it to a recipe is refused, and nothing is written', async () => {
+    await expect(
+      applyShelfFilterPicksBatch({
+        itemId: flour.id,
+        addTagIds: ['tag-dry'],
+        addVendorIds: [],
+        addRecipeId: soup,
+        consumable: false,
+      }),
+    ).rejects.toBeInstanceOf(NotConsumableError)
+
+    // The flag, the links and the tags all rolled back
+    const stored = await db.items.get(flour.id)
+    expect(stored?.consumable).not.toBe(false)
+    expect(stored?.tagIds).toEqual([])
+    expect(await linkIds(cake)).toEqual([eggs.id, flour.id].sort())
+    expect(await linkIds(soup)).toEqual([flour.id])
+  })
+
+  it('marking an item not consumable that already is not keeps it so', async () => {
+    await applyShelfFilterPicksBatch({
+      itemId: cups.id,
+      addTagIds: ['tag-kitchen'],
+      addVendorIds: [],
+      consumable: false,
+    })
+
+    const stored = await db.items.get(cups.id)
+    expect(stored?.consumable).toBe(false)
+    expect(stored?.tagIds).toEqual(['tag-kitchen'])
+    // Flour's links are not touched
+    expect(await linkIds(soup)).toEqual([flour.id])
+  })
+
+  it('a press with no Consumable value changes neither the flag nor the links', async () => {
+    // Both forms: the key absent, and the key with `undefined`
+    await applyShelfFilterPicksBatch({
+      itemId: flour.id,
+      addTagIds: ['tag-a'],
+      addVendorIds: [],
+    })
+    await applyShelfFilterPicksBatch({
+      itemId: flour.id,
+      addTagIds: ['tag-b'],
+      addVendorIds: [],
+      consumable: undefined,
+    })
+
+    const stored = await db.items.get(flour.id)
+    expect(stored?.consumable).not.toBe(false)
+    expect(stored?.tagIds).toEqual(['tag-a', 'tag-b'])
+    expect(await linkIds(cake)).toEqual([eggs.id, flour.id].sort())
+    expect(await linkIds(soup)).toEqual([flour.id])
+  })
+
+  it('stock conversions are refused unless the press marks the item not consumable (C27)', async () => {
+    const conversions = [
+      { locationId: DEFAULT_LOCATION_ID, quantities: { unpackedQuantity: 0 } },
+    ]
+    for (const consumable of [true, undefined]) {
+      await expect(
+        applyShelfFilterPicksBatch({
+          itemId: flour.id,
+          addTagIds: ['tag-a'],
+          addVendorIds: [],
+          consumable,
+          stockConversions: conversions,
+        }),
+      ).rejects.toThrow()
+    }
+    // Nothing written
+    expect((await db.items.get(flour.id))?.tagIds).toEqual([])
+  })
+
+  describe('stock at two locations', () => {
+    // Different numbers at each location, so "convert each row" differs from
+    // "convert one" and from "copy one row's numbers".
+    beforeEach(async () => {
+      await upsertItemStock(flour.id, DEFAULT_LOCATION_ID, {
+        packedQuantity: 3,
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 0.5,
+      })
+      await upsertItemStock(flour.id, 'office', {
+        packedQuantity: 1,
+        unpackedQuantity: 0.25,
+        targetQuantity: 3,
+        refillThreshold: 1,
+      })
+    })
+
+    const conversions = [
+      {
+        locationId: DEFAULT_LOCATION_ID,
+        quantities: {
+          unpackedQuantity: 0,
+          targetQuantity: 3,
+          refillThreshold: 1,
+        },
+      },
+      {
+        locationId: 'office',
+        quantities: {
+          unpackedQuantity: 0,
+          targetQuantity: 4,
+          refillThreshold: 2,
+        },
+      },
+    ]
+
+    it('user who marks an item not consumable from a shelf gets each location converted', async () => {
+      await applyShelfFilterPicksBatch({
+        itemId: flour.id,
+        addTagIds: [],
+        addVendorIds: [],
+        consumable: false,
+        stockConversions: conversions,
+      })
+
+      // Each row has its own numbers, and packed is unchanged at both
+      const home = await getItemStock(flour.id, DEFAULT_LOCATION_ID)
+      const office = await getItemStock(flour.id, 'office')
+      expect(home).toMatchObject({
+        packedQuantity: 3,
+        unpackedQuantity: 0,
+        targetQuantity: 3,
+        refillThreshold: 1,
+      })
+      expect(office).toMatchObject({
+        packedQuantity: 1,
+        unpackedQuantity: 0,
+        targetQuantity: 4,
+        refillThreshold: 2,
+      })
+      expect((await db.items.get(flour.id))?.consumable).toBe(false)
+    })
+
+    it('a recipe pick that fails leaves both stock rows unchanged', async () => {
+      await expect(
+        applyShelfFilterPicksBatch({
+          itemId: flour.id,
+          addTagIds: [],
+          addVendorIds: [],
+          addRecipeId: soup,
+          consumable: false,
+          stockConversions: conversions,
+        }),
+      ).rejects.toBeInstanceOf(NotConsumableError)
+
+      expect(await getItemStock(flour.id, DEFAULT_LOCATION_ID)).toMatchObject({
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 0.5,
+      })
+      expect(await getItemStock(flour.id, 'office')).toMatchObject({
+        unpackedQuantity: 0.25,
+        targetQuantity: 3,
+        refillThreshold: 1,
+      })
+    })
+
+    it('conversions without "not consumable" are refused, and no stock row changes (C27)', async () => {
+      await expect(
+        applyShelfFilterPicksBatch({
+          itemId: flour.id,
+          addTagIds: [],
+          addVendorIds: [],
+          stockConversions: conversions,
+        }),
+      ).rejects.toThrow()
+
+      expect(
+        (await getItemStock(flour.id, DEFAULT_LOCATION_ID))?.unpackedQuantity,
+      ).toBe(0.5)
+      expect((await getItemStock(flour.id, 'office'))?.targetQuantity).toBe(3)
+    })
   })
 })

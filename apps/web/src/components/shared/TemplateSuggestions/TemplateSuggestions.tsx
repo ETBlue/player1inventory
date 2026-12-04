@@ -7,9 +7,10 @@
 // language (`suggest` in `lib/templateSuggestions.ts`). Each row reads
 // "app name · other name", for example "牛奶 · Milk".
 //
-// **A pick does not change the field.** It calls `onPick(entry)`; the caller
-// opens the apply dialog with it (plan task P.3), where the person chooses
-// what to apply. The person can also ignore the list and keep typing.
+// **The hook does not change the field.** It calls `onPick(entry)`; the
+// caller fills its form with the template (template fill form, tasks F.6 to
+// F.8; `useNameTemplateFill` for a name field). The person can also ignore
+// the list and keep typing.
 //
 // Which fields get it: item, tag, tag type and vendor names. Not recipes or
 // shelves (the template has none, issue #454) and not search boxes (D16).
@@ -83,7 +84,7 @@ export function useTemplateSuggestions<K extends TemplateKind>({
     label: t('common.templateSuggestions'),
     rowKey: (entry) => entry.key,
     renderRow: (entry) => suggestionText(entry.names, language),
-    // The field does not change: the caller opens the apply dialog
+    // The hook does not change the field: the caller fills its form
     onPick: (entry) => onPick?.(entry),
     onKeyDown,
   })

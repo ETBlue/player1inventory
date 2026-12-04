@@ -141,9 +141,10 @@ function cardOf(page: Page, name: string) {
 }
 
 function switchIn(scope: Locator) {
-  // `items.form.isActive.label`. The dialog's switch is
-  // id="quickUpdateIsActive" (QuickUpdateDialog.tsx), the Stock tab's
-  // id="isActive" (ItemForm.tsx); both have a <Label htmlFor>.
+  // `items.form.isActive.label`, from `ActiveHereSwitch`, a switch with a
+  // <Label htmlFor> on its right. The Stock tab's switch is id="isActive"
+  // (ItemForm.tsx); the quick edit dialog's is id="quickUpdateIsActive"
+  // (QuickUpdateDialog.tsx). Both sit below Refill since 2026-12-04.
   return scope.getByRole('switch', { name: 'Active here' })
 }
 

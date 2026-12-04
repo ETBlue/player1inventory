@@ -17,7 +17,8 @@ const {
   NotConsumable,
   SettingsOpen,
   SettingsReadOnly,
-  SettingsMeasurementLocked,
+  MeasurementNotConsumable,
+  SettingsOpenOnPhone,
   ConfirmOpen,
   ConfirmWithRecipes,
   ConfirmViewOnlyLocation,
@@ -387,15 +388,29 @@ describe('QuickUpdateDialog — stock settings stories', () => {
     ).toBeInTheDocument()
   })
 
-  it('SettingsMeasurementLocked shows Consumable off limits and the Info tab line', async () => {
-    await SettingsMeasurementLocked.run()
+  it('SettingsOpenOnPhone shows the household line and the Advanced section open', async () => {
+    await SettingsOpenOnPhone.run()
     expect(
-      await screen.findByRole('switch', { name: 'Consumable' }),
-    ).toBeDisabled()
-    expect(screen.getByText(/use the item's Info tab/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
-      'readonly',
+      await screen.findByText(
+        'These settings apply to every location in this household, not only this one.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Advanced Stock Settings' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('MeasurementNotConsumable shows the converted amounts of both locations', async () => {
+    await MeasurementNotConsumable.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveAccessibleDescription(
+      expect.stringContaining('Now counting whole bottle.'),
     )
+    expect(
+      within(confirm).getByRole('spinbutton', {
+        name: 'New target quantity at my Garage',
+      }),
+    ).toHaveValue(3)
   })
 })
 
@@ -408,6 +423,13 @@ describe('QuickUpdateDialog — confirm stories', () => {
     expect(confirm).toHaveAccessibleName('Change settings for all locations?')
     expect(confirm).toHaveAccessibleDescription(
       expect.stringContaining('every location in this household'),
+    )
+    // The changed field under its group heading (owner request 6)
+    expect(
+      within(confirm).getByRole('heading', { name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+    expect(within(confirm).getByRole('listitem')).toHaveTextContent(
+      'Package Unit',
     )
     expect(within(confirm).getByRole('button', { name: 'Apply' })).toBeEnabled()
   })

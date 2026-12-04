@@ -197,7 +197,7 @@ export function ShelfGroupView() {
     const unsortedPackTotals = getUnsortedPackTotals()
     return (
       <GroupCard
-        name="Unsorted"
+        name={t('pantry.group.noShelf')}
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
         itemCount={unsortedCount}
         outOfStockCount={getUnsortedOutOfStockCount()}

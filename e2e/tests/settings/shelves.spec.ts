@@ -236,4 +236,29 @@ test('user lands on /shelves after deleting a shelf from its settings page', asy
   // Then: and it is gone from the screen too. Kept because it is what the user
   // sees, but it is NOT the guard: on its own it passes against a no-op delete.
   await expect(page.getByText('My Test Shelf')).not.toBeVisible()
+
+  // Then: with no shelf and no item left, the page shows its empty state
+  // (docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md)
+  await expect(page.getByText('No shelves yet')).toBeVisible()
+})
+
+// docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md. Before the fix
+// the empty state could never show: the page always drew the "Unsorted" row,
+// with "0 items" when the catalog was empty.
+test('user sees "No shelves yet" when there are no shelves and no items', async ({
+  page,
+}) => {
+  // Given: no shelves and no items (the beforeEach starts clean)
+
+  // When: the user opens Settings › Shelves
+  await page.goto('/settings/household/shelves')
+
+  // Then: the empty state shows, with how to add a shelf
+  // (EmptyState in src/routes/settings/household/shelves/index.tsx)
+  await expect(page.getByText('No shelves yet')).toBeVisible()
+  await expect(
+    page.getByText('Add a shelf using the button above.'),
+  ).toBeVisible()
+  // And: no "Unsorted" row with nothing in it
+  await expect(page.getByText('Unsorted', { exact: true })).toHaveCount(0)
 })

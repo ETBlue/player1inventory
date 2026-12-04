@@ -97,6 +97,20 @@ export interface LocalizedNameFieldProps {
    * error id, not replaced.
    */
   inputProps?: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'id'>
+  /**
+   * A line right under the app-language input, before the error, for
+   * example "Was: milk" after a template pick (template fill form, task
+   * F.1). Its id is `${id}-was`, and the input names it in
+   * `aria-describedby` after the `inputProps` id and before the error id.
+   */
+  description?: ReactNode
+  /**
+   * Makes the fold controlled: `true` opens it, `false` closes it. Left
+   * out, the fold opens and closes on its own, as before.
+   */
+  foldOpen?: boolean | undefined
+  /** Called with the new state when the fold opens or closes */
+  onFoldOpenChange?: ((open: boolean) => void) | undefined
 }
 
 export const LocalizedNameField = forwardRef<
@@ -119,6 +133,9 @@ export const LocalizedNameField = forwardRef<
     inputClassName,
     onKeyDown,
     inputProps,
+    description,
+    foldOpen,
+    onFoldOpenChange,
   },
   ref,
 ) {
@@ -136,8 +153,17 @@ export const LocalizedNameField = forwardRef<
     .map((lang) => clean[lang])
     .filter((name): name is string => name !== undefined)
   const errorId = `${id}-error`
+  const wasId = `${id}-was`
+  const hasDescription =
+    description !== undefined && description !== null && description !== ''
+  // The order matters (design section 9): the caller's own id, then the
+  // description, then the error
   const describedBy =
-    [inputProps?.['aria-describedby'], shownError ? errorId : undefined]
+    [
+      inputProps?.['aria-describedby'],
+      hasDescription ? wasId : undefined,
+      shownError ? errorId : undefined,
+    ]
       .filter(Boolean)
       .join(' ') || undefined
 
@@ -170,6 +196,11 @@ export const LocalizedNameField = forwardRef<
           {...inputProps}
           aria-describedby={describedBy}
         />
+        {hasDescription && (
+          <p id={wasId} className="text-xs text-foreground-muted">
+            {description}
+          </p>
+        )}
         {shownError && (
           <p
             id={errorId}
@@ -182,7 +213,14 @@ export const LocalizedNameField = forwardRef<
       </div>
 
       {fold && others.length > 0 && (
-        <details className="group rounded-sm border border-accessory">
+        <details
+          className="group rounded-sm border border-accessory"
+          // Controlled only when the caller passes `foldOpen`. The browser
+          // still toggles the element on a summary click; `onToggle` tells
+          // the caller, which then passes the new state back.
+          {...(foldOpen !== undefined ? { open: foldOpen } : {})}
+          onToggle={(e) => onFoldOpenChange?.(e.currentTarget.open)}
+        >
           <summary
             className={cn(
               'cursor-pointer select-none px-2 py-1 text-sm',

@@ -2,6 +2,7 @@ import { type NamedRow, shownName } from '@/lib/catalogNameRows'
 import type { Language } from '@/lib/language'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { FilterConfig, Item, Tag, TagType } from '@/types'
+import { consumableRuleOf, isConsumable } from '@/types'
 
 /**
  * Returns true if `item` matches the given `filterConfig`.
@@ -10,6 +11,8 @@ import type { FilterConfig, Item, Tag, TagType } from '@/types'
  *              Selected tags are expanded to include all their descendants.
  * Vendor filter: OR within vendors.
  * Recipe filter: OR within recipes.
+ * Consumable rule: the item's Consumable flag must have the rule's value. No
+ *              rule (or a value that is not a rule) keeps every item.
  */
 export function matchesFilterConfig(
   item: Item,
@@ -23,6 +26,11 @@ export function matchesFilterConfig(
   const safeTagIds = tagIds ?? []
   const safeVendorIds = vendorIds ?? []
   const safeRecipeIds = recipeIds ?? []
+
+  // Consumable rule (shelf consumable design, section 4). An item with no
+  // stored value counts as consumable (`isConsumable`).
+  const rule = consumableRuleOf(filterConfig.consumable)
+  if (rule && isConsumable(item) !== (rule === 'consumable')) return false
 
   // Tag filter: OR within same tag type, AND between different tag types.
   // Group selected tag IDs by their type, then require the item to match at
@@ -78,9 +86,17 @@ export interface FilterAxisOption {
 }
 
 export interface FilterAxis {
-  /** Stable key: the tagTypeId for a tag axis, 'vendor' / 'recipe' for the other two. */
+  /**
+   * Stable key: the tagTypeId for a tag axis, 'vendor' / 'recipe' /
+   * 'consumable' for the other three.
+   */
   key: string
-  kind: 'tag' | 'vendor' | 'recipe'
+  /**
+   * A 'consumable' axis has ONE option: its id is the shelf's rule
+   * (`'consumable'` or `'notConsumable'`) and its name is `''` (the dialog
+   * translates it). It always comes first.
+   */
+  kind: 'consumable' | 'tag' | 'vendor' | 'recipe'
   /**
    * Tag axes only — the tag TYPE's name, which is what makes a shelf filtering on two
    * tag types legible ("Category" / "Storage"). The other two kinds carry no name here;
@@ -123,6 +139,14 @@ export function isFilterConfigSatisfiable(
   const vendorIds = filterConfig.vendorIds ?? []
   const recipeIds = filterConfig.recipeIds ?? []
 
+  // Recipes hold consumable items only, so a "Not consumable" shelf with a
+  // recipe rule can hold nothing (shelf consumable decision C15).
+  if (
+    consumableRuleOf(filterConfig.consumable) === 'notConsumable' &&
+    recipeIds.length > 0
+  ) {
+    return false
+  }
   if (
     vendorIds.length > 0 &&
     !vendorIds.some((id) => vendors.some((v) => v.id === id))
@@ -177,6 +201,20 @@ export function deriveFilterAxes(
   const safeVendorIds = vendorIds ?? []
   const safeRecipeIds = recipeIds ?? []
   const axes: FilterAxis[] = []
+
+  // Consumable — FIRST, because it decides whether a recipe axis below it
+  // can be written (shelf consumable decision C13). Met when the item
+  // already has the rule's value, the same check as `matchesFilterConfig`.
+  const rule = consumableRuleOf(filterConfig.consumable)
+  if (rule) {
+    const met = isConsumable(item) === (rule === 'consumable')
+    axes.push({
+      key: 'consumable',
+      kind: 'consumable',
+      options: [{ id: rule, name: '', depth: 0 }],
+      ...(met ? { metBy: rule } : {}),
+    })
+  }
 
   // Tags — one axis per TYPE, in first-appearance order of the configured ids.
   const tagIdsByType = new Map<string, string[]>()
@@ -304,6 +342,11 @@ export interface FilterPicks {
   vendorId?: string
   /** The chosen recipe id, when the recipe axis was unmet. */
   recipeId?: string
+  /**
+   * The Consumable value to write, when the consumable axis was unmet:
+   * `true` for "Mark as consumable", `false` for "Mark as not consumable".
+   */
+  consumable?: boolean
 }
 
 /**
@@ -328,6 +371,7 @@ export function defaultPicksFor(axes: FilterAxis[]): FilterPicks {
   const tagIds: string[] = []
   let vendorId: string | undefined
   let recipeId: string | undefined
+  let consumable: boolean | undefined
 
   for (const axis of axes) {
     if (axis.metBy !== undefined) continue
@@ -346,6 +390,9 @@ export function defaultPicksFor(axes: FilterAxis[]): FilterPicks {
       vendorId = onlyOption.id
     } else if (axis.kind === 'recipe') {
       recipeId = onlyOption.id
+    } else if (axis.kind === 'consumable') {
+      // The axis has one option, which cannot be turned off (C13).
+      consumable = onlyOption.id === 'consumable'
     }
   }
 
@@ -353,13 +400,16 @@ export function defaultPicksFor(axes: FilterAxis[]): FilterPicks {
     tagIds,
     ...(vendorId ? { vendorId } : {}),
     ...(recipeId ? { recipeId } : {}),
+    ...(consumable !== undefined ? { consumable } : {}),
   }
 }
 
 /**
  * How many filter OPTIONS a shelf's `filterConfig` selects — the total number of
  * individual badges toggled on across the Filters tab's three sections
- * (`tagIds` + `vendorIds` + `recipeIds`).
+ * (`tagIds` + `vendorIds` + `recipeIds`), plus 1 for a Consumable rule
+ * (shelf consumable decision C22), so a consumable-only shelf does not read
+ * "0 filters".
  *
  * Deliberately NOT the number of AXES `deriveFilterAxes` produces: that collapses
  * every tag of one tag type into a single axis, so a shelf selecting two tags of
@@ -378,6 +428,45 @@ export function countSelectedFilters(
   if (!filterConfig) return 0
   const { tagIds, vendorIds, recipeIds } = filterConfig
   return (
-    (tagIds ?? []).length + (vendorIds ?? []).length + (recipeIds ?? []).length
+    (tagIds ?? []).length +
+    (vendorIds ?? []).length +
+    (recipeIds ?? []).length +
+    (consumableRuleOf(filterConfig.consumable) ? 1 : 0)
   )
+}
+
+/**
+ * The ONE place that builds a shelf's `filterConfig` from the stored one and a
+ * change (shelf consumable decision C21). The Filters tab, the shelf's Info
+ * tab and `AddShelfDialog` use it, so a new key cannot be lost in one of
+ * three hand-made copies.
+ *
+ * - A key the patch HAS wins, also when its value is `undefined`. So
+ *   `{ consumable: undefined }` means "All" and removes the rule.
+ * - A key the patch does not have is kept from `base`.
+ * - An empty id list is left out, as before. A value that is not a rule
+ *   (`consumableRuleOf`) is left out too.
+ */
+export type FilterConfigPatch = {
+  [K in keyof FilterConfig]?: FilterConfig[K] | undefined
+}
+
+export function buildFilterConfig(
+  base: FilterConfig | undefined,
+  patch: FilterConfigPatch,
+): FilterConfig {
+  const from = <K extends keyof FilterConfig>(
+    key: K,
+  ): FilterConfig[K] | undefined => (key in patch ? patch[key] : base?.[key])
+  const ids = (key: 'tagIds' | 'vendorIds' | 'recipeIds') => {
+    const value = from(key)
+    return value && value.length > 0 ? { [key]: value } : {}
+  }
+  const consumable = consumableRuleOf(from('consumable'))
+  return {
+    ...ids('tagIds'),
+    ...ids('vendorIds'),
+    ...ids('recipeIds'),
+    ...(consumable ? { consumable } : {}),
+  }
 }

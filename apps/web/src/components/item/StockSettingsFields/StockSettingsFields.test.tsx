@@ -186,37 +186,6 @@ describe('StockSettingsFields', () => {
     expect(consumeAmount).not.toBeDisabled()
   })
 
-  it('user sees the switch off and its note when the caller blocks it', () => {
-    // Given an editable form where the caller blocks the Consumable switch
-    renderFields({
-      consumableDisabled: true,
-      consumableNote: 'Use the Info tab to change this.',
-    })
-
-    // Then the switch is disabled, the note shows, and the switch is
-    // described by both the hint and the note
-    const consumable = screen.getByRole('switch', { name: 'Consumable' })
-    expect(consumable).toBeDisabled()
-    expect(
-      screen.getByText('Use the Info tab to change this.'),
-    ).toBeInTheDocument()
-    expect(consumable).toHaveAccessibleDescription(
-      /^Used up over time.*expiration are hidden\. Use the Info tab to change this\.$/,
-    )
-    // And the other two fields stay editable
-    expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
-      'readonly',
-    )
-  })
-
-  it('shows no note when the switch is not blocked', () => {
-    renderFields({ consumableNote: 'Use the Info tab to change this.' })
-    expect(
-      screen.queryByText('Use the Info tab to change this.'),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeEnabled()
-  })
-
   describe('the consume amount stepper', () => {
     const decrease = () =>
       screen.getByRole('button', { name: 'Decrease consume amount' })
@@ -347,6 +316,56 @@ describe('StockSettingsFields', () => {
       cleanup()
       renderFields()
       expect(increase()).toHaveClass('h-7')
+    })
+  })
+
+  // Template fill form, plan task F.5: the "Was" lines (design T7, T8).
+  // The caller hands over the ready text.
+  describe('the "Was" lines', () => {
+    it('shows "Was: bottle · 瓶" under Package Unit and names it', () => {
+      // Given a template set the unit to "can"; it was a bottle
+      renderFields({
+        packageUnitNames: { en: 'can', tw: '罐' },
+        was: { packageUnit: 'Was: bottle · 瓶' },
+      })
+      // Then the line shows, and the field is described by it
+      expect(screen.getByText('Was: bottle · 瓶')).toBeInTheDocument()
+      expect(screen.getByLabelText('Package Unit')).toHaveAccessibleDescription(
+        /Was: bottle · 瓶/,
+      )
+    })
+
+    it('shows the consume line under the stepper and names it on the input', () => {
+      renderFields({ was: { consumeAmount: 'Was: 1 pack' } })
+      const line = screen.getByText('Was: 1 pack')
+      expect(line).toHaveClass('text-xs', 'text-foreground-muted')
+      expect(
+        screen.getByLabelText(/amount per consume/i),
+      ).toHaveAccessibleDescription('Was: 1 pack')
+    })
+
+    it('names the consume line before the error', () => {
+      renderFields({
+        consumeAmount: 0,
+        consumeAmountInputProps: {
+          value: '0',
+          onChange: vi.fn(),
+          onBlur: vi.fn(),
+        },
+        consumeAmountError: i18n.t('validation.positiveNumber'),
+        was: { consumeAmount: 'Was: 1 pack' },
+      })
+      expect(
+        screen.getByLabelText(/amount per consume/i),
+      ).toHaveAccessibleDescription('Was: 1 pack Must be greater than 0.')
+    })
+
+    it('no line without was', () => {
+      renderFields({ was: {} })
+      expect(screen.queryByText(/^Was:/)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(/amount per consume/i)).not.toHaveAttribute(
+        'aria-describedby',
+      )
     })
   })
 })

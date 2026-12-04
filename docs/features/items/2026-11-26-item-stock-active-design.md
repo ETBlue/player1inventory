@@ -323,6 +323,11 @@ database. `upgradeV21.test.ts` must check `verno` is at least 21, not exactly 21
 
 ### The switch
 
+> **Changed 2026-12-04:** in both places the switch is now `ActiveHereSwitch`
+> (`components/item/ActiveHereSwitch`), placed BELOW the refill row, not above the target
+> row. See `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`, decision Q2
+> and *Change after merge*.
+
 - **Quick edit dialog** (`components/item/QuickUpdateDialog/QuickUpdateDialog.tsx`): a new
   local state `localActive`, starting at `isStockActive(item)`. One row with a `Switch`
   (`components/ui/switch`) and its `Label`, placed above the target row. It joins the
@@ -351,7 +356,8 @@ database. `upgradeV21.test.ts` must check `verno` is at least 21, not exactly 21
 ### As built: PR 2
 
 Branch `feature/item-stock-active-web`, from `develop` at `20356e96` (after PR 1, #445, and
-the release #446 that deployed it). **Built on the branch, not merged, not deployed.**
+the release #446 that deployed it). Merged into `develop` as #447 and deployed in release #449.
+(This said "Built on the branch, not merged, not deployed." until 2026-12-03.)
 
 | Task | Commit | As built |
 |---|---|---|

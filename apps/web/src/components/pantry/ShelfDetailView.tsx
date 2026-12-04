@@ -16,10 +16,20 @@ import {
   useActiveLocationRights,
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
-import { useApplyShelfFilterPicks } from '@/hooks/useApplyShelfFilterPicks'
-import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import {
+  type ApplyShelfFilterPicksVars,
+  useApplyShelfFilterPicks,
+} from '@/hooks/useApplyShelfFilterPicks'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { useItemStocks } from '@/hooks/useItemStocks'
+import { useLocations } from '@/hooks/useLocations'
+import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
   useShelfQuery,
@@ -38,6 +48,13 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import {
+  type ConversionEdits,
+  conversionsWithEdits,
+  type ItemSettingsPlan,
+  locationRolesStatus,
+  planItemSettingsChange,
+} from '@/lib/itemSettingsChange'
 import { namesFromField } from '@/lib/nameField'
 import { isInactive } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
@@ -48,7 +65,7 @@ import {
   matchesFilterConfig,
 } from '@/lib/shelfUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import { isConsumable, type PantryItem } from '@/types'
+import { consumableRuleOf, isConsumable, type PantryItem } from '@/types'
 
 interface ShelfDetailViewProps {
   shelfId: string
@@ -74,7 +91,11 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { data: tags = [] } = useTags()
   const { data: tagTypes = [] } = useTagTypes()
   const { data: vendors = [] } = useVendors()
-  const { data: recipes = [] } = useRecipes()
+  // `recipesData` stays `undefined` while loading: the "Mark as not
+  // consumable" plan must not be built from an empty list (C28).
+  const { data: recipesData, isError: recipesFailed } = useRecipes()
+  const recipes = useMemo(() => recipesData ?? [], [recipesData])
+  const { packageUnit } = useUnitName()
 
   const updateShelf = useUpdateShelfMutation()
   const createItem = useCreateItem()
@@ -271,16 +292,95 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     ? (allItems.find((i) => i.id === picksItem.id) ?? picksItem)
     : null
 
+  // The shelf's Consumable rule, if any (shelf consumable design, section 6).
+  const consumableRule = consumableRuleOf(filterConfig?.consumable)
+
+  // "Mark as not consumable" converts the item's stock at every location and
+  // removes it from its recipes, the same change as the item page and the
+  // quick edit dialog (C12). The plan needs three reads (C28). The stock read
+  // runs only while the dialog is open for a consumable item on a Not
+  // consumable shelf: `''` turns it off.
+  const needsPlan =
+    !!livePicksItem &&
+    consumableRule === 'notConsumable' &&
+    isConsumable(livePicksItem)
+  const { data: picksStocks, isError: picksStocksFailed } = useItemStocks(
+    needsPlan && livePicksItem ? livePicksItem.id : '',
+  )
+  // Names and orders the rows; a missing name falls back to the location id,
+  // so the plan does not wait for it (the Info tab's rule).
+  const { data: locations, isError: locationsFailed } = useLocations()
+  const { canEditLocation } = usePermissions()
+  const locationRoles = locationRolesStatus({
+    data: locations,
+    isError: locationsFailed,
+  })
+  // Built on every render from the data on screen, and read once on Add.
+  // `null` while a read loads, `'failed'` when one failed with nothing cached.
+  let consumablePlan: ItemSettingsPlan | null | 'failed' | undefined
+  if (needsPlan && livePicksItem) {
+    if (recipesData === undefined || picksStocks === undefined) {
+      consumablePlan = recipesFailed || picksStocksFailed ? 'failed' : null
+    } else {
+      consumablePlan = planItemSettingsChange({
+        item: livePicksItem,
+        // Only the flag changes. The unit and the package size stay as
+        // stored: a measurement item never gets here (C11).
+        next: {
+          consumable: false,
+          consumeAmount: livePicksItem.consumeAmount,
+          targetUnit: livePicksItem.targetUnit,
+          amountPerPackage: livePicksItem.amountPerPackage,
+        },
+        recipes: recipesData,
+        stocks: picksStocks,
+        locations,
+        language,
+      })
+    }
+  }
+
   // Applies the picks the user made (or the ones that needed no choice).
-  const applyFilterPicks = async (item: PantryItem, picks: FilterPicks) => {
+  const applyFilterPicks = async (
+    item: PantryItem,
+    picks: FilterPicks,
+    edits: ConversionEdits,
+  ) => {
     const recipe = picks.recipeId
       ? recipes.find((r) => r.id === picks.recipeId)
       : undefined
+    // "Mark as not consumable": each location's numbers, with the Target and
+    // Refill the person typed (C29). The dialog keeps Add off until the plan
+    // is there, so a missing plan here is a bug, not a state to save in.
+    let stockConversions: ApplyShelfFilterPicksVars['stockConversions']
+    if (picks.consumable === false && needsPlan) {
+      if (!consumablePlan || consumablePlan === 'failed') {
+        throw new Error('applyFilterPicks: the stock plan is not ready.')
+      }
+      // Each field written out: no `undefined` value may reach the local
+      // write, which spreads the fields into the stock row.
+      stockConversions = conversionsWithEdits(consumablePlan, edits).map(
+        (conversion) => ({
+          locationId: conversion.locationId,
+          quantities: {
+            unpackedQuantity: conversion.after.unpackedQuantity,
+            targetQuantity: conversion.after.targetQuantity,
+            refillThreshold: conversion.after.refillThreshold,
+          },
+        }),
+      )
+    }
     await applyPicks.mutateAsync({
       item,
       addTagIds: picks.tagIds,
       addVendorIds: picks.vendorId ? [picks.vendorId] : [],
       ...(recipe ? { recipe: { id: recipe.id, items: recipe.items } } : {}),
+      ...(picks.consumable !== undefined
+        ? { consumable: picks.consumable }
+        : {}),
+      ...(stockConversions && stockConversions.length > 0
+        ? { stockConversions }
+        : {}),
     })
   }
 
@@ -374,13 +474,30 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             // Joining a shelf with an unmet recipe axis adds the item to a
             // recipe. A non-consumable item cannot be in a recipe (owner
             // decision 2026-11-26), so that row shows why instead of a button.
-            blockedNote: (item: PantryItem) =>
-              !isConsumable(item) &&
-              axesFor(item).some(
-                (axis) => axis.kind === 'recipe' && axis.metBy === undefined,
-              )
+            //
+            // Two rules for a shelf with a Consumable rule:
+            // - C16: on a Consumable shelf the dialog marks the item
+            //   consumable FIRST, so the recipe link is allowed. The note
+            //   above applies only when the rule is not Consumable.
+            // - C11: a Not consumable shelf cannot turn a measurement item
+            //   non-consumable (the Info tab does that, with the unit). The
+            //   row says so instead of a button.
+            blockedNote: (item: PantryItem) => {
+              if (
+                consumableRule === 'notConsumable' &&
+                isConsumable(item) &&
+                item.targetUnit === 'measurement'
+              ) {
+                return t('pantry.quickUpdate.settings.consumableOnInfoTab')
+              }
+              return consumableRule !== 'consumable' &&
+                !isConsumable(item) &&
+                axesFor(item).some(
+                  (axis) => axis.kind === 'recipe' && axis.metBy === undefined,
+                )
                 ? t('items.searchTail.notConsumable')
-                : null,
+                : null
+            },
             onAction: async (item: PantryItem) => {
               // Always open the dialog — never apply directly, regardless
               // of how many options each axis offers (designer ruling,
@@ -428,6 +545,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         refillThreshold: 0,
         packedQuantity: 0,
         unpackedQuantity: 0,
+        // A Not consumable shelf shows the new item at once (C14). Nothing
+        // else of the shelf's rule is written, as before.
+        ...(consumableRule === 'notConsumable' ? { consumable: false } : {}),
       })
       if (shelf?.type === 'selection' && newItem?.id) {
         const currentIds = shelf.itemIds ?? []
@@ -453,10 +573,10 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   }
 
   const shelfName = isUnsorted
-    ? 'Unsorted'
+    ? t('pantry.group.noShelf')
     : shelf
       ? displayName(shelf)
-      : 'Shelf'
+      : t('pantry.detail.fallbackTitle.shelf')
 
   const vendorMap = new Map(
     allItems.map((item) => [
@@ -507,10 +627,10 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                 onClick={() =>
                   navigate({ to: '/', search: { groupBy: 'shelf' } })
                 }
-                aria-label="Go back"
+                aria-label={t('common.goBack')}
               >
                 <ArrowLeft />
-                <span className="hidden lg:inline">Go back</span>
+                <span className="hidden lg:inline">{t('common.goBack')}</span>
               </Button>
               <h1 className="text-base font-regular truncate capitalize">
                 {shelfName}
@@ -522,7 +642,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             <Link
               to="/settings/household/shelves/$shelfId"
               params={{ shelfId }}
-              aria-label="Shelf settings"
+              aria-label={t('pantry.shelfCard.settings')}
             >
               <Button
                 variant="neutral-ghost"
@@ -678,7 +798,13 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           itemName={displayName(livePicksItem)}
           shelfName={shelfName}
           axes={axesFor(livePicksItem)}
-          onConfirm={(picks) => applyFilterPicks(livePicksItem, picks)}
+          consumablePlan={consumablePlan}
+          switchedToUnit={packageUnit(livePicksItem)}
+          canEditLocation={canEditLocation}
+          locationRoles={locationRoles}
+          onConfirm={(picks, edits) =>
+            applyFilterPicks(livePicksItem, picks, edits)
+          }
         />
       )}
     </div>

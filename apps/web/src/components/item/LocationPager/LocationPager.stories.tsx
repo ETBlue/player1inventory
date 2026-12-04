@@ -9,9 +9,10 @@ import { LocationPager } from './LocationPager'
 //     only the viewed one is filled and the rest are hollow rings
 //   • the fill lands on the page you are looking at — and on nothing else.
 //     The dots say nothing about which location is globally active
-//   • which is why the caption under the name always names it — "Current
-//     location" / "Current location: <name>", the only sighted cue for that
-//     fact. (User-facing copy says "current"; the prop stays `activeLocationId`.)
+//   • which is why the caption under the name says on every page whether this
+//     page is the current location — "Current location" / "Not current
+//     location". (User-facing copy says "current"; the prop stays
+//     `activeLocationId`.)
 const meta = {
   title: 'Components/Item/LocationPager',
   component: LocationPager,

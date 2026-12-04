@@ -45,7 +45,7 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
       // And the tag badges of the milk row follow it too
       // (the checkbox sits inside the row's card)
       const milkCard = defined(
-        screen.getByRole('checkbox', { name: 'Add 牛奶' }).parentElement ??
+        screen.getByRole('checkbox', { name: '加入 牛奶' }).parentElement ??
           undefined,
         'the card of the milk row',
       )
@@ -130,5 +130,24 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
       render(<WithSelections />)
       expect(screen.getByText(/5 items selected/i)).toBeInTheDocument()
     })
+  })
+
+  // A11y keyboard sweep: the Filters and Search toggles showed on or off by
+  // color only
+  it.each([
+    'Filters',
+    'Search',
+  ])('user hears whether the %s toggle is on', async (name) => {
+    // Given the items browser with both rows closed
+    const user = userEvent.setup()
+    render(<AllItems />)
+    const button = screen.getByRole('button', { name })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+
+    // When the user presses the toggle
+    await user.click(button)
+
+    // Then the toggle says it is on
+    expect(button).toHaveAttribute('aria-pressed', 'true')
   })
 })

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { screen, userEvent } from 'storybook/test'
+import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
 import type { FilterAxis } from '@/lib/shelfUtils'
 import { ShelfFilterPicksDialog } from './ShelfFilterPicksDialog'
 
@@ -134,5 +135,94 @@ export const WriteFailed: Story = {
     await user.click(await screen.findByRole('button', { name: /add/i }))
 
     await screen.findByText(/couldn't add to this shelf/i)
+  },
+}
+
+// Shelf consumable plan task B.6: the Consumable row (design section 6).
+const notConsumableAxis: FilterAxis = {
+  key: 'consumable',
+  kind: 'consumable',
+  options: [{ id: 'notConsumable', name: '', depth: 0 }],
+}
+
+const consumableAxis: FilterAxis = {
+  key: 'consumable',
+  kind: 'consumable',
+  options: [{ id: 'consumable', name: '', depth: 0 }],
+}
+
+// Mug in one recipe, stocked at two locations with different numbers.
+const mugPlan: ItemSettingsPlan = {
+  adjustments: [],
+  toNonConsumable: true,
+  removedFromRecipes: 1,
+  conversions: [
+    {
+      locationId: 'loc-home',
+      locationName: 'Home',
+      before: {
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 0.5,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 3, refillThreshold: 1 },
+    },
+    {
+      locationId: 'loc-office',
+      locationName: 'Office',
+      before: {
+        unpackedQuantity: 0.25,
+        targetQuantity: 1.5,
+        refillThreshold: 0,
+      },
+      after: { unpackedQuantity: 0, targetQuantity: 2, refillThreshold: 0 },
+    },
+  ],
+}
+
+// "Mark as not consumable": the recipe line, the stock line and the
+// location table with Target and Refill as fields.
+export const MarkNotConsumable: Story = {
+  args: {
+    open: true,
+    itemName: 'Mug',
+    shelfName: 'Kitchenware',
+    axes: [notConsumableAxis],
+    consumablePlan: mugPlan,
+    switchedToUnit: 'pack',
+    onOpenChange: () => {},
+    onConfirm: async () => {},
+  },
+}
+
+// The item's stock rows or the recipes are still loading: Add is off.
+export const MarkNotConsumableLoading: Story = {
+  args: {
+    ...MarkNotConsumable.args,
+    consumablePlan: null,
+  },
+}
+
+// A location the person can only view: its row is text, Add is off.
+export const MarkNotConsumableViewOnlyLocation: Story = {
+  args: {
+    ...MarkNotConsumable.args,
+    canEditLocation: (locationId: string) => locationId !== 'loc-office',
+  },
+}
+
+// "Mark as consumable" changes no stock, so there is no summary. A recipe
+// row below it can now be written.
+export const MarkConsumable: Story = {
+  args: {
+    open: true,
+    itemName: 'Cup',
+    shelfName: 'Breakfast Things',
+    axes: [
+      consumableAxis,
+      { ...recipeAxis, options: [{ id: 'r1', name: 'Pancakes', depth: 0 }] },
+    ],
+    onOpenChange: () => {},
+    onConfirm: async () => {},
   },
 }

@@ -128,11 +128,9 @@ describe.each(people)('$who on the catalog list pages', (person) => {
       if (person.canEdit) expect(control).toBeInTheDocument()
       else expect(control).not.toBeInTheDocument()
     }
-    // And so does dragging a tag to another type: a draggable badge points
-    // at the drag instructions
-    const draggable = main.querySelectorAll(
-      '[aria-describedby="dnd-instructions"]',
-    )
+    // And so does dragging a tag to another type: dnd-kit marks a draggable
+    // badge as "sortable"
+    const draggable = main.querySelectorAll('[aria-roledescription="sortable"]')
     expect(draggable).toHaveLength(person.canEdit ? 1 : 0)
   })
 
@@ -197,6 +195,28 @@ describe.each(people)('$who on the catalog list pages', (person) => {
     for (const control of controls) {
       if (person.canEdit) expect(control).toBeInTheDocument()
       else expect(control).not.toBeInTheDocument()
+    }
+  })
+
+  // docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md: an empty
+  // catalog shows the empty state. For a member its text is the read-only
+  // note, so the note must show once, not twice.
+  it(`${person.who} sees the right empty state text on an empty shelves page`, async () => {
+    person.as()
+
+    renderAt('/settings/household/shelves')
+    const main = await screen.findByRole('main')
+    expect(await within(main).findByText('No shelves yet')).toBeInTheDocument()
+
+    const howToAdd = within(main).queryByText(
+      'Add a shelf using the button above.',
+    )
+    if (person.canEdit) {
+      expect(howToAdd).toBeInTheDocument()
+      expect(within(main).queryByText(READ_ONLY_NOTE)).toBeNull()
+    } else {
+      expect(howToAdd).toBeNull()
+      expect(within(main).getAllByText(READ_ONLY_NOTE)).toHaveLength(1)
     }
   })
 })

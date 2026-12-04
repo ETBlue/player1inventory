@@ -117,3 +117,32 @@ describe.each(people)('$who in the pantry Add dialog', (person) => {
     }
   })
 })
+
+// Template fill form task F.9 (design T14): the Add Item sections feed
+// Create only, so a household member, who cannot create, never sees them.
+describe('the Add Item sections by role', () => {
+  it('a household member sees no sections', async () => {
+    asHouseholdMember()
+    renderDialog()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: /name/i })
+    await user.type(box, 'Butter')
+    // Present first: the member is told why there is no Create
+    expect(
+      await screen.findByText(
+        'Only a household owner or manager can create a new item.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Stock Settings' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Item info' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Consumable' })).toBeNull()
+  })
+
+  it('a household manager sees the sections', async () => {
+    asHouseholdManager()
+    renderDialog()
+    expect(
+      await screen.findByRole('heading', { name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+  })
+})

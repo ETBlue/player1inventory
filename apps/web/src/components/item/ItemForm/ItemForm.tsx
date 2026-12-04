@@ -1,39 +1,33 @@
-import {
-  Calendar,
-  Clock,
-  Infinity as InfinityIcon,
-  Package,
-  PackageOpen,
-} from 'lucide-react'
+import { Package, PackageOpen } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
+import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
+import { ExpirationFields } from '@/components/item/ExpirationFields'
+import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
-import { useUnitSuggestions } from '@/components/item/UnitSuggestions'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import { useUnitName } from '@/hooks/useDisplayName'
+import { useAppLanguage, useUnitName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
-import type { ApplyCurrent } from '@/lib/applyTemplate'
-import { consumeAmountStep } from '@/lib/itemSettingsChange'
+import {
+  type ConsumeValue,
+  type FillField,
+  type FillMemory,
+  rememberFill,
+  templateFill,
+  wasText,
+} from '@/lib/applyTemplate'
+import { consumeAmountStep, unitToggleScale } from '@/lib/itemSettingsChange'
 import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
   computeFillToFull,
@@ -44,6 +38,7 @@ import {
 } from '@/lib/quantityUtils'
 import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { ExpirationMode, LocalizedNames } from '@/types'
+import { NAME_LANGUAGES, normaliseNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
 // per-location quantity labels need the global units, for instance) — but each
@@ -179,7 +174,9 @@ interface ItemFormProps {
    * Show the item template list under the name while the person types
    * (catalog names, plan task P.2). The caller passes
    * `usePermissions().canEditCatalog`, so a household member never gets it.
-   * Off on a read-only form. A pick does not change the name.
+   * Off on a read-only form. A pick fills the name and the stock settings
+   * as unsaved changes, with "Was: …" under each changed field (template
+   * fill form task F.8).
    */
   templateSuggestions?: boolean
 }
@@ -200,6 +197,7 @@ export function ItemForm({
 }: ItemFormProps) {
   const { t } = useTranslation()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
+  const language = useAppLanguage()
   const formId = useId()
   const merged = { ...DEFAULT_VALUES, ...initialValues }
 
@@ -213,18 +211,19 @@ export function ItemForm({
   )
 
   const [names, setNames] = useState(merged.names)
-  // The picked template (catalog names tasks P.2 and P.3). A pick does not
-  // change the name: it opens the apply dialog, and Apply writes the chosen
-  // values into this form as unsaved changes (see `applyTemplate` below).
-  const [pickedTemplate, setPickedTemplate] =
-    useState<TemplateSuggestion<'item'> | null>(null)
-  // The name input: the apply dialog puts the focus back here
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  // The fields a template pick set since the last save, with their SAVED
+  // values (template fill form task F.8; design T1, T4, T5). Each one shows
+  // a "Was: …" line while it differs from the field. Cleared by Save
+  // (`savedAt`) and by a form reset.
+  const [fillMemory, setFillMemory] = useState<FillMemory>({})
+  // The name's Other languages fold: a pick opens it (T12)
+  const [nameFoldOpen, setNameFoldOpen] = useState(false)
   const nameSuggestions = useTemplateSuggestions({
     kind: 'item',
     value: names,
     onChange: setNames,
-    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    // `fillFromTemplate` is a function declaration below, so it is ready
+    onPick: templateSuggestions ? (e) => fillFromTemplate(e) : undefined,
     enabled: !readOnly,
   })
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
@@ -252,11 +251,6 @@ export function ItemForm({
   // The units as shown (the app language, else the other one), for the
   // labels and the checks below. `''` when the item has no such unit.
   const packageUnit = unitName(packageUnitNames)
-  const measurementUnitSuggestions = useUnitSuggestions({
-    value: measurementUnitNames,
-    onChange: setMeasurementUnitNames,
-    enabled: !readOnly && targetUnit === 'measurement',
-  })
   const measurementUnit = unitName(measurementUnitNames)
   // What a unit label shows when the item has no such unit: the translated
   // default ("pack" / 包). `UnitInline`'s own fallback is the English word.
@@ -380,11 +374,15 @@ export function ItemForm({
     setBaseValues({ ...next })
     // A form reset replaces every value, so no in-progress text may survive it.
     setNumericDrafts({})
+    // ...and no "Was" line either (T4)
+    setFillMemory({})
   }, [initialValues])
 
   useEffect(() => {
     if (savedAt === undefined) return
     setBaseValues({ ...currentValuesRef.current })
+    // Save ends the fill: the "Was" lines go (T4)
+    setFillMemory({})
   }, [savedAt])
 
   // Switching the tracked unit rescales every quantity held in it. Since v16
@@ -393,15 +391,20 @@ export function ItemForm({
   // in practice only `consumeAmount` is persisted by this conversion. The
   // quantity conversions stay because the values are still in form state and a
   // section showing both would need them.
+  //
+  // The rule is `unitToggleScale` (`lib/itemSettingsChange.ts`), shared with
+  // the quick edit dialog.
   const handleTargetUnitChange = (checked: boolean) => {
-    const amount = Number(amountPerPackage)
-    if (amountPerPackage && measurementUnit && amount > 0) {
-      const factor = checked ? amount : 1 / amount
-      const round = (v: number) => Math.round(v * 1000) / 1000
-      setUnpackedQuantity((prev) => round(prev * factor))
-      setTargetQuantity((prev) => round(prev * factor))
-      setRefillThreshold((prev) => round(prev * factor))
-      setConsumeAmount((prev) => round(prev * factor))
+    const scale = unitToggleScale({
+      toMeasurement: checked,
+      amountPerPackage,
+      hasMeasurementUnit: !!measurementUnit,
+    })
+    if (scale) {
+      setUnpackedQuantity((prev) => scale(prev))
+      setTargetQuantity((prev) => scale(prev))
+      setRefillThreshold((prev) => scale(prev))
+      setConsumeAmount((prev) => scale(prev))
     }
     setTargetUnit(checked ? 'measurement' : 'package')
   }
@@ -463,50 +466,80 @@ export function ItemForm({
     }
   }
 
-  // What the apply dialog compares the template with. No tags: this form
-  // has none (the item Tags tab edits them).
-  const templateCurrent: ApplyCurrent = {
-    names,
-    settings: {
-      packageUnitNames,
-      measurementUnitNames,
-      amountPerPackage:
-        Number(amountPerPackage) > 0 ? Number(amountPerPackage) : undefined,
-      consumeAmount,
-      targetUnit,
-      consumable,
-    },
+  // The consume amount with its unit, the way "Was: 1 pack" shows it (T8)
+  const consumeValue = (v: ItemFormValues): ConsumeValue => ({
+    amount: v.consumeAmount,
+    targetUnit: v.targetUnit,
+    unitNames:
+      v.targetUnit === 'measurement'
+        ? v.measurementUnitNames
+        : v.packageUnitNames,
+  })
+  // The value of each field a pick can set, in `wasText`'s shapes
+  const fillValues = (v: ItemFormValues): Record<FillField, unknown> => ({
+    names: v.names,
+    packageUnitNames: v.packageUnitNames,
+    measurementUnitNames: v.measurementUnitNames,
+    amountPerPackage: v.amountPerPackage,
+    consumeAmount: consumeValue(v),
+  })
+
+  // A template pick (template fill form task F.8, design B5, T6, T9, T11,
+  // T28): every field the template sets becomes an unsaved change. The unit
+  // group is set as a whole, so a unit the template lacks empties. A
+  // non-consumable item gets the names and the package unit only (T9). A new
+  // `targetUnit` is the same change as moving "Track in measurement" by
+  // hand, so Save runs the same unit switch checks and stock conversion.
+  // The consume amount comes in the template's unit, so it is set, not
+  // converted. No tags: this form has none (T13).
+  function fillFromTemplate(entry: TemplateSuggestion) {
+    const fill = templateFill(entry, { consumable })
+    const fields: FillField[] = ['names']
+    setNames(fill.names)
+    if (fill.packageUnitNames) {
+      fields.push('packageUnitNames')
+      setPackageUnitNames(fill.packageUnitNames)
+    }
+    if (fill.measurementUnitNames) {
+      fields.push('measurementUnitNames')
+      setMeasurementUnitNames(fill.measurementUnitNames)
+    }
+    if (fill.amountPerPackage !== undefined) {
+      fields.push('amountPerPackage')
+      // `null`: the template has no amount, so the field empties (T28)
+      setAmountPerPackage(fill.amountPerPackage ?? '')
+    }
+    if (fill.consumeAmount !== undefined) {
+      fields.push('consumeAmount')
+      setConsumeAmount(fill.consumeAmount)
+    }
+    if (fill.targetUnit !== undefined) setTargetUnit(fill.targetUnit)
+    // The old value is the SAVED one, never the search text (T1); a second
+    // pick keeps the first old value (T5)
+    setFillMemory((m) => rememberFill(m, fields, fillValues(baseValues)))
+    // Open the name fold when the other names change (T12)
+    const held = normaliseNames(names)
+    if (
+      NAME_LANGUAGES.some(
+        (lang) => lang !== language && fill.names[lang] !== held[lang],
+      )
+    ) {
+      setNameFoldOpen(true)
+    }
   }
 
-  // Apply: the chosen values become unsaved changes. A field is set only
-  // when it changed, so a value the template left alone keeps its raw text.
-  // A new `targetUnit` is the same change as moving "Track in measurement"
-  // by hand: the Info tab's Save sees it and runs the same unit switch
-  // checks and stock conversion (design *The apply dialog*). The consume
-  // amount comes with it in the template's unit, so it is set, not
-  // converted.
-  const applyTemplate = (next: ApplyCurrent) => {
-    setNames(next.names)
-    const settings = next.settings
-    const before = templateCurrent.settings
-    if (settings && before) {
-      if (settings.packageUnitNames !== before.packageUnitNames) {
-        setPackageUnitNames(settings.packageUnitNames)
-      }
-      if (settings.measurementUnitNames !== before.measurementUnitNames) {
-        setMeasurementUnitNames(settings.measurementUnitNames)
-      }
-      if (settings.amountPerPackage !== before.amountPerPackage) {
-        setAmountPerPackage(settings.amountPerPackage ?? '')
-      }
-      if (settings.consumeAmount !== before.consumeAmount) {
-        setConsumeAmount(settings.consumeAmount)
-      }
-      if (settings.targetUnit !== before.targetUnit) {
-        setTargetUnit(settings.targetUnit)
-      }
-    }
-    setPickedTemplate(null)
+  // The "Was: …" text of a field, or `undefined` for no line
+  const nowValues = fillValues(currentValues)
+  const was = (field: FillField): string | undefined => {
+    if (!(field in fillMemory)) return undefined
+    const text = wasText(field, fillMemory[field], nowValues[field], {
+      language,
+      createForm: false,
+      unitLabel: (unitNames) => unitName(unitNames) || defaultPackageUnit,
+    })
+    return text === undefined
+      ? undefined
+      : t('common.templateFill.was', { value: text })
   }
 
   const showStock = sections.includes('stock')
@@ -690,10 +723,12 @@ export function ItemForm({
           {/* The app-language name, then the other languages in a fold
               (catalog names, plan task F.2) */}
           <LocalizedNameField
-            ref={nameInputRef}
             id="name"
             label={t('common.nameLabel')}
             value={names}
+            description={was('names')}
+            foldOpen={nameFoldOpen}
+            onFoldOpenChange={setNameFoldOpen}
             readOnly={readOnly}
             autoFocus
             inputClassName="capitalize"
@@ -786,6 +821,11 @@ export function ItemForm({
             readOnly={readOnly}
             // The same size as this tab's other steppers.
             size="default"
+            // "Was: …" after a template pick (task F.8)
+            was={{
+              packageUnit: was('packageUnitNames'),
+              consumeAmount: was('consumeAmount'),
+            }}
           />
 
           {/* A non-consumable item has no measurement unit, opened packs or
@@ -800,176 +840,42 @@ export function ItemForm({
                 <div className="h-px bg-accessory-emphasized" />
               </div>
 
-              <div>
-                <div className="flex items-center gap-3">
-                  <Switch
-                    id="targetUnit"
-                    checked={targetUnit === 'measurement'}
-                    onCheckedChange={handleTargetUnitChange}
-                    disabled={readOnly}
-                  />
-                  <Label htmlFor="targetUnit" className="cursor-pointer">
-                    {t('items.form.trackInMeasurement.label')}{' '}
-                    <UnitInline
-                      unit={measurementUnit || undefined}
-                      placeholder="?"
-                    />
-                  </Label>
-                </div>
-                <p className="text-xs text-foreground-muted">
-                  {t('items.form.trackInMeasurement.hint')}
-                </p>
-              </div>
+              <MeasurementFields
+                ids={{
+                  targetUnit: 'targetUnit',
+                  measurementUnit: 'measurementUnit',
+                  amountPerPackage: 'amountPerPackage',
+                }}
+                targetUnit={targetUnit}
+                onTargetUnitChange={handleTargetUnitChange}
+                measurementUnitNames={measurementUnitNames}
+                onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                amountPerPackage={amountPerPackage}
+                onAmountPerPackageChange={setAmountPerPackage}
+                measurementUnitError={measurementUnitError}
+                amountPerPackageError={amountPerPackageError}
+                readOnly={readOnly}
+                // "Was: …" after a template pick (task F.8)
+                was={{
+                  measurementUnit: was('measurementUnitNames'),
+                  amountPerPackage: was('amountPerPackage'),
+                }}
+              />
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  {/* The whole measurement unit map, with the other
-                      language in a fold and unit suggestions (catalog
-                      names, plan task F.3). Its own error: required only
-                      while the item is tracked in a measurement unit. */}
-                  <LocalizedNameField
-                    id="measurementUnit"
-                    label={t('items.form.measurementUnit.label')}
-                    value={measurementUnitNames}
-                    required={false}
-                    readOnly={readOnly}
-                    disabled={targetUnit !== 'measurement'}
-                    error={
-                      targetUnit === 'measurement'
-                        ? measurementUnitError
-                        : undefined
-                    }
-                    {...measurementUnitSuggestions}
-                  />
-                  <p className="text-xs text-foreground-muted">
-                    {t('items.form.measurementUnit.hint')}
-                  </p>
-                </div>
-
-                <div>
-                  <Label htmlFor="amountPerPackage">
-                    {t('items.form.amountPerPackage.label')}
-                    {measurementUnit && (
-                      <span className="text-xs font-normal">
-                        {' '}
-                        ({measurementUnit})
-                      </span>
-                    )}
-                  </Label>
-                  <Input
-                    id="amountPerPackage"
-                    readOnly={readOnly}
-                    type="number"
-                    step="1"
-                    min={1}
-                    value={amountPerPackage}
-                    onChange={(e) => setAmountPerPackage(e.target.value)}
-                    disabled={targetUnit !== 'measurement'}
-                    error={
-                      targetUnit === 'measurement'
-                        ? amountPerPackageError
-                        : undefined
-                    }
-                  />
-                  <p className="text-xs text-foreground-muted">
-                    {t('items.form.amountPerPackage.hint', {
-                      unit: measurementUnit || '?',
-                    })}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <Label htmlFor="expirationMode">
-                  {t('items.form.expirationMode.label')}
-                </Label>
-                <Select
-                  value={expirationMode}
-                  onValueChange={(value: ExpirationMode) =>
-                    setExpirationMode(value)
-                  }
-                  disabled={readOnly}
-                >
-                  <SelectTrigger id="expirationMode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="disabled">
-                      <div className="flex items-center gap-2">
-                        <InfinityIcon className="h-4 w-4" />
-                        <span>
-                          {t('items.form.expirationMode.options.disabled')}
-                        </span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="date">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        <span>
-                          {t('items.form.expirationMode.options.date')}
-                        </span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="days from purchase">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
-                        <span>
-                          {t(
-                            'items.form.expirationMode.options.daysFromPurchase',
-                          )}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                {expirationMode === 'date' && (
-                  <p className="text-xs text-foreground-muted">
-                    {t('items.form.expirationMode.dateHint')}
-                  </p>
-                )}
-              </div>
-
-              {expirationMode !== 'disabled' && (
-                <div className="grid grid-cols-2 gap-4">
-                  {expirationMode === 'days from purchase' && (
-                    <div>
-                      <Label htmlFor="expirationDueDays">
-                        {t('items.form.estimatedDueDays.label')}{' '}
-                        <span className="text-xs font-normal">
-                          {t('items.form.daysUnit')}
-                        </span>
-                      </Label>
-                      <Input
-                        id="expirationDueDays"
-                        readOnly={readOnly}
-                        type="number"
-                        min={1}
-                        value={estimatedDueDays}
-                        onChange={(e) => setEstimatedDueDays(e.target.value)}
-                      />
-                    </div>
-                  )}
-                  <div>
-                    <Label htmlFor="expirationThreshold">
-                      {t('items.form.expirationThreshold.label')}{' '}
-                      <span className="text-xs font-normal">
-                        {t('items.form.daysUnit')}
-                      </span>
-                    </Label>
-                    <Input
-                      id="expirationThreshold"
-                      readOnly={readOnly}
-                      type="number"
-                      min={0}
-                      value={expirationThreshold}
-                      onChange={(e) => setExpirationThreshold(e.target.value)}
-                    />
-                    <p className="text-xs text-foreground-muted">
-                      {t('items.form.expirationThreshold.hint')}
-                    </p>
-                  </div>
-                </div>
-              )}
+              <ExpirationFields
+                ids={{
+                  expirationMode: 'expirationMode',
+                  estimatedDueDays: 'expirationDueDays',
+                  expirationThreshold: 'expirationThreshold',
+                }}
+                expirationMode={expirationMode}
+                onExpirationModeChange={setExpirationMode}
+                estimatedDueDays={estimatedDueDays}
+                onEstimatedDueDaysChange={setEstimatedDueDays}
+                expirationThreshold={expirationThreshold}
+                onExpirationThresholdChange={setExpirationThreshold}
+                readOnly={readOnly}
+              />
             </>
           )}
         </div>
@@ -978,9 +884,10 @@ export function ItemForm({
       {showStock && (
         <div className="space-y-2">
           {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
-              Expires on (date mode only) → progress bar → Active here →
-              Target Quantity → Refill When Below. Active here is the first
-              stock setting, above the target, in both places (2026-11-27). Packed and Unpacked are the values edited most
+              Expires on (date mode only) → progress bar → Target Quantity →
+              Refill When Below → Active here. Active here is the last row,
+              below Refill, in both places (since 2026-12-04; from 2026-11-27
+              it was above the target). Packed and Unpacked are the values edited most
               often, so they lead, and "Expires on" is per-location state
               updated at the same time. Target and Refill configure the bar —
               `getStockPreview` (`lib/quantityUtils.ts`) passes
@@ -1192,30 +1099,6 @@ export function ItemForm({
             fillLabel={t('common.fillToFull')}
           />
 
-          {/* The "Active here" switch. Off: the item shows as inactive at
-              this location. Target and Refill stay editable and keep their
-              values (owner answer 2). A location viewer sees it disabled. */}
-          <div>
-            <div className="flex items-center gap-3">
-              <Switch
-                id="isActive"
-                checked={isActive}
-                onCheckedChange={setIsActive}
-                disabled={readOnly}
-                aria-describedby={`${formId}-isActive-hint`}
-              />
-              <Label htmlFor="isActive" className="cursor-pointer">
-                {t('items.form.isActive.label')}
-              </Label>
-            </div>
-            <p
-              id={`${formId}-isActive-hint`}
-              className="text-xs text-foreground-muted"
-            >
-              {t('items.form.isActive.hint')}
-            </p>
-          </div>
-
           <div>
             <Label htmlFor="targetQuantity">
               {t('items.form.targetQuantity.label')}{' '}
@@ -1277,6 +1160,19 @@ export function ItemForm({
               {t('items.form.refillThreshold.hint')}
             </p>
           </div>
+
+          {/* The "Active here" switch, below Refill since 2026-12-04, the
+              same control and place as in the quick edit dialog
+              (`ActiveHereSwitch`). Off: the item shows as inactive at this
+              location. Target and Refill stay editable and keep their values
+              (owner answer 2). A location viewer sees it disabled. */}
+          <ActiveHereSwitch
+            id="isActive"
+            checked={isActive}
+            onCheckedChange={setIsActive}
+            disabled={readOnly}
+            showHint
+          />
         </div>
       )}
 
@@ -1310,13 +1206,6 @@ export function ItemForm({
           </Button>,
           submitSlot,
         )}
-      <ApplyTemplateDialog
-        returnFocusRef={nameInputRef}
-        entry={pickedTemplate}
-        current={templateCurrent}
-        onApply={applyTemplate}
-        onCancel={() => setPickedTemplate(null)}
-      />
     </form>
   )
 }

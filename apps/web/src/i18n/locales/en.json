@@ -7,6 +7,7 @@
   "common": {
     "locationViewOnly": "You can view this location, but not change it.",
     "loadingData": "Loading data…",
+    "loading": "Loading…",
     "locationsReadFailed": "Could not load your locations, so this cannot be saved. Reload the page to try again.",
     "lostLocationAccess": "You no longer have access to {{location}}.",
     "cancel": "Cancel",
@@ -52,37 +53,18 @@
       "tw": "Traditional Chinese"
     },
     "nameInLanguage": "{{label}} ({{language}})",
-    "templateApply": {
-      "title": "Use template: {{name}}",
-      "description": "Choose what to copy into the form. Nothing changes until you press Apply.",
-      "namesHeading": "Name",
-      "tagsHeading": "Tags",
-      "unitsLabel": "Units",
-      "empty": "empty",
-      "change": "{{from}} → {{to}}",
-      "line": "{{label}}: {{value}}",
-      "alreadySet": "{{value}} (already set)",
-      "alreadyAdded": "{{name}} (already added)",
-      "missingTag": "{{name}} (not in this household yet)",
-      "tagsLoadFailed": "The tags could not be loaded, so none are offered.",
-      "linkedNote": "Needs the units above.",
-      "unitsLinkedNote": "Unchecking the units also unchecks Amount per Consume.",
-      "apply": "Apply",
-      "appliedSummary": "From the template: {{list}}",
-      "listSeparator": "; ",
+    "templateFill": {
+      "was": "Was: {{value}}",
+      "newTag": "new",
       "nameSeparator": ", "
     },
-    "templateTags": {
-      "title": "Create tags from the template?",
-      "description": "This household does not have these tags yet. Create them, and the item gets them. If you leave them out, your other choices are still applied.",
-      "tagsHeading": "Tags to create",
-      "alsoHeading": "Also created, because the tags above need them",
-      "parentTag": "{{name}} (parent tag)",
-      "tagType": "{{name}} (tag type)",
-      "confirm": "Create tags",
-      "cancel": "Leave them out",
-      "createFailed": "Some tags could not be created. The item gets only the tags that were created."
-    }
+    "close": "Close",
+    "deleteConfirmTitle": "Delete?",
+    "deleteConfirmDescription": "Are you sure?",
+    "addName": "Add {{name}}",
+    "removeName": "Remove {{name}}",
+    "addingName": "Adding {{name}}",
+    "removingName": "Removing {{name}}"
   },
   "shopping": {
     "title": "Shopping",
@@ -162,7 +144,11 @@
       "lowStockCount_one": "{{count}} low stock",
       "lowStockCount_other": "{{count}} low stock",
       "noItems": "No items in this recipe.",
-      "unavailable": "Not stocked in this location"
+      "unavailable": "Not stocked in this location",
+      "collapseName": "Collapse {{name}}",
+      "expandName": "Expand {{name}}",
+      "decreaseServings": "Decrease servings",
+      "increaseServings": "Increase servings"
     },
     "log": {
       "consumedVia": "consumed via {{recipes}}",
@@ -226,6 +212,13 @@
         "shelf": "No item matching your search is on this shelf",
         "shelfUnsorted": "No item matching your search is without a shelf",
         "shelfUnsortedFilters": "No item matching the filter is without a shelf"
+      },
+      "vendorSettings": "Vendor settings",
+      "recipeSettings": "Recipe settings",
+      "fallbackTitle": {
+        "vendor": "Vendor",
+        "recipe": "Recipe",
+        "shelf": "Shelf"
       }
     },
     "empty": {
@@ -248,7 +241,8 @@
       "lowStock_other": "{{count}} low stock",
       "outOfStock_one": "{{count}} out of stock",
       "outOfStock_other": "{{count}} out of stock",
-      "settings": "Shelf settings"
+      "settings": "Shelf settings",
+      "activeCount": "{{active}} / {{total}} active"
     },
     "controlBar": {
       "expandAll": "Expand All",
@@ -283,13 +277,30 @@
       "submit": "Update",
       "settings": {
         "toggle": "Stock settings",
+        "sharedCloud": "These settings apply to every location in this household, not only this one.",
+        "sharedLocal": "These settings apply to every location, not only this one.",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
         "activeRowNote": "Set in the quick edit.",
         "confirmTitle": "Change settings for all locations?",
-        "confirmCloud": "Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.",
-        "confirmLocal": "Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.",
+        "confirmCloud": "Stock settings are shared by every location in this household. The change applies to all of them.",
+        "confirmLocal": "Stock settings are shared by every location. The change applies to all of them.",
         "apply": "Apply"
       }
+    },
+    "groupBy": {
+      "shelf": "Group by shelf",
+      "vendor": "Group by vendor",
+      "recipe": "Group by recipe"
+    },
+    "view": {
+      "list": "List view",
+      "group": "Group view"
+    },
+    "addItem": "Add item",
+    "group": {
+      "noVendor": "No vendor",
+      "noRecipe": "Not added to recipe",
+      "noShelf": "Unsorted"
     }
   },
   "navigation": {
@@ -297,7 +308,9 @@
     "shopping": "Shopping",
     "cooking": "Cooking",
     "settings": "Settings",
-    "back": "Back"
+    "back": "Back",
+    "bottomLabel": "Bottom navigation",
+    "sidebarLabel": "Sidebar navigation"
   },
   "items": {
     "createReadOnly": "Only a household owner or manager can create a new item.",
@@ -310,9 +323,25 @@
       "createButton": "Create \"{{name}}\"",
       "alreadyStocked": "Already here",
       "alreadyStockedHere": "{{name}} is already in {{location}}.",
-      "packageUnitLabel": "Package unit",
-      "packageUnitPlaceholder": "e.g. bottle, kg",
-      "createFailed": "Could not create {{name}}. Please try again."
+      "createFailed": "Could not create {{name}}. Please try again.",
+      "infoHeading": "Item info",
+      "tagsHeading": "Tags",
+      "tagsLoadFailed": "The tags could not be loaded, so none are offered.",
+      "tagsLoading": "Loading the tags. You can create the item when they are loaded.",
+      "tagMenu": {
+        "label": "{{type}}: {{tags}}",
+        "none": "None",
+        "newSuffix": " ({{mark}})",
+        "empty": "This tag type has no tags yet."
+      },
+      "newRowsNote": "When you press Create, these are added to the household too:",
+      "newTags_one": "Tag: {{names}}",
+      "newTags_other": "Tags: {{names}}",
+      "newParentTags_one": "Parent tag: {{names}}",
+      "newParentTags_other": "Parent tags: {{names}}",
+      "newTagTypes_one": "Tag type: {{names}}",
+      "newTagTypes_other": "Tag types: {{names}}",
+      "tagsCreateFailed": "Some tags could not be created, so the item was not created. Press Create to try again."
     },
     "searchTail": {
       "rowAction": "{{action}}: {{name}}",
@@ -325,6 +354,9 @@
       "catalogReadOnly": "Only an owner or manager can add it here.",
       "notMatchingShelf": "Doesn't match this shelf's filters",
       "filterPicks": {
+        "consumableAxis": "Consumable",
+        "markConsumable": "Mark as consumable",
+        "markNotConsumable": "Mark as not consumable",
         "title": "Add {{name}} to {{shelf}}",
         "vendorAxis": "Vendor",
         "recipeAxis": "Recipe",
@@ -477,7 +509,7 @@
       "pack": "Pack",
       "consumable": {
         "label": "Consumable",
-        "hint": "Used up over time, like tissue paper. Turn it off for things you keep, like cups: the item then counts whole pieces only, and measurement, opened packs and expiration are hidden."
+        "hint": "Used up over time, like tissue paper. Turn it off for things you keep, like cups: they are then counted as whole pieces."
       }
     },
     "detail": {
@@ -529,10 +561,9 @@
         "label": "Stock by location",
         "previous": "Previous location",
         "next": "Next location",
-        "pageCurrent": "{{location}} (current location)",
         "currentHint": "Current location",
-        "currentElsewhere": "Current location: {{location}}",
-        "viewing": "Viewing stock for {{location}}",
+        "notCurrent": "Not current location",
+        "viewing": "{{location}}: {{status}}",
         "notStockedTitle": "Not stocked here",
         "notStockedDescription": "{{name}} has no stock in {{location}} yet.",
         "addToLocation": "Add to location",
@@ -560,6 +591,23 @@
       "listSeparator": ", ",
       "when": "{{weekday}}, {{date}} · {{time}}",
       "afterLabel": "After the change:"
+    },
+    "card": {
+      "decreaseQuantity": "Decrease quantity of {{name}}",
+      "increaseQuantity": "Increase quantity of {{name}}",
+      "updateQuantity": "Update quantity of {{name}}",
+      "expiresIn_one": "Expires in {{count}} day",
+      "expiresIn_other": "Expires in {{count}} days",
+      "expiredAgo_one": "Expired {{count}} day ago",
+      "expiredAgo_other": "Expired {{count}} days ago",
+      "expiresOnDate": "Expires on {{date}}",
+      "tagCount_one": "{{count}} tag",
+      "tagCount_other": "{{count}} tags",
+      "vendorCount_one": "{{count}} vendor",
+      "vendorCount_other": "{{count}} vendors",
+      "recipeCount_one": "{{count}} recipe",
+      "recipeCount_other": "{{count}} recipes",
+      "inactive": "Inactive"
     }
   },
   "itemFilters": {
@@ -775,7 +823,12 @@
           "description": "Use search to add items with this tag"
         },
         "emptyFiltered": "No items match the current filters"
-      }
+      },
+      "tabs": {
+        "info": "Tag info tab",
+        "items": "Tag items tab"
+      },
+      "dragInstructions": "Press Enter to open a tag. Press Space to pick up a tag, use arrow keys to move it, and press Space or Enter again to drop it."
     },
     "vendors": {
       "label": "Vendors",
@@ -801,7 +854,11 @@
         }
       },
       "createForbidden": "Only a household owner or manager can add a vendor.",
-      "createFailed": "Could not add {{name}}. Please try again."
+      "createFailed": "Could not add {{name}}. Please try again.",
+      "tabs": {
+        "info": "Vendor info tab",
+        "items": "Vendor items tab"
+      }
     },
     "locations": {
       "label": "Locations",
@@ -870,7 +927,59 @@
     "shelves": {
       "label": "Shelves",
       "description": "Manage shelves and shelf filters",
-      "manage": "Manage shelves"
+      "manage": "Manage shelves",
+      "filters": {
+        "consumable": {
+          "heading": "Consumable"
+        },
+        "recipesNeedConsumable": "Recipes hold consumable items only.",
+        "clearRecipes": {
+          "title": "Remove the recipe filters?",
+          "description_one": "This shelf filters by 1 recipe. Recipes hold consumable items only, so a \"Not consumable\" shelf cannot use a recipe filter.",
+          "description_other": "This shelf filters by {{count}} recipes. Recipes hold consumable items only, so a \"Not consumable\" shelf cannot use a recipe filter.",
+          "confirm": "Remove and continue",
+          "cancel": "Cancel"
+        },
+        "onlyFilterShelves": "Only filter shelves use filter configuration.",
+        "noTags": {
+          "title": "No tags",
+          "description": "Add tag types and tags in settings."
+        }
+      },
+      "add": {
+        "title": "Create Shelf"
+      },
+      "namePlaceholder": "Shelf name",
+      "typeLabel": "Type",
+      "type": {
+        "filter": "Filter",
+        "selection": "Selection"
+      },
+      "filterCount_one": "{{count}} filter",
+      "filterCount_other": "{{count}} filters",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteDescription": "Items will move to Unsorted.",
+      "deleteButton": "Delete shelf",
+      "addLabel": "Add shelf",
+      "empty": {
+        "title": "No shelves yet",
+        "description": "Add a shelf using the button above."
+      },
+      "dragInstructions": "Press Space or Enter to pick up a shelf, use arrow keys to move it, and press Space or Enter again to drop it.",
+      "notFound": "Shelf not found",
+      "tabs": {
+        "info": "Shelf info tab",
+        "filters": "Shelf filters tab",
+        "items": "Shelf items tab"
+      },
+      "notApplicable": "Not applicable",
+      "items": {
+        "notApplicable": "Filter shelves include items automatically.",
+        "empty": {
+          "title": "No items yet",
+          "description": "Add items to get started."
+        }
+      }
     },
     "recipes": {
       "label": "Recipes",
@@ -896,6 +1005,10 @@
         },
         "notConsumable": "Not consumable. Only consumable items can be in a recipe.",
         "notUsedInCooking": "Not used in cooking: this item is not consumable."
+      },
+      "tabs": {
+        "info": "Recipe info tab",
+        "items": "Recipe items tab"
       }
     },
     "language": {

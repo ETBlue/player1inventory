@@ -8,9 +8,9 @@ import { useTemplateSuggestions } from './TemplateSuggestions'
 
 // The REAL name field: `LocalizedNameField` with `useTemplateSuggestions`,
 // the way the item, tag, tag type and vendor forms use it. The list opens
-// only after typing, so the list stories type in their `play`. A pick does
-// not change the field; the line under it shows the last pick (the apply
-// dialog is task P.3).
+// only after typing, so the list stories type in their `play`. This harness
+// does not change the field on a pick; the line under it shows the last
+// pick (the forms fill themselves, template fill form tasks F.6 to F.8).
 function NameFieldHarness({
   kind,
   initial = {},

@@ -25,7 +25,7 @@ describe('Settings index stories smoke tests', () => {
       within(screen.getByRole('main')).getByRole('button', {
         name: /Preferences/,
       }),
-    ).toHaveAttribute('aria-expanded', 'false')
+    ).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('Desktop renders the household config page', async () => {

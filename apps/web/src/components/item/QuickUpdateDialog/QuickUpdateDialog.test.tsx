@@ -993,6 +993,10 @@ describe('QuickUpdateDialog — a non-consumable item', () => {
   })
 })
 
+// Since 2026-12-04 "Active here" sits under Refill with no hint (design
+// `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
+// decision Q2). It is the same switch as on the item Stock tab
+// (`ActiveHereSwitch`). For a few hours that day it was a checkbox.
 describe('QuickUpdateDialog — the Active here switch', () => {
   const activeSwitch = () => screen.getByRole('switch', { name: 'Active here' })
 
@@ -1012,15 +1016,17 @@ describe('QuickUpdateDialog — the Active here switch', () => {
     expect(activeSwitch()).toBeChecked()
   })
 
-  it('user sees the switch named and described for a screen reader', () => {
+  it('user sees the switch named by its label, with no description', () => {
     // Given the dialog is open
     renderDialog(makeItem())
 
-    // Then the switch has a visible label as its name, and the hint as its
-    // description
-    expect(activeSwitch()).toHaveAccessibleDescription(
-      'Off: the item shows as inactive at this location. Its target and refill stay.',
-    )
+    // Then the switch has its visible label as its name, and no hint
+    expect(activeSwitch()).not.toHaveAccessibleDescription()
+    expect(
+      screen.queryByText(
+        'Off: the item shows as inactive at this location. Its target and refill stay.',
+      ),
+    ).not.toBeInTheDocument()
   })
 
   it('user can turn an item off here and keep its target and refill', async () => {
@@ -1114,19 +1120,19 @@ describe('QuickUpdateDialog — the Active here switch', () => {
     )
   })
 
-  it('user sees the switch between the progress bar and the target, like on the Stock tab', () => {
+  it('user sees the switch below the target and the refill threshold', () => {
     // Given the dialog is open
     renderDialog(makeItem())
 
-    // Then the switch is the first stock setting, above the target
+    // Then the switch comes after the two stock setting rows
     expectDocumentOrder([
       [
         'progress bar (Fill to Full)',
         screen.getByRole('button', { name: 'Fill to Full' }),
       ],
-      ['Active here', activeSwitch()],
       ['Target', targetInput()],
       ['Refill below', refillInput()],
+      ['Active here', activeSwitch()],
     ])
   })
 })
@@ -1467,22 +1473,6 @@ describe('QuickUpdateDialog — stock settings section', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('user cannot turn Consumable off on a measurement item here, and sees why', async () => {
-    // Given a consumable item tracked in litres
-    const user = userEvent.setup()
-    renderDialog(makeMeasurementItem())
-    await openSettings(user)
-
-    // Then the switch is on and off limits, and the line names the Info tab
-    expect(consumableSwitch()).toBeChecked()
-    expect(consumableSwitch()).toBeDisabled()
-    expect(consumableSwitch()).toHaveAccessibleDescription(
-      expect.stringContaining("use the item's Info tab"),
-    )
-    // And the other two fields can still be changed
-    expect(packageUnitInput()).not.toHaveAttribute('readonly')
-  })
-
   it('user can turn Consumable off on a package item here', async () => {
     // Given a consumable item tracked in packages (the control)
     const user = userEvent.setup()
@@ -1492,11 +1482,8 @@ describe('QuickUpdateDialog — stock settings section', () => {
     // When the user turns Consumable off
     await user.click(consumableSwitch())
 
-    // Then it is off, and no Info tab line shows
+    // Then it is off
     expect(consumableSwitch()).not.toBeChecked()
-    expect(
-      screen.queryByText(/use the item's Info tab/),
-    ).not.toBeInTheDocument()
   })
 
   it('user can turn Consumable on again for a non-consumable item here', async () => {
@@ -1756,9 +1743,9 @@ describe('QuickUpdateDialog — confirm', () => {
   }
 
   const CLOUD_TEXT =
-    'Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.'
+    'Stock settings are shared by every location in this household. The change applies to all of them.'
   const LOCAL_TEXT =
-    'Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.'
+    'Stock settings are shared by every location. The change applies to all of them.'
 
   it('user sees no confirm when only the stock changed', async () => {
     // Given the dialog
@@ -1793,7 +1780,11 @@ describe('QuickUpdateDialog — confirm', () => {
     expect(confirmDialog()).toHaveAccessibleName(
       'Change settings for all locations?',
     )
-    expect(confirmDialog()).toHaveAccessibleDescription(CLOUD_TEXT)
+    // The sentence, then the changed field under its group heading
+    // (owner request 6, decision Q14)
+    expect(confirmDialog()).toHaveAccessibleDescription(
+      `${CLOUD_TEXT} Stock Settings Package Unit`,
+    )
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -1807,7 +1798,11 @@ describe('QuickUpdateDialog — confirm', () => {
     await user.click(updateButton())
 
     // Then the confirm uses the local wording, not the household one
-    expect(confirmDialog()).toHaveAccessibleDescription(LOCAL_TEXT)
+    // The sentence, then the changed field under its group heading
+    // (owner request 6, decision Q14)
+    expect(confirmDialog()).toHaveAccessibleDescription(
+      `${LOCAL_TEXT} Stock Settings Package Unit`,
+    )
     expect(
       within(confirmDialog()).queryByText(CLOUD_TEXT),
     ).not.toBeInTheDocument()

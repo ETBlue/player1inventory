@@ -1,5 +1,6 @@
 import { namesOrLegacy } from '@/lib/catalogRows'
 import {
+  consumableRuleOf,
   fromNamePairs,
   type Item,
   type ItemStock,
@@ -129,15 +130,20 @@ export function deserializeRecipe(raw: Record<string, unknown>): Recipe {
 // GraphQL Shelf has no createdAt/updatedAt; use epoch as a safe fallback.
 // GraphQL may return null for filterConfig array fields when no filters are set;
 // normalize nulls to empty arrays so callers can safely call .length / .includes.
+// `consumable: null` (no rule) becomes NO key, the same as a local shelf: "no
+// key" is the one way the web says "All" (shelf consumable B.2).
 export function deserializeShelf(raw: Record<string, unknown>): Shelf {
   const filterConfig = raw.filterConfig as
     | {
         tagIds: string[] | null
         vendorIds: string[] | null
         recipeIds: string[] | null
+        consumable?: string | null
       }
     | undefined
     | null
+  const { consumable, ...lists } = filterConfig ?? {}
+  const rule = consumableRuleOf(consumable)
 
   return {
     ...raw,
@@ -146,10 +152,11 @@ export function deserializeShelf(raw: Record<string, unknown>): Shelf {
     updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
     ...(filterConfig != null && {
       filterConfig: {
-        ...filterConfig,
+        ...lists,
         tagIds: filterConfig.tagIds ?? [],
         vendorIds: filterConfig.vendorIds ?? [],
         recipeIds: filterConfig.recipeIds ?? [],
+        ...(rule ? { consumable: rule } : {}),
       },
     }),
   } as Shelf

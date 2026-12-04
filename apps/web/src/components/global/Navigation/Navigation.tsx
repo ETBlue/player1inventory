@@ -23,7 +23,7 @@ export function Navigation() {
 
   return (
     <nav
-      aria-label="Bottom navigation"
+      aria-label={t('navigation.bottomLabel')}
       className="lg:hidden bg-background-surface"
     >
       <div className="grid grid-cols-4">

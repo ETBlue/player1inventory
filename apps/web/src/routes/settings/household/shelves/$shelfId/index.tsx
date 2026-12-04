@@ -19,6 +19,7 @@ import {
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, nameSave, sameNames } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
+import { buildFilterConfig } from '@/lib/shelfUtils'
 import type { LocalizedNames } from '@/types'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
@@ -80,21 +81,13 @@ function ShelfInfoTab() {
     const saved = nameSave(names, language)
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
-      const base = shelf.filterConfig ?? {}
       data = {
         // The hook sends `saved.names` from `newNames` only
         ...saved,
-        filterConfig: {
-          ...(base.tagIds && base.tagIds.length > 0
-            ? { tagIds: base.tagIds }
-            : {}),
-          ...(base.vendorIds && base.vendorIds.length > 0
-            ? { vendorIds: base.vendorIds }
-            : {}),
-          ...(base.recipeIds && base.recipeIds.length > 0
-            ? { recipeIds: base.recipeIds }
-            : {}),
-        },
+        // The stored config, unchanged, through the one builder (shelf
+        // consumable decision C21). A hand-made copy dropped the Consumable
+        // rule, and in cloud the hook then sent `consumable: null`.
+        filterConfig: buildFilterConfig(shelf.filterConfig, {}),
       }
     } else {
       data = saved
@@ -144,7 +137,7 @@ function ShelfInfoTab() {
         inputClassName="capitalize"
         error={nameError}
         // Kept: tests and E2E find the input by this name
-        inputProps={{ 'aria-label': 'Shelf name' }}
+        inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
       />
 
       {/* Save and Delete: not for a household member */}
@@ -157,15 +150,17 @@ function ShelfInfoTab() {
             disabled={!!nameError || !isDirty || updateShelf.isPending}
             isLoading={updateShelf.isPending}
           >
-            Save
+            {t('common.save')}
           </Button>
 
           {/* Delete */}
           <DeleteButton
-            trigger="Delete shelf"
+            trigger={t('settings.shelves.deleteButton')}
             buttonClassName="mt-2 w-full"
-            dialogTitle={`Delete "${displayName(shelf)}"?`}
-            dialogDescription="Items will move to Unsorted."
+            dialogTitle={t('settings.shelves.deleteTitle', {
+              name: displayName(shelf),
+            })}
+            dialogDescription={t('settings.shelves.deleteDescription')}
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {
               await deleteShelf.mutateAsync(shelf.id)

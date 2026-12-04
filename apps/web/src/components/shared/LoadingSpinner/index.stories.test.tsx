@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
 
@@ -9,6 +9,7 @@ describe('LoadingSpinner stories smoke tests', () => {
   it('Default renders without error', () => {
     const { container } = render(<Default />)
     expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…')
   })
 
   it('spinner svg has transform-box:fill-box for Firefox SVG rotation fix', () => {

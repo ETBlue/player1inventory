@@ -13,7 +13,7 @@
 // | old (before 2026-11-25) | `shopping.log.purchasedAt`, `cooking.log.consumedVia`, `cooking.log.consumedViaRecipe` | plain names, `{ vendor }` or `{ recipes }` as one string |
 // | oldest | none | none; only `note`, a sentence translated when it was written |
 
-import type { TFunction } from 'i18next'
+import type { i18n as I18n, TFunction } from 'i18next'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import { LANGUAGE_LOCALE, type Language } from '@/lib/language'
 import {
@@ -185,7 +185,8 @@ function purchaseVendor(
   }
   if ('vendorName' in params) return stringOf(params.vendorName)
   // An old row: `{ vendor: name }`, where the no-vendor cart stored the
-  // translated text "No vendor" / 「無商家」. That is not a vendor name.
+  // translated text "No vendor" / 「未指定廠商」. That is not a vendor name.
+  // `noVendorNamesOf` lists every such text.
   const old = stringOf(params.vendor)
   if (old === null || noVendorNames.includes(old)) return null
   return old
@@ -223,6 +224,19 @@ function cookingRecipes(
  * A row with no kind shows its `note` (the oldest rows, and any key this
  * bundle does not know). The raw key is never shown.
  */
+/**
+ * The texts an old no-vendor purchase row may hold as its vendor name: the
+ * "No vendor" text of each language today, plus older texts.
+ * 未指定廠商 is the TW text before 2026-12-03, when vendor became 供應商 in TW.
+ */
+export function noVendorNamesOf(i18n: Pick<I18n, 'getFixedT'>): string[] {
+  return [
+    i18n.getFixedT('en')('shopping.noVendor'),
+    i18n.getFixedT('tw')('shopping.noVendor'),
+    '未指定廠商',
+  ]
+}
+
 export function logLabelOf(
   log: Pick<InventoryLog, 'logKey' | 'logParams' | 'note'>,
   t: TFunction,

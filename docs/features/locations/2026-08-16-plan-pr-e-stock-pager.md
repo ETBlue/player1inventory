@@ -76,7 +76,10 @@ orphan that the combobox can re-add.
    colour *and* fill on page position, so the globally active location has no
    dot marker at all. It keeps the words channel — the caption under the
    heading always reads "Current location" / "Current location: `<name>`" —
-   plus the "(current location)" suffix in that dot's accessible name. A second
+   plus the "(current location)" suffix in that dot's accessible name. (Changed
+   2026-12-04: the other pages now read "Not current location", the suffix is
+   gone, and the live region says "<location>: <caption>"; see
+   `apps/web/src/components/CLAUDE.md`, `LocationPager`.) A second
    designer ruling settled that wording: user-facing copy calls it the CURRENT
    location, while the code keeps "active" for `activeLocationId` and
    `useActiveLocation`, which are app-wide. No replacement

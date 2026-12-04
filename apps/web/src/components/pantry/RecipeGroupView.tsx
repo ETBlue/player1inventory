@@ -122,7 +122,7 @@ export function RecipeGroupView() {
     return (
       <GroupCard
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
-        name="Not added to recipe"
+        name={t('pantry.group.noRecipe')}
         itemCount={unsortedItems.length}
         outOfStockCount={getOutOfStockCount('unsorted')}
         lowStockCount={getLowStockCount('unsorted')}

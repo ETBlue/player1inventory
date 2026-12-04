@@ -79,6 +79,7 @@ import type {
 } from '@/types'
 import {
   cartIdFor,
+  consumableRuleOf,
   DEFAULT_LOCATION_ID,
   displayName,
   isConsumable,
@@ -1500,6 +1501,9 @@ export function toShelfInput(shelf: Record<string, unknown>) {
 
   // Strip __typename from filterConfig (Apollo adds it to cloud-fetched nested objects).
   // Also normalizes null array fields to undefined for consistency.
+  // `consumable` is kept only when it is a rule (`consumableRuleOf`). A
+  // missing rule is `undefined`, so the key is not sent (shelf consumable B.2).
+  // Without this, a cloud backup and a cloud import lose the rule.
   const rawFilter = shelf.filterConfig as
     | Record<string, unknown>
     | null
@@ -1510,6 +1514,7 @@ export function toShelfInput(shelf: Record<string, unknown>) {
           tagIds: (rawFilter.tagIds as string[] | null) ?? undefined,
           vendorIds: (rawFilter.vendorIds as string[] | null) ?? undefined,
           recipeIds: (rawFilter.recipeIds as string[] | null) ?? undefined,
+          consumable: consumableRuleOf(rawFilter.consumable),
         }
       : undefined
 

@@ -9,6 +9,7 @@ import {
 import { AXE_OPTIONS } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { addHouseholdMember } from '../helpers/cloudUsers'
+import { PantryPage } from '../pages/PantryPage'
 import { makeGql } from '../utils/cloud'
 
 // The LocationSwitcher is a global active-location selector. PR B made it persist
@@ -202,8 +203,8 @@ async function createItemHere(page: Page, name: string) {
   // Add-item button: aria-label="Add item" (src/components/pantry/PantryListView.tsx)
   await page.getByRole('button', { name: 'Add item' }).click()
   const dialog = page.getByRole('dialog')
-  // Combobox: role="combobox" aria-label via the Name label (NewItemDialog.tsx)
-  await dialog.getByRole('combobox').fill(name)
+  // The name combobox, named: Add Item has a second combobox (PantryPage.ts)
+  await new PantryPage(page).getAddItemNameInput().fill(name)
   // No catalog match -> a "Create" button appears in the dialog footer.
   await Promise.all([
     page.waitForURL(/\/items\/(?!new)[^/]+$/, { timeout: 10000 }),
@@ -251,7 +252,7 @@ test('switching the active location re-scopes the pantry to stocked items', asyn
   // When the user adds the existing "Yogurt" here via the combobox (copy-on-add)
   await page.getByRole('button', { name: 'Add item' }).click()
   const officeDialog = page.getByRole('dialog')
-  await officeDialog.getByRole('combobox').fill('Yog')
+  await new PantryPage(page).getAddItemNameInput().fill('Yog')
   // Existing global item shows up as a selectable option
   await officeDialog.getByRole('option', { name: /yogurt/i }).click()
 
@@ -303,7 +304,7 @@ test('an item already stocked in the active location is shown disabled in the Ad
   // When the user opens Add and searches for "Oat", which matches both
   await page.getByRole('button', { name: 'Add item' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('combobox').fill('Oat')
+  await new PantryPage(page).getAddItemNameInput().fill('Oat')
 
   // Then the item stocked HERE is marked disabled
   // aria-disabled={stocked} on role="option" (NewItemDialog.tsx)

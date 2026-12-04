@@ -110,6 +110,10 @@ const DropdownMenuCheckboxItem = React.forwardRef<
 >(({ className, children, checked, ...props }, ref) => (
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
+    // Pass `checked` on: Radix sets `aria-checked` from it. Until
+    // 2026-12-04 it was only read for the icon, so every checkbox item
+    // said "not checked" to a screen reader.
+    {...(checked !== undefined ? { checked } : {})}
     className={cn(
       `relative flex items-center px-2 py-1.5 gap-2
       text-sm

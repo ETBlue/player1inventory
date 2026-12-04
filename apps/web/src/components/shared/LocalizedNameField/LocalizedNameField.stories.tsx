@@ -59,3 +59,17 @@ export const CreateMode: Story = {
   globals: { locale: 'en' },
   args: { value: {}, fold: false, placeholder: 'e.g. Milk' },
 }
+
+// After a template pick on an edit page: the field shows the template's
+// name, and a "Was" line under it shows the saved name (template fill form)
+export const WithWasLine: Story = {
+  globals: { locale: 'en' },
+  args: { value: { en: 'Milk', tw: '牛奶' }, description: 'Was: milk' },
+}
+
+// The caller opens the fold, as after a template pick in a create dialog
+// (template fill form, decision T12)
+export const FoldOpenFromParent: Story = {
+  globals: { locale: 'en' },
+  args: { value: { en: 'Milk', tw: '牛奶' }, foldOpen: true },
+}

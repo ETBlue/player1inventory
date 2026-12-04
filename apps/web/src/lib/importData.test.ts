@@ -2132,6 +2132,30 @@ describe('toItemInput — null normalization', () => {
 // ---------------------------------------------------------------------------
 
 describe('toShelfInput', () => {
+  it('keeps a Consumable rule and drops a value that is not a rule', () => {
+    // Given two shelves: one with a rule, one with a hand-edited bad value
+    const shelf = (consumable: unknown) =>
+      ({
+        id: 'shelf-1',
+        name: 'Cups and plates',
+        type: 'filter',
+        order: 1,
+        filterConfig: { tagIds: ['t1'], consumable },
+        itemIds: [],
+        createdAt: '2026-04-21T00:00:00.000Z',
+        updatedAt: '2026-04-21T00:00:00.000Z',
+      }) as Record<string, unknown>
+
+    // When mapped to ShelfInput
+    const kept = toShelfInput(shelf('notConsumable')).filterConfig
+    const dropped = toShelfInput(shelf('bogus')).filterConfig
+
+    // Then the rule is kept, and the bad value is read as no rule
+    expect(kept?.consumable).toBe('notConsumable')
+    expect(dropped?.consumable).toBeUndefined()
+    expect(dropped?.tagIds).toEqual(['t1'])
+  })
+
   it('strips __typename from filterConfig', () => {
     // Given a shelf with a filterConfig that has __typename (as added by Apollo)
     const input = {

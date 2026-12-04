@@ -3,8 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
 
-const { Default, WithValidationError, Dirty, Saving, ReadOnly } =
-  composeStories(stories)
+const {
+  Default,
+  WithValidationError,
+  Dirty,
+  Saving,
+  ReadOnly,
+  AfterTemplatePick,
+} = composeStories(stories)
 
 describe('VendorInfoForm stories smoke tests', () => {
   it('Default renders name input with vendor name', () => {
@@ -31,5 +37,14 @@ describe('VendorInfoForm stories smoke tests', () => {
     render(<ReadOnly />)
     expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
+  })
+
+  it('AfterTemplatePick shows the template name and the saved name under it', async () => {
+    const { container } = render(<AfterTemplatePick />)
+    await AfterTemplatePick.play?.({ canvasElement: container } as never)
+    expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
+      'Costco',
+    )
+    expect(screen.getByText('Was: Big store')).toBeInTheDocument()
   })
 })

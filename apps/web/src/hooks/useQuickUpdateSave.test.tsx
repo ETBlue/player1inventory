@@ -425,6 +425,152 @@ describe('useQuickUpdateSave — local mode', () => {
     expect((await getItemStock(item.id))?.packedQuantity).toBe(4)
   })
 
+  // Quick edit settings UX (design
+  // `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
+  // decisions Q3, Q4 and Q7): the dialog can now change the tracked unit, so
+  // the plan reads the dialog's unit, not the stored one.
+  it('user can move an item to its measurement unit, and every location converts', async () => {
+    // Given Rice in packs of 1000 g, at two locations
+    const item = await createItem({
+      name: 'Rice',
+      tagIds: [],
+      packageUnit: 'bag',
+      measurementUnit: 'g',
+      amountPerPackage: 1000,
+      targetUnit: 'package',
+      consumeAmount: 0.1,
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 1,
+      unpackedQuantity: 0.5,
+    })
+    await upsertItemStock(item.id, otherLocationId, {
+      targetQuantity: 3,
+      refillThreshold: 1.5,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+    })
+    const { result } = await renderWithPlan(item)
+
+    // When the user turns Track in measurement on (consume amount 100 g)
+    const local = {
+      ...storedStockSettings(item),
+      targetUnit: 'measurement' as const,
+      consumeAmount: 100,
+    }
+    const plan = planOf(result.current.quick.settingsAccess)(local)
+
+    // Then the plan converts BOTH locations into grams
+    expect(
+      plan.conversions.map((c) => [c.locationId, c.after.targetQuantity]),
+    ).toEqual(
+      expect.arrayContaining([
+        [DEFAULT_LOCATION_ID, 2000],
+        [otherLocationId, 3000],
+      ]),
+    )
+
+    // When the user saves with the dialog's own numbers for this location
+    await act(() =>
+      result.current.quick.save(
+        {
+          ...stockOf(item),
+          unpackedQuantity: 500,
+          targetQuantity: 2000,
+          refillThreshold: 1000,
+        },
+        {
+          updates: changedStockSettings(item, local),
+          plan,
+          stockConversions: plan.conversions,
+        },
+      ),
+    )
+    await settle()
+
+    // Then the item is tracked in grams, with the new consume amount
+    const after = defined(await getItem(item.id), 'Rice after')
+    expect(after.targetUnit).toBe('measurement')
+    expect(after.consumeAmount).toBe(100)
+    // And the Garage holds grams too
+    const garage = defined(
+      await getItemStock(item.id, otherLocationId),
+      'Rice in the Garage',
+    )
+    expect([garage.targetQuantity, garage.refillThreshold]).toEqual([
+      3000, 1500,
+    ])
+  })
+
+  it('user can turn Consumable off on an item tracked in ml, and it moves to whole bottles', async () => {
+    // Given Milk tracked in ml, 500 ml per bottle, at two locations
+    const item = await createItem({
+      name: 'Milk',
+      tagIds: [],
+      packageUnit: 'bottle',
+      measurementUnit: 'ml',
+      amountPerPackage: 500,
+      targetUnit: 'measurement',
+      consumeAmount: 100,
+      targetQuantity: 1000,
+      refillThreshold: 500,
+      packedQuantity: 2,
+      unpackedQuantity: 250,
+    })
+    await upsertItemStock(item.id, otherLocationId, {
+      targetQuantity: 1500,
+      refillThreshold: 400,
+      packedQuantity: 1,
+      unpackedQuantity: 100,
+    })
+    const { result } = await renderWithPlan(item)
+
+    // When the user turns Consumable off: the dialog moves it to packages
+    // and divides the consume amount by 500
+    const local = {
+      ...storedStockSettings(item),
+      consumable: false,
+      targetUnit: 'package' as const,
+      consumeAmount: 0.2,
+    }
+    const plan = planOf(result.current.quick.settingsAccess)(local)
+    expect(plan.toNonConsumable).toBe(true)
+
+    // And saves with the dialog's whole bottles for this location
+    await act(() =>
+      result.current.quick.save(
+        {
+          ...stockOf(item),
+          unpackedQuantity: 0,
+          targetQuantity: 2,
+          refillThreshold: 1,
+        },
+        {
+          updates: changedStockSettings(item, local),
+          plan,
+          stockConversions: plan.conversions,
+        },
+      ),
+    )
+    await settle()
+
+    // Then the item is not consumable and counted in bottles
+    const after = defined(await getItem(item.id), 'Milk after')
+    expect(after.consumable).toBe(false)
+    expect(after.targetUnit).toBe('package')
+    expect(after.consumeAmount).toBe(0.2)
+    // And the Garage is in whole bottles: 1500 ml → 3, 400 ml → 1
+    const garage = defined(
+      await getItemStock(item.id, otherLocationId),
+      'Milk in the Garage',
+    )
+    expect([
+      garage.targetQuantity,
+      garage.refillThreshold,
+      garage.unpackedQuantity,
+    ]).toEqual([3, 1, 0])
+  })
+
   it('user sees why the settings cannot be changed when the recipes read fails', async () => {
     // Given the recipes read fails, with nothing cached
     const item = await seedFlour()

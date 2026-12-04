@@ -54,7 +54,7 @@ flag, alone or with the tag, vendor and recipe rules.
 | C25 | One write in both modes. Cloud: `ApplyShelfFilterPicksInput` gains `stockConversions: [UnitSwitchStockConversionInput!]` (optional; the SAME input type `applyUnitSwitch` takes, `schema/itemStock.graphql:60-63`). Local: `applyShelfFilterPicksBatch` gains `stockConversions` and its transaction grows from `[db.items, db.recipes]` to `[db.items, db.itemStocks, db.recipes]` | owner answer Q5: one write if possible. Extending `applyShelfFilterPicks` keeps ONE transaction. The rejected options are in the brainstorming log, Q5 |
 | C26 | No second copy of the conversion code. Server: the two parts of `applyUnitSwitch` that handle `stockConversions` move into `apps/server/src/lib/stockConversions.ts` and both resolvers call them: `requireStockConversions(ctx, householdId, itemId, conversions)` (today's loop at `itemStock.resolver.ts:389-392`: `participant` on every named location, and the location in the item's household, BEFORE the transaction) and `writeStockConversions(tx, itemId, conversions)` (today's loop at `:486-489`, `writeStock(…, tx)`), and the new check of C32. Local: the same split inside `db/operations.ts` (`writeStockConversions(itemId, conversions)`, the `upsertItemStock` loop of `applyUnitSwitchBatch`). Web: `planItemSettingsChange` and the two summary components are reused as they are | owner: "prefer reusing the existing conversion code over a second copy". The extraction changes no behaviour of `applyUnitSwitch`; its existing tests must stay green unchanged, which proves that |
 | C27 | `applyShelfFilterPicks` refuses `stockConversions` unless `consumable` is `false` (`BAD_USER_INPUT`, before any read). The same rule in `applyShelfFilterPicksBatch` (throws) | the shelf write must not become a second, general stock writer. Turning an item consumable changes no stock (`planItemSettingsChange`, "Turning it on again changes no stock") |
-| C28 | The dialog needs three reads for the plan: the item's stock rows at every location (`useItemStocks(itemId)`), the recipes (already loaded by `ShelfDetailView`) and the locations (`useLocations`, names and order only). While the stock rows or the recipes are not loaded, Add is off and the row says "Loading data…" (`items.searchTail.filterPicks.loadingData`, owner answer Q10); when a read failed with nothing cached, Add is off and the row shows `items.detail.readsFailed`. The plan is computed when Add is pressed, from the data on screen | the quick edit dialog's rule (quick edit design, step 6; bug `docs/features/items/2026-11-26-bug-save-before-recipes-load.md`): a plan made before the reads land counts no location and no recipe, and would write a non-consumable item that keeps its opened stock |
+| C28 | The dialog needs three reads for the plan: the item's stock rows at every location (`useItemStocks(itemId)`), the recipes (already loaded by `ShelfDetailView`) and the locations (`useLocations`, names and order only). While the stock rows or the recipes are not loaded, Add is off and the row says "Loading data…" (`common.loadingData`, owner answer Q10; this said a new key `items.searchTail.filterPicks.loadingData` until PR B, which reused the common key); when a read failed with nothing cached, Add is off and the row shows `items.detail.readsFailed`. The plan is computed when Add is pressed, from the data on screen | the quick edit dialog's rule (quick edit design, step 6; bug `docs/features/items/2026-11-26-bug-save-before-recipes-load.md`): a plan made before the reads land counts no location and no recipe, and would write a non-consumable item that keeps its opened stock |
 | C29 | The new Target and Refill of each location in a "not consumable" change are number fields, filled with the suggested values (`plan.conversions[i].after`). Opened stays text, `before → 0`. Each field: whole numbers, 0 or more; an empty, negative or fractional value shows an error under the field and turns Add (shelf) / Apply (quick edit) / Save (Info tab) off. The values sent are the edited ones | owner answer Q9. The suggested value is a round-up, not a choice the person made |
 | C30 | One component, built once in PR E: `ItemSettingsChangeTables` gains optional edit props (`edits`, `onEditsChange`, `readOnlyLocationIds`), and two pure helpers go into `lib/itemSettingsChange.ts`: `conversionsWithEdits(plan, edits)` (the conversions to send) and `conversionEditErrors(plan, edits)`. Without the edit props the table renders as text, as today. Editable only when `plan.toNonConsumable` is true. Rows of a plain unit switch on the Info tab stay text | owner answer Q9 ("one behaviour everywhere"). A plain unit switch can give decimals in a measurement unit, which the owner did not ask about |
 | C31 | Surfaces: the shelf picks dialog (PR B), the quick edit confirm "Change settings for all locations?" and the Info tab's "Mark as not consumable?" dialog (PR E). The recipe amount table and the lines above the tables stay text everywhere | owner answer Q9, and Q12 (2026-12-02) for the Info tab |
@@ -212,6 +212,13 @@ The name save rebuilds `filterConfig` key by key (`:83-95`). It uses `buildFilte
   - the Target and Refill cells are number fields (C29), through PR E's edit props; a row
     the person may not write is read-only with `common.locationViewOnly` (C33); an error
     or a read-only row turns Add off.
+- **The fields follow a fresher plan** (added in PR B task B.8, after the B.6 review).
+  `ShelfDetailView` builds the plan on every render. A stale cached stock read (the cloud
+  persisted cache, or the TanStack cache in local mode) can give the first plan, and a
+  fresh read then replaces it. The rule, per field: a field the person has not changed
+  (its text is still the suggestion it was filled with) takes the new suggestion; a field
+  the person changed keeps their text. The person's text wins over a newer suggestion.
+  `reseedEdits` in `lib/itemSettingsChange.ts`.
 - `handleConfirm` sends `consumable` in `FilterPicks`. The plan itself is not sent: the
   caller turns `conversionsWithEdits(plan, edits)` into `stockConversions` (below).
 - `axisSignature` already includes `key`, `metBy` and the option ids, so a changed rule
@@ -324,8 +331,8 @@ TW drafts need the owner's check in the UI.
 | (labels) | reuse `itemFilters.consumable.all` / `.consumable` / `.notConsumable`: All, Consumable, Not consumable | 全部、消耗品、非消耗品 (existing) |
 | `settings.shelves.filters.recipesNeedConsumable` | Recipes hold consumable items only. | 食譜只能放消耗品。 |
 | `settings.shelves.filters.clearRecipes.title` | Remove the recipe filters? | 要移除食譜篩選嗎？ |
-| `settings.shelves.filters.clearRecipes.description_one` | This shelf filters by 1 recipe. Recipes hold consumable items only, so a "Not consumable" shelf cannot use a recipe filter. | 這個層架依 1 個食譜篩選。食譜只能放消耗品，所以「非消耗品」層架不能用食譜篩選。 |
-| `settings.shelves.filters.clearRecipes.description_other` | This shelf filters by {{count}} recipes. Recipes hold consumable items only, so a "Not consumable" shelf cannot use a recipe filter. | 這個層架依 {{count}} 個食譜篩選。食譜只能放消耗品，所以「非消耗品」層架不能用食譜篩選。 |
+| `settings.shelves.filters.clearRecipes.description_one` | This shelf filters by 1 recipe. Recipes hold consumable items only, so a "Not consumable" shelf cannot use a recipe filter. | 這個貨架依 1 個食譜篩選。食譜只能放消耗品，所以「非消耗品」貨架不能用食譜篩選。 (built with 貨架, the app's word; the first draft said 層架) |
+| `settings.shelves.filters.clearRecipes.description_other` | This shelf filters by {{count}} recipes. Recipes hold consumable items only, so a "Not consumable" shelf cannot use a recipe filter. | 這個貨架依 {{count}} 個食譜篩選。食譜只能放消耗品，所以「非消耗品」貨架不能用食譜篩選。 |
 | `settings.shelves.filters.clearRecipes.confirm` | Remove and continue | 移除並繼續 |
 | `settings.shelves.filters.clearRecipes.cancel` | Cancel | 取消 |
 | `items.searchTail.filterPicks.consumableAxis` | Consumable | 消耗品 |
@@ -335,7 +342,7 @@ TW drafts need the owner's check in the UI.
 | (measurement note) | reuse `pantry.quickUpdate.settings.consumableOnInfoTab` | existing |
 | (summary) | reuse `ItemSettingsChangeLines` and `ItemSettingsChangeTables` texts (`items.detail.unitSwitchDialog.*`) | existing |
 | (a read failed) | reuse `items.detail.readsFailed` | existing |
-| `items.searchTail.filterPicks.loadingData` | Loading data… | 正在讀取資料… (owner's text, Q10) |
+| `common.loadingData` (built: reused, not a new `filterPicks.loadingData` key) | Loading data… | 正在讀取資料… (owner's text, Q10) |
 | (a location the person can only view) | reuse `common.locationViewOnly`: "You can view this location, but not change it." | existing |
 | `items.detail.unitSwitchDialog.wholeNumberError` (PR E) | Enter a whole number, 0 or more. | 請輸入 0 或以上的整數。 |
 | `items.detail.unitSwitchDialog.targetField` (PR E) | New target quantity at {{location}} | {{location}} 的新目標數量 |
@@ -426,6 +433,15 @@ After PR A alone: no visible change.
   translated.
 - The server accepts Not consumable plus recipe ids (C9); such a shelf shows the inert note.
 - `consumableRuleOf` hides a bad stored value; nothing reports it.
+- C32 is checked by the server only. Local mode writes the stock rows the web sends with no
+  number check; the dialog's own field check (whole numbers, 0 or more) is the only guard
+  there.
+- The Filters tab's tag, vendor and recipe badges cannot be reached with the keyboard (no
+  `tabIndex`, no Enter or Space). Older than this work; found in the B.5 review. **Fixed
+  2026-12-03** on `fix/shelf-filter-badges-keyboard`: see
+  [the bug doc](2026-12-03-bug-filter-badges-keyboard.md).
+- "Mark as not consumable" for an item with no stock row to convert and no recipe shows no
+  summary under the radio (the same as the item page and the quick edit dialog).
 
 ## As built: PR A (server, 2026-12-02)
 
@@ -442,4 +458,24 @@ the mutation checks are in the plan, *As built: PR A*. What differs from this de
 Measured: server tests 3270 / 98 files before, 3326 / 102 after. Live guard 78 / 7, unchanged.
 `CLOUD_SPECS` 49 → 50. Server bundle 304.5 KiB. No web file changed; root `pnpm codegen`
 writes both outputs against today's web documents.
+
+## As built: PR B (web, 2026-12-03)
+
+Built on `feature/shelf-filter-consumable-web`, tasks B.1 to B.8. The task notes are in the
+plan (*PR B*, the *As built* bullets), the E2E tests and mutations in `e2e/CLAUDE.md`
+(*`shelf-filter-consumable.spec.ts`*). What differs from this design:
+
+| Design | As built |
+|---|---|
+| C28: a new key `items.searchTail.filterPicks.loadingData` | reuses `common.loadingData` ("Loading data…", the owner's TW text) |
+| Section 6: the dialog fills the Target and Refill fields from the plan | the fields follow a fresher plan: an untouched field takes the new suggestion, a changed field keeps the person's text (`reseedEdits`, B.6 review) |
+| Section 6: the lines are named by the radio | the lines sit in a `<p id>` that the radio names. A plan with no stock row and no recipe has no `<p>`, and the radio names nothing |
+| Section 5: the Filters tab saves at once | it also turns its controls off while a save is in flight (B.5 review: two quick presses in cloud could send `consumable: null`); each Consumable radio names the member note |
+| Section 5: `AddShelfDialog` asks the same question | after the question, focus goes back to the Consumable menu button (`ClearRecipeFiltersDialog` `returnFocusTo`). Without it focus landed on the dialog (found by E2E) |
+| Section 11: TW drafts with 層架 | 貨架, the app's word |
+
+Measured: web tests 5526 / 485 files before B.7 and B.8, **5535 / 485** after; server 3326 /
+102 and `scripts/spec` 80, unchanged. `CLOUD_SPECS` 50 → **51** of 55 spec files. Server
+bundle 304.5 KiB (no server change). The new spec: `local` 9 passed, 1 skipped; `cloud` 10
+passed.
 

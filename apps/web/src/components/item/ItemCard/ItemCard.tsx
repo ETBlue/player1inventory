@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import type React from 'react'
 import { Fragment, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { computeExpiryDate, inferExpirationMode } from '@/lib/expiration'
+import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import {
   getCurrentQuantity,
   getPieceCounts,
@@ -125,6 +127,7 @@ export function ItemCard({
   showStock = true,
   highlightedName,
 }: ItemCardProps) {
+  const { t } = useTranslation()
   const displayName = useDisplayName()
   const language = useAppLanguage()
   // The item's name in the app language (catalog names, D.3).
@@ -191,7 +194,9 @@ export function ItemCard({
           <Loader2
             className="h-4 w-4 animate-spin [transform-box:fill-box] absolute -ml-10"
             aria-label={
-              isChecked ? `Removing ${itemName}` : `Adding ${itemName}`
+              isChecked
+                ? t('common.removingName', { name: itemName })
+                : t('common.addingName', { name: itemName })
             }
           />
         ) : (
@@ -200,7 +205,11 @@ export function ItemCard({
             onCheckedChange={() => onCheckboxToggle()}
             disabled={disabled}
             aria-describedby={controlsDescribedBy}
-            aria-label={isChecked ? `Remove ${itemName}` : `Add ${itemName}`}
+            aria-label={
+              isChecked
+                ? t('common.removeName', { name: itemName })
+                : t('common.addName', { name: itemName })
+            }
             className="absolute -ml-10"
           />
         ))}
@@ -233,7 +242,7 @@ export function ItemCard({
               setPendingDirection(-1)
               onAmountChange?.(-1)
             }}
-            aria-label={`Decrease quantity of ${itemName}`}
+            aria-label={t('items.card.decreaseQuantity', { name: itemName })}
             aria-describedby={controlsDescribedBy}
             disabled={
               disabled || isPending || (controlAmount ?? 0) <= minControlAmount
@@ -257,7 +266,7 @@ export function ItemCard({
               setPendingDirection(1)
               onAmountChange?.(1)
             }}
-            aria-label={`Increase quantity of ${itemName}`}
+            aria-label={t('items.card.increaseQuantity', { name: itemName })}
             aria-describedby={controlsDescribedBy}
             disabled={disabled || isPending}
           >
@@ -299,7 +308,7 @@ export function ItemCard({
               e.preventDefault()
               onQuickUpdate()
             }}
-            aria-label={`Update quantity of ${itemName}`}
+            aria-label={t('items.card.updateQuantity', { name: itemName })}
             disabled={isPending}
             icon={
               isPending ? (
@@ -343,10 +352,18 @@ export function ItemCard({
                         {inferExpirationMode(item) === 'days from purchase'
                           ? // Relative mode: show "Expires in X days"
                             daysUntilExpiration >= 0
-                            ? `Expires in ${daysUntilExpiration} days`
-                            : `Expired ${Math.abs(daysUntilExpiration)} days ago`
+                            ? t('items.card.expiresIn', {
+                                count: daysUntilExpiration,
+                              })
+                            : t('items.card.expiredAgo', {
+                                count: Math.abs(daysUntilExpiration),
+                              })
                           : // Explicit date mode: show "Expires on YYYY-MM-DD"
-                            `Expires on ${estimatedDueDate.toISOString().split('T')[0]}`}
+                            t('items.card.expiresOnDate', {
+                              date: estimatedDueDate
+                                .toISOString()
+                                .split('T')[0],
+                            })}
                       </span>
                     )
                   })(),
@@ -358,7 +375,7 @@ export function ItemCard({
                   key: 'tags',
                   node: (
                     <span className="text-xs text-foreground-muted">
-                      {tags.length} {tags.length === 1 ? 'tag' : 'tags'}
+                      {t('items.card.tagCount', { count: tags.length })}
                     </span>
                   ),
                 }
@@ -368,8 +385,7 @@ export function ItemCard({
                   key: 'vendors',
                   node: (
                     <span className="text-xs text-foreground-muted">
-                      {vendors.length}{' '}
-                      {vendors.length === 1 ? 'vendor' : 'vendors'}
+                      {t('items.card.vendorCount', { count: vendors.length })}
                     </span>
                   ),
                 }
@@ -379,8 +395,7 @@ export function ItemCard({
                   key: 'recipes',
                   node: (
                     <span className="text-xs text-foreground-muted">
-                      {recipes.length}{' '}
-                      {recipes.length === 1 ? 'recipe' : 'recipes'}
+                      {t('items.card.recipeCount', { count: recipes.length })}
                     </span>
                   ),
                 }
@@ -420,12 +435,10 @@ export function ItemCard({
                         role: 'button',
                         tabIndex: 0,
                         'aria-pressed': isTagActive,
-                        onKeyDown: (e: React.KeyboardEvent) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            onTagClick(tag.id)
-                          }
-                        },
+                        // A held key does not press again (`event.repeat`)
+                        onKeyDown: pressOnEnterOrSpace(() =>
+                          onTagClick(tag.id),
+                        ),
                       }
                     : {})}
                   onClick={(e) => {
@@ -458,12 +471,10 @@ export function ItemCard({
                         role: 'button',
                         tabIndex: 0,
                         'aria-pressed': isVendorActive,
-                        onKeyDown: (e: React.KeyboardEvent) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            onVendorClick(vendor.id)
-                          }
-                        },
+                        // A held key does not press again (`event.repeat`)
+                        onKeyDown: pressOnEnterOrSpace(() =>
+                          onVendorClick(vendor.id),
+                        ),
                       }
                     : {})}
                   onClick={(e) => {
@@ -497,12 +508,10 @@ export function ItemCard({
                         role: 'button',
                         tabIndex: 0,
                         'aria-pressed': isRecipeActive,
-                        onKeyDown: (e: React.KeyboardEvent) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            onRecipeClick(recipe.id)
-                          }
-                        },
+                        // A held key does not press again (`event.repeat`)
+                        onKeyDown: pressOnEnterOrSpace(() =>
+                          onRecipeClick(recipe.id),
+                        ),
                       }
                     : {})}
                   onClick={(e) => {

@@ -922,7 +922,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 50 files today, of 54 spec files** (measured 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 51 files today, of 55 spec files** (measured 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -1637,6 +1637,11 @@ Added 2026-10-12 for issue #323 task 3, in both seeders. The same change named t
 shelf type `FixtureShelf`. **No translation is needed:** `FilterConfig`
 (`packages/types/src/index.ts`) and `FilterConfigInput`
 (`apps/server/src/schema/shelf.graphql`) declare the same three optional string arrays.
+Since shelf consumable PR B (task B.2) `FixtureFilterConfig` also has an optional
+`consumable` (`'consumable'` or `'notConsumable'`; no key means any item). Both seeders pass
+the whole object, so the rule reaches Dexie and the server unchanged. A spec that seeds a
+rule should read it back before it touches the page, as `shelf-filter-consumable.spec.ts`
+does in its `seedFixture`.
 
 **Every id in it must already exist when the shelf is written, and nothing checks that.**
 `bulkCreateShelves` stores `filterConfig` as an opaque JSON column, so an id naming no row is
@@ -1727,7 +1732,9 @@ touches it. Cloud always answers a boolean (`ItemStock.isActive: Boolean!`).
 
 **`item-stock-active.spec.ts`** runs in `local` and `cloud` (it is in `CLOUD_SPECS`). In
 cloud it is the first real-SQL run of `ItemStock.isActive` through `upsertItemStock` and
-`itemStocksForItem`. 4 tests:
+`itemStocksForItem`. 4 tests. "Active here" is a switch in both places (`ActiveHereSwitch`,
+below Refill), so one helper, `switchIn`, finds it in the quick edit dialog and on the Stock
+tab. (For a few hours on 2026-12-04 the dialog had a checkbox and a `checkboxIn` helper.)
 
 | Test | What it proves |
 |---|---|
@@ -1825,8 +1832,9 @@ Added by task Q.9 of `docs/features/pantry/2026-11-30-quick-edit-stock-settings-
 Runs in `local` and `cloud` (it is in `CLOUD_SPECS`; not in `NEON_SPECS`: one write at a
 time, no lock race, the same reason as `item-stock-active.spec.ts`). Seeds through
 `helpers/fixture.ts`, two locations. In cloud, test 3 is the first real-SQL run of
-`applyUnitSwitch` from the pantry. 12 tests, 9 of them run in `local` (12 and 9 since the
-shelf plan's task E.5, 2026-12-02; 11 and 9 before):
+`applyUnitSwitch` from the pantry. 14 tests, 12 of them run in `local` (since the quick edit
+settings UX, 2026-12-04; 12 and 9 since the shelf plan's task E.5, 2026-12-02; 11 and 9
+before):
 
 | Test | What it proves |
 |---|---|
@@ -1837,8 +1845,10 @@ shelf plan's task E.5, 2026-12-02; 11 and 9 before):
 | 4, cloud only | a household `member` (`addHouseholdMember` BEFORE `newUserContext` opens a page) sees the three settings read only, with the note |
 | 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
 | 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
-| 7, cloud only | an item tracked in grams: the Consumable switch is disabled and the Info tab line shows (owner decision P1) |
-| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
+| 7 | (since 2026-12-04, quick edit settings UX; it was cloud only and checked the measurement lock of owner decision P1, which is gone) Flour, tracked in grams: Consumable off shows whole packs at once (2000 g → 2), Update shows the confirm with the changed fields grouped (owner request 6: "Stock Settings" lists Consumable and Amount per Consume, "Advanced Stock Settings" lists Track in measurement) and "Now counting whole pack.", nothing is written before Apply, then the item is tracked in packs and My Home holds whole packs |
+| 7b | (2026-12-04) Milk, tracked in ml: the Advanced Stock Settings section is open with the Stock settings; Track in measurement off shows packs (1000 ml → 2), the confirm lists it under "Advanced Stock Settings", Apply; the item is tracked in packs and My Home holds the dialog's numbers |
+| 7c | (2026-12-04) a phone, 390×844, Milk's settings open: the dialog fits the screen, Update is in view, and after scrolling to the last field (`#quickUpdateExpirationMode`) Update is still in view |
+| 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844; since 2026-12-04 with the Advanced section open, the phone scan scrolled to its last field) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
 
 The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
 `getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,
@@ -1930,6 +1940,47 @@ First run: 8 passed in 6.6 s. Proved by mutation, each in `cloud`, restored from
 | `writeStockConversions(prisma, …)` instead of `tx` | 7 (line 361): `toEqual`, both stock rows kept the converted numbers after the refusal |
 | `checkStockConversions` not called | 8 (line 393): `Received promise resolved instead of rejected` |
 
+### `shelf-filter-consumable.spec.ts` — the shelf Consumable rule from the web (2026-12-03)
+
+Added by shelf PR B (web), task B.7 (plan
+`docs/features/shelf/2026-12-01-shelf-filter-consumable-plan.md`). Runs in `local` AND `cloud`
+(it is in `CLOUD_SPECS`, not in `local`'s `testIgnore`). **Not in `NEON_SPECS`**: one write
+at a time, no lock race, no socket. Seeds through `helpers/fixture.ts`: two locations, My Home
+and Office; Milk and Mug (consumable, both in the recipe Breakfast); Cups (not consumable);
+Flour (consumable, tracked in grams); one filter shelf whose rule each test chooses. Mug has
+DIFFERENT numbers at the two locations (My Home: packed 2, opened 0.5, target 2.5, refill 0.5;
+Office: packed 1, opened 0.25, target 1.5, refill 0), and Office is not the active location.
+Every write is read back from the backend with `expect.poll`. 10 tests, 9 of them run in
+`local`:
+
+| Test | What it proves |
+|---|---|
+| 1 | Filters tab: a recipe shelf, choose Not consumable, the question (Cancel focused), Remove and continue; the stored rule is `notConsumable` with no `recipeIds`; the recipe badges are off with the note; the shelf page shows Cups, then Milk is absent |
+| 2 | a Not consumable shelf, search Mug, Add to shelf: "Mark as not consumable" checked, "It will be removed from 1 recipe…", the table rows in order (My Home `0.5 → 0`, Office `0.25 → 0`) with fields 3/1 and 2/0; Add; Mug is not consumable, Breakfast holds Milk only, My Home `[2, 0, 3, 1]`, Office `[1, 0, 2, 0]` |
+| 2b | the same, with Office's target typed as 4: Office's stored target is 4 |
+| 2c, cloud only | a household `manager` (a second user, `newUserContext`, added with `addHouseholdMember` BEFORE their page opens) who is only a `viewer` at Office: Office's row is text with "You can view this location, but not change it.", My Home has fields, Add is off, and nothing is written. **The only guard that `ShelfDetailView` passes `canEditLocation` and `locationRoles` to the dialog** |
+| 3 | a Consumable + Breakfast shelf, search Cups: Add to shelf (not the #437 note); "Mark as consumable" and Breakfast picked; Add; Breakfast holds Cups and Cups is consumable. In `cloud` the first real-SQL run of decision C10's order (flag before the recipe check) from the UI |
+| 4 | a Not consumable shelf, search Flour: the Info tab note shows (a present thing first), and no button |
+| 5 | a Not consumable shelf, create "Plates" from the search: the stored item is not consumable, and it shows on the shelf |
+| 6 | the create shelf dialog: a Breakfast recipe filter, then Not consumable, then Remove and continue: focus is on the Consumable menu button, Recipes is off, and Create Shelf stores the rule with no recipe. **It was red before the fix**: focus landed on the dialog around the menu (the menu item that opened the question is gone) |
+| 7, 8 | axe, light and dark: the question (`checkDialogA11y` on `[role="alertdialog"]`), the Filters tab with Not consumable (`checkA11y`, whole page), the create shelf dialog with the Consumable menu open (`[role="dialog"]`, then `[role="menu"]` alone: the menu is a portal outside the dialog), and the add to shelf dialog with its table. `a11y.spec.ts` does not run in `cloud` |
+
+First run (2026-12-03): `local` 8 passed, 1 skipped, 1 failed (test 6, the focus bug, fixed in
+the same task); after the fix `local` 9 passed, 1 skipped, and `cloud` 10 passed in 45.0 s.
+
+Proved by mutation, each run alone in `local` and in `cloud`, restored from a copy:
+
+| Mutation | Red test, failure (both projects unless named) |
+|---|---|
+| `matchesFilterConfig` without the Consumable clause (`lib/shelfUtils.ts`) | 1: Milk `toHaveCount(0)`, received 1 |
+| the dialog does not send `consumable` | 2: Mug consumable, expected `false`, received `true` |
+| `ShelfDetailView` does not send `stockConversions` | 2: Office's numbers, `toEqual` (2 lines differ) |
+| the edits ignored (`conversionsWithEdits(plan, {})`) | 2b: Office target, expected 4, received 2 |
+| `ShelfDetailView` does not pass `canEditLocation` and `locationRoles` | 2c, `cloud`: Office's row has fields, not the view-only note |
+| C16 removed (the #437 note also on a Consumable shelf) | 3: `locator.click` timeout, the Add to shelf button is not there |
+| C11 removed (no measurement note) | 4: the note not found |
+| `handleCreateFromSearch` without `consumable: false` | 5: Plates consumable, expected `false`, received `true` |
+
 ### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
 
 **A seed may write `name` only.** 8 files open a catalog Dexie store: 7 seed it
@@ -2006,30 +2057,45 @@ has three folds. A fold is a `<details>`: check its `open` attribute.
 
 ### `catalog-names.spec.ts` — template suggestions (catalog names PR 6, 2026-12-02)
 
-Task P.5 added 2 tests and 2 cloud axe scans to the same spec. The household is EMPTY
-(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are
-missing. Every write is read back from the BACKEND with `expect.poll` (`readTemplateItem`,
-`readTags`: IndexedDB in `local`, GraphQL in `cloud`).
+**Rewritten for the template fill form** (task F.12, 2026-12-04; design
+`docs/features/items/2026-12-04-template-fill-form-design.md`). A pick fills the form; the
+apply dialog and the create tags dialog are deleted. Task P.5 added the first 2 tests and 2
+cloud axe scans; F.12 rewrote them and added 2 tests. The household is EMPTY
+(`EMPTY_FIXTURE`: one location, no items, no tags), so Milk's two template tags are missing,
+except in the Info tab test (`OLD_MILK_FIXTURE`: one item saved as "milk", EN only, no units,
+consume 1 pack). Every write is read back from the BACKEND with `expect.poll`
+(`readTemplateItem`, `readTags`: IndexedDB in `local`, GraphQL in `cloud`).
 
-| Test | What it proves | Mutation that turned it red (`local`) |
+| Test | What it proves | Mutation that turned it red (`local`, task F.12) |
 |---|---|---|
-| *user can apply a template to a new item* | in a TW app, "milk" in the pantry Add dialog lists 牛奶 · Milk; the unit group and the consume row start checked; Apply, then 不要建立 at the tags dialog, then Create. The Info tab shows 瓶, 毫升, 936 and 250, and the item stores both names of the name and the two units, 936, 250, `measurement` and no tag | `NewItemDialog` create without the applied `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
-| *user can create missing template tags* | in an EN app, Apply then **Create tags**: the household gets Refrigerated, Food & Dining and Drinks with both names, Drinks under Food & Dining, the two types Category and Preservation; the item gets Refrigerated and Drinks, not the parent | the made tags not added to `tagIds` (`ApplyItemTemplateDialog`): the poll timed out; the child created with no `parentId` (`runTemplateTagPlan`): `parentIsFood` false |
-| *… without accessibility violations in cloud, light / dark mode* | axe on the Add item dialog with its "Suggested names" group, the apply dialog, then the create tags dialog, cloud only | — |
+| *user can apply a template to a new item* | in a TW app, "milk" in Add Item lists 牛奶 · Milk; a pick opens no dialog and fills 牛奶 (the fold open with Milk), 瓶, 毫升, 936, 250, Consumable and Track in measurement on. The two "new" tags (冷藏 新, 飲料 新) are turned off in their tag menus (one menu per tag type since design B14), the note goes, Create. The Info tab shows 瓶, 毫升, 936 and 250; the item stores both names of the name and the two units, 936, 250, `measurement` and no tag; the household has no tag and no tag type | `NewItemDialog` create without `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
+| *user can create missing template tags* | in an EN app: the tag menu buttons read "Preservation (new): Refrigerated (new)" and "Category (new): Drinks (new)"; in the Category menu Drinks new is on and Food & Dining new (the parent) is off; the note names them all. Create: the household gets the three tags with both names, Drinks under Food & Dining, in Category; the item gets Refrigerated and Drinks, not the parent | the made tag ids not added to `tagIds`: the `tagIds` poll timed out (expected 2 ids, received `[]`) |
+| *user can reach Create in a long Add Item on a phone* | at 390×844, after the Milk pick (two new tag type rows and the note), the Category tag menu is fully in the viewport, a press on Food & Dining new keeps it open, Escape closes only the menu and focuses its button; then Create is fully in the viewport with no scroll, and a normal click creates the item (design T21, B14) | `DialogContent` without `max-h-[calc(100%-2rem)]`: `toBeInViewport`, "viewport ratio 0" |
+| *user sees the old values under the fields after picking a template on the Info tab* | "Mil" typed in the name, Milk picked: "Was: milk" (`#name-was`) and "Was: 1 pack" (`#consumeAmount-was`), no line under Package Unit or Amount per Package (their saved value was empty, B8). Save, the converted amounts dialog, **Update & Save**: the backend has the template values and the lines are gone | `ItemForm` remembers the CURRENT values, not the saved ones: expected "Was: milk", received "Was: Mil" |
+| *… template fill without accessibility violations in cloud, light / dark mode* | cloud only: Add Item with its "Suggested names" group; Add Item after the pick (fold open, new tag type rows, the note), then the open Category tag menu, scanned alone as `[role="menu"]`; then Create, and the new item's Info tab after a Soy Milk pick, with "Was: Milk · 牛奶" | — |
 
-`a11y.spec.ts` gained 4 scans (`local` and `pwa`), light and dark: the same three dialogs
-(`scanTemplateDialogs`), and the tag detail page with "froz" typed, so the
-`TemplateSuggestions` popover list is open. Each dialog has a filled primary button, so the
-dialog scans use `checkDialogA11y` (the known `opacity-90` contrast defect). A dialog is
-found for the scan by its id (`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
-Proved by mutation: a choice row's `Label` without `htmlFor` failed the apply dialog scan
-with five `button-name` violations.
+`a11y.spec.ts` (`local` and `pwa`), light and dark: `scanTemplateFill` scans Add Item with
+the list, Add Item after the Milk pick, and a seeded item's Info tab after a Soy Milk pick
+with its "Was" line; plus the tag detail page with "froz" typed, so the `TemplateSuggestions`
+list is open. Add Item has a filled primary button, so its scans use `checkDialogA11y` (the
+known `opacity-90` contrast defect). **Since design B14 (2026-12-04) Add Item's Tags section
+draws one dropdown menu per tag type, not tag badges**, so the tag palette defect
+(`KNOWN_TAG_BADGE_DEFECTS`, `e2e/helpers/axe.ts`) cannot show there. `scanTemplateFill` also
+opens the Category menu and scans `[role="menu"]` alone (while a Radix menu is open the
+dialog is `aria-hidden`, so a whole-dialog scan would fail `aria-hidden-focus`), then checks
+that Escape closes only the menu and puts the focus back on its button. A dialog is found for the scan by its id
+(`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
 
-First run (2026-12-02): `local` 2 passed (the cloud scans skip), `cloud` 4 passed.
+First runs (2026-12-04): `catalog-names.spec.ts` `local` 13 passed, 3 skipped (the cloud
+scans); `cloud` 15 passed, 1 skipped (the local Dexie test).
+
+**A template with the name of an item the household has is not offered in Add Item.** So a
+scan that needs the Milk row in Add Item cannot seed an item named "milk" first; the cloud
+scan creates Milk from the template, then picks Soy Milk on its Info tab.
 
 **A test for the list over the button under it** (added after the PR 6 gate, 2026-12-02):
 *user can type a package unit in the Add item dialog and press Create* types "Granola", then
-"bo" in Package unit (the list shows bottle, box, bowl right above the footer), and presses
+"bo" in Package Unit (the list shows bottle, box, bowl; since the template fill form the footer is outside the scrolling body), and presses
 `Create "Granola"` with a NORMAL click; the Info tab must show `bo`. Do not add `force: true`
 or an Escape first: the test is that a person can press the button. With the list as a
 popover on top of the page (or `absolute z-50` in the flow) the click times out with

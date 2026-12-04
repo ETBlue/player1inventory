@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApplyTemplateDialog } from '@/components/item/ApplyTemplateDialog'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
-import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
+import {
+  useNameTemplateFill,
+  useTemplateSuggestions,
+} from '@/components/shared/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
@@ -11,7 +13,6 @@ import {
 } from '@/hooks/useSaveControl'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
-import type { TemplateSuggestion } from '@/lib/templateSuggestions'
 import type { LocalizedNames, Vendor } from '@/types'
 
 interface VendorInfoFormProps {
@@ -46,7 +47,8 @@ interface VendorInfoFormProps {
    * Show the vendor template list under the name while the person types
    * (catalog names, plan task P.2). The caller passes
    * `usePermissions().canEditCatalog`, so a household member never gets it.
-   * Off on a read-only form. A pick does not change the name.
+   * Off on a read-only form. A pick fills the name, and "Was: …" under it
+   * names the saved name (template fill form, task F.6).
    */
   templateSuggestions?: boolean
 }
@@ -66,23 +68,26 @@ export function VendorInfoForm({
   // The whole name map: the app-language field and the "Other languages"
   // fold both edit it (catalog names, plan task F.2)
   const [names, setNames] = useState<LocalizedNames>(() => rowNames(vendor))
-  // The picked template (catalog names tasks P.2 and P.3). A pick does not
-  // change the name: it opens the apply dialog, and Apply writes the chosen
-  // names into this form as unsaved changes. Cancel changes nothing.
-  const [pickedTemplate, setPickedTemplate] =
-    useState<TemplateSuggestion<'vendor'> | null>(null)
-  // The name input: the apply dialog puts the focus back here
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  // The saved map: the old value of the "Was" line (design T1)
+  const saved = rowNames(vendor)
+  // A template pick fills the name and opens the fold (template fill form,
+  // task F.6; design T6, T12)
+  const fill = useNameTemplateFill({
+    names,
+    setNames,
+    saved,
+    createForm: false,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'vendor',
     value: names,
     onChange: setNames,
-    onPick: templateSuggestions ? setPickedTemplate : undefined,
+    onPick: templateSuggestions ? fill.onPick : undefined,
     enabled: !readOnly,
   })
 
   // Every language counts, so a change in the fold alone is unsaved too
-  const isDirty = !sameNames(names, rowNames(vendor))
+  const isDirty = !sameNames(names, saved)
   // Required only when no language has a name (decision D5)
   const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
@@ -119,13 +124,15 @@ export function VendorInfoForm({
     >
       {/* No `capitalize`: vendor names keep their own casing */}
       <LocalizedNameField
-        ref={nameInputRef}
         id="vendor-name"
         label={t('common.nameLabel')}
         value={names}
         autoFocus={!readOnly}
         readOnly={readOnly}
         error={nameError}
+        description={fill.description}
+        foldOpen={fill.foldOpen}
+        onFoldOpenChange={fill.onFoldOpenChange}
         // `onChange`, the combobox props and the template list
         {...nameSuggestions}
       />
@@ -139,16 +146,6 @@ export function VendorInfoForm({
           {t('common.save')}
         </Button>
       )}
-      <ApplyTemplateDialog
-        returnFocusRef={nameInputRef}
-        entry={pickedTemplate}
-        current={{ names }}
-        onApply={(next) => {
-          setNames(next.names)
-          setPickedTemplate(null)
-        }}
-        onCancel={() => setPickedTemplate(null)}
-      />
     </form>
   )
 }

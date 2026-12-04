@@ -229,7 +229,7 @@ describe('Activity page', () => {
     expect(
       screen.getByRole('link', { name: 'Back to the household' }),
     ).toHaveAttribute('href', '/settings/household')
-    // `LoadingSpinner` has no role; its icon spins
+    // No spinner: `LoadingSpinner`'s icon is the only `.animate-spin` here
     expect(document.querySelector('.animate-spin')).toBeNull()
     expect(screen.queryByRole('list')).toBeNull()
   })

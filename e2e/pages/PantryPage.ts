@@ -14,8 +14,22 @@ export class PantryPage {
   }
 
   async clickAddItem() {
-    // The add-item button uses aria-label="Add item" (src/routes/index.tsx:201)
-    await this.page.getByRole('button', { name: 'Add item' }).click()
+    // The add-item button's name is t('pantry.addItem'): "Add item" or, in a
+    // TW app, 加入品項 (src/components/pantry/PantryListView.tsx)
+    await this.page
+      .getByRole('button', { name: /^(Add item|加入品項)$/ })
+      .click()
+  }
+
+  getAddItemNameInput(): Locator {
+    // The Add Item name field: a combobox labelled t('common.nameLabel'),
+    // "Name" or 名稱 (src/components/item/NewItemDialog/NewItemDialog.tsx).
+    // Named on purpose: since the template fill form the dialog has a second
+    // combobox, the package unit field, so an unnamed `getByRole('combobox')`
+    // is a strict mode violation.
+    return this.page
+      .getByRole('dialog')
+      .getByRole('combobox', { name: /^(Name|名稱)$/ })
   }
 
   async searchFor(name: string) {
@@ -45,8 +59,10 @@ export class PantryPage {
   }
 
   getGroupCard(name: string): Locator {
-    // GroupCard's clickable body: role="button" aria-label={name}
-    // (src/components/shared/GroupCard/GroupCard.tsx:56-57).
+    // GroupCard's clickable body: role="button", named by the group name
+    // only (aria-labelledby on the title, in
+    // src/components/shared/GroupCard/GroupCard.tsx). The totals and counts
+    // are its description, not its name, so `exact: true` still matches.
     // The unfiled buckets carry literal names: "Unsorted" (shelf group-by,
     // ShelfGroupView.tsx:217), "No vendor" (VendorGroupView.tsx:113) and
     // "Not added to recipe" (RecipeGroupView.tsx:123).

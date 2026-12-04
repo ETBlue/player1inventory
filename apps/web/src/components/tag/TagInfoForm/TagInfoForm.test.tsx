@@ -167,3 +167,138 @@ describe('TagInfoForm', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false)
   })
 })
+
+// Template fill form, plan task F.6: a pick fills the name (design T1, T6,
+// T12). The edit page shows "Was: …"; the Add Tag dialog (`fold={false}`)
+// turns the fold on and opens it.
+describe('TagInfoForm template fill (F.6)', () => {
+  async function pickFrozen(user: ReturnType<typeof userEvent.setup>) {
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.clear(box)
+    await user.type(box, '冷凍')
+    await user.click(screen.getByRole('option', { name: 'Frozen · 冷凍' }))
+    return box
+  }
+
+  it('user picks a tag template on the tag Info page and sees the old name under it', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <TagInfoForm
+        tag={{ ...baseTag, name: 'Cold', names: { en: 'Cold' } }}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={onSave}
+        templateSuggestions
+      />,
+    )
+    const box = await pickFrozen(user)
+    expect(box).toHaveValue('Frozen')
+    expect(screen.getByText('Was: Cold')).toBeInTheDocument()
+
+    // Save moves the saved baseline, so the line goes
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ names: { en: 'Frozen', tw: '冷凍' } }),
+    )
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+  })
+
+  it('user sees the old name again after a save that failed', async () => {
+    // Given the tag Cold, and a save that fails
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('offline'))
+    render(
+      <TagInfoForm
+        tag={{ ...baseTag, name: 'Cold', names: { en: 'Cold' } }}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={onSave}
+        templateSuggestions
+      />,
+    )
+    await pickFrozen(user)
+    expect(screen.getByText('Was: Cold')).toBeInTheDocument()
+
+    // When the person saves and the save fails
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledTimes(1)
+
+    // Then the edit is unsaved again, and so is its "Was" line
+    expect(await screen.findByText('Was: Cold')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled()
+  })
+
+  it('a name typed after a save shows no old name, also when the save kept the name', async () => {
+    // Given the tag Cold, with a parent to choose
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    const { container } = render(
+      <TagInfoForm
+        tag={{ ...baseTag, name: 'Cold', names: { en: 'Cold' } }}
+        tagTypes={tagTypes}
+        parentOptions={[
+          { id: 'tag-food', name: 'Food', typeId: 'type-1', depth: 0 },
+        ]}
+        onSave={onSave}
+        templateSuggestions
+      />,
+    )
+    // When the person picks Frozen, then types the old name back in both
+    // languages (so the name is the saved one again)
+    const box = await pickFrozen(user)
+    expect(container.querySelector('details')).toHaveAttribute('open')
+    await user.clear(screen.getByLabelText('Name (Traditional Chinese)'))
+    await user.clear(box)
+    await user.type(box, 'Cold')
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+
+    // And changes the parent and saves: the save keeps the name
+    await user.click(screen.getByRole('combobox', { name: /parent/i }))
+    await user.click(await screen.findByRole('option', { name: 'Food' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ names: { en: 'Cold' }, parentId: 'tag-food' }),
+    )
+
+    // Then a name typed by hand after the save shows no "Was" line: the
+    // pick was before the save (design T4)
+    await user.clear(box)
+    await user.type(box, 'Ice')
+    expect(box).toHaveValue('Ice')
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+  })
+
+  it('user picks a tag template in the Add Tag dialog and sees both names in the open fold', async () => {
+    // Given the Add Tag form: a blank tag and no fold
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const { container } = render(
+      <TagInfoForm
+        tag={{ id: '', name: '', typeId: 'type-1' }}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={onSave}
+        fold={false}
+        templateSuggestions
+      />,
+    )
+    expect(container.querySelector('details')).toBeNull()
+
+    // When the person picks Frozen
+    await pickFrozen(user)
+
+    // Then the fold is on and open, with the TW name, and no "Was" line
+    expect(container.querySelector('details')).toHaveAttribute('open')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '冷凍',
+    )
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+
+    // And the create sends both names
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ names: { en: 'Frozen', tw: '冷凍' } }),
+    )
+  })
+})

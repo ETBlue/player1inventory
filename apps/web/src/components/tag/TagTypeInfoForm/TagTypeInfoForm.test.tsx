@@ -106,3 +106,58 @@ describe('TagTypeInfoForm', () => {
     expect(onDirtyChange).toHaveBeenCalledWith(true)
   })
 })
+
+// Template fill form, plan task F.6 (design T1, T6, T12)
+describe('TagTypeInfoForm template fill (F.6)', () => {
+  async function pickPreservation(user: ReturnType<typeof userEvent.setup>) {
+    const box = screen.getByRole('combobox', { name: /^name$/i })
+    await user.clear(box)
+    await user.type(box, '保存')
+    await user.click(
+      screen.getByRole('option', { name: 'Preservation · 保存方式' }),
+    )
+    return box
+  }
+
+  it('user picks a tag type template when creating a tag type', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const { container } = render(
+      <TagTypeInfoForm onSave={onSave} templateSuggestions />,
+    )
+    expect(container.querySelector('details')).toBeNull()
+
+    const box = await pickPreservation(user)
+
+    expect(box).toHaveValue('Preservation')
+    expect(container.querySelector('details')).toHaveAttribute('open')
+    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+      '保存方式',
+    )
+    expect(screen.queryByText(/^Was:/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        names: { en: 'Preservation', tw: '保存方式' },
+      }),
+    )
+  })
+
+  it('user picks a tag type template when editing and sees the old name', async () => {
+    const user = userEvent.setup()
+    render(
+      <TagTypeInfoForm
+        tagType={{
+          id: 'type-1',
+          name: 'Storage',
+          names: { en: 'Storage' },
+          color: TagColor.blue,
+        }}
+        onSave={vi.fn()}
+        templateSuggestions
+      />,
+    )
+    await pickPreservation(user)
+    expect(screen.getByText('Was: Storage')).toBeInTheDocument()
+  })
+})

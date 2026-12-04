@@ -28,7 +28,7 @@ describe('suggest', () => {
     const milk = rows.find((row) => row.key === 'milk')
     expect(milk?.kind).toBe('item')
     expect(milk?.names).toEqual({ en: 'Milk', tw: '牛奶' })
-    // The whole template row comes with it, for the apply dialog (P.3)
+    // The whole template row comes with it, for `templateFill`
     expect(milk?.template).toBe(templateItems.find((i) => i.key === 'milk'))
   })
 

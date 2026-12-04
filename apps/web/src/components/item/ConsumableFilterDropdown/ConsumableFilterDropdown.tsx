@@ -1,4 +1,5 @@
 import { ChevronDown, Cookie } from 'lucide-react'
+import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,6 +20,11 @@ interface ConsumableFilterDropdownProps {
   onChange: (value: ConsumableFilter) => void
   /** When given, each choice shows how many of these items it keeps. */
   items?: Item[]
+  /**
+   * The menu button. `AddShelfDialog` uses it to put focus back after the
+   * question a choice opens: the menu item that opened it is gone by then.
+   */
+  triggerRef?: Ref<HTMLButtonElement>
 }
 
 const CHOICES: ConsumableFilter[] = ['all', 'consumable', 'notConsumable']
@@ -32,6 +38,7 @@ export function ConsumableFilterDropdown({
   value,
   onChange,
   items,
+  triggerRef,
 }: ConsumableFilterDropdownProps) {
   const { t } = useTranslation()
   const labels: Record<ConsumableFilter, string> = {
@@ -45,6 +52,7 @@ export function ConsumableFilterDropdown({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={triggerRef}
           variant={active ? 'neutral' : 'neutral-ghost'}
           size="xs"
           className="gap-1"

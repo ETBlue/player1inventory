@@ -1,11 +1,16 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { screen, userEvent } from 'storybook/test'
-import type { ItemSettingsPlan } from '@/lib/itemSettingsChange'
+import {
+  type ItemSettingsPlan,
+  planItemSettingsChange,
+  type StockSettingsValues,
+} from '@/lib/itemSettingsChange'
 import {
   EDITABLE_SETTINGS,
   READ_ONLY_SETTINGS,
 } from '@/test/quickUpdateSettings'
+import type { PantryItem } from '@/types'
 import {
   mockDualUnitItem,
   mockItem,
@@ -207,15 +212,86 @@ export const SettingsReadOnly: Story = {
   play: openSettings,
 }
 
-// An item tracked in a measurement unit: Consumable cannot be turned off
-// here, and a line says to use the Info tab (owner decision P1).
-export const SettingsMeasurementLocked: Story = {
-  name: 'Stock settings — Consumable locked (measurement item)',
+// Milk tracked in ml, 500 ml per bottle, stocked in the Kitchen (the
+// active location) and in my Garage. For the two stories below.
+const MILK_IN_ML: PantryItem = {
+  ...mockItem,
+  id: 'milk',
+  name: 'Milk',
+  packageUnit: 'bottle',
+  measurementUnit: 'ml',
+  amountPerPackage: 500,
+  targetUnit: 'measurement',
+  locationId: 'loc-kitchen',
+  consumeAmount: 100,
+  targetQuantity: 1000,
+  refillThreshold: 500,
+  packedQuantity: 2,
+  unpackedQuantity: 250,
+}
+
+// The real plan builder for Milk, so the confirm shows the real converted
+// amounts (no second copy of the rule in a story).
+const MILK_SETTINGS = {
+  ...EDITABLE_SETTINGS,
+  plan: (next: StockSettingsValues) =>
+    planItemSettingsChange({
+      item: MILK_IN_ML,
+      next,
+      recipes: [],
+      stocks: [
+        {
+          locationId: 'loc-kitchen',
+          unpackedQuantity: 250,
+          targetQuantity: 1000,
+          refillThreshold: 500,
+        },
+        {
+          locationId: 'loc-garage',
+          unpackedQuantity: 100,
+          targetQuantity: 1500,
+          refillThreshold: 400,
+        },
+      ],
+      locations: [
+        { id: 'loc-kitchen', name: 'Kitchen' },
+        { id: 'loc-garage', name: 'my Garage' },
+      ],
+      language: 'en',
+    }),
+}
+
+// Settings open on a phone (owner request 2026-12-04, decision Q1): the
+// dialog body scrolls, and Cancel and Update stay at the bottom. The
+// Advanced Stock Settings section is open, under the household line.
+export const SettingsOpenOnPhone: Story = {
+  name: 'Stock settings — open on a phone',
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
   args: {
-    item: mockDualUnitItem,
+    item: MILK_IN_ML,
     isOpen: true,
+    settingsAccess: { ...EDITABLE_SETTINGS, scope: 'household' },
   },
   play: openSettings,
+}
+
+// An item tracked in ml can be made not consumable here (decisions Q3,
+// Q4): the dialog moves it to whole bottles, and Update shows the converted
+// amounts of every location before anything is saved.
+export const MeasurementNotConsumable: Story = {
+  name: 'Stock settings — measurement item, Consumable off',
+  args: {
+    item: MILK_IN_ML,
+    isOpen: true,
+    settingsAccess: MILK_SETTINGS,
+  },
+  play: async () => {
+    await openSettings()
+    await userEvent.click(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  },
 }
 
 // Opens the section, types a new package unit and presses Update: the

@@ -188,6 +188,26 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       refetch: vi.fn(),
     }),
     useCreateItemMutation: () => [mockCreateItem, { loading: false }],
+    // The Add Item Tags section reads the tag lists, and Create can make
+    // template tags (template fill form tasks F.9 and F.10)
+    useGetTagsQuery: () => ({
+      data: { tags: [] },
+      loading: false,
+      error: undefined,
+    }),
+    useGetTagTypesQuery: () => ({
+      data: { tagTypes: [] },
+      loading: false,
+      error: undefined,
+    }),
+    useCreateTagMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      { loading: false },
+    ],
+    useCreateTagTypeMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      { loading: false },
+    ],
     useAddItemToLocationMutation: () => [mockAddItemToLocation, {}],
     // `useCreateItem` mounts this unconditionally since Task 9 — a hook cannot
     // sit behind the mode branch — so it needs a stub here too.
@@ -425,9 +445,11 @@ describe('NewItemDialog — cloud mode', () => {
     ])
   })
 
-  it('user picks a unit, then types another, and the create sends only the typed language', async () => {
-    // Given an EN app. The field has no fold, so the person cannot see a TW
-    // unit (catalog names, review of task F.3)
+  it('user picks a unit, then types another, and the create keeps the other language', async () => {
+    // Given an EN app. Since template fill form task F.9 the field is the
+    // Info tab's, with an "Other languages" fold (design T26), so the person
+    // can see the TW unit. Typing edits the EN unit only, like on the Info
+    // tab. (Before, the field had no fold and typing dropped the TW unit.)
     mockCreateItem.mockRejectedValue(forbiddenError())
     const user = userEvent.setup()
     renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
@@ -442,15 +464,22 @@ describe('NewItemDialog — cloud mode', () => {
     await user.click(screen.getByRole('option', { name: 'bottle · 瓶' }))
     await user.clear(unit)
     await user.type(unit, 'tin')
+    // The fold shows the TW unit the create will keep
+    expect(
+      screen.getByRole('textbox', {
+        name: /package unit \(traditional chinese\)/i,
+      }),
+    ).toHaveValue('瓶')
     await user.click(await screen.findByRole('button', { name: /create/i }))
 
-    // Then the create sends "tin" only, not the hidden 瓶
+    // Then the create sends "tin" and the TW unit the fold shows
     await waitFor(() => expect(mockCreateItem).toHaveBeenCalledTimes(1))
     const [{ variables }] = callArgs(mockCreateItem.mock, 0) as [
       { variables: { input: Record<string, unknown> } },
     ]
     expect(variables.input.packageUnitNames).toEqual([
       { lang: 'en', value: 'tin' },
+      { lang: 'tw', value: '瓶' },
     ])
   })
 

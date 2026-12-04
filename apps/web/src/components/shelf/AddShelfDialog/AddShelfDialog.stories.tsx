@@ -30,6 +30,8 @@ const meta: Meta<typeof AddShelfDialog> = {
 export default meta
 type Story = StoryObj<typeof AddShelfDialog>
 
+// The filter type shows the filter dropdowns, the Consumable dropdown last
+// (shelf consumable decision C20)
 export const FilterType: Story = {
   name: 'Filter type (default)',
 }

@@ -487,8 +487,8 @@ working.
 #450 can add a language with no migration. **Cost:** a frozen copy of about 176 name pairs in
 one migration; three mirror columns until the cleanup PR; 6 more GraphQL fields.
 
-**As built (2026-11-29):** tasks S.1 to S.7 are done on this branch; not merged, not
-deployed. See *As built: PR 2* in the design for the full record. What differs from this
+**As built (2026-11-29):** tasks S.1 to S.7 are done on this branch. Merged (#458) and
+deployed in release #459 (merge `eb697c3e`). See *As built: PR 2* in the design for the full record. What differs from this
 plan:
 
 - 13 create/update writers, not 12: `applyUnitSwitch` shares `buildItemUpdateData` with

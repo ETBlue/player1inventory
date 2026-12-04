@@ -68,7 +68,7 @@ describe('create dialogs store the name under the app language (F.2)', () => {
         'Milk',
       )
       await user.type(
-        screen.getByLabelText(i18n.t('items.addDialog.packageUnitLabel')),
+        screen.getByLabelText(i18n.t('items.form.packageUnit.label')),
         'bottle',
       )
       await user.click(
@@ -168,12 +168,12 @@ describe('create dialogs store the name under the app language (F.2)', () => {
         />,
       )
 
-      // The dialog's text is English in both languages (hardcoded)
+      // The dialog's own text is TW since 2026-12-03
       await user.type(
-        screen.getByRole('textbox', { name: 'Name' }),
+        screen.getByRole('textbox', { name: '名稱' }),
         'Breakfast',
       )
-      await user.click(screen.getByRole('button', { name: 'Create Shelf' }))
+      await user.click(screen.getByRole('button', { name: '新增貨架' }))
 
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
       expect(callArgs(onSubmit.mock)[0]).toMatchObject({
@@ -190,7 +190,7 @@ describe('create dialogs store the name under the app language (F.2)', () => {
           onSubmit={vi.fn()}
         />,
       )
-      expect(screen.getByText('Name is required')).toBeInTheDocument()
+      expect(screen.getByText('Name is required.')).toBeInTheDocument()
     })
   })
 

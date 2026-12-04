@@ -172,9 +172,9 @@ function toCreateItemInput(input: ItemMutationInput): CreateItemInput {
     estimatedDueDays: input.estimatedDueDays,
     expirationThreshold: input.expirationThreshold,
     expirationMode: input.expirationMode,
-    // Absent from every create form today, so `undefined`, and the server
-    // writes its default, `true`. Listed so a form that grows the switch
-    // cannot have its value dropped.
+    // Add Item sends it since the template fill form (design T15). A create
+    // that leaves it out sends `undefined`, and the server writes its
+    // default, `true`.
     consumable: input.consumable,
   }
   // Safe to widen: the `undefined`s this shape may carry never reach the wire
@@ -863,7 +863,9 @@ export function stockListRefetches(locationId: string): RefetchAfterWrite[] {
 const CLOUD_ADD_RETURNED_NO_STOCK =
   'addItemToLocation resolved without an ItemStock — the item was not stocked.'
 
-function evictStockLists(cache: ApolloCache) {
+// Exported for `useApplyShelfFilterPicks`: "Mark as not consumable" from a
+// shelf converts stock rows the same way a unit switch does.
+export function evictStockLists(cache: ApolloCache) {
   cache.evict({ id: 'ROOT_QUERY', fieldName: 'itemStocks' })
   cache.evict({ id: 'ROOT_QUERY', fieldName: 'itemStocksForItem' })
   cache.gc()

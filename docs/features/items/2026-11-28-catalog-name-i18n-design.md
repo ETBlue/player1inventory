@@ -591,6 +591,9 @@ person sees suggestions and chooses what to apply.
 
 ### The apply dialog
 
+> **Replaced by the template fill form** ([`2026-12-04-template-fill-form-design.md`](2026-12-04-template-fill-form-design.md), built 2026-12-04). There is no apply dialog any more: a pick fills the form, and a "Was: …" line shows the old value. This section is kept as the record of PR 6.
+
+
 The dialog shows what would change, and the person chooses. Nothing is applied without
 that choice.
 
@@ -635,6 +638,9 @@ that choice.
 - **Cancel** changes nothing.
 
 ### Tags that do not exist yet
+
+> **Replaced by the template fill form** ([`2026-12-04-template-fill-form-design.md`](2026-12-04-template-fill-form-design.md), built 2026-12-04). There is no second dialog any more: Add Item shows a missing template tag as a "new" badge with a note, and Create makes it before the item. This section is kept as the record of PR 6.
+
 
 - A chosen template tag "exists" when a household tag matches it by `namesEqual` on either
   template name. When more than one tag matches, the one under the template's tag type wins.
@@ -814,7 +820,8 @@ enough. Both come after PR B of the relations Save.
 ## As built: PR 6 (template suggestions)
 
 Built on `feature/catalog-name-i18n-suggestions`, from `develop` at `1967380b` (PR 5 merged as
-#471). **Not merged, not deployed.** Owner decision: PR 3 to PR 6 and #460 ship in ONE
+#471). **Merged (#473, merge `9c744a71`) and deployed in release #476 (merge `73766876`).** (This said "Not
+merged, not deployed" until 2026-12-03.) Owner decision: PR 3 to PR 6 and #460 ship in ONE
 release. Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks P.1 to P.5; each task has an *As
 built / corrections* block there.
 
@@ -923,7 +930,8 @@ points left after the third round are closed by D24 to D27 (fourth round, 2026-1
 
 ## As built: PR 1 (template)
 
-Built on `feature/catalog-name-i18n-template`, 2026-11-29. **Not merged, not deployed.**
+Built on `feature/catalog-name-i18n-template`, 2026-11-29. **Merged (#456, merge `0d78841b`) and
+deployed in release #459.** (This said "Not merged, not deployed" until 2026-12-03.)
 Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks T.1 to T.6.
 
 **What was built:**
@@ -1106,7 +1114,8 @@ error text alone does not prove that.
 
 Built on `feature/catalog-name-i18n-web-data`, from `develop` at `eb697c3e` (PR 2 merged and
 deployed), rebased onto `develop` twice on 2026-11-30 (it now holds the mirror fix #460).
-**Not merged, not deployed.** Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks W.1 to
+**Merged (#464, merge `dc4cdd2f`) and deployed in release #476 (merge `73766876`).** Plan:
+`2026-11-29-catalog-name-i18n-plan.md`, tasks W.1 to
 W.7. Each task has an *As built / corrections* block there; this section is the summary.
 
 **What was built:**
@@ -1154,8 +1163,8 @@ with one. PR 4 can read `names` everywhere. **Cost:** four new small modules in
   user who onboards locally and then signs in copies the template rows in TW only. The owner
   chose to close it in PR 4 task D.5.
 - `names` is optional in the types until PR 4.
-- The mirror fix (#460) is merged into `develop` but not released. PR 3's local writers
-  already follow it; the production server does not until the next release.
+- The mirror fix (#460) was merged into `develop` but not released when PR 3 was built. PR 3's
+  local writers already follow it. The production server follows it since release #476 (merge `73766876`).
 - `useCreateVendor` with a map mirrors the EN name first. No caller passes a map in PR 3;
   PR 5 must not ship before PR 4.
 
@@ -1201,7 +1210,8 @@ between about 30 and 60 (a shared machine): `local` 222 passed and 13 skipped (7
 
 Built on `feature/catalog-name-i18n-web-display`, from `develop` at `dc4cdd2f` (PR 3 merged),
 rebased onto `develop` at `fb1f6859` on 2026-11-30 (it holds the PR format #465 and the Back
-plan #466). **Not merged, not deployed.** Owner decision: PR 3 and PR 4 ship in the SAME
+plan #466). **Merged (#469, merge `00268bbf`) and deployed in release #476 (merge `73766876`).** Owner
+decision: PR 3 and PR 4 ship in the SAME
 release, with the mirror fix #460. Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks D.1
 to D.6; each task has an *As built / corrections* block there.
 
@@ -1265,7 +1275,7 @@ hand.
 ## As built: PR 5 (web form)
 
 Built on `feature/catalog-name-i18n-form`, from `develop` at `0295794d` (PR 4 merged as #469).
-**Not merged, not deployed.** Owner decision: PR 3 to PR 6 and #460 ship in ONE release.
+**Merged (#471, merge `1967380b`) and deployed in release #476 (merge `73766876`).** Owner decision: PR 3 to PR 6 and #460 ship in ONE release.
 Plan: `2026-11-29-catalog-name-i18n-plan.md`, tasks F.1 to F.5; each task has an *As built /
 corrections* block there.
 

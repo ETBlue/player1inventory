@@ -9,6 +9,7 @@ import {
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { seedRows } from '../helpers/locationSeed'
+import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
 
 // The axe rule set (`WCAG_AA_TAGS`, `AXE_RUN_OPTIONS`, `AXE_OPTIONS`) lives in
@@ -926,16 +927,24 @@ async function dialogSelector(
   return `[id="${id}"]`
 }
 
-// Scan, in a household with no tags: the Add item dialog with "milk" typed
-// (its inline list shows the "Suggested names" group), the apply dialog of
-// the Milk template, then the create tags dialog (Milk's two tags are
-// missing). Each dialog has a filled primary button, so `checkDialogA11y`
-// (the known `opacity-90` contrast defect, `e2e/helpers/axe.ts`).
-async function scanTemplateDialogs(page: import('@playwright/test').Page) {
+// Scan the template fill form (template fill form task F.12), in a
+// household with one item and no tags:
+// 1. Add Item with "milk" typed (its inline list shows the "Suggested names"
+//    group);
+// 2. Add Item after the Milk pick: the name fold open, two NEW tag types
+//    as tag menus (one per type, design B14), and the note; then the
+//    Category menu open, scanned alone (while a Radix menu is open, the
+//    rest of the page is aria-hidden);
+// 3. the seeded item's Info tab after a pick, with its "Was" line.
+// Add Item has a filled primary button, so `checkDialogA11y` (the known
+// `opacity-90` contrast defect).
+async function scanTemplateFill(page: import('@playwright/test').Page) {
+  const itemId = await seedItem(page)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Add item' }).click()
-  await page.getByRole('dialog').getByRole('combobox').first().fill('milk')
+  const addDialog = page.getByRole('dialog')
+  await new PantryPage(page).getAddItemNameInput().fill('milk')
   await expect(
     page.getByRole('group', { name: 'Suggested names' }),
   ).toBeVisible()
@@ -943,18 +952,42 @@ async function scanTemplateDialogs(page: import('@playwright/test').Page) {
   await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
 
   await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
-  const applyName = 'Use template: Milk · 牛奶'
+  const categoryMenu = addDialog.getByRole('button', {
+    name: 'Category (new): Drinks (new)',
+    exact: true,
+  })
+  await expect(categoryMenu).toBeVisible()
   await expect(
-    page.getByRole('dialog', { name: applyName, exact: true }),
+    addDialog.getByText(
+      'When you press Create, these are added to the household too:',
+    ),
   ).toBeVisible()
-  await checkDialogA11y(page, await dialogSelector(page, applyName))
+  await expect(addDialog.locator('details').first()).toHaveAttribute('open', '')
+  await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
 
-  await page.getByRole('button', { name: 'Apply', exact: true }).click()
-  const tagsName = 'Create tags from the template?'
+  // The Category menu open: Food & Dining (new) off, Drinks (new) on
+  await categoryMenu.click()
   await expect(
-    page.getByRole('dialog', { name: tagsName, exact: true }),
-  ).toBeVisible()
-  await checkDialogA11y(page, await dialogSelector(page, tagsName))
+    page.getByRole('menuitemcheckbox', { name: 'Drinks new', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true')
+  await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+  // Escape closes the menu only, and the focus goes back to its button
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(categoryMenu).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await page.goto(`/items/${itemId}/`)
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('combobox', { name: /^name$/i }).fill('Soy')
+  await page
+    .getByRole('listbox', { name: 'Suggested names' })
+    .getByRole('option', { name: 'Soy Milk · 豆漿', exact: true })
+    .click()
+  await expect(page.locator('#name-was')).toHaveText('Was: test item')
+  await expect(page.locator('#name')).toHaveValue('Soy Milk')
+  await injectAxe(page)
+  await checkA11y(page, undefined, AXE_OPTIONS)
 }
 
 // The template list of a plain name field (`TemplateSuggestions`, in the page
@@ -1229,13 +1262,15 @@ test.describe('detail page a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  // Catalog names PR 6 (task P.5): the template list and the two dialogs
-  test('user can view the template suggestion dialogs without accessibility violations', async ({
+  // Catalog names PR 6 (task P.5), rewritten for the template fill form
+  // (task F.12): the template list, the filled Add Item and the Info tab
+  test('user can view the template fill without accessibility violations', async ({
     page,
   }) => {
-    // Given a household with no tags: the list, the apply dialog and the
-    // create tags dialog, scanned in turn, have no violations
-    await scanTemplateDialogs(page)
+    // Given a household with one item and no tags: Add Item with the list,
+    // Add Item after the pick and the Info tab with a "Was" line, scanned in
+    // turn, have no violations
+    await scanTemplateFill(page)
   })
 
   test('user can view the tag name suggestion list without accessibility violations', async ({
@@ -1809,12 +1844,12 @@ test.describe('dark mode a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  test('user can view the template suggestion dialogs without accessibility violations in dark mode', async ({
+  test('user can view the template fill without accessibility violations in dark mode', async ({
     page,
   }) => {
-    // Given dark mode and a household with no tags: the list, the apply
-    // dialog and the create tags dialog have no violations
-    await scanTemplateDialogs(page)
+    // Given dark mode: Add Item with the list, Add Item after the pick and
+    // the Info tab with a "Was" line have no violations
+    await scanTemplateFill(page)
   })
 
   test('user can view the tag name suggestion list without accessibility violations in dark mode', async ({
@@ -1903,8 +1938,9 @@ test.describe('mobile viewport a11y', () => {
     // Given the user navigates to the settings page on a mobile viewport
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
-    // On mobile `/settings` is the accordion (it redirects only on desktop):
-    // 🏠 "My data" is open and lists its links, 👤 "Preferences" is closed
+    // On mobile `/settings` is the accordion (it redirects only on desktop).
+    // Both items start open (owner request, 2026-12-04): 🏠 "My data" lists
+    // its links, 👤 "Preferences" shows the theme, language and data mode
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('button', { name: 'My data' })).toHaveAttribute(
       'aria-expanded',
@@ -1913,7 +1949,8 @@ test.describe('mobile viewport a11y', () => {
     await expect(page.getByRole('link', { name: /Locations/ })).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Preferences' }),
-    ).toHaveAttribute('aria-expanded', 'false')
+    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText('Theme', { exact: true })).toBeVisible()
     // Settings pages have no bottom bar on mobile since 2026-11-23. The way
     // out is the Back icon in the top bar, so the scan covers it.
     await expect(page.getByRole('button', { name: 'Back' })).toBeVisible()
@@ -1928,17 +1965,20 @@ test.describe('mobile viewport a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  test('user can view the open preferences section of settings without accessibility violations on mobile', async ({
+  test('user can view the settings page with both sections closed without accessibility violations on mobile', async ({
     page,
   }) => {
-    // Given the settings accordion on a mobile viewport, with 👤
-    // "Preferences" opened (the same panel as the desktop user sidebar)
+    // Given the settings accordion on a mobile viewport. Both items start
+    // open (the scan above covers that), so the user closes them both
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
+    const myData = page.getByRole('button', { name: 'My data' })
     const preferences = page.getByRole('button', { name: 'Preferences' })
+    await myData.click()
     await preferences.click()
-    await expect(preferences).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByText('Theme', { exact: true })).toBeVisible()
+    await expect(myData).toHaveAttribute('aria-expanded', 'false')
+    await expect(preferences).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByText('Theme', { exact: true })).toHaveCount(0)
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)
@@ -2208,7 +2248,11 @@ test.describe('offline banner a11y', () => {
       // When the network goes away and the banner appears
       await context.setOffline(true)
       await page.reload()
-      await expect(page.getByRole('status')).toBeVisible()
+      // Filtered by its text: while the pantry loads, LoadingSpinner is a
+      // status region too (since 2026-12-03)
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Offline' }),
+      ).toBeVisible()
 
       // Then the banner has no accessibility violations
       await injectAxe(page)

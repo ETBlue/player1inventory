@@ -3,8 +3,13 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './filters.stories'
 
-const { EmptyFilters, WithTagsAndVendors, SelectionShelf, WithItemCounts } =
-  composeStories(stories)
+const {
+  EmptyFilters,
+  WithTagsAndVendors,
+  SelectionShelf,
+  WithItemCounts,
+  NotConsumable,
+} = composeStories(stories)
 
 describe('ShelfFiltersTab stories smoke tests', () => {
   it('EmptyFilters renders the no tags empty state', async () => {
@@ -34,5 +39,18 @@ describe('ShelfFiltersTab stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: /pancakes \(2\)/i }),
     ).toBeInTheDocument()
+  })
+
+  it('NotConsumable renders the chosen rule and the recipe note', async () => {
+    render(<NotConsumable />)
+    expect(
+      await screen.findByRole('radio', { name: 'Not consumable (1)' }),
+    ).toBeChecked()
+    expect(
+      screen.getByText('Recipes hold consumable items only.'),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: /pancakes \(1\)/i }),
+    ).toHaveAttribute('aria-disabled', 'true')
   })
 })

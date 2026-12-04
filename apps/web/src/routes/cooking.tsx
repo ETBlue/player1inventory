@@ -614,12 +614,25 @@ function CookingPage() {
                     {highlight(displayName(recipe), q)}
                   </Link>
                 </CardTitle>
-                {/* Chevron: toggles expand/collapse */}
+                {/* Chevron: toggles expand/collapse. `aria-expanded` says
+                    the state; the label alone ("Expand" / "Collapse") does
+                    not say that a region opens. `aria-controls` names the
+                    item list only while it is rendered: an id of an element
+                    that is not there is not a valid reference. */}
                 <Button
                   size="icon-sm"
                   variant="neutral-ghost"
                   className="shrink-0 -m-2"
-                  aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${displayName(recipe)}`}
+                  aria-expanded={isExpanded}
+                  aria-controls={
+                    isExpanded ? `recipe-items-${recipe.id}` : undefined
+                  }
+                  aria-label={t(
+                    isExpanded
+                      ? 'cooking.recipe.collapseName'
+                      : 'cooking.recipe.expandName',
+                    { name: displayName(recipe) },
+                  )}
                   onClick={() => handleToggleExpand(recipe.id)}
                 >
                   {isExpanded ? (
@@ -636,7 +649,7 @@ function CookingPage() {
                     variant="neutral-outline"
                     className="rounded-tr-none rounded-br-none"
                     size="icon"
-                    aria-label="Decrease servings"
+                    aria-label={t('cooking.recipe.decreaseServings')}
                     onClick={() => handleAdjustServings(recipe.id, -1)}
                     disabled={(sessionServings.get(recipe.id) ?? 1) <= 1}
                   >
@@ -649,7 +662,7 @@ function CookingPage() {
                     variant="neutral-outline"
                     className="rounded-tl-none rounded-bl-none"
                     size="icon"
-                    aria-label="Increase servings"
+                    aria-label={t('cooking.recipe.increaseServings')}
                     onClick={() => handleAdjustServings(recipe.id, 1)}
                   >
                     <Plus className="h-4 w-4" />
@@ -702,7 +715,7 @@ function CookingPage() {
           </Card>
         </div>
         {isExpanded && (
-          <div className="space-y-px">
+          <div id={`recipe-items-${recipe.id}`} className="space-y-px">
             {recipe.items.length === 0 && (
               <p className="text-sm text-foreground-muted px-4">
                 {t('cooking.recipe.noItems')}
