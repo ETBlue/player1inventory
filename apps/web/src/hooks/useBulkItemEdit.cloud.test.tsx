@@ -91,6 +91,21 @@ describe('useBulkItemEdit — cloud mode', () => {
     expect(result.current.access.scope).toBe('household')
   })
 
+  // Review M3 of tasks B.5 and B.6: a cached `AllItemStocks` may be old. The
+  // hook gives the rows only after a read that started when it was enabled
+  // (`refetch`, which asks the network) has answered.
+  it('gives no rows from the cache before the read it starts has answered', async () => {
+    const { result } = renderHook(
+      () => useBulkItemEdit(['item-a'], { enabled: true }),
+      { wrapper },
+    )
+    // The stub answers at once from its "cache", but the hook waits
+    expect(result.current.access.stocksByItem).toBeUndefined()
+    await waitFor(() =>
+      expect(result.current.access.stocksByItem).toBeDefined(),
+    )
+  })
+
   it('a household member gets no catalog sections and the member note', async () => {
     // Given the caller is a household member
     cloudServer.queries.useGetHouseholdQuery = {

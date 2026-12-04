@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getItemStocksForItems } from '@/db/operations'
 import { useAllItemStocksQuery } from '@/generated/graphql'
 import { bulkCanEditCatalog } from '@/lib/bulkItemEdit'
@@ -95,8 +95,50 @@ export function useBulkItemEdit(
     fetchPolicy: 'cache-and-network',
   })
 
+  // A cached copy of the rows may be old: cloud `cache-and-network` answers
+  // from the cache first, local TanStack data stays fresh for minutes, and a
+  // log write does not invalidate it. A Consumable off planned from an old
+  // copy can miss an opened pack (review M3 of tasks B.5 and B.6). So each
+  // time the hook is enabled (the dialog opens) it reads the rows again
+  // (`refetch` asks the network, or Dexie), and gives no rows until that
+  // read has answered. Live updates while it stays open still come through.
+  const [session, setSession] = useState(0)
+  const [wasEnabled, setWasEnabled] = useState(enabled)
+  if (enabled !== wasEnabled) {
+    setWasEnabled(enabled)
+    if (enabled) setSession((n) => n + 1)
+  }
+  const [freshRead, setFreshRead] = useState<{
+    session: number
+    ok: boolean
+  } | null>(null)
+  const refetchStocks = isCloud ? cloud.refetch : local.refetch
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one read per session; `refetchStocks` changes on every render
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    Promise.resolve(refetchStocks()).then(
+      (result) => {
+        const failed =
+          !!result && typeof result === 'object' && 'isError' in result
+            ? !!result.isError
+            : false
+        if (live) setFreshRead({ session, ok: !failed })
+      },
+      () => {
+        if (live) setFreshRead({ session, ok: false })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [enabled, session, isCloud])
+  const fresh = freshRead?.session === session && freshRead.ok
+  const freshFailed = freshRead?.session === session && !freshRead.ok
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `idsKey` stands for `itemIds`
   const stocksByItem = useMemo(() => {
+    if (!fresh) return undefined
     if (isCloud) {
       if (!cloud.data) return undefined
       const rows = cloud.data.allItemStocks.map((row) =>
@@ -105,9 +147,10 @@ export function useBulkItemEdit(
       return groupByItem(rows, itemIds)
     }
     return local.data ? groupByItem(local.data, itemIds) : undefined
-  }, [isCloud, cloud.data, local.data, idsKey])
+  }, [fresh, isCloud, cloud.data, local.data, idsKey])
 
-  const stocksFailed = isCloud ? !!cloud.error && !cloud.data : local.isError
+  const stocksFailed =
+    freshFailed || (isCloud ? !!cloud.error && !cloud.data : local.isError)
   const readsFailed =
     (recipes === undefined && recipesFailed) ||
     (stocksByItem === undefined && stocksFailed)

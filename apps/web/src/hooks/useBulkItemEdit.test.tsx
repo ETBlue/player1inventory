@@ -100,4 +100,38 @@ describe('useBulkItemEdit — local mode', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(result.current.access.stocksByItem).toBeUndefined()
   })
+
+  // Review M3 of tasks B.5 and B.6: the stock rows must be read again when
+  // the dialog opens. A row changed with no invalidation (a log write in
+  // another place, another tab) must not be planned from the old copy.
+  it('reads the rows again each time it is enabled, and gives none from before', async () => {
+    // Given the hook enabled once, with a's home row read
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useBulkItemEdit(['a'], { enabled }),
+      { wrapper, initialProps: { enabled: true } },
+    )
+    await waitFor(() =>
+      expect(result.current.access.stocksByItem).toBeDefined(),
+    )
+    const before = result.current.access.stocksByItem
+      ?.get('a')
+      ?.find((s) => s.locationId === 'home')
+    expect(before?.unpackedQuantity).toBe(0)
+
+    // When the row changes with no invalidation, and the hook is turned off
+    // and on again (the dialog closes and opens)
+    await db.itemStocks.update('s1', { unpackedQuantity: 0.5 })
+    rerender({ enabled: false })
+    rerender({ enabled: true })
+
+    // Then it gives no rows until the new read answers, then the new row
+    expect(result.current.access.stocksByItem).toBeUndefined()
+    await waitFor(() =>
+      expect(
+        result.current.access.stocksByItem
+          ?.get('a')
+          ?.find((s) => s.locationId === 'home')?.unpackedQuantity,
+      ).toBe(0.5),
+    )
+  })
 })
