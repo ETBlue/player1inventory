@@ -115,8 +115,10 @@ extend type Mutation {
 input BulkUpdateItemsInput {
   # 1 to 200 ids, no repeats. Every id an item of the household the caller acts in.
   itemIds: [ID!]!
-  # The same change for every item. Absent key: not changed. `null` on a
-  # nullable column clears it (the `buildItemUpdateData` rule).
+  # The same change for every item. Absent key or `null`: not changed (the
+  # `buildItemUpdateData` rule; it turns `null` into "leave it" for every key
+  # of BulkItemSettingsInput, the nullable columns included. Corrected in
+  # task A.2: this said `null` clears a nullable column).
   settings: BulkItemSettingsInput
   # Per-location state at ONE location: the active location.
   locationId: ID

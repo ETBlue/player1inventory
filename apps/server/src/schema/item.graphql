@@ -41,6 +41,81 @@ extend type Mutation {
   createItem(input: CreateItemInput!): Item!
   updateItem(id: ID!, input: UpdateItemInput!): Item!
   deleteItem(id: ID!): Boolean!
+  # Many items, one change, ONE transaction (design
+  # docs/features/items/2026-12-05-bulk-edit-items-design.md, section 6).
+  # Every check runs before the transaction; a refusal writes nothing.
+  # Answers the updated items, read after the commit.
+  bulkUpdateItems(input: BulkUpdateItemsInput!): [Item!]!
+}
+
+input BulkUpdateItemsInput {
+  # 1 to 200 ids, no repeats. Every id is an item of the household the
+  # caller acts in.
+  itemIds: [ID!]!
+  # The same change for every item. Absent: no setting changes. Inside it,
+  # each key follows its own comment below.
+  settings: BulkItemSettingsInput
+  # The location `stock` writes: the active location. Sent with `stock`
+  # and only with it. Absent: no per-location change.
+  locationId: ID
+  # Per-location state at `locationId`. Every picked item must already be
+  # stocked there (a bulk edit never adds an item to a location). Absent:
+  # no per-location change.
+  stock: BulkItemStockInput
+  # Only with `settings.consumable: false`: what differs per item (an item
+  # tracked in a measurement unit moves to packages). Absent or null: none.
+  perItem: [BulkItemOverrideInput!]
+  # Each (item, location) row's numbers after Consumable off, as the user
+  # confirmed them. At most 1000. Absent or null: none.
+  stockConversions: [BulkStockConversionInput!]
+  # Full item lists of the recipes whose amounts change, the same shape
+  # `applyUnitSwitch` takes. At most 200. Absent or null: none.
+  recipeUpdates: [UnitSwitchRecipeUpdateInput!]
+}
+
+# The same item settings for every picked item. For EVERY key, absent and
+# `null` both mean "not changed". This is the `buildItemUpdateData` rule of
+# `updateItem`: it turns `null` into "leave it" for each of these keys, the
+# nullable columns (`estimatedDueDays`, `expirationThreshold`,
+# `expirationMode`) included.
+input BulkItemSettingsInput {
+  consumable: Boolean
+  consumeAmount: Float
+  # The WHOLE name map, every language (owner answer O1). An empty list
+  # clears the unit. `null` leaves it (`unitNamesForWrite` with no old
+  # value). The old single `packageUnit` is not accepted here: a new bundle
+  # sends the map, and the mirror column is written from it.
+  packageUnitNames: [LocalizedNameInput!]
+  expirationMode: String
+  estimatedDueDays: Int
+  expirationThreshold: Int
+}
+
+# The state at `locationId`. For each key: absent or `null` means "not
+# changed". The three columns are NOT NULL, so `null` cannot clear them.
+input BulkItemStockInput {
+  targetQuantity: Float
+  refillThreshold: Float
+  isActive: Boolean
+}
+
+# One item's own values when Consumable turns off. Absent or `null`: not
+# changed for this item.
+input BulkItemOverrideInput {
+  itemId: ID!
+  # Only 'package'. Any other value is refused.
+  targetUnit: String
+  # Not together with `settings.consumeAmount`.
+  consumeAmount: Float
+}
+
+# One (item, location) row's numbers. `quantities` is the same
+# `ItemStockInput` `upsertItemStock` takes, so a key that is absent leaves
+# that column alone.
+input BulkStockConversionInput {
+  itemId: ID!
+  locationId: ID!
+  quantities: ItemStockInput!
 }
 
 input CreateItemInput {

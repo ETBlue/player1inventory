@@ -92,6 +92,16 @@ design section 6 (`BulkUpdateItemsInput`, `BulkItemSettingsInput`, `BulkItemStoc
 absent key and `null` mean. The resolver is a stub that throws `Not implemented`, so codegen
 and `tsc` pass.
 
+As built (task A.2): the stub lives in `resolvers/itemBulk.resolver.ts` and is spread into
+`resolvers/index.ts` already. It is needed, not only for `tsc`:
+`lib/mutationRoleCache.test.ts` fails with `bulkUpdateItems (no resolver)` for a schema
+field with no resolver. `null` means "not changed" for EVERY settings key, not "clear":
+`buildItemUpdateData` turns `null` into `undefined` for `estimatedDueDays`,
+`expirationThreshold`, `expirationMode`, `consumeAmount` and `consumable`, and
+`unitNamesForWrite` leaves the unit alone for `packageUnitNames: null` (an empty list
+clears it). The design's schema comment said `null` clears a nullable column; it is
+corrected.
+
 **Failing test first:** `live-publish.guard.test.ts` fails with the new field in no list.
 Add it to `publishes` with `['CATALOG', 'STOCK']` and the reason. That turns it green.
 
@@ -125,8 +135,8 @@ item in the list AND the location; an unknown `where` key throws.
 
 ### A.4 The resolver: checks
 
-**Files:** `apps/server/src/resolvers/itemBulk.resolver.ts` (new),
-`resolvers/index.ts` (spread its `Mutation`), `apps/server/src/resolvers/item-bulk.resolver.test.ts`
+**Files:** `apps/server/src/resolvers/itemBulk.resolver.ts` (the A.2 stub; replace it),
+`resolvers/index.ts` (its `Mutation` is spread since A.2), `apps/server/src/resolvers/item-bulk.resolver.test.ts`
 (new). Reuse, do not copy: `buildItemUpdateData` (`item.resolver.ts`),
 `requireStockConversions`, `checkStockConversions`, `writeStockConversions`
 (`lib/stockConversions.ts`), `nonConsumableItemIds`, `notConsumableError`
