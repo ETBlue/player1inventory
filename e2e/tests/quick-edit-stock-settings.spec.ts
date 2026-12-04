@@ -842,6 +842,63 @@ test('user can stop tracking an item in ml in the Advanced section, and the numb
     })
 })
 
+// Review finding 1 of 2026-12-04: the switch moves first, the measurement
+// unit and the package size are typed after it. Until the fix the dialog
+// converted its own numbers only when the switch moved (with no package size
+// then, so not at all), and My Home was saved as 2.5 g while Office was
+// converted to 3500 g.
+test('user can track an item in grams, typing the unit and the package size after the switch, and both locations are saved in grams', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Rice in packs, with no measurement unit and no package size:
+  // target 2.5 at My Home and 3.5 at Office
+  const locationIds = await seedFixture(page, request, baseURL)
+  const home = locationIds[HOME] as string
+  const office = locationIds[OFFICE] as string
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+
+  // When the user turns Track in measurement on, then types g and 1000
+  await openSettingsOf(pantry, 'Rice')
+  const dialog = pantry.getQuickUpdateDialog()
+  await dialog.getByRole('switch', { name: /Track in measurement/ }).click()
+  await dialog.getByLabel('Measurement Unit', { exact: true }).fill('g')
+  const amount = dialog.getByLabel(/^Amount per Package/)
+  // (the click also closes the unit suggestion list)
+  await amount.click()
+  await amount.fill('1000')
+
+  // Then the dialog shows the target in grams before Update
+  await expect(pantry.getQuickUpdateTargetInput()).toHaveValue('2500')
+
+  // When the user presses Update and applies
+  await pantry.submitQuickUpdate()
+  await expect(pantry.getSettingsConfirmDialog()).toBeVisible()
+  await pantry.applySettingsChange()
+
+  // Then the item is tracked in grams, and BOTH locations hold grams
+  await expect
+    .poll(() => readTargetUnit(page, request, baseURL, RICE))
+    .toBe('measurement')
+  await expect
+    .poll(() => stockNumbers(page, request, baseURL, RICE, home))
+    .toEqual({
+      packedQuantity: 2,
+      unpackedQuantity: 500,
+      targetQuantity: 2500,
+      refillThreshold: 1500,
+    })
+  expect(await stockNumbers(page, request, baseURL, RICE, office)).toEqual({
+    packedQuantity: 1,
+    unpackedQuantity: 500,
+    targetQuantity: 3500,
+    refillThreshold: 500,
+  })
+})
+
 test('user can reach Update on a phone with the Stock settings open', async ({
   page,
   request,
