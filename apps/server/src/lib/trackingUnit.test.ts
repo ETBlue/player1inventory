@@ -79,6 +79,16 @@ describe('sameTrackingUnit', () => {
     ).toBe(false)
   })
 
+  it('an item with no targetUnit counts as packages', () => {
+    // An old local Dexie row may have no targetUnit. The app reads it as
+    // packages (`targetUnit ?? 'package'`), so the rule must too.
+    const old = { measurementUnitNames: { en: 'g' } }
+    const oldNull = { targetUnit: null, measurementUnitNames: { en: 'g' } }
+    expect(sameTrackingUnit([old, pkg()])).toBe(true)
+    expect(sameTrackingUnit([oldNull, pkg()])).toBe(true)
+    expect(sameTrackingUnit([old, measured({ en: 'g' })])).toBe(false)
+  })
+
   it('two measurement items with no unit name are not the same unit', () => {
     expect(sameTrackingUnit([measured(null), measured({})])).toBe(false)
   })

@@ -15,9 +15,13 @@ import { type LocalizedNames, NAME_LANGUAGES, normaliseNames } from './catalogNa
 
 type MaybeNames = LocalizedNames | null | undefined
 
-/** The fields of an item the rule reads. Any other field is ignored. */
+/**
+ * The fields of an item the rule reads. Any other field is ignored.
+ * `targetUnit` may be missing: an old local Dexie row can lack it, and the
+ * app reads such a row as packages (`targetUnit ?? 'package'`).
+ */
 export interface TrackingUnitItem {
-  targetUnit: 'package' | 'measurement'
+  targetUnit?: 'package' | 'measurement' | null | undefined
   measurementUnitNames: MaybeNames
 }
 
@@ -48,6 +52,7 @@ export function sameUnitNames(a: MaybeNames, b: MaybeNames): boolean {
  * | Items | Answer |
  * |---|---|
  * | none, or one | `true` |
+ * | no `targetUnit` | counted as packages |
  * | all in packages | `true`, whatever each package is called |
  * | all in a measurement unit | `true` when EVERY pair agrees (`sameUnitNames`) |
  * | packages and a measurement unit mixed | `false` |
@@ -58,7 +63,7 @@ export function sameUnitNames(a: MaybeNames, b: MaybeNames): boolean {
  */
 export function sameTrackingUnit(items: readonly TrackingUnitItem[]): boolean {
   if (items.length <= 1) return true
-  const kinds = new Set(items.map((item) => item.targetUnit))
+  const kinds = new Set(items.map((item) => item.targetUnit ?? 'package'))
   if (kinds.size > 1) return false
   if (kinds.has('package')) return true
   for (let i = 0; i < items.length; i += 1) {
