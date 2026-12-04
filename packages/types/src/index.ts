@@ -398,3 +398,8 @@ export * from './inventoryLog'
 // The catalog name languages and the name helpers shared by the web and the
 // server (design 2026-11-28, catalog names in two languages).
 export * from './catalogNames'
+
+// The same-unit rule of bulk edit, shared by the web and the server (design
+// 2026-12-05 bulk edit items, decision B10): `sameTrackingUnit` and
+// `sameUnitNames`.
+export * from './trackingUnit'
