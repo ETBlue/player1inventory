@@ -5,7 +5,14 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -338,6 +345,95 @@ describe.each(views)('$name Select mode', (view) => {
     expect(screen.getByText('Milk')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Select Milk' })).toBeNull()
     expect(selectButton()).toBeNull()
+  })
+
+  // Final review of PR B: the open dialog AND its confirm must close too,
+  // not only the bar. The confirm keeps what Update took, so without the
+  // close it would still offer Apply.
+  async function openConfirmForMilk(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit 1 item' })
+    const refill = within(dialog).getByRole('spinbutton', {
+      name: /refill threshold/i,
+    })
+    await user.clear(refill)
+    await user.type(refill, '4')
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Update' }),
+      ).toBeEnabled(),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Update' }))
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+  }
+
+  it('user sees the open confirm close when the active location changes', async () => {
+    // Given Milk stocked here and in the Garage, and the confirm open
+    const garage = await createLocation('Garage')
+    const milk = await makeItem('Milk')
+    await upsertItemStock(milk.id, garage.id, {
+      packedQuantity: 5,
+      unpackedQuantity: 0,
+      targetQuantity: 6,
+      refillThreshold: 3,
+    })
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await openConfirmForMilk(user)
+
+    // When the location switcher behind the dialogs moves the tab to the
+    // Garage (another way the location changes while a dialog is open: the
+    // tab moving after a lost role). The open dialog blocks pointer events
+    // for `userEvent`, so `fireEvent` drives the switcher.
+    const [switcher] = screen.getAllByRole('button', {
+      name: /switch location/i,
+      hidden: true,
+    })
+    fireEvent.pointerDown(switcher as HTMLElement, {
+      button: 0,
+      ctrlKey: false,
+      pointerType: 'mouse',
+    })
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Garage', hidden: true }),
+    )
+
+    // Then both dialogs and the bar are gone, also once the Garage list
+    // has loaded
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(selectBar()).toBeNull()
+    expect(await screen.findByText('Milk')).toBeInTheDocument()
+    expect(selectBar()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // And nothing was written
+    expect((await getItemStock(milk.id, garage.id))?.refillThreshold).toBe(3)
+    expect(
+      (await getItemStock(milk.id, DEFAULT_LOCATION_ID))?.refillThreshold,
+    ).toBe(1)
+  })
+
+  it('user sees the open confirm close when they lose the right to change stock here', async () => {
+    // Given a participant here, with the confirm open
+    const milk = await makeItem('Milk')
+    asLocationRole('participant')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await openConfirmForMilk(user)
+
+    // When their role here becomes viewer
+    act(() => asLocationRole('viewer'))
+
+    // Then both dialogs and the bar are gone, and nothing was written
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(selectBar()).toBeNull()
+    expect(
+      (await getItemStock(milk.id, DEFAULT_LOCATION_ID))?.refillThreshold,
+    ).toBe(1)
   })
 
   it('user can pick an "Inactive here" row, and Select all shown picks it', async () => {
