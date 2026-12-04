@@ -100,8 +100,11 @@ export async function readStoredItemNames(
  * Build the `prisma.item.update` data for an `UpdateItemInput`.
  *
  * Only keys the input actually CARRIED become columns. An absent key means
- * "leave it alone", a key present with null means "clear it" — which is why
- * every line tests `!== undefined` on the input rather than on the value.
+ * "leave it alone". A key present with null means "clear it" for a NULLABLE
+ * column (`amountPerPackage`, `estimatedDueDays`, `expirationThreshold`,
+ * `note`, `wikidataUrl`, and the two units through `unitNamesForWrite`), and
+ * "leave it alone" for a NOT NULL column (`consumeAmount`, `targetUnit`,
+ * `expirationMode`, `consumable`), which cannot be cleared.
  *
  * Extracted from `updateItem` so `applyUnitSwitch`
  * (itemStock.resolver.ts) writes the Item half of a unit switch through the
@@ -136,10 +139,19 @@ export function buildItemUpdateData(
       stored: stored?.measurementUnitNames,
     }),
     ...(targetUnit !== undefined && targetUnit !== null ? { targetUnit: toTargetUnit(targetUnit) } : {}),
+    // NOT NULL column: `null` means "leave it", like an absent key.
     ...(rest.consumeAmount !== undefined ? { consumeAmount: numOr(rest.consumeAmount) } : {}),
-    ...(rest.amountPerPackage !== undefined ? { amountPerPackage: numOr(rest.amountPerPackage) } : {}),
-    ...(rest.estimatedDueDays !== undefined ? { estimatedDueDays: numOr(rest.estimatedDueDays) } : {}),
-    ...(rest.expirationThreshold !== undefined ? { expirationThreshold: numOr(rest.expirationThreshold) } : {}),
+    // Three NULLABLE number columns: `null` CLEARS the column, an absent key
+    // leaves it. The web clears each by sending `null` (`toUpdateItemInput`
+    // in apps/web/src/hooks/useItems.ts). Until 2026-12-05 these went
+    // through `numOr`, which turned `null` into "leave it", so a cloud user
+    // could never clear them (docs/features/items/2026-12-05-bug-update-item-
+    // null-does-not-clear.md).
+    ...(rest.amountPerPackage !== undefined ? { amountPerPackage: rest.amountPerPackage } : {}),
+    ...(rest.estimatedDueDays !== undefined ? { estimatedDueDays: rest.estimatedDueDays } : {}),
+    ...(rest.expirationThreshold !== undefined ? { expirationThreshold: rest.expirationThreshold } : {}),
+    // NOT NULL column (default 'disabled', which is "no expiration"): `null`
+    // means "leave it".
     ...(expirationMode !== undefined ? { expirationMode: toExpirationMode(expirationMode) } : {}),
     // Issue #335. Both are nullable TEXT columns, so `strOr` turning an
     // explicit null into `undefined` would mean "leave it alone" and the user

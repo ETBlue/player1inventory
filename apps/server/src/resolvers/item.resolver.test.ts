@@ -674,6 +674,82 @@ describe('Item note and wikidataUrl', () => {
     expect(data.wikidataUrl).toBeNull()
   })
 
+  // Bug 2026-12-05 (docs/features/items/2026-12-05-bug-update-item-null-does-not-clear.md):
+  // the web clears these three by sending null, and the server turned null
+  // into "leave it", so a cloud user could never clear them.
+  it('user can clear Amount per Package, Expires in and Warn before by sending null', async () => {
+    // Given an item that holds all three
+    const existing = {
+      ...makeItem({ id: 'item_1' }),
+      amountPerPackage: 500,
+      estimatedDueDays: 7,
+      expirationThreshold: 2,
+    }
+    const updated = makeItem({ id: 'item_1' })
+    mockPrisma.item.findFirst.mockResolvedValue(existing)
+    mockPrisma.item.update.mockResolvedValue(updated)
+    mockPrisma.item.findUniqueOrThrow.mockResolvedValue(updated)
+
+    // When the user empties the three fields, so the client sends nulls
+    const result = await execOp(
+      `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
+        updateItem(id: $id, input: $input) { id }
+      }`,
+      { id: 'item_1', input: { amountPerPackage: null, estimatedDueDays: null, expirationThreshold: null } },
+    )
+
+    // Then the nulls reach Prisma, which clears the three nullable columns
+    expect(result?.errors).toBeUndefined()
+    const data = mockPrisma.item.update.mock.calls[0][0].data
+    expect(data.amountPerPackage).toBeNull()
+    expect(data.estimatedDueDays).toBeNull()
+    expect(data.expirationThreshold).toBeNull()
+  })
+
+  it('updateItem leaves the three number settings alone when the input omits them', async () => {
+    const existing = { ...makeItem({ id: 'item_1' }), amountPerPackage: 500, estimatedDueDays: 7, expirationThreshold: 2 }
+    mockPrisma.item.findFirst.mockResolvedValue(existing)
+    mockPrisma.item.update.mockResolvedValue(existing)
+    mockPrisma.item.findUniqueOrThrow.mockResolvedValue(existing)
+
+    const result = await execOp(
+      `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
+        updateItem(id: $id, input: $input) { id }
+      }`,
+      { id: 'item_1', input: { name: 'Oil' } },
+    )
+
+    expect(result?.errors).toBeUndefined()
+    const data = mockPrisma.item.update.mock.calls[0][0].data
+    expect(Object.keys(data)).not.toContain('amountPerPackage')
+    expect(Object.keys(data)).not.toContain('estimatedDueDays')
+    expect(Object.keys(data)).not.toContain('expirationThreshold')
+  })
+
+  it('updateItem reads null as "leave it" for the NOT NULL settings', async () => {
+    // A NOT NULL column cannot be cleared, and Prisma would refuse a null.
+    const existing = makeItem({ id: 'item_1' })
+    mockPrisma.item.findFirst.mockResolvedValue(existing)
+    mockPrisma.item.update.mockResolvedValue(existing)
+    mockPrisma.item.findUniqueOrThrow.mockResolvedValue(existing)
+
+    const result = await execOp(
+      `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
+        updateItem(id: $id, input: $input) { id }
+      }`,
+      {
+        id: 'item_1',
+        input: { name: 'Oil', consumeAmount: null, expirationMode: null, targetUnit: null, consumable: null },
+      },
+    )
+
+    expect(result?.errors).toBeUndefined()
+    const data = mockPrisma.item.update.mock.calls[0][0].data
+    for (const key of ['consumeAmount', 'expirationMode', 'targetUnit', 'consumable']) {
+      expect(data[key]).toBeUndefined()
+    }
+  })
+
   it('updateItem names neither column when the input omits both', async () => {
     // Given an item whose note must survive an unrelated rename
     const existing = makeItem({ id: 'item_1', name: 'Oil' })
