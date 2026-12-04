@@ -45,6 +45,11 @@ export interface TagTypeMenuProps {
   onToggle: (tagId: string) => void
   /** The id of the note that a "new" menu item names in `aria-describedby` */
   describedBy?: string | undefined
+  /**
+   * Tags the page fixed on (search Create design, D1): shown checked, as a
+   * disabled menu item, so they cannot be turned off
+   */
+  lockedIds?: readonly string[] | undefined
 }
 
 export function TagTypeMenu({
@@ -53,6 +58,7 @@ export function TagTypeMenu({
   shownIds,
   onToggle,
   describedBy,
+  lockedIds,
 }: TagTypeMenuProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -123,6 +129,7 @@ export function TagTypeMenu({
             <DropdownMenuCheckboxItem
               key={row.id}
               checked={shownIds.includes(row.id)}
+              disabled={lockedIds?.includes(row.id) ?? false}
               onCheckedChange={() => onToggle(row.id)}
               // Keep the menu open: more than one tag can be chosen
               onSelect={(event) => event.preventDefault()}

@@ -54,6 +54,29 @@ describe('TagTypeMenu', () => {
     expect(screen.getByText('Category')).toBeInTheDocument()
   })
 
+  it('a locked tag shows checked and cannot be turned off', async () => {
+    // Given Snacks is chosen and locked by the page
+    const { props, user } = renderMenu({
+      shownIds: ['snacks'],
+      lockedIds: ['snacks'],
+    })
+
+    // When the user opens the menu and presses Snacks
+    await user.click(trigger())
+    const snacks = screen.getByRole('menuitemcheckbox', { name: 'Snacks' })
+    expect(snacks).toHaveAttribute('aria-checked', 'true')
+    expect(snacks).toHaveAttribute('aria-disabled', 'true')
+    await user.click(snacks)
+
+    // Then nothing is toggled
+    expect(props.onToggle).not.toHaveBeenCalled()
+    // And an unlocked row still toggles
+    await user.click(
+      screen.getByRole('menuitemcheckbox', { name: /Food & Dining/ }),
+    )
+    expect(props.onToggle).toHaveBeenCalledWith('template:food')
+  })
+
   it('the button shows the chosen tags in menu order, a new one marked', () => {
     // Chosen in the other order: the button still lists them in tree order
     renderMenu({ shownIds: ['template:drinks', 'snacks'] })

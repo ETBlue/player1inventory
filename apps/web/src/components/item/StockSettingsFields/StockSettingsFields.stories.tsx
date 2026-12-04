@@ -17,6 +17,8 @@ interface HarnessProps {
   consumeAmountStep?: number
   consumeAmountUnit?: string
   readOnly?: boolean
+  consumableDisabled?: boolean
+  consumableNote?: string
   was?: { packageUnit?: string; consumeAmount?: string }
 }
 
@@ -24,6 +26,8 @@ function StockSettingsFieldsHarness({
   consumeAmountStep = 0.1,
   consumeAmountUnit,
   readOnly = false,
+  consumableDisabled,
+  consumableNote,
   was,
   ...initial
 }: HarnessProps) {
@@ -81,6 +85,8 @@ function StockSettingsFieldsHarness({
             : undefined
         }
         readOnly={readOnly}
+        consumableDisabled={consumableDisabled}
+        consumableNote={consumableNote}
         was={was}
       />
     </div>
@@ -122,6 +128,18 @@ export const NotConsumable: Story = {
     consumable: false,
     packageUnitNames: { en: 'cup', tw: '杯' },
     consumeAmount: '1',
+  },
+}
+
+// The page fixed the switch (Add Item from a recipe's Items tab): the
+// switch is on and disabled, and a line says why. The other fields work.
+export const ConsumableFixed: Story = {
+  args: {
+    consumable: true,
+    packageUnitNames: { en: 'bottle', tw: '瓶' },
+    consumeAmount: '1',
+    consumableDisabled: true,
+    consumableNote: 'An item in a recipe must be consumable.',
   },
 }
 

@@ -55,6 +55,13 @@ export interface StockSettingsFieldsProps {
   // The switch is disabled, both text fields are `readOnly` (not disabled,
   // so the text can still be selected), and the two step buttons are off.
   readOnly: boolean
+  // Only the Consumable switch is disabled: the page needs one value (an
+  // item for a recipe must be consumable; a Consumable shelf rule). The
+  // other fields stay editable. Search Create design, decision D6.
+  consumableDisabled?: boolean | undefined
+  // A line under the hint that says why the switch is fixed. The switch
+  // names it in `aria-describedby`, after the hint.
+  consumableNote?: string | undefined
   // The step buttons' size, the same as the other steppers on the surface:
   // 'default' on the Info tab, 'sm' (the default) in the quick edit dialog.
   size?: 'sm' | 'default'
@@ -80,12 +87,15 @@ export function StockSettingsFields({
   consumeAmountUnit,
   consumeAmountError,
   readOnly,
+  consumableDisabled = false,
+  consumableNote,
   size = 'sm',
   was,
 }: StockSettingsFieldsProps) {
   const { t } = useTranslation()
   const baseId = useId()
   const hintId = `${baseId}-consumable-hint`
+  const consumableNoteId = `${baseId}-consumable-note`
   const consumeAmountErrorId = `${baseId}-consume-amount-error`
   const consumeAmountWasId = `${ids.consumeAmount}-was`
   // Destructured, so the name read guard (`catalogNameReads.guard.test.ts`)
@@ -115,8 +125,10 @@ export function StockSettingsFields({
             id={ids.consumable}
             checked={consumable}
             onCheckedChange={onConsumableChange}
-            disabled={readOnly}
-            aria-describedby={hintId}
+            disabled={readOnly || consumableDisabled}
+            aria-describedby={
+              consumableNote ? `${hintId} ${consumableNoteId}` : hintId
+            }
           />
           <Label htmlFor={ids.consumable} className="cursor-pointer">
             {t('items.form.consumable.label')}
@@ -125,6 +137,11 @@ export function StockSettingsFields({
         <p id={hintId} className="text-xs text-foreground-muted">
           {t('items.form.consumable.hint')}
         </p>
+        {consumableNote && (
+          <p id={consumableNoteId} className="text-xs text-foreground-muted">
+            {consumableNote}
+          </p>
+        )}
       </div>
 
       <LocalizedNameField
