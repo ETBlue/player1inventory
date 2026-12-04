@@ -128,4 +128,29 @@ describe('ExpirationFields in a bulk edit', () => {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
   })
+
+  it('user hears the error of each day field from its input (review L5)', () => {
+    // Given days-from-purchase mode, with an error on each field
+    renderFields({
+      expirationMode: 'days from purchase',
+      estimatedDueDays: '0',
+      expirationThreshold: '-1',
+      errors: {
+        estimatedDueDays: 'Enter a whole number of days, 1 or more.',
+        expirationThreshold: 'Enter a whole number, 0 or more.',
+      },
+    })
+
+    // Then each input is invalid and names its own error
+    const days = screen.getByLabelText(/Expires in/)
+    expect(days).toHaveAttribute('aria-invalid', 'true')
+    expect(days).toHaveAccessibleDescription(
+      'Enter a whole number of days, 1 or more.',
+    )
+    const warn = screen.getByLabelText(/Warning in/)
+    expect(warn).toHaveAttribute('aria-invalid', 'true')
+    expect(warn).toHaveAccessibleDescription(
+      expect.stringContaining('Enter a whole number, 0 or more.'),
+    )
+  })
 })

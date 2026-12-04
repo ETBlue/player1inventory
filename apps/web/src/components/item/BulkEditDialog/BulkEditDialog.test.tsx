@@ -380,6 +380,30 @@ describe('BulkEditDialog', () => {
       ).toHaveValue(4)
     })
 
+    it('user who presses Next lands on the confirm, with the focus in it (review L5)', async () => {
+      const user = userEvent.setup()
+      renderDialog({
+        items: [flour, bulkItem('rice')],
+        access: editableAccess({ stocksByItem: stocks }),
+      })
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+      const step = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      await user.click(within(step).getByRole('button', { name: 'Next' }))
+
+      // The confirm's Cancel has the focus: Enter right away never applies
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Change 2 items?',
+      })
+      await waitFor(() =>
+        expect(
+          within(confirm).getByRole('button', { name: 'Cancel' }),
+        ).toHaveFocus(),
+      )
+    })
+
     it('a location the person may only view locks the step', async () => {
       const user = userEvent.setup()
       renderDialog({
@@ -534,6 +558,51 @@ describe('BulkEditDialog', () => {
     // Then the number is off, and there is nothing left to update
     expect(targetField()).toBeDisabled()
     expect(updateButton()).toBeDisabled()
+  })
+
+  describe('the expiration fields (review of tasks B.5 and B.6)', () => {
+    async function intoDaysMode(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: /days from purchase/i }),
+      )
+    }
+
+    it('an invalid Expires in keeps Update off and is named by its input', async () => {
+      const user = userEvent.setup()
+      renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
+      await intoDaysMode(user)
+      const days = screen.getByRole('spinbutton', { name: /expires in/i })
+      await user.type(days, '0')
+
+      expect(updateButton()).toBeDisabled()
+      expect(days).toHaveAttribute('aria-invalid', 'true')
+      expect(days).toHaveAccessibleDescription(
+        'Enter a whole number of days, 1 or more.',
+      )
+    })
+
+    it('an invalid Warning in keeps Update off', async () => {
+      const user = userEvent.setup()
+      renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
+      await intoDaysMode(user)
+      await user.type(
+        screen.getByRole('spinbutton', { name: /expires in/i }),
+        '7',
+      )
+      expect(updateButton()).toBeEnabled()
+      await user.type(
+        screen.getByRole('spinbutton', { name: /warning in/i }),
+        '1.5',
+      )
+
+      expect(updateButton()).toBeDisabled()
+      expect(
+        screen.getByRole('spinbutton', { name: /warning in/i }),
+      ).toHaveAttribute('aria-invalid', 'true')
+    })
   })
 
   describe('the limits (review M1)', () => {

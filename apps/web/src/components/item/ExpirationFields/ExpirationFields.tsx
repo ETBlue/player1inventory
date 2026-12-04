@@ -48,6 +48,15 @@ export interface ExpirationFieldsProps {
         expirationThreshold?: boolean | undefined
       }
     | undefined
+  // An error under a day field, named by the input (`aria-invalid` and
+  // `aria-describedby`). The bulk edit dialog passes them (review L5 of bulk
+  // edit tasks B.5 and B.6). Left out: no error.
+  errors?:
+    | {
+        estimatedDueDays?: string | undefined
+        expirationThreshold?: string | undefined
+      }
+    | undefined
   // A control the caller puts after a field: the bulk edit dialog's Reset
   // buttons (design 2026-12-05 bulk edit items, B9). Left out: nothing.
   fieldEnd?:
@@ -70,6 +79,7 @@ export function ExpirationFields({
   readOnly,
   mixed,
   fieldEnd,
+  errors,
 }: ExpirationFieldsProps) {
   const { t } = useTranslation()
   const mixedText = t('pantry.bulkEdit.mixed')
@@ -87,8 +97,29 @@ export function ExpirationFields({
         {mixedText}
       </span>
     ) : null
-  const describedBy = (field: keyof typeof mixedIds) =>
-    mixed?.[field] ? { 'aria-describedby': mixedIds[field] } : {}
+  const errorIds = {
+    estimatedDueDays: `${baseId}-days-error`,
+    expirationThreshold: `${baseId}-threshold-error`,
+  }
+  // The Mixed note and the error, when there are any
+  const describedBy = (field: keyof typeof mixedIds) => {
+    const error =
+      field === 'expirationMode'
+        ? undefined
+        : errors?.[field] && errorIds[field]
+    const ids = [mixed?.[field] && mixedIds[field], error]
+      .filter(Boolean)
+      .join(' ')
+    return ids ? { 'aria-describedby': ids } : {}
+  }
+  const invalid = (field: keyof typeof errorIds) =>
+    errors?.[field] ? { 'aria-invalid': true as const } : {}
+  const errorText = (field: keyof typeof errorIds) =>
+    errors?.[field] ? (
+      <p id={errorIds[field]} className="text-sm text-status-error-foreground">
+        {errors[field]}
+      </p>
+    ) : null
   const mixedPlaceholder = (field: keyof typeof mixedIds) =>
     mixed?.[field] ? { placeholder: mixedText } : {}
 
@@ -163,8 +194,10 @@ export function ExpirationFields({
                 onChange={(e) => onEstimatedDueDaysChange(e.target.value)}
                 {...mixedPlaceholder('estimatedDueDays')}
                 {...describedBy('estimatedDueDays')}
+                {...invalid('estimatedDueDays')}
               />
               {mixedNote('estimatedDueDays')}
+              {errorText('estimatedDueDays')}
               {fieldEnd?.estimatedDueDays}
             </div>
           )}
@@ -184,8 +217,10 @@ export function ExpirationFields({
               onChange={(e) => onExpirationThresholdChange(e.target.value)}
               {...mixedPlaceholder('expirationThreshold')}
               {...describedBy('expirationThreshold')}
+              {...invalid('expirationThreshold')}
             />
             {mixedNote('expirationThreshold')}
+            {errorText('expirationThreshold')}
             {fieldEnd?.expirationThreshold}
             <p className="text-xs text-foreground-muted">
               {t('items.form.expirationThreshold.hint')}

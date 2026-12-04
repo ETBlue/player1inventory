@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
 import { ExpirationFields } from '@/components/item/ExpirationFields'
@@ -161,7 +161,16 @@ export function BulkEditDialog({
   const [keptEdits, setKeptEdits] = useState<Record<string, ConversionEdits>>(
     {},
   )
-
+  // Next replaces the step's content, so its button goes and the focus with
+  // it. The confirm's Cancel takes it (review L5).
+  const confirmCancelRef = useRef<HTMLButtonElement>(null)
+  const step = pending?.step
+  const previousStep = useRef(step)
+  useEffect(() => {
+    if (previousStep.current === 'conversions' && step === 'confirm')
+      confirmCancelRef.current?.focus()
+    previousStep.current = step
+  }, [step])
   const [isSaving, setIsSaving] = useState(false)
   // A failed save: `tooLarge` when it was refused for its size (review M1)
   const [saveError, setSaveError] = useState<'failed' | 'tooLarge' | null>(null)
@@ -664,6 +673,10 @@ export function BulkEditDialog({
                     change('expirationThreshold', text)
                   }
                   readOnly={isSaving}
+                  errors={{
+                    estimatedDueDays: errors.estimatedDueDays,
+                    expirationThreshold: errors.expirationThreshold,
+                  }}
                   mixed={{
                     expirationMode: mixedOf('expirationMode'),
                     estimatedDueDays: mixedOf('estimatedDueDays'),
@@ -684,11 +697,6 @@ export function BulkEditDialog({
                     ),
                   }}
                 />
-                {(errors.estimatedDueDays || errors.expirationThreshold) && (
-                  <p className="text-sm text-status-error-foreground">
-                    {errors.estimatedDueDays ?? errors.expirationThreshold}
-                  </p>
-                )}
               </section>
             )}
 
@@ -905,7 +913,7 @@ export function BulkEditDialog({
               <AlertDialogFooter>
                 {/* The only AlertDialogCancel, so Radix focuses it first:
                   Enter right away cancels, never applies. */}
-                <AlertDialogCancel disabled={isSaving}>
+                <AlertDialogCancel ref={confirmCancelRef} disabled={isSaving}>
                   {t('common.cancel')}
                 </AlertDialogCancel>
                 <Button
