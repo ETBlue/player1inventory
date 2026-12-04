@@ -1,0 +1,494 @@
+# Plan: bulk edit items
+
+Date: 2026-12-05. Design: [`2026-12-05-bulk-edit-items-design.md`](2026-12-05-bulk-edit-items-design.md)
+(decisions B1–B22, owner answers in its section 13). Brainstorming:
+[`2026-12-05-brainstorming-bulk-edit-items.md`](2026-12-05-brainstorming-bulk-edit-items.md).
+
+## Order
+
+| PR | Branch | Tasks | Release |
+|---|---|---|---|
+| PR A, server | `feature/bulk-edit-items-server`, from `develop` | A.1–A.7 | release 1 |
+| PR B, web | `feature/bulk-edit-items-web`, from `develop` AFTER PR A is merged | B.1–B.11 | release 2, only after Railway shows PR A's deployment active |
+
+**PR B depends on PR A being DEPLOYED, not only merged.** PR B's web document selects a
+new mutation. A web bundle that reaches users before the server knows `bulkUpdateItems`
+fails GraphQL validation on every bulk save (root `CLAUDE.md`, *When the web needs a server
+change first*). PR A is additive only (one mutation, new inputs), so today's web stays valid.
+
+The design doc and this plan sit on `feature/bulk-edit-items`. Merge that docs branch into
+`develop` first, or rebase PR A on it; do not copy the docs.
+
+## Rules for every task
+
+- Read root `CLAUDE.md` first: *Verification Gate*, *Proving a Test Works*, *Commits*,
+  *`lint-staged` Can Silently Revert Your Fix*, *A11y Testing*, and `e2e/CLAUDE.md`.
+- TDD: write the failing test, run it, see it RED with the expected message, then make it
+  green.
+- **Mutation checks**: for each one listed, copy the green file to the scratchpad, break the
+  line, run the named test, see it RED, restore from the copy (never `git checkout --`).
+  Report the test name and the failure text.
+- **Measure, do not quote** test counts: take a baseline on the unmodified tree first.
+- One commit per task (more when a task holds two concerns), scope in the message, body in
+  plain English, ending with the `Co-Authored-By` line. After each commit, check with
+  `git show <sha> -- <file> | grep '<a line you added>'` (lint-staged can rewrite a file).
+- Write every text a person reads in plain English (owner rule).
+- Report each task in the five-section format of root `CLAUDE.md`, *Pull Requests and Agent
+  Reports*, including *What the plan got wrong*.
+
+## The gate (after each task's commit, from the worktree root)
+
+```bash
+pnpm lint
+pnpm build 2>&1 | tee <scratchpad>/build.log
+grep 'TS6385' <scratchpad>/build.log && echo FAIL || echo OK
+(cd apps/web && pnpm build-storybook)     # PR B only; PR A may skip it when no web file changed
+pnpm check
+pnpm test
+```
+
+Final phase of each PR: `pnpm test:e2e:all` (one E2E run on the machine at a time; never
+`--grep`; copy `test-results/` and `e2e-results/` aside before any re-run).
+
+---
+
+## PR A — server
+
+### A.1 The shared same-unit rule
+
+**Files:** `packages/types/src/trackingUnit.ts` (new), `packages/types/src/index.ts`
+(export), `apps/server/src/lib/trackingUnit.test.ts` (new; `packages/types` has no test
+runner, the same place `locationRoles.test.ts` tests the location ladder).
+
+**What:** `sameTrackingUnit(items: { targetUnit: 'package' | 'measurement';
+measurementUnitNames: MaybeNames }[]): boolean` (design B10, owner answer O2):
+
+- `[]` or one item: `true`.
+- every item `package`: `true` (package names do not count).
+- every item `measurement`: `true` when every pair of maps agrees in each language both
+  hold (trimmed, case ignored) AND shares at least one language.
+- any mix of `package` and `measurement`: `false`.
+
+Also `sameUnitNames(a, b)` for the pair rule (exported, used by the web for the label).
+
+**Failing tests first:** bag + bottle (both packages) → true; g + g → true; `{ en: 'g' }` +
+`{ en: 'g', tw: '克' }` → true; g + ml → false; `{ en: 'g' }` + `{ tw: '克' }` → false;
+package + g → false; `' G '` + `'g'` → true; one item → true.
+
+**Mutation checks:** make the package branch compare package names → "bag + bottle" goes
+red; drop the "share at least one language" rule → the `{ en } + { tw }` test goes red.
+
+**Docs:** none yet (A.7).
+
+**Commit:** `feat(types): add the same tracking unit rule for bulk edit`
+
+### A.2 The schema
+
+**Files:** `apps/server/src/schema/item.graphql`.
+
+**What:** `bulkUpdateItems(input: BulkUpdateItemsInput!): [Item!]!` and the five inputs of
+design section 6 (`BulkUpdateItemsInput`, `BulkItemSettingsInput`, `BulkItemStockInput`,
+`BulkItemOverrideInput`, `BulkStockConversionInput`). A comment on each input says what an
+absent key and `null` mean. The resolver is a stub that throws `Not implemented`, so codegen
+and `tsc` pass.
+
+**Failing test first:** `live-publish.guard.test.ts` fails with the new field in no list.
+Add it to `publishes` with `['CATALOG', 'STOCK']` and the reason. That turns it green.
+
+**Check:** `grep -c BulkUpdateItemsInput apps/server/src/generated/graphql.ts` after
+`pnpm codegen` is above 0 (codegen is all-or-nothing; read the output, not the log).
+
+**Commit:** `feat(server): add the bulkUpdateItems schema`
+
+### A.3 Test doubles
+
+**Files:** `apps/server/src/test/stockFake.ts`, `stockFake.test.ts`; check
+`ownedRowFake.ts`.
+
+**What:**
+
+- `itemStock.updateMany({ where: { itemId: { in }, locationId }, data })` in `stockFake`,
+  returning a count, `updatedAt` moved, and THROWING on a `where` key it does not model
+  (the `cartItemFake` lesson in root `CLAUDE.md`).
+- Check that `ownedRowFake`'s `updateMany` takes `id: { in }` plus the `householdId`
+  column. It does today; add a test only if a case is missing.
+- Check that `runInTransaction` accepts a second argument (the `{ timeout }` options) and
+  ignores it. If it throws on it, make it accept an options object, and pin that in
+  `stockFake.test.ts`.
+
+**Failing tests first:** `stockFake.test.ts`: updateMany changes only rows with both the
+item in the list AND the location; an unknown `where` key throws.
+
+**Mutation check:** make the fake ignore `locationId` → the new test goes red.
+
+**Commit:** `test(server): model itemStock.updateMany in the stock fake`
+
+### A.4 The resolver: checks
+
+**Files:** `apps/server/src/resolvers/itemBulk.resolver.ts` (new),
+`resolvers/index.ts` (spread its `Mutation`), `apps/server/src/resolvers/item-bulk.resolver.test.ts`
+(new). Reuse, do not copy: `buildItemUpdateData` (`item.resolver.ts`),
+`requireStockConversions`, `checkStockConversions`, `writeStockConversions`
+(`lib/stockConversions.ts`), `nonConsumableItemIds`, `notConsumableError`
+(`lib/consumable.ts`), `unitNamesForWrite` (`lib/catalogNames.ts`), the helpers of
+`lib/authz.ts`. If the recipe check of `applyUnitSwitch` is needed, move it to a shared
+helper first (one commit, no behaviour change; the `applyUnitSwitch` tests are the proof).
+
+**What:** checks 1 to 11 of design section 6, in that order, with check 1 split by the
+kind of fields (owner answer O4) and check 9b (owner answer O2). Every refusal before any
+write. Reasons: `BULK_LIMIT`, `NOTHING_TO_CHANGE`, `NOT_STOCKED_HERE`, `UNITS_DIFFER`,
+plus the existing `INVALID_STOCK_CONVERSION`, `NOT_CONSUMABLE`, `UNKNOWN_NAME_LANGUAGE`.
+
+**Failing tests first** (`householdWorld` with an owner, a manager, a member; two
+locations; one person also in a second household). Each refusal test compares the whole
+store before and after:
+
+| Test | Expect |
+|---|---|
+| a member who is a location participant, `stock` only | passes check 1 (no `manager` needed) |
+| the same member, `stock` + one `settings` key | `FORBIDDEN` |
+| the same member, `stockConversions` only | `FORBIDDEN` |
+| a manager who is a viewer at the location, `stock` | `FORBIDDEN` |
+| 201 ids; a repeated id; 1001 conversions | `BULK_LIMIT` |
+| no field with a key | `NOTHING_TO_CHANGE` |
+| an item of the second household | `FORBIDDEN` |
+| an unknown item id | `BAD_USER_INPUT` |
+| `stock` without `locationId`, and the reverse | `BAD_USER_INPUT` |
+| one picked item with no row at the location | `NOT_STOCKED_HERE`, `extensions.itemIds` names it |
+| `perItem` without `consumable: false`; `perItem` with `targetUnit: 'measurement'`; `perItem` + `settings.consumeAmount` | `BAD_USER_INPUT` |
+| a conversion for an item not in `itemIds`; one at a viewer location | `BAD_USER_INPUT` / `FORBIDDEN` |
+| `stock.targetQuantity` on "g" + "ml" items | `UNITS_DIFFER` |
+| `stock.targetQuantity` on "bag" + "bottle" items | passes |
+| `stock.targetQuantity: 1.5` on a non-consumable item | `INVALID_STOCK_CONVERSION` |
+| `settings.consumable: false` + a recipe update that attaches another non-consumable item | `NOT_CONSUMABLE` |
+| `HOUSEHOLD_CHANGED` with a stale `x-household-id` | refused |
+
+**Mutation checks** (each must turn the named test red):
+
+- check 1 always asks `member` → "the same member, stock + one settings key".
+- check 1 always asks `manager` → "a member … stock only".
+- drop check 6 → "one picked item with no row".
+- drop check 9b → "g + ml".
+- skip `checkStockConversions` for `stock` → "1.5 on a non-consumable item".
+
+**Commit:** `feat(server): check bulkUpdateItems input and rights`
+
+### A.5 The resolver: the transaction and the answer
+
+**Files:** `itemBulk.resolver.ts`, `item-bulk.resolver.test.ts`.
+
+**What:** design section 6, *The transaction*: `{ timeout: 20_000 }`; `item.updateMany`
+with `where: { id: { in }, householdId }` and `data` from `buildItemUpdateData`; the
+`perItem` updates; `itemStock.updateMany` at `locationId`; `writeStockConversions` per
+item; the recipe lists; then the recipe link delete for Consumable off. Answer: the items
+read after the commit, through `item.resolver.ts`'s `toGraphQL` (export it if needed).
+
+**Failing tests first:**
+
+| Test | Fixture that lets it fail |
+|---|---|
+| every picked item gets the settings; an unpicked item keeps its values | 3 items, 2 picked |
+| `stock` writes only at `locationId` | each item stocked at 2 locations |
+| the package unit map: both languages written on every item, the mirror is `mirrorName(map)` | stored maps that differ from the sent one |
+| `[]` clears the package unit | a stored unit |
+| leaving "days from purchase" with `estimatedDueDays: null` clears it | stored days |
+| Consumable off removes the recipe links of the picked items only | one recipe holding a picked AND an unpicked item |
+| a recipe update that names a picked item after Consumable off cannot bring it back | the link delete runs after the recipe lists |
+| `perItem` writes `targetUnit: 'package'` and the item's own consume amount | 2 items, different consume amounts |
+| a throw inside the transaction rolls back every write | the fake's `recipeItem.createMany` throws after the item writes; every store unchanged |
+| a member's `stock`-only call writes target and refill | member + participant |
+
+**Mutation checks:**
+
+- NOT a coverage check: dropping `householdId` from the item `updateMany` `where` stays
+  green, because check 4 refuses another household's id first. The filter is a second
+  guard. Run it, expect green, and name it as such in the report.
+- drop `locationId` from the stock `updateMany` → "`stock` writes only at `locationId`".
+- move the recipe link delete before the recipe lists → "cannot bring it back".
+- write the settings with `item.update` on the first id only → "every picked item".
+
+**Commit:** `feat(server): write bulkUpdateItems in one transaction`
+
+### A.6 Live events
+
+**Files:** `itemBulk.resolver.ts`, `stock-live-publish.resolver.test.ts` (or
+`catalog-live-publish.resolver.test.ts`; put the test where its neighbours are).
+
+**What:** after the commit: `publishHouseholdChange(ctx, ['CATALOG'], householdId)` when
+item rows or recipes changed; ONE `publishChange(ctx, ['STOCK'], …)` for `locationId` plus
+every conversion location. Nothing on a refusal. No `LOG`.
+
+**Failing tests first:** `CATALOG` once for a settings call; no `CATALOG` for a member's
+`stock`-only call; `STOCK` at the union of locations with no duplicates; no event when the
+transaction throws.
+
+**Mutation checks:** publish inside the transaction callback → "no event when the
+transaction throws"; always publish `CATALOG` → "no CATALOG for a stock-only call".
+
+**Commit:** `feat(server): publish live events for bulkUpdateItems`
+
+### A.7 E2E API spec and docs
+
+**Files:** `e2e/tests/bulk-update-items-api.spec.ts` (new, no browser, `makeGql`,
+`cleanupCloudData` in `beforeEach` with every user), `e2e/playwright.config.ts`
+(`CLOUD_SPECS`, and the `local` project's `testIgnore`), `e2e/neonSpecs.ts` (add, with the
+reason "one interactive transaction with a timeout; 52 ms per query"), `e2e/CLAUDE.md`,
+root `CLAUDE.md` (*Live updates*: the guard counts; *Authorization*: one line on the
+member rule), the design doc (*As built: PR A*), `docs/INDEX.md`.
+
+**Tests (real SQL):**
+
+1. an owner changes 3 items (Consumable off, a package unit map) in one call; read back
+   through GraphQL; a fourth item is unchanged.
+2. a member + participant (`addHouseholdMember`, before the member's first request) sets
+   Target for 2 items: passes; the same member with one `settings` key: `FORBIDDEN`, and a
+   read-back shows nothing changed.
+3. a conversion at a location where the owner made the caller a viewer: `FORBIDDEN`,
+   nothing changed (owner answer O5, main session default).
+4. 200 items, one settings key: passes, read back (measures the transaction; the time is in
+   `e2e-results/`).
+
+**Mutation checks:** make check 1 ask `member` always → test 2 goes red; drop the
+`locationId` from the stock `updateMany` → test 2 goes red, if its items are stocked at a
+second location too (seed them there).
+
+**Run:** `pnpm test:e2e --project=cloud e2e/tests/bulk-update-items-api.spec.ts`, then the
+final gate `pnpm test:e2e:all`.
+
+**Counts to measure and write down:** live guard fields (`publishes` and
+`publishesNothing`, the two commands in root `CLAUDE.md`), `.graphql` files, server tests,
+cloud spec files.
+
+**Commits:** `test(e2e): bulkUpdateItems on real SQL` and `docs(items): record bulk edit PR A as built`
+
+**PR A body:** the five sections; *Order rules*: "PR B must not be released before this
+PR's server is deployed."
+
+---
+
+## PR B — web
+
+Start only after PR A is merged into `develop`. Release only after PR A is deployed.
+
+### B.1 Document, codegen, the local batch
+
+**Files:** `apps/web/src/apollo/operations/items.graphql` (`BulkUpdateItems`, selecting
+what `GetItems` selects for an item), `apps/web/src/db/operations.ts`
+(`bulkUpdateItemsBatch`), `db/operations.test.ts`, `apps/web/src/db/CLAUDE.md`.
+
+**What:** design section 8. One `db.transaction('rw', [db.items, db.itemStocks,
+db.recipes], …)`. The package unit through `lib/catalogNameWrites.ts` (the local mirror
+rule). `NotStockedHereError` for a missing row. The same-unit rule
+(`sameTrackingUnit`) for numbers. No log row. No role check.
+
+**Failing tests first:** every picked item changes, an unpicked one does not; target and
+refill only at the given location; a missing row throws and NOTHING is written (compare
+every table); Consumable off removes the recipe links of the picked items only; a thrown
+recipe write rolls back the item writes; g + ml with a Target throws `UnitsDifferError`.
+
+**Mutation checks:** write outside the transaction (two transactions) → the rollback test
+red; skip the missing-row check → its test red.
+
+**Commit:** `feat(items): add the local bulk item batch and the cloud document`
+
+### B.2 The hook
+
+**Files:** `apps/web/src/hooks/useItems.ts` (`useBulkUpdateItems`),
+`hooks/useItems.test.tsx` (local), a `.cloud.test.tsx` (cloud, `vi.mocked` typed mocks),
+`hooks/CLAUDE.md`, `apollo/liveUpdates.ts` (no new query, so no change; say so in the
+report).
+
+**What:** local → the batch, then invalidate `['items']`, `['itemStocks']`, `['recipes']`,
+`['sort']` (returned, so `mutateAsync` waits). Cloud → the mutation with the active
+location from `useRequiredCloudLocationId`, then `refetchAfterWrite` for the pantry, stock
+and recipe queries.
+
+**Failing tests first:** cloud sends ONE request with the given input; local calls the batch
+once; both reject on failure.
+
+**Commit:** `feat(items): add useBulkUpdateItems`
+
+### B.3 Pure rules
+
+**Files:** `apps/web/src/lib/bulkItemEdit.ts`, `lib/bulkItemEdit.test.ts`.
+
+**What:** `bulkFieldState(items, field)` (B9: `same` with the value, or `mixed`);
+`numbersEnabled(items, consumableChanged)` (B10 with `sameTrackingUnit`, B12);
+`numberUnitLabel(items, language)` (B10: the unit when every shown name is the same, else
+none); `wholeNumbersOnly(items, consumableNext)` (B11); `plansForConsumableOff(…)` (B13,
+calls `planItemSettingsChange` per item); `mergeRecipeUpdates(plans, recipes)` (B17);
+`bulkInput(changes, …)` (the mutation input, only changed keys); `bulkCanEditCatalog`.
+
+**Failing tests first:** Mixed vs same for a number, a switch, the unit map, the expiration
+mode; bag + bottle → numbers on, label "packs"; g + g → on, label "g"; g + ml → off;
+package + g → off; a Consumable change → off; two picked items in one recipe → one merged
+list with both new amounts; `bulkInput` with only Refill changed has no other key.
+
+**Mutation checks:** `mergeRecipeUpdates` keeps only the last item's change → the merged
+test red; `bulkInput` sends every field → the "only Refill" test red.
+
+**Commit:** `feat(items): add the pure rules of bulk edit`
+
+### B.4 Optional "Mixed" props on the shared fields
+
+**Files:** `StockSettingsFields`, `ExpirationFields`, `ActiveHereSwitch`,
+`QuantityStepper` (or the number input the dialog uses), `LocalizedNameField`: optional
+`mixed` / `placeholder` / `describedBy` props. Their stories get a `Mixed` story each; the
+smoke tests assert the visible "Mixed" text.
+
+**Failing tests first:** each component with `mixed` shows "Mixed" and links it with
+`aria-describedby`; without the prop nothing changes (the existing tests stay green).
+
+**Mutation check:** drop the `aria-describedby` → the a11y test red.
+
+**Commit:** `feat(items): let the stock setting fields show Mixed`
+
+### B.5 `BulkEditDialog`
+
+**Files:** `apps/web/src/components/item/BulkEditDialog/` (`BulkEditDialog.tsx`,
+`index.ts`, `.test.tsx`, `.stories.tsx`, `.stories.test.tsx`), `hooks/useBulkItemEdit.ts`
+(+ test), i18n keys in `apps/web/src/i18n/locales/` (EN and TW draft; read
+`apps/web/src/i18n/CLAUDE.md`; the hardcoded text guard must stay green).
+
+**What:** design B8–B19 and B21–B22: three sections (only "At {location}" for a person
+without `canEditCatalog`, with the one-line note); not changed / Mixed / changed with
+Reset; numbers off with the note (B10) or the Consumable note (B12); Update off until
+recipes and stocks have loaded; the converted amounts step (reuse
+`ItemSettingsChangeSummary`, grouped per item); the confirm (groups, "Only at
+{location}" / "In every location", every picked name, 10 then "and {n} more"); saving
+calls `useBulkUpdateItems`; a failure keeps the dialog open with `common.saveFailed`.
+
+**Failing tests first:**
+
+| Test | Fixture |
+|---|---|
+| Update sends only the changed field | 3 items with different values in every field |
+| Reset puts a field back to "not changed" | — |
+| numbers off with the note for g + ml; on for bag + bottle | two fixtures |
+| a Consumable change turns the numbers off | — |
+| a member sees only "At {location}" and the note; no Consumable switch in the DOM | `canEditCatalog: false` |
+| Consumable off on a g item shows the conversion step with its rows; a viewer location locks it | two locations |
+| the confirm lists the groups and every picked name; 12 items show 10 and "and 2 more" | 12 items |
+| Update is off while recipes are loading | recipes `undefined` |
+| a failed save keeps the dialog open | save rejects |
+
+**Stories:** all the same; all Mixed; different units; Consumable off with conversions;
+member view; confirm. Smoke tests assert a heading or text per story.
+
+**Mutation checks:** show the catalog sections for a member → the member test red; send
+unchanged fields → "only the changed field" red; skip the recipes-loaded guard → its test
+red.
+
+**Commit:** `feat(items): add the bulk edit dialog`
+
+### B.6 Select mode pieces
+
+**Files:** `hooks/useSelectMode.ts` (+ test), `components/pantry/SelectModeBar/` (component,
+story, smoke test, test). `ItemCard`: in Select mode the card body toggles the checkbox and
+is not a link; the quick edit button is hidden (a prop such as `selectMode`). Its stories
+get a `Selectable` and a `Selected` story.
+
+**Failing tests first:** `selectAllShown` adds the shown ids and keeps hidden picks
+(owner answer O3); a deleted id leaves the set; the bar shows "N selected" in a polite live
+region, Edit off at 0; a card tap toggles and does not navigate; the checkbox is named
+"Select {name}".
+
+**Mutation check:** let a card tap navigate in Select mode → the "does not navigate" test
+red.
+
+**Commit:** `feat(pantry): add select mode for item lists`
+
+### B.7 Pantry list
+
+**Files:** `components/pantry/PantryListView.tsx` (+ tests).
+
+**What:** **Select** next to **Add** in `ItemListToolbar`'s `children`, shown when
+`canEditHere` (design B3). Picks only the main rows and "Inactive here" rows, never the
+search tail (B4). Edit opens `BulkEditDialog`. After Update, Select mode ends (B19).
+
+**Failing tests first:** no Select for a location viewer; Select for a member who is a
+participant; the search tail has no checkbox; Select all shown with a filter on picks only
+the shown rows; after a save Select mode is off.
+
+**Mutation check:** give tail rows a checkbox → its test red.
+
+**Commit:** `feat(pantry): bulk edit from the pantry list`
+
+### B.8 Detail views: the second toolbar row, then Select
+
+**Files:** `ShelfDetailView.tsx`, `VendorDetailView.tsx`, `RecipeDetailView.tsx` (+ tests,
++ route stories if the views have them).
+
+**What, in two commits:**
+
+1. **The second row (no behaviour change).** Row 1 is a plain `Toolbar`: `LocationSwitcher`
+   (phone), Back, the title, the settings link (shelf, vendor or recipe). Row 2 is
+   `ItemListToolbar` (sort, filters, search) (owner Q1, design B2). Existing tests and E2E
+   selectors that relied on one row are updated in the same commit. Check the phone layout
+   in a story at 390 px.
+2. **Select** in row 2's `children`, the same as the Pantry list (B3–B7, B19).
+
+**Failing tests first:** (1) the settings link and the title are in the first toolbar, the
+sort button is in the second (query by `role="toolbar"` order); (2) the same tests as B.7
+per view.
+
+**Commits:** `refactor(pantry): move the detail view item toolbar to a second row` and
+`feat(pantry): bulk edit from shelf, vendor and recipe views`
+
+### B.9 E2E
+
+**Files:** `e2e/pages/PantryPage.ts` (select mode helpers, each with the aria-label and the
+source line, as `e2e/CLAUDE.md` asks), `e2e/tests/bulk-edit-items.spec.ts` (new; `local` and
+`cloud`; add to `CLOUD_SPECS`), `e2e/tests/a11y.spec.ts`, and any spec that used the old
+one-row detail toolbar (`shelves.spec.ts`, `vendors-group.spec.ts`,
+`recipes-group.spec.ts`; run all three, the root `CLAUDE.md` rule for group views).
+
+**Tests:**
+
+1. mark 3 items not consumable from the Pantry list, one tracked in g: the conversion step
+   shows its rows; read back (Dexie in local, GraphQL in cloud).
+2. g + ml picked: the numbers are off with the note; bag + bottle: Target can be set, read
+   back.
+3. a field shows Mixed; change only Refill; the other fields are unchanged on read-back.
+4. a shelf view: two toolbar rows; Select, Edit, Update.
+5. picks hidden by a search stay picked and are named in the confirm.
+6. cloud only, two browsers (`newUserContext`): a member + participant sees Select, sees
+   only "At {location}", sets Target for 2 items; read back.
+
+**a11y scans** (`local` and `pwa`; dark mode block too): Select mode with picks; the dialog
+with Mixed fields; the member view is cloud only, so scan it in the cloud spec with
+`checkDialogA11y` (`e2e/helpers/axe.ts`); the conversion step; the confirm; one phone-width
+scan (390 × 844).
+
+**Mutation checks:** send the whole settings object on Update (not only changed keys) →
+test 3 red; show the catalog sections to a member → test 6 red. "Absent" assertions follow
+the rule "assert something present first" (root `CLAUDE.md`).
+
+**Run:** `pnpm test:e2e --project=local e2e/tests/bulk-edit-items.spec.ts e2e/tests/a11y.spec.ts`,
+the same with `--project=cloud` (without a11y), then the three group view specs.
+
+**Commit:** `test(e2e): bulk edit items from the pantry and the group views`
+
+### B.10 Docs
+
+**Files:** `apps/web/src/components/CLAUDE.md` (the dialog, the bar, Select mode),
+`apps/web/src/hooks/CLAUDE.md`, `apps/web/src/routes/CLAUDE.md` (the pantry views),
+`e2e/CLAUDE.md`, root `CLAUDE.md` (counts if quoted), the design doc (*As built: PR B*),
+`docs/INDEX.md` (status).
+
+**Commit:** `docs(items): record bulk edit PR B as built`
+
+### B.11 Final phase
+
+`pnpm test:e2e:all` (and nothing else running E2E on the machine). Copy `test-results/`
+aside before any re-run. The PR body follows the five sections; *Order rules*: "Release only
+after PR A's server is deployed (Railway shows the deployment of PR A's commit as active)."
+
+---
+
+## Known gaps carried from the design
+
+- The plan of the converted amounts is built from stock rows read earlier (design, *Risks*).
+- No real-SQL test fails INSIDE the transaction (owner answer O5, main session default).
+- O1 (whole package unit map) and O6 (the number lock both ways) are main session
+  defaults; the owner may change them before PR B.
