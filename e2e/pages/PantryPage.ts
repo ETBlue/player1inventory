@@ -242,7 +242,8 @@ export class PantryPage {
   }
 
   getDetailHeading(name: string): Locator {
-    // The <h1> in a detail view's toolbar `leading` slot, carrying the
+    // The <h1> in the first toolbar row of a detail view (since bulk edit
+    // items task B.8 the item list toolbar is the second row), carrying the
     // group's own name: `vendor?.name ?? 'Vendor'`
     // (src/components/pantry/VendorDetailView.tsx:218,266) and
     // `recipe?.name ?? 'Recipe'`

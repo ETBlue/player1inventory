@@ -13,6 +13,7 @@ import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
+import { Toolbar } from '@/components/shared/Toolbar'
 import { ShelfFilterPicksDialog } from '@/components/shelf/ShelfFilterPicksDialog'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems } from '@/hooks'
@@ -600,6 +601,43 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       <div>
+        {/* Two rows (bulk edit items, design B2, owner Q1). Row 1: the
+            location switcher (phone), Back, the title and the settings link.
+            Row 2: the item list toolbar (sort, relations, search). */}
+        <Toolbar className="border-b-1">
+          {/* Leftmost, ahead of the back button — the placement every
+              other toolbar uses (shopping, cooking, pantry group views). */}
+          <LocationSwitcher className="lg:hidden" />
+          <Button
+            variant="neutral-ghost"
+            size="icon"
+            className="lg:w-auto lg:mr-3 flex-shrink-0"
+            onClick={() => navigate({ to: '/', search: { groupBy: 'shelf' } })}
+            aria-label={t('common.goBack')}
+          >
+            <ArrowLeft />
+            <span className="hidden lg:inline">{t('common.goBack')}</span>
+          </Button>
+          <h1 className="flex-1 min-w-0 text-base font-regular truncate capitalize">
+            {shelfName}
+          </h1>
+          {!isUnsorted && (
+            <Link
+              to="/settings/household/shelves/$shelfId"
+              params={{ shelfId }}
+              aria-label={t('pantry.shelfCard.settings')}
+            >
+              <Button
+                variant="neutral-ghost"
+                size="icon"
+                tabIndex={-1}
+                aria-hidden={true}
+              >
+                <Settings />
+              </Button>
+            </Link>
+          )}
+        </Toolbar>
         <ItemListToolbar
           className="border-b-1"
           sortBy={sortBy}
@@ -619,46 +657,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           createReadOnlyNote={createReadOnlyNote}
           hasExactMatch={hasExactGlobalMatch}
           isCreating={addCreatedToShelfWrite.isPending}
-          leading={
-            <>
-              {/* Leftmost, ahead of the back button — the placement every
-                  other toolbar uses (shopping, cooking, pantry group views). */}
-              <LocationSwitcher className="lg:hidden" />
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                className="lg:w-auto lg:mr-3 flex-shrink-0"
-                onClick={() =>
-                  navigate({ to: '/', search: { groupBy: 'shelf' } })
-                }
-                aria-label={t('common.goBack')}
-              >
-                <ArrowLeft />
-                <span className="hidden lg:inline">{t('common.goBack')}</span>
-              </Button>
-              <h1 className="text-base font-regular truncate capitalize">
-                {shelfName}
-              </h1>
-            </>
-          }
-        >
-          {!isUnsorted && (
-            <Link
-              to="/settings/household/shelves/$shelfId"
-              params={{ shelfId }}
-              aria-label={t('pantry.shelfCard.settings')}
-            >
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                tabIndex={-1}
-                aria-hidden={true}
-              >
-                <Settings />
-              </Button>
-            </Link>
-          )}
-        </ItemListToolbar>
+        />
       </div>
 
       <div className="overflow-y-auto">

@@ -9,6 +9,7 @@ import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
+import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
@@ -301,35 +302,26 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       <div>
-        <ItemListToolbar
-          className="border-b-1"
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={handleSortChange}
-          isRelationsToggleEnabled={true}
-          hideFiltersToggle={true}
-          items={inScopeItems}
-          leading={
-            <>
-              {/* Leftmost, ahead of the back button — the placement every
-                  other toolbar uses (shopping, cooking, pantry group views). */}
-              <LocationSwitcher className="lg:hidden" />
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                className="lg:w-auto lg:mr-3 flex-shrink-0"
-                onClick={() =>
-                  navigate({ to: '/', search: { groupBy: 'vendor' } })
-                }
-                aria-label={t('common.goBack')}
-              >
-                <ArrowLeft />
-                <span className="hidden lg:inline">{t('common.goBack')}</span>
-              </Button>
-              <h1 className="text-base font-regular truncate">{title}</h1>
-            </>
-          }
-        >
+        {/* Two rows (bulk edit items, design B2, owner Q1). Row 1: the
+            location switcher (phone), Back, the title and the settings link.
+            Row 2: the item list toolbar (sort, relations, search). */}
+        <Toolbar className="border-b-1">
+          {/* Leftmost, ahead of the back button — the placement every
+              other toolbar uses (shopping, cooking, pantry group views). */}
+          <LocationSwitcher className="lg:hidden" />
+          <Button
+            variant="neutral-ghost"
+            size="icon"
+            className="lg:w-auto lg:mr-3 flex-shrink-0"
+            onClick={() => navigate({ to: '/', search: { groupBy: 'vendor' } })}
+            aria-label={t('common.goBack')}
+          >
+            <ArrowLeft />
+            <span className="hidden lg:inline">{t('common.goBack')}</span>
+          </Button>
+          <h1 className="flex-1 min-w-0 text-base font-regular truncate">
+            {title}
+          </h1>
           {!isUnsorted && (
             <Link
               to="/settings/household/vendors/$id"
@@ -346,7 +338,16 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
               </Button>
             </Link>
           )}
-        </ItemListToolbar>
+        </Toolbar>
+        <ItemListToolbar
+          className="border-b-1"
+          sortBy={sortBy}
+          sortDirection={sortDirection}
+          onSortChange={handleSortChange}
+          isRelationsToggleEnabled={true}
+          hideFiltersToggle={true}
+          items={inScopeItems}
+        />
       </div>
 
       <div className="overflow-y-auto">
