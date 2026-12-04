@@ -99,7 +99,8 @@ was decided while building:
 | Pantry shelf view, Consumable rule | the switch is fixed for BOTH rules (`notConsumable` → off, `consumable` → on). Before, only `notConsumable` wrote a value; a Consumable shelf got the default `true`, so the result is the same |
 | A failed item create | Add Item stays open with its own message (`items.addDialog.createFailed`), as on the Pantry list. Before, the six pages showed the save toast. The tests that pinned the toast now check the dialog's alert |
 | A failed follow-up write (recipe, shelf) | the dialog is already closed, and the page shows the save toast, as before |
-| The toolbar's `isCreating` | now shows only the follow-up write (recipe, shelf); the item create spins in the dialog's own Create button |
+| The toolbar's `isCreating` | now shows only the follow-up write (recipe, shelf); the item create spins in the dialog's own Create button. On the pantry shelf view that follow-up has its own `useUpdateShelfMutation` instance, so Create does not spin while the search tail's Add to shelf write runs (review fix) |
+| A fixed Consumable value | read on every render (`fixedConsumable ?? chosenConsumable`), so a shelf rule that changes while Add Item is open moves the switch and the create (review fix) |
 | i18n | 9 new keys in `items.addDialog`: `alreadyInCatalog`, `alreadyExists`, and 7 under `context` (`tag`, `vendor`, `recipe`, `shelf`, `recipeConsumable`, `shelfConsumable`, `shelfNotConsumable`). The TW texts are drafts |
 
 Tests: `NewItemDialog.context.test.tsx` (8), `routes/searchCreateAddItem.test.tsx` (12: a
