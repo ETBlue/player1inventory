@@ -357,6 +357,23 @@ cloud spec files.
 
 **Commits:** `test(e2e): bulkUpdateItems on real SQL` and `docs(items): record bulk edit PR A as built`
 
+As built (task A.7):
+
+- The spec has a fifth test: `updateItem` and `bulkUpdateItems` with `estimatedDueDays:
+  null` clear the stored value on real SQL (the 2026-12-05 bug fix).
+- Test 4 seeds the 200 items with `bulkUpsertItems` (4 batches of 50), not 200
+  `createItem` calls, and records the call's time as an annotation. On Neon the whole test
+  took 85 to 86 s, the `bulkUpdateItems` call 1112 ms. It carries `test.setTimeout(180_000)`.
+- Test 3's caller is a household `manager` (catalog fields need it) who is `participant` at
+  Home and `viewer` at Office.
+- The E2E run follows the owner rule of 2026-12-05: no `pnpm test:e2e:all` on a PR into
+  `develop`. Run: the new spec in `cloud` and `cloud-neon`, and the specs that save item
+  settings, in `cloud` and `local`.
+- A third mutation check, beyond the two named: `updateItem` ignoring `null` on
+  `estimatedDueDays` turns test 5 red.
+- Root `CLAUDE.md`'s *Counts* tables were not asked for and are not changed; the counts are
+  in the design's *As built: PR A*.
+
 **PR A body:** the five sections; *Order rules*: "PR B must not be released before this
 PR's server is deployed."
 

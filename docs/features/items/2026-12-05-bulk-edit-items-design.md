@@ -376,6 +376,35 @@ updates; skip check 6; skip `checkStockConversions` for `stock`.
 | O5 | How to prove "all or nothing" INSIDE the transaction on real SQL? Every check runs before the transaction, so a normal request cannot fail inside it | **Unit tests prove the rollback** (the fake's `runInTransaction`); the cloud spec proves one request writes every item and a refusal writes none. If the plan finds a request that fails inside the transaction on real Postgres (for example a repeated item in one recipe list, if the server does not refuse it first), add it then |
 | O6 | Consumable ON at the same time as new numbers? (B12 locks the numbers on ANY Consumable change) | **Keep the lock for both directions** in the first version. Consumable on changes no stock, so it could be relaxed later with no server change |
 
+## As built: PR A (server, 2026-12-05)
+
+Built on `feature/bulk-edit-items` (tasks A.1 to A.7 of the plan, plus the review fixes
+recorded in the plan as A.6b). Not merged, not deployed.
+
+| Part | Where |
+|---|---|
+| the mutation | `apps/server/src/resolvers/itemBulk.resolver.ts` (`checkBulkUpdate`, then one transaction, then the live events, then the answer) |
+| the same-unit rule | `sameTrackingUnit` in `packages/types` (shared with the web) |
+| the recipe check and write | `lib/recipeUpdates.ts`, shared with `applyUnitSwitch` |
+| live events | `CATALOG` (household level) when item rows or recipe lists changed; ONE `STOCK` call at the `stock` location (when `stock` writes items there) and every conversion location; nothing on a refusal or a failed transaction; no `LOG` |
+| unit tests | `apps/server/src/resolvers/item-bulk.resolver.test.ts` (checks, write, live events) |
+| real SQL | `e2e/tests/bulk-update-items-api.spec.ts`, 5 tests, in `cloud` and `cloud-neon`. On Neon one call for 200 items took 1112 ms |
+
+What changed from this design while building it:
+
+- Check 1 counts ANY settings key that is sent, `null` included, as a catalog field.
+- Check 8 also refuses an unknown expiration mode and a consume amount of 0 or less.
+- Check 9 lets a conversion at the `stock` location go with the `stock` keys (the A.6b
+  review fix); the old text refused every such pair.
+- A conversion needs an existing stock row and `settings.consumable: false`.
+- The live event tests live in `item-bulk.resolver.test.ts`, not in a `*-live-publish`
+  file (plan, *As built (task A.6)*).
+
+Counts, measured 2026-12-05 after task A.7: live guard fields **79** in `publishes` and
+**7** in `publishesNothing` (78 and 7 on `develop`); `.graphql` schema files **15**;
+server tests **3417 / 104 files** (3402 / 104 before task A.6); cloud spec files **52 of 56**;
+`NEON_SPECS` **9** files.
+
 ## What the brief got wrong
 
 | The brief said | What was true | What was done instead |
