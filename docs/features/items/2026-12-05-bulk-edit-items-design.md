@@ -434,7 +434,11 @@ What changed from this design while building it:
 - **The Pantry list toolbar has two rows on a phone** (main session review M2). B2 kept it one
   row. Measured: at 360 px the sort direction button was covered, at 320 px three buttons
   were cut off. Below `sm` the sort, relations, filters and search buttons now go to a second
-  row (`ItemListToolbar`'s `stackOnPhone`); from `sm` up it is one row.
+  row (`ItemListToolbar`'s `stackOnPhone`); from `sm` up it is one row. On a phone the
+  toolbar also puts Select and Add BEFORE the second row in the DOM (`useMediaQuery`), so the
+  Tab order follows the rows (final review of PR B, item 3). Rejected: CSS `order` (it does
+  not change the Tab order) and two copies of the buttons, one hidden per width (jsdom
+  tests do not apply `hidden`, so they would find each control twice).
 - **Moving into "days from purchase" with Mixed days asks for the days** (review L1 of B.5 and
   B.6), and a field typed and emptied still asks (main session review L1).
 - Update is off with 0 items (L2). The dialog says "Loading the stock…" until the fresh stock

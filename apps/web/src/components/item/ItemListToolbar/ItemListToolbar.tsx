@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { SM_MEDIA_QUERY, useMediaQuery } from '@/hooks/useIsDesktop'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import {
@@ -103,6 +104,16 @@ export function ItemListToolbar({
   stackOnPhone = false,
 }: ItemListToolbarProps) {
   const { t } = useTranslation()
+  // `stackOnPhone` below `sm`: `children` goes BEFORE the middle group in
+  // the DOM, so the Tab order follows the two rows (row 1: `leading`,
+  // `children`; row 2: sort ... search). From `sm` up the row is one, and
+  // `children` comes last again. Only the order changes; nothing is
+  // rendered twice (final review of PR B, item 3).
+  const isSmUp = useMediaQuery(SM_MEDIA_QUERY)
+  const childrenFirst = stackOnPhone && !isSmUp
+  const childrenSlot = children && (
+    <div className="flex items-center gap-2">{children}</div>
+  )
 
   const sortLabels: Record<SortField, string> = {
     expiring: t('itemListToolbar.sortExpiringSoon'),
@@ -176,6 +187,7 @@ export function ItemListToolbar({
         className={`grid ${stackOnPhone ? 'grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_auto]' : 'grid-cols-[1fr_auto_auto]'} gap-2 ${className !== undefined ? className : ''}`}
       >
         {leading && <div className="flex items-center gap-2">{leading}</div>}
+        {childrenFirst && childrenSlot}
 
         {/* Smaller gaps below `lg`: on a 390 px phone the pantry list row
             (with Select and Add, bulk edit items task B.7) is full, and the
@@ -298,7 +310,7 @@ export function ItemListToolbar({
           )}
         </div>
 
-        {children && <div className="flex items-center gap-2">{children}</div>}
+        {!childrenFirst && childrenSlot}
       </Toolbar>
 
       {/* Row 2: filters — disabled while searching */}

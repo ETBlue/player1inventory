@@ -144,7 +144,7 @@ the other sections write the item for every location. The detail views have two 
 rows (B2): row 1 is `LocationSwitcher` (phone), Back, the title and the settings link; row 2
 is `ItemListToolbar` with Select. On a phone (below `sm`) the Pantry list's toolbar also has
 two rows (`stackOnPhone`): row 1 holds the switcher, the view toggle, Select and Add; row 2
-the sort, relations, filters and search buttons. See `components/CLAUDE.md`, *Select mode and
+the sort, relations, filters and search buttons. The Tab order follows the rows. See `components/CLAUDE.md`, *Select mode and
 bulk edit*, and `hooks/CLAUDE.md`, `usePantryBulkEdit`.
 
 **URL search params** (validated by `validateSearch` on the route):

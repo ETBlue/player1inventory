@@ -579,3 +579,50 @@ describe('Pantry list card taps in Select mode', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
   })
 })
+
+// Final review of PR B, item 3: on a phone the toolbar has two rows
+// (`stackOnPhone`), so the DOM order (the Tab order) must follow the rows:
+// row 1 (switcher, view toggle, Select, Add) before row 2 (sort ... search).
+// From `sm` up it is one row, and Select and Add come last.
+describe('Pantry list toolbar Tab order', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  function wide(matches: boolean) {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: matches && query === '(min-width: 40rem)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    )
+  }
+
+  const follows = (a: HTMLElement, b: HTMLElement) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('user tabs to Select and Add before the sort buttons on a phone', async () => {
+    wide(false)
+    await makeItem('Milk')
+    renderAt('/')
+    const select = await screen.findByRole('button', { name: 'Select' })
+    const add = screen.getByRole('button', { name: 'Add item' })
+    const sort = screen.getByRole('button', { name: 'Sort by criteria' })
+    expect(follows(select, sort)).toBe(true)
+    expect(follows(add, sort)).toBe(true)
+  })
+
+  it('user tabs to the sort buttons before Select and Add on a wider screen', async () => {
+    wide(true)
+    await makeItem('Milk')
+    renderAt('/')
+    const select = await screen.findByRole('button', { name: 'Select' })
+    const search = screen.getByRole('button', { name: 'Toggle search' })
+    expect(follows(search, select)).toBe(true)
+  })
+})
