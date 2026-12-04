@@ -1,0 +1,159 @@
+// `useBulkUpdateItems` in CLOUD mode (bulk edit items, plan task B.2). The
+// generated Apollo hooks are replaced by `cloudServerStub`, so the real
+// cloud branch of the app hook runs, and every request is recorded with its
+// variables.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderHook } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLOUD_LOCATIONS, LOC_A, LOC_B } from '@/test/cloudFixtures'
+import {
+  cloudServer,
+  resetCloudServer,
+  seedCloudHousehold,
+} from '@/test/cloudServerStub'
+import {
+  ActiveLocationProvider,
+  activeLocationStorageKey,
+} from './useActiveLocation'
+import { toBulkUpdateItemsInput, useBulkUpdateItems } from './useItems'
+
+vi.mock('@/generated/graphql', async (importOriginal) => {
+  const { stubGeneratedHooks } = await import('@/test/cloudServerStub')
+  return stubGeneratedHooks(await importOriginal())
+})
+
+function wrapper({ children }: { children: ReactNode }) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ActiveLocationProvider>{children}</ActiveLocationProvider>
+    </QueryClientProvider>
+  )
+}
+
+describe('useBulkUpdateItems — cloud mode', () => {
+  beforeEach(() => {
+    localStorage.setItem('data-mode', 'cloud')
+    // The SECOND location is active, so a hook that sent the first one (the
+    // fallback) would be seen
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_B)
+    resetCloudServer()
+    seedCloudHousehold(CLOUD_LOCATIONS)
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('data-mode')
+    localStorage.removeItem(activeLocationStorageKey('cloud'))
+  })
+
+  it('user saving a bulk edit sends ONE request with the input and the active location', async () => {
+    // Given the hook in cloud mode, with the Garage (LOC_B) active
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    // When three items get a setting and a Target here
+    await result.current.mutateAsync({
+      itemIds: ['item-a', 'item-b', 'item-c'],
+      settings: { expirationThreshold: null, packageUnitNames: { en: 'box' } },
+      stock: { targetQuantity: 2 },
+    })
+
+    // Then exactly one request went out, with only the keys that were given
+    expect(cloudServer.calls.useBulkUpdateItemsMutation).toStrictEqual([
+      {
+        input: {
+          itemIds: ['item-a', 'item-b', 'item-c'],
+          settings: {
+            expirationThreshold: null,
+            packageUnitNames: [{ lang: 'en', value: 'box' }],
+          },
+          locationId: LOC_B,
+          stock: { targetQuantity: 2 },
+        },
+      },
+    ])
+  })
+
+  it('user saving only settings sends no location and no stock', async () => {
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    await result.current.mutateAsync({
+      itemIds: ['item-a'],
+      settings: { consumable: true },
+    })
+
+    const sent = cloudServer.calls.useBulkUpdateItemsMutation?.[0]
+    expect(sent).toStrictEqual({
+      input: { itemIds: ['item-a'], settings: { consumable: true } },
+    })
+  })
+
+  it('a refused bulk edit rejects', async () => {
+    // Given the server refuses the request
+    cloudServer.failing.add('useBulkUpdateItemsMutation')
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    // When it is saved, the call rejects, so the dialog stays open
+    await expect(
+      result.current.mutateAsync({
+        itemIds: ['item-a'],
+        stock: { isActive: false },
+      }),
+    ).rejects.toThrow('Not allowed in this test.')
+    expect(cloudServer.calls.useBulkUpdateItemsMutation).toHaveLength(1)
+  })
+})
+
+describe('toBulkUpdateItemsInput', () => {
+  it('maps every part of the input by name', () => {
+    const input = toBulkUpdateItemsInput(
+      {
+        itemIds: ['a', 'b'],
+        settings: {
+          consumable: false,
+          packageUnitNames: {},
+          expirationMode: 'disabled',
+          estimatedDueDays: null,
+        },
+        stock: { isActive: false },
+        perItem: [{ itemId: 'a', targetUnit: 'package', consumeAmount: 1 }],
+        stockConversions: [
+          {
+            itemId: 'a',
+            locationId: LOC_A,
+            quantities: { unpackedQuantity: 0, targetQuantity: 2 },
+          },
+        ],
+        recipeUpdates: [
+          { recipeId: 'r', items: [{ itemId: 'b', defaultAmount: 3 }] },
+        ],
+      },
+      LOC_B,
+    )
+    expect(input).toStrictEqual({
+      itemIds: ['a', 'b'],
+      settings: {
+        consumable: false,
+        // An empty map clears the unit
+        packageUnitNames: [],
+        expirationMode: 'disabled',
+        estimatedDueDays: null,
+      },
+      locationId: LOC_B,
+      stock: { isActive: false },
+      perItem: [{ itemId: 'a', targetUnit: 'package', consumeAmount: 1 }],
+      stockConversions: [
+        {
+          itemId: 'a',
+          locationId: LOC_A,
+          quantities: { unpackedQuantity: 0, targetQuantity: 2 },
+        },
+      ],
+      recipeUpdates: [
+        { recipeId: 'r', items: [{ itemId: 'b', defaultAmount: 3 }] },
+      ],
+    })
+  })
+})
