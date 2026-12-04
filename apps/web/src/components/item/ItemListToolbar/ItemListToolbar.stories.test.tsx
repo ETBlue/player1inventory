@@ -27,6 +27,22 @@ describe('ItemListToolbar stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
+  // jsdom has no layout, so this pins the classes. The real check is the
+  // phone-width axe scan of the pantry (`a11y.spec.ts`, target-size): with
+  // Select next to Add the row is full at 390 px, and the sort trigger had
+  // shrunk to 7 px (bulk edit items task B.7).
+  it('the sort trigger keeps at least 24 px, and the gaps are smaller below lg', async () => {
+    render(<WithAddButton />)
+    const sort = await screen.findByRole('button', {
+      name: /sort by criteria/i,
+    })
+    expect(sort).toHaveClass('min-w-6')
+    const sortGroup = sort.parentElement as HTMLElement
+    expect(sortGroup).toHaveClass('gap-1', 'lg:gap-2', 'lg:ml-2')
+    expect(sortGroup).not.toHaveClass('ml-2')
+    expect(sortGroup.parentElement).toHaveClass('gap-1', 'lg:gap-2')
+  })
+
   it('WithTagsToggle renders without error', async () => {
     render(<WithTagsToggle />)
     expect(

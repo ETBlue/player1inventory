@@ -171,9 +171,12 @@ export function ItemListToolbar({
       >
         {leading && <div className="flex items-center gap-2">{leading}</div>}
 
-        <div className="flex items-center gap-2 truncate">
+        {/* Smaller gaps below `lg`: on a 390 px phone the pantry list row
+            (with Select and Add, bulk edit items task B.7) is full, and the
+            sort trigger must keep 24 px (WCAG 2.5.8, target-size). */}
+        <div className="flex items-center gap-1 lg:gap-2 truncate">
           {showSort && (
-            <div className="flex items-center gap-2 ml-2 truncate">
+            <div className="flex items-center gap-1 lg:gap-2 lg:ml-2 truncate">
               <span className="hidden lg:inline text-sm text-foreground-muted">
                 {t('itemListToolbar.sortBy')}
               </span>
@@ -183,7 +186,7 @@ export function ItemListToolbar({
                     size="default"
                     variant="neutral-ghost"
                     aria-label={t('itemListToolbar.sortByCriteria')}
-                    className="px-0 font-normal truncate"
+                    className="px-0 min-w-6 font-normal truncate"
                   >
                     <span className="truncate">{sortLabels[sortBy]}</span>
                   </Button>
