@@ -428,6 +428,36 @@ describe('BulkEditDialog', () => {
     expect(updateButton()).toBeEnabled()
   })
 
+  it('user applies to the items the confirm shows, even when one leaves the list meanwhile (review M2)', async () => {
+    // Given Refill changed for rice, salt and flour, and the confirm open
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_input: BulkUpdateItemsBatchInput) => {})
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      access: editableAccess(),
+      onSave,
+    }
+    const { rerender } = render(<BulkEditDialog {...props} items={DIFFERENT} />)
+    await user.type(refillField(), '4')
+    await user.click(updateButton())
+    const confirm = await screen.findByRole('alertdialog')
+
+    // When flour leaves the picked items (a live update) before Apply
+    rerender(<BulkEditDialog {...props} items={DIFFERENT.slice(0, 2)} />)
+
+    // Then the confirm still names flour, and Apply sends what it named
+    expect(within(confirm).getByText('This changes 3 items.')).toBeVisible()
+    expect(within(confirm).getByText('flour')).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(onSave.mock, 0)[0].itemIds).toEqual([
+      'rice',
+      'salt',
+      'flour',
+    ])
+  })
+
   describe('the limits (review M1)', () => {
     const TOO_LARGE =
       'This edit is too large to save at once. Pick fewer items.'

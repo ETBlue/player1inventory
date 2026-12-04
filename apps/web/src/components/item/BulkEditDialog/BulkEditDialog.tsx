@@ -106,6 +106,10 @@ interface Draft {
 // change what the person reads or what is written (quick edit's
 // `PendingConfirm`).
 interface Pending {
+  // The picked items when Update was pressed. The plans, the confirm list and
+  // the save all use these, so a live update that drops an item while the
+  // steps are open changes nothing the person reads or sends (review M2).
+  items: BulkItem[]
   changes: BulkChanges
   offPlans: ConsumableOffPlan[]
   recipeUpdates: { recipeId: string; items: RecipeItem[] }[]
@@ -325,6 +329,7 @@ export function BulkEditDialog({
     }
     setSaveError(null)
     setPending({
+      items,
       changes,
       offPlans,
       recipeUpdates,
@@ -358,7 +363,7 @@ export function BulkEditDialog({
     setIsSaving(true)
     setSaveError(null)
     const input = bulkInput({
-      itemIds: items.map((item) => item.id),
+      itemIds: pending.items.map((item) => item.id),
       changes: pending.changes,
       locationId: access.locationId,
       consumableOff:
@@ -481,8 +486,11 @@ export function BulkEditDialog({
         ) as Partial<StockSettingsValues>,
       )
     : []
-  const shownNames = items.slice(0, NAMES_SHOWN)
-  const moreCount = items.length - shownNames.length
+  // The confirm names the items Update took (review M2)
+  const confirmItems = pending?.items ?? items
+  const confirmCount = confirmItems.length
+  const shownNames = confirmItems.slice(0, NAMES_SHOWN)
+  const moreCount = confirmItems.length - shownNames.length
   const namesHeadingId = `${ids}-names`
 
   return (
@@ -733,7 +741,7 @@ export function BulkEditDialog({
               </AlertDialogHeader>
               <div className="overflow-y-auto min-h-0 space-y-4">
                 {conversionItems.map((p) => {
-                  const item = items.find((i) => i.id === p.itemId)
+                  const item = pending.items.find((i) => i.id === p.itemId)
                   const state = conversionStates.get(p.itemId)
                   if (!item || !state) return null
                   const headingId = `${ids}-conv-${p.itemId}`
@@ -800,7 +808,7 @@ export function BulkEditDialog({
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {t('pantry.bulkEdit.confirmTitle', { count })}
+                  {t('pantry.bulkEdit.confirmTitle', { count: confirmCount })}
                 </AlertDialogTitle>
               </AlertDialogHeader>
               {/* A `div` (`asChild`), not Radix's `p`: the groups hold
@@ -808,7 +816,7 @@ export function BulkEditDialog({
               <AlertDialogDescription asChild>
                 <div className="overflow-y-auto min-h-0 space-y-3">
                   <span className="block">
-                    {t('pantry.bulkEdit.confirm', { count })}
+                    {t('pantry.bulkEdit.confirm', { count: confirmCount })}
                   </span>
                   {atLocationChanged.length > 0 && (
                     <div>
