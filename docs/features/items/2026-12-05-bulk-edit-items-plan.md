@@ -776,6 +776,22 @@ no count this PR changes.
 aside before any re-run. The PR body follows the five sections; *Order rules*: "Release only
 after PR A's server is deployed (Railway shows the deployment of PR A's commit as active)."
 
+
+As built (task B.11, 2026-12-05):
+
+- **The full `pnpm test:e2e:all` was not run.** Since 2026-12-05 (owner rule, root
+  `CLAUDE.md`) it runs only on a PR into `main`. Instead every spec file the branch touches
+  ran, plus the group view and search specs:
+
+  | Project | Files | Result |
+  |---|---|---|
+  | `local` | `bulk-edit-items`, `a11y`, `shelves`, `vendors-group`, `recipes-group`, `item-list-state-restore`, `unified-item-search` | 114 passed, 3 skipped, 2.8 min, first try (load 1.1 at the start) |
+  | `cloud` | the same without `a11y` (not in the cloud list) | 28 passed, 2 skipped, 33.9 s, first try (load 3.0) |
+
+- The gate, all green: `pnpm lint`, `pnpm build` (no `TS6385`; server bundle 319.3 KiB, 15
+  `.graphql` files), `build-storybook`, `pnpm check`, `pnpm test`: web **5925 / 516 files**
+  (5903 / 516 before B.9 and the review fixes), server **3417 / 104**, `scripts/spec` **80**.
+
 ---
 
 ## Known gaps carried from the design
