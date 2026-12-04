@@ -180,6 +180,23 @@ async function readItemSettings(
   }
 }
 
+/** The unit the item is tracked in, read from the backend of this project. */
+async function readTargetUnit(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  itemId: string,
+): Promise<string | undefined> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { item } = await makeGql(request)<{
+      item: { targetUnit: string } | null
+    }>('query ($id: ID!) { item(id: $id) { targetUnit } }', { id: itemId })
+    return item?.targetUnit
+  }
+  const row = (await readRows(page, 'items')).find((r) => r.id === itemId)
+  return row?.targetUnit as string | undefined
+}
+
 /** The stock numbers of one row, for a `toEqual`. */
 async function stockNumbers(
   page: Page,
@@ -201,8 +218,8 @@ async function stockNumbers(
 function confirmText(baseURL: string | undefined): string {
   // `pantry.quickUpdate.settings.confirmCloud` / `.confirmLocal`
   return baseURL === CLOUD_WEB_URL
-    ? 'Consumable, Package Unit and Amount per Consume are shared by every location in this household. The change applies to all of them.'
-    : 'Consumable, Package Unit and Amount per Consume are shared by every location. The change applies to all of them.'
+    ? 'Stock settings are shared by every location in this household. The change applies to all of them.'
+    : 'Stock settings are shared by every location. The change applies to all of them.'
 }
 
 /** Open the quick edit dialog of `name` on the pantry, with the section open. */
@@ -694,34 +711,164 @@ test('user can type a consume amount in the quick edit dialog and press + right 
   await expect(input).toHaveValue('0.1')
 })
 
-test('user cannot turn Consumable off for an item tracked in grams here', async ({
+// Quick edit settings UX (owner requests of 2026-12-04, design
+// docs/features/items/2026-12-04-quick-edit-settings-ux-design.md). Until
+// then Consumable was locked here for an item tracked in a measurement unit
+// (owner decision P1).
+test('user can turn Consumable off for an item tracked in grams, and sees the converted amounts first', async ({
   page,
   request,
   baseURL,
 }) => {
-  test.skip(baseURL !== CLOUD_WEB_URL, 'cloud mode only')
-  // Given Flour, tracked in grams
+  test.setTimeout(60000)
+  // Given Flour, tracked in grams, 1000 g per pack, target 2000 g
+  const locationIds = await seedFixture(page, request, baseURL)
+  const home = locationIds[HOME] as string
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+
+  // When the user turns Consumable off in the quick edit dialog
+  await openSettingsOf(pantry, 'Flour')
+  const consumable = pantry.getQuickUpdateConsumableSwitch()
+  await expect(consumable).toBeEnabled()
+  await consumable.click()
+
+  // Then the dialog counts whole packs at once: 2000 g → 2, 500 g → 1
+  await expect(pantry.getQuickUpdateTargetInput()).toHaveValue('2')
+  await expect(pantry.getQuickUpdateRefillInput()).toHaveValue('1')
+
+  // When the user presses Update
+  await pantry.submitQuickUpdate()
+
+  // Then the confirm says what changes, grouped (owner request 6), and the
+  // conversion line, before anything is written
+  const confirm = pantry.getSettingsConfirmDialog()
+  await expect(confirm).toBeVisible()
+  await expect(
+    confirm.getByRole('heading', {
+      name: 'Stock Settings',
+      level: 3,
+      // `exact`: "Advanced Stock Settings" contains "Stock Settings"
+      exact: true,
+    }),
+  ).toBeVisible()
+  // (the item also moves to packs, so Track in measurement changes too)
+  await expect(confirm.getByRole('listitem')).toHaveText([
+    'Consumable',
+    'Amount per Consume',
+    'Track in measurement',
+  ])
+  await expect(
+    confirm.getByRole('heading', { name: 'Advanced Stock Settings', level: 3 }),
+  ).toBeVisible()
+  await expect(confirm).toContainText('Now counting whole pack.')
+  expect(await readTargetUnit(page, request, baseURL, FLOUR)).toBe(
+    'measurement',
+  )
+
+  // When the user applies
+  await pantry.applySettingsChange()
+
+  // Then the item is not consumable and tracked in packs, and My Home holds
+  // whole packs
+  await expect
+    .poll(() => readTargetUnit(page, request, baseURL, FLOUR))
+    .toBe('package')
+  expect(
+    (await readItemSettings(page, request, baseURL, FLOUR))?.consumable,
+  ).toBe(false)
+  await expect
+    .poll(() => stockNumbers(page, request, baseURL, FLOUR, home))
+    .toEqual({
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    })
+})
+
+test('user can stop tracking an item in ml in the Advanced section, and the numbers convert', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Milk, tracked in ml, 500 ml per bottle, target 1000 ml
+  const locationIds = await seedFixture(page, request, baseURL)
+  const home = locationIds[HOME] as string
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+
+  // When the user opens the Stock settings, the Advanced section is open
+  await openSettingsOf(pantry, 'Milk')
+  const dialog = pantry.getQuickUpdateDialog()
+  await expect(
+    dialog.getByRole('button', { name: 'Advanced Stock Settings' }),
+  ).toHaveAttribute('aria-expanded', 'true')
+
+  // And the user turns Track in measurement off
+  const track = dialog.getByRole('switch', { name: /Track in measurement/ })
+  await expect(track).toBeChecked()
+  await track.click()
+
+  // Then the dialog's numbers are in packs: 1000 ml → 2, 500 ml → 1
+  await expect(pantry.getQuickUpdateTargetInput()).toHaveValue('2')
+  await expect(pantry.getQuickUpdateRefillInput()).toHaveValue('1')
+
+  // When the user presses Update, the confirm lists the field under the
+  // Advanced group, and the user applies
+  await pantry.submitQuickUpdate()
+  const confirm = pantry.getSettingsConfirmDialog()
+  await expect(
+    confirm.getByRole('heading', { name: 'Advanced Stock Settings' }),
+  ).toBeVisible()
+  await expect(
+    confirm.getByRole('listitem').filter({ hasText: 'Track in measurement' }),
+  ).toBeVisible()
+  await pantry.applySettingsChange()
+
+  // Then the item is tracked in packs, and My Home holds the dialog's
+  // numbers
+  await expect
+    .poll(() => readTargetUnit(page, request, baseURL, MILK))
+    .toBe('package')
+  await expect
+    .poll(() => stockNumbers(page, request, baseURL, MILK, home))
+    .toEqual({
+      packedQuantity: 2,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    })
+})
+
+test('user can reach Update on a phone with the Stock settings open', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given a phone, 390×844
+  await page.setViewportSize({ width: 390, height: 844 })
   await seedFixture(page, request, baseURL)
   const pantry = new PantryPage(page)
   await pantry.navigateTo()
 
-  // When the user opens its Stock settings
-  await openSettingsOf(pantry, 'Flour')
+  // When the user opens Milk's Stock settings (the Advanced section opens
+  // with them)
+  await openSettingsOf(pantry, 'Milk')
+  const dialog = pantry.getQuickUpdateDialog()
 
-  // Then the Consumable switch is on and disabled, and the line says to use
-  // the Info tab (owner decision P1)
-  const consumable = pantry.getQuickUpdateConsumableSwitch()
-  await expect(consumable).toBeChecked()
-  await expect(consumable).toBeDisabled()
-  await expect(
-    pantry
-      .getQuickUpdateDialog()
-      .getByText(
-        "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
-      ),
-  ).toBeVisible()
-  // And the other two settings are still editable (a control)
-  await expect(pantry.getQuickUpdatePackageUnitInput()).toBeEditable()
+  // Then the dialog fits the screen
+  const box = await dialog.boundingBox()
+  expect(box?.height ?? 0).toBeLessThanOrEqual(844)
+  // And Update is on screen
+  const update = dialog.getByRole('button', { name: 'Update', exact: true })
+  await expect(update).toBeInViewport()
+  // And the last field can be scrolled to, with Update still on screen
+  const warning = dialog.locator('#quickUpdateExpirationMode')
+  await warning.scrollIntoViewIfNeeded()
+  await expect(warning).toBeInViewport()
+  await expect(update).toBeInViewport()
 })
 
 async function scanSettingsDialog(
@@ -742,9 +889,13 @@ async function scanSettingsDialog(
   // A phone, 390×844: the dialog body scrolls, so the last field and Update
   // can both be reached
   await page.setViewportSize({ width: 390, height: 844 })
-  const consumeAmount = pantry.getQuickUpdateConsumeAmountInput()
-  await consumeAmount.scrollIntoViewIfNeeded()
-  await expect(consumeAmount).toBeInViewport()
+  // The last field is the Advanced section's expiration mode (open by
+  // default, owner request 2026-12-04)
+  const lastField = pantry
+    .getQuickUpdateDialog()
+    .locator('#quickUpdateExpirationMode')
+  await lastField.scrollIntoViewIfNeeded()
+  await expect(lastField).toBeInViewport()
   await expect(
     pantry
       .getQuickUpdateDialog()
