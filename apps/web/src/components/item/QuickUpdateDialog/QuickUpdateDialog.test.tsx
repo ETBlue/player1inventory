@@ -374,7 +374,7 @@ describe('QuickUpdateDialog — live preview of stock settings', () => {
     // Then the preview is still not grey, and the switch is still on
     expect(targetInput()).toHaveValue(0)
     expect(progressStatus()).toBe('ok')
-    expect(screen.getByRole('checkbox', { name: 'Active here' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Active here' })).toBeChecked()
   })
 
   it('user sees the progress bar re-scale to the edited target', async () => {
@@ -993,12 +993,12 @@ describe('QuickUpdateDialog — a non-consumable item', () => {
   })
 })
 
-// Since 2026-12-04 "Active here" is a checkbox under Refill (owner request,
-// design `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
-// decision Q2). Until then it was a switch above Target, with a hint.
-describe('QuickUpdateDialog — the Active here checkbox', () => {
-  const activeSwitch = () =>
-    screen.getByRole('checkbox', { name: 'Active here' })
+// Since 2026-12-04 "Active here" sits under Refill with no hint (design
+// `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`,
+// decision Q2). It is the same switch as on the item Stock tab
+// (`ActiveHereSwitch`). For a few hours that day it was a checkbox.
+describe('QuickUpdateDialog — the Active here switch', () => {
+  const activeSwitch = () => screen.getByRole('switch', { name: 'Active here' })
 
   it('user sees the switch on for an active item and off for an inactive item with a target', () => {
     // Given an inactive item that keeps a target of 4
@@ -1016,11 +1016,11 @@ describe('QuickUpdateDialog — the Active here checkbox', () => {
     expect(activeSwitch()).toBeChecked()
   })
 
-  it('user sees the checkbox named by its label, with no description', () => {
+  it('user sees the switch named by its label, with no description', () => {
     // Given the dialog is open
     renderDialog(makeItem())
 
-    // Then the checkbox has its visible label as its name, and no hint
+    // Then the switch has its visible label as its name, and no hint
     expect(activeSwitch()).not.toHaveAccessibleDescription()
     expect(
       screen.queryByText(
@@ -1120,11 +1120,11 @@ describe('QuickUpdateDialog — the Active here checkbox', () => {
     )
   })
 
-  it('user sees the checkbox below the target and the refill threshold', () => {
+  it('user sees the switch below the target and the refill threshold', () => {
     // Given the dialog is open
     renderDialog(makeItem())
 
-    // Then the checkbox comes after the two stock setting rows
+    // Then the switch comes after the two stock setting rows
     expectDocumentOrder([
       [
         'progress bar (Fill to Full)',

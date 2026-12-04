@@ -2,6 +2,7 @@ import { Package, PackageOpen } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
 import { ExpirationFields } from '@/components/item/ExpirationFields'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
@@ -13,7 +14,6 @@ import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { useAppLanguage, useUnitName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
@@ -884,9 +884,10 @@ export function ItemForm({
       {showStock && (
         <div className="space-y-2">
           {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
-              Expires on (date mode only) → progress bar → Active here →
-              Target Quantity → Refill When Below. Active here is the first
-              stock setting, above the target, in both places (2026-11-27). Packed and Unpacked are the values edited most
+              Expires on (date mode only) → progress bar → Target Quantity →
+              Refill When Below → Active here. Active here is the last row,
+              below Refill, in both places (since 2026-12-04; from 2026-11-27
+              it was above the target). Packed and Unpacked are the values edited most
               often, so they lead, and "Expires on" is per-location state
               updated at the same time. Target and Refill configure the bar —
               `getStockPreview` (`lib/quantityUtils.ts`) passes
@@ -1098,30 +1099,6 @@ export function ItemForm({
             fillLabel={t('common.fillToFull')}
           />
 
-          {/* The "Active here" switch. Off: the item shows as inactive at
-              this location. Target and Refill stay editable and keep their
-              values (owner answer 2). A location viewer sees it disabled. */}
-          <div>
-            <div className="flex items-center gap-3">
-              <Switch
-                id="isActive"
-                checked={isActive}
-                onCheckedChange={setIsActive}
-                disabled={readOnly}
-                aria-describedby={`${formId}-isActive-hint`}
-              />
-              <Label htmlFor="isActive" className="cursor-pointer">
-                {t('items.form.isActive.label')}
-              </Label>
-            </div>
-            <p
-              id={`${formId}-isActive-hint`}
-              className="text-xs text-foreground-muted"
-            >
-              {t('items.form.isActive.hint')}
-            </p>
-          </div>
-
           <div>
             <Label htmlFor="targetQuantity">
               {t('items.form.targetQuantity.label')}{' '}
@@ -1183,6 +1160,19 @@ export function ItemForm({
               {t('items.form.refillThreshold.hint')}
             </p>
           </div>
+
+          {/* The "Active here" switch, below Refill since 2026-12-04, the
+              same control and place as in the quick edit dialog
+              (`ActiveHereSwitch`). Off: the item shows as inactive at this
+              location. Target and Refill stay editable and keep their values
+              (owner answer 2). A location viewer sees it disabled. */}
+          <ActiveHereSwitch
+            id="isActive"
+            checked={isActive}
+            onCheckedChange={setIsActive}
+            disabled={readOnly}
+            showHint
+          />
         </div>
       )}
 

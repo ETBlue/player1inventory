@@ -876,7 +876,9 @@ describe('ItemForm — a consume amount of 0 is no step, not a step of 1', () =>
 // The Stock tab renders each of the four fields through the shared
 // QuantityStepper. Row order (designer ruling, 2026-09-22): Packed →
 // Unpacked → Expires on (date mode only) → StockProgressRow → Target
-// Quantity → Refill When Below, the same order QuickUpdateDialog uses. See
+// Quantity → Refill When Below → Active here, the same order
+// QuickUpdateDialog uses. Active here is below Refill since 2026-12-04 (it
+// was above Target from 2026-11-27). See
 // `docs/features/pantry/2026-08-27-brainstorming-quick-update-stock-settings.md`
 // (addendum 2026-09-22).
 describe('ItemForm — stock tab field order', () => {
@@ -889,7 +891,7 @@ describe('ItemForm — stock tab field order', () => {
     names: { en: 'Milk' },
   }
 
-  it('renders Packed, Unpacked and Expires on above the progress row, with Target and Refill below it', () => {
+  it('renders Packed, Unpacked and Expires on above the progress row, with Target, Refill and Active here below it', () => {
     // Given a stock-only form for a date-mode item, so all six rows render
     render(
       <ItemForm
@@ -921,6 +923,7 @@ describe('ItemForm — stock tab field order', () => {
         'Refill When Below',
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
+      ['Active here', screen.getByRole('switch', { name: 'Active here' })],
     ])
   })
 
@@ -955,6 +958,7 @@ describe('ItemForm — stock tab field order', () => {
         'Refill When Below',
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
+      ['Active here', screen.getByRole('switch', { name: 'Active here' })],
     ])
   })
 
