@@ -6,7 +6,14 @@
 // `names` map and its mirror `name` (and an item's unit maps and their
 // mirrors `packageUnit` / `measurementUnit`) are written together.
 
-import { NotStockedHereError, UnitsDifferError } from '@/lib/bulkUpdateErrors'
+import {
+  BulkLimitError,
+  MAX_BULK_CONVERSIONS,
+  MAX_BULK_ITEMS,
+  MAX_BULK_RECIPES,
+  NotStockedHereError,
+  UnitsDifferError,
+} from '@/lib/bulkUpdateErrors'
 import {
   type NameInput,
   namesForCreate,
@@ -730,11 +737,6 @@ async function writeStockConversions(
 // the unit. No log row (a settings change is not a stock count, like
 // `applyUnitSwitchBatch`). No role check: local mode is one person.
 
-/** At most this many items in one bulk edit (the server's `MAX_BULK_ITEMS`). */
-export const MAX_BULK_ITEMS = 200
-const MAX_BULK_CONVERSIONS = 1000
-const MAX_BULK_RECIPES = 200
-
 /** The settings every picked item gets. An absent key is not changed. */
 export interface BulkItemSettings {
   consumable?: boolean
@@ -825,19 +827,21 @@ function checkBulkInput(input: BulkUpdateItemsBatchInput): void {
   const settings = input.settings ?? {}
   const itemIds = input.itemIds
   if (itemIds.length === 0 || itemIds.length > MAX_BULK_ITEMS) {
-    throw new Error(`Pick 1 to ${MAX_BULK_ITEMS} items.`)
+    throw new BulkLimitError(`Pick 1 to ${MAX_BULK_ITEMS} items.`)
   }
   if (new Set(itemIds).size !== itemIds.length) {
-    throw new Error('An item is picked twice.')
+    throw new BulkLimitError('An item is picked twice.')
   }
   const conversions = input.stockConversions ?? []
   const recipeUpdates = input.recipeUpdates ?? []
   const perItem = input.perItem ?? []
   if (conversions.length > MAX_BULK_CONVERSIONS) {
-    throw new Error(`At most ${MAX_BULK_CONVERSIONS} stock conversions.`)
+    throw new BulkLimitError(
+      `At most ${MAX_BULK_CONVERSIONS} stock conversions.`,
+    )
   }
   if (recipeUpdates.length > MAX_BULK_RECIPES) {
-    throw new Error(`At most ${MAX_BULK_RECIPES} recipe updates.`)
+    throw new BulkLimitError(`At most ${MAX_BULK_RECIPES} recipe updates.`)
   }
   const settingsWrite = Object.values(settings).some((v) => v !== undefined)
   const stockWrite = STOCK_BULK_KEYS.some((k) => input.stock?.[k] != null)

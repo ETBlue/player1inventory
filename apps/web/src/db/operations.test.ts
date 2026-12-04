@@ -1,6 +1,11 @@
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { NotStockedHereError, UnitsDifferError } from '@/lib/bulkUpdateErrors'
+import {
+  BulkLimitError,
+  MAX_BULK_ITEMS,
+  NotStockedHereError,
+  UnitsDifferError,
+} from '@/lib/bulkUpdateErrors'
 import { NotConsumableError } from '@/lib/recipeConsumables'
 import { cartIdFor, DEFAULT_LOCATION_ID, TagColor } from '../types'
 import { db } from './index'
@@ -4795,5 +4800,25 @@ describe('bulkUpdateItemsBatch', () => {
         settings: { consumable: true },
       }),
     ).rejects.toThrow('An item is picked twice.')
+  })
+
+  it('a bulk edit over the limits is refused with BulkLimitError (review M1)', async () => {
+    const seed = await seedBulk()
+    const tooMany = Array.from(
+      { length: MAX_BULK_ITEMS + 1 },
+      (_, i) => `item-${i}`,
+    )
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: tooMany,
+        settings: { consumable: true },
+      }),
+    ).rejects.toBeInstanceOf(BulkLimitError)
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.rice.id, seed.rice.id],
+        settings: { consumable: true },
+      }),
+    ).rejects.toBeInstanceOf(BulkLimitError)
   })
 })

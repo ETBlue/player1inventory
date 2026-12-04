@@ -1,6 +1,9 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { describe, expect, it } from 'vitest'
 import {
+  BULK_LIMIT,
+  BulkLimitError,
+  isBulkLimitError,
   isNotStockedHereError,
   isUnitsDifferError,
   NOT_STOCKED_HERE,
@@ -35,5 +38,12 @@ describe('bulk edit refusals', () => {
     const err = new NotStockedHereError(['a', 'b'])
     expect(err.itemIds).toEqual(['a', 'b'])
     expect(err.message).toBe('Not stocked at this location: a, b')
+  })
+
+  it('reads a limit refusal in both modes (review M1)', () => {
+    expect(isBulkLimitError(new BulkLimitError('Too many.'))).toBe(true)
+    expect(isBulkLimitError(refusal(BULK_LIMIT))).toBe(true)
+    expect(isBulkLimitError(refusal(UNITS_DIFFER))).toBe(false)
+    expect(isBulkLimitError(new Error('Pick 1 to 200 items.'))).toBe(false)
   })
 })

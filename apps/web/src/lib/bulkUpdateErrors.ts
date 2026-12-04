@@ -8,6 +8,19 @@ import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
 // (`bulkUpdateItemsBatch` in db/operations.ts) throws the classes below for
 // the same cases, so a caller can test both modes with one helper.
 
+/** At most this many items in one bulk edit (the server's `MAX_BULK_ITEMS`). */
+export const MAX_BULK_ITEMS = 200
+/** At most this many stock conversions in one bulk edit (the server's limit). */
+export const MAX_BULK_CONVERSIONS = 1000
+/** At most this many recipe lists in one bulk edit (the server's limit). */
+export const MAX_BULK_RECIPES = 200
+
+/**
+ * `extensions.reason`: the edit is over a limit (too many items, a repeated
+ * item, too many conversions or recipe lists).
+ */
+export const BULK_LIMIT = 'BULK_LIMIT'
+
 /** `extensions.reason`: a picked item has no stock row at the location. */
 export const NOT_STOCKED_HERE = 'NOT_STOCKED_HERE'
 /** `extensions.reason`: the picked items count in different units (B10). */
@@ -36,6 +49,19 @@ export class UnitsDifferError extends Error {
     super('These items are tracked in different units.')
     this.name = 'UnitsDifferError'
   }
+}
+
+/** Local mode's refusal of an edit over a limit (the server's `BULK_LIMIT`). */
+export class BulkLimitError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BulkLimitError'
+  }
+}
+
+/** Whether a failed bulk edit was refused for its size, in either mode. */
+export function isBulkLimitError(err: unknown): boolean {
+  return err instanceof BulkLimitError || hasGraphQLErrorReason(err, BULK_LIMIT)
 }
 
 /** Whether a failed bulk edit was refused because an item is not stocked here, in either mode. */

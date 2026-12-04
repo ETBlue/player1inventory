@@ -340,7 +340,9 @@
       "selectItem": "選取{{name}}",
       "edit": "編輯",
       "selectBar": "已選取的品項",
-      "savingItem": "正在儲存{{name}}"
+      "savingItem": "正在儲存{{name}}",
+      "tooManyPicked": "一次最多可編輯 {{max}} 個品項。",
+      "tooLarge": "這次編輯的內容太多，無法一次儲存。請少選一些品項。"
     }
   },
   "navigation": {

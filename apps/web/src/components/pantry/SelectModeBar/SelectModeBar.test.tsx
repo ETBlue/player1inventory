@@ -22,6 +22,24 @@ describe('SelectModeBar (bulk edit items, design B6, B7)', () => {
     expect(status).toHaveAttribute('aria-live', 'polite')
   })
 
+  it('Edit is off above 200 picks, with a note that says why (review M1)', () => {
+    renderBar(201)
+    const edit = screen.getByRole('button', { name: 'Edit' })
+    expect(edit).toBeDisabled()
+    expect(edit).toHaveAccessibleDescription(
+      'You can edit up to 200 items at once.',
+    )
+    expect(
+      screen.getByText('You can edit up to 200 items at once.'),
+    ).toBeVisible()
+  })
+
+  it('Edit is on at exactly 200 picks, with no note', () => {
+    renderBar(200)
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled()
+    expect(screen.queryByText(/up to 200 items/)).toBeNull()
+  })
+
   it('Edit is off with nothing picked', () => {
     renderBar(0)
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()

@@ -48,6 +48,7 @@ import {
   stockConversionsFromPlans,
   wholeNumbersOnly,
 } from '@/lib/bulkItemEdit'
+import { isBulkLimitError, MAX_BULK_CONVERSIONS } from '@/lib/bulkUpdateErrors'
 import {
   CONVERSION_LOCK_NOTE_KEY,
   type ConversionEdits,
@@ -152,7 +153,8 @@ export function BulkEditDialog({
   const [draft, setDraft] = useState<Draft>({})
   const [pending, setPending] = useState<Pending | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
+  // A failed save: `tooLarge` when it was refused for its size (review M1)
+  const [saveError, setSaveError] = useState<'failed' | 'tooLarge' | null>(null)
 
   // Start fresh each time the dialog OPENS, never while it is open (a live
   // update must not reset what the person types). The quick edit rule.
@@ -162,7 +164,7 @@ export function BulkEditDialog({
     if (isOpen) {
       setDraft({})
       setPending(null)
-      setSaveFailed(false)
+      setSaveError(null)
     }
   }
 
@@ -310,14 +312,23 @@ export function BulkEditDialog({
       access.recipes,
     )
     const rewrites = offPlans.some((p) => planRewritesMore(p.plan))
-    setSaveFailed(false)
+    const edits = Object.fromEntries(
+      offPlans.map((p) => [p.itemId, editsFromPlan(p.plan)]),
+    )
+    // The server and the local batch refuse more than this many conversion
+    // rows. Say so now, before any step opens (review M1).
+    if (
+      stockConversionsFromPlans(offPlans, edits).length > MAX_BULK_CONVERSIONS
+    ) {
+      setSaveError('tooLarge')
+      return
+    }
+    setSaveError(null)
     setPending({
       changes,
       offPlans,
       recipeUpdates,
-      edits: Object.fromEntries(
-        offPlans.map((p) => [p.itemId, editsFromPlan(p.plan)]),
-      ),
+      edits,
       step: rewrites ? 'conversions' : 'confirm',
     })
   }
@@ -345,7 +356,7 @@ export function BulkEditDialog({
   async function handleApply() {
     if (!pending) return
     setIsSaving(true)
-    setSaveFailed(false)
+    setSaveError(null)
     const input = bulkInput({
       itemIds: items.map((item) => item.id),
       changes: pending.changes,
@@ -365,8 +376,8 @@ export function BulkEditDialog({
     try {
       await onSave(input)
       // The caller closes the dialog and ends Select mode (B19)
-    } catch {
-      setSaveFailed(true)
+    } catch (err) {
+      setSaveError(isBulkLimitError(err) ? 'tooLarge' : 'failed')
     } finally {
       setIsSaving(false)
       setPending(null)
@@ -660,9 +671,11 @@ export function BulkEditDialog({
                 {t('pantry.bulkEdit.readsFailed')}
               </p>
             )}
-            {saveFailed && (
+            {saveError && (
               <p role="alert" className="text-sm text-status-error-foreground">
-                {t('common.saveFailed')}
+                {saveError === 'tooLarge'
+                  ? t('pantry.bulkEdit.tooLarge')
+                  : t('common.saveFailed')}
               </p>
             )}
           </DialogMain>

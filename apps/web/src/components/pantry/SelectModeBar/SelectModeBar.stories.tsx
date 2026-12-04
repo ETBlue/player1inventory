@@ -18,3 +18,6 @@ export const ThreeSelected: Story = { args: { count: 3 } }
 
 // Nothing picked yet: Edit is off.
 export const NoneSelected: Story = { args: { count: 0 } }
+
+// More than 200 picked: Edit is off, with a note (review M1).
+export const TooManySelected: Story = { args: { count: 201 } }

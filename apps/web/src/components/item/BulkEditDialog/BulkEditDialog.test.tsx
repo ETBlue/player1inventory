@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BulkUpdateItemsBatchInput } from '@/db/operations'
 import type { BulkEditAccess } from '@/hooks/useBulkItemEdit'
 import type { BulkItem } from '@/lib/bulkItemEdit'
+import { BulkLimitError, MAX_BULK_CONVERSIONS } from '@/lib/bulkUpdateErrors'
 import {
   bulkItem,
   editableAccess,
@@ -406,12 +407,15 @@ describe('BulkEditDialog', () => {
     expect(updateButton()).toBeDisabled()
   })
 
-  it('a failed save keeps the dialog open and says so', async () => {
+  // The dialog's `isOpen` belongs to the caller, so "the dialog stays open"
+  // cannot fail here; what the dialog itself decides is the message and the
+  // kept values (review of tasks B.5 and B.6).
+  it('a failed save shows a message and keeps the typed values', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn(async () => {
       throw new Error('refused')
     })
-    const { onClose } = renderDialog({ items: DIFFERENT, onSave })
+    renderDialog({ items: DIFFERENT, onSave })
 
     await user.type(refillField(), '4')
     await pressUpdateAndApply(user)
@@ -419,8 +423,52 @@ describe('BulkEditDialog', () => {
     expect(
       await screen.findByText('Could not save the change. Please try again.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(refillField()).toHaveValue(4)
-    expect(onClose).not.toHaveBeenCalled()
+    expect(updateButton()).toBeEnabled()
+  })
+
+  describe('the limits (review M1)', () => {
+    const TOO_LARGE =
+      'This edit is too large to save at once. Pick fewer items.'
+
+    it('a save refused for its size says so, not "could not save"', async () => {
+      const user = userEvent.setup()
+      const onSave = vi.fn(async () => {
+        throw new BulkLimitError('Pick 1 to 200 items.')
+      })
+      renderDialog({ items: DIFFERENT, onSave })
+
+      await user.type(refillField(), '4')
+      await pressUpdateAndApply(user)
+
+      expect(await screen.findByText(TOO_LARGE)).toBeInTheDocument()
+      expect(
+        screen.queryByText('Could not save the change. Please try again.'),
+      ).toBeNull()
+    })
+
+    it('Consumable off with more than 1000 stock rows to convert says so and sends nothing', async () => {
+      // Given one item in g with opened stock at 1001 locations
+      const user = userEvent.setup()
+      const rows = Array.from({ length: MAX_BULK_CONVERSIONS + 1 }, (_, i) =>
+        stockRow('flour', `loc-${i}`, { unpackedQuantity: 100 }),
+      )
+      const { onSave } = renderDialog({
+        items: [gramsItem('flour'), gramsItem('rice')],
+        access: editableAccess({
+          stocksByItem: new Map([['flour', rows]]),
+        }),
+      })
+
+      // When Consumable is turned off and Update is pressed
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+
+      // Then no step opens, the message shows, and nothing is sent
+      expect(await screen.findByText(TOO_LARGE)).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(onSave).not.toHaveBeenCalled()
+    })
   })
 })

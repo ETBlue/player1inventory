@@ -1,11 +1,15 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { MAX_BULK_ITEMS } from '@/lib/bulkUpdateErrors'
 
 // The bottom bar of Select mode (bulk edit items, design
 // docs/features/items/2026-12-05-bulk-edit-items-design.md, B6 and B7):
 // "{count} selected", Select all shown, Cancel and Edit. The count is in a
 // polite live region, so a screen reader hears each pick. Edit is off at 0.
 // It holds no state: the list passes `useSelectMode`'s values.
+// Above `MAX_BULK_ITEMS` (200, the server's limit) Edit is off, with a note
+// that Edit names in `aria-describedby` (review M1 of tasks B.5 and B.6).
 export interface SelectModeBarProps {
   count: number
   onSelectAllShown: () => void
@@ -20,6 +24,8 @@ export function SelectModeBar({
   onEdit,
 }: SelectModeBarProps) {
   const { t } = useTranslation()
+  const noteId = useId()
+  const tooMany = count > MAX_BULK_ITEMS
   return (
     <section
       aria-label={t('pantry.bulkEdit.selectBar')}
@@ -35,9 +41,19 @@ export function SelectModeBar({
       <Button variant="neutral-outline" size="sm" onClick={onCancel}>
         {t('common.cancel')}
       </Button>
-      <Button size="sm" disabled={count === 0} onClick={onEdit}>
+      <Button
+        size="sm"
+        disabled={count === 0 || tooMany}
+        onClick={onEdit}
+        {...(tooMany ? { 'aria-describedby': noteId } : {})}
+      >
         {t('pantry.bulkEdit.edit')}
       </Button>
+      {tooMany && (
+        <p id={noteId} className="w-full text-sm text-foreground-muted">
+          {t('pantry.bulkEdit.tooManyPicked', { max: MAX_BULK_ITEMS })}
+        </p>
+      )}
     </section>
   )
 }
