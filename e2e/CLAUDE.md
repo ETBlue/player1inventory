@@ -1979,7 +1979,7 @@ Proved by mutation, each run alone in `local` and in `cloud`, restored from a co
 | `ShelfDetailView` does not pass `canEditLocation` and `locationRoles` | 2c, `cloud`: Office's row has fields, not the view-only note |
 | C16 removed (the #437 note also on a Consumable shelf) | 3: `locator.click` timeout, the Add to shelf button is not there |
 | C11 removed (no measurement note) | 4: the note not found |
-| `handleCreateFromSearch` without `consumable: false` | 5: Plates consumable, expected `false`, received `true` |
+| `handleCreateFromSearch` without `consumable: false` (since 2026-12-04: `ShelfDetailView`'s `consumableContext`; test 5 also checks the fixed switch in Add Item) | 5: Plates consumable, expected `false`, received `true` |
 
 ### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
 
@@ -2107,6 +2107,25 @@ closing at once on blur, the button moves before the release and `waitForURL` ti
 **A manager's catalog name field is a `combobox`, and a template row can match a loose
 option query.** Query the Info tab name with `getByRole('combobox', { name: /^name$/i })`,
 and an Add dialog option by its exact name: `/milk/i` also matches "Soy Milk · 豆漿".
+
+### Search Create goes through Add Item (search Create design, 2026-12-04)
+
+Since `docs/features/items/2026-12-04-search-create-add-item-design.md`, the toolbar's
+**Create item** on the pantry shelf view, the vendor cart and the four Settings Items tabs
+opens Add Item, as on the Pantry list. A spec that creates from one of those searches must
+press Create in the dialog too: `AddItemDialog.createTypedName(name)`
+(`e2e/pages/AddItemDialog.ts`) checks the typed name, presses `Create "<name>"` (or
+建立「<name>」) and waits for the dialog to close. Two specs use it:
+
+| Spec | Test | What it proves |
+|---|---|---|
+| `shelf-filter-consumable.spec.ts` | test 5, *user can create an item from the search on a Not consumable shelf* | Add Item shows Consumable off and disabled; the stored item is not consumable and shows on the shelf |
+| `catalog-names.spec.ts` | *user can create an item from a template on a tag Items page* | in a TW app, "milk" on Dairy's Items page, Create: Add Item says it gets Dairy and shows Dairy chosen; the 牛奶 template fills 瓶; axe on the dialog and on the open tag menu (Dairy a disabled, checked item); after Create the page stays, and the backend holds `{ en: 'bottle', tw: '瓶' }`, 250, the Dairy tag, and no stock row. Runs in `local` and `cloud` |
+
+Mutation check (2026-12-04, `local`): the tag page without `tagIds: [tagId]` in its context
+turned the new test red (`toBeVisible` on the "Section：Dairy" menu button, element not
+found). The fixture's tag type is "Section", not "Category", so the template's own Category
+tags do not land in the same menu.
 
 ### Location order is assigned differently in the two modes — keep the default first
 
