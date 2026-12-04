@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NotStockedHereError, UnitsDifferError } from '@/lib/bulkUpdateErrors'
 import { NotConsumableError } from '@/lib/recipeConsumables'
 import { cartIdFor, DEFAULT_LOCATION_ID, TagColor } from '../types'
 import { db } from './index'
@@ -20,6 +21,7 @@ import {
   addToCart,
   applyShelfFilterPicksBatch,
   applyUnitSwitchBatch,
+  bulkUpdateItemsBatch,
   checkout,
   consumeRecipesBatch,
   createItem,
@@ -4190,5 +4192,480 @@ describe('local writers write the names map and its mirror', () => {
     for (const row of [...types, ...tags]) {
       expect(row.names).toEqual({ tw: row.name })
     }
+  })
+})
+
+describe('bulkUpdateItemsBatch', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.recipes.clear()
+    await db.locations.clear()
+    await db.inventoryLogs.clear()
+  })
+
+  // Two locations with DIFFERENT numbers, and an unpicked item in every
+  // case, so "only the picked items" and "only this location" can fail.
+  const seedBulk = async () => {
+    const home = await createLocation('Home')
+    const cabin = await createLocation('Cabin')
+    const rice = await createItem(
+      {
+        name: 'Rice',
+        tagIds: [],
+        packageUnit: 'bag',
+        targetUnit: 'package',
+        consumeAmount: 1,
+        estimatedDueDays: 30,
+        targetQuantity: 3,
+        refillThreshold: 1,
+        packedQuantity: 2,
+      },
+      home.id,
+    )
+    await upsertItemStock(rice.id, cabin.id, {
+      targetQuantity: 5,
+      refillThreshold: 2,
+      packedQuantity: 1,
+    })
+    const salt = await createItem(
+      {
+        name: 'Salt',
+        tagIds: [],
+        packageUnit: 'bottle',
+        targetUnit: 'package',
+        consumeAmount: 1,
+        estimatedDueDays: 60,
+        targetQuantity: 2,
+        refillThreshold: 0,
+        packedQuantity: 1,
+      },
+      home.id,
+    )
+    await upsertItemStock(salt.id, cabin.id, {
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    // Not picked in any test, and not stocked at the cabin.
+    const sugar = await createItem(
+      {
+        name: 'Sugar',
+        tagIds: [],
+        packageUnit: 'bag',
+        targetUnit: 'package',
+        consumeAmount: 1,
+        estimatedDueDays: 90,
+        targetQuantity: 6,
+        refillThreshold: 3,
+      },
+      home.id,
+    )
+    const flour = await createItem(
+      {
+        name: 'Flour',
+        tagIds: [],
+        packageUnit: 'pack',
+        measurementUnit: 'g',
+        amountPerPackage: 500,
+        targetUnit: 'measurement',
+        consumeAmount: 100,
+        targetQuantity: 1000,
+        refillThreshold: 200,
+        packedQuantity: 1,
+        unpackedQuantity: 250,
+      },
+      home.id,
+    )
+    const milk = await createItem(
+      {
+        name: 'Milk',
+        tagIds: [],
+        packageUnit: 'carton',
+        measurementUnit: 'ml',
+        amountPerPackage: 1000,
+        targetUnit: 'measurement',
+        consumeAmount: 250,
+        targetQuantity: 2000,
+        refillThreshold: 500,
+      },
+      home.id,
+    )
+    const porridge = await createRecipe({
+      name: 'Porridge',
+      items: [
+        { itemId: rice.id, defaultAmount: 1 },
+        { itemId: sugar.id, defaultAmount: 2 },
+      ],
+    })
+    const soup = await createRecipe({
+      name: 'Soup',
+      items: [
+        { itemId: salt.id, defaultAmount: 1 },
+        { itemId: rice.id, defaultAmount: 3 },
+      ],
+    })
+    return { home, cabin, rice, salt, sugar, flour, milk, porridge, soup }
+  }
+
+  // Every row of the three tables the batch may write, for a "nothing
+  // written" check. `updatedAt` is in the rows, so a write with the same
+  // values still shows.
+  const snapshot = async () => ({
+    items: await db.items.orderBy('id').toArray(),
+    itemStocks: await db.itemStocks.orderBy('id').toArray(),
+    recipes: await db.recipes.orderBy('id').toArray(),
+  })
+
+  const stockAt = async (itemId: string, locationId: string) =>
+    defined(await getItemStock(itemId, locationId), `stock ${itemId}`)
+
+  it('user can change the settings of every picked item and of no other item', async () => {
+    // Given Rice and Salt picked, and Sugar not picked
+    const seed = await seedBulk()
+
+    // When the bulk edit sets the expiration and the package unit
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.salt.id],
+      settings: {
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 7,
+        packageUnitNames: { en: 'box', tw: '盒' },
+      },
+    })
+
+    // Then both picked items changed, with the unit map and its mirror
+    for (const id of [seed.rice.id, seed.salt.id]) {
+      const item = defined(await db.items.get(id), 'picked item')
+      expect(item.expirationMode).toBe('days from purchase')
+      expect(item.estimatedDueDays).toBe(7)
+      expect(item.packageUnitNames).toEqual({ en: 'box', tw: '盒' })
+      expect(item.packageUnit).toBe('box')
+    }
+    // And the item that was not picked kept its values
+    const sugar = defined(await db.items.get(seed.sugar.id), 'sugar')
+    expect(sugar.estimatedDueDays).toBe(90)
+    expect(sugar.packageUnit).toBe('bag')
+  })
+
+  it('user can set Target and Refill at the given location only', async () => {
+    // Given Rice and Salt stocked at Home and at the Cabin
+    const seed = await seedBulk()
+
+    // When Target and Refill are set at Home
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.salt.id],
+      locationId: seed.home.id,
+      stock: { targetQuantity: 4, refillThreshold: 2 },
+    })
+
+    // Then the Home rows changed, the other stock fields stayed
+    expect(await stockAt(seed.rice.id, seed.home.id)).toMatchObject({
+      targetQuantity: 4,
+      refillThreshold: 2,
+      packedQuantity: 2,
+    })
+    expect(await stockAt(seed.salt.id, seed.home.id)).toMatchObject({
+      targetQuantity: 4,
+      refillThreshold: 2,
+    })
+    // And the Cabin rows and the unpicked item did not change
+    expect(await stockAt(seed.rice.id, seed.cabin.id)).toMatchObject({
+      targetQuantity: 5,
+      refillThreshold: 2,
+    })
+    expect(await stockAt(seed.salt.id, seed.cabin.id)).toMatchObject({
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    expect(await stockAt(seed.sugar.id, seed.home.id)).toMatchObject({
+      targetQuantity: 6,
+      refillThreshold: 3,
+    })
+    // And no log row: a settings change is not a stock count
+    expect(await db.inventoryLogs.count()).toBe(0)
+  })
+
+  it('user changes nothing when one picked item is not stocked at the location', async () => {
+    // Given Sugar has no row at the Cabin
+    const seed = await seedBulk()
+    const before = await snapshot()
+
+    // When a bulk edit of Rice and Sugar writes stock at the Cabin, with a
+    // setting too
+    const result = bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.sugar.id],
+      settings: { estimatedDueDays: 3 },
+      locationId: seed.cabin.id,
+      stock: { targetQuantity: 9 },
+    })
+
+    // Then it is refused, naming Sugar
+    await expect(result).rejects.toBeInstanceOf(NotStockedHereError)
+    await expect(result).rejects.toMatchObject({ itemIds: [seed.sugar.id] })
+    // And no table changed: no item, no stock row (none was created), no recipe
+    expect(await snapshot()).toEqual(before)
+    expect(await getItemStock(seed.sugar.id, seed.cabin.id)).toBeUndefined()
+  })
+
+  it('user turning Consumable off removes only the picked items from recipes', async () => {
+    // Given Porridge holds Rice (picked) and Sugar (not picked), and Soup
+    // holds Salt (picked) and Rice
+    const seed = await seedBulk()
+
+    // When Rice and Salt are marked not consumable
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.salt.id],
+      settings: { consumable: false },
+    })
+
+    // Then both left every recipe, and Sugar stays in Porridge
+    const porridge = defined(await getRecipe(seed.porridge.id), 'porridge')
+    expect(porridge.items.map((ri) => ri.itemId)).toEqual([seed.sugar.id])
+    const soup = defined(await getRecipe(seed.soup.id), 'soup')
+    expect(soup.items).toEqual([])
+    expect((await db.items.get(seed.rice.id))?.consumable).toBe(false)
+    expect((await db.items.get(seed.sugar.id))?.consumable).not.toBe(false)
+  })
+
+  it('user loses nothing when a recipe write fails: the item writes roll back', async () => {
+    // Given a bulk edit of the consume amount with two recipe lists, and the
+    // SECOND recipe write fails, after the items and one recipe were written
+    const seed = await seedBulk()
+    const before = await snapshot()
+    const realUpdate = db.recipes.update.bind(db.recipes)
+    let recipeWrites = 0
+    const spy = vi.spyOn(db.recipes, 'update').mockImplementation(((
+      ...args: unknown[]
+    ) => {
+      recipeWrites += 1
+      if (recipeWrites === 2) throw new Error('recipe write failed')
+      return (realUpdate as (...a: unknown[]) => unknown)(...args)
+    }) as unknown as typeof db.recipes.update)
+
+    // When the bulk edit is saved
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.rice.id, seed.salt.id],
+        settings: { consumeAmount: 2, estimatedDueDays: 5 },
+        locationId: seed.home.id,
+        stock: { isActive: false },
+        recipeUpdates: [
+          {
+            recipeId: seed.porridge.id,
+            items: [
+              { itemId: seed.rice.id, defaultAmount: 2 },
+              { itemId: seed.sugar.id, defaultAmount: 2 },
+            ],
+          },
+          {
+            recipeId: seed.soup.id,
+            items: [
+              { itemId: seed.salt.id, defaultAmount: 2 },
+              { itemId: seed.rice.id, defaultAmount: 4 },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow('recipe write failed')
+    expect(recipeWrites).toBe(2)
+    spy.mockRestore()
+
+    // Then nothing committed: the items, the stock rows and both recipes
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('user cannot set one Target for items in grams and in millilitres', async () => {
+    // Given Flour in g and Milk in ml
+    const seed = await seedBulk()
+    const before = await snapshot()
+
+    // When one Target is set for both
+    const result = bulkUpdateItemsBatch({
+      itemIds: [seed.flour.id, seed.milk.id],
+      locationId: seed.home.id,
+      stock: { targetQuantity: 500 },
+    })
+
+    // Then it is refused and nothing is written
+    await expect(result).rejects.toBeInstanceOf(UnitsDifferError)
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('user can set one Target for packages with different names', async () => {
+    // Given Rice in bags and Salt in bottles (both counted in packages)
+    const seed = await seedBulk()
+
+    // When one Target is set for both
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.salt.id],
+      locationId: seed.home.id,
+      stock: { targetQuantity: 8 },
+    })
+
+    // Then both rows have it
+    expect((await stockAt(seed.rice.id, seed.home.id)).targetQuantity).toBe(8)
+    expect((await stockAt(seed.salt.id, seed.home.id)).targetQuantity).toBe(8)
+  })
+
+  it('user can clear Expires in and Warn before with null', async () => {
+    // Given Rice and Salt with "Expires in" set, and Rice with a warning
+    const seed = await seedBulk()
+    await db.items.update(seed.rice.id, { expirationThreshold: 4 })
+
+    // When both are cleared
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.rice.id, seed.salt.id],
+      settings: { estimatedDueDays: null, expirationThreshold: null },
+    })
+
+    // Then the keys are gone; the unpicked item keeps its value
+    const rice = defined(await db.items.get(seed.rice.id), 'rice')
+    expect(Object.keys(rice)).not.toContain('estimatedDueDays')
+    expect(Object.keys(rice)).not.toContain('expirationThreshold')
+    expect((await db.items.get(seed.sugar.id))?.estimatedDueDays).toBe(90)
+  })
+
+  it('user turning Consumable off writes each conversion row, with Active here merged at the location', async () => {
+    // Given Flour (g) with opened stock at Home, and Rice
+    const seed = await seedBulk()
+    await upsertItemStock(seed.flour.id, seed.cabin.id, {
+      targetQuantity: 300,
+      refillThreshold: 100,
+    })
+
+    // When Consumable goes off, Flour moves to packages with its conversion
+    // rows, and Active here goes off at Home
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.flour.id, seed.rice.id],
+      settings: { consumable: false },
+      perItem: [
+        { itemId: seed.flour.id, targetUnit: 'package', consumeAmount: 1 },
+      ],
+      locationId: seed.home.id,
+      stock: { isActive: false },
+      stockConversions: [
+        {
+          itemId: seed.flour.id,
+          locationId: seed.home.id,
+          quantities: {
+            unpackedQuantity: 0,
+            targetQuantity: 2,
+            refillThreshold: 1,
+          },
+        },
+        {
+          itemId: seed.flour.id,
+          locationId: seed.cabin.id,
+          quantities: { targetQuantity: 1, refillThreshold: 1 },
+        },
+      ],
+    })
+
+    // Then Flour is a package item, and each row holds its numbers
+    const flour = defined(await db.items.get(seed.flour.id), 'flour')
+    expect(flour).toMatchObject({
+      consumable: false,
+      targetUnit: 'package',
+      consumeAmount: 1,
+    })
+    expect(await stockAt(seed.flour.id, seed.home.id)).toMatchObject({
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+      isActive: false,
+    })
+    expect(await stockAt(seed.flour.id, seed.cabin.id)).toMatchObject({
+      targetQuantity: 1,
+      refillThreshold: 1,
+    })
+    // And Rice, with no conversion, got Active here off through `stock`
+    expect((await stockAt(seed.rice.id, seed.home.id)).isActive).toBe(false)
+    expect((await stockAt(seed.rice.id, seed.cabin.id)).isActive).not.toBe(
+      false,
+    )
+  })
+
+  it('user is refused when a conversion and the stock change set the same field', async () => {
+    const seed = await seedBulk()
+    const before = await snapshot()
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.flour.id],
+        settings: { consumable: false },
+        locationId: seed.home.id,
+        stock: { isActive: false },
+        stockConversions: [
+          {
+            itemId: seed.flour.id,
+            locationId: seed.home.id,
+            quantities: { unpackedQuantity: 0, isActive: true },
+          },
+        ],
+      }),
+    ).rejects.toThrow('both set isActive')
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('user is refused a conversion without Consumable off, or on a row that does not exist', async () => {
+    const seed = await seedBulk()
+    const before = await snapshot()
+    // Without Consumable off
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.rice.id],
+        stockConversions: [
+          {
+            itemId: seed.rice.id,
+            locationId: seed.home.id,
+            quantities: { targetQuantity: 1 },
+          },
+        ],
+      }),
+    ).rejects.toThrow('only for turning Consumable off')
+    // On a row that does not exist (Sugar is not at the Cabin)
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.sugar.id],
+        settings: { consumable: false },
+        stockConversions: [
+          {
+            itemId: seed.sugar.id,
+            locationId: seed.cabin.id,
+            quantities: { targetQuantity: 1 },
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(NotStockedHereError)
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('user cannot give a non-consumable item a fraction of a Target', async () => {
+    // Given Rice is not consumable
+    const seed = await seedBulk()
+    await db.items.update(seed.rice.id, { consumable: false })
+    const before = await snapshot()
+
+    // When a bulk edit sets Target 1.5
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.rice.id, seed.salt.id],
+        locationId: seed.home.id,
+        stock: { targetQuantity: 1.5 },
+      }),
+    ).rejects.toThrow('must be a whole number')
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('a bulk edit with nothing to change or a repeated item is refused', async () => {
+    const seed = await seedBulk()
+    await expect(
+      bulkUpdateItemsBatch({ itemIds: [seed.rice.id], settings: {} }),
+    ).rejects.toThrow('Nothing to change.')
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.rice.id, seed.rice.id],
+        settings: { consumable: true },
+      }),
+    ).rejects.toThrow('An item is picked twice.')
   })
 })

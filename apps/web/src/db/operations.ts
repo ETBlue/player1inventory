@@ -5,6 +5,8 @@
 // Every WRITE of the 6 models goes through lib/catalogNameWrites.ts, so the
 // `names` map and its mirror `name` (and an item's unit maps and their
 // mirrors `packageUnit` / `measurementUnit`) are written together.
+
+import { NotStockedHereError, UnitsDifferError } from '@/lib/bulkUpdateErrors'
 import {
   type NameInput,
   namesForCreate,
@@ -24,6 +26,7 @@ import { getPackedTotal } from '@/lib/quantityUtils'
 import { NotConsumableError } from '@/lib/recipeConsumables'
 import type {
   CartItem,
+  ExpirationMode,
   InventoryLog,
   Item,
   ItemStock,
@@ -45,6 +48,7 @@ import {
   isConsumable,
   parseCartId,
   STOCK_COUNT_LOG_KEY,
+  sameTrackingUnit,
   stockCountChange,
   TagColor,
 } from '@/types'
@@ -680,6 +684,400 @@ async function writeStockConversions(
   for (const conversion of conversions) {
     await upsertItemStock(itemId, conversion.locationId, conversion.quantities)
   }
+}
+
+// ── Bulk edit: many items, one change, ONE transaction ──
+//
+// The local twin of the server's `bulkUpdateItems`
+// (apps/server/src/resolvers/itemBulk.resolver.ts). Design:
+// docs/features/items/2026-12-05-bulk-edit-items-design.md, sections 6 and 8.
+// The same rules, in the same order, and the same all-or-nothing:
+//
+// | Rule | A refusal |
+// |---|---|
+// | 1 to 200 items, no repeats; at most 1000 conversions and 200 recipe lists | `Error` |
+// | something to write | `Error` |
+// | `stock` and `locationId` come together | `Error` |
+// | every item exists | `Error` |
+// | `stock` writes only rows that exist at `locationId` | `NotStockedHereError` |
+// | `perItem` and `stockConversions` only with `settings.consumable: false`; `perItem` not with `settings.consumeAmount` | `Error` |
+// | a consume amount is above 0 | `Error` |
+// | a conversion: a picked item, one per (item, location), an existing row | `Error` / `NotStockedHereError` |
+// | a conversion at `locationId` may not set a field `stock` also sets; else the `stock` keys join that row | `Error` |
+// | Target, Refill or a consume amount: every item in the same unit (`sameTrackingUnit`) | `UnitsDifferError` |
+// | numbers are 0 or more; an item that ends not consumable has whole Target and Refill and no opened stock | `Error` |
+// | no recipe twice, no item twice in one list, every recipe exists, no list ATTACHES a non-consumable item | `Error` / `NotConsumableError` |
+//
+// `null` CLEARS `estimatedDueDays` and `expirationThreshold` (the server's
+// rule for its two nullable columns). A `packageUnitNames` map is the WHOLE
+// map, written through lib/catalogNameWrites.ts with its mirror; `{}` clears
+// the unit. No log row (a settings change is not a stock count, like
+// `applyUnitSwitchBatch`). No role check: local mode is one person.
+
+/** At most this many items in one bulk edit (the server's `MAX_BULK_ITEMS`). */
+export const MAX_BULK_ITEMS = 200
+const MAX_BULK_CONVERSIONS = 1000
+const MAX_BULK_RECIPES = 200
+
+/** The settings every picked item gets. An absent key is not changed. */
+export interface BulkItemSettings {
+  consumable?: boolean
+  consumeAmount?: number
+  /** The whole map, both languages. `{}` clears the unit. */
+  packageUnitNames?: LocalizedNames
+  expirationMode?: ExpirationMode
+  /** `null` clears it. */
+  estimatedDueDays?: number | null
+  /** `null` clears it. */
+  expirationThreshold?: number | null
+}
+
+/** The state at ONE location (the active one). An absent key is not changed. */
+export interface BulkItemStock {
+  targetQuantity?: number
+  refillThreshold?: number
+  isActive?: boolean
+}
+
+export interface BulkUpdateItemsBatchInput {
+  itemIds: readonly string[]
+  settings?: BulkItemSettings
+  /** The location of `stock`. Sent with `stock`, never alone. */
+  locationId?: string
+  stock?: BulkItemStock
+  /** Only with `settings.consumable: false`: what differs per item. */
+  perItem?: readonly {
+    itemId: string
+    targetUnit?: 'package'
+    consumeAmount?: number
+  }[]
+  /** Only with `settings.consumable: false`: each row's numbers after it. */
+  stockConversions?: readonly {
+    itemId: string
+    locationId: string
+    quantities: Partial<StockFields>
+  }[]
+  /** Full item lists of the recipes whose amounts change. */
+  recipeUpdates?: UnitSwitchBatchInput['recipeUpdates']
+}
+
+const STOCK_BULK_KEYS = [
+  'targetQuantity',
+  'refillThreshold',
+  'isActive',
+] as const
+const NUMBER_KEYS = [
+  'targetQuantity',
+  'refillThreshold',
+  'packedQuantity',
+  'unpackedQuantity',
+] as const
+
+/** The server's `checkStockConversions` (lib/stockConversions.ts), for one row. */
+function checkStockNumbers(
+  quantities: Partial<StockFields>,
+  leavesNonConsumable: boolean,
+): void {
+  for (const key of NUMBER_KEYS) {
+    const value = quantities[key]
+    if (value == null) continue
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(`Invalid stock number: ${key} must be 0 or more`)
+    }
+  }
+  if (!leavesNonConsumable) return
+  if (
+    quantities.unpackedQuantity != null &&
+    quantities.unpackedQuantity !== 0
+  ) {
+    throw new Error(
+      'Invalid stock number: unpackedQuantity must be 0 for a non-consumable item',
+    )
+  }
+  for (const key of ['targetQuantity', 'refillThreshold'] as const) {
+    const value = quantities[key]
+    if (value != null && !Number.isInteger(value)) {
+      throw new Error(
+        `Invalid stock number: ${key} must be a whole number for a non-consumable item`,
+      )
+    }
+  }
+}
+
+/** The input checks that need no read. Throws on the first refusal. */
+function checkBulkInput(input: BulkUpdateItemsBatchInput): void {
+  const settings = input.settings ?? {}
+  const itemIds = input.itemIds
+  if (itemIds.length === 0 || itemIds.length > MAX_BULK_ITEMS) {
+    throw new Error(`Pick 1 to ${MAX_BULK_ITEMS} items.`)
+  }
+  if (new Set(itemIds).size !== itemIds.length) {
+    throw new Error('An item is picked twice.')
+  }
+  const conversions = input.stockConversions ?? []
+  const recipeUpdates = input.recipeUpdates ?? []
+  const perItem = input.perItem ?? []
+  if (conversions.length > MAX_BULK_CONVERSIONS) {
+    throw new Error(`At most ${MAX_BULK_CONVERSIONS} stock conversions.`)
+  }
+  if (recipeUpdates.length > MAX_BULK_RECIPES) {
+    throw new Error(`At most ${MAX_BULK_RECIPES} recipe updates.`)
+  }
+  const settingsWrite = Object.values(settings).some((v) => v !== undefined)
+  const stockWrite = STOCK_BULK_KEYS.some((k) => input.stock?.[k] != null)
+  if (
+    !settingsWrite &&
+    !stockWrite &&
+    conversions.length === 0 &&
+    recipeUpdates.length === 0
+  ) {
+    throw new Error('Nothing to change.')
+  }
+  if ((input.stock == null) !== (input.locationId == null)) {
+    throw new Error('`stock` and `locationId` must be sent together.')
+  }
+  const picked = new Set(itemIds)
+  if (conversions.length > 0 && settings.consumable !== false) {
+    throw new Error('`stockConversions` are only for turning Consumable off.')
+  }
+  if (perItem.length > 0) {
+    if (settings.consumable !== false) {
+      throw new Error('`perItem` is only for turning Consumable off.')
+    }
+    if (settings.consumeAmount != null) {
+      throw new Error('`perItem` cannot be sent with `settings.consumeAmount`.')
+    }
+    const seen = new Set<string>()
+    for (const row of perItem) {
+      if (!picked.has(row.itemId) || seen.has(row.itemId)) {
+        throw new Error(`\`perItem\` names a wrong item: ${row.itemId}`)
+      }
+      seen.add(row.itemId)
+    }
+  }
+  const amounts = [
+    settings.consumeAmount,
+    ...perItem.map((r) => r.consumeAmount),
+  ]
+  if (amounts.some((a) => a != null && a <= 0)) {
+    throw new Error('A consume amount must be above 0.')
+  }
+  const pairs = new Set<string>()
+  for (const conversion of conversions) {
+    if (!picked.has(conversion.itemId)) {
+      throw new Error(
+        `A stock conversion names an item that is not picked: ${conversion.itemId}`,
+      )
+    }
+    const pair = `${conversion.itemId}\u0000${conversion.locationId}`
+    if (pairs.has(pair)) {
+      throw new Error('A stock conversion names one item and location twice.')
+    }
+    pairs.add(pair)
+    if (stockWrite && conversion.locationId === input.locationId) {
+      const both = STOCK_BULK_KEYS.filter(
+        (k) => input.stock?.[k] != null && conversion.quantities[k] != null,
+      )
+      if (both.length > 0) {
+        throw new Error(
+          `A stock conversion and \`stock\` both set ${both.join(', ')} at one location.`,
+        )
+      }
+    }
+  }
+  const recipeIds = new Set<string>()
+  for (const update of recipeUpdates) {
+    if (recipeIds.has(update.recipeId)) {
+      throw new Error(`A recipe is named twice: ${update.recipeId}`)
+    }
+    recipeIds.add(update.recipeId)
+    const ids = update.items.map((ri) => ri.itemId)
+    if (new Set(ids).size !== ids.length) {
+      throw new Error(`A recipe list names one item twice: ${update.recipeId}`)
+    }
+  }
+}
+
+/** The `writeItemUpdate` keys of the settings: `null` becomes `undefined`, which Dexie deletes. */
+function settingsUpdates(
+  settings: BulkItemSettings,
+): Partial<Omit<Item, 'id' | 'createdAt'>> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(settings)) {
+    if (value === undefined) continue
+    out[key] = value === null ? undefined : value
+  }
+  return out as Partial<Omit<Item, 'id' | 'createdAt'>>
+}
+
+/**
+ * Commit a bulk item edit as ONE Dexie transaction. A throw anywhere (a
+ * refusal or a failed write) aborts it, so nothing is written. Every await
+ * inside is a Dexie promise. See the rule table above.
+ */
+export async function bulkUpdateItemsBatch(
+  input: BulkUpdateItemsBatchInput,
+): Promise<void> {
+  checkBulkInput(input)
+  const settings = input.settings ?? {}
+  const itemIds = [...input.itemIds]
+  const perItem = input.perItem ?? []
+  const conversions = input.stockConversions ?? []
+  const recipeUpdates = input.recipeUpdates ?? []
+  const stockValues: Partial<StockFields> = {}
+  for (const key of STOCK_BULK_KEYS) {
+    const value = input.stock?.[key]
+    // biome-ignore lint/suspicious/noExplicitAny: copying the three keys by name
+    if (value != null) (stockValues as any)[key] = value
+  }
+  const stockWrite = Object.keys(stockValues).length > 0
+  const locationId = input.locationId
+  const now = new Date()
+
+  await db.transaction(
+    'rw',
+    [db.items, db.itemStocks, db.recipes],
+    async () => {
+      // ── The reads and checks: nothing is written until all pass ──
+      const items = await db.items.bulkGet(itemIds)
+      const missingItems = itemIds.filter((_, i) => !items[i])
+      if (missingItems.length > 0) {
+        throw new Error(`Item not found: ${missingItems.join(', ')}`)
+      }
+      const stored = items.filter((item): item is Item => !!item)
+
+      // The `stock` location: every item has a row there (design B4).
+      if (stockWrite && locationId != null) {
+        const rows = await db.itemStocks
+          .where('[itemId+locationId]')
+          .anyOf(itemIds.map((id) => [id, locationId]))
+          .toArray()
+        const stocked = new Set(rows.map((row) => row.itemId))
+        const missing = itemIds.filter((id) => !stocked.has(id))
+        if (missing.length > 0) throw new NotStockedHereError(missing)
+      }
+
+      // The conversions: every row exists. A conversion at `locationId`
+      // carries the `stock` keys, and the plain `stock` write skips that item.
+      const mergedIntoConversion = new Set<string>()
+      const conversionsByItem = new Map<
+        string,
+        UnitSwitchBatchInput['stockConversions']
+      >()
+      if (conversions.length > 0) {
+        const rows = await db.itemStocks
+          .where('[itemId+locationId]')
+          .anyOf(conversions.map((c) => [c.itemId, c.locationId]))
+          .toArray()
+        const stocked = new Set(
+          rows.map((row) => `${row.itemId}\u0000${row.locationId}`),
+        )
+        const missing = [
+          ...new Set(
+            conversions
+              .filter((c) => !stocked.has(`${c.itemId}\u0000${c.locationId}`))
+              .map((c) => c.itemId),
+          ),
+        ]
+        if (missing.length > 0) throw new NotStockedHereError(missing)
+        for (const conversion of conversions) {
+          let quantities = conversion.quantities
+          if (stockWrite && conversion.locationId === locationId) {
+            quantities = { ...quantities, ...stockValues }
+            mergedIntoConversion.add(conversion.itemId)
+          }
+          const list = conversionsByItem.get(conversion.itemId) ?? []
+          list.push({ locationId: conversion.locationId, quantities })
+          conversionsByItem.set(conversion.itemId, list)
+        }
+      }
+
+      // The same tracking unit (design B10), on the stored items.
+      if (
+        stockValues.targetQuantity != null ||
+        stockValues.refillThreshold != null ||
+        settings.consumeAmount != null
+      ) {
+        // `withItemNames`: a row with no unit map (an E2E seed) is read with
+        // a map built from its old `measurementUnit`, as every local read does.
+        if (!sameTrackingUnit(stored.map(withItemNames))) {
+          throw new UnitsDifferError()
+        }
+      }
+
+      // The numbers (design B11, C32).
+      for (const item of stored) {
+        const leavesNonConsumable =
+          settings.consumable === false ||
+          (settings.consumable === undefined && !isConsumable(item))
+        for (const conversion of conversionsByItem.get(item.id) ?? []) {
+          checkStockNumbers(conversion.quantities, leavesNonConsumable)
+        }
+        if (stockWrite && !mergedIntoConversion.has(item.id)) {
+          checkStockNumbers(stockValues, leavesNonConsumable)
+        }
+      }
+
+      // The recipe lists: each recipe exists, and no list ATTACHES a
+      // non-consumable item. The picked items count as they will be.
+      const blocked = await nonConsumableIdsIn(
+        recipeUpdates.flatMap((u) => u.items.map((ri) => ri.itemId)),
+      )
+      for (const id of itemIds) {
+        if (settings.consumable === true) blocked.delete(id)
+        if (settings.consumable === false) blocked.add(id)
+      }
+      for (const update of recipeUpdates) {
+        const recipe = await db.recipes.get(update.recipeId)
+        if (!recipe) throw new Error(`Recipe not found: ${update.recipeId}`)
+        refuseAttached(
+          update.items,
+          blocked,
+          new Set(recipe.items.map((ri) => ri.itemId)),
+        )
+      }
+
+      // ── The writes ──
+      const itemUpdate = settingsUpdates(settings)
+      if (Object.keys(itemUpdate).length > 0) {
+        for (const id of itemIds) {
+          // No stock key here, so `locationId` is inert (see
+          // `applyShelfFilterPicksBatch`).
+          await writeItemUpdate(id, itemUpdate, DEFAULT_LOCATION_ID, now)
+        }
+      }
+      for (const row of perItem) {
+        const update: Partial<Item> = {}
+        if (row.targetUnit !== undefined) update.targetUnit = row.targetUnit
+        if (row.consumeAmount !== undefined) {
+          update.consumeAmount = row.consumeAmount
+        }
+        if (Object.keys(update).length > 0) {
+          await writeItemUpdate(row.itemId, update, DEFAULT_LOCATION_ID, now)
+        }
+      }
+      if (stockWrite && locationId != null) {
+        for (const id of itemIds) {
+          if (mergedIntoConversion.has(id)) continue
+          await upsertItemStock(id, locationId, stockValues)
+        }
+      }
+      for (const [itemId, list] of conversionsByItem) {
+        await writeStockConversions(itemId, list)
+      }
+      for (const update of recipeUpdates) {
+        await db.recipes.update(update.recipeId, {
+          items: update.items,
+          updatedAt: now,
+        })
+      }
+      // Consumable off: the picked items leave every recipe. AFTER the recipe
+      // lists, so a list that still names an item cannot bring it back.
+      if (settings.consumable === false) {
+        for (const id of itemIds) await removeItemFromRecipes(id, now)
+      }
+    },
+  )
 }
 
 export interface ShelfFilterPicksInput {

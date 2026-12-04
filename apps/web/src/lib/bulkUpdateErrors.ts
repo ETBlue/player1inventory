@@ -1,0 +1,54 @@
+import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
+
+// The refusals of a bulk item edit (design
+// docs/features/items/2026-12-05-bulk-edit-items-design.md, section 6).
+//
+// The server sends each as `BAD_USER_INPUT` with an `extensions.reason`
+// (apps/server/src/resolvers/itemBulk.resolver.ts). Local mode
+// (`bulkUpdateItemsBatch` in db/operations.ts) throws the classes below for
+// the same cases, so a caller can test both modes with one helper.
+
+/** `extensions.reason`: a picked item has no stock row at the location. */
+export const NOT_STOCKED_HERE = 'NOT_STOCKED_HERE'
+/** `extensions.reason`: the picked items count in different units (B10). */
+export const UNITS_DIFFER = 'UNITS_DIFFER'
+
+/**
+ * Local mode's refusal: a bulk edit writes stock at a location where an item
+ * has no `ItemStock` row. A bulk edit never adds an item to a location
+ * (design B4).
+ */
+export class NotStockedHereError extends Error {
+  readonly itemIds: readonly string[]
+  constructor(itemIds: readonly string[]) {
+    super(`Not stocked at this location: ${itemIds.join(', ')}`)
+    this.name = 'NotStockedHereError'
+    this.itemIds = itemIds
+  }
+}
+
+/**
+ * Local mode's refusal: one target, refill or consume amount for items that
+ * count in different units (design B10, `sameTrackingUnit`).
+ */
+export class UnitsDifferError extends Error {
+  constructor() {
+    super('These items are tracked in different units.')
+    this.name = 'UnitsDifferError'
+  }
+}
+
+/** Whether a failed bulk edit was refused because an item is not stocked here, in either mode. */
+export function isNotStockedHereError(err: unknown): boolean {
+  return (
+    err instanceof NotStockedHereError ||
+    hasGraphQLErrorReason(err, NOT_STOCKED_HERE)
+  )
+}
+
+/** Whether a failed bulk edit was refused because the units differ, in either mode. */
+export function isUnitsDifferError(err: unknown): boolean {
+  return (
+    err instanceof UnitsDifferError || hasGraphQLErrorReason(err, UNITS_DIFFER)
+  )
+}

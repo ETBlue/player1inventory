@@ -147,3 +147,42 @@ query ItemCountByVendor($vendorId: String!) {
 query ItemCountByRecipe($recipeId: String!) {
   itemCountByRecipe(recipeId: $recipeId)
 }
+
+# Bulk edit (design docs/features/items/2026-12-05-bulk-edit-items-design.md,
+# section 6). Many items, one change, ONE server transaction. Selects what
+# `GetItems` selects for an item, so the answer can fill the same cache
+# entries. The web refetches the stock and recipe queries itself
+# (`useBulkUpdateItems`).
+mutation BulkUpdateItems($input: BulkUpdateItemsInput!) {
+  bulkUpdateItems(input: $input) {
+    id
+    name
+    names {
+      lang
+      value
+    }
+    wikidataUrl
+    note
+    tagIds
+    vendorIds
+    packageUnit
+    packageUnitNames {
+      lang
+      value
+    }
+    measurementUnit
+    measurementUnitNames {
+      lang
+      value
+    }
+    amountPerPackage
+    targetUnit
+    consumeAmount
+    consumable
+    expirationMode
+    estimatedDueDays
+    expirationThreshold
+    createdAt
+    updatedAt
+  }
+}
