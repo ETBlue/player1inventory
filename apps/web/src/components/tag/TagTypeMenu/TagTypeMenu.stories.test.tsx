@@ -3,8 +3,15 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TagTypeMenu.stories'
 
-const { Default, WithSelection, WithNewTags, NewTagType, LongList, MenuOpen } =
-  composeStories(stories)
+const {
+  Default,
+  WithSelection,
+  WithNewTags,
+  NewTagType,
+  LockedTag,
+  LongList,
+  MenuOpen,
+} = composeStories(stories)
 
 describe('TagTypeMenu stories smoke tests', () => {
   it('Default shows the type and None', () => {
@@ -34,6 +41,13 @@ describe('TagTypeMenu stories smoke tests', () => {
       screen.getByRole('button', {
         name: 'Preservation (new): Refrigerated (new)',
       }),
+    ).toBeInTheDocument()
+  })
+
+  it('LockedTag shows the locked tag as chosen', () => {
+    render(<LockedTag />)
+    expect(
+      screen.getByRole('button', { name: 'Category: Snacks' }),
     ).toBeInTheDocument()
   })
 

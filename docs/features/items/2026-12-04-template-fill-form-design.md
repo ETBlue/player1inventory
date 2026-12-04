@@ -427,3 +427,11 @@ screen and scrolls inside when it is long (`DropdownMenuContent` uses the availa
 
 The menu is modal (the Radix default). While it is open, the Add Item dialog behind it is
 `aria-hidden`, so an axe scan of the open menu scans `[role="menu"]` alone.
+
+## Later: the template reaches every item create from search (2026-12-04)
+
+Until this date only the Pantry list's search **Create** opened Add Item, so only it could
+use a template. Six other item searches created at once from the typed name. Since the
+search Create design (`2026-12-04-search-create-add-item-design.md`, same folder) all seven
+open Add Item, so a template pick fills the item on every one of them. The template logic is
+not copied: the six pages mount the same `NewItemDialog` with a `context` prop.

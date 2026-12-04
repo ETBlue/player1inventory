@@ -3,10 +3,14 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
-import { useCreateItem, useItems, useTagTypes, useUpdateItem } from '@/hooks'
-import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useItems, useTagTypes, useUpdateItem } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -22,7 +26,6 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
-import { namesFromField } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import type { Recipe, Vendor } from '@/types'
@@ -34,15 +37,16 @@ export const Route = createFileRoute('/settings/household/vendors/$id/items')({
 function VendorItemsTab() {
   const { t } = useTranslation()
   const language = useAppLanguage()
+  const displayName = useDisplayName()
   const { id: vendorId } = Route.useParams()
   const { data: items = [], isLoading } = useItems()
   const { data: tags = [] } = useTags()
   const { data: tagTypes = [] } = useTagTypes()
   const updateItem = useUpdateItem()
-  // catalogOnly: this page edits a global item↔vendor relation, so a new
-  // item goes into the catalog and is stocked in no location (D3). This tab
-  // creates directly rather than through a dialog, so it opts in here.
-  const createItem = useCreateItem({ catalogOnly: true })
+  // Create from search opens Add Item (search Create design). Catalog only:
+  // this page edits a global item↔vendor relation, so a new item is stocked
+  // in no location. The vendor is sent in the create.
+  const addItemDialog = useAddItemDialog()
   // A household member sees the assignments read only (households H5 task
   // F.5): the checkboxes show what is assigned but are disabled, and there
   // is no "Create item" from search.
@@ -169,38 +173,8 @@ function VendorItemsTab() {
     })
   }
 
-  // Create-from-search creates the item inline — no dialog, matching the
-  // shelves tab: create the global item, then attach it to this entity.
-  const handleCreateFromSearch = async () => {
-    const trimmed = search.trim()
-    if (!trimmed) return
-    try {
-      const newItem = await createItem.mutateAsync({
-        name: trimmed,
-        // The search text is stored under the app language, not guessed
-        // from the text (catalog names, plan task F.2)
-        names: namesFromField(trimmed, language),
-        tagIds: [],
-        vendorIds: [],
-        targetUnit: 'package',
-        targetQuantity: 0,
-        refillThreshold: 0,
-        packedQuantity: 0,
-        unpackedQuantity: 0,
-      })
-      if (!newItem) return
-      // The item was just created with `vendorIds: []`, so appending this
-      // vendor is exactly a single-element array.
-      await updateItem.mutateAsync({
-        id: newItem.id,
-        updates: { vendorIds: [vendorId] },
-      })
-    } catch (err) {
-      // The typed name stays in the search box, so the user can try again.
-      // Before, this catch showed nothing.
-      showSaveError(err)
-    }
-  }
+  // The vendor this page is about, for the line under the Add Item title
+  const vendor = vendors.find((row) => row.id === vendorId)
 
   // Branch A: search only
   const searchedItems = items.filter((item) => rowNameIncludes(item, search))
@@ -251,12 +225,12 @@ function VendorItemsTab() {
         items={items}
         vendors={vendors}
         recipes={recipes}
-        onCreateFromSearch={canEditCatalog ? handleCreateFromSearch : undefined}
+        onCreateFromSearch={canEditCatalog ? addItemDialog.openWith : undefined}
         createReadOnlyNote={
           roleKnown && !canEditCatalog ? t('items.createReadOnly') : undefined
         }
         hasExactMatch={hasExactMatch}
-        isCreating={createItem.isPending || updateItem.isPending}
+        isCreating={updateItem.isPending}
         className="bg-transparent border-none"
       />
       <div className="h-px bg-accessory-default" />
@@ -333,6 +307,24 @@ function VendorItemsTab() {
             {t('settings.tags.items.emptyFiltered')}
           </p>
         )}
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows in this list, checked
+        onSuccess={() => {}}
+        context={{
+          catalogOnly: true,
+          vendorIds: [vendorId],
+          ...(vendor
+            ? {
+                // A vendor name keeps its own casing (no `capitalize`)
+                note: {
+                  text: t('items.addDialog.context.vendor'),
+                  target: displayName(vendor),
+                },
+              }
+            : {}),
+        }}
+      />
     </div>
   )
 }

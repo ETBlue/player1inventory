@@ -27,6 +27,7 @@ import {
 } from '@/db/operations'
 import i18n from '@/i18n'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
 
@@ -78,6 +79,8 @@ async function createFromSearch() {
     HAN,
   )
   await user.keyboard('{Enter}')
+  // Since the search Create design a search Create opens Add Item
+  await createInAddItemDialog(user, HAN)
 }
 
 async function expectNewItemNames() {

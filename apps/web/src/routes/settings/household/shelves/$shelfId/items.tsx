@@ -3,10 +3,14 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
-import { useCreateItem, useItems, useTagTypes } from '@/hooks'
-import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useItems, useTagTypes } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -23,10 +27,9 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
-import { namesFromField } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
-import type { Recipe, Vendor } from '@/types'
+import type { PantryItem, Recipe, Vendor } from '@/types'
 
 export const Route = createFileRoute(
   '/settings/household/shelves/$shelfId/items',
@@ -37,13 +40,14 @@ export const Route = createFileRoute(
 function ShelfItemsTab() {
   const { t } = useTranslation()
   const language = useAppLanguage()
+  const displayName = useDisplayName()
   const { shelfId } = Route.useParams()
   const { data: shelf } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
-  // catalogOnly: this page edits a global item↔shelf relation, so a new item
-  // goes into the catalog and is stocked in no location (D3). This tab
-  // bypasses NewItemDialog and creates directly, so it opts in here instead.
-  const createItem = useCreateItem({ catalogOnly: true })
+  // Create from search opens Add Item (search Create design). Catalog only:
+  // this page edits a global item↔shelf relation, so a new item is stocked
+  // in no location.
+  const addItemDialog = useAddItemDialog()
   // A household member sees the assignments read only (households H5 task
   // F.5): the checkboxes show what is assigned but are disabled, and there
   // is no "Create item" from search.
@@ -169,33 +173,18 @@ function ShelfItemsTab() {
     })
   }
 
-  const handleCreateFromSearch = async () => {
+  // After Add Item created the item: put it on this shelf, as before
+  const addCreatedToShelf = async (newItem: PantryItem) => {
     if (!shelf) return
-    const trimmed = search.trim()
-    if (!trimmed) return
     try {
-      const newItem = await createItem.mutateAsync({
-        name: trimmed,
-        // The search text is stored under the app language, not guessed
-        // from the text (catalog names, plan task F.2)
-        names: namesFromField(trimmed, language),
-        tagIds: [],
-        vendorIds: [],
-        targetUnit: 'package',
-        targetQuantity: 0,
-        refillThreshold: 0,
-        packedQuantity: 0,
-        unpackedQuantity: 0,
-      })
-      if (!newItem) return
       const currentIds = shelf.itemIds ?? []
       await updateShelf.mutateAsync({
         id: shelf.id,
         data: { itemIds: [...currentIds, newItem.id] },
       })
     } catch (err) {
-      // The typed name stays in the search box, so the user can try again.
-      // Before, this catch showed nothing.
+      // The item is created; only the shelf write failed. The dialog is
+      // closed, so a second Create cannot make a second item.
       showSaveError(err)
     }
   }
@@ -257,12 +246,12 @@ function ShelfItemsTab() {
         items={items}
         vendors={vendors}
         recipes={recipes}
-        onCreateFromSearch={canEditCatalog ? handleCreateFromSearch : undefined}
+        onCreateFromSearch={canEditCatalog ? addItemDialog.openWith : undefined}
         createReadOnlyNote={
           roleKnown && !canEditCatalog ? t('items.createReadOnly') : undefined
         }
         hasExactMatch={hasExactMatch}
-        isCreating={createItem.isPending || updateShelf.isPending}
+        isCreating={updateShelf.isPending}
         className="bg-transparent border-none"
       />
       <div className="h-px bg-accessory-default" />
@@ -336,6 +325,23 @@ function ShelfItemsTab() {
             {t('settings.tags.items.emptyFiltered')}
           </p>
         )}
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows in this list, checked
+        onSuccess={(newItem) => void addCreatedToShelf(newItem)}
+        context={{
+          catalogOnly: true,
+          ...(shelf
+            ? {
+                note: {
+                  text: t('items.addDialog.context.shelf'),
+                  target: displayName(shelf),
+                  targetClassName: 'capitalize',
+                },
+              }
+            : {}),
+        }}
+      />
     </div>
   )
 }

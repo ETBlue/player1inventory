@@ -29,6 +29,7 @@ import {
 } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import i18n from '@/i18n'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { renderWithRouter } from '@/test/utils'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
@@ -377,6 +378,37 @@ describe('ShelfDetailView search tail', () => {
     expect(
       screen.getByRole('button', { name: `Update quantity of ${milk.name}` }),
     ).toBeInTheDocument()
+  })
+
+  it('user can still press Create while an Add to shelf write is open', async () => {
+    // Given an empty selection shelf, Milk stocked here, and the search
+    // "Mil": Milk is a tail row, and no item is named "Mil", so Create shows
+    await stockMilk()
+    const shelf = await createShelf({
+      name: 'Fridge',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+    })
+    await renderSearching(shelf.id, 'Mil')
+    expect(
+      await screen.findByRole('button', { name: 'Create item' }),
+    ).toBeEnabled()
+
+    // When the user presses Add to shelf and its refetch is held open
+    shelfGate.hold = true
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add to shelf: Milk' }),
+      )
+    })
+    await waitFor(() => expect(shelfGate.release).not.toBeNull())
+    expect(
+      screen.getByRole('button', { name: 'Add to shelf: Milk' }),
+    ).toBeDisabled()
+
+    // Then Create does not spin: that write is not a create
+    expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
   })
 })
 
@@ -835,17 +867,20 @@ describe('ShelfDetailView create from search', () => {
       vi.spyOn(db.items, 'add').mockRejectedValueOnce(new Error('disk full'))
       const user = userEvent.setup()
 
-      // When the user presses Create
+      // When the user presses Create, then Create in Add Item
       await user.click(
         await screen.findByRole('button', { name: 'Create item' }),
       )
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then a message says the change was not saved
-      expect(
-        await screen.findByText('Could not save the change. Please try again.'),
-      ).toBeInTheDocument()
+      // Then Add Item stays open and says the item was not created
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
       // And Create can be pressed again
-      expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
+      expect(
+        within(dialog).getByRole('button', { name: 'Create "Butter"' }),
+      ).toBeEnabled()
       expect(await db.items.count()).toBe(0)
       await rejections.settle()
       expect(rejections.list).toEqual([])
@@ -871,10 +906,11 @@ describe('ShelfDetailView create from search', () => {
       )
       const user = userEvent.setup()
 
-      // When the user presses Create
+      // When the user presses Create, then Create in Add Item
       await user.click(
         await screen.findByRole('button', { name: 'Create item' }),
       )
+      await createInAddItemDialog(user, 'Butter')
 
       // Then a message says the change was not saved
       expect(
@@ -1200,6 +1236,11 @@ describe('ShelfDetailView consumable rule', () => {
     await renderSearching(shelf.id, 'Plates')
 
     await user.click(await screen.findByRole('button', { name: 'Create item' }))
+    // Add Item opens with Consumable fixed off (search Create design, D6)
+    const consumable = await screen.findByRole('switch', { name: 'Consumable' })
+    expect(consumable).not.toBeChecked()
+    expect(consumable).toBeDisabled()
+    await createInAddItemDialog(user, 'Plates')
 
     await waitFor(async () => {
       const plates = await db.items.filter((i) => i.name === 'Plates').first()

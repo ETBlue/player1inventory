@@ -9,6 +9,7 @@ const {
   Editable,
   ReadOnly,
   NotConsumable,
+  ConsumableFixed,
   ConsumeAmountError,
   MeasuredStep,
   WithWasLines,
@@ -31,6 +32,16 @@ describe('StockSettingsFields stories smoke tests', () => {
   it('NotConsumable shows the switch off', () => {
     render(<NotConsumable />)
     expect(screen.getByRole('switch', { name: 'Consumable' })).not.toBeChecked()
+  })
+
+  it('ConsumableFixed shows the switch on, disabled, with its reason', () => {
+    render(<ConsumableFixed />)
+    const consumable = screen.getByRole('switch', { name: 'Consumable' })
+    expect(consumable).toBeChecked()
+    expect(consumable).toBeDisabled()
+    expect(
+      screen.getByText('An item in a recipe must be consumable.'),
+    ).toBeInTheDocument()
   })
 
   it('ConsumeAmountError shows the translated error text', () => {
