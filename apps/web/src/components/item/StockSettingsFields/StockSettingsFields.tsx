@@ -26,10 +26,6 @@ export interface StockSettingsFieldsProps {
   ids: { consumable: string; packageUnit: string; consumeAmount: string }
   consumable: boolean
   onConsumableChange: (checked: boolean) => void
-  // Turns only the Consumable switch off, for a reason the caller gives in
-  // `consumableNote`. The note shows only while the switch is blocked.
-  consumableDisabled?: boolean | undefined
-  consumableNote?: string | undefined
   // The package unit as a map of names (catalog names, plan task F.3). The
   // field is a `LocalizedNameField`: the app-language input, then the other
   // language in an "Other languages" fold. It suggests units from the
@@ -75,8 +71,6 @@ export function StockSettingsFields({
   ids,
   consumable,
   onConsumableChange,
-  consumableDisabled = false,
-  consumableNote,
   packageUnitNames,
   onPackageUnitNamesChange,
   consumeAmount,
@@ -92,7 +86,6 @@ export function StockSettingsFields({
   const { t } = useTranslation()
   const baseId = useId()
   const hintId = `${baseId}-consumable-hint`
-  const noteId = `${baseId}-consumable-note`
   const consumeAmountErrorId = `${baseId}-consume-amount-error`
   const consumeAmountWasId = `${ids.consumeAmount}-was`
   // Destructured, so the name read guard (`catalogNameReads.guard.test.ts`)
@@ -108,7 +101,6 @@ export function StockSettingsFields({
     ]
       .filter(Boolean)
       .join(' ') || undefined
-  const showNote = consumableDisabled && !!consumableNote
   const packageUnitSuggestions = useUnitSuggestions({
     value: packageUnitNames,
     onChange: onPackageUnitNamesChange,
@@ -123,8 +115,8 @@ export function StockSettingsFields({
             id={ids.consumable}
             checked={consumable}
             onCheckedChange={onConsumableChange}
-            disabled={readOnly || consumableDisabled}
-            aria-describedby={showNote ? `${hintId} ${noteId}` : hintId}
+            disabled={readOnly}
+            aria-describedby={hintId}
           />
           <Label htmlFor={ids.consumable} className="cursor-pointer">
             {t('items.form.consumable.label')}
@@ -133,11 +125,6 @@ export function StockSettingsFields({
         <p id={hintId} className="text-xs text-foreground-muted">
           {t('items.form.consumable.hint')}
         </p>
-        {showNote && (
-          <p id={noteId} className="text-xs text-foreground-muted">
-            {consumableNote}
-          </p>
-        )}
       </div>
 
       <LocalizedNameField

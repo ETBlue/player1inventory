@@ -186,37 +186,6 @@ describe('StockSettingsFields', () => {
     expect(consumeAmount).not.toBeDisabled()
   })
 
-  it('user sees the switch off and its note when the caller blocks it', () => {
-    // Given an editable form where the caller blocks the Consumable switch
-    renderFields({
-      consumableDisabled: true,
-      consumableNote: 'Use the Info tab to change this.',
-    })
-
-    // Then the switch is disabled, the note shows, and the switch is
-    // described by both the hint and the note
-    const consumable = screen.getByRole('switch', { name: 'Consumable' })
-    expect(consumable).toBeDisabled()
-    expect(
-      screen.getByText('Use the Info tab to change this.'),
-    ).toBeInTheDocument()
-    expect(consumable).toHaveAccessibleDescription(
-      /^Used up over time.*whole pieces\. Use the Info tab to change this\.$/,
-    )
-    // And the other two fields stay editable
-    expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
-      'readonly',
-    )
-  })
-
-  it('shows no note when the switch is not blocked', () => {
-    renderFields({ consumableNote: 'Use the Info tab to change this.' })
-    expect(
-      screen.queryByText('Use the Info tab to change this.'),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeEnabled()
-  })
-
   describe('the consume amount stepper', () => {
     const decrease = () =>
       screen.getByRole('button', { name: 'Decrease consume amount' })
