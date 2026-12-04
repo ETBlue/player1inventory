@@ -625,6 +625,10 @@ As built (task B.7):
   under the list. Select all shown passes the shown main and "Inactive here" rows
   (`sortedItems`); the search tail is never passed (B4).
 - The dialog is mounted only while open (`isOpen` true), like `QuickUpdateDialog`.
+- **Phone width:** with Select next to Add, the one toolbar row is full at 390 px and the sort
+  trigger shrank to 7 px; the local E2E scan `a11y.spec.ts` › *mobile viewport a11y* › pantry
+  failed on `target-size`. `ItemListToolbar` now has smaller gaps below `lg` and a 24 px minimum
+  on the sort trigger (31 px at 390 px). The design keeps one row on the Pantry list (B2).
 - Tests: `components/pantry/bulkSelect.test.tsx` (route tree, local Dexie, roles through
   `test/rolePermissions.ts`; a `describe.each` over the views, so B.8 adds rows); the route
   story smoke test checks the Select button on `WithItems`.
