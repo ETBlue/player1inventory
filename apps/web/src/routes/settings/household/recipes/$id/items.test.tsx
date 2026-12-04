@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -16,6 +16,7 @@ import {
   createVendor,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { TagColor } from '@/types'
@@ -226,6 +227,7 @@ describe('Recipe Detail - Items Tab', () => {
     // When user types "Butter" into the search input (zero matches) and presses Enter
     await user.type(screen.getByPlaceholderText(/search items/i), 'Butter')
     await user.keyboard('{Enter}')
+    await createInAddItemDialog(user, 'Butter')
 
     // Then the item is created and added to the recipe with its consumeAmount
     // as the default amount, and no intermediate dialog — this tab creates
@@ -261,6 +263,7 @@ describe('Recipe Detail - Items Tab', () => {
     })
     await user.type(screen.getByPlaceholderText(/search items/i), 'Butter')
     await user.keyboard('{Enter}')
+    await createInAddItemDialog(user, 'Butter')
 
     // Then the global Item exists and is attached to the recipe
     await waitFor(async () => {
@@ -339,6 +342,7 @@ describe('Recipe Detail - Items Tab', () => {
       ).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: /create item/i }))
+    await createInAddItemDialog(user, 'Butter')
 
     // Then Butter is created and added to the recipe, with no dialog
     await waitFor(async () => {
@@ -972,12 +976,17 @@ describe('Recipe Detail - Items Tab', () => {
         'Butter',
       )
       await user.keyboard('{Enter}')
+      // And presses Create in Add Item
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then a message says the change was not saved
-      expect(
-        await screen.findByText('Could not save the change. Please try again.'),
-      ).toBeInTheDocument()
+      // Then Add Item stays open and says the item was not created
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
       // And the typed name is kept, so the user can try again
+      expect(
+        within(dialog).getByRole('combobox', { name: /^name$/i }),
+      ).toHaveValue('Butter')
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('Butter')
       expect(await db.items.count()).toBe(0)
       await rejections.settle()

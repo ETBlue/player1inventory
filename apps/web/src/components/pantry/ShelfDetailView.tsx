@@ -5,13 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ShelfFilterPicksDialog } from '@/components/shelf/ShelfFilterPicksDialog'
 import { Button } from '@/components/ui/button'
-import { useCreateItem, useQuickUpdateSave, useStockedItems } from '@/hooks'
+import { useQuickUpdateSave, useStockedItems } from '@/hooks'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -55,7 +59,6 @@ import {
   locationRolesStatus,
   planItemSettingsChange,
 } from '@/lib/itemSettingsChange'
-import { namesFromField } from '@/lib/nameField'
 import { isInactive } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import {
@@ -98,7 +101,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { packageUnit } = useUnitName()
 
   const updateShelf = useUpdateShelfMutation()
-  const createItem = useCreateItem()
+  const addItemDialog = useAddItemDialog()
   const showStock = useShowStock()
   const applyPicks = useApplyShelfFilterPicks()
   const [picksItem, setPicksItem] = useState<PantryItem | null>(null)
@@ -531,39 +534,37 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     setSortDirection(dir)
   }
 
-  const handleCreateFromSearch = async (query: string) => {
+  // Create from search opens Add Item (search Create design,
+  // docs/features/items/2026-12-04-search-create-add-item-design.md). The
+  // item is stocked here, as before. A shelf with a Consumable rule fixes
+  // the switch to the rule, so the new item shows on the shelf (D6). After
+  // Create, a selection shelf gets the item, as before.
+  const addCreatedToShelf = async (newItem: PantryItem) => {
+    if (shelf?.type !== 'selection') return
     try {
-      const newItem = await createItem.mutateAsync({
-        name: query,
-        // The search text is stored under the app language, not guessed
-        // from the text (catalog names, plan task F.2)
-        names: namesFromField(query, language),
-        tagIds: [],
-        vendorIds: [],
-        targetUnit: 'package',
-        targetQuantity: 0,
-        refillThreshold: 0,
-        packedQuantity: 0,
-        unpackedQuantity: 0,
-        // A Not consumable shelf shows the new item at once (C14). Nothing
-        // else of the shelf's rule is written, as before.
-        ...(consumableRule === 'notConsumable' ? { consumable: false } : {}),
+      const currentIds = shelf.itemIds ?? []
+      // Awaited, so a failed shelf write reaches the catch below
+      await updateShelf.mutateAsync({
+        id: shelf.id,
+        data: { itemIds: [...currentIds, newItem.id] },
       })
-      if (shelf?.type === 'selection' && newItem?.id) {
-        const currentIds = shelf.itemIds ?? []
-        // Awaited, so a failed shelf write reaches the catch below. It was a
-        // `mutate` whose error nobody read.
-        await updateShelf.mutateAsync({
-          id: shelf.id,
-          data: { itemIds: [...currentIds, newItem.id] },
-        })
-      }
     } catch (err) {
-      // The typed name stays in the search box, so the user can try again.
-      // Before, this catch showed nothing.
+      // The item is created; only the shelf write failed
       showSaveError(err)
     }
   }
+  const consumableContext =
+    consumableRule === 'notConsumable'
+      ? {
+          consumable: false,
+          consumableNote: t('items.addDialog.context.shelfNotConsumable'),
+        }
+      : consumableRule === 'consumable'
+        ? {
+            consumable: true,
+            consumableNote: t('items.addDialog.context.shelfConsumable'),
+          }
+        : {}
 
   const isLoading =
     isItemsLoading || isShelvesLoading || (!isUnsorted && isShelfLoading)
@@ -610,11 +611,11 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             // Creating here also stocks the item here: a catalog right AND a
             // location right (households H5 tasks F.5 and F.6). No button,
             // no Enter, and a note that says why.
-            canCreate ? handleCreateFromSearch : undefined
+            canCreate ? addItemDialog.openWith : undefined
           }
           createReadOnlyNote={createReadOnlyNote}
           hasExactMatch={hasExactGlobalMatch}
-          isCreating={createItem.isPending}
+          isCreating={updateShelf.isPending}
           leading={
             <>
               {/* Leftmost, ahead of the back button — the placement every
@@ -768,6 +769,23 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           )}
         </div>
       </div>
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows on this shelf
+        onSuccess={(newItem) => void addCreatedToShelf(newItem)}
+        context={{
+          ...consumableContext,
+          ...(shelf?.type === 'selection'
+            ? {
+                note: {
+                  text: t('items.addDialog.context.shelf'),
+                  name: displayName(shelf),
+                  nameClassName: 'capitalize',
+                },
+              }
+            : {}),
+        }}
+      />
       {quickUpdateItem && (
         <QuickUpdateDialog
           item={quickUpdateItem}

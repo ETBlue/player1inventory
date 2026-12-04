@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -15,6 +15,7 @@ import {
   createVendor,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { TagColor } from '@/types'
 
@@ -226,6 +227,7 @@ describe('Tag Detail - Items Tab', () => {
     // When user types "Butter" into the search input (zero matches) and presses Enter
     await user.type(screen.getByPlaceholderText(/search items/i), 'Butter')
     await user.keyboard('{Enter}')
+    await createInAddItemDialog(user, 'Butter')
 
     // Then the item is created and assigned to the tag, with no intermediate
     // dialog — this tab creates inline, exactly like the shelves tab
@@ -260,6 +262,7 @@ describe('Tag Detail - Items Tab', () => {
     })
     await user.type(screen.getByPlaceholderText(/search items/i), 'Butter')
     await user.keyboard('{Enter}')
+    await createInAddItemDialog(user, 'Butter')
 
     // Then the global Item exists and carries the tag
     await waitFor(async () => {
@@ -343,6 +346,7 @@ describe('Tag Detail - Items Tab', () => {
       ).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: /create item/i }))
+    await createInAddItemDialog(user, 'Butter')
 
     // Then Butter is created and assigned to the tag, with no dialog in between
     await waitFor(async () => {
@@ -649,6 +653,7 @@ describe('Tag Detail - Items Tab', () => {
 
     // When user clicks the create button
     await user.click(screen.getByRole('button', { name: /create item/i }))
+    await createInAddItemDialog(user, 'brand new item')
 
     // Then the new item is created and assigned to the tag
     await waitFor(async () => {
@@ -865,12 +870,17 @@ describe('Tag Detail - Items Tab', () => {
         'Butter',
       )
       await user.keyboard('{Enter}')
+      // And presses Create in Add Item
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then a message says the change was not saved
-      expect(
-        await screen.findByText('Could not save the change. Please try again.'),
-      ).toBeInTheDocument()
+      // Then Add Item stays open and says the item was not created
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
       // And the typed name is kept, so the user can try again
+      expect(
+        within(dialog).getByRole('combobox', { name: /^name$/i }),
+      ).toHaveValue('Butter')
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('Butter')
       expect(await db.items.count()).toBe(0)
       await rejections.settle()

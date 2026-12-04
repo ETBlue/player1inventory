@@ -3,10 +3,14 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
-import { useCreateItem, useItems, useTags, useTagTypes } from '@/hooks'
-import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useItems, useTags, useTagTypes } from '@/hooks'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipe, useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
@@ -21,11 +25,15 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
-import { namesFromField } from '@/lib/nameField'
 import { roundToStep } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
-import { isConsumable, type Recipe, type Vendor } from '@/types'
+import {
+  isConsumable,
+  type PantryItem,
+  type Recipe,
+  type Vendor,
+} from '@/types'
 
 export const Route = createFileRoute('/settings/household/recipes/$id/items')({
   component: RecipeItemsTab,
@@ -34,6 +42,7 @@ export const Route = createFileRoute('/settings/household/recipes/$id/items')({
 function RecipeItemsTab() {
   const { t } = useTranslation()
   const language = useAppLanguage()
+  const displayName = useDisplayName()
   const { id: recipeId } = Route.useParams()
   const { data: items = [], isLoading } = useItems()
   // The rows wait for the recipe: it decides which rows are assigned. Rows
@@ -41,10 +50,11 @@ function RecipeItemsTab() {
   // assigned group with a checked box when it arrives.
   const { data: recipe, isLoading: recipeLoading } = useRecipe(recipeId)
   const updateRecipe = useUpdateRecipe()
-  // catalogOnly: this page edits a global item↔recipe relation, so a new
-  // item goes into the catalog and is stocked in no location (D3). This tab
-  // creates directly rather than through a dialog, so it opts in here.
-  const createItem = useCreateItem({ catalogOnly: true })
+  // Create from search opens Add Item (search Create design). Catalog only:
+  // this page edits a global item↔recipe relation, so a new item is stocked
+  // in no location. Consumable is fixed on: a recipe refuses an item that is
+  // not consumable (D6).
+  const addItemDialog = useAddItemDialog()
   // A household member sees the assignments read only (households H5 task
   // F.5): the checkboxes show what is assigned but are disabled, and there
   // is no "Create item" from search.
@@ -201,26 +211,9 @@ function RecipeItemsTab() {
     })
   }
 
-  // Create-from-search creates the item inline — no dialog, matching the
-  // shelves tab: create the global item, then attach it to this entity.
-  const handleCreateFromSearch = async () => {
-    const trimmed = search.trim()
-    if (!trimmed) return
+  // After Add Item created the item: add it to this recipe, as before
+  const addCreatedToRecipe = async (newItem: PantryItem) => {
     try {
-      const newItem = await createItem.mutateAsync({
-        name: trimmed,
-        // The search text is stored under the app language, not guessed
-        // from the text (catalog names, plan task F.2)
-        names: namesFromField(trimmed, language),
-        tagIds: [],
-        vendorIds: [],
-        targetUnit: 'package',
-        targetQuantity: 0,
-        refillThreshold: 0,
-        packedQuantity: 0,
-        unpackedQuantity: 0,
-      })
-      if (!newItem) return
       const newRecipeItems = [
         ...recipeItems,
         // `|| 1` matches handleToggle below: an item may carry consumeAmount 0
@@ -234,8 +227,8 @@ function RecipeItemsTab() {
         updates: { items: newRecipeItems },
       })
     } catch (err) {
-      // The typed name stays in the search box, so the user can try again.
-      // Before, this catch showed nothing.
+      // The item is created; only the recipe write failed. The dialog is
+      // closed, so a second Create cannot make a second item.
       showSaveError(err)
     }
   }
@@ -318,12 +311,12 @@ function RecipeItemsTab() {
         items={items}
         vendors={vendors}
         recipes={allRecipes}
-        onCreateFromSearch={canEditCatalog ? handleCreateFromSearch : undefined}
+        onCreateFromSearch={canEditCatalog ? addItemDialog.openWith : undefined}
         createReadOnlyNote={
           roleKnown && !canEditCatalog ? t('items.createReadOnly') : undefined
         }
         hasExactMatch={hasExactMatch}
-        isCreating={createItem.isPending || updateRecipe.isPending}
+        isCreating={updateRecipe.isPending}
         className="bg-transparent border-none"
       />
       <div className="h-px bg-accessory-default" />
@@ -433,6 +426,25 @@ function RecipeItemsTab() {
             {t('settings.tags.items.emptyFiltered')}
           </p>
         )}
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows in this list, checked
+        onSuccess={(newItem) => void addCreatedToRecipe(newItem)}
+        context={{
+          catalogOnly: true,
+          consumable: true,
+          consumableNote: t('items.addDialog.context.recipeConsumable'),
+          ...(recipe
+            ? {
+                note: {
+                  text: t('items.addDialog.context.recipe'),
+                  name: displayName(recipe),
+                  nameClassName: 'capitalize',
+                },
+              }
+            : {}),
+        }}
+      />
     </div>
   )
 }

@@ -29,6 +29,7 @@ import {
 } from '@/db/operations'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import i18n from '@/i18n'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { renderWithRouter } from '@/test/utils'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
@@ -835,17 +836,20 @@ describe('ShelfDetailView create from search', () => {
       vi.spyOn(db.items, 'add').mockRejectedValueOnce(new Error('disk full'))
       const user = userEvent.setup()
 
-      // When the user presses Create
+      // When the user presses Create, then Create in Add Item
       await user.click(
         await screen.findByRole('button', { name: 'Create item' }),
       )
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then a message says the change was not saved
-      expect(
-        await screen.findByText('Could not save the change. Please try again.'),
-      ).toBeInTheDocument()
+      // Then Add Item stays open and says the item was not created
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
       // And Create can be pressed again
-      expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
+      expect(
+        within(dialog).getByRole('button', { name: 'Create "Butter"' }),
+      ).toBeEnabled()
       expect(await db.items.count()).toBe(0)
       await rejections.settle()
       expect(rejections.list).toEqual([])
@@ -871,10 +875,11 @@ describe('ShelfDetailView create from search', () => {
       )
       const user = userEvent.setup()
 
-      // When the user presses Create
+      // When the user presses Create, then Create in Add Item
       await user.click(
         await screen.findByRole('button', { name: 'Create item' }),
       )
+      await createInAddItemDialog(user, 'Butter')
 
       // Then a message says the change was not saved
       expect(
@@ -1200,6 +1205,11 @@ describe('ShelfDetailView consumable rule', () => {
     await renderSearching(shelf.id, 'Plates')
 
     await user.click(await screen.findByRole('button', { name: 'Create item' }))
+    // Add Item opens with Consumable fixed off (search Create design, D6)
+    const consumable = await screen.findByRole('switch', { name: 'Consumable' })
+    expect(consumable).not.toBeChecked()
+    expect(consumable).toBeDisabled()
+    await createInAddItemDialog(user, 'Plates')
 
     await waitFor(async () => {
       const plates = await db.items.filter((i) => i.name === 'Plates').first()
