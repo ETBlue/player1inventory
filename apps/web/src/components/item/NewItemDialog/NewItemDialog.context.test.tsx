@@ -181,6 +181,47 @@ describe('NewItemDialog with a page context', () => {
     expect(item?.consumable).toBe(false)
   })
 
+  it('user sees the fixed Consumable value follow a context that changes while open', async () => {
+    // Given Add Item opened from a Not consumable shelf
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const ui = (consumable: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <ActiveLocationProvider>
+          <NewItemDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            initialName="Oat"
+            onSuccess={onSuccess}
+            context={{ consumable, consumableNote: `fixed ${consumable}` }}
+          />
+        </ActiveLocationProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(ui(false))
+    const user = userEvent.setup()
+    expect(
+      await screen.findByRole('switch', { name: 'Consumable' }),
+    ).not.toBeChecked()
+
+    // When the shelf's rule changes to Consumable while the dialog is open
+    // (a live refetch, or another shelf of the same view)
+    rerender(ui(true))
+
+    // Then the switch shows the new value, with the new note
+    const consumable = screen.getByRole('switch', { name: 'Consumable' })
+    expect(consumable).toBeChecked()
+    expect(consumable).toBeDisabled()
+    expect(screen.getByText('fixed true')).toBeInTheDocument()
+
+    // And Create sends the new value
+    await user.click(await createButton('Oat'))
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    const [item] = await db.items.toArray()
+    expect(item?.consumable).toBe(true)
+  })
+
   it('user sees where the new item will go', async () => {
     // Given Add Item opened from the recipe Pancakes
     renderDialog({

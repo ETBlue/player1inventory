@@ -222,7 +222,12 @@ export function NewItemDialog({
   const [nameFoldOpen, setNameFoldOpen] = useState(false)
 
   // ── Stock Settings (design B2, T15): the create defaults ──
-  const [consumable, setConsumable] = useState(fixedConsumable ?? true)
+  // The switch the person sets. A page's fixed value wins at every use
+  // (decision D6), read on each render: the page can change it while the
+  // dialog stays open (a shelf's rule after a live refetch, or another shelf
+  // of the same view), and the state above was seeded only once.
+  const [chosenConsumable, setConsumable] = useState(true)
+  const consumable = fixedConsumable ?? chosenConsumable
   const [packageUnitNames, setPackageUnitNames] = useState<LocalizedNames>({})
   const [consumeAmount, setConsumeAmount] = useState(1)
   // The typed text of the consume amount while it is not a number yet
@@ -429,8 +434,9 @@ export function NewItemDialog({
   const matchedKeys = keyMatches.flatMap((match) =>
     match.tagId !== undefined ? [match.key] : [],
   )
-  // The stored tags that are on: the ones turned on by hand, and the ones a
-  // selected template key matches
+  // The stored tags that are on: the page's fixed tags (D1; always added
+  // here, and their menu items are disabled, so no press turns them off),
+  // the ones turned on by hand, and the ones a selected template key matches
   const shownTagIds = union(
     union(lockedTagIds, selectedTagIds),
     keyMatches.flatMap((match) =>
@@ -440,8 +446,6 @@ export function NewItemDialog({
     ),
   )
   const toggleTag = (tagId: string) => {
-    // The page's own tag stays on (D1, D2)
-    if (lockedTagIds.includes(tagId)) return
     if (shownTagIds.includes(tagId)) {
       setSelectedTagIds((ids) => ids.filter((id) => id !== tagId))
       // A template key that matches this tag turns off with it
@@ -552,7 +556,6 @@ export function NewItemDialog({
   // Consumable off: tracked in packages, like `ItemForm` (a new item has no
   // stock to convert)
   const handleConsumableChange = (checked: boolean) => {
-    if (fixedConsumable !== undefined) return
     if (!checked) setTargetUnit('package')
     setConsumable(checked)
   }
@@ -656,7 +659,7 @@ export function NewItemDialog({
     setNames({})
     setPicked(false)
     setNameFoldOpen(false)
-    setConsumable(fixedConsumable ?? true)
+    setConsumable(true)
     setPackageUnitNames({})
     setConsumeAmount(1)
     setConsumeDraft(undefined)
