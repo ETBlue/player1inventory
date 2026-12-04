@@ -44,11 +44,14 @@ interface LocationPagerProps {
 //     calls it the CURRENT location (designer ruling; the code keeps "active"
 //     for `activeLocationId` and `useActiveLocation`, which are app-wide). The
 //     dots do not mark it at all — fill is spent on page position — so the
-//     caption under the heading carries it on every page: "Current location"
-//     when you are standing on it, "Current location: <name>" while you are
-//     looking elsewhere. That dot's accessible name also keeps its
-//     "(current location)" suffix wherever it sits in the list, so assistive
-//     tech gets the fact per-dot too.
+//     caption under the heading says on every page whether THIS page is the
+//     current location: "Current location" when you are standing on it, "Not
+//     current location" on any other page (since 2026-12-04; until then it
+//     read "Current location: <name>" there). A screen reader hears what is
+//     seen (owner request 2026-12-04): each dot is named by its location
+//     only, and the polite live region says "<location>: <caption>" when the
+//     page turns. Until then the current location's dot had a
+//     "(current location)" suffix that nothing on screen showed.
 //
 // `data-viewed` mirrors the styled state onto the DOM so a test can bind the
 // fill to the right dot; the CSS itself can only be judged by eye (see
@@ -78,6 +81,14 @@ export function LocationPager({
   const current = locations[currentIndex]
   const activeLocation = locations.find((l) => l.id === activeLocationId)
   if (!current) return null
+
+  // The caption under the name, and the second half of the live region.
+  // Empty while the current location is not in the list.
+  const caption = activeLocation
+    ? activeLocation.id === current.id
+      ? t('items.detail.locationPager.currentHint')
+      : t('items.detail.locationPager.notCurrent')
+    : ''
 
   // Automatic activation (the ARIA tabs pattern): an arrow key selects the
   // page it moves to. Movement clamps rather than wraps, matching the chevrons
@@ -121,14 +132,12 @@ export function LocationPager({
       <div className="flex min-w-0 flex-col items-center gap-0.5">
         <p className="min-w-0 truncate text-sm font-medium">{current.name}</p>
 
-        {/* Always present, so the active location never stops being named. */}
-        {activeLocation && (
+        {/* Always present, and it means the same thing on every page: is
+            THIS page the current location or not (owner request
+            2026-12-04). The live region below says the same words. */}
+        {caption && (
           <p className="min-w-0 truncate text-xs text-foreground-muted">
-            {activeLocation.id === current.id
-              ? t('items.detail.locationPager.currentHint')
-              : t('items.detail.locationPager.currentElsewhere', {
-                  location: activeLocation.name,
-                })}
+            {caption}
           </p>
         )}
 
@@ -143,7 +152,6 @@ export function LocationPager({
         >
           {locations.map((location, index) => {
             const isViewed = index === currentIndex
-            const isActive = location.id === activeLocationId
             return (
               <button
                 key={location.id}
@@ -156,13 +164,9 @@ export function LocationPager({
                 aria-selected={isViewed}
                 aria-controls={panelId}
                 tabIndex={isViewed ? 0 : -1}
-                aria-label={
-                  isActive
-                    ? t('items.detail.locationPager.pageCurrent', {
-                        location: location.name,
-                      })
-                    : location.name
-                }
+                // The location name only: the dots do not show "current" on
+                // screen, so a screen reader does not hear it here either.
+                aria-label={location.name}
                 onClick={() => onChange(index)}
                 className="flex size-6 cursor-pointer items-center justify-center rounded-full"
               >
@@ -194,7 +198,15 @@ export function LocationPager({
       </Button>
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {t('items.detail.locationPager.viewing', { location: current.name })}
+        {/* What the page now shows: the location name and the same
+            caption as on screen ("Current location" / "Not current
+            location"). */}
+        {caption
+          ? t('items.detail.locationPager.viewing', {
+              location: current.name,
+              status: caption,
+            })
+          : current.name}
       </p>
     </div>
   )

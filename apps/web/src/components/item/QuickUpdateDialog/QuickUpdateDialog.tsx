@@ -1,6 +1,7 @@
 import { Package, PackageOpen } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
 import { ExpirationFields } from '@/components/item/ExpirationFields'
 import {
   ItemSettingsChangeLines,
@@ -27,7 +28,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -1092,22 +1092,18 @@ export function QuickUpdateDialog({
               </span>
             </div>
 
-            {/* Active here (owner request 2026-12-04, decision Q2): a
-              checkbox with its label on the right, below Refill and outside
-              the grid, with no description. Off makes the item inactive at
-              this location; Target and Refill keep their values (owner
-              answer 2 of 2026-11-27). */}
-            <div className="mt-4 flex items-center gap-2">
-              <Checkbox
-                id="quickUpdateIsActive"
-                checked={localActive}
-                onCheckedChange={(checked) => setLocalActive(checked === true)}
-                disabled={isPending}
-              />
-              <Label htmlFor="quickUpdateIsActive" className="cursor-pointer">
-                {t('items.form.isActive.label')}
-              </Label>
-            </div>
+            {/* Active here (owner requests 2026-12-04, decision Q2): the
+              same switch as on the item Stock tab (`ActiveHereSwitch`),
+              below Refill and outside the grid, with no description. Off
+              makes the item inactive at this location; Target and Refill
+              keep their values (owner answer 2 of 2026-11-27). */}
+            <ActiveHereSwitch
+              id="quickUpdateIsActive"
+              checked={localActive}
+              onCheckedChange={setLocalActive}
+              disabled={isPending}
+              className="mt-4"
+            />
 
             {/* Stock settings — the nine settings every location shares
               (plan decision 8; the Advanced six since decision Q6). Closed

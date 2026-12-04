@@ -21,8 +21,8 @@ import {
   seedCloudHousehold,
 } from '@/test/cloudServerStub'
 
-// The "Active here" checkbox (a switch until 2026-12-04, quick edit settings
-// UX decision Q2) in the pantry quick update dialog, in CLOUD mode
+// The "Active here" switch (`ActiveHereSwitch`; a checkbox for a few hours
+// on 2026-12-04) in the pantry quick update dialog, in CLOUD mode
 // (design `docs/features/items/2026-11-26-item-stock-active-design.md`,
 // *The switch*). The dialog's own tests prove what it hands its caller; this
 // file proves the switch reaches `upsertItemStock`'s variables through the
@@ -103,7 +103,7 @@ describe('Pantry quick update - the Active here switch in cloud mode', () => {
 
     // When the user turns the switch off and presses Update
     const { user, dialog } = await openDialog()
-    const activeSwitch = within(dialog).getByRole('checkbox', {
+    const activeSwitch = within(dialog).getByRole('switch', {
       name: 'Active here',
     })
     expect(activeSwitch).toBeChecked()
@@ -134,7 +134,7 @@ describe('Pantry quick update - the Active here switch in cloud mode', () => {
 
     // When the user turns the switch on and presses Update
     const { user, dialog } = await openDialog()
-    const activeSwitch = within(dialog).getByRole('checkbox', {
+    const activeSwitch = within(dialog).getByRole('switch', {
       name: 'Active here',
     })
     expect(activeSwitch).not.toBeChecked()

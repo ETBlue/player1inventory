@@ -12,21 +12,23 @@ const {
 } = composeStories(stories)
 
 describe('LocationPager stories smoke tests', () => {
-  it('OnTheActiveLocation selects My Home and says it is the current location', () => {
+  it('OnTheActiveLocation selects My Home and its caption says it is the current location', () => {
     render(<OnTheActiveLocation />)
-    expect(
-      screen.getByRole('tab', { name: /my home.*current location/i }),
-    ).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     expect(screen.getByText('Current location')).toBeInTheDocument()
   })
 
-  it('ViewingAnotherLocation selects Cabin while naming My Home as the current location', () => {
+  it('ViewingAnotherLocation selects Cabin and says it is not the current location', () => {
     render(<ViewingAnotherLocation />)
     expect(screen.getByRole('tab', { name: 'Cabin' })).toHaveAttribute(
       'aria-selected',
       'true',
     )
-    expect(screen.getByText('Current location: My Home')).toBeInTheDocument()
+    expect(screen.getByText('Not current location')).toBeInTheDocument()
+    expect(screen.queryByText(/^Current location/)).not.toBeInTheDocument()
   })
 
   it('OnTheLastLocation disables the next chevron', () => {

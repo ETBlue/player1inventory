@@ -109,7 +109,7 @@ export const Inactive: Story = {
   },
 }
 
-// Turned off here with the "Active here" checkbox, but it keeps its target:
+// Turned off here with the "Active here" switch, but it keeps its target:
 // the switch is off and the bar is grey, while Target still reads 2.
 export const InactiveWithTarget: Story = {
   name: 'Inactive here — switch off, target kept',

@@ -1,6 +1,6 @@
 // The quick edit dialog's settings UX (owner requests of 2026-12-04; design
 // `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`). One
-// file for the five requests: the phone scroll, the Active here checkbox,
+// file for the five requests: the phone scroll, the Active here switch,
 // Consumable for every item, the Advanced Stock Settings section and the
 // line that the settings apply to every location.
 import { render, screen, within } from '@testing-library/react'
@@ -162,18 +162,20 @@ describe('QuickUpdateDialog — phone scroll (Q1)', () => {
   })
 })
 
-describe('QuickUpdateDialog — Active here checkbox (Q2)', () => {
-  const activeBox = () => screen.getByRole('checkbox', { name: 'Active here' })
+// Q2, changed later on 2026-12-04: the control is a switch, the same as on
+// the item Stock tab (`ActiveHereSwitch`), not a checkbox.
+describe('QuickUpdateDialog — Active here switch (Q2)', () => {
+  const activeBox = () => screen.getByRole('switch', { name: 'Active here' })
 
-  it('user sees a checkbox, with no description, below the refill threshold', () => {
+  it('user sees a switch, with no description, below the refill threshold', () => {
     // Given an active item
     renderDialog(makeItem({ isActive: true }))
 
-    // Then "Active here" is a checked checkbox with no description
+    // Then "Active here" is a checked switch with no description
     expect(activeBox()).toBeChecked()
     expect(activeBox()).not.toHaveAccessibleDescription()
     expect(
-      screen.queryByRole('switch', { name: 'Active here' }),
+      screen.queryByRole('checkbox', { name: 'Active here' }),
     ).not.toBeInTheDocument()
     // And it comes after the refill threshold, outside the steppers' grid
     expectDocumentOrder([
@@ -181,11 +183,12 @@ describe('QuickUpdateDialog — Active here checkbox (Q2)', () => {
       ['Refill', refillInput('bag')],
       ['Active here', activeBox()],
     ])
-    // (the checkbox itself has a `grid` class, so start at its parent)
+    // (start at the switch's parent, as the control may carry its own
+    // layout classes)
     expect(activeBox().parentElement?.closest('.grid')).toBeNull()
   })
 
-  it('user can turn the checkbox off, and Update saves the item as inactive here', async () => {
+  it('user can turn the switch off, and Update saves the item as inactive here', async () => {
     // Given an active item
     const user = userEvent.setup()
     const onSubmit = submitSpy()

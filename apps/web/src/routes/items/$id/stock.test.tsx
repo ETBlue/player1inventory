@@ -943,7 +943,7 @@ describe('Item stock tab', () => {
     expect(screen.queryByLabelText(/warning in/i)).not.toBeInTheDocument()
   })
 
-  it('keeps the active location marked while the user views another one', async () => {
+  it('user sees which page is the current location while viewing another one', async () => {
     const user = userEvent.setup()
 
     // Given two locations, the default one active
@@ -953,27 +953,28 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
 
-    // Then that location's dot names it as the current location — the dots
-    // themselves draw page position only, so the name is where the fact lives
-    const activeTab = await screen.findByRole('tab', {
-      name: /my home.*current location/i,
-    })
+    // Then the pager opens on it, and its caption says so. The dot is
+    // named by the location only (since 2026-12-04)
+    const activeTab = await screen.findByRole('tab', { name: 'My Home' })
     expect(activeTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Current location')).toBeInTheDocument()
 
     // When the user pages away from it
     await user.click(screen.getByRole('tab', { name: 'Cabin' }))
 
-    // Then the "(current location)" name stays on My Home even though Cabin is
-    // the page being viewed
+    // Then Cabin is the page being viewed, and its caption says it is not
+    // the current location
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'Cabin' })).toHaveAttribute(
         'aria-selected',
         'true',
       )
     })
-    expect(
-      screen.getByRole('tab', { name: /my home.*current location/i }),
-    ).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    )
+    expect(screen.getByText('Not current location')).toBeInTheDocument()
   })
 
   it('asks before paging away from unsaved edits, and clears the tab dirty guard', async () => {
@@ -1066,7 +1067,7 @@ describe('Item stock tab', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
-  it('names the active location in the pager while another page is viewed', async () => {
+  it('user sees "Not current location" in the pager while another page is viewed', async () => {
     const user = userEvent.setup()
 
     // Given two locations, the default one active
@@ -1082,14 +1083,12 @@ describe('Item stock tab', () => {
     // When the user pages away from it
     await user.click(screen.getByRole('tab', { name: 'Cabin' }))
 
-    // Then the pager still names it, in words — the dots mark page position
-    // only, so this caption is the sole sighted cue for the current location
-    expect(
-      await screen.findByText('Current location: My Home'),
-    ).toBeInTheDocument()
+    // Then the caption says this page is not the current location
+    expect(await screen.findByText('Not current location')).toBeInTheDocument()
+    expect(screen.queryByText(/^Current location/)).not.toBeInTheDocument()
   })
 
-  it('announces the location being viewed in a live region', async () => {
+  it('user hears the location and its caption in a live region when the page turns', async () => {
     const user = userEvent.setup()
 
     // Given two locations
@@ -1099,13 +1098,18 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
     await screen.findByLabelText(/^packed/i)
-    expect(screen.getByText(/viewing stock for my home/i)).toBeInTheDocument()
+    expect(
+      screen.getByText('My Home: Current location', {
+        selector: '[aria-live]',
+      }),
+    ).toBeInTheDocument()
 
     // When the user turns the page
     await user.click(screen.getByRole('tab', { name: 'Cabin' }))
 
-    // Then the live region announces the new location
-    const live = await screen.findByText(/viewing stock for cabin/i)
+    // Then the live region says the new location and the same caption the
+    // page shows
+    const live = await screen.findByText('Cabin: Not current location')
     expect(live).toBeInTheDocument()
     expect(live).toHaveAttribute('aria-live', 'polite')
   })
@@ -1137,9 +1141,10 @@ describe('Item stock tab', () => {
     // And Home returns to the first
     await user.keyboard('{Home}')
     await waitFor(() => {
-      expect(
-        screen.getByRole('tab', { name: /my home.*current location/i }),
-      ).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
     })
   })
 
@@ -1201,9 +1206,10 @@ describe('Item stock tab', () => {
     // And ArrowLeft brings the user back
     await user.keyboard('{ArrowLeft}')
     await waitFor(() => {
-      expect(
-        screen.getByRole('tab', { name: /my home.*current location/i }),
-      ).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
     })
   })
 

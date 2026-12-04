@@ -251,19 +251,19 @@ describe('QuickUpdateDialog — stock settings row', () => {
     ).toHaveValue(1)
   })
 
-  it('InactiveWithTarget shows the Active here checkbox off and the target kept', () => {
+  it('InactiveWithTarget shows the Active here switch off and the target kept', () => {
     render(<InactiveWithTarget />)
     expect(
-      screen.getByRole('checkbox', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active here' }),
     ).not.toBeChecked()
     expect(
       screen.getByRole('spinbutton', { name: 'Target quantity (gallon)' }),
     ).toHaveValue(2)
   })
 
-  it('Default shows the Active here checkbox on', () => {
+  it('Default shows the Active here switch on', () => {
     render(<Default />)
-    expect(screen.getByRole('checkbox', { name: 'Active here' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Active here' })).toBeChecked()
   })
 
   it('hints explain what each stock setting does', () => {
