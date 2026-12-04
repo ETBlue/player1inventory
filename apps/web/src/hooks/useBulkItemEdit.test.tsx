@@ -4,10 +4,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
+import { getItemStocksForItems } from '@/db/operations'
 import { ActiveLocationProvider } from './useActiveLocation'
 import { useBulkItemEdit } from './useBulkItemEdit'
+
+// The real read, wrapped so one test can make it fail
+vi.mock('@/db/operations', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/db/operations')>()
+  return { ...real, getItemStocksForItems: vi.fn(real.getItemStocksForItems) }
+})
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
@@ -133,5 +140,22 @@ describe('useBulkItemEdit — local mode', () => {
           ?.find((s) => s.locationId === 'home')?.unpackedQuantity,
       ).toBe(0.5),
     )
+  })
+
+  // Main session review T3 of tasks B.7 and B.8
+  it('says the reads failed when the fresh stock read fails', async () => {
+    // Given the stock read fails
+    vi.mocked(getItemStocksForItems).mockRejectedValue(new Error('disk'))
+
+    // When the hook is enabled
+    const { result } = renderHook(
+      () => useBulkItemEdit(['a'], { enabled: true }),
+      { wrapper },
+    )
+
+    // Then it gives no rows and says the reads failed
+    await waitFor(() => expect(result.current.access.readsFailed).toBe(true))
+    expect(result.current.access.stocksByItem).toBeUndefined()
+    vi.mocked(getItemStocksForItems).mockReset()
   })
 })

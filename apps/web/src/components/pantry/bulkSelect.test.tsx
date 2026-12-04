@@ -340,6 +340,26 @@ describe.each(views)('$name Select mode', (view) => {
     expect(selectButton()).toBeNull()
   })
 
+  it('user can pick an "Inactive here" row, and Select all shown picks it', async () => {
+    // Given Milk active here and Salt inactive here
+    await makeItem('Milk')
+    const salt = await makeItem('Salt')
+    await upsertItemStock(salt.id, DEFAULT_LOCATION_ID, { isActive: false })
+    const user = userEvent.setup()
+    renderAt(await view.path())
+
+    // When Select all shown is pressed
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
+
+    // Then both are picked, the inactive row too (design B4)
+    expect(screen.getByRole('checkbox', { name: 'Select Salt' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
+    expect(
+      within(selectBar() as HTMLElement).getByText('2 selected'),
+    ).toBeInTheDocument()
+  })
+
   it('user leaves Select mode after Update, and the picked items change', async () => {
     const milk = await makeItem('Milk')
     const bread = await makeItem('Bread')
@@ -383,5 +403,83 @@ describe.each(views)('$name Select mode', (view) => {
     expect(
       (await getItemStock(bread.id, DEFAULT_LOCATION_ID))?.refillThreshold,
     ).toBe(1)
+  })
+})
+
+// The detail views show only the group's items. An item stocked here but
+// not in the group must stay out of Select all shown and out of the picks.
+const groupViews = [
+  {
+    name: 'shelf view',
+    path: async (itemIds: string[]) => {
+      const shelf = await createShelf({
+        name: 'Fridge',
+        type: 'selection',
+        order: 0,
+        itemIds,
+      })
+      return `/?groupBy=shelf&id=${shelf.id}`
+    },
+  },
+  {
+    name: 'vendor view',
+    path: async (itemIds: string[]) => {
+      const vendor = await createVendor('Corner shop')
+      for (const id of itemIds) {
+        await db.items.update(id, { vendorIds: [vendor.id] })
+      }
+      return `/?groupBy=vendor&id=${vendor.id}`
+    },
+  },
+  {
+    name: 'recipe view',
+    path: async (itemIds: string[]) => {
+      const recipe = await createRecipe({
+        name: 'Breakfast',
+        items: itemIds.map((itemId) => ({ itemId, defaultAmount: 1 })),
+      })
+      return `/?groupBy=recipe&id=${recipe.id}`
+    },
+  },
+] as const
+
+describe.each(groupViews)('$name Select all shown', (view) => {
+  it('user picks only the group items, not an item stocked here outside the group', async () => {
+    // Given Milk in the group, and Bread stocked here but not in the group
+    const milk = await makeItem('Milk')
+    await makeItem('Bread')
+    const user = userEvent.setup()
+    renderAt(await view.path([milk.id]))
+
+    // When Select all shown is pressed
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
+
+    // Then only Milk is picked, and Edit edits one item
+    expect(
+      within(selectBar() as HTMLElement).getByText('1 selected'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Edit 1 item' }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('Pantry list card taps in Select mode', () => {
+  it('user picks an item by tapping the lower part of its card', async () => {
+    // Given Milk with one vendor, so its card shows "1 vendor" below the name
+    const vendor = await createVendor('Corner shop')
+    await makeItem('Milk', { vendorIds: [vendor.id] })
+    const user = userEvent.setup()
+    renderAt('/')
+
+    // When Select mode is on and "1 vendor" is tapped
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await screen.findByText('1 vendor'))
+
+    // Then Milk is picked
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
   })
 })
