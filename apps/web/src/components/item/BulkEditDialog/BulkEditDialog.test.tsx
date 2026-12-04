@@ -577,6 +577,26 @@ describe('BulkEditDialog', () => {
     expect(screen.queryByText(/too large/i)).toBeNull()
   })
 
+  // Main session review L3 of tasks B.7 and B.8
+  it('user sees that the stock is loading until the fresh read answers', () => {
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      onSave: vi.fn(async () => {}),
+      items: [bulkItem('rice')],
+    }
+    const { rerender } = render(
+      <BulkEditDialog
+        {...props}
+        access={editableAccess({ stocksByItem: undefined })}
+      />,
+    )
+    expect(screen.getByText('Loading the stock…')).toBeInTheDocument()
+
+    rerender(<BulkEditDialog {...props} access={editableAccess()} />)
+    expect(screen.queryByText('Loading the stock…')).toBeNull()
+  })
+
   it('Update is off when the only typed field is a number a live update turned off (review L3)', async () => {
     // Given Target typed for two items in packages
     const user = userEvent.setup()

@@ -727,6 +727,13 @@ export function BulkEditDialog({
               </section>
             )}
 
+            {/* The fresh read of the stock rows has not answered yet (main
+                session review L3 of tasks B.7 and B.8) */}
+            {!readsReady && !access.readsFailed && (
+              <p className="text-sm text-foreground-muted">
+                {t('pantry.bulkEdit.loadingStock')}
+              </p>
+            )}
             {access.readsFailed && (
               <p className="text-sm text-status-error-foreground">
                 {t('pantry.bulkEdit.readsFailed')}
