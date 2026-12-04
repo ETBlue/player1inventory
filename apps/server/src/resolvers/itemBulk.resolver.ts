@@ -10,6 +10,7 @@ import {
 import { unitNamesForWrite } from '../lib/catalogNames.js'
 import { nonConsumableItemIds } from '../lib/consumable.js'
 import { prisma } from '../lib/prisma.js'
+import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import {
   checkStockConversions,
@@ -368,6 +369,28 @@ export const itemBulkResolvers: Resolvers = {
         },
         { timeout: 20_000 },
       )
+
+      // ── LIVE EVENTS (design section 6, *Live events*) ──
+      //
+      // After the commit, never inside the callback: a transaction that
+      // throws must reach no other tab. `CATALOG` when item rows or recipe
+      // lists changed. `STOCK` in ONE call, at the `stock` location and at
+      // every conversion location (`publishChange` removes duplicates and
+      // sets `Location.dataUpdatedAt`). No `LOG`: a bulk edit writes no log.
+      const catalogChanged =
+        Object.keys(itemData).length > 0 || (input.perItem ?? []).length > 0 || recipeUpdates.length > 0
+      if (catalogChanged) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
+      const stockLocations = [
+        ...(stockLocationId != null && Object.keys(stockData).length > 0 ? [stockLocationId] : []),
+        ...[...conversionsByItem.values()].flatMap((list) => list.map((c) => c.locationId)),
+      ]
+      if (stockLocations.length > 0) {
+        await publishChange(
+          ctx,
+          ['STOCK'],
+          stockLocations.map((locationId) => ({ locationId })),
+        )
+      }
 
       // ── THE ANSWER ──
       //

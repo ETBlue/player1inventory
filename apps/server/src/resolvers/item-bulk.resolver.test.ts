@@ -1,6 +1,7 @@
 import { ApolloServer } from '@apollo/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '../context.js'
+import { type ChangeEvent, liveEvents } from '../lib/liveEvents.js'
 import { resolvers } from '../resolvers/index.js'
 import { typeDefs } from '../schema/index.js'
 
@@ -8,7 +9,10 @@ import { typeDefs } from '../schema/index.js'
 //
 // `bulkUpdateItems` (design docs/features/items/2026-12-05-bulk-edit-items-
 // design.md, section 6; plan 2026-12-05-bulk-edit-items-plan.md, tasks A.4
-// and A.5): the eleven checks, every one before any write, and the write.
+// to A.6): the eleven checks, every one before any write, the write, and the
+// live events (task A.6). The live events are tested here, not in
+// `stock-live-publish.resolver.test.ts`: this file's fakes already model
+// every write of the mutation, the failing recipe write included.
 //
 // ── The fixture ──
 //
@@ -778,5 +782,116 @@ describe('bulkUpdateItems: the write (task A.5)', () => {
     for (const id of [BAG, BOTTLE]) {
       expect(stockRow(id, HOME)).toMatchObject({ targetQuantity: 4, refillThreshold: 1 })
     }
+  })
+})
+
+// ─── Live events (task A.6) ──────────────────────────────────────────────────
+//
+// A recording listener on the default bus. For each event it notes whether a
+// `$transaction` callback was still running, which is how "published after
+// the commit" is checked: `prisma.$transaction` is wrapped to count depth.
+
+describe('bulkUpdateItems: live events (task A.6)', () => {
+  type Seen = { event: ChangeEvent; inTransaction: boolean }
+  let seen: Seen[] = []
+  let depth = 0
+  let unsubscribe: () => void = () => {}
+
+  beforeEach(() => {
+    seen = []
+    depth = 0
+    const client = prisma as unknown as { $transaction: (...args: unknown[]) => Promise<unknown> }
+    const original = client.$transaction.bind(client)
+    vi.spyOn(client, '$transaction').mockImplementation(async (...args: unknown[]) => {
+      depth += 1
+      try {
+        return await original(...args)
+      } finally {
+        depth -= 1
+      }
+    })
+    unsubscribe = liveEvents.subscribe((event) => {
+      seen.push({ event, inTransaction: depth > 0 })
+    })
+  })
+
+  afterEach(() => {
+    unsubscribe()
+    vi.restoreAllMocks()
+  })
+
+  const kinds = () => seen.map((s) => [s.event.kind, s.event.locationId])
+
+  it('a settings change publishes CATALOG once, for the household, after the commit', async () => {
+    const result = await run({ itemIds: [BAG, BOTTLE], settings: { consumable: false } })
+
+    expectPassedChecks(result)
+    expect(kinds()).toEqual([['CATALOG', null]])
+    expect(seen[0]?.event.householdId).toBe('hh_1')
+    expect(seen.map((s) => s.inTransaction)).toEqual([false])
+  })
+
+  it("a member's stock-only change publishes STOCK at that location and no CATALOG", async () => {
+    const result = await run({ itemIds: [BAG, BOTTLE], locationId: HOME, stock: { targetQuantity: 3 } }, MAY)
+
+    expectPassedChecks(result)
+    expect(kinds()).toEqual([['STOCK', HOME]])
+    expect(seen[0]?.event.householdId).toBe('hh_1')
+  })
+
+  it('STOCK goes to the stock location and every conversion location, each once', async () => {
+    // Given stock at Home and conversions for two items at Office
+    const result = await run({
+      itemIds: [BAG, BOTTLE],
+      settings: { consumable: false },
+      locationId: HOME,
+      stock: { isActive: true },
+      stockConversions: [
+        { itemId: BAG, locationId: OFFICE, quantities: { targetQuantity: 5, unpackedQuantity: 0 } },
+        { itemId: BOTTLE, locationId: OFFICE, quantities: { targetQuantity: 5, unpackedQuantity: 0 } },
+      ],
+    })
+
+    expectPassedChecks(result)
+    expect(kinds()).toEqual([
+      ['CATALOG', null],
+      ['STOCK', HOME],
+      ['STOCK', OFFICE],
+    ])
+    expect(seen.every((s) => !s.inTransaction)).toBe(true)
+  })
+
+  it('a recipe list change alone publishes CATALOG', async () => {
+    const result = await run({
+      itemIds: [BAG],
+      recipeUpdates: [{ recipeId: BREAKFAST, items: [{ itemId: BAG, defaultAmount: 3 }] }],
+    })
+
+    expectPassedChecks(result)
+    expect(kinds()).toEqual([['CATALOG', null]])
+  })
+
+  it('publishes nothing when the transaction throws', async () => {
+    extra.failCreateMany = true
+
+    const result = await run({
+      itemIds: [BAG],
+      settings: { consumable: false },
+      locationId: HOME,
+      stock: { isActive: false },
+      recipeUpdates: [{ recipeId: BREAKFAST, items: [{ itemId: LOOSE, defaultAmount: 3 }] }],
+    })
+
+    expect(result.errors?.[0]?.message).toMatch(/createMany failed/)
+    expect(seen).toEqual([])
+  })
+
+  it('publishes nothing on a refusal', async () => {
+    await expectRefused(
+      { itemIds: [GRAMS, ML], locationId: HOME, stock: { targetQuantity: 3 } },
+      'BAD_USER_INPUT',
+      'UNITS_DIFFER',
+    )
+    expect(seen).toEqual([])
   })
 })

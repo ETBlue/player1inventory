@@ -283,6 +283,23 @@ transaction throws.
 **Mutation checks:** publish inside the transaction callback → "no event when the
 transaction throws"; always publish `CATALOG` → "no CATALOG for a stock-only call".
 
+As built (task A.6):
+
+- The tests are in `item-bulk.resolver.test.ts`, not in `stock-live-publish.resolver.test.ts`
+  or `catalog-live-publish.resolver.test.ts`. That file's fakes already model every write of
+  the mutation, the failing `recipeItem.createMany` included; the two live files would need
+  `item.updateMany`, `itemStock.updateMany` and the recipe link store added. The test wraps
+  `prisma.$transaction` to see whether an event left inside the callback.
+- `CATALOG` is sent when the settings write a column, when `perItem` is sent, or when
+  `recipeUpdates` is sent. `STOCK` is one `publishChange` call: the `stock` location (when
+  `stock` writes a key) plus every conversion location.
+- `bulkUpdateItems` was already in `publishes` with `['CATALOG', 'STOCK']` since A.2.
+- Two more mutation checks than the plan named: leaving out the conversion locations turns
+  "STOCK goes to the stock location and every conversion location" red; leaving out
+  `recipeUpdates` from the CATALOG rule turns "a recipe list change alone publishes CATALOG"
+  red. "publishes nothing on a refusal" is a negative control: it stays green with the
+  publish code removed.
+
 **Commit:** `feat(server): publish live events for bulkUpdateItems`
 
 ### A.7 E2E API spec and docs
