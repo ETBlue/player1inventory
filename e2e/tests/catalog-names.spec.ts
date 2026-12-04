@@ -55,9 +55,9 @@ import { makeGql } from '../utils/cloud'
 //   create that sends the filled units, amount per package and consume
 //   amount stores { en: 'bottle', tw: '瓶' }, { en: 'mL', tw: '毫升' }, 936
 //   and 250 in mL. A plain create would store none of them. The two "new"
-//   tag badges are turned off, so no tag is made.
+//   tags are turned off in their tag menus, so no tag is made.
 // - Test 11: the two template tags are missing. Only Create with the "new"
-//   badges on makes them, with both names, Drinks under a new Food &
+//   tags on makes them, with both names, Drinks under a new Food &
 //   Dining, and the item gets the two chosen tags (not the parent).
 // - The Info tab test: an item saved as "milk" shows "Was: milk" and
 //   "Was: 1 pack" after a pick, and Save stores the template values.
@@ -840,9 +840,22 @@ async function pickTemplateInAddDialog(
   return addDialog
 }
 
-/** A tag badge of Add Item's Tags section, by its name ("Drinks new") */
-function tagBadge(dialog: Locator, name: string): Locator {
-  return dialog.getByRole('button', { name, exact: true })
+/**
+ * The tag menu button of Add Item's Tags section (one per tag type, design
+ * B14). Its name is "<type>: <chosen tags>", for example
+ * "Category (new): Drinks (new)"; this finds it by a part of that name.
+ */
+function tagMenuButton(dialog: Locator, namePart: string | RegExp): Locator {
+  return dialog.getByRole('button', { name: namePart })
+}
+
+/**
+ * A tag in the open tag menu, by its name ("Drinks new"). The menu is a
+ * portal outside the dialog, and while it is open the dialog is hidden from
+ * the a11y tree, so it is found on the page.
+ */
+function tagMenuItem(page: Page, name: string): Locator {
+  return page.getByRole('menuitemcheckbox', { name, exact: true })
 }
 
 /** The id of the item page the create went to (`/items/$id`). */
@@ -881,13 +894,19 @@ test('user can apply a template to a new item', async ({
   await expect(nameFold).toHaveAttribute('open', '')
   await expect(nameFold.getByRole('textbox')).toHaveValue('Milk')
 
-  // When the user turns the two "new" tag badges off, so no tag is made
-  for (const name of ['冷藏 新', '飲料 新']) {
-    const badge = tagBadge(addDialog, name)
-    await expect(badge).toHaveAttribute('aria-pressed', 'true')
-    await badge.click()
-    await expect(badge).toHaveAttribute('aria-pressed', 'false')
+  // When the user turns the two "new" tags off in their tag menus, so no
+  // tag is made. Each menu stays open after the press (design B14).
+  for (const name of ['冷藏', '飲料']) {
+    await tagMenuButton(addDialog, `${name}（新）`).click()
+    const item = tagMenuItem(page, `${name} 新`)
+    await expect(item).toHaveAttribute('aria-checked', 'true')
+    await item.click()
+    await expect(item).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
   }
+  // The two new tag types still show, each with nothing chosen
+  await expect(tagMenuButton(addDialog, /：無$/)).toHaveCount(2)
   // Then the note is gone: Create adds nothing to the household
   await expect(
     addDialog.getByText('按下「建立」時，也會在家庭中新增：'),
@@ -968,25 +987,27 @@ test('user can create missing template tags', async ({
   // When the user picks the Milk template in the Add item dialog
   const addDialog = await pickTemplateInAddDialog(page, 'milk', 'Milk · 牛奶')
 
-  // Then its two tags are "new" badges, on; the parent they need is a
-  // "new" badge too, off (design T20); both tag types are new headings
-  await expect(tagBadge(addDialog, 'Refrigerated new')).toHaveAttribute(
-    'aria-pressed',
+  // Then both tag types are new rows, and their two tags are chosen "new"
+  // tags (one menu per tag type, design B14)
+  await expect(
+    tagMenuButton(addDialog, 'Preservation (new): Refrigerated (new)'),
+  ).toBeVisible()
+  await expect(
+    tagMenuButton(addDialog, 'Category (new): Drinks (new)'),
+  ).toBeVisible()
+  // And in the Category menu the parent Drinks needs is a "new" tag, off
+  // (design T20)
+  await tagMenuButton(addDialog, 'Category (new)').click()
+  await expect(tagMenuItem(page, 'Drinks new')).toHaveAttribute(
+    'aria-checked',
     'true',
   )
-  await expect(tagBadge(addDialog, 'Drinks new')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await expect(tagBadge(addDialog, 'Food & Dining new')).toHaveAttribute(
-    'aria-pressed',
+  await expect(tagMenuItem(page, 'Food & Dining new')).toHaveAttribute(
+    'aria-checked',
     'false',
   )
-  for (const heading of ['Category new', 'Preservation new']) {
-    await expect(
-      addDialog.getByRole('heading', { name: heading, exact: true }),
-    ).toBeVisible()
-  }
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
   // And the note names what Create adds
   const note = addDialog.getByText(
     'When you press Create, these are added to the household too:',
@@ -1087,8 +1108,27 @@ test('user can reach Create in a long Add Item on a phone', async ({
   // types and the note, taller than the screen
   const addDialog = await pickTemplateInAddDialog(page, 'milk', 'Milk · 牛奶')
   await expect(
-    addDialog.getByRole('heading', { name: 'Preservation new' }),
+    tagMenuButton(addDialog, 'Preservation (new): Refrigerated (new)'),
   ).toBeAttached()
+
+  // And a tag menu fits the phone screen, works inside the dialog, and
+  // Escape closes only the menu and gives the focus back to its button
+  const categoryMenu = tagMenuButton(addDialog, 'Category (new)')
+  await categoryMenu.scrollIntoViewIfNeeded()
+  await categoryMenu.click()
+  await expect(page.getByRole('menu')).toBeInViewport({ ratio: 1 })
+  await tagMenuItem(page, 'Food & Dining new').click()
+  await expect(tagMenuItem(page, 'Food & Dining new')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(categoryMenu).toBeFocused()
+  await expect(categoryMenu).toHaveAccessibleName(
+    'Category (new): Food & Dining (new), Drinks (new)',
+  )
 
   // Then Create is on the screen without any scroll (the footer is outside
   // the scrolling body, design T21), and a normal click creates the item
@@ -1240,14 +1280,23 @@ for (const theme of ['light', 'dark'] as const) {
     // the note show
     await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
     await expect(
-      addDialog.getByRole('heading', { name: 'Category new' }),
+      tagMenuButton(addDialog, 'Category (new): Drinks (new)'),
     ).toBeVisible()
     await expect(addDialog.locator('details').first()).toHaveAttribute(
       'open',
       '',
     )
-    // Then the filled Add Item passes axe, its "new" tag badges included
+    // Then the filled Add Item passes axe, its tag menu buttons included
     await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
+
+    // When the user opens the Category tag menu
+    await tagMenuButton(addDialog, 'Category (new)').click()
+    await expect(tagMenuItem(page, 'Drinks new')).toBeVisible()
+    // Then the open menu passes axe. It is scanned alone: while a Radix menu
+    // is open, the rest of the page is aria-hidden
+    await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
 
     // When the user creates Milk, then picks the Soy Milk template on its
     // Info tab

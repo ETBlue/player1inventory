@@ -5,11 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { StoredTagTypeMenu, TagTypeMenu } from '@/components/tag/TagTypeMenu'
 import {
   mergePlannedRows,
   type PlannedTagRow,
-  TagTypeBadges,
-  TagTypeSection,
 } from '@/components/tag/TagTypeSection'
 import { Button } from '@/components/ui/button'
 import {
@@ -81,7 +80,7 @@ import {
 
 const NOTHING_MADE: TemplateTagMade = { tagTypes: {}, tags: {} }
 
-/** A "new" badge's id (design section 5) */
+/** A "new" tag's id in the tag menus (design section 5) */
 const newTagId = (key: string) => `template:${key}`
 
 /** The ids of `list` plus the ids of `more` it does not hold yet */
@@ -420,7 +419,8 @@ export function NewItemDialog({
   }
   const sortedTagTypes = sortRowsByName(tagTypes, language)
 
-  // The template tags the household lacks, as "new" badges (B3, T20, T25).
+  // The template tags the household lacks, as "new" tags in the tag menus
+  // (B3, B14, T20, T25).
   // Worked out on every render from the CURRENT lists, so a tag the
   // household gets after the pick is used, not created. A planned parent
   // that no template listed is shown, off.
@@ -443,7 +443,7 @@ export function NewItemDialog({
     names: tag.names,
     parentId: tag.parent ? refId(tag.parent) : undefined,
   })
-  // The "new" badges under a stored tag type, or under a new type's key
+  // The "new" tags under a stored tag type, or under a new type's key
   const plannedRowsOf = (type: PlanRef): PlannedTagRow[] =>
     displayPlan.tags
       .filter((tag) =>
@@ -452,14 +452,14 @@ export function NewItemDialog({
           : 'key' in tag.type && tag.type.key === type.key,
       )
       .map(plannedRow)
-  // The badges that are on: the stored tags, and the selected "new" ones
+  // The tags that are on: the stored tags, and the selected "new" ones
   const shownIds = [...shownTagIds, ...selectedTagKeys.map(newTagId)]
   const toggleBadge = (id: string) => {
     if (!id.startsWith('template:')) {
       toggleTag(id)
       return
     }
-    // A "new" badge turns its key on or off; off means it is not created
+    // A "new" tag turns its key on or off; off means it is not created
     const key = id.slice('template:'.length)
     setSelectedTagKeys((keys) =>
       keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
@@ -1109,40 +1109,39 @@ export function NewItemDialog({
                     </p>
                   ) : (
                     <>
-                      {sortedTagTypes.map((tagType) => (
-                        <TagTypeSection
-                          key={tagType.id}
-                          tagType={tagType}
-                          headingLevel={3}
-                          plannedRows={plannedRowsOf({ id: tagType.id })}
-                          shownIds={shownIds}
-                          onToggle={toggleBadge}
-                          describedBy={createsTags ? noteId : undefined}
-                        />
-                      ))}
-                      {/* A tag type the household lacks: a new heading,
-                          drawn from the plan (it has no id to read tags
-                          with) */}
-                      {displayPlan.tagTypes.map((type) => (
-                        <TagTypeBadges
-                          key={newTagId(type.key)}
-                          heading={{
-                            names: type.names,
-                            color: type.color,
-                            isNew: true,
-                          }}
-                          headingLevel={3}
-                          rows={mergePlannedRows(
-                            [],
-                            plannedRowsOf({ key: type.key }),
-                          )}
-                          shownIds={shownIds}
-                          onToggle={toggleBadge}
-                          describedBy={createsTags ? noteId : undefined}
-                        />
-                      ))}
+                      {/* One dropdown menu per tag type (design B14), so
+                          the dialog stays short. The item Tags tab keeps
+                          its badges. */}
+                      <div className="space-y-2">
+                        {sortedTagTypes.map((tagType) => (
+                          <StoredTagTypeMenu
+                            key={tagType.id}
+                            tagType={tagType}
+                            plannedRows={plannedRowsOf({ id: tagType.id })}
+                            shownIds={shownIds}
+                            onToggle={toggleBadge}
+                            describedBy={createsTags ? noteId : undefined}
+                          />
+                        ))}
+                        {/* A tag type the household lacks: a new row,
+                            drawn from the plan (it has no id to read tags
+                            with) */}
+                        {displayPlan.tagTypes.map((type) => (
+                          <TagTypeMenu
+                            key={newTagId(type.key)}
+                            heading={{ names: type.names, isNew: true }}
+                            rows={mergePlannedRows(
+                              [],
+                              plannedRowsOf({ key: type.key }),
+                            )}
+                            shownIds={shownIds}
+                            onToggle={toggleBadge}
+                            describedBy={createsTags ? noteId : undefined}
+                          />
+                        ))}
+                      </div>
                       {/* What Create adds (B4). Not a live region: it
-                          changes on every toggle, and each "new" badge
+                          changes on every toggle, and each "new" menu item
                           names it in `aria-describedby` (section 9). */}
                       {createsTags && (
                         <p

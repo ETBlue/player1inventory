@@ -932,8 +932,9 @@ async function dialogSelector(
 // 1. Add Item with "milk" typed (its inline list shows the "Suggested names"
 //    group);
 // 2. Add Item after the Milk pick: the name fold open, two NEW tag types
-//    with "new" badges, and the note. The scan allows NO tag badge defect:
-//    the template tag types' colours pass (measured in task F.12, light);
+//    as tag menus (one per type, design B14), and the note; then the
+//    Category menu open, scanned alone (while a Radix menu is open, the
+//    rest of the page is aria-hidden);
 // 3. the seeded item's Info tab after a pick, with its "Was" line.
 // Add Item has a filled primary button, so `checkDialogA11y` (the known
 // `opacity-90` contrast defect).
@@ -951,12 +952,11 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
 
   await page.getByRole('option', { name: 'Milk · 牛奶', exact: true }).click()
-  await expect(
-    addDialog.getByRole('heading', { name: 'Category new' }),
-  ).toBeVisible()
-  await expect(
-    addDialog.getByRole('button', { name: 'Drinks new', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  const categoryMenu = addDialog.getByRole('button', {
+    name: 'Category (new): Drinks (new)',
+    exact: true,
+  })
+  await expect(categoryMenu).toBeVisible()
   await expect(
     addDialog.getByText(
       'When you press Create, these are added to the household too:',
@@ -964,6 +964,17 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   ).toBeVisible()
   await expect(addDialog.locator('details').first()).toHaveAttribute('open', '')
   await checkDialogA11y(page, await dialogSelector(page, 'Add Item'))
+
+  // The Category menu open: Food & Dining (new) off, Drinks (new) on
+  await categoryMenu.click()
+  await expect(
+    page.getByRole('menuitemcheckbox', { name: 'Drinks new', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true')
+  await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+  // Escape closes the menu only, and the focus goes back to its button
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(categoryMenu).toBeFocused()
 
   await page.keyboard.press('Escape')
   await page.goto(`/items/${itemId}/`)

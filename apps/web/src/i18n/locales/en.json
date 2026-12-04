@@ -326,6 +326,12 @@
       "tagsHeading": "Tags",
       "tagsLoadFailed": "The tags could not be loaded, so none are offered.",
       "tagsLoading": "Loading the tags. You can create the item when they are loaded.",
+      "tagMenu": {
+        "label": "{{type}}: {{tags}}",
+        "none": "None",
+        "newSuffix": " ({{mark}})",
+        "empty": "This tag type has no tags yet."
+      },
       "newRowsNote": "When you press Create, these are added to the household too:",
       "newTags_one": "Tag: {{names}}",
       "newTags_other": "Tags: {{names}}",

@@ -8,7 +8,7 @@ src/components/
   shared/         — reusable across features: AddNameDialog, DeleteButton, EmptyState, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListSectionDivider, LoadingSpinner, LocalizedNameField, SuggestionList, TemplateSuggestions, Toolbar, UnsavedChangesDialog, ViewToggle
   pantry/         — pantry group-by views: PantryListView, ShelfGroupView, ShelfDetailView, VendorGroupView, VendorDetailView, RecipeGroupView, RecipeDetailView
   item/           — item-specific: ConsumableFilterDropdown, ItemCard, ItemCountBar, ItemStockSummary, ItemFilters, ItemForm, ItemListToolbar, ItemProgressBar, ItemSettingsChangeSummary, MeasurementFields, NewItemDialog, QuickUpdateDialog, StockSettingsFields, UnitSuggestions
-  tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTypeDropdown, TagTypeInfoForm, TagTypeSection
+  tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
   vendor/         — vendor-specific: NewVendorDialog, VendorCard, VendorInfoForm
   recipe/         — recipe-specific: CookingControlBar, NewRecipeDialog, RecipeCard, RecipeInfoForm
   settings/       — settings-specific: ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, ImportCard, ImportLocationDialog, LanguageCard, SettingsNavCard, ThemeCard, UserSettingsPanel
@@ -139,7 +139,7 @@ the form's fields at once, as unsaved changes. There is no dialog. Where it is d
 | tag, tag type and vendor pages, and their create dialogs | `useNameTemplateFill` (see `TemplateSuggestions` above) |
 | `AddNameDialog`, `NewVendorDialog` | the same hook; a pick turns the fold on and opens it (T12), and the dialog keeps the whole map (T23) |
 | the item Info tab (`ItemForm`) | `templateFill`, with a "Was: …" line under each changed field (see `routes/items/CLAUDE.md`) |
-| Add Item (`NewItemDialog`) | the three sections, "new" badges and the create order (see `NewItemDialog` below) |
+| Add Item (`NewItemDialog`) | the three sections, "new" tags in the tag menus and the create order (see `NewItemDialog` below) |
 
 The pure rule is `lib/applyTemplate.ts` (`templateFill`, `rememberFill`, `wasText`,
 `isCreateDefault`, `matchTemplateTags`); the tag creates are `lib/templateTagCreate.ts`.
@@ -276,14 +276,14 @@ Note: Fixed nav bars (item detail, vendor detail) use `bg-background-elevated` a
   |---|---|
   | **Item info** (`items.addDialog.infoHeading`) | the name field (the search) |
   | **Stock Settings** (`items.form.stockSettingsHeading`) | `StockSettingsFields` (ids `new-item-consumable`, `new-item-package-unit`, `new-item-consume-amount`), then, only while Consumable is on, `MeasurementFields` (ids `new-item-target-unit`, `new-item-measurement-unit`, `new-item-amount-per-package`). `onTargetUnitChange` is a plain setter: a new item has no stock to convert. The unit fields have their fold (T26) |
-  | **Tags** (`items.addDialog.tagsHeading`) | one `TagTypeSection` per tag type (by name, `headingLevel={3}`, no **New Tag**, B13). Left out when the household has no tag type (T27). A failed tag list shows `items.addDialog.tagsLoadFailed` instead and offers no tag (T24) |
+  | **Tags** (`items.addDialog.tagsHeading`) | one dropdown menu per tag type (`StoredTagTypeMenu`, by name; design B14, owner decision 2026-12-04: "Use dropdown menus for tags to reduce dialog height"), then one `TagTypeMenu` per NEW tag type. No **New Tag** (B13). Left out when the household has no tag type (T27). A failed tag list shows `items.addDialog.tagsLoadFailed` instead and offers no tag (T24). Until B14 it was one `TagTypeSection` of toggle badges per type; the item Tags tab still uses those |
 
   The sections show only to an editor (`canEditCatalog`), while the name matches no item exactly (T14): before anything is typed, and while Create shows. A household `member` never sees them.
 - **The create defaults** (T15): Consumable on, Amount per Consume 1, tracked in packages, no units, no amount per package, no tags. Create sends `consumable`, `targetUnit` (always `'package'` for a non-consumable item), `consumeAmount`, the two unit maps when they have a name, `amountPerPackage` when it is a number above 0, and the tag ids that are on. Consumable off moves the item to packages and hides the measurement fields. Create is off while a field has an error: the consume amount must be above 0, and while tracked in a measurement unit the unit and the amount per package are required (the checks of `ItemForm`). The consume amount input keeps a typed draft ('', '1.') with a copy of `ItemForm`'s `numericInputProps` rule for this one field.
 - **A template pick fills the form** (B5, B6, T6, T9, T19, T23). No dialog. `templateFill` sets both names (the name fold turns on and opens when the other name changes) and the package unit; for a consumable item also the measurement unit, the amount per package, the consume amount and `targetUnit` (T9: with Consumable off those fields are hidden, so a pick leaves them alone); never Consumable. A later pick sets every field again, and the unit group as a whole (T28): a unit or amount the template does not have becomes empty. After a pick the name field edits the whole map, so editing the name keeps the other language (`namesForCreate`). The template tag KEYS are kept (`offeredTagKeys`, `selectedTagKeys`) and matched to the household's tags on every render (`matchTemplateTags`, T25), so a matched tag shows on; a pick only adds tags, and the first template's tags stay on after a second pick (B10).
 - **"Was" lines** (T1, T2, T3): `fillMemory` keeps the value each field held before the first pick that set it (`rememberFill`), and `wasText(…, { createForm: true })` shows a line only for a value the person typed: never under the name (the text before a pick is a search) and never for a create default ("1 pack"). A typed package unit "bag" then a pick shows "Was: bag".
-- **"New" badges** (template fill form task F.10; B3, B4, T20, T25). The template keys that match no household tag go into `templateTagPlan` on every render (`displayPlan`). Each planned tag is a badge with the id `template:<key>` and the visible mark "new" (`common.templateFill.newTag`): under its stored tag type (`TagTypeSection`'s `plannedRows`), or under a NEW tag type heading (`TagTypeBadges` with `heading.isNew`). A planned parent that no template listed shows off. A press toggles the key in `selectedTagKeys`; off means it is not created. A tag the household gets after the pick (a refetch) turns the "new" badge into the stored badge by itself.
-- **The note** (B4): a `<p>` with an id, under the badges, named by every "new" badge's `aria-describedby`. It lists `createPlan = templateTagPlan(selectedMissingKeys, …)`: `items.addDialog.newTags_*` (the chosen tags), `newParentTags_*` (parents only they need, `chosen: false`) and `newTagTypes_*`, names joined by `common.templateFill.nameSeparator`. No note when `createPlan` is empty. Not a live region.
+- **"New" tags** (template fill form task F.10; B3, B4, B14, T20, T25). The template keys that match no household tag go into `templateTagPlan` on every render (`displayPlan`). Each planned tag is a menu item with the id `template:<key>` and the visible mark "new" (`common.templateFill.newTag`): in the menu of its stored tag type (`StoredTagTypeMenu`'s `plannedRows`), or in the menu of a NEW tag type row (`TagTypeMenu` with `heading.isNew`). A planned parent that no template listed shows off. A press toggles the key in `selectedTagKeys`; off means it is not created. A tag the household gets after the pick (a refetch) turns the "new" tag into the stored tag by itself. The menus only draw: the selection state and every rule above stay in `NewItemDialog`.
+- **The note** (B4): a `<p>` with an id, under the tag menus, named by every "new" menu item's `aria-describedby`. It lists `createPlan = templateTagPlan(selectedMissingKeys, …)`: `items.addDialog.newTags_*` (the chosen tags), `newParentTags_*` (parents only they need, `chosen: false`) and `newTagTypes_*`, names joined by `common.templateFill.nameSeparator`. No note when `createPlan` is empty. Not a live region.
 - **The create order** (design section 7; T16, T17, owner answer B9): a `running` ref guards the run (not the `submitting` state: two presses before React renders again read the same state). Then `runTemplateTagPlan(createPlan, …, made)`: new tag types, parent tags, chosen tags, through `useCreateTagType` and `useCreateTag` (both modes). **A tag create that fails stops BEFORE the item**: every value stays, a `role="alert"` line says `items.addDialog.tagsCreateFailed` (a `FORBIDDEN` says `settings.catalogReadOnlyItem` instead), and `made` keeps the ids made so far, so Create again makes only what is still missing. Then `useCreateItem` with the stored tags that are on plus the made ids of the SELECTED keys (a parent made only for its child is not given to the item). A failed item create keeps `made` too.
 - **Create waits for the tag lists** (template fill form task F.12, a gap found in F.9): after a pick that offers template tags, while `useTags` or `useTagTypes` is still loading, no key can be matched, so a Create then would leave every template tag out. So Create (the button, the Create row and Enter) is off, and the Tags section shows `items.addDialog.tagsLoading` ("Loading the tags. You can create the item when they are loaded."), which the Create button names in `aria-describedby`. A failed list does not wait: it shows `tagsLoadFailed` and Create works with no tag (T24).
 - **Phone layout** (T21): `DialogContent` has `flex flex-col max-h-[calc(100%-2rem)]`; `DialogMain` scrolls (`overflow-y-auto`); a failed save's `role="alert"` line and the footer (Cancel, Create) are outside the scroll, so they stay on screen. Not a viewport unit: `lib/pageHeightRule.test.ts` refuses one outside `Layout`.
@@ -461,6 +461,40 @@ Each surface pins the order with **two** tests — a date-mode fixture covering 
 - **The "new" mark** (design section 9): a row or heading with `isNew` shows the visible text `common.templateFill.newTag` ("new", 新) after its name, in a `normal-case` span, so the badge's accessible name is "Vegetarian new" (no `aria-label`; WCAG 2.5.3). A new badge names `describedBy` in `aria-describedby`; a stored badge never does.
 - The Tags tab passes no `plannedRows`, so it never shows the mark.
 - Tests: `TagTypeSection.test.tsx` (`useTagsWithDepth` mocked); stories `Default`, `WithSelection`, `WithPlannedRows`, `NewTagType`, `ReadOnly` (they draw `TagTypeBadges` with `mergePlannedRows`, so they need no data).
+
+**`TagTypeMenu` and `StoredTagTypeMenu`** (`src/components/tag/TagTypeMenu/`, design B14 of
+`docs/features/items/2026-12-04-template-fill-form-design.md`, owner decision 2026-12-04) — one tag
+type as one row with a dropdown menu, for Add Item only. The item Tags tab keeps `TagTypeSection`.
+Not to be mixed up with `TagTypeDropdown`, the tag FILTER menu of `ItemFilters` and `AddShelfDialog`.
+
+| Export | What |
+|---|---|
+| `TagTypeMenu` | draws the rows it is given and reads no data. Props: `heading` (`{ names, isNew? }`), `rows` (`TagBadgeRow[]`, the same rows as the badges), `shownIds`, `onToggle(tagId)`, `describedBy?`. Add Item draws a NEW tag type with it |
+| `StoredTagTypeMenu` | `tagType` and `plannedRows` instead of `heading` and `rows`: it reads the rows with `useTagTypeRows` (exported by `TagTypeSection`: `useTagsWithDepth` plus `mergePlannedRows`), so the menu and the badges draw the same rows |
+
+- **The row**: the type name (a new type has the "new" mark after it), then a `neutral-outline`
+  button. Its text is the chosen tags in menu order, joined by `common.templateFill.nameSeparator`,
+  a new one as "Drinks (new)" (`items.addDialog.tagMenu.newSuffix`), or "None"
+  (`items.addDialog.tagMenu.none`). The text is cut on screen (`truncate`). The button's
+  accessible name is `items.addDialog.tagMenu.label`, "Category: Drinks (new)", so it always holds
+  the whole list and the visible text (WCAG 2.5.3). A new type reads "Category (new): …".
+- **The menu**: one `DropdownMenuCheckboxItem` per row, in tree order, indented 16px per level
+  (`paddingLeft`). A press calls `onToggle` and keeps the menu open (`onSelect` calls
+  `preventDefault`). A "new" row shows the visible mark "new", so its name is "Drinks new", and
+  names `describedBy` (the Tags note) in `aria-describedby`. A type with no tags says
+  `items.addDialog.tagMenu.empty`. `collisionPadding={16}` and `max-w-[calc(100vw-2rem)]` keep it
+  on a 390px screen; `DropdownMenuContent` scrolls inside the available height.
+- **The menu is modal** (Radix default): while it is open the dialog behind it is `aria-hidden`.
+  A test closes it (Escape) before it queries the dialog by role, and an axe scan with it open
+  scans `[role="menu"]` alone. Escape closes the menu only, not the Add Item dialog, and the
+  focus goes back to the button.
+- Tests `TagTypeMenu.test.tsx`; stories `Default`, `WithSelection`, `WithNewTags`, `NewTagType`,
+  `LongList`, `MenuOpen`.
+
+**`DropdownMenuCheckboxItem` passes `checked` on to Radix** (since 2026-12-04, `ui/dropdown-menu.tsx`).
+Before, it read `checked` only to draw its icon, so Radix set `aria-checked="false"` on every
+checkbox item: `TagTypeDropdown`, `VendorFilterDropdown` and `RecipeFilterDropdown` told a screen
+reader that a chosen filter was not checked.
 
 ## Vendor Components
 

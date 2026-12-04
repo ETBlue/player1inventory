@@ -2063,21 +2063,22 @@ consume 1 pack). Every write is read back from the BACKEND with `expect.poll`
 
 | Test | What it proves | Mutation that turned it red (`local`, task F.12) |
 |---|---|---|
-| *user can apply a template to a new item* | in a TW app, "milk" in Add Item lists 牛奶 · Milk; a pick opens no dialog and fills 牛奶 (the fold open with Milk), 瓶, 毫升, 936, 250, Consumable and Track in measurement on. The two "new" badges (冷藏 新, 飲料 新) are turned off, the note goes, Create. The Info tab shows 瓶, 毫升, 936 and 250; the item stores both names of the name and the two units, 936, 250, `measurement` and no tag; the household has no tag and no tag type | `NewItemDialog` create without `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
-| *user can create missing template tags* | in an EN app: Refrigerated new and Drinks new are on, Food & Dining new (the parent) is off, Category new and Preservation new are headings, the note names them all. Create: the household gets the three tags with both names, Drinks under Food & Dining, in Category; the item gets Refrigerated and Drinks, not the parent | the made tag ids not added to `tagIds`: the `tagIds` poll timed out (expected 2 ids, received `[]`) |
-| *user can reach Create in a long Add Item on a phone* | at 390×844, after the Milk pick (two new headings and the note), Create is fully in the viewport with no scroll, and a normal click creates the item (design T21) | `DialogContent` without `max-h-[calc(100%-2rem)]`: `toBeInViewport`, "viewport ratio 0" |
+| *user can apply a template to a new item* | in a TW app, "milk" in Add Item lists 牛奶 · Milk; a pick opens no dialog and fills 牛奶 (the fold open with Milk), 瓶, 毫升, 936, 250, Consumable and Track in measurement on. The two "new" tags (冷藏 新, 飲料 新) are turned off in their tag menus (one menu per tag type since design B14), the note goes, Create. The Info tab shows 瓶, 毫升, 936 and 250; the item stores both names of the name and the two units, 936, 250, `measurement` and no tag; the household has no tag and no tag type | `NewItemDialog` create without `amountPerPackage`: `#amountPerPackage` expected "936", received "" |
+| *user can create missing template tags* | in an EN app: the tag menu buttons read "Preservation (new): Refrigerated (new)" and "Category (new): Drinks (new)"; in the Category menu Drinks new is on and Food & Dining new (the parent) is off; the note names them all. Create: the household gets the three tags with both names, Drinks under Food & Dining, in Category; the item gets Refrigerated and Drinks, not the parent | the made tag ids not added to `tagIds`: the `tagIds` poll timed out (expected 2 ids, received `[]`) |
+| *user can reach Create in a long Add Item on a phone* | at 390×844, after the Milk pick (two new tag type rows and the note), the Category tag menu is fully in the viewport, a press on Food & Dining new keeps it open, Escape closes only the menu and focuses its button; then Create is fully in the viewport with no scroll, and a normal click creates the item (design T21, B14) | `DialogContent` without `max-h-[calc(100%-2rem)]`: `toBeInViewport`, "viewport ratio 0" |
 | *user sees the old values under the fields after picking a template on the Info tab* | "Mil" typed in the name, Milk picked: "Was: milk" (`#name-was`) and "Was: 1 pack" (`#consumeAmount-was`), no line under Package Unit or Amount per Package (their saved value was empty, B8). Save, the converted amounts dialog, **Update & Save**: the backend has the template values and the lines are gone | `ItemForm` remembers the CURRENT values, not the saved ones: expected "Was: milk", received "Was: Mil" |
-| *… template fill without accessibility violations in cloud, light / dark mode* | cloud only: Add Item with its "Suggested names" group; Add Item after the pick (fold open, new headings, the note); then Create, and the new item's Info tab after a Soy Milk pick, with "Was: Milk · 牛奶" | — |
+| *… template fill without accessibility violations in cloud, light / dark mode* | cloud only: Add Item with its "Suggested names" group; Add Item after the pick (fold open, new tag type rows, the note), then the open Category tag menu, scanned alone as `[role="menu"]`; then Create, and the new item's Info tab after a Soy Milk pick, with "Was: Milk · 牛奶" | — |
 
 `a11y.spec.ts` (`local` and `pwa`), light and dark: `scanTemplateFill` scans Add Item with
 the list, Add Item after the Milk pick, and a seeded item's Info tab after a Soy Milk pick
 with its "Was" line; plus the tag detail page with "froz" typed, so the `TemplateSuggestions`
 list is open. Add Item has a filled primary button, so its scans use `checkDialogA11y` (the
-known `opacity-90` contrast defect). **Add Item's Tags section draws tag badges, and the scan
-allows no tag badge defect.** The Milk template's new tag types get the template colours,
-and those pass: measured in task F.12, the light scan with no tag badge exclusion passed. A
-household with a stored tag type in a failing colour would show the known palette defect
-here (`KNOWN_TAG_BADGE_DEFECTS`, `e2e/helpers/axe.ts`); no test seeds one. A dialog is found for the scan by its id
+known `opacity-90` contrast defect). **Since design B14 (2026-12-04) Add Item's Tags section
+draws one dropdown menu per tag type, not tag badges**, so the tag palette defect
+(`KNOWN_TAG_BADGE_DEFECTS`, `e2e/helpers/axe.ts`) cannot show there. `scanTemplateFill` also
+opens the Category menu and scans `[role="menu"]` alone (while a Radix menu is open the
+dialog is `aria-hidden`, so a whole-dialog scan would fail `aria-hidden-focus`), then checks
+that Escape closes only the menu and puts the focus back on its button. A dialog is found for the scan by its id
 (`[id="radix-…"]`, an attribute selector: Radix ids hold `:`).
 
 First runs (2026-12-04): `catalog-names.spec.ts` `local` 13 passed, 3 skipped (the cloud

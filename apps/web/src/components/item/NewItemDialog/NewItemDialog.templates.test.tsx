@@ -12,6 +12,25 @@ import {
 } from '@/test/rolePermissions'
 import { NewItemDialog } from './NewItemDialog'
 
+// Add Item draws one dropdown menu per tag type (design B14). The button's
+// name is "<type>: <chosen tags>", a new type or tag reads "<name> (new)",
+// and each tag is a checkbox item in the menu. A menu is modal: close it
+// (Escape) before reaching the rest of the dialog by role.
+const tagMenu = (name: string) => screen.findByRole('button', { name })
+async function openTagMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  type: string,
+) {
+  await user.click(
+    await screen.findByRole('button', {
+      name: (name) => name.startsWith(`${type}: `),
+    }),
+  )
+  return screen.findByRole('menu')
+}
+const tagItem = (name: string) =>
+  screen.findByRole('menuitemcheckbox', { name })
+
 // Catalog names task P.2: item templates in the pantry Add dialog. The name
 // field already has its own list (the items that match, then Create), so the
 // templates join that list in a "Suggested names" group after the Create
@@ -452,14 +471,11 @@ describe('a template pick fills Add Item (F.9)', () => {
     const { user } = await pickMilk()
 
     // Then 冷藏 is on and 冷凍 is not (T19)
-    expect(await screen.findByRole('button', { name: '冷藏' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByRole('button', { name: '冷凍' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    expect(await tagMenu('保存方式: 冷藏')).toBeInTheDocument()
+    await openTagMenu(user, '保存方式')
+    expect(await tagItem('冷藏')).toHaveAttribute('aria-checked', 'true')
+    expect(await tagItem('冷凍')).toHaveAttribute('aria-checked', 'false')
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
     await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
     const [item] = await db.items.toArray()
@@ -565,7 +581,7 @@ describe('a template pick fills Add Item (F.9)', () => {
         'The tags could not be loaded, so none are offered.',
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '冷藏' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^保存方式/ })).toBeNull()
     // The other fields still fill, and Create still works with no tag
     expect(packageUnit()).toHaveValue('bottle')
     await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
@@ -588,7 +604,6 @@ describe('template tags the household does not have (F.10)', () => {
     await user.click(screen.getByRole('option', { name: 'Milk · 牛奶' }))
     return { user, box }
   }
-  const badge = (name: string) => screen.findByRole('button', { name })
   const NOTE = 'When you press Create, these are added to the household too:'
   const createMilk = () => screen.getByRole('button', { name: 'Create "Milk"' })
   const tagByEn = async (en: string) =>
@@ -601,65 +616,67 @@ describe('template tags the household does not have (F.10)', () => {
       names: { tw: '保存方式' },
     })
     await createTag({ name: '冷凍', names: { tw: '冷凍' }, typeId: type.id })
-    await pickMilk()
+    const { user } = await pickMilk()
 
-    // Then Refrigerated is a selected "new" badge under 保存方式
-    const fridge = await badge('Refrigerated new')
-    expect(fridge).toHaveAttribute('aria-pressed', 'true')
-    const section = fridge.closest('.space-y-1') as HTMLElement
+    // Then Refrigerated is a chosen "new" tag in the 保存方式 menu
+    expect(await tagMenu('保存方式: Refrigerated (new)')).toBeInTheDocument()
+    await openTagMenu(user, '保存方式')
+    expect(await tagItem('Refrigerated new')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(await tagItem('冷凍')).toHaveAttribute('aria-checked', 'false')
+    await user.keyboard('{Escape}')
+    // And no new 保存方式 row is made for it
     expect(
-      within(section).getByRole('button', { name: '冷凍' }),
-    ).toBeInTheDocument()
-    // And no new 保存方式 heading is made for it
-    expect(
-      screen.queryByRole('heading', { name: 'Preservation new' }),
+      screen.queryByRole('button', { name: /^Preservation \(new\)/ }),
     ).toBeNull()
   })
 
-  it('a missing tag type shows as a new heading', async () => {
+  it('a missing tag type shows as a new row', async () => {
     // Given a household with no tags and no tag types
-    await pickMilk()
+    const { user } = await pickMilk()
     expect(
-      await screen.findByRole('heading', {
-        level: 3,
-        name: 'Preservation new',
-      }),
+      await tagMenu('Preservation (new): Refrigerated (new)'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Category new' }),
-    ).toBeInTheDocument()
-    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'true')
+    expect(await tagMenu('Category (new): Drinks (new)')).toBeInTheDocument()
+    await openTagMenu(user, 'Category (new)')
+    expect(await tagItem('Drinks new')).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('a parent no template listed shows as a new badge, off', async () => {
-    await pickMilk()
+  it('a parent no template listed shows as a new tag, off', async () => {
+    const { user } = await pickMilk()
     // Drinks needs its parent Food & Dining (T20)
-    expect(await badge('Food & Dining new')).toHaveAttribute(
-      'aria-pressed',
+    await openTagMenu(user, 'Category (new)')
+    expect(await tagItem('Food & Dining new')).toHaveAttribute(
+      'aria-checked',
       'false',
     )
   })
 
   it('the note names the tags, parent tags and tag types Create adds', async () => {
-    await pickMilk()
+    const { user } = await pickMilk()
     const note = (await screen.findByText(NOTE)).closest('p') as HTMLElement
     expect(note).toHaveTextContent('Tags: Refrigerated, Drinks')
     expect(note).toHaveTextContent('Parent tag: Food & Dining')
     expect(note).toHaveTextContent('Tag types: Preservation, Category')
-    // Every new badge names the note
-    expect(await badge('Drinks new')).toHaveAttribute(
+    // Every new tag in a menu names the note
+    await openTagMenu(user, 'Category (new)')
+    expect(await tagItem('Drinks new')).toHaveAttribute(
       'aria-describedby',
       note.id,
     )
-    expect(await badge('Food & Dining new')).toHaveAttribute(
+    expect(await tagItem('Food & Dining new')).toHaveAttribute(
       'aria-describedby',
       note.id,
     )
   })
 
-  it('turning a new badge off removes it from the note and it is not created', async () => {
+  it('turning a new tag off removes it from the note and it is not created', async () => {
     const { user } = await pickMilk()
-    await user.click(await badge('Drinks new'))
+    await openTagMenu(user, 'Category (new)')
+    await user.click(await tagItem('Drinks new'))
+    await user.keyboard('{Escape}')
     const note = (await screen.findByText(NOTE)).closest('p') as HTMLElement
     expect(note).toHaveTextContent('Tag: Refrigerated')
     expect(note).not.toHaveTextContent('Drinks')
@@ -680,7 +697,7 @@ describe('template tags the household does not have (F.10)', () => {
   it('user can create missing template tags with the item', async () => {
     // Given a household with no tags and no tag types
     const { user } = await pickMilk()
-    await badge('Drinks new')
+    await tagMenu('Category (new): Drinks (new)')
     await user.click(createMilk())
 
     // Then the types, the parent and the tags exist, with both names
@@ -707,7 +724,9 @@ describe('template tags the household does not have (F.10)', () => {
   it('a second pick keeps the first template tags on', async () => {
     const { user, box } = await pickMilk()
     // The person turns Drinks off, then picks another template
-    await user.click(await badge('Drinks new'))
+    await openTagMenu(user, 'Category (new)')
+    await user.click(await tagItem('Drinks new'))
+    await user.keyboard('{Escape}')
     await user.clear(box)
     await user.type(box, 'chicken br')
     await user.click(
@@ -716,19 +735,21 @@ describe('template tags the household does not have (F.10)', () => {
 
     // The second template's tag turns on; the first template's tags stay,
     // on or off as the person left them (T19, B10)
-    expect(await badge('Frozen new')).toHaveAttribute('aria-pressed', 'true')
-    expect(await badge('Refrigerated new')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'false')
+    // (Chicken Breast adds Meat under Category, so Drinks is the only one
+    // there that is off)
+    expect(
+      await tagMenu('Preservation (new): Refrigerated (new), Frozen (new)'),
+    ).toBeInTheDocument()
+    await openTagMenu(user, 'Category (new)')
+    expect(await tagItem('Meat new')).toHaveAttribute('aria-checked', 'true')
+    expect(await tagItem('Drinks new')).toHaveAttribute('aria-checked', 'false')
   })
 
   it('a tag create failure stops before the item and keeps the values', async () => {
     // Given the first tag write fails
     vi.spyOn(db.tags, 'add').mockRejectedValueOnce(new Error('disk full'))
     const { user, box } = await pickMilk()
-    await badge('Drinks new')
+    await tagMenu('Category (new): Drinks (new)')
     await user.click(createMilk())
 
     // Then the dialog says so, and no item is created (T16, B9)
@@ -743,7 +764,13 @@ describe('template tags the household does not have (F.10)', () => {
     expect(
       screen.getByRole('combobox', { name: /^package unit$/i }),
     ).toHaveValue('bottle')
-    expect(await badge('Drinks new')).toHaveAttribute('aria-pressed', 'true')
+    // (The tag types were made before the failure, so Category may no
+    // longer be new: the type is matched either way)
+    expect(
+      await screen.findByRole('button', {
+        name: /^Category( \(new\))?: Drinks \(new\)$/,
+      }),
+    ).toBeInTheDocument()
     expect(createMilk()).toBeEnabled()
   })
 
@@ -761,7 +788,7 @@ describe('template tags the household does not have (F.10)', () => {
       return realAdd(...args)
     }) as typeof realAdd)
     const { user } = await pickMilk()
-    await badge('Drinks new')
+    await tagMenu('Category (new): Drinks (new)')
 
     // When the first Create fails half way
     await user.click(createMilk())
@@ -789,7 +816,7 @@ describe('template tags the household does not have (F.10)', () => {
     // Lists that do not refetch, so only the guard stops a second run
     tagsGate.stale = true
     await pickMilk()
-    await badge('Drinks new')
+    await tagMenu('Category (new): Drinks (new)')
     const create = createMilk()
 
     // Two presses before React renders again (T17)
@@ -807,7 +834,9 @@ describe('template tags the household does not have (F.10)', () => {
 
   it('a tag the household gets after the pick is used, not created', async () => {
     const { user } = await pickMilk()
-    expect(await badge('Refrigerated new')).toBeInTheDocument()
+    expect(
+      await tagMenu('Preservation (new): Refrigerated (new)'),
+    ).toBeInTheDocument()
 
     // When the household gets 冷藏 (under 保存方式) after the pick, and the
     // tag lists refetch
@@ -824,10 +853,10 @@ describe('template tags the household does not have (F.10)', () => {
       await renderedQueryClient?.invalidateQueries()
     })
 
-    // Then the badge is the household's tag, still on (T25)
-    expect(await badge('冷藏')).toHaveAttribute('aria-pressed', 'true')
+    // Then the menu shows the household's tag, still on (T25)
+    expect(await tagMenu('保存方式: 冷藏')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Refrigerated new' }),
+      screen.queryByRole('button', { name: /Refrigerated \(new\)/ }),
     ).toBeNull()
 
     // And Create does not make it again
@@ -841,7 +870,7 @@ describe('template tags the household does not have (F.10)', () => {
     expect(item?.tagIds).toContain(fridge.id)
   })
 
-  it('a household member sees no badges', async () => {
+  it('a household member sees no tag menus', async () => {
     asHouseholdMember()
     renderDialog()
     const user = userEvent.setup()
@@ -855,6 +884,7 @@ describe('template tags the household does not have (F.10)', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).toBeNull()
-    expect(screen.queryByRole('button', { name: /new$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /\(new\)/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Tags' })).toBeNull()
   })
 })

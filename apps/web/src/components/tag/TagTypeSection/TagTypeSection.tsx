@@ -234,24 +234,38 @@ export interface TagTypeSectionProps
   onAddTag?: ((typeId: string) => void) | undefined
 }
 
+/**
+ * The rows of one stored tag type: its tags in tree order
+ * (`useTagsWithDepth`), with the planned rows added (`mergePlannedRows`).
+ * Shared by `TagTypeSection` (badges) and `StoredTagTypeMenu` (Add Item's
+ * menu, design B14), so both draw the same rows.
+ */
+export function useTagTypeRows(
+  tagTypeId: string,
+  plannedRows: readonly PlannedTagRow[] = [],
+): TagBadgeRow[] {
+  const { data: tagsWithDepth = [] } = useTagsWithDepth(tagTypeId)
+  // The whole tag goes to `displayName`, as before the move
+  const stored: TagBadgeRow[] = tagsWithDepth.map((tag) => ({
+    ...tag,
+    depth: tag.depth ?? 0,
+  }))
+  return mergePlannedRows(stored, plannedRows)
+}
+
 export function TagTypeSection({
   tagType,
   plannedRows = [],
   onAddTag,
   ...rest
 }: TagTypeSectionProps) {
-  const { data: tagsWithDepth = [] } = useTagsWithDepth(tagType.id)
-  // The whole tag goes to `displayName`, as before the move
-  const stored: TagBadgeRow[] = tagsWithDepth.map((tag) => ({
-    ...tag,
-    depth: tag.depth ?? 0,
-  }))
+  const rows = useTagTypeRows(tagType.id, plannedRows)
 
   return (
     <TagTypeBadges
       {...rest}
       heading={tagType}
-      rows={mergePlannedRows(stored, plannedRows)}
+      rows={rows}
       onAddTag={onAddTag ? () => onAddTag(tagType.id) : undefined}
     />
   )
