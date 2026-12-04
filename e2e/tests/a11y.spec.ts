@@ -1938,8 +1938,9 @@ test.describe('mobile viewport a11y', () => {
     // Given the user navigates to the settings page on a mobile viewport
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
-    // On mobile `/settings` is the accordion (it redirects only on desktop):
-    // 🏠 "My data" is open and lists its links, 👤 "Preferences" is closed
+    // On mobile `/settings` is the accordion (it redirects only on desktop).
+    // Both items start open (owner request, 2026-12-04): 🏠 "My data" lists
+    // its links, 👤 "Preferences" shows the theme, language and data mode
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('button', { name: 'My data' })).toHaveAttribute(
       'aria-expanded',
@@ -1948,7 +1949,8 @@ test.describe('mobile viewport a11y', () => {
     await expect(page.getByRole('link', { name: /Locations/ })).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Preferences' }),
-    ).toHaveAttribute('aria-expanded', 'false')
+    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText('Theme', { exact: true })).toBeVisible()
     // Settings pages have no bottom bar on mobile since 2026-11-23. The way
     // out is the Back icon in the top bar, so the scan covers it.
     await expect(page.getByRole('button', { name: 'Back' })).toBeVisible()
@@ -1963,17 +1965,20 @@ test.describe('mobile viewport a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  test('user can view the open preferences section of settings without accessibility violations on mobile', async ({
+  test('user can view the settings page with both sections closed without accessibility violations on mobile', async ({
     page,
   }) => {
-    // Given the settings accordion on a mobile viewport, with 👤
-    // "Preferences" opened (the same panel as the desktop user sidebar)
+    // Given the settings accordion on a mobile viewport. Both items start
+    // open (the scan above covers that), so the user closes them both
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
+    const myData = page.getByRole('button', { name: 'My data' })
     const preferences = page.getByRole('button', { name: 'Preferences' })
+    await myData.click()
     await preferences.click()
-    await expect(preferences).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByText('Theme', { exact: true })).toBeVisible()
+    await expect(myData).toHaveAttribute('aria-expanded', 'false')
+    await expect(preferences).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByText('Theme', { exact: true })).toHaveCount(0)
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)

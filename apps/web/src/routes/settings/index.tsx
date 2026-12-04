@@ -75,7 +75,11 @@ function SettingsAccordion() {
       </Toolbar>
 
       <div className="overflow-y-auto [container-type:size]">
-        <Accordion type="multiple" defaultValue={['household']}>
+        {/* Both items start open (owner request, 2026-12-04), so every
+            link and preference shows without a tap. The user can still
+            close each one. Nothing saves that choice: a new visit starts
+            open again. */}
+        <Accordion type="multiple" defaultValue={['household', 'user']}>
           <AccordionItem value="household">
             <AccordionTrigger className="px-4">
               <span className="flex items-center gap-4">

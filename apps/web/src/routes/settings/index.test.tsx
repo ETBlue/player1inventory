@@ -145,7 +145,7 @@ describe('Settings page (/settings)', () => {
       })
     })
 
-    it('user stays on /settings and sees the two accordion items', async () => {
+    it('user stays on /settings and sees both accordion items open', async () => {
       // Given a mobile screen
       mockScreen({ desktop: false })
 
@@ -161,9 +161,12 @@ describe('Settings page (/settings)', () => {
         name: /Preferences/,
       })
 
-      // And the household item is open, the user item is closed
+      // And both items are open (owner request, 2026-12-04): the household
+      // links and the preference cards show without a tap
       expect(household).toHaveAttribute('aria-expanded', 'true')
-      expect(user).toHaveAttribute('aria-expanded', 'false')
+      expect(user).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('Locations')).toBeVisible()
+      expect(screen.getByText('Theme')).toBeVisible()
 
       // And the page did not move away
       expect(router.state.location.pathname).toBe('/settings')
@@ -230,7 +233,7 @@ describe('Settings page (/settings)', () => {
       ).toHaveTextContent('People in this household, and invites')
     })
 
-    it('user can open the preferences item to see theme, language and data mode', async () => {
+    it('user sees theme, language and data mode in the open preferences item, and can close it', async () => {
       // Given a mobile screen with /settings open
       mockScreen({ desktop: false })
       renderSettings()
@@ -240,14 +243,8 @@ describe('Settings page (/settings)', () => {
         { name: /Preferences/ },
       )
 
-      // The preference cards are not shown while the item is closed
-      expect(screen.getByText('Locations')).toBeInTheDocument()
-      expect(screen.queryByText('Theme')).not.toBeInTheDocument()
-
-      // When the user opens the item
-      await user.click(trigger)
-
-      // Then the theme, language and data mode cards are shown
+      // Then the item starts open, with the theme, language and data mode
+      // cards
       expect(trigger).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByText('Theme')).toBeInTheDocument()
       expect(screen.getByText('Language')).toBeInTheDocument()
@@ -255,6 +252,14 @@ describe('Settings page (/settings)', () => {
 
       // And no account details, which are cloud only
       expect(screen.queryByText('Account')).not.toBeInTheDocument()
+
+      // When the user closes the item
+      await user.click(trigger)
+
+      // Then the preference cards are gone, and the household links stay
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByText('Theme')).not.toBeInTheDocument()
+      expect(screen.getByText('Locations')).toBeInTheDocument()
     })
 
     it('user in cloud mode sees their name on the preferences item, and their account inside it', async () => {
@@ -273,10 +278,10 @@ describe('Settings page (/settings)', () => {
         isLoaded: true,
         isSignedIn: true,
       } as unknown as ReturnType<typeof useUser>)
+      // When the user opens /settings
       renderSettings()
-      const user = userEvent.setup()
 
-      // When the user opens the item, which carries their name
+      // Then the preferences item carries their name
       const main = await screen.findByRole('main')
       const trigger = await within(main).findByRole('button', {
         name: /Ada Lovelace/,
@@ -284,10 +289,15 @@ describe('Settings page (/settings)', () => {
       expect(
         within(main).queryByRole('button', { name: /Preferences/ }),
       ).not.toBeInTheDocument()
-      await user.click(trigger)
 
-      // Then the account card and the preference cards are inside it
+      // And both items start open, with no tap: the household item and
+      // this one (owner request, 2026-12-04)
+      expect(
+        within(main).getByRole('button', { name: /My data/ }),
+      ).toHaveAttribute('aria-expanded', 'true')
       expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+      // And the account card and the preference cards are inside it
       expect(screen.getByText('ada@example.com')).toBeInTheDocument()
       expect(screen.getByText('Oct 30, 2026')).toBeInTheDocument()
       expect(screen.getByText('Jan 15, 2025')).toBeInTheDocument()
