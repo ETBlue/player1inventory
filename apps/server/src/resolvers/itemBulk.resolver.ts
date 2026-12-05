@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql'
-import { type LocalizedNames, sameTrackingUnit } from '@p1i/types'
+import { type LocalizedNames, sameTrackingUnit, STOCK_COUNT_LOG_KEY, stockCountChange } from '@p1i/types'
+import { Prisma } from '@prisma/client'
 import {
   requireCatalogIds,
   requireCatalogRole,
@@ -14,14 +15,14 @@ import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import {
   checkStockConversions,
+  INVALID_STOCK_CONVERSION,
   requireStockConversions,
   type StockConversion,
   toStockData,
   writeStockConversions,
 } from '../lib/stockConversions.js'
 import type { BulkUpdateItemsInput, Resolvers, UpdateItemInput } from '../generated/graphql.js'
-import type { Prisma } from '@prisma/client'
-import type { Context } from '../context.js'
+import { type Context, requireAuth } from '../context.js'
 import { buildItemUpdateData, toExpirationMode, toGraphQL } from './item.resolver.js'
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -30,7 +31,8 @@ import { buildItemUpdateData, toExpirationMode, toGraphQL } from './item.resolve
 //
 // Design: docs/features/items/2026-12-05-bulk-edit-items-design.md, section 6.
 // Plan: docs/features/items/2026-12-05-bulk-edit-items-plan.md, tasks A.4 to
-// A.6.
+// A.6. The amounts and their stock count logs: docs/features/items/
+// 2026-12-05-bulk-edit-polish-design.md, section 4 (plan tasks A.3, A.4).
 //
 // Every check runs BEFORE the transaction, in the design's order, so a
 // refused call writes nothing even if a rollback were broken. The numbers in
@@ -80,10 +82,21 @@ export function settingsKeysThatWrite(settings: Settings | null | undefined): (k
   return keys
 }
 
-/** The stock keys that write something. All three columns are NOT NULL. */
+/**
+ * The stock keys that write something. All five columns are NOT NULL. The two
+ * amounts are location fields, like the target (bulk edit polish, BP17), so a
+ * call with only these keys still asks household `member` (check 1).
+ */
 function stockKeysThatWrite(stock: Stock | null | undefined): (keyof Stock)[] {
   if (!stock) return []
-  return (['targetQuantity', 'refillThreshold', 'isActive'] as const).filter((key) => stock[key] != null)
+  return (['targetQuantity', 'refillThreshold', 'isActive', 'packedQuantity', 'unpackedQuantity'] as const).filter(
+    (key) => stock[key] != null,
+  )
+}
+
+/** `stock` sets an on-hand amount (bulk edit polish): logs may be written. */
+export function writesAmounts(stock: Stock | null | undefined): boolean {
+  return stock?.packedQuantity != null || stock?.unpackedQuantity != null
 }
 
 /** What the checks found, for the write. */
@@ -246,6 +259,14 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   if (stock?.isActive != null) stockValues.isActive = stock.isActive
   const mergedIntoConversion = new Set<string>()
   const conversionsByItem = new Map<string, StockConversion[]>()
+  // Amounts and conversions never come together (bulk edit polish). An
+  // amount write logs each item's change from its row at `locationId`; a
+  // conversion rewrites that row too, so the two would fight over one row.
+  // The web locks the amounts while Consumable changes (BP19). So the merge
+  // below only ever carries the target, the refill and Active here.
+  if (conversions.length > 0 && writesAmounts(stock)) {
+    throw badInput('Amounts cannot be sent with stock conversions.')
+  }
   if (conversions.length > 0) {
     const picked = new Set(itemIds)
     const pairs = new Set<string>()
@@ -295,8 +316,15 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   //
   // A target, a refill or a consume amount is one number for every item, so
   // every item must count in the same kind of unit. Read from the STORED
-  // items, with the shared rule the web uses too.
-  if (stock?.targetQuantity != null || stock?.refillThreshold != null || settings?.consumeAmount != null) {
+  // items, with the shared rule the web uses too. `unpackedQuantity` is in the
+  // tracking unit, so it needs the rule too. `packedQuantity` does not: a
+  // package is a package, whatever each item calls it (bulk edit polish).
+  if (
+    stock?.targetQuantity != null ||
+    stock?.refillThreshold != null ||
+    stock?.unpackedQuantity != null ||
+    settings?.consumeAmount != null
+  ) {
     const rows = await prisma.item.findMany({
       where: { id: { in: itemIds }, householdId },
       select: { id: true, targetUnit: true, measurementUnitNames: true },
@@ -315,10 +343,21 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   // An item that ends NOT consumable counts whole pieces and has no opened
   // stock. "Ends not consumable": `settings.consumable === false`, or no
   // change and the stored item is not consumable. The `stock` numbers are
-  // checked the same way, as one conversion per item at `locationId`.
+  // checked the same way, as one conversion per item at `locationId`. The
+  // amounts join them (bulk edit polish): not finite or below 0 is refused,
+  // and so is `unpackedQuantity` other than 0 for an item that ends not
+  // consumable.
   const stockNumbers =
-    stock?.targetQuantity != null || stock?.refillThreshold != null
-      ? { targetQuantity: stock.targetQuantity, refillThreshold: stock.refillThreshold }
+    stock?.targetQuantity != null ||
+    stock?.refillThreshold != null ||
+    stock?.packedQuantity != null ||
+    stock?.unpackedQuantity != null
+      ? {
+          targetQuantity: stock.targetQuantity,
+          refillThreshold: stock.refillThreshold,
+          packedQuantity: stock.packedQuantity,
+          unpackedQuantity: stock.unpackedQuantity,
+        }
       : null
   if (conversionsByItem.size > 0 || stockNumbers != null) {
     const storedNotConsumable =
@@ -331,6 +370,28 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
         list.push({ locationId, quantities: stockNumbers })
       }
       checkStockConversions(list, { leavesNonConsumable })
+      // Bulk only: a non-consumable item counts whole packages. Not in the
+      // shared `checkStockConversions`: `applyUnitSwitch` and the shelf
+      // dialog use it too, and their rows were not reviewed for this rule.
+      // `upsertItemStock` has no such check (a known gap).
+      if (
+        leavesNonConsumable &&
+        locationId != null &&
+        stock?.packedQuantity != null &&
+        !Number.isInteger(stock.packedQuantity)
+      ) {
+        throw new GraphQLError(
+          `Invalid stock number at ${locationId}: packedQuantity must be a whole number for a non-consumable item`,
+          {
+            extensions: {
+              code: 'BAD_USER_INPUT',
+              reason: INVALID_STOCK_CONVERSION,
+              locationId,
+              field: 'packedQuantity',
+            },
+          },
+        )
+      }
     }
   }
 
@@ -388,6 +449,9 @@ export const itemBulkResolvers: Resolvers = {
       const itemData = settingsData(settings)
       const stockData = input.stock ? toStockData(input.stock) : {}
       const recipeUpdates = input.recipeUpdates ?? []
+      const stockWritten = stockLocationId != null && stockItemIds.length > 0 && Object.keys(stockData).length > 0
+      const amountWrite = stockWritten && writesAmounts(input.stock)
+      const userId = requireAuth(ctx)
 
       // ── THE TRANSACTION (design section 6, *The transaction*) ──
       //
@@ -395,7 +459,7 @@ export const itemBulkResolvers: Resolvers = {
       // that are the same for every item are ONE query each, so the time
       // does not grow with the item count. 20 s, not Prisma's 5 s default:
       // 200 items with conversions on Neon (about 52 ms per query) need it.
-      await prisma.$transaction(
+      const logged = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
           // The settings, on every picked item. `householdId` in the `where`
           // is a second guard: check 4 already refused another household's id.
@@ -413,11 +477,66 @@ export const itemBulkResolvers: Resolvers = {
           // The state at the active location. Every row exists (check 6).
           // An item whose conversion there carries the `stock` keys (check 9)
           // is written by its conversion below instead.
-          if (stockLocationId != null && stockItemIds.length > 0 && Object.keys(stockData).length > 0) {
-            await tx.itemStock.updateMany({
-              where: { itemId: { in: stockItemIds }, locationId: stockLocationId },
-              data: stockData,
-            })
+          //
+          // An amount write (bulk edit polish, design section 4) is a stock
+          // count, like a quick edit save (`upsertItemStock`). Six queries,
+          // however many items:
+          // 1. lock the rows in `itemId` order (one row per item here, so the
+          //    order is complete). `consumeRecipes` and `checkout` also write
+          //    stock rows in `itemId` order, so a bulk call, a cook and a
+          //    checkout on the same items lock in one order and cannot
+          //    deadlock (40P01, Prisma P2034). `COLLATE "C"` compares bytes,
+          //    as their JavaScript `<` sort does; the database's default
+          //    collation may sort `-` or capitals differently. The second
+          //    of two bulk calls then reads the first one's total for its
+          //    `delta`;
+          // 2. read the rows before; 3. write; 4. read the rows after;
+          // 5. read each item's `amountPerPackage`, AFTER the settings write
+          //    above, as `upsertItemStock` reads it after the item save;
+          // 6. ONE `createMany` of the log rows.
+          // Amounts never come with conversions (check 9), so the conversion
+          // loop below cannot change these rows again.
+          let logged = 0
+          if (stockWritten && stockLocationId != null) {
+            const where = { itemId: { in: stockItemIds }, locationId: stockLocationId }
+            if (!amountWrite) {
+              await tx.itemStock.updateMany({ where, data: stockData })
+            } else {
+              await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" IN (${Prisma.join(stockItemIds)}) AND "locationId" = ${stockLocationId} ORDER BY "itemId" COLLATE "C" FOR UPDATE`
+              const before = new Map((await tx.itemStock.findMany({ where })).map((row) => [row.itemId, row]))
+              await tx.itemStock.updateMany({ where, data: stockData })
+              const after = await tx.itemStock.findMany({ where })
+              const sizes = new Map(
+                (
+                  await tx.item.findMany({
+                    where: { id: { in: stockItemIds }, householdId },
+                    select: { id: true, amountPerPackage: true },
+                  })
+                ).map((row) => [row.id, row.amountPerPackage]),
+              )
+              const occurredAt = new Date()
+              const data = after.flatMap((row) => {
+                const change = stockCountChange(before.get(row.itemId), row, sizes.get(row.itemId))
+                if (!change) return []
+                return [
+                  {
+                    itemId: row.itemId,
+                    locationId: stockLocationId,
+                    userId,
+                    // Both in PACKAGES, like `upsertItemStock`'s row. No
+                    // `note`, no `logParams`.
+                    delta: change.delta,
+                    quantity: change.quantity,
+                    occurredAt,
+                    logKey: STOCK_COUNT_LOG_KEY,
+                  },
+                ]
+              })
+              if (data.length > 0) {
+                await tx.inventoryLog.createMany({ data })
+                logged = data.length
+              }
+            }
           }
 
           // Each item's numbers after Consumable off, at every named location.
@@ -434,6 +553,7 @@ export const itemBulkResolvers: Resolvers = {
           if (settings?.consumable === false) {
             await tx.recipeItem.deleteMany({ where: { itemId: { in: itemIds } } })
           }
+          return logged
         },
         { timeout: 20_000 },
       )
@@ -444,20 +564,20 @@ export const itemBulkResolvers: Resolvers = {
       // throws must reach no other tab. `CATALOG` when item rows or recipe
       // lists changed. `STOCK` in ONE call, at the `stock` location and at
       // every conversion location (`publishChange` removes duplicates and
-      // sets `Location.dataUpdatedAt`). No `LOG`: a bulk edit writes no log.
+      // sets `Location.dataUpdatedAt`). `LOG` in the same call, only when an
+      // amount write wrote a log row (bulk edit polish). Amounts never come
+      // with conversions (check 9), so then the only location is `stock`'s.
       const catalogChanged =
         Object.keys(itemData).length > 0 || (input.perItem ?? []).length > 0 || recipeUpdates.length > 0
       if (catalogChanged) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       const stockLocations = [
-        ...(stockLocationId != null && stockItemIds.length > 0 && Object.keys(stockData).length > 0
-          ? [stockLocationId]
-          : []),
+        ...(stockWritten && stockLocationId != null ? [stockLocationId] : []),
         ...[...conversionsByItem.values()].flatMap((list) => list.map((c) => c.locationId)),
       ]
       if (stockLocations.length > 0) {
         await publishChange(
           ctx,
-          ['STOCK'],
+          logged > 0 ? ['STOCK', 'LOG'] : ['STOCK'],
           stockLocations.map((locationId) => ({ locationId })),
         )
       }

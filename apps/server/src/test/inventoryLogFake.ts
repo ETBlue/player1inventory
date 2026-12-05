@@ -36,6 +36,7 @@
 //     supplies one and invents a sequential id otherwise: `addInventoryLog`
 //     supplies none, while the bulk import mutations must preserve the
 //     payload's original ids.
+//   - `createMany`, row by row through the same insert as `create`.
 //   - `findUnique` and `upsert` by id, which is how the bulk import mutations
 //     decide between skipping, inserting and replacing a row. `upsert` keeps
 //     `create` and `update` separate, so a resolver that wrongly carried
@@ -43,7 +44,9 @@
 //
 // ── WHAT IT DOES NOT MODEL ──
 //
-// Transactions, cascades, and `logParams` JSON coercion. Also NULL ordering:
+// Transactions by itself (register `state` with `runInTransaction` from
+// stockFake.ts to get a rollback), cascades, and `logParams` JSON coercion.
+// Also NULL ordering:
 // Postgres puts NULLs last under ASC, while this fake sorts a null
 // `occurredAt` as epoch 0, which is first. No test here seeds more than one
 // row with a null `occurredAt`, so no assertion depends on the difference —
@@ -234,6 +237,15 @@ export function createInventoryLogFake() {
       return row ? copy(row) : null
     },
     create: async ({ data }: { data: Record<string, unknown> }) => copy(insert(data)),
+    // `bulkUpdateItems` writes one stock count row per changed item in ONE
+    // call (bulk edit polish, plan task A.1). Each row is inserted the way
+    // `create` inserts it. Returns the count, as Prisma does. The rows live in
+    // `state`, so a test that registers `state` with `runInTransaction`
+    // (stockFake.ts) sees them rolled back.
+    createMany: async ({ data }: { data: Record<string, unknown>[] }) => {
+      for (const row of data) insert(row)
+      return { count: data.length }
+    },
     upsert: async ({
       where = {},
       create,

@@ -10,7 +10,9 @@ import { typeDefs } from '../schema/index.js'
 // `bulkUpdateItems` (design docs/features/items/2026-12-05-bulk-edit-items-
 // design.md, section 6; plan 2026-12-05-bulk-edit-items-plan.md, tasks A.4
 // to A.6): the eleven checks, every one before any write, the write, and the
-// live events (task A.6). The live events are tested here, not in
+// live events (task A.6). Since bulk edit polish (plan 2026-12-05-bulk-edit-
+// polish-plan.md, tasks A.3 and A.4) also the two amounts in `stock`, their
+// stock count logs (`inventoryLogFake`) and their row lock (`$queryRaw`). The live events are tested here, not in
 // `stock-live-publish.resolver.test.ts`: this file's fakes already model
 // every write of the mutation, the failing recipe write included.
 //
@@ -37,7 +39,9 @@ import { typeDefs } from '../schema/index.js'
 vi.mock('../lib/prisma.js', async () => {
   const { createHouseholdWorld } = await import('../test/householdWorld.js')
   const { createOwnedRowFake } = await import('../test/ownedRowFake.js')
+  const { createInventoryLogFake } = await import('../test/inventoryLogFake.js')
   const world = createHouseholdWorld()
+  const logs = createInventoryLogFake()
   const catalog = { scope: 'householdId' as const }
 
   type Link = { recipeId: string; itemId: string; defaultAmount: number }
@@ -95,12 +99,41 @@ vi.mock('../lib/prisma.js', async () => {
       extra,
     ],
   )
-  return { prisma: { ...world.client, $world: world, $items: items, $recipes: recipes, $extra: extra } }
+  // The row lock of an amount write (bulk edit polish, plan task A.4). The
+  // fake has no row lock: `$queryRaw` answers `[]`, as in
+  // itemStock.resolver.test.ts, and notes each call in `probe.calls` with
+  // whether a `$transaction` callback was running. `probe` is NOT a rollback
+  // store, so a rollback keeps the record.
+  const probe: { calls: string[]; depth: number; lockSql: string[] } = { calls: [], depth: 0, lockSql: [] }
+  const transaction = world.client.$transaction.bind(world.client)
+  world.extend(
+    {
+      inventoryLog: logs.client,
+      $queryRaw: async (strings: TemplateStringsArray) => {
+        probe.calls.push(probe.depth > 0 ? 'lock in transaction' : 'lock outside a transaction')
+        probe.lockSql.push(strings.join('?'))
+        return []
+      },
+      $transaction: async (...args: unknown[]) => {
+        probe.depth += 1
+        try {
+          return await transaction(...(args as [unknown]))
+        } finally {
+          probe.depth -= 1
+        }
+      },
+    },
+    [logs.state as unknown as Record<string, unknown>],
+  )
+  return {
+    prisma: { ...world.client, $world: world, $items: items, $recipes: recipes, $extra: extra, $logs: logs, $probe: probe },
+  }
 })
 
 import { prisma } from '../lib/prisma.js'
 import { householdMemberRow, householdRow, locationMemberRow } from '../test/householdRows.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
+import type { InventoryLogFake } from '../test/inventoryLogFake.js'
 import { makeStock } from '../test/stockFake.js'
 
 type Row = Record<string, unknown> & { id: string }
@@ -110,6 +143,8 @@ const handles = prisma as unknown as {
   $items: { state: { rows: Row[] }; reset: (rows: Row[]) => void; client: { updateMany: (...args: never[]) => unknown } }
   $recipes: { state: { rows: Row[] }; reset: (rows: Row[]) => void }
   $extra: { links: Link[]; failCreateMany: boolean }
+  $logs: InventoryLogFake
+  $probe: { calls: string[]; depth: number; lockSql: string[] }
 }
 const world = handles.$world
 const extra = handles.$extra
@@ -222,6 +257,9 @@ function seed() {
     { recipeId: BREAKFAST, itemId: LOOSE, defaultAmount: 1 },
   ]
   extra.failCreateMany = false
+  handles.$logs.reset()
+  handles.$probe.calls = []
+  handles.$probe.lockSql = []
 }
 
 beforeEach(seed)
@@ -234,6 +272,7 @@ function snapshot() {
     links: extra.links,
     stocks: world.stock.state.itemStocks,
     locations: world.stock.state.locations,
+    logs: handles.$logs.state.logs,
   })
 }
 
@@ -640,6 +679,218 @@ describe('bulkUpdateItems check 10: whole numbers for a non-consumable item (B11
   })
 })
 
+// ─── The amounts (bulk edit polish, plan task A.3) ──────────────────────────
+//
+// `stock.packedQuantity` and `stock.unpackedQuantity`: location fields, like
+// the target (design 2026-12-05-bulk-edit-polish-design.md, section 4).
+
+describe('bulkUpdateItems: the checks of the amounts (bulk edit polish)', () => {
+  it('a household member who is a participant here may set packedQuantity only', async () => {
+    // Given MAY is a household member (no manager role) and a participant at Home
+    const result = await run({ itemIds: [BAG, BOTTLE], locationId: HOME, stock: { packedQuantity: 2 } }, MAY)
+
+    // Then the call passes the checks
+    expectPassedChecks(result)
+  })
+
+  it('refuses amounts together with a stock conversion', async () => {
+    const result = await expectRefused(
+      {
+        itemIds: [GRAMS],
+        settings: { consumable: false },
+        locationId: HOME,
+        stock: { packedQuantity: 2 },
+        stockConversions: [{ itemId: GRAMS, locationId: OFFICE, quantities: { targetQuantity: 3, unpackedQuantity: 0 } }],
+      },
+      'BAD_USER_INPUT',
+    )
+    expect(result.errors?.[0]?.message).toBe('Amounts cannot be sent with stock conversions.')
+  })
+
+  it('refuses unpackedQuantity for items in "g" and "ml"', async () => {
+    await expectRefused(
+      { itemIds: [GRAMS, ML], locationId: HOME, stock: { unpackedQuantity: 5 } },
+      'BAD_USER_INPUT',
+      'UNITS_DIFFER',
+    )
+  })
+
+  it('takes packedQuantity for items in "g" and "ml" (a package is a package)', async () => {
+    expectPassedChecks(await run({ itemIds: [GRAMS, ML], locationId: HOME, stock: { packedQuantity: 2 } }))
+  })
+
+  it('refuses unpackedQuantity other than 0 for a non-consumable item', async () => {
+    await expectRefused(
+      { itemIds: [CUP], locationId: HOME, stock: { unpackedQuantity: 2 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+  })
+
+  it('takes unpackedQuantity 0 for a non-consumable item', async () => {
+    expectPassedChecks(await run({ itemIds: [CUP], locationId: HOME, stock: { unpackedQuantity: 0 } }))
+  })
+
+  it('refuses a fraction in packedQuantity for a non-consumable item', async () => {
+    const result = await expectRefused(
+      { itemIds: [CUP], locationId: HOME, stock: { packedQuantity: 1.5 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+    expect(result.errors?.[0]?.message).toMatch(/packedQuantity must be a whole number for a non-consumable item/)
+  })
+
+  it('takes a fraction in packedQuantity for a consumable item', async () => {
+    expectPassedChecks(await run({ itemIds: [BAG], locationId: HOME, stock: { packedQuantity: 1.5 } }))
+  })
+
+  it('refuses a packedQuantity below 0', async () => {
+    await expectRefused(
+      { itemIds: [BAG], locationId: HOME, stock: { packedQuantity: -1 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+  })
+
+  it('refuses a fraction in packedQuantity for an item that ENDS not consumable', async () => {
+    // Given BAG is consumable now, and the same call turns Consumable off
+    await expectRefused(
+      { itemIds: [BAG], settings: { consumable: false }, locationId: HOME, stock: { packedQuantity: 1.5 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+  })
+})
+
+// ─── The amount write and its logs (bulk edit polish, plan task A.4) ────────
+//
+// Each picked item whose on-hand total changes gets ONE `stockCount` log row,
+// the same rule as `upsertItemStock` (`stockCountChange`, read after the
+// write). The fixture gives each item a DIFFERENT starting amount, so a log
+// whose `delta` came from another item's row, or from no row, shows.
+
+describe('bulkUpdateItems: the amount write and its logs (bulk edit polish)', () => {
+  const logs = () => handles.$logs.state.logs
+  const probe = handles.$probe
+
+  /** BAG, BOTTLE and CUP at Home hold 1, 2 and 5 packages. */
+  function givenPacked() {
+    stockRow(BAG, HOME).packedQuantity = 1
+    stockRow(BOTTLE, HOME).packedQuantity = 2
+    stockRow(CUP, HOME).packedQuantity = 5
+  }
+
+  it('user can set one packed amount: each changed item gets ONE log row with its own delta', async () => {
+    // Given BAG, BOTTLE and CUP at Home hold 1, 2 and 5 packages
+    givenPacked()
+
+    // When the owner sets packed 2 for all three at Home
+    const result = await run({ itemIds: [BAG, BOTTLE, CUP], locationId: HOME, stock: { packedQuantity: 2 } })
+
+    // Then every row holds 2, and the Office rows keep their amount
+    expectPassedChecks(result)
+    for (const id of [BAG, BOTTLE, CUP]) expect(stockRow(id, HOME).packedQuantity).toBe(2)
+    expect(stockRow(BAG, OFFICE).packedQuantity).toBe(1)
+    // And two log rows: +1 for BAG, −3 for CUP, none for BOTTLE (already 2)
+    expect(logs().map((l) => [l.itemId, l.delta, l.quantity])).toEqual([
+      [BAG, 1, 2],
+      [CUP, -3, 2],
+    ])
+  })
+
+  it('each log row names the caller, the location and the stock count key', async () => {
+    givenPacked()
+
+    const result = await run({ itemIds: [BAG, CUP], locationId: HOME, stock: { packedQuantity: 2 } }, MAY)
+
+    expectPassedChecks(result)
+    expect(logs()).toHaveLength(2)
+    for (const log of logs()) {
+      expect(log).toMatchObject({ userId: MAY, locationId: HOME, logKey: 'stockCount', note: null, logParams: null })
+      expect(log.occurredAt).toBeInstanceOf(Date)
+    }
+    // One time for the whole call
+    expect(new Set(logs().map((l) => l.occurredAt?.getTime())).size).toBe(1)
+  })
+
+  it('the log counts in packages and uses the item\'s amountPerPackage', async () => {
+    // Given GRAMS has 500 g per package, and Home holds 1 package and 250 g
+    Object.assign(itemRow(GRAMS), { amountPerPackage: 500 })
+    Object.assign(stockRow(GRAMS, HOME), { packedQuantity: 1, unpackedQuantity: 250 })
+
+    // When the owner sets the unpacked amount to 0
+    const result = await run({ itemIds: [GRAMS], locationId: HOME, stock: { unpackedQuantity: 0 } })
+
+    // Then the log says −0.5 packages, and 1 package left
+    expectPassedChecks(result)
+    expect(logs().map((l) => [l.itemId, l.delta, l.quantity])).toEqual([[GRAMS, -0.5, 1]])
+  })
+
+  it('a target-only call writes no log, and takes no lock', async () => {
+    givenPacked()
+
+    const result = await run({ itemIds: [BAG, BOTTLE, CUP], locationId: HOME, stock: { targetQuantity: 4 } })
+
+    expectPassedChecks(result)
+    expect(logs()).toEqual([])
+    expect(probe.calls).toEqual([])
+  })
+
+  it('the lock, the reads and the log write run inside the transaction, the lock first, in itemId order', async () => {
+    givenPacked()
+    const findMany = prisma.itemStock.findMany.bind(prisma.itemStock)
+    const spy = vi.spyOn(prisma.itemStock, 'findMany').mockImplementation((async (args: unknown) => {
+      probe.calls.push(probe.depth > 0 ? 'read in transaction' : 'read outside a transaction')
+      return findMany(args as Parameters<typeof findMany>[0])
+    }) as typeof prisma.itemStock.findMany)
+
+    const createMany = handles.$logs.client.createMany
+    const logSpy = vi.spyOn(prisma.inventoryLog, 'createMany').mockImplementation((async (args: unknown) => {
+      probe.calls.push(probe.depth > 0 ? 'logs in transaction' : 'logs outside a transaction')
+      return createMany(args as Parameters<typeof createMany>[0])
+    }) as unknown as typeof prisma.inventoryLog.createMany)
+
+    const result = await run({ itemIds: [BAG, CUP], locationId: HOME, stock: { packedQuantity: 2 } })
+    spy.mockRestore()
+    logSpy.mockRestore()
+
+    // Then: check 6 reads outside; then the lock, the before read, the after
+    // read and the log write, all inside the transaction. (A log written after
+    // the commit would survive a later failure; the rollback test below cannot
+    // see that, because a throw stops the code before such a write.)
+    expectPassedChecks(result)
+    expect(probe.calls).toEqual([
+      'read outside a transaction',
+      'lock in transaction',
+      'read in transaction',
+      'read in transaction',
+      'logs in transaction',
+    ])
+    expect(probe.lockSql).toHaveLength(1)
+    expect(probe.lockSql[0]).toMatch(/FROM "ItemStock" WHERE "itemId" IN \(\?\) AND "locationId" = \? ORDER BY "itemId" COLLATE "C" FOR UPDATE/)
+  })
+
+  it('a throw later in the transaction rolls the logs back', async () => {
+    // Given the recipe list write fails AFTER the amount write and its logs
+    givenPacked()
+    extra.failCreateMany = true
+    const before = snapshot()
+
+    const result = await run({
+      itemIds: [BAG, CUP],
+      locationId: HOME,
+      stock: { packedQuantity: 2 },
+      recipeUpdates: [{ recipeId: BREAKFAST, items: [{ itemId: BAG, defaultAmount: 3 }] }],
+    })
+
+    // Then the call fails, the lock had run, and no row and no log is left
+    expect(result.errors?.[0]?.message).toMatch(/createMany failed/)
+    expect(probe.calls).toEqual(['lock in transaction'])
+    expect(snapshot()).toBe(before)
+    expect(logs()).toEqual([])
+  })
+})
+
 describe('bulkUpdateItems check 11: the recipe lists', () => {
   it('refuses a recipe list that attaches a non-consumable item', async () => {
     await expectRefused(
@@ -1013,6 +1264,35 @@ describe('bulkUpdateItems: live events (task A.6)', () => {
 
     expect(result.errors?.[0]?.message).toMatch(/createMany failed/)
     expect(seen).toEqual([])
+  })
+
+  it('an amount write that logged publishes STOCK and LOG at that location in ONE call, after the commit', async () => {
+    // Given BAG at Home holds 1 package
+    stockRow(BAG, HOME).packedQuantity = 1
+    // `publishChange` sets `Location.dataUpdatedAt` in ONE `location.updateMany`
+    // per call, so the count of those is the count of calls.
+    const touch = vi.spyOn(prisma.location, 'updateMany')
+
+    const result = await run({ itemIds: [BAG], locationId: HOME, stock: { packedQuantity: 3 } })
+
+    expectPassedChecks(result)
+    expect(kinds()).toEqual([
+      ['STOCK', HOME],
+      ['LOG', HOME],
+    ])
+    expect(seen.every((s) => !s.inTransaction)).toBe(true)
+    expect(touch).toHaveBeenCalledTimes(1)
+  })
+
+  it('an amount write that changes no total publishes STOCK only', async () => {
+    // Given BAG at Home holds 1 package already
+    stockRow(BAG, HOME).packedQuantity = 1
+
+    const result = await run({ itemIds: [BAG], locationId: HOME, stock: { packedQuantity: 1 } })
+
+    expectPassedChecks(result)
+    expect(handles.$logs.state.logs).toEqual([])
+    expect(kinds()).toEqual([['STOCK', HOME]])
   })
 
   it('publishes nothing on a refusal', async () => {
