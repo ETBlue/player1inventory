@@ -1,0 +1,54 @@
+import type { ComponentProps, ReactNode } from 'react'
+import { Toolbar } from '@/components/shared/Toolbar'
+import { cn } from '@/lib/utils'
+
+interface ListHeaderRowsProps extends Omit<ComponentProps<'div'>, 'children'> {
+  /** Row 1: page controls (switcher, Back, title, Add). Rendered in a `Toolbar` */
+  row1?: ReactNode
+  /**
+   * The Select mode bar. When given, it REPLACES row 1 (decision BP7). It
+   * brings its own landmark and its own row 1 look (`SelectModeBar`).
+   */
+  selectBar?: ReactNode
+  /**
+   * Row 2: the list controls (`ItemListToolbar` with `variant="row2"`), plus
+   * its filter and search rows. No background and no border of its own.
+   */
+  row2?: ReactNode
+  /**
+   * For a list inside a page's scroll area (the Settings item tabs): the rows
+   * stay at the top while the list scrolls (decision BP6).
+   */
+  sticky?: boolean
+}
+
+/**
+ * The header of every item list (bulk edit polish, decision BP4): row 1
+ * (or the Select mode bar), row 2, then ONE 1px line. It owns no state.
+ *
+ * A toolbar must never scroll away with the list. Put this component in the
+ * `auto` row of a `grid-rows-[auto_1fr]` page, or pass `sticky` when it lives
+ * inside the scroll area. See the design guide, *Patterns › List toolbars*.
+ */
+export function ListHeaderRows({
+  row1,
+  selectBar,
+  row2,
+  sticky = false,
+  className,
+  ...props
+}: ListHeaderRowsProps) {
+  return (
+    <div
+      className={cn(
+        sticky && 'sticky top-0 z-10 bg-background-base',
+        className,
+      )}
+      {...props}
+    >
+      {selectBar ?? (row1 !== undefined && <Toolbar>{row1}</Toolbar>)}
+      {row2}
+      <div className="h-px bg-accessory-default" />
+    </div>
+  )
+}

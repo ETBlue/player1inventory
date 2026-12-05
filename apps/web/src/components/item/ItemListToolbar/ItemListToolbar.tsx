@@ -50,6 +50,10 @@ interface ItemListToolbarProps {
 
   // Toolbar Row 1 customization
   className?: string // passed to <Toolbar>
+  // `row1` (default): the row 1 look, a surface background and a 2px line.
+  // `row2`: no background and no border, for row 2 of `ListHeaderRows`
+  // (bulk edit polish, decision BP5).
+  variant?: 'row1' | 'row2'
   leading?: ReactNode // left of controls row
   children?: ReactNode // right of controls row (add item, etc.)
 
@@ -87,6 +91,7 @@ export function ItemListToolbar({
   isRelationsToggleEnabled,
   items = [],
   className,
+  variant = 'row1',
   leading,
   children,
   onSearchSubmit,
@@ -184,7 +189,7 @@ export function ItemListToolbar({
     <>
       {/* Row 1: always visible toolbar */}
       <Toolbar
-        className={`grid ${stackOnPhone ? 'grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_auto]' : 'grid-cols-[1fr_auto_auto]'} gap-2 ${className !== undefined ? className : ''}`}
+        className={`grid ${stackOnPhone ? 'grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_auto]' : 'grid-cols-[1fr_auto_auto]'} gap-2 ${variant === 'row2' ? 'bg-transparent border-none' : ''} ${className !== undefined ? className : ''}`}
       >
         {leading && <div className="flex items-center gap-2">{leading}</div>}
         {childrenFirst && childrenSlot}

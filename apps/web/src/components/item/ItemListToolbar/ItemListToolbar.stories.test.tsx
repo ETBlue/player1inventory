@@ -6,6 +6,7 @@ import * as stories from './ItemListToolbar.stories'
 
 const {
   Default,
+  Row2Variant,
   WithTagsToggle,
   WithAddButton,
   WithLeadingSlot,
@@ -25,6 +26,25 @@ describe('ItemListToolbar stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: /sort by criteria/i }),
     ).toBeInTheDocument()
+  })
+
+  it('Row2Variant has no background and no border', async () => {
+    render(<Row2Variant />)
+    const sort = await screen.findByRole('button', {
+      name: /sort by criteria/i,
+    })
+    const toolbar = sort.closest('.px-3') as HTMLElement
+    expect(toolbar).toHaveClass('bg-transparent', 'border-none')
+  })
+
+  it('Default keeps the row 1 look', async () => {
+    render(<Default />)
+    const sort = await screen.findByRole('button', {
+      name: /sort by criteria/i,
+    })
+    const toolbar = sort.closest('.px-3') as HTMLElement
+    expect(toolbar).toHaveClass('bg-background-surface', 'border-b-2')
+    expect(toolbar).not.toHaveClass('bg-transparent')
   })
 
   // jsdom has no layout, so this pins the classes. The real check is the
