@@ -63,11 +63,13 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | switcher, view toggle, Add | sort … search, Select |
-| shelf, vendor, recipe view | switcher, Back, title, settings link | sort … search, Select |
-| shopping cart | switcher, Back, vendor name, count, Cancel, Done | sort … search |
-| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar | sort … search |
-| Cooking | switcher, serving count, Cancel, Done | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Pantry list (`/`) | location switcher, view toggle, Add | sort … search, Select |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), settings link | sort … search, Select |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done | sort … search |
+| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar; its title is an [entity switcher](/patterns/entity-switcher/) | sort … search |
+| Cooking | location switcher, serving count, Cancel, Done | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+
+**The title of an entity page is an entity switcher.** On a shelf, vendor or recipe view and on a cart, the name in row 1 opens the other entities of the same kind, in the order of the list. See [Entity Switcher](/patterns/entity-switcher/).
 
 ### In code
 
