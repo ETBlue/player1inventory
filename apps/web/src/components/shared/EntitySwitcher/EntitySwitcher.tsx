@@ -141,9 +141,12 @@ export function EntitySwitcher({
       <PopoverContent
         align="start"
         aria-label={t(`entitySwitcher.${kind}.list`)}
-        className="w-[min(20rem,calc(100vw-2rem))] p-0"
+        // At most the room Radix measures under (or over) the trigger, so
+        // the list never runs off a short screen
+        className="flex w-[min(20rem,calc(100vw-2rem))] max-h-[var(--radix-popover-content-available-height)] flex-col p-0"
       >
         <Command
+          className="min-h-0"
           shouldFilter={false}
           loop
           label={t(`entitySwitcher.${kind}.search`)}
@@ -154,7 +157,7 @@ export function EntitySwitcher({
             onValueChange={setQuery}
             placeholder={t(`entitySwitcher.${kind}.search`)}
           />
-          <CommandList className="p-1">
+          <CommandList className="min-h-0 p-1">
             <CommandEmpty>{t('entitySwitcher.empty')}</CommandEmpty>
             {shown.map((group) => (
               <CommandGroup

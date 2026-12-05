@@ -53,10 +53,7 @@ const CommandList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CommandPrimitive.List
     ref={ref}
-    className={cn(
-      'max-h-[min(60vh,20rem)] overflow-y-auto overflow-x-hidden pt-1',
-      className,
-    )}
+    className={cn('max-h-80 overflow-y-auto overflow-x-hidden pt-1', className)}
     {...props}
   />
 ))
