@@ -17,6 +17,8 @@ export function bulkItem(id: string, extra: Partial<BulkItem> = {}): BulkItem {
     packageUnitNames: { en: 'bag' },
     targetQuantity: 2,
     refillThreshold: 1,
+    packedQuantity: 1,
+    unpackedQuantity: 0,
     isActive: true,
     consumable: true,
     expirationMode: 'disabled',

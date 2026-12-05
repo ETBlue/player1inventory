@@ -755,6 +755,9 @@ export interface BulkItemStock {
   targetQuantity?: number
   refillThreshold?: number
   isActive?: boolean
+  /** The on-hand amounts (bulk edit polish BP17). Not with conversions. */
+  packedQuantity?: number
+  unpackedQuantity?: number
 }
 
 export interface BulkUpdateItemsBatchInput {
