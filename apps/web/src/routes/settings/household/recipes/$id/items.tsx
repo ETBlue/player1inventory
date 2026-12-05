@@ -29,6 +29,7 @@ import {
 import { roundToStep } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import {
   isConsumable,
   type PantryItem,
@@ -114,6 +115,7 @@ function RecipeItemsTab() {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     toggleVendorId,
     toggleRecipeId,
   } = useUrlSearchAndFilters()
@@ -147,9 +149,12 @@ function RecipeItemsTab() {
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-  const recipeFiltered = filterItemsByConsumable(
-    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, allRecipes),
-    consumableFilter,
+  const recipeFiltered = filterItemsByTrackingUnit(
+    filterItemsByConsumable(
+      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, allRecipes),
+      consumableFilter,
+    ),
+    trackingUnitFilter,
   )
 
   const displayItems = search.trim() ? searchedItems : recipeFiltered // trim guards whitespace-only input
@@ -432,7 +437,8 @@ function RecipeItemsTab() {
         (Object.values(filterState).some((ids) => ids.length > 0) ||
           selectedVendorIds.length > 0 ||
           selectedRecipeIds.length > 0 ||
-          consumableFilter !== 'all') &&
+          consumableFilter !== 'all' ||
+          trackingUnitFilter.kind !== 'all') &&
         !search.trim() && (
           <p className="text-sm text-foreground-muted py-4 px-1">
             {t('settings.tags.items.emptyFiltered')}

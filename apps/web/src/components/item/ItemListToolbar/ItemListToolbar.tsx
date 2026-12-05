@@ -33,6 +33,7 @@ import {
   filterItemsByVendors,
 } from '@/lib/filterUtils'
 import type { SortDirection, SortField } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import type { Item, Recipe, Vendor } from '@/types'
 
 interface ItemListToolbarProps {
@@ -121,6 +122,7 @@ export function ItemListToolbar({
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     isFiltersVisible,
     isTagsVisible,
     setSearch,
@@ -141,14 +143,18 @@ export function ItemListToolbar({
     Object.values(filterState).some((tagIds) => tagIds.length > 0) ||
     selectedVendorIds.length > 0 ||
     selectedRecipeIds.length > 0 ||
-    consumableFilter !== 'all'
+    consumableFilter !== 'all' ||
+    trackingUnitFilter.kind !== 'all'
 
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-  const filteredCount = filterItemsByConsumable(
-    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes ?? []),
-    consumableFilter,
+  const filteredCount = filterItemsByTrackingUnit(
+    filterItemsByConsumable(
+      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes ?? []),
+      consumableFilter,
+    ),
+    trackingUnitFilter,
   ).length
   const totalCount = items.length
 

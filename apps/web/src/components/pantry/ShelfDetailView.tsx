@@ -77,6 +77,7 @@ import {
   matchesFilterConfig,
 } from '@/lib/shelfUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import { consumableRuleOf, isConsumable, type PantryItem } from '@/types'
 
 interface ShelfDetailViewProps {
@@ -137,6 +138,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
   } = useUrlSearchAndFilters()
 
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
@@ -228,9 +230,12 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     if (!isUnsorted) return sortedInShelfItems
     const tagFiltered = filterItems(sortedInShelfItems, filterState, tags)
     const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-    return filterItemsByConsumable(
-      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
-      consumableFilter,
+    return filterItemsByTrackingUnit(
+      filterItemsByConsumable(
+        filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
+        consumableFilter,
+      ),
+      trackingUnitFilter,
     )
   }, [
     isUnsorted,
@@ -240,6 +245,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     recipes,
     tags,
   ])

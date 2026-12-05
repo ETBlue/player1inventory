@@ -3,11 +3,16 @@
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import type { ConsumableFilter, FilterState } from '@/lib/filterUtils'
+import {
+  type TrackingUnitFilter,
+  trackingUnitFromParam,
+  trackingUnitParam,
+} from '@/lib/trackingUnitFilter'
 
-// `f_` params that are NOT a tag type: vendor, recipe and consumable each have
-// their own param. A tag type id is a uuid or a cuid, so it cannot be one of
+// `f_` params that are NOT a tag type: vendor, recipe, consumable and unit
+// each have their own param. A tag type id is a uuid or a cuid, so it cannot be one of
 // these words.
-const RESERVED_FILTER_KEYS = new Set(['vendor', 'recipe', 'consumable'])
+const RESERVED_FILTER_KEYS = new Set(['vendor', 'recipe', 'consumable', 'unit'])
 
 // The Consumable filter in the URL: `yes`, `no`, or no param (All). Any other
 // value also reads as All.
@@ -62,6 +67,15 @@ export function useUrlSearchAndFilters() {
   )
 
   const consumableFilter = consumableFilterFrom(params.get('f_consumable'))
+
+  // The Unit filter: `f_unit=package`, or one measurement unit as its whole
+  // name map (`trackingUnitParam`), so a language change keeps its meaning.
+  // Memoised on the param, so the object stays the same between renders.
+  const unitParam = params.get('f_unit')
+  const trackingUnitFilter = useMemo<TrackingUnitFilter>(
+    () => trackingUnitFromParam(unitParam),
+    [unitParam],
+  )
 
   // Write helpers — update URL params only (no sessionStorage; state lives in nav history)
   function updateParams(updater: (p: URLSearchParams) => void): void {
@@ -140,6 +154,14 @@ export function useUrlSearchAndFilters() {
     })
   }
 
+  function setTrackingUnitFilter(filter: TrackingUnitFilter): void {
+    updateParams((p) => {
+      const value = trackingUnitParam(filter)
+      if (value === null) p.delete('f_unit')
+      else p.set('f_unit', value)
+    })
+  }
+
   function clearVendorIds(): void {
     updateParams((p) => p.delete('f_vendor'))
   }
@@ -148,7 +170,7 @@ export function useUrlSearchAndFilters() {
     updateParams((p) => p.delete('f_recipe'))
   }
 
-  // Clears all filters (tags, vendors, recipes) in a single atomic URL update
+  // Clears all filters (tags, vendors, recipes, consumable, unit) in a single atomic URL update
   function clearAllFilters(): void {
     updateParams((p) => {
       for (const key of [...p.keys()]) {
@@ -165,6 +187,7 @@ export function useUrlSearchAndFilters() {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     isFiltersVisible,
     isTagsVisible,
     setSearch,
@@ -174,6 +197,7 @@ export function useUrlSearchAndFilters() {
     toggleVendorId,
     toggleRecipeId,
     setConsumableFilter,
+    setTrackingUnitFilter,
     clearVendorIds,
     clearRecipeIds,
     clearAllFilters,

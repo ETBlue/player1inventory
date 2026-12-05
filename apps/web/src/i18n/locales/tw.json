@@ -676,6 +676,13 @@
       "all": "全部",
       "consumable": "消耗品",
       "notConsumable": "非消耗品"
+    },
+    "unit": {
+      "label": "單位",
+      "active": "單位：{{unit}}",
+      "all": "全部",
+      "packages": "包裝",
+      "measurement": "計量單位"
     }
   },
   "filterStatus": {

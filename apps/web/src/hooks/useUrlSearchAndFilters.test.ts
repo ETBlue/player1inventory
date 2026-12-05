@@ -458,4 +458,70 @@ describe('useUrlSearchAndFilters', () => {
       expect(url).not.toContain('f_type-1')
     })
   })
+
+  describe('the Unit filter', () => {
+    it('is All with no param or a broken one', () => {
+      const { result, rerender } = renderHook(() => useUrlSearchAndFilters())
+      expect(result.current.trackingUnitFilter).toEqual({ kind: 'all' })
+
+      mockRouterState.location.search = '?f_unit=fr%3Ag'
+      rerender()
+      expect(result.current.trackingUnitFilter).toEqual({ kind: 'all' })
+    })
+
+    it('user can keep a unit choice in the URL and read it back', () => {
+      // Given a list URL with a search
+      mockRouterState.location.search = '?q=rice'
+      const { result } = renderHook(() => useUrlSearchAndFilters())
+
+      // When the user picks the unit { en: 'g', tw: '克' }
+      act(() => {
+        result.current.setTrackingUnitFilter({
+          kind: 'measurement',
+          unit: { en: 'g', tw: '克' },
+        })
+      })
+
+      // Then the URL holds the whole name map
+      const url = callArgs(mockHistoryReplace.mock, 0)[0]
+      const search = url.slice(url.indexOf('?'))
+      expect(new URLSearchParams(search).get('f_unit')).toBe('en:g|tw:克')
+
+      // And reading that URL gives the same choice back
+      mockRouterState.location.search = search
+      const { result: second } = renderHook(() => useUrlSearchAndFilters())
+      expect(second.current.trackingUnitFilter).toEqual({
+        kind: 'measurement',
+        unit: { en: 'g', tw: '克' },
+      })
+      // It is not read as a tag type filter
+      expect(second.current.filterState).toEqual({})
+
+      // When the user picks All, the param goes
+      act(() => {
+        second.current.setTrackingUnitFilter({ kind: 'all' })
+      })
+      expect(callArgs(mockHistoryReplace.mock, 1)[0]).toBe('/?q=rice')
+    })
+
+    it('reads package, and keeps it across a tag filter change', () => {
+      mockRouterState.location.search = '?f_unit=package&f_type-1=tag-a'
+      const { result } = renderHook(() => useUrlSearchAndFilters())
+      expect(result.current.trackingUnitFilter).toEqual({ kind: 'package' })
+
+      act(() => {
+        result.current.setFilterState({})
+      })
+      expect(callArgs(mockHistoryReplace.mock, 0)[0]).toBe('/?f_unit=package')
+    })
+
+    it('clearAllFilters removes it', () => {
+      mockRouterState.location.search = '?q=a&f_unit=package'
+      const { result } = renderHook(() => useUrlSearchAndFilters())
+      act(() => {
+        result.current.clearAllFilters()
+      })
+      expect(callArgs(mockHistoryReplace.mock, 0)[0]).toBe('/?q=a')
+    })
+  })
 })
