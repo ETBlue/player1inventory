@@ -49,6 +49,10 @@ describe('EntitySwitcher', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Milk shelf' }),
     ).toBeInTheDocument()
+    // The heading's TEXT is the name only too (E2E `toHaveText` reads it)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      /^Milk shelf$/,
+    )
     const trigger = screen.getByRole('button', { name: 'Milk shelf' })
     expect(trigger).toHaveAccessibleDescription('Switch to another shelf')
   })

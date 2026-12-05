@@ -1,5 +1,6 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Command,
@@ -75,8 +76,9 @@ export function entryMatches(entry: EntitySwitcherEntry, query: string) {
  *
  * Render it INSIDE the page `<h1>`. The heading's text and the button's name
  * are both the entity name (WCAG 2.5.3 Label in Name). The hint ("Switch to
- * another shelf") is a `hidden` span named by `aria-describedby`: hidden text
- * is read as the button's description but is not part of the heading's name.
+ * another shelf") is a `hidden` span named by `aria-describedby`, rendered in
+ * a portal to the body: read as the button's description, and not part of
+ * the heading's text or name.
  *
  * The popover is a `cmdk` list with a search box at the top. Filtering is
  * ours (`shouldFilter={false}`), so the rows keep the order they were given
@@ -116,6 +118,16 @@ export function EntitySwitcher({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
+      {/* The hint lives OUTSIDE the h1 (a portal to the body), so the
+          heading's text is the entity name only. Inside it, a `hidden` span
+          was still part of the h1's textContent ("Fruit ShelfSwitch to
+          another shelf"), which E2E `toHaveText` reads. */}
+      {createPortal(
+        <span id={hintId} hidden>
+          {t(`entitySwitcher.${kind}.hint`)}
+        </span>,
+        document.body,
+      )}
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -133,9 +145,6 @@ export function EntitySwitcher({
             aria-hidden="true"
             className="size-4 shrink-0 opacity-70"
           />
-          <span id={hintId} hidden>
-            {t(`entitySwitcher.${kind}.hint`)}
-          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent
