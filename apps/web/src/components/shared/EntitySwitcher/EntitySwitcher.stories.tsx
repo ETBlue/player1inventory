@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
+import { TagColor } from '@/types'
 import { EntitySwitcher, type EntitySwitcherGroup } from './EntitySwitcher'
 
 const meta: Meta<typeof EntitySwitcher> = {
@@ -34,15 +35,20 @@ const TAGS: EntitySwitcherGroup[] = [
     id: 'category',
     heading: 'Category',
     entries: [
-      { id: 'dairy', label: 'Dairy' },
-      { id: 'cheese', label: 'Cheese', depth: 1 },
-      { id: 'fruit', label: 'Fruit' },
+      { id: 'dairy', label: 'Dairy', color: TagColor.teal },
+      { id: 'cheese', label: 'Cheese', depth: 1, color: TagColor.teal },
+      { id: 'brie', label: 'Brie', depth: 2, color: TagColor.teal },
+      { id: 'milk', label: 'Milk', depth: 1, color: TagColor.teal },
+      { id: 'fruit', label: 'Fruit', color: TagColor.teal },
     ],
   },
   {
     id: 'storage',
     heading: 'Storage',
-    entries: [{ id: 'freezer', label: 'Freezer' }],
+    entries: [
+      { id: 'freezer', label: 'Freezer', color: TagColor.indigo },
+      { id: 'fridge', label: 'Fridge', color: TagColor.indigo },
+    ],
   },
 ]
 
@@ -85,7 +91,7 @@ export const TagsGroupedByType: Story = {
     <Stateful
       kind="tag"
       groups={TAGS}
-      start="dairy"
+      start="cheese"
       nameClassName="capitalize"
     />
   ),

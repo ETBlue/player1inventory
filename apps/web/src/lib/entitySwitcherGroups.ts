@@ -62,7 +62,8 @@ export function rowSwitcherGroups(
 /**
  * The switcher of a Settings tag page: one group per tag type, as Settings ›
  * Tags groups them (`tagListGroups`), with the tag type's name as the
- * heading. A child tag is indented by its depth. A type with no tag is left
+ * heading. A child tag is indented by its depth. Each tag carries its tag
+ * type's color, so it shows as a colored pill. A type with no tag is left
  * out.
  */
 export function tagSwitcherGroups(
@@ -74,8 +75,9 @@ export function tagSwitcherGroups(
     .map((group) => ({
       id: group.tagType.id,
       heading: displayName(group.tagType),
-      entries: group.tags.map((tag) =>
-        switcherEntry(tag, displayName, tag.depth),
-      ),
+      entries: group.tags.map((tag) => ({
+        ...switcherEntry(tag, displayName, tag.depth),
+        color: group.tagType.color,
+      })),
     }))
 }
