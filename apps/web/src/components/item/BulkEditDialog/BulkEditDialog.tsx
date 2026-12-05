@@ -49,9 +49,12 @@ import {
   mergeRecipeUpdates,
   numbersEnabled,
   numberUnitLabel,
+  packedMustBeWhole,
+  packedUnitLabel,
   plansForConsumableOff,
   plansForConsumeAmount,
   stockConversionsFromPlans,
+  unpackedAllowed,
   wholeNumbersOnly,
 } from '@/lib/bulkItemEdit'
 import { isBulkLimitError, MAX_BULK_CONVERSIONS } from '@/lib/bulkUpdateErrors'
@@ -67,12 +70,17 @@ import {
   type StockSettingsValues,
 } from '@/lib/itemSettingsChange'
 import type { ExpirationMode, LocalizedNames, RecipeItem } from '@/types'
+import { isConsumable } from '@/types'
 
 // The bulk edit dialog (design docs/features/items/2026-12-05-bulk-edit-items-design.md,
 // decisions B8 to B19, B21, B22; plan task B.5). One dialog for many items,
 // with quick edit's fields: "At {location}" (Target, Refill, Active here),
 // Stock Settings (Consumable, Package Unit, Amount per Consume) and Advanced
 // Stock Settings (the expiration fields only).
+//
+// Bulk edit polish PR C (docs/features/items/2026-12-05-bulk-edit-polish-design.md,
+// BP17 to BP19): "At {location}" starts with Packed (or Amount) and
+// Unpacked. Each item whose amount changes gets a stock count log row.
 //
 // Every field starts "not changed". It shows the value every picked item
 // holds, or Mixed (`bulkFieldState`). A change makes it "changed", with a
@@ -97,6 +105,8 @@ export interface BulkEditDialogProps {
 // The fields the person changed. A key that is present is "changed"; the
 // numbers are kept as the typed text ('' while typed, '1.').
 interface Draft {
+  packedQuantity?: string
+  unpackedQuantity?: string
   targetQuantity?: string
   refillThreshold?: string
   isActive?: boolean
@@ -132,7 +142,10 @@ interface Pending {
 }
 
 // The label keys of the changed fields, for the confirm.
+// Packed's label is "Amount" when no item is consumable (see `packedLabelKey`).
 const AT_LOCATION_FIELDS: [keyof BulkChanges, string][] = [
+  ['packedQuantity', 'pantry.bulkEdit.packedField'],
+  ['unpackedQuantity', 'pantry.bulkEdit.unpackedField'],
   ['targetQuantity', 'pantry.bulkEdit.targetField'],
   ['refillThreshold', 'pantry.bulkEdit.refillField'],
   ['isActive', 'items.form.isActive.label'],
@@ -148,6 +161,21 @@ const CATALOG_FIELDS: (keyof BulkChanges)[] = [
 
 // The confirm lists at most this many names, then "and {n} more" (B15).
 const NAMES_SHOWN = 10
+
+// One stock field ("Amount") when no item is consumable, like quick edit;
+// else "Packed" (BP18). A non-consumable item counts whole pieces.
+function packedLabelKey(items: readonly BulkItem[]): string {
+  return items.length > 0 && items.every((item) => !isConsumable(item))
+    ? 'pantry.bulkEdit.amountField'
+    : 'pantry.bulkEdit.packedField'
+}
+
+// The number fields of "At {location}"
+type NumberField =
+  | 'packedQuantity'
+  | 'unpackedQuantity'
+  | 'targetQuantity'
+  | 'refillThreshold'
 
 function numberOf(text: string): number {
   return text.trim() === '' ? Number.NaN : Number(text)
@@ -225,13 +253,16 @@ export function BulkEditDialog({
   }
 
   // B12: a Consumable change turns the three numbers off, and drops what
-  // was typed in them, so two sources never set one number.
+  // was typed in them, so two sources never set one number. The amounts go
+  // too (BP19): the server refuses them with a stock conversion.
   function changeConsumable(checked: boolean) {
     setDraft((current) => {
       const {
         targetQuantity: _t,
         refillThreshold: _r,
         consumeAmount: _c,
+        packedQuantity: _p,
+        unpackedQuantity: _u,
         ...rest
       } = current
       return { ...rest, consumable: checked }
@@ -262,9 +293,37 @@ export function BulkEditDialog({
       ? 1
       : sameConsume
 
+  // The amounts (BP18, BP19). Off while Consumable changes. Packed needs no
+  // shared tracking unit (a package is a package); Unpacked shows only when
+  // every item is consumable and tracked in one unit, in that unit.
+  const amountsOn = !consumableChanged
+  const showUnpacked = unpackedAllowed(items)
+  const allNotConsumable =
+    packedLabelKey(items) === 'pantry.bulkEdit.amountField'
+  const packedUnit = packedUnitLabel(items, language)
+  const packedUnitText =
+    packedUnit.kind === 'unit' ? packedUnit.unit : t('pantry.bulkEdit.packs')
+  const packedWhole = packedMustBeWhole(items)
+  const unpackedStep =
+    sameConsume !== undefined && sameConsume > 0 ? sameConsume : 1
+
   // The typed values, checked. A field with an error keeps Update off.
   const errors: Partial<Record<keyof Draft, string>> = {}
   const changes: BulkChanges = {}
+  if (amountsOn && draft.packedQuantity !== undefined) {
+    const n = numberOf(draft.packedQuantity)
+    if (!(n >= 0)) errors.packedQuantity = t('pantry.bulkEdit.numberError')
+    else if (packedWhole && !Number.isInteger(n))
+      errors.packedQuantity = t(
+        'items.detail.unitSwitchDialog.wholeNumberError',
+      )
+    else changes.packedQuantity = n
+  }
+  if (amountsOn && showUnpacked && draft.unpackedQuantity !== undefined) {
+    const n = numberOf(draft.unpackedQuantity)
+    if (!(n >= 0)) errors.unpackedQuantity = t('pantry.bulkEdit.numberError')
+    else changes.unpackedQuantity = n
+  }
   for (const field of ['targetQuantity', 'refillThreshold'] as const) {
     const text = draft[field]
     if (text === undefined || !numbersOn) continue
@@ -469,12 +528,24 @@ export function BulkEditDialog({
   // One number row of "At {location}": label, stepper, Reset, then the error
   // under it. A row of the quick edit grid (`StockNumberGrid`, decision BP13),
   // so the steppers line up the same way as in the quick edit dialog.
-  function numberRow(
-    field: 'targetQuantity' | 'refillThreshold',
-    labelKey: string,
-    decreaseKey: string,
-    increaseKey: string,
-  ) {
+  // `on`: the row may be changed; when it is off, the note says why.
+  function numberRow({
+    field,
+    labelKey,
+    decreaseKey,
+    increaseKey,
+    unit,
+    step,
+    on,
+  }: {
+    field: NumberField
+    labelKey: string
+    decreaseKey: string
+    increaseKey: string
+    unit: string
+    step: number
+    on: boolean
+  }) {
     const same = sameOf(field)
     // Off (B10, B12): the common value still shows, so the person can read it
     const text = draft[field] ?? (same === undefined ? '' : String(same))
@@ -482,7 +553,10 @@ export function BulkEditDialog({
     // and the Reset button, so the change is never silent (review L3).
     const value = Number.isFinite(numberOf(text)) ? numberOf(text) : 0
     const errorId = `${ids}-${field}-error`
-    const describedBy = [errors[field] && errorId, numbersNote && numbersNoteId]
+    const describedBy = [
+      errors[field] && errorId,
+      !on && numbersNote && numbersNoteId,
+    ]
       .filter(Boolean)
       .join(' ')
     const label = t(labelKey)
@@ -492,23 +566,21 @@ export function BulkEditDialog({
         label={
           <>
             {label}{' '}
-            {unitText && (
-              <span className="text-xs font-normal">({unitText})</span>
-            )}
+            {unit && <span className="text-xs font-normal">({unit})</span>}
           </>
         }
         control={
           <QuantityStepper
             value={value}
             onStep={(next) => change(field, String(next))}
-            step={numberStep}
+            step={step}
             decreaseLabel={t(decreaseKey)}
             increaseLabel={t(increaseKey)}
-            disabled={!numbersOn || isSaving}
-            mixed={numbersOn && mixedOf(field)}
+            disabled={!on || isSaving}
+            mixed={on && mixedOf(field)}
             inputProps={{
-              'aria-label': unitText ? `${label} (${unitText})` : label,
-              step: numberStep,
+              'aria-label': unit ? `${label} (${unit})` : label,
+              step,
               value: text,
               onChange: (e) => change(field, e.target.value),
               'aria-invalid': errors[field] ? true : undefined,
@@ -544,8 +616,18 @@ export function BulkEditDialog({
 
   // The confirm: the changed fields under their group heading (B15).
   const atLocationChanged = pending
-    ? AT_LOCATION_FIELDS.filter(([field]) => field in pending.changes)
+    ? AT_LOCATION_FIELDS.filter(([field]) => field in pending.changes).map(
+        ([field, key]): [keyof BulkChanges, string] => [
+          field,
+          field === 'packedQuantity' ? packedLabelKey(pending.items) : key,
+        ],
+      )
     : []
+  // BP19: an amount writes a stock count row per changed item
+  const amountChanged =
+    pending !== null &&
+    ('packedQuantity' in pending.changes ||
+      'unpackedQuantity' in pending.changes)
   const catalogGroups = pending
     ? changedSettingGroups(
         Object.fromEntries(
@@ -585,19 +667,57 @@ export function BulkEditDialog({
                 })}
               </p>
               <StockNumberGrid>
-                {numberRow(
-                  'targetQuantity',
-                  'pantry.bulkEdit.targetField',
-                  'pantry.quickUpdate.decreaseTarget',
-                  'pantry.quickUpdate.increaseTarget',
-                )}
-                {numberRow(
-                  'refillThreshold',
-                  'pantry.bulkEdit.refillField',
-                  'pantry.quickUpdate.decreaseRefill',
-                  'pantry.quickUpdate.increaseRefill',
-                )}
+                {numberRow({
+                  field: 'packedQuantity',
+                  labelKey: packedLabelKey(items),
+                  decreaseKey: allNotConsumable
+                    ? 'pantry.quickUpdate.decreaseAmount'
+                    : 'pantry.quickUpdate.decreasePacked',
+                  increaseKey: allNotConsumable
+                    ? 'pantry.quickUpdate.increaseAmount'
+                    : 'pantry.quickUpdate.increasePacked',
+                  unit: packedUnitText,
+                  step: 1,
+                  on: amountsOn,
+                })}
+                {showUnpacked &&
+                  numberRow({
+                    field: 'unpackedQuantity',
+                    labelKey: 'pantry.bulkEdit.unpackedField',
+                    decreaseKey: 'pantry.quickUpdate.decreaseUnpacked',
+                    increaseKey: 'pantry.quickUpdate.increaseUnpacked',
+                    // The tracking unit, the same as Target's
+                    unit: unitText,
+                    step: unpackedStep,
+                    on: amountsOn,
+                  })}
+                {numberRow({
+                  field: 'targetQuantity',
+                  labelKey: 'pantry.bulkEdit.targetField',
+                  decreaseKey: 'pantry.quickUpdate.decreaseTarget',
+                  increaseKey: 'pantry.quickUpdate.increaseTarget',
+                  unit: unitText,
+                  step: numberStep,
+                  on: numbersOn,
+                })}
+                {numberRow({
+                  field: 'refillThreshold',
+                  labelKey: 'pantry.bulkEdit.refillField',
+                  decreaseKey: 'pantry.quickUpdate.decreaseRefill',
+                  increaseKey: 'pantry.quickUpdate.increaseRefill',
+                  unit: unitText,
+                  step: numberStep,
+                  on: numbersOn,
+                })}
               </StockNumberGrid>
+              {/* BP18: the reason is visible text, not only a missing field.
+                  Not when no item is consumable: such an item has no
+                  opened stock at all, so there is nothing to explain. */}
+              {!showUnpacked && !allNotConsumable && (
+                <p className="text-xs text-foreground-muted">
+                  {t('pantry.bulkEdit.unpackedHidden')}
+                </p>
+              )}
               {numbersNote && (
                 <p id={numbersNoteId} className="text-xs text-foreground-muted">
                   {numbersNote}
@@ -914,6 +1034,11 @@ export function BulkEditDialog({
                           <li key={field}>{t(key)}</li>
                         ))}
                       </ul>
+                      {amountChanged && (
+                        <span className="block">
+                          {t('pantry.bulkEdit.logNote')}
+                        </span>
+                      )}
                     </div>
                   )}
                   {catalogGroups.map((group) => (

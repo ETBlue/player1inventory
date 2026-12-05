@@ -116,6 +116,46 @@ describe('useBulkUpdateItems — cloud mode', () => {
     expect(refetchSpy.mock.calls[0]?.[0]).toContain('ItemCountByRecipe')
   })
 
+  it('user setting Packed and Unpacked sends both, and the log reads are read again', async () => {
+    // Bulk edit polish PR C. The server writes a stock count row for each
+    // changed amount; the live LOG event never reaches the tab that made the
+    // change, so a mounted log list, its count and the last purchase dates
+    // are read again here (by name: only a mounted query is read again).
+    refetchSpy.mockClear()
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    await result.current.mutateAsync({
+      itemIds: ['item-a', 'item-b'],
+      stock: { packedQuantity: 2, unpackedQuantity: 0 },
+    })
+
+    expect(cloudServer.calls.useBulkUpdateItemsMutation).toStrictEqual([
+      {
+        input: {
+          itemIds: ['item-a', 'item-b'],
+          locationId: LOC_B,
+          stock: { packedQuantity: 2, unpackedQuantity: 0 },
+        },
+      },
+    ])
+    const list = refetchSpy.mock.calls[0]?.[0]
+    expect(list).toContain('ItemLogs')
+    expect(list).toContain('InventoryLogCountByItem')
+    expect(list).toContain('LastPurchaseDates')
+  })
+
+  it('user setting only Target gets no log read', async () => {
+    refetchSpy.mockClear()
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    await result.current.mutateAsync({
+      itemIds: ['item-a'],
+      stock: { targetQuantity: 3 },
+    })
+
+    expect(refetchSpy.mock.calls[0]?.[0]).not.toContain('ItemLogs')
+  })
+
   it('a refused bulk edit rejects', async () => {
     // Given the server refuses the request
     cloudServer.failing.add('useBulkUpdateItemsMutation')

@@ -913,3 +913,194 @@ describe('BulkEditDialog', () => {
     })
   })
 })
+
+// ── The amounts (bulk edit polish PR C, BP17 to BP19) ──
+
+const packedField = () =>
+  screen.getByRole('spinbutton', { name: /^(packed|amount) \(/i })
+const queryUnpackedField = () =>
+  screen.queryByRole('spinbutton', { name: /^unpacked \(/i })
+const UNPACKED_HIDDEN =
+  'Unpacked can be changed only when every item is consumable and tracked in one unit.'
+
+describe('BulkEditDialog amounts', () => {
+  it('user sees Packed Mixed when the rows differ, and a typed 2 is sent as packedQuantity only', async () => {
+    // Given two items with 1 and 3 packs here
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [
+        bulkItem('rice', { packedQuantity: 1 }),
+        bulkItem('beans', { packedQuantity: 3 }),
+      ],
+    })
+    expect(packedField()).toHaveValue(null)
+    expect(packedField()).toHaveAttribute('placeholder', 'Mixed')
+    expect(packedField()).toHaveAccessibleDescription(/mixed/i)
+
+    // When Packed is set to 2
+    await user.type(packedField(), '2')
+    await pressUpdateAndApply(user)
+
+    // Then only Packed is sent, at the active location
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0]).toStrictEqual({
+      itemIds: ['rice', 'beans'],
+      stock: { packedQuantity: 2 },
+      locationId: HOME,
+    })
+  })
+
+  it('user sees Packed and Unpacked at the top of the "At {location}" grid', () => {
+    renderDialog({ items: [bulkItem('rice'), bulkItem('beans')] })
+    const grid = targetField().closest('.grid') as HTMLElement
+    const inputs = within(grid).getAllByRole('spinbutton')
+    expect(inputs.map((i) => i.getAttribute('aria-label'))).toEqual([
+      'Packed (bag)',
+      'Unpacked (bag)',
+      'Target quantity (bag)',
+      'Refill threshold (bag)',
+    ])
+  })
+
+  it('user sees "Amount" when no item is consumable, "Packed" otherwise', () => {
+    const { unmount } = render(
+      <BulkEditDialog
+        items={[
+          bulkItem('hammer', { consumable: false }),
+          bulkItem('saw', { consumable: false }),
+        ]}
+        isOpen
+        onClose={vi.fn()}
+        access={editableAccess()}
+        onSave={vi.fn(async () => {})}
+      />,
+    )
+    expect(
+      screen.getByRole('spinbutton', { name: 'Amount (bag)' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Decrease amount' }),
+    ).toBeInTheDocument()
+    unmount()
+
+    renderDialog({
+      items: [bulkItem('rice'), bulkItem('hammer', { consumable: false })],
+    })
+    expect(
+      screen.getByRole('spinbutton', { name: 'Packed (bag)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees Unpacked hidden, with the reason, for items in g and ml', () => {
+    renderDialog({
+      items: [
+        gramsItem('flour'),
+        gramsItem('milk', { measurementUnitNames: { en: 'ml' } }),
+      ],
+    })
+    // Packed is there and on: a package is a package
+    expect(packedField()).toBeEnabled()
+    expect(queryUnpackedField()).not.toBeInTheDocument()
+    expect(screen.getByText(UNPACKED_HIDDEN)).toBeInTheDocument()
+  })
+
+  it('user sees Unpacked in g for two items in g, and can send it', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [gramsItem('flour'), gramsItem('sugar')],
+    })
+    const unpacked = screen.getByRole('spinbutton', { name: 'Unpacked (g)' })
+    expect(screen.queryByText(UNPACKED_HIDDEN)).not.toBeInTheDocument()
+
+    await user.clear(unpacked)
+    await user.type(unpacked, '0')
+    await pressUpdateAndApply(user)
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0].stock).toStrictEqual({
+      unpackedQuantity: 0,
+    })
+  })
+
+  it('user typing 1.5 packs with a non-consumable item sees the whole-number error, and Update is off', async () => {
+    const user = userEvent.setup()
+    renderDialog({
+      items: [bulkItem('rice'), bulkItem('hammer', { consumable: false })],
+    })
+    await user.clear(packedField())
+    await user.type(packedField(), '1.5')
+    expect(packedField()).toHaveAccessibleDescription(/whole number/i)
+    expect(packedField()).toBeInvalid()
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user who changes Consumable sees Packed and Unpacked off, and the typed amount dropped', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [bulkItem('rice'), bulkItem('beans')],
+    })
+    // Given Packed typed first
+    await user.clear(packedField())
+    await user.type(packedField(), '4')
+
+    // When Consumable is changed
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+
+    // Then both amounts are off with the note, and Packed shows the stored 1
+    expect(packedField()).toBeDisabled()
+    expect(packedField()).toHaveValue(1)
+    expect(packedField()).toHaveAccessibleDescription(
+      /change consumable first/i,
+    )
+    expect(
+      screen.getByRole('spinbutton', { name: /^unpacked \(/i }),
+    ).toBeDisabled()
+
+    // And the save sends no amount
+    await pressUpdateAndApply(user)
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0].stock).toBeUndefined()
+  })
+
+  it('user sees Packed in the "At {location}" group of the confirm, with the log note', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items: [bulkItem('rice'), bulkItem('beans')] })
+    await user.clear(packedField())
+    await user.type(packedField(), '2')
+    await user.click(updateButton())
+
+    const confirm = await screen.findByRole('alertdialog')
+    const group = within(confirm)
+      .getByRole('heading', { name: 'At Home' })
+      .closest('div') as HTMLElement
+    expect(within(group).getByRole('listitem')).toHaveTextContent('Packed')
+    expect(
+      within(confirm).getByText(
+        'Each item whose amount changes gets a stock count entry in its log.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('user who changes only Target sees no log note in the confirm', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items: [bulkItem('rice'), bulkItem('beans')] })
+    await user.clear(targetField())
+    await user.type(targetField(), '5')
+    await user.click(updateButton())
+    const confirm = await screen.findByRole('alertdialog')
+    // Something present first: the location group
+    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(
+      within(confirm).queryByText(/stock count entry/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('a household member sees Packed and Unpacked (B21)', () => {
+    renderDialog({
+      items: [bulkItem('rice'), bulkItem('beans')],
+      access: memberAccess(),
+    })
+    expect(packedField()).toBeEnabled()
+    expect(queryUnpackedField()).toBeEnabled()
+  })
+})

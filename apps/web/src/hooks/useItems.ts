@@ -1421,6 +1421,14 @@ export function toBulkUpdateItemsInput(
     if (input.stock.isActive !== undefined) {
       stock.isActive = input.stock.isActive
     }
+    // The amounts (bulk edit polish PR C). They need PR A's server: an older
+    // schema does not know them and refuses the whole request.
+    if (input.stock.packedQuantity !== undefined) {
+      stock.packedQuantity = input.stock.packedQuantity
+    }
+    if (input.stock.unpackedQuantity !== undefined) {
+      stock.unpackedQuantity = input.stock.unpackedQuantity
+    }
     out.locationId = stockLocationId
     out.stock = stock
   }
@@ -1494,6 +1502,9 @@ export function useBulkUpdateItems() {
         : undefined
       const pantryLocationId =
         stockLocationId ?? (await resolveCloudLocationId(input.locationId))
+      const amountWrite =
+        input.stock?.packedQuantity !== undefined ||
+        input.stock?.unpackedQuantity !== undefined
       await cloudBulk({
         variables: { input: toBulkUpdateItemsInput(input, stockLocationId) },
       })
@@ -1509,6 +1520,13 @@ export function useBulkUpdateItems() {
         ...(pantryLocationId === undefined
           ? []
           : stockListRefetches(pantryLocationId)),
+        // An amount write makes the server write stock count rows (bulk
+        // edit polish BP20). The live LOG event never reaches this tab, so
+        // the log reads are read again here, by NAME: only a mounted one is
+        // asked (the same as `useUpdateItem`'s `LastPurchaseDates`).
+        ...(amountWrite
+          ? ['ItemLogs', 'InventoryLogCountByItem', 'LastPurchaseDates']
+          : []),
       ])
     }
     return {

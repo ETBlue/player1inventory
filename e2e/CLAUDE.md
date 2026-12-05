@@ -2685,3 +2685,29 @@ button. `innerText` skips `display: none` and counts a plain text node, so it fa
 | Cancel's text as a plain text node (`SelectModeBar`) | 9: `Expected: ""`, `Received: "Cancel"` |
 | Done's text as a plain text node (`cooking.tsx`) | the cooking test: `Expected: ""`, `Received: "Done"` |
 
+**Bulk edit polish PR C (2026-12-05): Packed and its log rows.** Test 13, in `local` AND
+`cloud`: Jam (2 packs), Rice (2 packs, 0.5 opened) and Tea (3 packs) at My Home. Packed has
+"Mixed" in its description; it is set to 3; the confirm lists Packed with the log note.
+Read back from the backend (`stockCountLogs`: `itemLogs` in cloud, the `inventoryLogs` store
+in local): all three rows hold 3 packs, Rice keeps 0.5 opened, Jam and Rice each get ONE new
+`stockCount` row (+1; Rice's quantity is 3.5), Tea gets none. Jam's Log tab shows the row
+first.
+
+**Trap: the cloud seed writes a stock count row of its own.** `seedCloudFixture` writes each
+stock row through `upsertItemStock`, and that write logs any change of the amount (Jam's
+first log is +2). The local seed writes none. So the test reads each item's rows BEFORE the
+edit and compares with them; a plain "exactly one row" passed in `local` and failed in
+`cloud`.
+
+`a11y.spec.ts`: `scanBulkEdit` checks the Packed and Unpacked rows (Unpacked Mixed: 0 and
+0.5) in the dialog scan, and scans the confirm with the log note (step 2b, then Cancel).
+
+Measured 2026-12-05, the PR C files by path: `local` (`bulk-edit-items`, `item-logs`,
+`a11y`) 105 passed, 3 skipped, in 5.4 min (load average 118 at the start); `cloud`
+(`bulk-edit-items`, `item-logs`, `bulk-update-items-api`) 20 passed, 7 skipped, in 58 s.
+
+| Mutation | Red test, failure |
+|---|---|
+| the local batch never calls `db.inventoryLogs.add` for an amount write | 13 (`local`): `toEqual`, expected Jam's `{ delta: 1, quantity: 3 }`, received `[]` |
+| `bulkInput` never sends `packedQuantity` | 13 (`local`): the save is refused ("Nothing to change."), the confirm stays open: `toHaveCount(0)` at `applyBulkEdit` |
+

@@ -1,6 +1,6 @@
 # Design: bulk edit polish
 
-Date: 2026-12-05. Status: PR A (server) merged into `develop` as #497 (see *As built: PR A*); PR B (web polish) built (see *As built: PR B*); PR C 🔲 Pending.
+Date: 2026-12-05. Status: PR A (server) merged into `develop` as #497 and deployed in release #500 (see *As built: PR A*); PR B (web polish) merged as #498 and deployed in release #500 (see *As built: PR B*); PR C (web amounts) built on `feature/bulk-edit-amounts-web` (see *As built: PR C*).
 Branch: `feature/bulk-edit-polish`, from `develop` at `6c581408`.
 Brainstorming log (the request, the owner answers P1 to P6, the defaults):
 [`2026-12-05-brainstorming-bulk-edit-polish.md`](2026-12-05-brainstorming-bulk-edit-polish.md).
@@ -367,4 +367,24 @@ sticky), 13 header-row tests in `bulkSelect.test.tsx`, 2 in `BulkEditDialog.test
 The two `stackOnPhone` Tab order tests became one. E2E: `bulk-edit-items.spec.ts` test 7 rewritten
 (two rows and the bar at 320 px) and test 8 (the bar in row 1, Esc); `settings/tags.spec.ts` (the
 sticky Items toolbar); `a11y.spec.ts` (the shelf view in Select mode at 390 px).
+
+## As built: PR C (web amounts, 2026-12-05)
+
+Branch `feature/bulk-edit-amounts-web` (section 6 named it `feature/bulk-edit-polish-amounts`),
+from `develop` at `8ac8fba3`, after PR A was deployed (release #500). Plan tasks C.1 to C.6.
+
+| Part | As built |
+|---|---|
+| the rules (`lib/bulkItemEdit.ts`) | `BulkItem` and `bulkFieldValues` carry `packedQuantity` and `unpackedQuantity`, so both can be Mixed. `bulkInput` sends a changed amount in `stock` and drops it while Consumable changes. New: `unpackedAllowed` (every item consumable AND `numbersEnabled`, which is `sameTrackingUnit`), `packedMustBeWhole` (any item not consumable), `packedUnitLabel` (the shared PACKAGE unit name, else "packs"; a "g" item counts packages here too) |
+| the local batch (`bulkUpdateItemsBatch`) | section 5 as written. `STOCK_BULK_KEYS` holds the five keys; `writesAmounts` mirrors the server's; amounts with any conversion: `Error('Amounts cannot be sent with stock conversions.')`, checked before the transaction; Unpacked joins the same-unit check; the whole-packed rule is next to `checkStockNumbers`, not inside it (conversions share that function). With an amount write each item's row is read before and after `upsertItemStock`, and `db.inventoryLogs.add` follows, as in `updateItem`. Without one, no extra read |
+| the hook (`useBulkUpdateItems`) | `toBulkUpdateItemsInput` did NOT forward the two new keys; it does now. Cloud: after an amount write, `ItemLogs`, `InventoryLogCountByItem` and `LastPurchaseDates` are read again by name. Local: nothing new; `['items']` already covers the Log tab's key |
+| the dialog | BP18 and BP19 as written, with one change: the `unpackedHidden` line is left out when NO picked item is consumable. Such items have one "Amount" field and no opened stock at all (quick edit hides Unpacked for them with no line), so the line would explain a field that never exists for them. The new label keys are `pantry.bulkEdit.packedField` / `unpackedField` / `amountField` (no unit in the text; the unit is a separate span, like Target), not the `pantry.quickUpdate.*Field` keys BP18 names |
+| i18n | the five keys of section 9; the TW texts are still drafts for the owner |
+| E2E | `bulk-edit-items.spec.ts` test 13 (local and cloud). The cloud seed writes a stock count row of its own (it uses `upsertItemStock`), so the test compares the log with the rows read before the edit. `a11y.spec.ts`: the bulk edit scan checks the Packed and Unpacked rows and scans the confirm with the log note (light, dark, mobile) |
+
+Known gaps:
+
+- The whole-packed rule is in bulk only, on both sides. `upsertItemStock` (quick edit) still
+  trusts the web (section 12).
+- No E2E test types Unpacked for a mix that hides it; the unit tests cover it.
 

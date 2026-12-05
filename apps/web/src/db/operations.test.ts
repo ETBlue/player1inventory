@@ -7,7 +7,12 @@ import {
   UnitsDifferError,
 } from '@/lib/bulkUpdateErrors'
 import { NotConsumableError } from '@/lib/recipeConsumables'
-import { cartIdFor, DEFAULT_LOCATION_ID, TagColor } from '../types'
+import {
+  cartIdFor,
+  DEFAULT_LOCATION_ID,
+  STOCK_COUNT_LOG_KEY,
+  TagColor,
+} from '../types'
 import { db } from './index'
 
 // `noUncheckedIndexedAccess` is on, so a `.get()` result and an array index are
@@ -4820,5 +4825,226 @@ describe('bulkUpdateItemsBatch', () => {
         settings: { consumable: true },
       }),
     ).rejects.toBeInstanceOf(BulkLimitError)
+  })
+
+  // ── The amounts (bulk edit polish PR C, design section 5, BP20) ──
+
+  // Three package items at Home with 1, 2 and 5 packs, and a fourth item
+  // that is not picked.
+  const seedAmounts = async () => {
+    const home = await createLocation('Home')
+    const make = (name: string, packedQuantity: number, extra = {}) =>
+      createItem(
+        {
+          name,
+          tagIds: [],
+          packageUnit: 'can',
+          targetUnit: 'package',
+          consumeAmount: 1,
+          targetQuantity: 4,
+          refillThreshold: 1,
+          packedQuantity,
+          ...extra,
+        },
+        home.id,
+      )
+    const beans = await make('Beans', 1)
+    const corn = await make('Corn', 2)
+    const peas = await make('Peas', 5)
+    const tuna = await make('Tuna', 3)
+    return { home, beans, corn, peas, tuna }
+  }
+
+  const logsOf = (itemId: string) =>
+    db.inventoryLogs.where('itemId').equals(itemId).toArray()
+
+  it('user setting Packed gets one stock count row per changed item, none for an unchanged one', async () => {
+    // Given Beans 1, Corn 2 and Peas 5 packs at Home, and Tuna not picked
+    const seed = await seedAmounts()
+
+    // When Packed is set to 2 for the three picked items
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.beans.id, seed.corn.id, seed.peas.id],
+      locationId: seed.home.id,
+      stock: { packedQuantity: 2 },
+    })
+
+    // Then every picked row holds 2 packs
+    for (const item of [seed.beans, seed.corn, seed.peas]) {
+      expect(await stockAt(item.id, seed.home.id)).toMatchObject({
+        packedQuantity: 2,
+      })
+    }
+    // And Beans and Peas each got one stock count row with their own delta
+    expect(await logsOf(seed.beans.id)).toMatchObject([
+      {
+        logKey: STOCK_COUNT_LOG_KEY,
+        locationId: seed.home.id,
+        delta: 1,
+        quantity: 2,
+      },
+    ])
+    expect(await logsOf(seed.peas.id)).toMatchObject([
+      {
+        logKey: STOCK_COUNT_LOG_KEY,
+        locationId: seed.home.id,
+        delta: -3,
+        quantity: 2,
+      },
+    ])
+    // And Corn, already at 2, and Tuna, not picked, got none
+    expect(await logsOf(seed.corn.id)).toEqual([])
+    expect(await logsOf(seed.tuna.id)).toEqual([])
+    expect((await stockAt(seed.tuna.id, seed.home.id)).packedQuantity).toBe(3)
+  })
+
+  it('user setting Unpacked gets a delta in packages, from the package size', async () => {
+    // Given Flour: 1 pack of 500 g and 250 g opened at Home (1.5 packs)
+    const seed = await seedBulk()
+
+    // When Unpacked is set to 0
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.flour.id],
+      locationId: seed.home.id,
+      stock: { unpackedQuantity: 0 },
+    })
+
+    // Then the row has no opened stock, and the log says −0.5 packs, 1 left
+    expect(await stockAt(seed.flour.id, seed.home.id)).toMatchObject({
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+    })
+    expect(await logsOf(seed.flour.id)).toMatchObject([
+      { logKey: STOCK_COUNT_LOG_KEY, delta: -0.5, quantity: 1 },
+    ])
+  })
+
+  it('user setting only Target gets no log row', async () => {
+    const seed = await seedAmounts()
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.beans.id, seed.peas.id],
+      locationId: seed.home.id,
+      stock: { targetQuantity: 6 },
+    })
+    expect(await db.inventoryLogs.count()).toBe(0)
+  })
+
+  it('user cannot send amounts with stock conversions: nothing is written', async () => {
+    // Given a bulk edit that turns Consumable off (with a conversion row)
+    // and also sets Packed
+    const seed = await seedAmounts()
+    const before = await snapshot()
+
+    const result = bulkUpdateItemsBatch({
+      itemIds: [seed.beans.id],
+      settings: { consumable: false },
+      locationId: seed.home.id,
+      stock: { packedQuantity: 3 },
+      stockConversions: [
+        {
+          itemId: seed.beans.id,
+          locationId: seed.home.id,
+          quantities: { unpackedQuantity: 0 },
+        },
+      ],
+    })
+
+    // Then it is refused, and no table changed, the log included
+    await expect(result).rejects.toThrow(
+      'Amounts cannot be sent with stock conversions.',
+    )
+    expect(await snapshot()).toEqual(before)
+    expect(await db.inventoryLogs.count()).toBe(0)
+  })
+
+  it('user cannot give a non-consumable item opened stock or a fraction of a pack', async () => {
+    // Given Beans is not consumable
+    const seed = await seedAmounts()
+    await db.items.update(seed.beans.id, { consumable: false })
+    const before = await snapshot()
+
+    // When Unpacked 2 or Packed 1.5 is sent for it
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.beans.id, seed.corn.id],
+        locationId: seed.home.id,
+        stock: { unpackedQuantity: 2 },
+      }),
+    ).rejects.toThrow('unpackedQuantity must be 0 for a non-consumable item')
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.beans.id, seed.corn.id],
+        locationId: seed.home.id,
+        stock: { packedQuantity: 1.5 },
+      }),
+    ).rejects.toThrow(
+      'packedQuantity must be a whole number for a non-consumable item',
+    )
+
+    // Then nothing was written
+    expect(await snapshot()).toEqual(before)
+    expect(await db.inventoryLogs.count()).toBe(0)
+    // And a whole number of packs is fine for it
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.beans.id, seed.corn.id],
+      locationId: seed.home.id,
+      stock: { packedQuantity: 1 },
+    })
+    expect(await logsOf(seed.corn.id)).toMatchObject([{ delta: -1 }])
+  })
+
+  it('user cannot set one Unpacked for items in grams and in millilitres', async () => {
+    const seed = await seedBulk()
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.flour.id, seed.milk.id],
+        locationId: seed.home.id,
+        stock: { unpackedQuantity: 0 },
+      }),
+    ).rejects.toBeInstanceOf(UnitsDifferError)
+  })
+
+  it('user can set one Packed for items in grams and in millilitres', async () => {
+    // A package is a package, whatever the item is tracked in
+    const seed = await seedBulk()
+    await bulkUpdateItemsBatch({
+      itemIds: [seed.flour.id, seed.milk.id],
+      locationId: seed.home.id,
+      stock: { packedQuantity: 3 },
+    })
+    expect((await stockAt(seed.milk.id, seed.home.id)).packedQuantity).toBe(3)
+  })
+
+  it('user loses the log rows too when a later write fails', async () => {
+    // Given a bulk edit of Packed with a recipe list, and the recipe write
+    // fails AFTER the stock rows and their log rows were written
+    const seed = await seedBulk()
+    const before = await snapshot()
+    const spy = vi.spyOn(db.recipes, 'update').mockImplementation((() => {
+      throw new Error('recipe write failed')
+    }) as unknown as typeof db.recipes.update)
+
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [seed.rice.id, seed.salt.id],
+        settings: { consumeAmount: 2 },
+        locationId: seed.home.id,
+        stock: { packedQuantity: 7 },
+        recipeUpdates: [
+          {
+            recipeId: seed.soup.id,
+            items: [
+              { itemId: seed.salt.id, defaultAmount: 2 },
+              { itemId: seed.rice.id, defaultAmount: 4 },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow('recipe write failed')
+    spy.mockRestore()
+
+    // Then nothing committed: no stock change and no log row
+    expect(await snapshot()).toEqual(before)
+    expect(await db.inventoryLogs.count()).toBe(0)
   })
 })
