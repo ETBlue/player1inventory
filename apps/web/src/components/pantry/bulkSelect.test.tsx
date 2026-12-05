@@ -502,6 +502,100 @@ describe.each(views)('$name Select mode', (view) => {
   })
 })
 
+// The two header rows (bulk edit polish, design BP1 to BP3, BP7 and BP8).
+// The header is `ListHeaderRows`: row 1 (or the Select mode bar), row 2,
+// one line. Row 2 is the `Toolbar` that holds the sort button.
+const sortButton = () =>
+  screen.getByRole('button', { name: 'Sort by criteria' })
+const row2Of = () => sortButton().closest('.px-3') as HTMLElement
+const headerOf = () => row2Of().parentElement as HTMLElement
+
+describe.each(views)('$name header rows', (view) => {
+  it('user sees Select as the last button of row 2, after the search button', async () => {
+    await makeItem('Milk')
+    renderAt(await view.path())
+    const select = await screen.findByRole('button', { name: 'Select' })
+    const row2 = row2Of()
+    expect(row2).toContainElement(select)
+    const buttons = within(row2).getAllByRole('button')
+    expect(buttons[buttons.length - 1]).toBe(select)
+    // Row 2 has no background and no border; the 1px line follows it
+    expect(row2).toHaveClass('bg-transparent', 'border-none')
+    expect(headerOf().lastElementChild).toHaveClass('h-px')
+  })
+
+  it('user sees the Select mode bar in place of row 1, and row 2 stays', async () => {
+    // Given two items, one picked
+    await makeItem('Milk')
+    await makeItem('Bread')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    const select = await screen.findByRole('button', { name: 'Select' })
+    const header = headerOf()
+    const row1 = header.firstElementChild as HTMLElement
+    expect(row1).toHaveClass('bg-background-surface', 'border-b-2')
+    const row1Buttons = within(row1).getAllByRole('button')
+    expect(row1Buttons.length).toBeGreaterThan(0)
+
+    // When Select mode is on and Milk is picked
+    await user.click(select)
+    await user.click(screen.getByText('Milk'))
+
+    // Then the bar is the first row of the header, and row 1's buttons
+    // (switcher, view toggle or Back, Add) are gone
+    const bar = selectBar() as HTMLElement
+    expect(header.firstElementChild).toBe(bar)
+    for (const button of row1Buttons) expect(button).not.toBeInTheDocument()
+    expect(within(bar).getByText('1 selected')).toBeInTheDocument()
+    for (const name of ['Select all shown', 'Cancel', 'Edit']) {
+      expect(within(bar).getByRole('button', { name })).toBeInTheDocument()
+    }
+    // Row 2 stays (owner answer P3)
+    expect(header).toContainElement(sortButton())
+    expect(header).toContainElement(
+      screen.getByRole('button', { name: 'Select' }),
+    )
+  })
+
+  it('user sees no bottom bar, and the bar buttons at the default size', async () => {
+    await makeItem('Milk')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    const bar = selectBar() as HTMLElement
+
+    // No bar with the old top line at the bottom of the page
+    expect(document.querySelector('.border-t-2')).toBeNull()
+
+    // Select all shown has the regular outline look, like Cancel
+    const selectAll = within(bar).getByRole('button', {
+      name: 'Select all shown',
+    })
+    const cancel = within(bar).getByRole('button', { name: 'Cancel' })
+    expect(selectAll.className).toBe(cancel.className)
+    // No bar button has the small size (h-7)
+    for (const button of within(bar).getAllByRole('button')) {
+      expect(button).not.toHaveClass('h-7')
+      expect(button).toHaveClass('h-8')
+    }
+  })
+})
+
+describe('shelf view header line', () => {
+  it('user sees the line under row 2 outside the scroll area', async () => {
+    await makeItem('Milk')
+    await makeItem('Bread')
+    renderAt(await views[1].path())
+    await screen.findByRole('button', { name: 'Select' })
+    const line = headerOf().lastElementChild as HTMLElement
+    expect(line).toHaveClass('h-px')
+    // The scroll area is the element that holds the cards
+    const scroll = screen.getByText('Milk').closest('.overflow-y-auto')
+    expect(scroll).not.toBeNull()
+    expect(scroll).not.toContainElement(line)
+  })
+})
+
 // The detail views show only the group's items. An item stocked here but
 // not in the group must stay out of Select all shown and out of the picks.
 const groupViews = [
@@ -580,49 +674,21 @@ describe('Pantry list card taps in Select mode', () => {
   })
 })
 
-// Final review of PR B, item 3: on a phone the toolbar has two rows
-// (`stackOnPhone`), so the DOM order (the Tab order) must follow the rows:
-// row 1 (switcher, view toggle, Select, Add) before row 2 (sort ... search).
-// From `sm` up it is one row, and Select and Add come last.
+// The Tab order follows the two rows at every width (bulk edit polish,
+// BP2; it replaced `stackOnPhone`, whose phone and wide tests are gone):
+// row 1 (switcher, view toggle, Add), then row 2 (sort ... search, Select).
 describe('Pantry list toolbar Tab order', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  function wide(matches: boolean) {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: matches && query === '(min-width: 40rem)',
-          media: query,
-          onchange: null,
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }) as unknown as MediaQueryList,
-    )
-  }
-
   const follows = (a: HTMLElement, b: HTMLElement) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-  it('user tabs to Select and Add before the sort buttons on a phone', async () => {
-    wide(false)
+  it('user tabs to Add before the sort buttons, and to Select after Search', async () => {
     await makeItem('Milk')
     renderAt('/')
     const select = await screen.findByRole('button', { name: 'Select' })
     const add = screen.getByRole('button', { name: 'Add item' })
     const sort = screen.getByRole('button', { name: 'Sort by criteria' })
-    expect(follows(select, sort)).toBe(true)
-    expect(follows(add, sort)).toBe(true)
-  })
-
-  it('user tabs to the sort buttons before Select and Add on a wider screen', async () => {
-    wide(true)
-    await makeItem('Milk')
-    renderAt('/')
-    const select = await screen.findByRole('button', { name: 'Select' })
     const search = screen.getByRole('button', { name: 'Toggle search' })
+    expect(follows(add, sort)).toBe(true)
     expect(follows(search, select)).toBe(true)
   })
 })

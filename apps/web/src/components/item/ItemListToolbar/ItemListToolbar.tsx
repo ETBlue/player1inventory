@@ -23,7 +23,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { SM_MEDIA_QUERY, useMediaQuery } from '@/hooks/useIsDesktop'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import {
@@ -77,11 +76,6 @@ interface ItemListToolbarProps {
   showSort?: boolean
   // When false: hides the search toggle button and the collapsible search input row. Default: true.
   showSearch?: boolean
-  // Below `sm` (phones), put the sort, relations, filters and search buttons
-  // in a second row, under `leading` and `children`. The Pantry list needs
-  // it: with Select and Add in one row, the buttons overlapped at 360 px and
-  // 320 px (bulk edit items, main session review M2 of tasks B.7 and B.8).
-  stackOnPhone?: boolean
 }
 
 export function ItemListToolbar({
@@ -106,16 +100,8 @@ export function ItemListToolbar({
   isCreating,
   showSort = true,
   showSearch = true,
-  stackOnPhone = false,
 }: ItemListToolbarProps) {
   const { t } = useTranslation()
-  // `stackOnPhone` below `sm`: `children` goes BEFORE the middle group in
-  // the DOM, so the Tab order follows the two rows (row 1: `leading`,
-  // `children`; row 2: sort ... search). From `sm` up the row is one, and
-  // `children` comes last again. Only the order changes; nothing is
-  // rendered twice (final review of PR B, item 3).
-  const isSmUp = useMediaQuery(SM_MEDIA_QUERY)
-  const childrenFirst = stackOnPhone && !isSmUp
   const childrenSlot = children && (
     <div className="flex items-center gap-2">{children}</div>
   )
@@ -189,17 +175,14 @@ export function ItemListToolbar({
     <>
       {/* Row 1: always visible toolbar */}
       <Toolbar
-        className={`grid ${stackOnPhone ? 'grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_auto]' : 'grid-cols-[1fr_auto_auto]'} gap-2 ${variant === 'row2' ? 'bg-transparent border-none' : ''} ${className !== undefined ? className : ''}`}
+        className={`grid grid-cols-[1fr_auto_auto] gap-2 ${variant === 'row2' ? 'bg-transparent border-none' : ''} ${className !== undefined ? className : ''}`}
       >
         {leading && <div className="flex items-center gap-2">{leading}</div>}
-        {childrenFirst && childrenSlot}
 
         {/* Smaller gaps below `lg`: on a 390 px phone the pantry list row
             (with Select and Add, bulk edit items task B.7) is full, and the
             sort trigger must keep 24 px (WCAG 2.5.8, target-size). */}
-        <div
-          className={`flex items-center gap-1 lg:gap-2 truncate ${stackOnPhone ? 'col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto' : ''}`}
-        >
+        <div className="flex items-center gap-1 lg:gap-2 truncate">
           {showSort && (
             <div className="flex items-center gap-1 lg:gap-2 lg:ml-2 truncate">
               <span className="hidden lg:inline text-sm text-foreground-muted">
@@ -315,7 +298,7 @@ export function ItemListToolbar({
           )}
         </div>
 
-        {!childrenFirst && childrenSlot}
+        {childrenSlot}
       </Toolbar>
 
       {/* Row 2: filters — disabled while searching */}

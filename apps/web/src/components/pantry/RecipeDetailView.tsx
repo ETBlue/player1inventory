@@ -9,10 +9,10 @@ import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
-import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { useItems, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
@@ -329,66 +329,87 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const inactiveDisplayed = displayedItems.filter((item) => isInactive(item))
 
   return (
-    <div className="h-[100cqh] grid grid-rows-[auto_1fr_auto]">
-      <div>
-        {/* Two rows (bulk edit items, design B2, owner Q1). Row 1: the
-            location switcher (phone), Back, the title and the settings link.
-            Row 2: the item list toolbar (sort, relations, search). */}
-        <Toolbar className="border-b-1">
-          {/* Leftmost, ahead of the back button — the placement every
+    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+      {/* Two rows (bulk edit items, design B2, owner Q1; bulk edit polish
+          BP1, BP3). Row 1: the location switcher (phone), Back, the title and
+          the settings link. Row 2: the item list toolbar (sort, relations,
+          search) with Select at its end. In Select mode the bar takes the
+          place of row 1 (BP7); row 2 stays (P3). */}
+      <ListHeaderRows
+        row1={
+          <>
+            {/* Leftmost, ahead of the back button — the placement every
               other toolbar uses (shopping, cooking, pantry group views). */}
-          <LocationSwitcher className="lg:hidden" />
-          <Button
-            variant="neutral-ghost"
-            size="icon"
-            className="lg:w-auto lg:mr-3 flex-shrink-0"
-            onClick={() => navigate({ to: '/', search: { groupBy: 'recipe' } })}
-            aria-label={t('common.goBack')}
-          >
-            <ArrowLeft />
-            <span className="hidden lg:inline">{t('common.goBack')}</span>
-          </Button>
-          <h1 className="flex-1 min-w-0 text-base font-regular truncate capitalize">
-            {title}
-          </h1>
-          {!isUnsorted && (
-            <Link
-              to="/settings/household/recipes/$id"
-              params={{ id: recipeId }}
-              aria-label={t('pantry.detail.recipeSettings')}
+            <LocationSwitcher className="lg:hidden" />
+            <Button
+              variant="neutral-ghost"
+              size="icon"
+              className="lg:w-auto lg:mr-3 flex-shrink-0"
+              onClick={() =>
+                navigate({ to: '/', search: { groupBy: 'recipe' } })
+              }
+              aria-label={t('common.goBack')}
             >
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                tabIndex={-1}
-                aria-hidden={true}
+              <ArrowLeft />
+              <span className="hidden lg:inline">{t('common.goBack')}</span>
+            </Button>
+            <h1 className="flex-1 min-w-0 text-base font-regular truncate capitalize">
+              {title}
+            </h1>
+            {!isUnsorted && (
+              <Link
+                to="/settings/household/recipes/$id"
+                params={{ id: recipeId }}
+                aria-label={t('pantry.detail.recipeSettings')}
               >
-                <Settings />
-              </Button>
-            </Link>
-          )}
-        </Toolbar>
-        <ItemListToolbar
-          className="border-b-1"
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={handleSortChange}
-          isRelationsToggleEnabled={true}
-          hideFiltersToggle={true}
-          items={inScopeItems}
-        >
-          {/* Select mode writes stock here: the location right (design B3) */}
-          {canEditHere && (
-            <SelectModeButton
-              active={bulk.active}
-              onToggle={bulk.active ? bulk.end : bulk.start}
+                <Button
+                  variant="neutral-ghost"
+                  size="icon"
+                  tabIndex={-1}
+                  aria-hidden={true}
+                >
+                  <Settings />
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+        selectBar={
+          bulk.active ? (
+            <SelectModeBar
+              count={bulk.pickedIds.length}
+              // The shown main and "Inactive here" rows; never the search tail
+              // (design B4, B6)
+              onSelectAllShown={() =>
+                bulk.selectAllShown(displayedItems.map((item) => item.id))
+              }
+              onCancel={bulk.end}
+              onEdit={bulk.openDialog}
             />
-          )}
-        </ItemListToolbar>
-      </div>
+          ) : undefined
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={handleSortChange}
+            isRelationsToggleEnabled={true}
+            hideFiltersToggle={true}
+            items={inScopeItems}
+          >
+            {/* Select mode writes stock here: the location right (design B3) */}
+            {canEditHere && (
+              <SelectModeButton
+                active={bulk.active}
+                onToggle={bulk.active ? bulk.end : bulk.start}
+              />
+            )}
+          </ItemListToolbar>
+        }
+      />
 
       <div className="overflow-y-auto">
-        <div className="h-px bg-accessory-default" />
         <div className="flex flex-col gap-px">
           {activeDisplayed.map(renderItemCard)}
           {inactiveDisplayed.length > 0 && (
@@ -452,18 +473,6 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
           )}
         </div>
       </div>
-      {bulk.active && (
-        <SelectModeBar
-          count={bulk.pickedIds.length}
-          // The shown main and "Inactive here" rows; never the search tail
-          // (design B4, B6)
-          onSelectAllShown={() =>
-            bulk.selectAllShown(displayedItems.map((item) => item.id))
-          }
-          onCancel={bulk.end}
-          onEdit={bulk.openDialog}
-        />
-      )}
       {bulk.dialogOpen && (
         <BulkEditDialog
           items={bulk.pickedItems}
