@@ -135,7 +135,7 @@ the bulk-only whole-packed rule for an item that ends not consumable
 `@p1i/types`, as `itemStock.resolver.ts` does.
 
 **What:** design section 4, *The transaction* and *Live events*: for an amount write, the
-lock (`$queryRaw … ORDER BY id FOR UPDATE`, `Prisma.join` for the id list), before rows,
+lock (`$queryRaw … ORDER BY "itemId" COLLATE "C" FOR UPDATE`, `Prisma.join` for the id list; `itemId` order, the order of `consumeRecipes` and `checkout`), before rows,
 `updateMany`, after rows, the package sizes read after the settings write, one
 `createMany` of log rows. Then `publishChange(ctx, ['STOCK', 'LOG'], [{ locationId }])` when
 a log row was written, else the old `STOCK` call. The test file's `$queryRaw` stub: copy the

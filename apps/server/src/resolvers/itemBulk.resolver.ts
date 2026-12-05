@@ -481,9 +481,15 @@ export const itemBulkResolvers: Resolvers = {
           // An amount write (bulk edit polish, design section 4) is a stock
           // count, like a quick edit save (`upsertItemStock`). Six queries,
           // however many items:
-          // 1. lock the rows, `ORDER BY id`, so two bulk calls on the same
-          //    rows lock in one order and cannot deadlock, and the second
-          //    one's `delta` starts from the first one's total;
+          // 1. lock the rows in `itemId` order (one row per item here, so the
+          //    order is complete). `consumeRecipes` and `checkout` also write
+          //    stock rows in `itemId` order, so a bulk call, a cook and a
+          //    checkout on the same items lock in one order and cannot
+          //    deadlock (40P01, Prisma P2034). `COLLATE "C"` compares bytes,
+          //    as their JavaScript `<` sort does; the database's default
+          //    collation may sort `-` or capitals differently. The second
+          //    of two bulk calls then reads the first one's total for its
+          //    `delta`;
           // 2. read the rows before; 3. write; 4. read the rows after;
           // 5. read each item's `amountPerPackage`, AFTER the settings write
           //    above, as `upsertItemStock` reads it after the item save;
@@ -496,7 +502,7 @@ export const itemBulkResolvers: Resolvers = {
             if (!amountWrite) {
               await tx.itemStock.updateMany({ where, data: stockData })
             } else {
-              await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" IN (${Prisma.join(stockItemIds)}) AND "locationId" = ${stockLocationId} ORDER BY id FOR UPDATE`
+              await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" IN (${Prisma.join(stockItemIds)}) AND "locationId" = ${stockLocationId} ORDER BY "itemId" COLLATE "C" FOR UPDATE`
               const before = new Map((await tx.itemStock.findMany({ where })).map((row) => [row.itemId, row]))
               await tx.itemStock.updateMany({ where, data: stockData })
               const after = await tx.itemStock.findMany({ where })

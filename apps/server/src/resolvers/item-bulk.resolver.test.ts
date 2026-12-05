@@ -836,7 +836,7 @@ describe('bulkUpdateItems: the amount write and its logs (bulk edit polish)', ()
     expect(probe.calls).toEqual([])
   })
 
-  it('the lock, the reads and the log write run inside the transaction, the lock first, ordered by id', async () => {
+  it('the lock, the reads and the log write run inside the transaction, the lock first, in itemId order', async () => {
     givenPacked()
     const findMany = prisma.itemStock.findMany.bind(prisma.itemStock)
     const spy = vi.spyOn(prisma.itemStock, 'findMany').mockImplementation((async (args: unknown) => {
@@ -867,7 +867,7 @@ describe('bulkUpdateItems: the amount write and its logs (bulk edit polish)', ()
       'logs in transaction',
     ])
     expect(probe.lockSql).toHaveLength(1)
-    expect(probe.lockSql[0]).toMatch(/FROM "ItemStock" WHERE "itemId" IN \(\?\) AND "locationId" = \? ORDER BY id FOR UPDATE/)
+    expect(probe.lockSql[0]).toMatch(/FROM "ItemStock" WHERE "itemId" IN \(\?\) AND "locationId" = \? ORDER BY "itemId" COLLATE "C" FOR UPDATE/)
   })
 
   it('a throw later in the transaction rolls the logs back', async () => {

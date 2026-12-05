@@ -20,7 +20,7 @@ import { makeGql } from '../utils/cloud'
 //   | 3    | a `manager` who is a `viewer` at Office sends a conversion at Office: FORBIDDEN, and nothing changed (owner answer O5) |
 //   | 4    | 200 items, one settings key, in one call (the time of the transaction is in `e2e-results/`) |
 //   | 5    | `updateItem` and `bulkUpdateItems` with `estimatedDueDays: null` clear the stored value (the bug fix of 2026-12-05, docs/features/items/2026-12-05-bug-update-item-null-does-not-clear.md) |
-//   | 6    | one call sets `packedQuantity` for 3 items at Home: each changed item gets ONE `stockCount` log with its own delta, the unchanged item none, Office none. The first real-SQL run of the row lock with an id list (`IN (…) ORDER BY id FOR UPDATE`, bulk edit polish plan task A.5). Then `unpackedQuantity` for a "g" and an "ml" item is refused and writes nothing |
+//   | 6    | one call sets `packedQuantity` for 3 items at Home: each changed item gets ONE `stockCount` log with its own delta, the unchanged item none, Office none. The first real-SQL run of the row lock with an id list (`IN (…) ORDER BY "itemId" COLLATE "C" FOR UPDATE`, bulk edit polish plan task A.5). Then `unpackedQuantity` for a "g" and an "ml" item is refused and writes nothing |
 //
 // | Person  | Household role | Home        | Office      |
 // |---------|----------------|-------------|-------------|
