@@ -39,9 +39,47 @@ Available sizes: `xs`, `sm`, `default` (h-8), `lg`, plus square icon sizes `icon
 | Where | Buttons |
 |---|---|
 | row 1 and row 2 of a list header | icon buttons (`size="icon"`), with the word from `lg` up. Toggles use `neutral` when on, `neutral-ghost` when off |
-| the Select mode bar | text buttons at the default size. **Select all shown** and **Cancel** are `neutral-outline`; **Edit** is the filled default |
+| the Select mode bar | **Cancel** (`neutral-outline`, `X`) and **Edit** (the filled default, `Pencil`), both top bar actions (next section) |
 
 See [List Toolbars](/patterns/list-toolbars/).
+
+## Top bar actions on a phone
+
+**On a phone, an action button in a top bar shows only its icon, with an accessible name. From `lg` (1024 px) up it shows the icon and the text.**
+
+A top bar is row 1 of a page, the Select mode bar that replaces it, the `Toolbar` of a list page, and the bar of an inner page (`LayoutInnerPages`). Dialogs and row 2 list controls are not top bars. The shopping cart page is the model.
+
+| Rule | Why |
+|---|---|
+| `size="icon"` and `className="lg:w-auto lg:px-3"` | a square 32 px button on a phone, a normal button from `lg` up |
+| the icon in `icon={…}` | it stays when the text is hidden |
+| `aria-label={label}` | the button keeps its name on a phone. The name is the same word as the visible text on desktop (WCAG 2.5.3) |
+| the text in `<span className="hidden lg:inline">{label}</span>` | it shows only from `lg` up |
+
+```tsx
+<Button
+  size="icon"
+  className="lg:w-auto lg:px-3"
+  icon={<Plus />}
+  aria-label={t('settings.recipes.newButton')}
+  onClick={…}
+>
+  <span className="hidden lg:inline">{t('settings.recipes.newButton')}</span>
+</Button>
+```
+
+Use the same icon for the same action everywhere:
+
+| Action | Icon |
+|---|---|
+| Cancel, Clear | `X` |
+| Done, Save | `Check` |
+| Edit | `Pencil` |
+| Add, New … | `Plus` (Invite: `UserPlus`) |
+| settings, Manage | `Settings` |
+| Back | `ArrowLeft` |
+
+In tests, `expectTopBarIconButton(button, label)` (`apps/web/src/test/topBarButton.ts`) checks the classes, the icon and the name.
 
 ## Usage
 

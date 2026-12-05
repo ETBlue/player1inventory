@@ -15,7 +15,8 @@ The shopping cart page is the model. The Pantry list, the shelf, vendor and reci
 |---|---|---|
 | Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
 | Row 2 | list controls: sort, sort direction, relations, filters, search, and Select at the end | no background, no border (`ItemListToolbar variant="row2"`) |
-| Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2 and after its filter and search rows |
+| Select all | Select mode only: the **Select all shown** checkbox | no background, no border (`SelectAllCheckbox`) |
+| Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2, its filter and search rows, and the select-all row |
 
 - The rows are the same at every width. On a phone row 2 holds at most six icon buttons, which fit at 320 px.
 - On desktop the location switcher is in the sidebar, so row 1 shows its copy only below `lg` (`lg:hidden`).
@@ -47,6 +48,11 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
       </>
     }
     selectBar={bulk.active ? <SelectModeBar … /> : undefined}
+    selectAll={
+      bulk.active ? (
+        <SelectAllCheckbox {...bulk.selectAllProps(shownIds)} />
+      ) : undefined
+    }
     row2={
       <ItemListToolbar variant="row2" … >
         <SelectModeButton ref={bulk.selectButtonRef} … />
@@ -79,16 +85,32 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ## Select mode
 
-**In Select mode the Select mode bar takes the place of row 1. Row 2 stays.**
+**In Select mode the Select mode bar takes the place of row 1. Row 2 stays. A select-all checkbox row sits under row 2.**
 
 | Part | Rule |
 |---|---|
-| the bar | `{count} selected`, **Select all shown**, a spacer, **Cancel**, **Edit**. The count is a polite live region. Edit is off at 0 and above 200 picks |
-| buttons | default size. Select all shown and Cancel are `neutral-outline`; Edit is the filled default |
+| the bar | `{count} selected`, a spacer, **Cancel**, **Edit**. The count is a polite live region. Edit is off at 0 and above 200 picks |
+| buttons | top bar actions: an icon with a name on a phone (Cancel `X`, Edit `Pencil`), icon and text from `lg` up. See [Button › Top bar actions on a phone](/components/button/#top-bar-actions-on-a-phone) |
 | row 1 | hidden while the mode is on, with the switcher and Back. A location change ends Select mode anyway |
-| row 2 | stays, so the person can filter, then Select all shown |
+| row 2 | stays, so the person can filter, then select all shown |
 | a narrow phone | the bar wraps to two lines. It never scrolls sideways and no button is cut off |
 | leaving | Cancel, the Select toggle in row 2, or **Esc** |
+
+### The select-all checkbox
+
+One checkbox, **Select all shown**, in its own row under row 2. It is part of the header, so it stays on screen while the list scrolls.
+
+| State | When | A click |
+|---|---|---|
+| unchecked | no shown item is picked | picks every shown item |
+| mixed (a dash, `aria-checked="mixed"`) | some shown items are picked | picks every shown item |
+| checked | every shown item is picked | unpicks every shown item |
+| off (disabled) | the list shows no item (a search or a filter) | nothing |
+
+- "Shown" means the rows the list shows now, after search and filters, with the "Inactive here" rows. Never the search tail.
+- Picks that are not shown stay in every case.
+- The checkbox lines up with the item checkboxes: 16 px from the list edge, and the label starts where the card text starts (`px-4`, `gap-6`).
+- It can pick more than 200 items. Edit is then off, with a note.
 
 ### Esc
 
