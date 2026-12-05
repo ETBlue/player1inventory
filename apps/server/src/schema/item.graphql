@@ -95,11 +95,19 @@ input BulkItemSettingsInput {
 }
 
 # The state at `locationId`. For each key: absent or `null` means "not
-# changed". The three columns are NOT NULL, so `null` cannot clear them.
+# changed". The columns are NOT NULL, so `null` cannot clear them.
 input BulkItemStockInput {
   targetQuantity: Float
   refillThreshold: Float
   isActive: Boolean
+  # On-hand amounts (bulk edit polish). Every picked item gets the same value.
+  # Each item whose on-hand total changes gets ONE `stockCount` log row.
+  # Not together with `stockConversions`.
+  packedQuantity: Float
+  # In the item's tracking unit, so every picked item must be tracked in the
+  # same unit (UNITS_DIFFER), and must stay consumable (an item that ends not
+  # consumable takes only 0).
+  unpackedQuantity: Float
 }
 
 # One item's own values when Consumable turns off. Absent or `null`: not
