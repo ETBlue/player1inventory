@@ -14,7 +14,10 @@ export function Layout({ children }: LayoutProps) {
   const { t } = useTranslation()
   const location = useLocation()
   const desktop = useIsDesktop()
-  const isFullscreen = isFullscreenPage(location.pathname, { desktop })
+  const isFullscreen = isFullscreenPage(location.pathname, {
+    desktop,
+    search: location.search,
+  })
 
   return (
     <div className="h-dvh bg-background-base grid grid-cols-[auto_1fr]">

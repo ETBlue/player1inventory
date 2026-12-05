@@ -6,6 +6,7 @@ import {
 } from './layoutRules'
 
 const BOTH = [true, false] as const
+const NO_SEARCH = {}
 
 describe('isFullscreenPage', () => {
   describe.each(BOTH)('desktop: %s', (desktop) => {
@@ -21,7 +22,7 @@ describe('isFullscreenPage', () => {
       '/settings/household/shelves/s1/filters',
       '/join/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcd',
     ])('%s is full-screen', (path) => {
-      expect(isFullscreenPage(path, { desktop })).toBe(true)
+      expect(isFullscreenPage(path, { desktop, search: NO_SEARCH })).toBe(true)
     })
 
     it.each([
@@ -32,7 +33,7 @@ describe('isFullscreenPage', () => {
       '/join',
       '/joined',
     ])('%s is not full-screen', (path) => {
-      expect(isFullscreenPage(path, { desktop })).toBe(false)
+      expect(isFullscreenPage(path, { desktop, search: NO_SEARCH })).toBe(false)
     })
   })
 
@@ -50,11 +51,15 @@ describe('isFullscreenPage', () => {
   ]
 
   it.each(SETTINGS_LIST_PAGES)('%s is full-screen on mobile', (path) => {
-    expect(isFullscreenPage(path, { desktop: false })).toBe(true)
+    expect(isFullscreenPage(path, { desktop: false, search: NO_SEARCH })).toBe(
+      true,
+    )
   })
 
   it.each(SETTINGS_LIST_PAGES)('%s shows the sidebar on desktop', (path) => {
-    expect(isFullscreenPage(path, { desktop: true })).toBe(false)
+    expect(isFullscreenPage(path, { desktop: true, search: NO_SEARCH })).toBe(
+      false,
+    )
   })
 
   describe('household list pages', () => {
@@ -66,7 +71,9 @@ describe('isFullscreenPage', () => {
       '/settings/household/shelves',
       '/settings/household/shelves/',
     ])('%s shows the sidebar on desktop', (path) => {
-      expect(isFullscreenPage(path, { desktop: true })).toBe(false)
+      expect(isFullscreenPage(path, { desktop: true, search: NO_SEARCH })).toBe(
+        false,
+      )
     })
 
     it.each([
@@ -77,7 +84,94 @@ describe('isFullscreenPage', () => {
       '/settings/household/shelves',
       '/settings/household/shelves/',
     ])('%s stays full-screen on mobile', (path) => {
-      expect(isFullscreenPage(path, { desktop: false })).toBe(true)
+      expect(
+        isFullscreenPage(path, { desktop: false, search: NO_SEARCH }),
+      ).toBe(true)
+    })
+  })
+
+  // Owner request 2026-12-05: on mobile a page with a Back button in its top
+  // bar has no bottom bar. Desktop keeps the sidebar on these pages.
+  describe('pages with a Back button in the top bar', () => {
+    it.each([
+      '/shopping/vendor-costco',
+      '/shopping/vendor-costco/',
+      '/shopping/no-vendor',
+    ])('the cart page %s is full-screen on mobile', (path) => {
+      expect(
+        isFullscreenPage(path, { desktop: false, search: NO_SEARCH }),
+      ).toBe(true)
+    })
+
+    it.each([
+      '/shopping/vendor-costco',
+      '/shopping/no-vendor',
+    ])('the cart page %s shows the sidebar on desktop', (path) => {
+      expect(isFullscreenPage(path, { desktop: true, search: NO_SEARCH })).toBe(
+        false,
+      )
+    })
+
+    it.each([
+      '/shopping',
+      '/shopping/',
+    ])('the Shopping list %s is not full-screen on mobile', (path) => {
+      expect(
+        isFullscreenPage(path, { desktop: false, search: NO_SEARCH }),
+      ).toBe(false)
+    })
+
+    it.each([
+      'shelf',
+      'vendor',
+      'recipe',
+    ])('the pantry %s view is full-screen on mobile', (groupBy) => {
+      expect(
+        isFullscreenPage('/', {
+          desktop: false,
+          search: { groupBy, id: 'abc' },
+        }),
+      ).toBe(true)
+    })
+
+    it.each([
+      'shelf',
+      'vendor',
+      'recipe',
+    ])('the pantry %s view shows the sidebar on desktop', (groupBy) => {
+      expect(
+        isFullscreenPage('/', {
+          desktop: true,
+          search: { groupBy, id: 'abc' },
+        }),
+      ).toBe(false)
+    })
+
+    it.each([
+      'shelf',
+      'vendor',
+      'recipe',
+    ])('the pantry %s group list (no id) is not full-screen on mobile', (groupBy) => {
+      expect(
+        isFullscreenPage('/', { desktop: false, search: { groupBy } }),
+      ).toBe(false)
+    })
+
+    it.each([
+      { groupBy: 'tag', id: 'abc' },
+      { groupBy: 'shelf', id: '' },
+      { id: 'abc' },
+    ])('the pantry with search %o is not full-screen on mobile', (search) => {
+      expect(isFullscreenPage('/', { desktop: false, search })).toBe(false)
+    })
+
+    it('a shelf search on another page is not full-screen on mobile', () => {
+      expect(
+        isFullscreenPage('/cooking', {
+          desktop: false,
+          search: { groupBy: 'shelf', id: 'abc' },
+        }),
+      ).toBe(false)
     })
   })
 })

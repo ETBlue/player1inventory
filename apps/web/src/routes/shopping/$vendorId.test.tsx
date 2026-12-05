@@ -116,6 +116,27 @@ describe('Vendor cart page', () => {
     expect(await screen.findByText('Costco')).toBeInTheDocument()
   })
 
+  it('user with a screen reader finds the vendor name as the one page heading on a phone', async () => {
+    // Given a vendor exists, on a phone (setup.ts mocks the mobile width).
+    // The cart page is full-screen there (no bottom bar, since 2026-12-05),
+    // so Layout adds no sr-only app-name h1
+    const vendor = await createVendor('Costco')
+
+    // When user navigates to the vendor cart
+    renderVendorCart(vendor.id)
+
+    // Then <main> holds exactly one h1, and it is the vendor name
+    await screen.findByText('Costco')
+    const headings = within(screen.getByRole('main')).getAllByRole('heading', {
+      level: 1,
+    })
+    expect(headings).toHaveLength(1)
+    expect(headings[0]).toHaveTextContent('Costco')
+    expect(
+      screen.queryByRole('navigation', { name: 'Bottom navigation' }),
+    ).toBeNull()
+  })
+
   it('user goes Back from a cart to the Shopping list with the sort they chose', async () => {
     // Given the user sorted the Shopping list by name, then opened a cart
     const vendor = await createVendor('Costco')

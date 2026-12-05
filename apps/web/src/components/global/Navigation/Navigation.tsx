@@ -17,7 +17,12 @@ export function Navigation() {
     { to: '/settings', label: t('navigation.settings'), icon: Settings },
   ] as const
 
-  if (isFullscreenPage(location.pathname, { desktop })) {
+  if (
+    isFullscreenPage(location.pathname, {
+      desktop,
+      search: location.search,
+    })
+  ) {
     return null
   }
 

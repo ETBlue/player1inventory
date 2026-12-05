@@ -28,6 +28,7 @@ import {
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { asLocationRole, resetRole } from '@/test/rolePermissions'
+import { mockScreen } from '@/test/viewport'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 // Select mode on the pantry lists (bulk edit items, design
@@ -70,6 +71,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   resetRole()
   localStorage.removeItem('e2e-skip-onboarding')
 })
@@ -282,6 +284,12 @@ describe.each(views)('$name Select mode', (view) => {
   // Main session review M1 of tasks B.7 and B.8: picks made at one location
   // must never become edits at another one.
   it('user leaves Select mode when the active location changes', async () => {
+    // A desktop screen: in Select mode the bar replaces row 1, so the page
+    // has no switcher of its own. Only the desktop sidebar has one. On a
+    // phone the shelf, vendor and recipe views have no sidebar at all since
+    // 2026-12-05 (`isFullscreenPage`), so the location cannot change from
+    // this page there.
+    mockScreen({ desktop: true })
     // Given Milk stocked here AND in the Garage, with different numbers
     const garage = await createLocation('Garage')
     const milk = await makeItem('Milk')
@@ -370,6 +378,12 @@ describe.each(views)('$name Select mode', (view) => {
   }
 
   it('user sees the open confirm close when the active location changes', async () => {
+    // A desktop screen: in Select mode the bar replaces row 1, so the page
+    // has no switcher of its own. Only the desktop sidebar has one. On a
+    // phone the shelf, vendor and recipe views have no sidebar at all since
+    // 2026-12-05 (`isFullscreenPage`), so the location cannot change from
+    // this page there.
+    mockScreen({ desktop: true })
     // Given Milk stocked here and in the Garage, and the confirm open
     const garage = await createLocation('Garage')
     const milk = await makeItem('Milk')

@@ -32,7 +32,7 @@ tests stay in `index.test.tsx` and `settings/index.test.tsx`.
 On desktop the sidebar switches to `HouseholdSidebar` on `/settings/household` and the five
 list pages. Theme, language, data mode and the account card are in `UserSettingsPanel`,
 which desktop shows in the user sidebar (the 👤 button). Which pages are full-screen is
-decided by `isFullscreenPage(pathname, { desktop })` in `src/lib/layoutRules.ts`. See
+decided by `isFullscreenPage(pathname, { desktop, search })` in `src/lib/layoutRules.ts`. See
 `components/CLAUDE.md` (`Navigation`, `Sidebar`) for the full table.
 
 ### The Members page (cloud, households H5b task G.9)
