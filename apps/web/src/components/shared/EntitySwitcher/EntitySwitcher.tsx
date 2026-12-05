@@ -1,6 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react'
-import { useId, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Command,
@@ -76,9 +75,8 @@ export function entryMatches(entry: EntitySwitcherEntry, query: string) {
  *
  * Render it INSIDE the page `<h1>`. The heading's text and the button's name
  * are both the entity name (WCAG 2.5.3 Label in Name). The hint ("Switch to
- * another shelf") is a `hidden` span named by `aria-describedby`, rendered in
- * a portal to the body: read as the button's description, and not part of
- * the heading's text or name.
+ * another shelf") is the button's `title`: its accessible description (and a
+ * tooltip), and not part of the heading's text or name.
  *
  * The popover is a `cmdk` list with a search box at the top. Filtering is
  * ours (`shouldFilter={false}`), so the rows keep the order they were given
@@ -96,7 +94,6 @@ export function EntitySwitcher({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const hintId = useId()
 
   const shown = groups
     .map((group) => ({
@@ -118,20 +115,14 @@ export function EntitySwitcher({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      {/* The hint lives OUTSIDE the h1 (a portal to the body), so the
-          heading's text is the entity name only. Inside it, a `hidden` span
-          was still part of the h1's textContent ("Fruit ShelfSwitch to
-          another shelf"), which E2E `toHaveText` reads. */}
-      {createPortal(
-        <span id={hintId} hidden>
-          {t(`entitySwitcher.${kind}.hint`)}
-        </span>,
-        document.body,
-      )}
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-describedby={hintId}
+          // The hint is the button's description, from `title` (also a
+          // tooltip on hover). Not a span: any span in the button, hidden
+          // or not, is part of the h1's text (E2E `toHaveText` reads it),
+          // and a portal to the body broke the tests' unmount.
+          title={t(`entitySwitcher.${kind}.hint`)}
           className={cn(
             `inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm
             -mx-1 px-1 py-0.5 text-left font-[inherit] text-[length:inherit]
