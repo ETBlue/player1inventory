@@ -9,6 +9,7 @@ import {
   getAllTags,
   getAllTagTypes,
   getItemCountByTag,
+  getItemCountsByTag,
   getTagCountByType,
   getTagsByType,
   updateTag,
@@ -25,6 +26,7 @@ import {
   useGetTagsQuery,
   useGetTagTypesQuery,
   useItemCountByTagQuery,
+  useItemCountsByTagQuery,
   useTagCountByTypeQuery,
   useUpdateTagMutation,
   useUpdateTagTypeMutation,
@@ -569,6 +571,59 @@ export function useItemCountByTag(tagId: string) {
 
   return {
     data: local.data,
+    isLoading: local.isPending ?? false,
+    isError: local.isError,
+  }
+}
+
+const NO_COUNTS: ReadonlyMap<string, number> = new Map()
+
+/**
+ * The direct item count of every tag, from ONE request in cloud
+ * (`ItemCountsByTag`) and one Dexie pass in local mode. Settings › Tags
+ * passes each badge its count from this map, so no badge sends its own
+ * `ItemCountByTag` (docs/features/tags/2026-12-05-item-counts-by-tag-design.md).
+ * A tag with no item is not in the map: read it with `?? 0`.
+ *
+ * The same count as `useItemCountByTag` (direct assignments only). It is
+ * NOT `useTagItemCounts`, which also counts each tag's descendants.
+ */
+export function useItemCountsByTag() {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+
+  // Under the `items` key, so every write that invalidates `['items']`
+  // refreshes it, like `useItemCountByTag`'s `['items', 'countByTag', id]`.
+  const local = useQuery({
+    queryKey: ['items', 'countsByTag'],
+    queryFn: getItemCountsByTag,
+    enabled: !isCloud,
+  })
+
+  const cloud = useItemCountsByTagQuery({
+    fetchPolicy: 'cache-and-network',
+    skip: !isCloud,
+  })
+
+  const cloudCounts = useMemo(
+    () =>
+      cloud.data
+        ? new Map(cloud.data.itemCountsByTag.map((r) => [r.tagId, r.count]))
+        : undefined,
+    [cloud.data],
+  )
+
+  if (isCloud) {
+    return {
+      data: (cloudCounts ?? NO_COUNTS) as ReadonlyMap<string, number>,
+      // `&& !cloud.data`: see `useItemCountByTag`
+      isLoading: cloud.loading && !cloud.data,
+      isError: !!cloud.error && !cloud.data,
+    }
+  }
+
+  return {
+    data: (local.data ?? NO_COUNTS) as ReadonlyMap<string, number>,
     isLoading: local.isPending ?? false,
     isError: local.isError,
   }

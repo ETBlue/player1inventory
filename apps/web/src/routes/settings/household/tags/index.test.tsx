@@ -108,6 +108,12 @@ function setupDefaultMocks() {
     isLoading: false,
     isError: false,
   })
+
+  vi.spyOn(useTagsModule, 'useItemCountsByTag').mockReturnValue({
+    data: new Map(),
+    isLoading: false,
+    isError: false,
+  })
 }
 
 describe('TagSettings — tag type creation (cloud mode bug)', () => {
@@ -305,5 +311,66 @@ describe('TagSettings — tag creation dialog (cloud mode bug)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+  })
+})
+
+// The owner report of 2026-12-05: the page sent one `ItemCountByTag` per tag.
+// Now it reads every count once (`useItemCountsByTag`) and passes each badge
+// its number, so no badge asks for its own count.
+describe('TagSettings — item counts', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('user sees each tag count from one read, with no per-tag count query', async () => {
+    // Given three tags of one type: two with items, one with none
+    setupDefaultMocks()
+    const tags = [
+      { id: 'tag-apple', name: 'Apple', typeId: 'type-1' },
+      { id: 'tag-pear', name: 'Pear', typeId: 'type-1' },
+      { id: 'tag-plum', name: 'Plum', typeId: 'type-1' },
+    ]
+    vi.spyOn(useTagsModule, 'useTags').mockReturnValue({
+      data: tags,
+      isLoading: false,
+      isError: false,
+    })
+    vi.spyOn(useTagsModule, 'useTagsWithDepth').mockReturnValue({
+      data: tags.map((tag) => ({ ...tag, depth: 0 })),
+      isLoading: false,
+      isError: false,
+    })
+    const countsSpy = vi
+      .spyOn(useTagsModule, 'useItemCountsByTag')
+      .mockReturnValue({
+        data: new Map([
+          ['tag-apple', 2],
+          ['tag-pear', 5],
+        ]),
+        isLoading: false,
+        isError: false,
+      })
+    // The per-tag hook answers a wrong number, so a badge that still read
+    // it would show 9
+    const oneCountSpy = vi
+      .spyOn(useTagsModule, 'useItemCountByTag')
+      .mockReturnValue({ data: 9, isLoading: false, isError: false })
+
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+
+    // Then each badge shows its own count from the one read, and 0 for a
+    // tag the read does not list
+    expect(screen.getByText('Apple (2)')).toBeInTheDocument()
+    expect(screen.getByText('Pear (5)')).toBeInTheDocument()
+    expect(screen.getByText('Plum (0)')).toBeInTheDocument()
+    expect(countsSpy).toHaveBeenCalled()
+    // And no badge asked for its own count: `TagBadge` passes '' (the
+    // disabled form) when it is given a count
+    const askedTagIds = oneCountSpy.mock.calls.map(([tagId]) => tagId)
+    expect(askedTagIds.filter((tagId) => tagId !== '')).toEqual([])
   })
 })

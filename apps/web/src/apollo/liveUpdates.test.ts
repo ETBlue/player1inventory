@@ -218,6 +218,7 @@ describe('QUERIES_BY_KIND', () => {
         'MyHouseholds',
         'ItemCountByRecipe',
         'ItemCountByTag',
+        'ItemCountsByTag',
         'ItemCountByVendor',
         'PantryData',
         'TagCountByType',
