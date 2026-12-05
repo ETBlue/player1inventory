@@ -210,7 +210,6 @@ describe('Pantry view entity switcher', APP_TEST_TIMEOUT, () => {
   it('user sees the vendors in the Pantry vendor list order, names as stored', async () => {
     const user = userEvent.setup()
     const cabin = await createLocation('Cabin')
-    // Created in this order: `useVendors` lists them so, not by name
     const zest = await createVendor('zest Market')
     const acme = await createVendor('Acme')
     const iherb = await createVendor('iHerb')
@@ -229,7 +228,12 @@ describe('Pantry view entity switcher', APP_TEST_TIMEOUT, () => {
     expect(within(trigger).getByText('iHerb')).toHaveClass('normal-case')
     await user.click(trigger)
 
-    expect(optionNames()).toEqual(['zest Market', 'iHerb', 'No vendor', 'Acme'])
+    // The stocked vendors in the order `useVendors` gives (Dexie's key
+    // order), then "No vendor", then Acme (only at the Cabin)
+    const stockedHere = (await db.vendors.toArray())
+      .filter((v) => v.id !== acme.id)
+      .map((v) => v.name)
+    expect(optionNames()).toEqual([...stockedHere, 'No vendor', 'Acme'])
   })
 
   it('user sees "Not added to recipe" in the recipe switcher where the list shows it', async () => {
