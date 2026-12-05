@@ -5,7 +5,7 @@ description: Where the app's Back button goes, on mobile and desktop.
 
 **Back returns to where you came from, but skips pages at the same level as this one or lower. Settings is lower than every other page.**
 
-Every Back button of the app follows this one rule: the Back in the top bar, the Back of the household sidebar on desktop, and the Back of the settings menu on mobile. The few Backs that do something else are listed at the end of this page.
+Every Back button of the app follows this one rule: the Back in the top bar, and the Back of the household sidebar on desktop. The few Backs that do something else are listed at the end of this page.
 
 ---
 
@@ -18,7 +18,7 @@ Every page has a level. Level 1 is the top. A smaller number is a **higher** pag
 | 1 | Pantry, Shopping, Cooking | Pantry |
 | 2 | a vendor's cart | the Costco cart |
 | 3 | an item page, any tab | Milk, Tags tab |
-| 4 | the settings menu (mobile only) | Settings |
+| 4 | the settings menu (mobile only; it has no Back of its own) | Settings |
 | 5 | a settings section page: General, Members, Activity, and the Locations, Tags, Vendors, Recipes and Shelves lists | Settings › Tags |
 | 6 | one location, tag, vendor, recipe or shelf, any tab | the tag "Dairy", Items tab |
 
@@ -44,10 +44,10 @@ When the user presses Back:
 | one tag, vendor, recipe or shelf | its list (for example Settings › Tags) |
 | one location | Settings › Locations |
 | a settings section page, on mobile | the settings menu |
-| the settings menu (mobile), or the household sidebar (desktop) | Pantry |
+| the household sidebar (desktop) | Pantry |
 | a vendor's cart | Shopping, sorted by most recent |
 
-Pantry, Shopping and Cooking are at the top, so they have no Back.
+Pantry, Shopping and Cooking are at the top, so they have no Back. The settings menu has no Back either: on a phone it is one of the four bottom bar tabs, so the bottom bar is the way out.
 
 **Unsaved changes.** On an item page or a settings row with unsaved changes, Back first opens the **Unsaved changes** dialog. The user saves or discards. Only then does Back go anywhere. The same happens after a Save or a Delete that leaves the page: the app then goes Back by this rule.
 
@@ -79,7 +79,7 @@ When Back finds no target and goes to the fallback, the app forgets the whole wa
 | Pantry → Milk → **Manage tags** → Settings › Tags → the tag "Dairy" | Settings › Tags. Then Milk. Then Pantry |
 | a cart → Milk | the cart (it is higher than the item) |
 | Pantry → Milk → **Manage tags** → Settings › Tags → Settings › Vendors (desktop sidebar) | Milk. The Tags list is at the same level, so it is skipped |
-| Shopping → the settings menu (mobile) → Settings › Tags | the settings menu. Then Shopping |
+| Shopping → the settings menu (mobile) → Settings › Tags | the settings menu. It has no Back: the user leaves it with the bottom bar |
 | Pantry → Settings › Tags → the tag "Dairy" → its Items tab → Milk | the tag "Dairy" (the opener is lower: the exception). Then the Tags list. Then Pantry |
 | a link opened straight into the tag "Dairy", no way before it | Settings › Tags (the fallback) |
 | Pantry → Settings › General → Settings › Locations → the location "Home" | Settings › Locations. Then Pantry: General is at the same level as the list, so it is skipped |
@@ -97,7 +97,7 @@ The rule is the same on both. Only the place of the Back button differs.
 |---|---|---|
 | an item page, or one location, tag, vendor, recipe or shelf | the Back in the top bar | the Back in the top bar |
 | a settings section page (General, Members, Activity, a list) | the Back in its own top bar | the Back at the top of the household sidebar. The page has no Back of its own |
-| the settings menu | the Back in its top bar | (no menu page: Settings opens General directly) |
+| the settings menu | no Back: it is a bottom bar tab page | (no menu page: Settings opens General directly) |
 | a vendor's cart | the Back in the top bar | the Back in the top bar |
 
 On desktop the household sidebar links one list to another. So on desktop the user can move from list to list, and Back skips those lists (rule step 3).
@@ -106,18 +106,21 @@ On desktop the household sidebar links one list to another. So on desktop the us
 
 **On a phone, a page with a Back button in its top bar has no bottom navigation bar.** The Back button is the way out, and the list gets the whole screen height. On desktop the sidebar follows its own rule, which does not change.
 
+**The four bottom bar tab pages show the bottom bar and have no Back button on a phone:** Pantry (`/`), Shopping (`/shopping`), Cooking (`/cooking`) and the settings menu (`/settings`). The bottom bar shows which tab is open.
+
 | Page | Phone: bottom bar | Desktop: sidebar |
 |---|---|---|
 | Pantry, Shopping, Cooking, and the Pantry lists of shelves, vendors and recipes | shown | shown |
+| the settings menu (`/settings`) | shown, with the Settings tab active | (no menu page: Settings opens General) |
 | a vendor's cart | **hidden** | shown |
 | a shelf, vendor or recipe view in Pantry (its **Go back** opens the Pantry list) | **hidden** | shown |
 | an item page | hidden | hidden |
-| the settings menu, and every settings section page | hidden | shown (the household sidebar) |
+| every settings section page | hidden | shown (the household sidebar) |
 | one location, tag, vendor, recipe or shelf | hidden | hidden |
 
 The views in Pantry count too, though their **Go back** does not follow the Back rule above: what matters is the Back button in the top bar.
 
-**When you add a page with a Back button in its top bar**, add it to `isFullscreenPage` in `apps/web/src/lib/layoutRules.ts`. That one function decides when the bottom bar and the sidebar are hidden. A full-screen page must have its own `<h1>`: the layout adds its hidden app-name heading only on pages with the bottom bar.
+**When you add a page with a Back button in its top bar**, add it to `isFullscreenPage` in `apps/web/src/lib/layoutRules.ts`. That one function decides when the bottom bar and the sidebar are hidden. A full-screen page must have its own `<h1>`: the layout adds its hidden app-name heading only on pages with the bottom bar. The settings menu is the one page with the bottom bar AND its own visible `<h1>` (its title); the layout adds no hidden heading there (`isSettingsRootPage`).
 
 ---
 

@@ -36,17 +36,20 @@ One-time structural components that appear once in the app shell.
 | --- | --- | --- |
 | `/onboarding`, `/items/*` | full-screen | full-screen |
 | household detail pages (`/settings/household/<section>/<id>…`) | full-screen | full-screen |
-| `/settings` and every household list page (`/settings/household`, `/settings/household/<section>`) | sidebar shown (`/settings` itself redirects to `/settings/household`) | **full-screen** |
+| every household list page (`/settings/household`, `/settings/household/<section>`) | sidebar shown | **full-screen** |
+| `/settings` (also `/settings/`) | redirects to `/settings/household` | **bars shown**, Settings tab active, no Back (since 2026-12-05; full-screen with Back from 2026-11-23 to then) |
 | the cart page (`/shopping/<vendorId>`) and the Pantry shelf, vendor and recipe views (`/?groupBy=shelf\|vendor\|recipe&id=…`) | sidebar shown | **full-screen** (since 2026-12-05) |
 | every other page (`/` with no `id`, `/shopping`, `/cooking`) | sidebar shown | bars shown |
 
 **On a phone, a page with a Back button in its top bar has no bottom bar** (owner request, 2026-12-05; design `docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`). The Back button is the way out. This rule is also in the design guide (*Patterns › Back navigation*, *Tokens › Layout*). A new page with a Back button in its top bar must be added to `isFullscreenPage`. On a full-screen page `Layout` drops its sr-only app-name `<h1>`, so the page must bring its own: the cart page's vendor name is its `<h1>` since that date (it was a `<span>`).
 
-**Every settings page is full-screen on mobile since 2026-11-23** (owner request): no bottom bar, and each page has its own Back icon in its top bar. Until then only the tags, vendors, recipes and shelves lists were; `/settings`, `/settings/household`, Locations, Members and Activity kept the bottom bar. `isSettingsPage(pathname)` in the same file is true for `/settings` and everything below it. So the bottom bar's Settings tab is never shown active any more (its active check is still in `Navigation`, harmless). Which Back each page has:
+**`/settings` is a bottom bar tab page on mobile since 2026-12-05** (owner request, follow-up in `docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`): like Pantry, Shopping and Cooking it shows the bottom bar (with the Settings tab active) and has no Back. `isSettingsRootPage(pathname)` in `layoutRules.ts` is true for `/settings` and `/settings/` only. Its title stays its `<h1>`, so `Layout` adds no sr-only app-name `<h1>` there (`Layout` checks `isSettingsRootPage` too).
+
+**Every settings page BELOW `/settings` is full-screen on mobile since 2026-11-23** (owner request): no bottom bar, and each page has its own Back icon in its top bar. Until then only the tags, vendors, recipes and shelves lists were; `/settings/household`, Locations, Members and Activity kept the bottom bar. `isSettingsPage(pathname)` in the same file is true for `/settings` and everything below it. From 2026-11-23 to 2026-12-05 `/settings` was full-screen too, with a Back icon. Which Back each page has:
 
 | Mobile page | Back | Where it goes |
 | --- | --- | --- |
-| `/settings` (the accordion) | **Back** icon (`navigation.back`), new | `useAppNavigation('/')`: the one Back rule (see *Back* below), the same as the desktop household sidebar's Back. This page is the mobile copy of that sidebar |
+| `/settings` (the accordion) | none since 2026-12-05 (it had a **Back** icon, `useAppNavigation('/')`, from 2026-11-23) | the bottom bar is the way out |
 | `/settings/household` (General) | **Go back** icon (`common.goBack`, `lg:hidden`), new | `useAppNavigation('/settings')`: the previous page, usually the `/settings` menu. The same Back as the other list pages |
 | Members, Activity, Locations, Shelves, Vendors, Recipes, Tags lists | their own **Go back** icon (`lg:hidden`), unchanged | `useAppNavigation('/settings')` |
 | detail pages (`…/<section>/<id>`) | their own back | `useAppNavigation(<the section list>)`; the location page's **Back to locations** too, since 2026-11-30 (it was a fixed link) |
