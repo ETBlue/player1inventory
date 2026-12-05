@@ -90,6 +90,12 @@ export const NewTagType: Story = {
   },
 }
 
+// The page fixed Snacks on (Add Item from the tag's Items tab): Snacks is
+// checked and cannot be turned off; the other tags still toggle
+export const LockedTag: Story = {
+  args: { initialShown: ['snacks'], lockedIds: ['snacks'] },
+}
+
 // Many tags chosen: the button cuts the list on screen
 export const LongList: Story = {
   args: {

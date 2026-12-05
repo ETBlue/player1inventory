@@ -17,6 +17,7 @@ import {
 import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { APP_LOAD_WAIT } from '@/test/appLoad'
 import { defined } from '@/test/narrow'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
@@ -1290,13 +1291,21 @@ describe('Vendor cart page', () => {
       const create = await screen.findByRole('button', { name: 'Create item' })
       vi.spyOn(db.items, 'add').mockRejectedValueOnce(new Error('disk full'))
 
-      // When the user presses Create
-      await userEvent.click(create)
+      // When the user presses Create, then Create in Add Item
+      const user = userEvent.setup()
+      await user.click(create)
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then a message says the change was not saved, and nothing was created
-      await expectMessageAndNoRejection()
+      // Then Add Item stays open and says the item was not created
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
+      await rejections.settle()
+      expect(rejections.list).toEqual([])
       expect(await db.items.count()).toBe(0)
-      expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
+      expect(
+        within(dialog).getByRole('button', { name: 'Create "Butter"' }),
+      ).toBeEnabled()
     })
 
     it('user sees a message when adding an item to the cart fails', async () => {

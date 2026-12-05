@@ -10,6 +10,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import {
   CLOUD_LOCATIONS,
   cloudItem,
@@ -253,13 +254,19 @@ describe('Household settings - a failed cloud save', () => {
       cloudServer.failing.add('useCreateItemMutation')
       renderPage(`${path}?q=Butter`)
 
-      // When the user presses Create
+      // When the user presses Create, then Create in Add Item
       await user.click(
         await screen.findByRole('button', { name: 'Create item' }),
       )
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then the write was sent, a message shows, and the typed name stays
-      await expectSaveFailedAndNoRejection()
+      // Then the write was sent, Add Item stays open with a message, and
+      // the typed name stays
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
+      await rejections.settle()
+      expect(rejections.list).toEqual([])
       expect(cloudServer.calls.useCreateItemMutation).toHaveLength(1)
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('Butter')
     })
@@ -276,10 +283,11 @@ describe('Household settings - a failed cloud save', () => {
       cloudServer.failing.add('useUpdateShelfMutation')
       renderPage('/settings/household/shelves/shelf-fridge/items?q=Butter')
 
-      // When the user presses Create
+      // When the user presses Create, then Create in Add Item
       await user.click(
         await screen.findByRole('button', { name: 'Create item' }),
       )
+      await createInAddItemDialog(user, 'Butter')
 
       // Then both writes were sent, and a message shows
       await expectSaveFailedAndNoRejection()

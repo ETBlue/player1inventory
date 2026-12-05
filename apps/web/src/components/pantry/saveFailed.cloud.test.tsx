@@ -9,6 +9,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import {
   CLOUD_LOCATIONS,
   cloudItem,
@@ -133,14 +134,19 @@ describe('Pantry - a failed cloud save', () => {
     cloudServer.failing.add('useCreateItemMutation')
     renderPage('/?groupBy=shelf&id=shelf-fridge&q=Butter')
 
-    // When the user presses Create
+    // When the user presses Create, then Create in Add Item
     await user.click(await screen.findByRole('button', { name: 'Create item' }))
+    const dialog = await createInAddItemDialog(user, 'Butter')
 
-    // Then the write was sent, and a message says it was not saved
-    expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()
+    // Then the write was sent, and Add Item stays open with a message
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Could not create Butter. Please try again.',
+    )
     expect(cloudServer.calls.useCreateItemMutation).toHaveLength(1)
-    // And the typed name stays, so Create can be pressed again
-    expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
+    // And Create can be pressed again
+    expect(
+      within(dialog).getByRole('button', { name: 'Create "Butter"' }),
+    ).toBeEnabled()
     await rejections.settle()
     expect(rejections.list).toEqual([])
   })
@@ -157,8 +163,9 @@ describe('Pantry - a failed cloud save', () => {
     cloudServer.failing.add('useUpdateShelfMutation')
     renderPage('/?groupBy=shelf&id=shelf-fridge&q=Butter')
 
-    // When the user presses Create
+    // When the user presses Create, then Create in Add Item
     await user.click(await screen.findByRole('button', { name: 'Create item' }))
+    await createInAddItemDialog(user, 'Butter')
 
     // Then both writes were sent, and a message says it was not saved
     expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument()

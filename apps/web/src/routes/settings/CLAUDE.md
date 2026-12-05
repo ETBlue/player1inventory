@@ -149,13 +149,21 @@ Three rules, all four tabs alike
 3. **Create-from-search creates globally and stocks nowhere.** Typing a name
    that matches nothing offers `+ Create "<name>"`; the new item lands in the
    catalog attached to this entity, with **no `ItemStock` row in any location**.
-   **All four tabs create inline — none of them opens a dialog.** Each holds its
-   own `useCreateItem({ catalogOnly: true })` and its `handleCreateFromSearch`
-   creates the global item, then writes the relation (tags/vendors append to the
-   item's `tagIds`/`vendorIds`, recipes append a `RecipeItem`, shelves append to
-   `shelf.itemIds`), wrapped in a `try/catch` that leaves the search input
-   populated for retry. `catalogOnly` stays opt-in on the hook because the
-   pantry's Add flow (`NewItemDialog`) must keep stocking here. The created item
+   **Since 2026-12-04 Create opens Add Item** (`NewItemDialog`, search Create
+   design `docs/features/items/2026-12-04-search-create-add-item-design.md`), with
+   the typed name and the template suggestions. Each tab passes a `context`:
+   `catalogOnly: true` (the dialog calls `useCreateItem({ catalogOnly: true })`),
+   and its own part. The tag tab passes `tagIds: [tagId]` (checked and fixed in
+   the tag menu, sent in the create); the vendor tab `vendorIds: [vendorId]`
+   (sent in the create; Add Item has no vendor field); the recipe tab
+   `consumable: true` (the switch is fixed on, a recipe refuses a non-consumable
+   item) and an `onSuccess` that appends a `RecipeItem`; the shelf tab an
+   `onSuccess` that appends to `shelf.itemIds`. A `note` line under the title
+   says where the item goes. A failed item create keeps Add Item open with its
+   own message; a failed follow-up write (recipe, shelf) shows the save toast,
+   with the dialog closed, so Create cannot make a second item. Until that date
+   the four tabs created inline with no dialog (and the tag and vendor tabs
+   wrote the relation with a second `updateItem`). The created item
    is an intentional **orphan** — already a supported state: `getAllItems`
    surfaces it with `ZERO_STOCK` and no `stockId`, `getStockedItems` (and
    therefore the pantry) excludes it, and the Add combobox finds it.
@@ -188,12 +196,15 @@ Three rules, all four tabs alike
    still load-bearing for a 0 from any other source. The `|| 1` matches the
    sibling `handleToggle` path, which already had it.
 
-**The select-existing asymmetry is closed.** Until the tags/vendors/recipes tabs
+**The select-existing asymmetry stays closed.** Until the tags/vendors/recipes tabs
 went inline they mounted `NewItemDialog`, whose *select-existing* path stocks the
 chosen item in the active location via `useAddItemToLocation()` — the one
-remaining way a Settings page wrote location state. Removing the dialog removed
-that path, so no Settings tab reads or writes `ItemStock` any more. The pantry's
-Add dialog still stocks on select-existing, which is correct there.
+remaining way a Settings page wrote location state. Since 2026-12-04 the tabs
+mount the dialog again, but with a `context`, and a dialog with a context
+**creates only**: an existing item is listed disabled, "Already exists"
+(decision D7 of the search Create design). So no Settings tab reads or writes
+`ItemStock` any more. The pantry's Add dialog (no context) still stocks on
+select-existing, which is correct there.
 
 ### Catalog-only create is live in cloud too (PR 2)
 
@@ -204,11 +215,10 @@ skips the `ItemStock` write in **both** modes: no new GraphQL affordance was nee
 gains `Location`/`ItemStock`, the tabs must not silently resume stocking every
 Settings-created item in a default location" — is discharged, and pinned by a cloud test.
 
-`useAddItemToLocation` also became dual-mode in PR 2, so the select-existing path the
-Settings tabs deliberately do **not** mount would now write cloud stock as well. That does
-not change these tabs: none of them mounts `NewItemDialog`, which is what closes the
-asymmetry described above, and the guard is structural (no dialog) rather than a mode
-branch.
+`useAddItemToLocation` also became dual-mode in PR 2, so the select-existing path would
+write cloud stock as well. That does not change these tabs: since 2026-12-04 they mount
+`NewItemDialog` with a `context`, which turns select-existing off (create only). The guard
+is that prop, not a mode branch.
 
 ### The shelf list row shows a filter count
 

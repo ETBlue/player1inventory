@@ -10,6 +10,10 @@ import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
@@ -32,7 +36,6 @@ import {
   useAddToCart,
   useCartItems,
   useCheckout,
-  useCreateItem,
   useItems,
   useRemoveFromCart,
   useTags,
@@ -67,7 +70,6 @@ import {
   filterItemsByConsumable,
   filterItemsByRecipes,
 } from '@/lib/filterUtils'
-import { namesFromField } from '@/lib/nameField'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
@@ -130,30 +132,12 @@ function VendorCart() {
 
   const vendor = vendors.find((v) => v.id === cartVendorId)
 
-  const createItem = useCreateItem()
+  // Create from search opens Add Item (search Create design,
+  // docs/features/items/2026-12-04-search-create-add-item-design.md). As
+  // before: the item is stocked here and gets this cart's vendor; it is not
+  // put into the cart.
+  const addItemDialog = useAddItemDialog()
   const updateItem = useUpdateItem()
-
-  const handleCreateFromSearch = async (query: string) => {
-    try {
-      await createItem.mutateAsync({
-        name: query,
-        // The search text is stored under the app language, not guessed
-        // from the text (catalog names, plan task F.2)
-        names: namesFromField(query, language),
-        tagIds: [],
-        vendorIds: cartVendorId ? [cartVendorId] : [],
-        targetUnit: 'package',
-        targetQuantity: 0,
-        refillThreshold: 0,
-        packedQuantity: 0,
-        unpackedQuantity: 0,
-      })
-    } catch (err) {
-      // The typed name stays in the search box, so the user can try again.
-      // Before, this catch showed nothing.
-      showSaveError(err)
-    }
-  }
 
   const [showAbandonDialog, setShowAbandonDialog] = useState(false)
   const [showCheckoutDialog, setShowCheckoutDialog] = useState(false)
@@ -575,14 +559,13 @@ function VendorCart() {
             // Creating here also stocks the item here: a catalog right AND a
             // location right (households H5 tasks F.5 and F.6). No button,
             // no Enter, and a note that says why.
-            canCreate ? handleCreateFromSearch : undefined
+            canCreate ? addItemDialog.openWith : undefined
           }
           createReadOnlyNote={
             // A viewer already sees the same reason above the list
             isViewerHere ? undefined : createReadOnlyNote
           }
           hasExactMatch={hasExactGlobalMatch}
-          isCreating={createItem.isPending}
         />
 
         <div className="h-px bg-accessory-default" />
@@ -786,6 +769,24 @@ function VendorCart() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows under "not in this list" or in
+        // the cart's list, as before
+        onSuccess={() => {}}
+        context={{
+          vendorIds: cartVendorId ? [cartVendorId] : [],
+          ...(vendor
+            ? {
+                // A vendor name keeps its own casing (no `capitalize`)
+                note: {
+                  text: t('items.addDialog.context.vendor'),
+                  target: displayName(vendor),
+                },
+              }
+            : {}),
+        }}
+      />
     </div>
   )
 }

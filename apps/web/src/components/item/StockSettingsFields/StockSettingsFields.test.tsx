@@ -64,6 +64,33 @@ describe('StockSettingsFields', () => {
     ).toHaveAccessibleDescription(/^Used up over time, like tissue paper\./)
   })
 
+  it('user sees a fixed Consumable switch with the reason', () => {
+    // Given the switch fixed off by the page, with a note that says why
+    const props = renderFields({
+      consumable: false,
+      consumableDisabled: true,
+      consumableNote: 'This shelf holds items that are not consumable.',
+    })
+
+    // Then the switch is off and cannot be changed
+    const consumable = screen.getByRole('switch', { name: 'Consumable' })
+    expect(consumable).not.toBeChecked()
+    expect(consumable).toBeDisabled()
+    fireEvent.click(consumable)
+    expect(props.onConsumableChange).not.toHaveBeenCalled()
+    // And the note shows, and the switch names it after the hint
+    expect(
+      screen.getByText('This shelf holds items that are not consumable.'),
+    ).toBeInTheDocument()
+    expect(consumable).toHaveAccessibleDescription(
+      /This shelf holds items that are not consumable\.$/,
+    )
+    // And the other fields stay editable
+    expect(screen.getByLabelText('Package Unit')).not.toHaveAttribute(
+      'readonly',
+    )
+  })
+
   it('user sees the consume amount error and the unit after its label', () => {
     // Given a consume amount of 0 with its error, tracked in grams
     renderFields({

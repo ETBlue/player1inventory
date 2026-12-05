@@ -4,6 +4,7 @@ import { importResolvers } from './import.resolver.js'
 import { importCheckResolvers } from './importCheck.resolver.js'
 import { inventoryLogResolvers, JSONScalar } from './inventoryLog.resolver.js'
 import { itemResolvers } from './item.resolver.js'
+import { itemBulkResolvers } from './itemBulk.resolver.js'
 import { itemStockResolvers } from './itemStock.resolver.js'
 import { locationResolvers } from './location.resolver.js'
 import { recipeResolvers } from './recipe.resolver.js'
@@ -39,6 +40,7 @@ const resolversObject: Resolvers = {
   // runs (lib/mutationRoleCache.ts), so no resolver has to remember to.
   Mutation: forgetRolesAroundEach({
     ...itemResolvers.Mutation,
+    ...itemBulkResolvers.Mutation,
     ...tagResolvers.Mutation,
     ...vendorResolvers.Mutation,
     ...recipeResolvers.Mutation,

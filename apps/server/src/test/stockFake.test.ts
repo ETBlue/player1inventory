@@ -1088,3 +1088,117 @@ describe('stockFake keeps isActive and adds no default', () => {
     expect(fake.state.itemStocks[0]?.isActive).toBe(false)
   })
 })
+
+// ── itemStock.updateMany, added for bulk edit (plan 2026-12-05, task A.3) ──
+//
+// `bulkUpdateItems` writes the "At {location}" fields of many items with ONE
+// `itemStock.updateMany({ where: { itemId: { in }, locationId }, data })`.
+// The fixture has rows that pass only ONE of the two filters, so a fake (or a
+// resolver) that drops either filter changes a row it must not touch.
+describe('stockFake itemStock.updateMany', () => {
+  const OLD = new Date('2026-01-01T00:00:00.000Z')
+
+  function bulkFake() {
+    const fake = createStockFake()
+    fake.reset(
+      [
+        { id: 'loc_a', householdId: 'hh_1' },
+        { id: 'loc_b', householdId: 'hh_1' },
+      ],
+      [
+        // picked item, at the location: changes
+        makeStock({ id: 'st_1a', itemId: 'item_1', locationId: 'loc_a', targetQuantity: 1 }),
+        makeStock({ id: 'st_2a', itemId: 'item_2', locationId: 'loc_a', targetQuantity: 1 }),
+        // picked item, OTHER location: stays
+        makeStock({ id: 'st_1b', itemId: 'item_1', locationId: 'loc_b', targetQuantity: 1 }),
+        // item NOT picked, at the location: stays
+        makeStock({ id: 'st_3a', itemId: 'item_3', locationId: 'loc_a', targetQuantity: 1 }),
+      ],
+    )
+    return fake
+  }
+
+  it('changes only rows whose item is in the list AND that sit at the location', async () => {
+    // Given four rows; two pass both filters
+    const fake = bulkFake()
+
+    // When the target of item_1 and item_2 at loc_a is set to 5
+    const result = await fake.client.itemStock.updateMany({
+      where: { itemId: { in: ['item_1', 'item_2'] }, locationId: 'loc_a' },
+      data: { targetQuantity: 5, isActive: false },
+    })
+
+    // Then the count is 2, those two rows changed and moved updatedAt
+    expect(result).toEqual({ count: 2 })
+    const byId = new Map(fake.state.itemStocks.map((s) => [s.id, s]))
+    for (const id of ['st_1a', 'st_2a']) {
+      expect(byId.get(id)?.targetQuantity, id).toBe(5)
+      expect(byId.get(id)?.isActive, id).toBe(false)
+      expect(byId.get(id)?.updatedAt.getTime(), id).toBeGreaterThan(OLD.getTime())
+    }
+    // And the other two kept every value
+    for (const id of ['st_1b', 'st_3a']) {
+      expect(byId.get(id)?.targetQuantity, id).toBe(1)
+      expect(byId.get(id)?.isActive, id).toBeUndefined()
+      expect(byId.get(id)?.updatedAt, id).toEqual(OLD)
+    }
+  })
+
+  it('matching nothing is a count of 0, not an error', async () => {
+    const fake = bulkFake()
+    const result = await fake.client.itemStock.updateMany({
+      where: { itemId: { in: ['item_9'] }, locationId: 'loc_a' },
+      data: { targetQuantity: 5 },
+    })
+    expect(result).toEqual({ count: 0 })
+  })
+
+  it('throws on a where key it does not model, even on an empty store', async () => {
+    // Given an empty store, so a per-row check would never run
+    const fake = createStockFake()
+
+    // When the where names a key the fake does not model
+    // Then it throws instead of matching every row
+    await expect(
+      fake.client.itemStock.updateMany({
+        where: { itemId: { in: ['item_1'] }, householdId: 'hh_1' },
+        data: { targetQuantity: 5 },
+      }),
+    ).rejects.toThrow(/does not model: 'householdId'/)
+  })
+
+  it('refuses data that would move rows to another item or location', async () => {
+    // Many rows moved onto one (item, location) pair would break the unique
+    // key, and no bulk write means to move a row.
+    const fake = bulkFake()
+    await expect(
+      fake.client.itemStock.updateMany({
+        where: { itemId: { in: ['item_1', 'item_2'] }, locationId: 'loc_a' },
+        data: { locationId: 'loc_b' },
+      }),
+    ).rejects.toThrow(/updateMany does not model/)
+    expect(fake.state.itemStocks.find((s) => s.id === 'st_1a')?.locationId).toBe('loc_a')
+  })
+
+  it('refuses null for isActive, as for the other writes, even when no row matches', async () => {
+    // The `where` matches NO row on purpose. With a matching row the per-row
+    // write would refuse the null too, so the up-front check would be unproven.
+    // Real Postgres checks the value type before it looks for rows.
+    const fake = bulkFake()
+    await expect(
+      fake.client.itemStock.updateMany({
+        where: { itemId: { in: ['item_9'] }, locationId: 'loc_a' },
+        data: { isActive: null },
+      }),
+    ).rejects.toThrow(/NOT NULL/)
+  })
+
+  it('findMany also takes itemId as { in: [...] }', async () => {
+    // The bulk resolver's "is every item stocked here" read (design check 6)
+    const fake = bulkFake()
+    const rows = await fake.client.itemStock.findMany({
+      where: { itemId: { in: ['item_1', 'item_3'] }, locationId: 'loc_a' },
+    })
+    expect(rows.map((r) => r.id).sort()).toEqual(['st_1a', 'st_3a'])
+  })
+})

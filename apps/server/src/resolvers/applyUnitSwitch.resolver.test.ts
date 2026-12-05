@@ -442,6 +442,31 @@ describe('applyUnitSwitch', () => {
     expect(stockAt(LOC_GARAGE)?.targetQuantity).toBe(3000)
   })
 
+  it('the same recipe twice, or one item twice in a list, is refused before any write', async () => {
+    // The check is shared with bulkUpdateItems (lib/recipeUpdates.ts)
+    const bread = fullSwitch.recipeUpdates[0]
+    const twice = await run(MUTATION, { input: { ...fullSwitch, recipeUpdates: [bread, bread] } })
+    expect(twice.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+
+    const doubled = await run(MUTATION, {
+      input: {
+        ...fullSwitch,
+        recipeUpdates: [
+          {
+            recipeId: 'r_bread',
+            items: [
+              { itemId: 'item_flour', defaultAmount: 0.4 },
+              { itemId: 'item_flour', defaultAmount: 0.5 },
+            ],
+          },
+        ],
+      },
+    })
+    expect(doubled.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(stockAt(LOC_KITCHEN)?.targetQuantity).toBe(1000)
+    expect(flour()).toMatchObject({ targetUnit: 'measurement' })
+  })
+
   it('a location the item is not stocked in yet gets a row created', async () => {
     // Given the item has no row in the garage
     stockFake.reset(stockFake.state.locations, [stockFake.state.itemStocks[0]])

@@ -341,7 +341,18 @@
       "newParentTags_other": "上層標籤：{{names}}",
       "newTagTypes_one": "標籤類型：{{names}}",
       "newTagTypes_other": "標籤類型：{{names}}",
-      "tagsCreateFailed": "有些標籤無法建立，所以品項也未建立。請再按一次「建立」。"
+      "tagsCreateFailed": "有些標籤無法建立，所以品項也未建立。請再按一次「建立」。",
+      "alreadyInCatalog": "已存在",
+      "alreadyExists": "已有同名的品項。",
+      "context": {
+        "tag": "會加上這個標籤：",
+        "vendor": "會加上這個供應商：",
+        "recipe": "會加入這個食譜：",
+        "shelf": "會加入這個貨架：",
+        "recipeConsumable": "食譜裡的品項必須是消耗品。",
+        "shelfConsumable": "這個貨架只顯示消耗品。",
+        "shelfNotConsumable": "這個貨架只顯示非消耗品。"
+      }
     },
     "searchTail": {
       "rowAction": "{{action}}：{{name}}",

@@ -9,6 +9,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import {
   CLOUD_LOCATIONS,
   cloudItem,
@@ -117,13 +118,21 @@ describe('Cart page - a failed cloud save', () => {
     cloudServer.failing.add('useCreateItemMutation')
     renderCart('?q=Butter')
 
-    // When the user presses Create
+    // When the user presses Create, then Create in Add Item
     await user.click(await screen.findByRole('button', { name: 'Create item' }))
+    const dialog = await createInAddItemDialog(user, 'Butter')
 
-    // Then the write was sent, a message shows, and Create can be pressed again
-    await expectSaveFailedAndNoRejection()
+    // Then the write was sent, Add Item stays open with a message, and
+    // Create can be pressed again
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Could not create Butter. Please try again.',
+    )
+    await rejections.settle()
+    expect(rejections.list).toEqual([])
     expect(cloudServer.calls.useCreateItemMutation).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Create item' })).toBeEnabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Create "Butter"' }),
+    ).toBeEnabled()
   })
 
   it('user sees a message when the server refuses adding an item to the cart', async () => {

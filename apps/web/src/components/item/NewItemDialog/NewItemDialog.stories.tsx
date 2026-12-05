@@ -15,7 +15,7 @@ import { GetLocationsDocument, PantryDataDocument } from '@/generated/graphql'
 import { ActiveLocationProvider } from '@/hooks/useActiveLocation'
 import { noopApolloClient } from '@/test/apolloStub'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
-import { NewItemDialog } from './NewItemDialog'
+import { NewItemDialog, type NewItemDialogContext } from './NewItemDialog'
 
 const meta = {
   title: 'Components/Item/NewItemDialog',
@@ -35,9 +35,11 @@ type Story = StoryObj<typeof meta>
 function DialogHarness({
   initialName,
   withTags = false,
+  context,
 }: {
   initialName?: string
   withTags?: boolean
+  context?: NewItemDialogContext
 }) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -135,6 +137,7 @@ function DialogHarness({
           onOpenChange={() => {}}
           {...(initialName ? { initialName } : {})}
           onSuccess={(item) => console.log('Added/created item:', item)}
+          context={context}
         />
       </ActiveLocationProvider>
     ),
@@ -233,6 +236,48 @@ export const TagMenuOpen: Story = {
       await screen.findByRole('button', { name: /^Category \(new\): / }),
     )
   },
+}
+
+// Search Create from the Refrigerated tag's Items tab (search Create design,
+// D1, D3, D7): the line under the title says where the item goes, the tag is
+// chosen and fixed in its menu, nothing is stocked, and "Butter", which
+// exists, cannot be picked.
+export const FromTagPage: Story = {
+  render: () => (
+    <DialogHarness
+      initialName="B"
+      withTags
+      context={{
+        catalogOnly: true,
+        tagIds: ['tag-fridge'],
+        note: {
+          text: 'It will get this tag:',
+          target: 'Refrigerated',
+          targetClassName: 'capitalize',
+        },
+      }}
+    />
+  ),
+}
+
+// Search Create from a recipe's Items tab (D6): Consumable is fixed on, with
+// a line that says why.
+export const FromRecipePage: Story = {
+  render: () => (
+    <DialogHarness
+      initialName="Oat Milk"
+      context={{
+        catalogOnly: true,
+        consumable: true,
+        consumableNote: 'An item in a recipe must be consumable.',
+        note: {
+          text: 'It will be added to this recipe:',
+          target: 'Pancakes',
+          targetClassName: 'capitalize',
+        },
+      }}
+    />
+  ),
 }
 
 // Consumable turned off: the measurement fields hide, like on the Info tab.

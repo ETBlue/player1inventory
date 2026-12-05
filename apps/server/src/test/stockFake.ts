@@ -148,7 +148,10 @@ const STOCK_WHERE: WhereSpec = {
   // A string, or `{ in: [...] }` since households H4 task E.2: `importCheck`
   // reads the stored location of many stock ids in one call.
   id: 'in',
-  itemId: 'equals',
+  // A string, or `{ in: [...] }` since bulk edit (plan 2026-12-05, task
+  // A.3): `bulkUpdateItems` reads and writes the rows of many items at one
+  // location.
+  itemId: 'in',
   // A string, or `{ in: [...] }`. The whole-account stock reads
   // (`itemStocksForItem`, `allItemStocks`, `ensureStockAtLocation`'s source
   // search) read the locations the caller holds a role on (households H3a,
@@ -312,7 +315,12 @@ function matchesStock(row: FakeStock, where: Where, locations: FakeLocation[]): 
     const ids = typeof where.id === 'string' ? [where.id] : (where.id as { in: string[] }).in
     if (!ids.includes(row.id)) return false
   }
-  if (where.itemId !== undefined && row.itemId !== where.itemId) return false
+  if (where.itemId !== undefined) {
+    // A string, or `{ in: [...] }`. `checkStockWhere` refused every other shape.
+    const ids =
+      typeof where.itemId === 'string' ? [where.itemId] : (where.itemId as { in: string[] }).in
+    if (!ids.includes(row.itemId)) return false
+  }
   if (where.locationId !== undefined) {
     // A string, or `{ in: [...] }`. `checkStockWhere` refused every other shape.
     const ids =
@@ -777,6 +785,34 @@ export function createStockFake() {
         if (index === -1) throw new Error('ItemStock not found')
         const [row] = state.itemStocks.splice(index, 1)
         return row ? copy(row) : row
+      },
+      // Every matching row (bulk edit, plan 2026-12-05 task A.3:
+      // `bulkUpdateItems` writes the "At {location}" fields of many items at
+      // one location in ONE call). Matching nothing is a count of 0, as in
+      // Prisma. `updatedAt` moves on each changed row (`applyUpdate`), as
+      // Prisma's `@updatedAt` does.
+      //
+      // It REFUSES `id`, `itemId` and `locationId` in `data`. Moving many
+      // rows onto one (item, location) pair would break the unique key, and
+      // no bulk write means to move a row. `applyUpdate` would apply them
+      // silently, so a resolver that sent one would pass here and fail, or do
+      // harm, in Postgres.
+      updateMany: async ({ where = {}, data }: { where?: Where; data: Record<string, unknown> }) => {
+        checkStockWhere(where)
+        for (const key of ['id', 'itemId', 'locationId']) {
+          if (key in data) {
+            throw new Error(
+              `stockFake(itemStock) updateMany does not model a write to '${key}': ` +
+                'it would move rows, and many rows on one (itemId, locationId) pair break the unique key.',
+            )
+          }
+        }
+        // `applyUpdate` checks `isActive` per row; check it once here too, so
+        // a bad value is refused even when no row matches.
+        checkIsActive(data)
+        const rows = state.itemStocks.filter((s) => matchesStock(s, where, state.locations))
+        for (const row of rows) applyUpdate(row, data)
+        return { count: rows.length }
       },
       deleteMany: async ({ where = {} }: { where?: Where } = {}) => {
         checkStockWhere(where)

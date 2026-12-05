@@ -13,7 +13,8 @@ import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
-import { readStockAt } from '../helpers/stockReadback'
+import { readStockAt, readStocksForItem } from '../helpers/stockReadback'
+import { AddItemDialog } from '../pages/AddItemDialog'
 import { ItemPage } from '../pages/ItemPage'
 import { PantryPage } from '../pages/PantryPage'
 import { SettingsPage } from '../pages/SettingsPage'
@@ -1310,3 +1311,103 @@ for (const theme of ['light', 'dark'] as const) {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 }
+
+// Search Create opens Add Item (search Create design,
+// docs/features/items/2026-12-04-search-create-add-item-design.md). The
+// household has one tag type, Section, with the tag Dairy, and no item.
+const SECTION = 'tt-section-search-create'
+const DAIRY = 'tag-dairy-search-create'
+const DAIRY_FIXTURE: Fixture = {
+  ...EMPTY_FIXTURE,
+  tagTypes: [{ id: SECTION, name: 'Section', color: 'blue' }],
+  tags: [{ id: DAIRY, name: 'Dairy', typeId: SECTION }],
+}
+
+const ITEM_IDS = `query { items { id names { lang value } } }`
+
+/** The id of the one item whose TW name is `tw`, read from the backend. */
+async function itemIdByTwName(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  tw: string,
+): Promise<string | undefined> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { items } = await makeGql(request)<{
+      items: { id: string; names: Pairs }[]
+    }>(ITEM_IDS)
+    return items.find((item) => fromPairs(item.names).tw === tw)?.id
+  }
+  const rows = await readRows(page, 'items')
+  return rows.find((row) => (row.names as NameMap | undefined)?.tw === tw)
+    ?.id as string | undefined
+}
+
+test('user can create an item from a template on a tag Items page', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given the Dairy tag, no item, in a TW app
+  await page.addInitScript(() => {
+    localStorage.setItem('i18n-language', 'tw')
+  })
+  if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, DAIRY_FIXTURE)
+  else await seedLocalFixture(page, DAIRY_FIXTURE)
+
+  // When the user searches "milk" on Dairy's Items page and presses Create
+  await page.goto(`/settings/household/tags/${DAIRY}/items?q=milk`)
+  await page.getByRole('button', { name: '新增品項', exact: true }).click()
+
+  // Then Add Item opens with the typed name, says the item gets Dairy, and
+  // shows Dairy chosen in the Section tag menu
+  const addItem = new AddItemDialog(page)
+  await expect(addItem.getNameInput()).toHaveValue('milk')
+  await expect(addItem.getDialog()).toContainText('會加上這個標籤： Dairy')
+  await expect(
+    tagMenuButton(addItem.getDialog(), 'Section：Dairy'),
+  ).toBeVisible()
+
+  // When the user picks the 牛奶 template
+  await page.getByRole('option', { name: '牛奶 · Milk', exact: true }).click()
+
+  // Then the template fills the name and the units
+  await expect(addItem.getNameInput()).toHaveValue('牛奶')
+  await expect(page.locator('#new-item-package-unit')).toHaveValue('瓶')
+
+  // And Add Item with the line and the fixed tag passes axe, also with the
+  // Section menu open (Dairy is a disabled, checked menu item). The menu is
+  // a portal outside the dialog, so it is scanned alone.
+  await injectAxe(page)
+  await checkDialogA11y(page, await dialogSelector(page, '新增品項'))
+  await tagMenuButton(addItem.getDialog(), 'Section：Dairy').click()
+  await expect(
+    page.getByRole('menuitemcheckbox', { name: 'Dairy', exact: true }),
+  ).toHaveAttribute('aria-disabled', 'true')
+  await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // When the user presses Create
+  await addItem.createTypedName('牛奶')
+
+  // Then the page stays, and the backend holds the template values and the
+  // Dairy tag (with the template's own two tags, made on Create)
+  await expect(page).toHaveURL(new RegExp(`/tags/${DAIRY}/items`))
+  await expect
+    .poll(() => itemIdByTwName(page, request, baseURL, '牛奶'))
+    .toBeDefined()
+  const itemId = (await itemIdByTwName(
+    page,
+    request,
+    baseURL,
+    '牛奶',
+  )) as string
+  const stored = await readTemplateItem(page, request, baseURL, itemId)
+  expect(stored?.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+  expect(stored?.consumeAmount).toBe(250)
+  expect(stored?.tagIds).toContain(DAIRY)
+  // And the item is in the catalog only: no stock row anywhere, as before
+  expect(await readStocksForItem(page, request, baseURL, itemId)).toEqual([])
+})

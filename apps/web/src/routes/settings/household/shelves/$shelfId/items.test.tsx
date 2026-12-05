@@ -4,12 +4,13 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { createItem, createShelf } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { createInAddItemDialog } from '@/test/addItemDialog'
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 
 describe('Shelf Detail - Items Tab', () => {
@@ -76,6 +77,7 @@ describe('Shelf Detail - Items Tab', () => {
     // When: user types a new item name and presses Enter
     await user.type(screen.getByPlaceholderText(/search items/i), 'Butter')
     await user.keyboard('{Enter}')
+    await createInAddItemDialog(user, 'Butter')
 
     // Then: new item exists in DB
     await waitFor(async () => {
@@ -114,6 +116,7 @@ describe('Shelf Detail - Items Tab', () => {
     })
     await user.type(screen.getByPlaceholderText(/search items/i), 'Butter')
     await user.keyboard('{Enter}')
+    await createInAddItemDialog(user, 'Butter')
 
     // Then: the global Item exists and is attached to the shelf
     let butterId: string | undefined
@@ -194,6 +197,7 @@ describe('Shelf Detail - Items Tab', () => {
       ).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: /create item/i }))
+    await createInAddItemDialog(user, 'Butter')
 
     // Then: Butter appears in the list checked (assigned to shelf)
     await waitFor(() => {
@@ -229,6 +233,7 @@ describe('Shelf Detail - Items Tab', () => {
 
     // When: user clicks the create button
     await user.click(screen.getByRole('button', { name: /create item/i }))
+    await createInAddItemDialog(user, 'brand new item')
 
     // Then: search input still contains the query (search is not cleared)
     await waitFor(() => {
@@ -311,12 +316,17 @@ describe('Shelf Detail - Items Tab', () => {
         'Butter',
       )
       await user.keyboard('{Enter}')
+      // And presses Create in Add Item
+      const dialog = await createInAddItemDialog(user, 'Butter')
 
-      // Then a message says the change was not saved
-      expect(
-        await screen.findByText('Could not save the change. Please try again.'),
-      ).toBeInTheDocument()
+      // Then Add Item stays open and says the item was not created
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Could not create Butter. Please try again.',
+      )
       // And the typed name is kept, so the user can try again
+      expect(
+        within(dialog).getByRole('combobox', { name: /^name$/i }),
+      ).toHaveValue('Butter')
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('Butter')
       expect(await db.items.count()).toBe(0)
       await rejections.settle()

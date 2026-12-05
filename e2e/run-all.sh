@@ -6,7 +6,7 @@
 #
 #   local       local mode, no backend
 #   cloud       the cloud specs on the LOCAL E2E database   (E2E_DATABASE=local)
-#   cloud-neon  the 8 NEON_SPECS files on the Neon test branch (E2E_DATABASE=neon)
+#   cloud-neon  the 9 NEON_SPECS files on the Neon test branch (E2E_DATABASE=neon)
 #   pwa         the built app, offline and a11y
 #
 # With --full-neon (`pnpm test:e2e:all:neon`, owner answer P10-A, for a
