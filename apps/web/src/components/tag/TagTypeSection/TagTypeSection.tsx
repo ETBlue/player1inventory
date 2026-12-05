@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { SectionHeading } from '@/components/shared/SectionHeading'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { type NamedRow, useDisplayName } from '@/hooks/useDisplayName'
@@ -131,7 +132,6 @@ export function TagTypeBadges({
 }: TagTypeBadgesProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   const newMark = (
     <>
       {' '}
@@ -141,14 +141,10 @@ export function TagTypeBadges({
 
   return (
     <div>
-      <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
-        <div className="h-px bg-accessory-emphasized" />
-        <Heading className="text-sm font-medium uppercase">
-          {displayName(heading)}
-          {heading.isNew && newMark}
-        </Heading>
-        <div className="h-px bg-accessory-emphasized" />
-      </div>
+      <SectionHeading as={headingLevel === 3 ? 'h3' : 'h2'} className="my-2">
+        {displayName(heading)}
+        {heading.isNew && newMark}
+      </SectionHeading>
 
       <div className="space-y-1">
         {rows.map((tag) => {

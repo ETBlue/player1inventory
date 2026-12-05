@@ -9,6 +9,7 @@ import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { SectionHeading } from '@/components/shared/SectionHeading'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
 import { UnitInline } from '@/components/shared/UnitInline'
 import { Button } from '@/components/ui/button'
@@ -774,13 +775,9 @@ export function ItemForm({
               measured, expires and is consumed does not vary by location, so
               it lives on the Info tab; the Stock tab holds only the
               per-location numbers. */}
-          <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center pt-2">
-            <div className="h-px bg-accessory-emphasized" />
-            <h2 className="text-sm font-medium uppercase">
-              {t('items.form.stockSettingsHeading')}
-            </h2>
-            <div className="h-px bg-accessory-emphasized" />
-          </div>
+          <SectionHeading as="h2" className="pt-2">
+            {t('items.form.stockSettingsHeading')}
+          </SectionHeading>
 
           <StockSettingsFields
             ids={{
@@ -832,13 +829,9 @@ export function ItemForm({
               expiry. The values stay in the form and are saved unchanged. */}
           {consumable && (
             <>
-              <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center pt-2">
-                <div className="h-px bg-accessory-emphasized" />
-                <h2 className="text-sm font-medium uppercase">
-                  {t('items.form.advancedStockSettingsHeading')}
-                </h2>
-                <div className="h-px bg-accessory-emphasized" />
-              </div>
+              <SectionHeading as="h2" className="pt-2">
+                {t('items.form.advancedStockSettingsHeading')}
+              </SectionHeading>
 
               <MeasurementFields
                 ids={{
