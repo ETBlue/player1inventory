@@ -2617,3 +2617,26 @@ Proved by mutation, each run alone, restored from a copy:
 | the bar's count text with no contrast (`text-[#fdfdfd]`) | the light `scanBulkEdit` scan: `1 accessibility violation was detected` |
 | the "At {location}" heading with no contrast | the light `scanBulkEdit` dialog scan: `color-contrast violations in [role="dialog"]` |
 
+**Bulk edit polish PR B (2026-12-05)** changed the header of the four pantry lists to two rows
+at every width, with the Select mode bar in place of row 1 (design
+`docs/features/items/2026-12-05-bulk-edit-polish-design.md`, BP1 to BP12). In this spec:
+
+| Test | What it proves now |
+|---|---|
+| 7, local only (rewritten) | at 1280, 390, 360 and 320 px every button of row 1 (the row of Add) and of row 2 (the toolbar grid of the search button) is inside the screen and painted; row 1 is above row 2; Select is the last button of row 2. Then in Select mode, at 320 and 1280 px, Select all shown, Cancel and Edit are painted and the bar does not scroll sideways (it may wrap) |
+| 8, local only (new) | the bar is above row 2 and Add is gone; Esc closes the bulk edit dialog only; Esc clears the search text only; a second Esc ends Select mode, Add is back and the focus is on Select (`aria-pressed="false"`) |
+
+`settings/tags.spec.ts` gained *user keeps the Items tab toolbar on screen while the list
+scrolls* (local only, 390 × 600, 30 items): after the last item is scrolled into view, the
+search button is still in the viewport (`ListHeaderRows sticky`, BP6). `a11y.spec.ts` gained a
+390 × 844 scan of the shelf view in Select mode (it runs in `local` and `pwa`).
+
+Measured 2026-12-05, the PR B files by path: `local` (with `a11y.spec.ts`) 157 passed, 8
+skipped, in 5.3 min; `cloud` 67 passed, 10 skipped, in 1.6 min.
+
+| Mutation | Red test, failure |
+|---|---|
+| `sticky` removed from `settings/household/tags/$id/items.tsx` | the tags spec test: `toBeInViewport` failed on the search button (line 362) |
+| the search field's Escape never calls `preventDefault` (`ItemListToolbar`) | 8: `toBeVisible` on the bar, `element(s) not found` (the first Esc ended Select mode) |
+| `SelectModeBar` without `flex-wrap`, with `overflow-hidden` | 7: `clipped toolbar buttons`, received `"bar at 320px: Edit"` |
+

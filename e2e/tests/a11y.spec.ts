@@ -1963,6 +1963,57 @@ test.describe('mobile viewport a11y', () => {
     await scanBulkEdit(page)
   })
 
+  // Bulk edit polish, task B.9: the shelf view in Select mode, with the
+  // Select mode bar in place of row 1 (BP7) and row 2 under it.
+  test('user can use Select mode on a shelf view without accessibility violations on mobile', async ({
+    page,
+  }) => {
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      items: [
+        { id: 'a11y-shelf-jam', name: 'Jam' },
+        { id: 'a11y-shelf-tea', name: 'Tea' },
+      ],
+      stocks: [
+        {
+          itemId: 'a11y-shelf-jam',
+          location: 'HOME',
+          packedQuantity: 2,
+          targetQuantity: 4,
+          refillThreshold: 1,
+          isActive: true,
+        },
+        {
+          itemId: 'a11y-shelf-tea',
+          location: 'HOME',
+          packedQuantity: 1,
+          targetQuantity: 3,
+          refillThreshold: 1,
+          isActive: true,
+        },
+      ],
+      shelves: [
+        {
+          id: 'a11y-shelf-breakfast',
+          name: 'Breakfast',
+          type: 'selection',
+          order: 0,
+          itemIds: ['a11y-shelf-jam', 'a11y-shelf-tea'],
+        },
+      ],
+      recipes: [],
+    })
+    const pantry = new PantryPage(page)
+    await page.goto('/?groupBy=shelf&id=a11y-shelf-breakfast')
+    await page.waitForLoadState('networkidle')
+    await pantry.getSelectButton().click()
+    await pantry.getSelectCheckbox('Jam').check()
+    await expect(pantry.getSelectBar()).toContainText('1 selected')
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
   test('user can view pantry page without accessibility violations on mobile', async ({
     page,
   }) => {
