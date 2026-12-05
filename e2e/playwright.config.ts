@@ -187,6 +187,9 @@ const CLOUD_SPECS = [
   // A settings link on item tabs, and one Back rule, task B.9 (2026-11-30).
   // Runs in local too; its location page test is cloud only.
   '**/settings-link-back.spec.ts',
+  // The entity name in the top bar as a switcher, task E.8 (2026-12-05).
+  // Runs in local too.
+  '**/entity-switcher.spec.ts',
   // Stock settings in the quick edit dialog, task Q.9 (2026-11-30). Runs in
   // local too; its member and grams tests are cloud only.
   '**/quick-edit-stock-settings.spec.ts',
