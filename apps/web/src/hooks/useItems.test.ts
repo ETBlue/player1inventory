@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GetItemsDocument,
   GetRecipesDocument,
-  ItemCountByTagDocument,
   ItemCountByVendorDocument,
+  ItemCountsByTagDocument,
 } from '@/generated/graphql'
 import { callArgs } from '@/test/narrow'
 import type { Item, StockFields } from '@/types'
@@ -137,7 +137,7 @@ describe('useDeleteItem (cloud mode)', () => {
     )
   })
 
-  it('refetches ItemCountByTagDocument for each tagId when deleting in cloud mode', async () => {
+  it('refetches ItemCountsByTag once, not one count per tag, when deleting in cloud mode', async () => {
     // Given cloud mode and an item that belongs to two tags
     localStorage.setItem('data-mode', 'cloud')
     mockCloudDeleteItem.mockResolvedValue({ data: { deleteItem: true } })
@@ -152,25 +152,33 @@ describe('useDeleteItem (cloud mode)', () => {
       tagIds: ['tag-a', 'tag-b'],
     })
 
-    // Then cloudDelete is called with refetchQueries that include
-    // ItemCountByTagDocument for each tag
-    expect(mockCloudDeleteItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variables: { id: 'item-1' },
-        refetchQueries: expect.arrayContaining([
-          { query: GetItemsDocument },
-          { query: GetRecipesDocument },
-          {
-            query: ItemCountByTagDocument,
-            variables: { tagId: 'tag-a' },
-          },
-          {
-            query: ItemCountByTagDocument,
-            variables: { tagId: 'tag-b' },
-          },
-        ]),
-      }),
-    )
+    // Then cloudDelete refetches the items, the recipes and the ONE list
+    // of tag counts, and nothing else (no per-tag count)
+    const callArg = callArgs(mockCloudDeleteItem.mock, 0)[0]
+    expect(callArg?.variables).toEqual({ id: 'item-1' })
+    expect(callArg?.refetchQueries).toEqual([
+      { query: GetItemsDocument },
+      { query: GetRecipesDocument },
+      { query: ItemCountsByTagDocument },
+    ])
+  })
+
+  it('does not refetch the tag counts when the item has no tag', async () => {
+    // Given cloud mode and an item with no tag
+    localStorage.setItem('data-mode', 'cloud')
+    mockCloudDeleteItem.mockResolvedValue({ data: { deleteItem: true } })
+    const { result } = renderHook(() => useDeleteItem(), {
+      wrapper: createWrapper(),
+    })
+
+    // When it is deleted
+    await result.current.mutate({ id: 'item-3', tagIds: [] })
+
+    // Then only the items and the recipes are refetched
+    expect(callArgs(mockCloudDeleteItem.mock, 0)[0]?.refetchQueries).toEqual([
+      { query: GetItemsDocument },
+      { query: GetRecipesDocument },
+    ])
   })
 
   it('does not include ItemCountByVendorDocument when no vendorIds provided', async () => {
