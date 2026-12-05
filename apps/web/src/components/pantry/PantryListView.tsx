@@ -313,7 +313,7 @@ export function PantryListView() {
               onSelectAllShown={() =>
                 bulk.selectAllShown(sortedItems.map((item) => item.id))
               }
-              onCancel={bulk.end}
+              onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
             />
           ) : undefined
@@ -344,6 +344,7 @@ export function PantryListView() {
                 (design B3; a household member may use it, owner answer O4) */}
             {canEditHere && (
               <SelectModeButton
+                ref={bulk.selectButtonRef}
                 active={bulk.active}
                 onToggle={bulk.active ? bulk.end : bulk.start}
               />

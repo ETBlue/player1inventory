@@ -167,6 +167,10 @@ export function ItemListToolbar({
       }
     }
     if (e.key === 'Escape') {
+      // Esc with text clears the search, and marks the key as used, so Select
+      // mode stays on. With no text the key is left for Select mode, which
+      // ends on an unused Escape (bulk edit polish, BP11).
+      if (search !== '') e.preventDefault()
       setSearch('')
     }
   }

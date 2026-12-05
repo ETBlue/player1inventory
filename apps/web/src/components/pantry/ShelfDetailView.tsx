@@ -663,7 +663,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                   displayedInShelfItems.map((item) => item.id),
                 )
               }
-              onCancel={bulk.end}
+              onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
             />
           ) : undefined
@@ -692,6 +692,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             {/* Select mode writes stock here: the location right (design B3) */}
             {canEditHere && (
               <SelectModeButton
+                ref={bulk.selectButtonRef}
                 active={bulk.active}
                 onToggle={bulk.active ? bulk.end : bulk.start}
               />

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BulkUpdateItemsBatchInput } from '@/db/operations'
 import type { PantryItem } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -25,9 +25,19 @@ import { useSelectMode } from './useSelectMode'
  * another place (main session review M1 of tasks B.7 and B.8). `active` is
  * also `false` while `canEditHere` is false, so the bar never shows then.
  *
- * The list renders `SelectModeBar` while `active`, passes `cardProps(item)`
- * to each main row's `ItemCard`, and renders `BulkEditDialog` while
- * `dialogOpen`, with `pickedItems`, `access` and `onSave`.
+ * The list renders `SelectModeBar` while `active` (with `onCancel={cancel}`),
+ * passes `selectButtonRef` to its `SelectModeButton`, passes
+ * `cardProps(item)` to each main row's `ItemCard`, and renders
+ * `BulkEditDialog` while `dialogOpen`, with `pickedItems`, `access` and
+ * `onSave`.
+ *
+ * Esc ends Select mode (bulk edit polish, BP11; owner answer P4). While the
+ * mode is on, one `keydown` listener on `document` (bubble phase) ends it on
+ * Escape, unless something else used that key first: Radix dialogs and menus
+ * call `preventDefault` before they close, and the search field does when
+ * its Escape cleared some text. An Escape that ends an IME composition
+ * (`isComposing`) is ignored too. After Esc or Cancel the focus goes to the
+ * Select toggle (BP12), which stays in row 2.
  */
 export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
   const pickableIds = useMemo(() => pickable.map((i) => i.id), [pickable])
@@ -68,6 +78,26 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     [save, end],
   )
 
+  // End Select mode and put the focus on the Select toggle (BP12). Without
+  // it, the focus fell to the page body when the bar unmounted.
+  const selectButtonRef = useRef<HTMLButtonElement>(null)
+  const cancel = useCallback(() => {
+    end()
+    selectButtonRef.current?.focus()
+  }, [end])
+
+  useEffect(() => {
+    if (!active) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // Used by a dialog, a menu or the search text, or ends an IME input
+      if (event.defaultPrevented || event.isComposing) return
+      cancel()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [active, cancel])
+
   // The props a main row's `ItemCard` gets: nothing outside Select mode.
   const cardProps = useCallback(
     (item: PantryItem) =>
@@ -91,5 +121,7 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     access,
     onSave,
     cardProps,
+    cancel,
+    selectButtonRef,
   }
 }

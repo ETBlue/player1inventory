@@ -383,7 +383,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
               onSelectAllShown={() =>
                 bulk.selectAllShown(displayedItems.map((item) => item.id))
               }
-              onCancel={bulk.end}
+              onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
             />
           ) : undefined
@@ -401,6 +401,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
             {/* Select mode writes stock here: the location right (design B3) */}
             {canEditHere && (
               <SelectModeButton
+                ref={bulk.selectButtonRef}
                 active={bulk.active}
                 onToggle={bulk.active ? bulk.end : bulk.start}
               />
