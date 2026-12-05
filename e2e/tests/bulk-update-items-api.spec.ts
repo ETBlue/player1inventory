@@ -20,6 +20,7 @@ import { makeGql } from '../utils/cloud'
 //   | 3    | a `manager` who is a `viewer` at Office sends a conversion at Office: FORBIDDEN, and nothing changed (owner answer O5) |
 //   | 4    | 200 items, one settings key, in one call (the time of the transaction is in `e2e-results/`) |
 //   | 5    | `updateItem` and `bulkUpdateItems` with `estimatedDueDays: null` clear the stored value (the bug fix of 2026-12-05, docs/features/items/2026-12-05-bug-update-item-null-does-not-clear.md) |
+//   | 6    | one call sets `packedQuantity` for 3 items at Home: each changed item gets ONE `stockCount` log with its own delta, the unchanged item none, Office none. The first real-SQL run of the row lock with an id list (`IN (…) ORDER BY id FOR UPDATE`, bulk edit polish plan task A.5). Then `unpackedQuantity` for a "g" and an "ml" item is refused and writes nothing |
 //
 // | Person  | Household role | Home        | Office      |
 // |---------|----------------|-------------|-------------|
@@ -56,6 +57,14 @@ type StockRow = {
   targetQuantity: number
   refillThreshold: number
   isActive: boolean
+  packedQuantity: number
+  unpackedQuantity: number
+}
+type LogRow = {
+  id: string
+  delta: number
+  quantity: number
+  logKey: string | null
 }
 
 const ITEM_FIELDS =
@@ -71,7 +80,12 @@ const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStoc
   upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
 }`
 const STOCKS_FOR_ITEM = `query ($itemId: ID!) {
-  itemStocksForItem(itemId: $itemId) { itemId locationId targetQuantity refillThreshold isActive }
+  itemStocksForItem(itemId: $itemId) {
+    itemId locationId targetQuantity refillThreshold isActive packedQuantity unpackedQuantity
+  }
+}`
+const ITEM_LOGS = `query ($itemId: ID!, $locationId: ID!) {
+  itemLogs(itemId: $itemId, locationId: $locationId) { id delta quantity logKey }
 }`
 const BULK_UPSERT_ITEMS = `mutation ($items: [ItemInput!]!) { bulkUpsertItems(items: $items) { id } }`
 const BULK_UPDATE = `mutation ($input: BulkUpdateItemsInput!) {
@@ -80,6 +94,7 @@ const BULK_UPDATE = `mutation ($input: BulkUpdateItemsInput!) {
 
 /** `makeGql` throws the GraphQL errors as JSON text. This matches a refusal. */
 const FORBIDDEN = /"code":"FORBIDDEN"/
+const UNITS_DIFFER = /"reason":"UNITS_DIFFER"/
 
 type Seed = { home: string; office: string; itemIds: string[] }
 
@@ -334,4 +349,104 @@ test('null clears Expires in, with updateItem and with bulkUpdateItems', async (
   const items = await itemsById(gqlOwner)
   expect(items.get(one)?.estimatedDueDays).toBeNull()
   expect(items.get(two)?.estimatedDueDays).toBeNull()
+})
+
+test('user can set one packed amount for 3 items, and each changed item gets one stock count log', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  // Given 3 items at Home holding 1, 2 and 5 packages (and 1 at Office)
+  const { home, office, itemIds } = await seed(request, gqlOwner, 3)
+  const [a, b, c] = itemIds as [string, string, string]
+  await gqlOwner(UPSERT_STOCK, {
+    itemId: b,
+    locationId: home,
+    input: { packedQuantity: 2 },
+  })
+  await gqlOwner(UPSERT_STOCK, {
+    itemId: c,
+    locationId: home,
+    input: { packedQuantity: 5 },
+  })
+  const logsAt = async (itemId: string, locationId: string) =>
+    (await gqlOwner<{ itemLogs: LogRow[] }>(ITEM_LOGS, { itemId, locationId }))
+      .itemLogs
+  const idsBefore = new Set<string>()
+  for (const id of itemIds) {
+    for (const loc of [home, office]) {
+      for (const log of await logsAt(id, loc)) idsBefore.add(log.id)
+    }
+  }
+  const newLogs = async (itemId: string, locationId: string) =>
+    (await logsAt(itemId, locationId))
+      .filter((log) => !idsBefore.has(log.id))
+      .map((log) => [log.logKey, log.delta, log.quantity])
+
+  // When the owner sets packed 2 for all three at Home in one call
+  await gqlOwner(BULK_UPDATE, {
+    input: { itemIds, locationId: home, stock: { packedQuantity: 2 } },
+  })
+
+  // Then every Home row holds 2, and every Office row keeps its 1
+  for (const id of itemIds) {
+    const rows = new Map(
+      (await stocksOf(gqlOwner, id)).map((row) => [row.locationId, row]),
+    )
+    expect(rows.get(home)?.packedQuantity).toBe(2)
+    expect(rows.get(office)?.packedQuantity).toBe(1)
+  }
+  // And one new log for a (+1) and c (−3), none for b, none at Office
+  expect(await newLogs(a, home)).toEqual([['stockCount', 1, 2]])
+  expect(await newLogs(b, home)).toEqual([])
+  expect(await newLogs(c, home)).toEqual([['stockCount', -3, 2]])
+  for (const id of itemIds) expect(await newLogs(id, office)).toEqual([])
+})
+
+test('an unpacked amount for items in "g" and "ml" is refused, and nothing changes', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  const { home, office } = await seed(request, gqlOwner, 0)
+  // Given one item tracked in "g" and one in "ml", both stocked at Home
+  const ids: string[] = []
+  for (const unit of ['g', 'ml']) {
+    const { createItem } = await gqlOwner<{ createItem: Row }>(CREATE_ITEM, {
+      input: {
+        name: `Bulk ${unit}`,
+        targetUnit: 'measurement',
+        measurementUnit: unit,
+        measurementUnitNames: [{ lang: 'en', value: unit }],
+      },
+    })
+    ids.push(createItem.id)
+    await stockAt(gqlOwner, createItem.id, home, office)
+  }
+  const stocksBefore = await Promise.all(
+    ids.map((id) => stocksOf(gqlOwner, id)),
+  )
+  const logCount = async () => {
+    let count = 0
+    for (const itemId of ids) {
+      const { itemLogs } = await gqlOwner<{ itemLogs: LogRow[] }>(ITEM_LOGS, {
+        itemId,
+        locationId: home,
+      })
+      count += itemLogs.length
+    }
+    return count
+  }
+  const logsBefore = await logCount()
+
+  // When the owner sets unpacked 5 for both
+  await expect(
+    gqlOwner(BULK_UPDATE, {
+      input: { itemIds: ids, locationId: home, stock: { unpackedQuantity: 5 } },
+    }),
+  ).rejects.toThrow(UNITS_DIFFER)
+
+  // Then no row and no log changed
+  expect(await Promise.all(ids.map((id) => stocksOf(gqlOwner, id)))).toEqual(
+    stocksBefore,
+  )
+  expect(await logCount()).toBe(logsBefore)
 })
