@@ -544,38 +544,39 @@ function VendorCart() {
             )}
           </>
         }
-        row2={
-          <>
-            {isViewerHere && (
-              <ReadOnlyNote
-                id={viewOnlyNoteId}
-                text={t('common.locationViewOnly')}
-              />
-            )}
-
-            <ItemListToolbar
-              variant="row2"
-              sortBy={sortBy}
-              sortDirection={sortDirection}
-              onSortChange={(f, d) => {
-                setSortBy(f)
-                setSortDirection(d)
-              }}
-              items={vendorScopedItems}
-              recipes={recipes}
-              onCreateFromSearch={
-                // Creating here also stocks the item here: a catalog right AND a
-                // location right (households H5 tasks F.5 and F.6). No button,
-                // no Enter, and a note that says why.
-                canCreate ? addItemDialog.openWith : undefined
-              }
-              createReadOnlyNote={
-                // A viewer already sees the same reason above the list
-                isViewerHere ? undefined : createReadOnlyNote
-              }
-              hasExactMatch={hasExactGlobalMatch}
+        // Between row 1 and row 2, with one line under it (toolbar line gaps
+        // follow-up). Row 1 draws its own line above it.
+        note={
+          isViewerHere && (
+            <ReadOnlyNote
+              id={viewOnlyNoteId}
+              text={t('common.locationViewOnly')}
             />
-          </>
+          )
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={(f, d) => {
+              setSortBy(f)
+              setSortDirection(d)
+            }}
+            items={vendorScopedItems}
+            recipes={recipes}
+            onCreateFromSearch={
+              // Creating here also stocks the item here: a catalog right AND a
+              // location right (households H5 tasks F.5 and F.6). No button,
+              // no Enter, and a note that says why.
+              canCreate ? addItemDialog.openWith : undefined
+            }
+            createReadOnlyNote={
+              // A viewer already sees the same reason above the list
+              isViewerHere ? undefined : createReadOnlyNote
+            }
+            hasExactMatch={hasExactGlobalMatch}
+          />
         }
       />
       <div

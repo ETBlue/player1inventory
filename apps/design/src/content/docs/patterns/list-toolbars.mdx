@@ -5,7 +5,7 @@ description: The two toolbar rows above every item list, the Select mode bar, an
 
 **Every item list has the same header: row 1 for the page, row 2 for the list, then one thin line. A toolbar never scrolls away with the list.**
 
-The shopping cart page is the model. The Pantry list, the shelf, vendor and recipe views, and the Settings item tabs follow it.
+The shopping cart page is the model. The Pantry list, the shelf, vendor and recipe views, the Settings item tabs and Cooking follow it. The onboarding pickers follow the same line rules.
 
 ---
 
@@ -14,6 +14,7 @@ The shopping cart page is the model. The Pantry list, the shelf, vendor and reci
 | Row | Holds | Look |
 |---|---|---|
 | Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
+| Note | optional, between row 1 and row 2: the "view only" note a location viewer sees on the cart page and on Cooking | no line of its own; one 1px line under it (`SubrowLine`). See [The note between row 1 and row 2](#the-note-between-row-1-and-row-2) |
 | Row 2 | list controls: sort, sort direction, relations, filters, search, and Select at the end | no background, no border (`ItemListToolbar variant="row2"`) |
 | Select all | Select mode only: the **Select all shown** checkbox | no background, no border (`SelectAllCheckbox`) |
 | Subrows | under row 2: the filter row (with its status row), the search row, and in Select mode the select-all row | each starts with one 1px line above it (`SubrowLine`). See [Subrows](#subrows) |
@@ -40,6 +41,21 @@ The shopping cart page is the model. The Pantry list, the shelf, vendor and reci
 | filters and their status | `ItemListToolbar` |
 | search | `ItemListToolbar` |
 | select all | `ListHeaderRows`, in front of its `selectAll` slot |
+| the search row of Cooking | `CookingControlBar` |
+| the filter row (with its status) and the search row of the onboarding items picker | `TemplateItemsBrowser`, in the same order as `ItemListToolbar`: filters and status first, then search |
+| the status row of the onboarding vendors picker (its search is in row 2) | `TemplateVendorsBrowser` |
+
+### The note between row 1 and row 2
+
+**A note between row 1 and row 2 gets one 1px line under it, and none above it.** Row 1 already ends with its own 2px line, so a line above the note would touch it.
+
+| Rule | Detail |
+|---|---|
+| which note | the "view only" note (`ReadOnlyNote`, `common.locationViewOnly`) a location viewer sees on the cart page and on Cooking |
+| above it | row 1's own 2px line. Nothing else |
+| under it | ONE `SubrowLine`, then row 2 |
+| the note itself | no border |
+| in code | pass it as `note` to `ListHeaderRows`. Do not put it in `row2` |
 
 Never draw a subrow line by hand in a page. Use the shared components, so every list looks the same.
 
@@ -51,7 +67,7 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 | shelf, vendor, recipe view | switcher, Back, title, settings link | sort … search, Select |
 | shopping cart | switcher, Back, vendor name, count, Cancel, Done | sort … search |
 | Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar | sort … search |
-| Cooking | its own `CookingControlBar` rows | follows the same rule |
+| Cooking | switcher, serving count, Cancel, Done | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 
 ### In code
 

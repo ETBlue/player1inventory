@@ -67,6 +67,43 @@ describe('ListHeaderRows', () => {
     expect(screen.getByTestId('rows').children).toHaveLength(5)
   })
 
+  it('puts a note between row 1 and row 2, with one line under it', () => {
+    render(
+      <ListHeaderRows
+        data-testid="rows"
+        row1={<button type="button">Done</button>}
+        note={<p data-testid="note">View only</p>}
+        row2={row2}
+      />,
+    )
+    const [first, note, noteLine, second, line] = Array.from(
+      screen.getByTestId('rows').children,
+    )
+    // Row 1 draws its own 2px line, so no line is added above the note
+    // (two lines never touch). One 1px line separates the note from row 2.
+    expect(first).toHaveClass('border-b-2')
+    expect(note).toBe(screen.getByTestId('note'))
+    expect(noteLine).toHaveAttribute('data-subrow-line')
+    expect(noteLine).toHaveClass('h-px', 'bg-accessory-default')
+    expect(second).toBe(screen.getByTestId('row2'))
+    expect(line).toHaveClass('h-px', 'bg-accessory-default')
+    expect(screen.getByTestId('rows').children).toHaveLength(5)
+  })
+
+  it('draws no note line when there is no note', () => {
+    render(
+      <ListHeaderRows
+        data-testid="rows"
+        row1={<button type="button">Done</button>}
+        note={false}
+        row2={row2}
+      />,
+    )
+    const rows = screen.getByTestId('rows')
+    expect(rows.querySelector('[data-subrow-line]')).toBeNull()
+    expect(rows.children).toHaveLength(3)
+  })
+
   it('keeps the page title as a sr-only h1 only while the bar replaces row 1', () => {
     const { rerender } = render(
       <ListHeaderRows

@@ -7,10 +7,10 @@ import { ItemCard } from '@/components/item/ItemCard'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { CookingControlBar } from '@/components/recipe/CookingControlBar'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
-import { Toolbar } from '@/components/shared/Toolbar'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -792,91 +792,98 @@ function CookingPage() {
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <div>
-        <Toolbar className="justify-between">
-          <LocationSwitcher className="lg:hidden" />
-          <span className="flex-1">
-            {t('cooking.toolbar.servingCount', { count: totalServings })}
-          </span>
-          {/* No cook button for a location viewer (H5 decision O10) */}
-          {canEditHere && anyChecked && (
-            // On a phone the top bar actions are icons with a name (the top
-            // bar rule, design guide › Button); text from lg up
-            <Button
-              variant="destructive-ghost"
-              size="icon"
-              className="lg:w-auto lg:px-3"
-              icon={<X />}
-              aria-label={t('common.cancel')}
-              onClick={() => setShowCancelDialog(true)}
-            >
-              <span className="hidden lg:inline">{t('common.cancel')}</span>
-            </Button>
-          )}
-          {canEditHere && (
-            <Button
-              size="icon"
-              className="lg:w-auto lg:px-3"
-              icon={<Check />}
-              aria-label={t('common.done')}
-              disabled={!anyChecked}
-              onClick={() => setShowDoneDialog(true)}
-            >
-              <span className="hidden lg:inline">{t('common.done')}</span>
-            </Button>
-          )}
-        </Toolbar>
-        {isViewerHere && (
-          <ReadOnlyNote
-            id={viewOnlyNoteId}
-            text={t('common.locationViewOnly')}
+      {/* The same header as the item lists (toolbar line gaps follow-up):
+          row 1, the view-only note with one line under it, row 2 with its
+          search subrow, then ONE 1px line. */}
+      <ListHeaderRows
+        row1={
+          <>
+            <LocationSwitcher className="lg:hidden" />
+            <span className="flex-1">
+              {t('cooking.toolbar.servingCount', { count: totalServings })}
+            </span>
+            {/* No cook button for a location viewer (H5 decision O10) */}
+            {canEditHere && anyChecked && (
+              // On a phone the top bar actions are icons with a name (the top
+              // bar rule, design guide › Button); text from lg up
+              <Button
+                variant="destructive-ghost"
+                size="icon"
+                className="lg:w-auto lg:px-3"
+                icon={<X />}
+                aria-label={t('common.cancel')}
+                onClick={() => setShowCancelDialog(true)}
+              >
+                <span className="hidden lg:inline">{t('common.cancel')}</span>
+              </Button>
+            )}
+            {canEditHere && (
+              <Button
+                size="icon"
+                className="lg:w-auto lg:px-3"
+                icon={<Check />}
+                aria-label={t('common.done')}
+                disabled={!anyChecked}
+                onClick={() => setShowDoneDialog(true)}
+              >
+                <span className="hidden lg:inline">{t('common.done')}</span>
+              </Button>
+            )}
+          </>
+        }
+        note={
+          isViewerHere && (
+            <ReadOnlyNote
+              id={viewOnlyNoteId}
+              text={t('common.locationViewOnly')}
+            />
+          )
+        }
+        row2={
+          <CookingControlBar
+            allExpanded={
+              recipes.length > 0 && expandedRecipeIds.size === recipes.length
+            }
+            onExpandAll={() =>
+              navigate({
+                to: '/cooking',
+                search: (prev) => ({
+                  sort: (prev.sort ?? 'recent') as 'name' | 'recent' | 'count',
+                  dir: (prev.dir ?? 'asc') as 'asc' | 'desc',
+                  q: prev.q ?? '',
+                  expanded: recipes.map((r) => r.id).join(','),
+                }),
+                replace: true,
+              })
+            }
+            onCollapseAll={() =>
+              navigate({
+                to: '/cooking',
+                search: (prev) => ({
+                  sort: (prev.sort ?? 'recent') as 'name' | 'recent' | 'count',
+                  dir: (prev.dir ?? 'asc') as 'asc' | 'desc',
+                  q: prev.q ?? '',
+                  expanded: '',
+                }),
+                replace: true,
+              })
+            }
+            createReadOnlyNote={
+              roleKnown && !canEditCatalog
+                ? t('cookingControlBar.createReadOnly')
+                : undefined
+            }
+            onCreateRecipe={
+              canEditCatalog
+                ? (name) => {
+                    setNewRecipeInitialName(name)
+                    setNewRecipeDialogOpen(true)
+                  }
+                : undefined
+            }
           />
-        )}
-
-        <CookingControlBar
-          allExpanded={
-            recipes.length > 0 && expandedRecipeIds.size === recipes.length
-          }
-          onExpandAll={() =>
-            navigate({
-              to: '/cooking',
-              search: (prev) => ({
-                sort: (prev.sort ?? 'recent') as 'name' | 'recent' | 'count',
-                dir: (prev.dir ?? 'asc') as 'asc' | 'desc',
-                q: prev.q ?? '',
-                expanded: recipes.map((r) => r.id).join(','),
-              }),
-              replace: true,
-            })
-          }
-          onCollapseAll={() =>
-            navigate({
-              to: '/cooking',
-              search: (prev) => ({
-                sort: (prev.sort ?? 'recent') as 'name' | 'recent' | 'count',
-                dir: (prev.dir ?? 'asc') as 'asc' | 'desc',
-                q: prev.q ?? '',
-                expanded: '',
-              }),
-              replace: true,
-            })
-          }
-          createReadOnlyNote={
-            roleKnown && !canEditCatalog
-              ? t('cookingControlBar.createReadOnly')
-              : undefined
-          }
-          onCreateRecipe={
-            canEditCatalog
-              ? (name) => {
-                  setNewRecipeInitialName(name)
-                  setNewRecipeDialogOpen(true)
-                }
-              : undefined
-          }
-        />
-        <div className="h-px bg-accessory-default" />
-      </div>
+        }
+      />
       <div className="overflow-y-auto [container-type:size]">
         {sortedRecipes.length === 0 ? (
           <div className="text-center py-16 text-foreground-muted flex flex-col items-center gap-6">

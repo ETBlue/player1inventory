@@ -143,6 +143,31 @@ describe.each(people)('$who on the cooking page', (person) => {
   })
 })
 
+it('household member sees the no-create note inside the search subrow, with no line of its own', async () => {
+  // Given a member searching for a recipe that does not exist
+  await createRecipe({ name: 'Pasta' })
+  asHouseholdMember()
+  renderCooking()
+  expect(await screen.findByText('Pasta')).toBeInTheDocument()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: /toggle search/i }))
+  await user.type(screen.getByPlaceholderText(/search recipes/i), 'Pizza')
+
+  // Then the note follows the search row with no line between them (one
+  // subrow, toolbar subrow lines design), it draws no line itself, and the
+  // header's own 1px line is the only line under it
+  const note = await screen.findByText(
+    'Only a household owner or manager can create a new recipe.',
+  )
+  expect(note).not.toHaveClass('border-b-2')
+  expect(note.previousElementSibling).toContainElement(
+    screen.getByPlaceholderText(/search recipes/i),
+  )
+  const below = note.nextElementSibling as HTMLElement
+  expect(below).toHaveClass('h-px', 'bg-accessory-default')
+  expect(below.nextElementSibling).toBeNull()
+})
+
 describe('when the household role cannot be read', () => {
   it('user on the empty cooking page sees no Create recipe and no member note', async () => {
     await createItem({ name: 'Milk', tagIds: [] })
