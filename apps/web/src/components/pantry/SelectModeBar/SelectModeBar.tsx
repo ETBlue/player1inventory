@@ -9,7 +9,8 @@ import { MAX_BULK_ITEMS } from '@/lib/bulkUpdateErrors'
 // "{count} selected", Cancel and Edit. Select all shown is a checkbox under
 // row 2 since 2026-12-05 (`SelectAllCheckbox`). Cancel and Edit are icon
 // buttons with a name below `lg`, icon and text from `lg` up (the top bar
-// rule, select-all checkbox design section 3). Since bulk edit
+// rule, select-all checkbox design section 3). Cancel is `destructive-ghost`,
+// like every top bar Cancel (design guide, Button › Top bar Cancel). Since bulk edit
 // polish (decisions BP7, BP8) it takes the place of row 1 of the list header
 // (`ListHeaderRows`' `selectBar`), with the row 1 look, and its buttons have
 // the default size. It wraps to two lines on a narrow phone (BP10). The count is in a
@@ -37,7 +38,7 @@ export function SelectModeBar({ count, onCancel, onEdit }: SelectModeBarProps) {
       </output>
       <span className="flex-1" />
       <Button
-        variant="neutral-outline"
+        variant="destructive-ghost"
         size="icon"
         className="lg:w-auto lg:px-3"
         icon={<X />}

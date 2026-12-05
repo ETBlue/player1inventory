@@ -354,7 +354,7 @@ Built 2026-12-05 on `feature/bulk-edit-polish`, tasks B.1 to B.9. No server chan
 | BP5 | `variant="row2"` on the cart page, the four Settings item tabs and the four pantry lists |
 | BP2 | `stackOnPhone`, `childrenFirst`, the `useMediaQuery` call in `ItemListToolbar` AND `SM_MEDIA_QUERY` (`hooks/useIsDesktop.ts`) deleted: no caller was left |
 | BP6 | `ListHeaderRows sticky` on the four Settings item tabs |
-| BP7, BP8, BP10 | as designed. At 320 px the bar wraps; E2E checks that no bar button is cut off (with `flex-wrap` removed, Edit is cut off and the test fails) |
+| BP7, BP8, BP10 | as designed. (Note 2026-12-05, `feature/top-bar-cancel-style`: Cancel is `destructive-ghost` now, not `neutral-outline`, by the top bar Cancel rule in the design guide, *Button › Top bar Cancel*; Select all shown is a checkbox since the select-all checkbox design.) At 320 px the bar wraps; E2E checks that no bar button is cut off (with `flex-wrap` removed, Edit is cut off and the test fails) |
 | BP11, BP12 | as designed. `ItemListToolbar`'s search Escape did NOT call `preventDefault` before this PR; it does now, only when the search had text. `usePantryBulkEdit` returns `cancel` and `selectButtonRef` |
 | BP13 | as designed. The quick edit DOM is the same (one grid, same cells) |
 | BP14 | 8 copies in 4 files; none differed in a class, so all 8 use `SectionHeading` |
