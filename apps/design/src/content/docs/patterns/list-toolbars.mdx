@@ -122,6 +122,23 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ---
 
+## The filter row
+
+**Each filter is one small menu button in the filter row. A button with a choice made shows the choice, so the row can be read without opening a menu.**
+
+| Filter | Choices | One or many | Button with a choice |
+|---|---|---|---|
+| Consumable | All, Consumable, Not consumable | one (radio items) | the choice: "Not consumable" |
+| Unit | All, Packages, then a **Measurement** group with one choice per unit in use (g, ml, kg…) | one (radio items) | "Unit: g", "Unit: Packages" |
+| Vendors, Recipes, each tag type | the rows of that list | many (checkbox items) | the name, with a count |
+
+- Every choice shows how many items it keeps, in brackets.
+- The Unit filter lists only the measurement units that the list's items use, by their name in the app language. Two units with the same shown name add their other names in brackets: "克 (g)".
+- A choice other than All is an active filter: the button is `neutral`, "Showing x of y" shows, and **Clear filter** removes it.
+- Why the Unit filter exists: Bulk edit shows **Unpacked** only when every picked item is consumable and tracked in one unit. **Consumable** plus one unit, then **Select all shown**, gives such a selection.
+
+---
+
 ## Select mode
 
 **In Select mode the Select mode bar takes the place of row 1. Row 2 stays. A select-all checkbox row sits under row 2.**
