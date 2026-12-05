@@ -2,6 +2,7 @@ import { composeStories } from '@storybook/react'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cloudRoleStorySetup } from '@/test/cloudRoleStory'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './index.stories'
 
 // The real generated hooks and Apollo React hooks, so the `MockedProvider`
@@ -18,9 +19,11 @@ const { Default, WithRecipes, MemberReadOnly } = composeStories(stories)
 describe('Settings recipes list stories smoke tests', () => {
   it('Default renders the recipes list page', async () => {
     render(<Default />)
-    expect(
+    // An icon with its name on a phone (the top bar rule)
+    expectTopBarIconButton(
       await screen.findByRole('button', { name: /new recipe/i }),
-    ).toBeInTheDocument()
+      'New Recipe',
+    )
   })
 
   it('WithRecipes renders a seeded recipe name', async () => {

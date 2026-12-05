@@ -2,6 +2,7 @@ import { composeStories } from '@storybook/react'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cloudRoleStorySetup } from '@/test/cloudRoleStory'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './members.stories'
 
 // The real generated hooks and Apollo React hooks, so the stories'
@@ -35,9 +36,11 @@ describe('Members page stories smoke tests', () => {
     expect(
       await screen.findByRole('combobox', { name: 'Household role of mia' }),
     ).toBeInTheDocument()
-    expect(
+    // An icon with its name on a phone (the top bar rule)
+    expectTopBarIconButton(
       screen.getByRole('button', { name: 'Invite someone' }),
-    ).toBeInTheDocument()
+      'Invite someone',
+    )
   })
 
   it('Manager shows Remove on the member row and Leave', async () => {

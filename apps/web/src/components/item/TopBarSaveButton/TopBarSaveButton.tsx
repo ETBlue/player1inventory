@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -35,9 +36,12 @@ export function TopBarSaveButton({
       onClick={onClick}
       disabled={disabled}
       isLoading={isLoading}
-      className="shrink-0"
+      size="icon"
+      className="shrink-0 lg:w-auto lg:px-3"
+      icon={<Check />}
+      aria-label={t('common.save')}
     >
-      {t('common.save')}
+      <span className="hidden lg:inline">{t('common.save')}</span>
     </Button>,
     saveSlot,
   )

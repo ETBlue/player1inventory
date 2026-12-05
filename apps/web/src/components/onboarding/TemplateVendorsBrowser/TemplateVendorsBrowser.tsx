@@ -99,10 +99,15 @@ export function TemplateVendorsBrowser({
         <Button
           type="button"
           variant="neutral-outline"
+          size="icon"
+          className="lg:w-auto lg:px-3"
+          icon={<X />}
+          aria-label={t('onboarding.vendorsBrowser.clearSelection')}
           onClick={handleClearSelection}
         >
-          <X />
-          {t('onboarding.vendorsBrowser.clearSelection')}
+          <span className="hidden lg:inline">
+            {t('onboarding.vendorsBrowser.clearSelection')}
+          </span>
         </Button>
       </Toolbar>
 

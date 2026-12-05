@@ -20,6 +20,7 @@ import {
 import { routeTree } from '@/routeTree.gen'
 import { elementAt } from '@/test/narrow'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import { TagColor } from '@/types'
 
 const divider = () => screen.getByText(/not stocked here/i)
@@ -251,6 +252,25 @@ describe('Use (Cooking) Page', () => {
         screen.getByRole('button', { name: /cancel/i }),
       ).toBeInTheDocument()
     })
+  })
+
+  it('Cancel and Done are icon buttons with their names on a phone', async () => {
+    // Given a recipe, checked, so both top bar buttons show
+    const item = await makeItem('Flour', 1)
+    await createRecipe({
+      name: 'Pasta',
+      items: [{ itemId: item.id, defaultAmount: 2 }],
+    })
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByLabelText('Pasta'))
+
+    // Then each is an icon below lg and keeps its name (the top bar rule)
+    expectTopBarIconButton(
+      await screen.findByRole('button', { name: 'Cancel' }),
+      'Cancel',
+    )
+    expectTopBarIconButton(screen.getByRole('button', { name: 'Done' }), 'Done')
   })
 
   it('user can adjust item amount with + button', async () => {

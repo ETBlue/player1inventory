@@ -213,10 +213,15 @@ export function TemplateItemsBrowser({
         <Button
           type="button"
           variant="neutral-outline"
+          size="icon"
+          className="lg:w-auto lg:px-3"
+          icon={<X />}
+          aria-label={t('onboarding.itemsBrowser.clearSelection')}
           onClick={handleClearSelection}
         >
-          <X />
-          {t('onboarding.itemsBrowser.clearSelection')}
+          <span className="hidden lg:inline">
+            {t('onboarding.itemsBrowser.clearSelection')}
+          </span>
         </Button>
       </Toolbar>
 

@@ -1,4 +1,4 @@
-import { Package, PackageOpen } from 'lucide-react'
+import { Check, Package, PackageOpen } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -1181,10 +1181,11 @@ export function ItemForm({
           </Button>
         </div>
       )}
-      {/* In the top bar: a visible label, not an icon. "Save" (儲存) is one
-          short word, so it fits beside the back button and the truncated
-          item name at 390 px, and it reads more clearly than an icon. The
-          default size has the back button's height (h-8). */}
+      {/* In the top bar: an icon with a name below lg, the text from lg up
+          (the top bar rule since 2026-12-05, design
+          docs/features/items/2026-12-05-bulk-select-all-checkbox-design.md;
+          until then a visible label). `Check`, like Done on the cart and
+          cooking pages. The icon size has the back button's height (h-8). */}
       {!readOnly &&
         submitSlot &&
         createPortal(
@@ -1193,9 +1194,14 @@ export function ItemForm({
             form={formId}
             disabled={isSubmitDisabled}
             isLoading={!!isPending}
-            className="shrink-0"
+            size="icon"
+            className="shrink-0 lg:w-auto lg:px-3"
+            icon={<Check />}
+            aria-label={submitLabel ?? t('common.save')}
           >
-            {submitLabel ?? t('common.save')}
+            <span className="hidden lg:inline">
+              {submitLabel ?? t('common.save')}
+            </span>
           </Button>,
           submitSlot,
         )}

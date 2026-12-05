@@ -64,9 +64,16 @@ function VendorSettings() {
           <h1>{t('settings.vendors.label')}</h1>
         </div>
         {canEditCatalog && (
-          <Button onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t('settings.vendors.newButton')}
+          <Button
+            size="icon"
+            className="lg:w-auto lg:px-3"
+            icon={<Plus />}
+            aria-label={t('settings.vendors.newButton')}
+            onClick={() => setOpen(true)}
+          >
+            <span className="hidden lg:inline">
+              {t('settings.vendors.newButton')}
+            </span>
           </Button>
         )}
       </Toolbar>
