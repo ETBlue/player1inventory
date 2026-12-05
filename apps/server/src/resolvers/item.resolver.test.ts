@@ -59,6 +59,7 @@ vi.mock('../lib/prisma.js', async () => {
     },
     itemTag: {
       count: vi.fn(),
+      groupBy: vi.fn(),
       createMany: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -91,6 +92,7 @@ const mockPrisma = prisma as unknown as {
   }
   itemTag: {
     count: ReturnType<typeof vi.fn>
+    groupBy: ReturnType<typeof vi.fn>
     createMany: ReturnType<typeof vi.fn>
     deleteMany: ReturnType<typeof vi.fn>
   }
@@ -481,6 +483,31 @@ describe('Item resolvers', () => {
     expect(mockPrisma.itemTag.count).toHaveBeenCalledWith({
       where: { tagId: 'tag_1', item: { householdId: 'hh_test' } },
     })
+  })
+
+  it('itemCountsByTag returns every group of one prisma.itemTag.groupBy', async () => {
+    // Given two tags with items in the household
+    mockPrisma.itemTag.groupBy.mockResolvedValue([
+      { tagId: 'tag_1', _count: { _all: 3 } },
+      { tagId: 'tag_2', _count: { _all: 1 } },
+    ])
+
+    // When querying every count
+    const result = await execOp(`query ItemCountsByTag { itemCountsByTag { tagId count } }`)
+
+    // Then each group becomes one row, from ONE read scoped to the household
+    expect(result?.errors).toBeUndefined()
+    expect(result?.data?.itemCountsByTag).toEqual([
+      { tagId: 'tag_1', count: 3 },
+      { tagId: 'tag_2', count: 1 },
+    ])
+    expect(mockPrisma.itemTag.groupBy).toHaveBeenCalledTimes(1)
+    expect(mockPrisma.itemTag.groupBy).toHaveBeenCalledWith({
+      by: ['tagId'],
+      where: { item: { householdId: 'hh_test' }, tag: { householdId: 'hh_test' } },
+      _count: { _all: true },
+    })
+    expect(mockPrisma.itemTag.count).not.toHaveBeenCalled()
   })
 
   it('itemCountByVendor returns count from prisma.itemVendor.count', async () => {

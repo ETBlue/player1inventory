@@ -201,6 +201,8 @@ const CLOUD_SPECS = [
   // Bulk edit items from the pantry, PR B task B.9 (2026-12-05). Runs in local
   // too; its household member test is cloud only.
   '**/bulk-edit-items.spec.ts',
+  // Every tag count in one query, PR 1 (server, 2026-12-05). Cloud only, no browser.
+  '**/item-counts-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -314,6 +316,7 @@ export default defineConfig({
         '**/catalog-names-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
+        '**/item-counts-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },
