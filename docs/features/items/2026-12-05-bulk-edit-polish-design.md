@@ -350,6 +350,7 @@ Built 2026-12-05 on `feature/bulk-edit-polish`, tasks B.1 to B.9. No server chan
 |---|---|
 | BP1–BP3 | as designed. The 1px line was inside the scroll area on all three detail views, not only the shelf view; all three moved |
 | BP4 | `ListHeaderRows` renders `selectBar` as given. `SelectModeBar` brings the row 1 look itself (its `section` has the surface background and `border-b-2`), so the landmark wraps its own content |
+| BP9 (review note) | on the shelf, vendor and recipe views the page `<h1>` (the view title) is in row 1, so Select mode left the page with no title `h1`. `ListHeaderRows` takes `title`: while `selectBar` replaces row 1 it renders `<h1 className="sr-only">{title}</h1>` before the bar, so the page has exactly one title `h1`, with the same text, in both modes. The Pantry list (`/`) has no `h1` of its own: its `h1` is the app name in `Layout` (sr-only below `lg`) and in `Sidebar` (from `lg`), outside the list, so Select mode does not change it |
 | BP5 | `variant="row2"` on the cart page, the four Settings item tabs and the four pantry lists |
 | BP2 | `stackOnPhone`, `childrenFirst`, the `useMediaQuery` call in `ItemListToolbar` AND `SM_MEDIA_QUERY` (`hooks/useIsDesktop.ts`) deleted: no caller was left |
 | BP6 | `ListHeaderRows sticky` on the four Settings item tabs |
