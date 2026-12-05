@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,8 @@ interface ListHeaderRowsProps
    * The select-all row of Select mode (`SelectAllCheckbox`), under row 2 and
    * above the line, so it stays on screen while the list scrolls (select-all
    * checkbox design, owner answer A1). Leave it out outside Select mode.
+   * It is a subrow, so a `SubrowLine` is drawn above it (toolbar subrow
+   * lines design).
    */
   selectAll?: ReactNode
   /**
@@ -40,6 +43,10 @@ interface ListHeaderRowsProps
  * The header of every item list (bulk edit polish, decision BP4): row 1
  * (or the Select mode bar), row 2, the select-all row in Select mode, then
  * ONE 1px line. It owns no state.
+ *
+ * Every subrow under row 2 (filters, search, select all) starts with a
+ * `SubrowLine` ABOVE it, never under it. So the last subrow is followed only
+ * by the line below, and two lines never touch.
  *
  * A toolbar must never scroll away with the list. Put this component in the
  * `auto` row of a `grid-rows-[auto_1fr]` page, or pass `sticky` when it lives
@@ -72,7 +79,12 @@ export function ListHeaderRows({
         row1 !== undefined && <Toolbar>{row1}</Toolbar>
       )}
       {row2}
-      {selectAll}
+      {selectAll && (
+        <>
+          <SubrowLine />
+          {selectAll}
+        </>
+      )}
       <div className="h-px bg-accessory-default" />
     </div>
   )

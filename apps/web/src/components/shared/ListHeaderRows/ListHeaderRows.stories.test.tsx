@@ -3,8 +3,13 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './ListHeaderRows.stories'
 
-const { TwoRows, SelectBarReplacesRow1, Row2Only, Sticky } =
-  composeStories(stories)
+const {
+  TwoRows,
+  SelectBarReplacesRow1,
+  Row2Only,
+  Sticky,
+  SelectModeAllSubrowsOpen,
+} = composeStories(stories)
 
 describe('ListHeaderRows stories smoke tests', () => {
   it('TwoRows shows Add in row 1 and Select in row 2', () => {
@@ -35,5 +40,34 @@ describe('ListHeaderRows stories smoke tests', () => {
     render(<Sticky />)
     const filters = screen.getByRole('button', { name: 'Filters' })
     expect(filters.closest('.sticky')).not.toBeNull()
+  })
+
+  it('SelectModeAllSubrowsOpen: every subrow starts with a line, and no two lines touch', async () => {
+    render(<SelectModeAllSubrowsOpen />)
+    const search = await screen.findByPlaceholderText(/search items/i)
+    const selectAll = screen.getByRole('checkbox', { name: 'Select all shown' })
+    const children = Array.from(screen.getByTestId('rows').children)
+    const isLine = (el: Element | undefined) =>
+      el?.classList.contains('h-px') ?? false
+
+    // Each subrow has a subrow line right before it
+    // The input has its own `w-full` wrapper inside the search row
+    const searchRow = search.closest('.px-3') as HTMLElement
+    const selectAllRow = selectAll.parentElement as HTMLElement
+    const status = screen.getByText(/showing \d+ of \d+ items/i)
+      .parentElement as HTMLElement
+    const filterRow = status.previousElementSibling as HTMLElement
+    for (const subrow of [filterRow, searchRow, selectAllRow]) {
+      expect(subrow.previousElementSibling).toHaveAttribute('data-subrow-line')
+    }
+    // Three subrow lines, then the header's own line at the very end
+    expect(
+      children.filter((el) => el.hasAttribute('data-subrow-line')),
+    ).toHaveLength(3)
+    expect(isLine(children[children.length - 1])).toBe(true)
+    // No line follows another line
+    children.forEach((el, i) => {
+      if (isLine(el)) expect(isLine(children[i + 1])).toBe(false)
+    })
   })
 })

@@ -16,11 +16,32 @@ The shopping cart page is the model. The Pantry list, the shelf, vendor and reci
 | Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
 | Row 2 | list controls: sort, sort direction, relations, filters, search, and Select at the end | no background, no border (`ItemListToolbar variant="row2"`) |
 | Select all | Select mode only: the **Select all shown** checkbox | no background, no border (`SelectAllCheckbox`) |
+| Subrows | under row 2: the filter row (with its status row), the search row, and in Select mode the select-all row | each starts with one 1px line above it (`SubrowLine`). See [Subrows](#subrows) |
 | Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2, its filter and search rows, and the select-all row |
 
 - The rows are the same at every width. On a phone row 2 holds at most six icon buttons, which fit at 320 px.
 - On desktop the location switcher is in the sidebar, so row 1 shows its copy only below `lg` (`lg:hidden`).
 - The DOM order is the visual order. Tab goes through row 1, then row 2.
+
+### Subrows
+
+**Every subrow under row 2 starts with one 1px line.** A subrow is a row that opens under row 2: the filter row, the search row, and the select-all row of Select mode.
+
+| Rule | Detail |
+|---|---|
+| the line | `h-px bg-accessory-default`, the same token and width as the line that ends the header. In code: `SubrowLine` (`apps/web/src/components/shared/SubrowLine`) |
+| where | ABOVE the subrow, never under it |
+| the last subrow | is followed by the header's own line only. Two lines never touch |
+| no subrow open | row 2, then the header's line. No extra line |
+| one subrow, two parts | no line inside. The "Showing x of y" status belongs to the filter row, and it keeps the line when the filters are closed but a filter is still on. The read-only note under the search field belongs to the search row |
+
+| Subrow | Drawn by |
+|---|---|
+| filters and their status | `ItemListToolbar` |
+| search | `ItemListToolbar` |
+| select all | `ListHeaderRows`, in front of its `selectAll` slot |
+
+Never draw a subrow line by hand in a page. Use the shared components, so every list looks the same.
 
 ### What goes in each row
 
@@ -98,7 +119,7 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ### The select-all checkbox
 
-One checkbox, **Select all shown**, in its own row under row 2. It is part of the header, so it stays on screen while the list scrolls.
+One checkbox, **Select all shown**, in its own row under row 2. It is part of the header, so it stays on screen while the list scrolls. It is a subrow, so one 1px line sits above it, like the filter and search rows (see [Subrows](#subrows)). `ListHeaderRows` draws that line.
 
 | State | When | A click |
 |---|---|---|

@@ -1,8 +1,20 @@
+import { ApolloProvider } from '@apollo/client/react'
 import type { Meta, StoryObj } from '@storybook/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
 import { ArrowUp, Filter, Plus, Search } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
+import { noopApolloClient } from '@/test/apolloStub'
+import type { Item } from '@/types'
 import { ListHeaderRows } from '.'
 
 const meta = {
@@ -94,5 +106,78 @@ export const Sticky: Story = {
         ))}
       </ul>
     </div>
+  ),
+}
+
+// ItemListToolbar reads the filters and the search from the URL, so this
+// story needs a router (and the query client and Apollo stub its tag read
+// uses). The URL opens the filter row and the search row.
+function UrlProviders({ url, children }: { url: string; children: ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient())
+  const [router] = useState(() =>
+    createRouter({
+      routeTree: createRootRoute({ component: () => <>{children}</> }),
+      history: createMemoryHistory({ initialEntries: [url] }),
+    }),
+  )
+  return (
+    <ApolloProvider client={noopApolloClient}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ApolloProvider>
+  )
+}
+
+const subrowItems: Item[] = [
+  {
+    id: 'item-1',
+    name: 'Milk',
+    tagIds: [],
+    vendorIds: [],
+    targetUnit: 'package',
+    consumeAmount: 1,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+]
+
+// Select mode with every subrow open: the filter row, the search row and the
+// select-all row. Each subrow starts with one 1px line; the header's own line
+// closes the last one (toolbar subrow lines design).
+export const SelectModeAllSubrowsOpen: Story = {
+  render: () => (
+    <UrlProviders url="/?filters=1&q=Milk">
+      <ListHeaderRows
+        data-testid="rows"
+        selectBar={
+          <section aria-label="Selected items">
+            <Toolbar className="flex-wrap">
+              <output aria-live="polite">1 selected</output>
+              <span className="flex-1" />
+              <Button variant="neutral-outline">Cancel</Button>
+              <Button>Edit</Button>
+            </Toolbar>
+          </section>
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy="name"
+            sortDirection="asc"
+            onSortChange={() => {}}
+            items={subrowItems}
+          />
+        }
+        selectAll={
+          <SelectAllCheckbox
+            checked={true}
+            disabled={false}
+            onSelectShown={() => {}}
+            onDeselectShown={() => {}}
+          />
+        }
+      />
+    </UrlProviders>
   ),
 }

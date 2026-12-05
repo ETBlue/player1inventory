@@ -44,6 +44,7 @@ import { makeGql } from '../utils/cloud'
 // | 9 | local only: Cancel and Edit are 32px named icons at 390 px, and show their text at 1280 px (the top bar rule, select-all checkbox design) |
 // | 10 | local only: the Select all shown checkbox is unchecked, mixed, then checked; with a search, a press unpicks only the shown items; off when nothing is shown |
 // | 11 | local only: 40 items at 390 px: the checkbox stays in the same place while the list scrolls to its end, and lines up with the item checkboxes |
+// | 12 | local only: with the filters, the search and Select mode open, each subrow under row 2 starts with one painted 1px line, and no line follows another (toolbar subrow lines design) |
 //
 // What the tests can tell apart:
 // - Every write is read back from the BACKEND (IndexedDB in local, GraphQL in
@@ -972,6 +973,65 @@ test('user sees the Select all shown checkbox stay on screen while the list scro
   // And it lines up with the item checkboxes (the same left edge)
   const itemBox = await pantry.getSelectCheckbox('Item 039').boundingBox()
   expect(itemBox?.x).toBe(before?.x)
+})
+
+test('user sees one line above each subrow under row 2, and never two lines together', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: the header markup is the same in both modes',
+  )
+  // Given the Pantry list in Select mode with the filters and the search open
+  // (toolbar subrow lines design, docs/features/items/2026-12-05-toolbar-subrow-lines-design.md)
+  await seedFixture(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Jam')).toBeVisible()
+  await pantry.getSelectButton().click()
+  await page.getByRole('button', { name: 'Toggle filters' }).click()
+  await pantry.openSearch()
+  await expect(page.getByPlaceholder('Search items...')).toBeVisible()
+  await expect(page.getByText(/^Showing \d+ of \d+ items$/)).toBeVisible()
+
+  // When the header's rows are read from the page, in order. A "line" is a
+  // painted row 1px high (computed height and background colour)
+  const rows = await pantry.getSelectAllCheckbox().evaluate((box) => {
+    const header = box.parentElement?.parentElement as HTMLElement
+    return Array.from(header.children).map((el) => {
+      const style = getComputedStyle(el)
+      return {
+        line:
+          el.getBoundingClientRect().height === 1 &&
+          style.backgroundColor !== 'rgba(0, 0, 0, 0)',
+        kind: el.querySelector('[role="checkbox"]')
+          ? 'select all'
+          : el.querySelector('input[placeholder="Search items..."]')
+            ? 'search'
+            : /^Showing \d+ of \d+ items/.test(el.textContent ?? '')
+              ? 'status'
+              : el.querySelector('[aria-label="Toggle filters"]')
+                ? 'row 2'
+                : 'other',
+      }
+    })
+  })
+  const kinds = rows.map((r) => (r.line ? 'line' : r.kind))
+
+  // Then each subrow starts with one line: the filter row (the row before its
+  // status), the search row and the select-all row. The header ends with one
+  // line, and no line follows another line
+  const at = (kind: string) => kinds.indexOf(kind)
+  expect(kinds[at('status') - 2]).toBe('line')
+  expect(kinds[at('search') - 1]).toBe('line')
+  expect(kinds[at('select all') - 1]).toBe('line')
+  expect(kinds[kinds.length - 1]).toBe('line')
+  expect(kinds.filter((k) => k === 'line')).toHaveLength(4)
+  kinds.forEach((k, i) => {
+    if (k === 'line') expect(kinds[i + 1]).not.toBe('line')
+  })
 })
 
 test('user sees the Select mode bar in place of row 1, and leaves Select mode with Esc', async ({

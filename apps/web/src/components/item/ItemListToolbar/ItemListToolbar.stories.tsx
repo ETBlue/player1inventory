@@ -309,3 +309,31 @@ export const CreateReadOnlyNote: Story = {
     />
   ),
 }
+
+// Row 2 with both subrows open: the filter row (and its status) and the search
+// row. Each subrow starts with one 1px line (toolbar subrow lines design).
+export const FiltersAndSearchOpen: Story = {
+  parameters: { initialUrl: '/?filters=1&q=Milk' },
+  render: () => (
+    <Controlled
+      variant="row2"
+      items={mockItems}
+      vendors={mockVendors}
+      recipes={mockRecipes}
+    />
+  ),
+}
+
+// Filters closed but a vendor filter still on: only the status row shows,
+// and it still starts with the line.
+export const FilterStatusOnly: Story = {
+  parameters: { initialUrl: '/?f_vendor=v1' },
+  render: () => (
+    <Controlled
+      variant="row2"
+      items={mockItems}
+      vendors={mockVendors}
+      recipes={mockRecipes}
+    />
+  ),
+}

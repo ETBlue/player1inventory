@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
 import { FilterStatus } from '@/components/shared/FilterStatus'
+import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import {
@@ -305,19 +306,22 @@ export function ItemListToolbar({
         {childrenSlot}
       </Toolbar>
 
+      {/* Each subrow under the toolbar starts with ONE line above it, never
+          under it (toolbar subrow lines design). The filter subrow is the
+          filter row and its status row; with the filters closed but a filter
+          still on, only the status row shows, and it still gets the line. */}
+      {(isFiltersVisible || hasActiveFilters) && <SubrowLine />}
+
       {/* Row 2: filters — disabled while searching */}
       {isFiltersVisible && (
-        <>
-          <div className="h-px bg-accessory-default" />
-          <ItemFilters
-            items={items}
-            disabled={!!search}
-            vendors={vendors ?? []}
-            recipes={recipes ?? []}
-            hideVendorFilter={hideVendorFilter ?? false}
-            hideRecipeFilter={hideRecipeFilter ?? false}
-          />
-        </>
+        <ItemFilters
+          items={items}
+          disabled={!!search}
+          vendors={vendors ?? []}
+          recipes={recipes ?? []}
+          hideVendorFilter={hideVendorFilter ?? false}
+          hideRecipeFilter={hideRecipeFilter ?? false}
+        />
       )}
 
       {/* Row 3: filter status — grey out while searching */}
@@ -334,7 +338,7 @@ export function ItemListToolbar({
       {/* Row 4: search input */}
       {showSearch && searchVisible && (
         <>
-          <div className="h-px bg-accessory-default" />
+          <SubrowLine />
 
           <div className="flex items-center gap-2 px-3">
             <Input
