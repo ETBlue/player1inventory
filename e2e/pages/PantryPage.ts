@@ -269,7 +269,7 @@ export class PantryPage {
     // The Select toggle in the item list toolbar: aria-label
     // t('pantry.bulkEdit.select') = "Select", aria-pressed
     // (src/components/pantry/SelectModeButton/SelectModeButton.tsx:24).
-    // `exact`, so "Select all shown" in the bar does not match.
+    // `exact`, so no other "Select …" name matches.
     return this.page.getByRole('button', { name: 'Select', exact: true })
   }
 
@@ -286,16 +286,27 @@ export class PantryPage {
   getSelectBar(): Locator {
     // SelectModeBar: a <section> named t('pantry.bulkEdit.selectBar') =
     // "Selected items", so role="region"
-    // (src/components/pantry/SelectModeBar/SelectModeBar.tsx:31). It holds
-    // "{count} selected" (an <output>), Select all shown, Cancel and Edit.
+    // (src/components/pantry/SelectModeBar/SelectModeBar.tsx). It holds
+    // "{count} selected" (an <output>), Cancel and Edit.
     return this.page.getByRole('region', { name: 'Selected items' })
   }
 
+  getSelectAllCheckbox(): Locator {
+    // The select-all row under row 2 (since 2026-12-05): a checkbox labelled
+    // t('pantry.bulkEdit.selectAllShown') = "Select all shown", aria-checked
+    // true, false or "mixed"
+    // (src/components/pantry/SelectAllCheckbox/SelectAllCheckbox.tsx)
+    return this.page.getByRole('checkbox', {
+      name: 'Select all shown',
+      exact: true,
+    })
+  }
+
   async selectAllShown() {
-    // t('pantry.bulkEdit.selectAllShown') (SelectModeBar.tsx:37)
-    await this.getSelectBar()
-      .getByRole('button', { name: 'Select all shown', exact: true })
-      .click()
+    // Unchecked or mixed: a click picks every shown item
+    const box = this.getSelectAllCheckbox()
+    await expect(box).not.toHaveAttribute('aria-checked', 'true')
+    await box.click()
   }
 
   getBulkEditButton(): Locator {

@@ -33,14 +33,17 @@ import { makeGql } from '../utils/cloud'
 //
 // | Test | What it proves |
 // |------|----------------|
-// | 1 | Jam picked, hidden by a search, then Select all shown: 3 picks (O3); Consumable off; the converted amounts step shows Rice at both locations; the confirm names all 3; read back |
+// | 1 | Jam picked, hidden by a search, then the Select all shown checkbox: 3 picks (O3); Consumable off; the converted amounts step shows Rice at both locations; the confirm names all 3; read back |
 // | 2 | Flour (g) + Milk (ml): Target off with the note; Jam + Tea (packs): Target 6, read back |
 // | 3 | Jam + Rice: Target and Refill Mixed; only Refill changes; every other number and setting is read back unchanged |
 // | 4 | the shelf view: the title row holds no item toolbar button; Active here off for 2 items, read back |
-// | 5 | local only: 201 items, Select all shown: Edit off with the 200 note; 200: Edit on |
+// | 5 | local only: 201 items, the Select all shown checkbox: Edit off with the 200 note; 200: Edit on |
 // | 6 | cloud only: a household member who participates here sees "At My Home" only, passes an axe scan, sets Target 7 for 2 items |
-// | 7 | local only: at 1280, 390, 360 and 320 px every button of the two header rows is painted, and at 320 and 1280 px every button of the Select mode bar too (bulk edit polish BP2, BP10) |
+// | 7 | local only: at 1280, 390, 360 and 320 px every button of the two header rows is painted, and at 320 and 1280 px every button of the Select mode bar too (Cancel, Edit; bulk edit polish BP2, BP10) |
 // | 8 | local only: the Select mode bar is in place of row 1; Esc closes the dialog first, clears the search text first, then ends Select mode with the focus on the Select toggle (BP7, BP11, BP12) |
+// | 9 | local only: Cancel and Edit are 32px named icons at 390 px, and show their text at 1280 px (the top bar rule, select-all checkbox design) |
+// | 10 | local only: the Select all shown checkbox is unchecked, mixed, then checked; with a search, a press unpicks only the shown items; off when nothing is shown |
+// | 11 | local only: 40 items at 390 px: the checkbox stays in the same place while the list scrolls to its end, and lines up with the item checkboxes |
 //
 // What the tests can tell apart:
 // - Every write is read back from the BACKEND (IndexedDB in local, GraphQL in
@@ -810,16 +813,12 @@ test('user can reach every pantry toolbar button on a narrow phone', async ({
   // and it does not scroll sideways, on a phone and on desktop
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 844 })
-    const bar = await paintedButtons(page, 'Select all shown', 'section')
+    const bar = await paintedButtons(page, 'Cancel', 'section')
     test.info().annotations.push({
       type: `Select mode bar at ${width}px`,
       description: JSON.stringify(bar),
     })
-    expect(bar.map((b) => b.name)).toEqual([
-      'Select all shown',
-      'Cancel',
-      'Edit',
-    ])
+    expect(bar.map((b) => b.name)).toEqual(['Cancel', 'Edit'])
     clipped.push(
       ...bar.filter((b) => !b.ok).map((b) => `bar at ${width}px: ${b.name}`),
     )
@@ -830,6 +829,147 @@ test('user can reach every pantry toolbar button on a narrow phone', async ({
     ).toBe(true)
   }
   expect(clipped, 'clipped toolbar buttons').toEqual([])
+})
+
+test('user sees Cancel and Edit as named icons on a phone, with text on desktop', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: the layout is the same',
+  )
+  // Given Select mode with one pick
+  await seedFixture(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await pantry.getSelectButton().click()
+  await pantry.getSelectCheckbox('Jam').check()
+  const bar = pantry.getSelectBar()
+  const buttons = [
+    bar.getByRole('button', { name: 'Cancel', exact: true }),
+    bar.getByRole('button', { name: 'Edit', exact: true }),
+  ]
+
+  // When the screen is a phone: each button is a 32px icon with its name,
+  // and its text is not shown (the top bar rule)
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [i, button] of buttons.entries()) {
+    await expect(button).toBeVisible()
+    await expect(button).toHaveAccessibleName(i === 0 ? 'Cancel' : 'Edit')
+    await expect(button.locator('svg')).toBeVisible()
+    await expect(button.locator('span')).toBeHidden()
+    // No text is painted (innerText skips display: none)
+    expect(await button.evaluate((b) => b.innerText.trim())).toBe('')
+    expect((await button.boundingBox())?.width).toBe(32)
+  }
+
+  // When the screen is a desktop: the text shows next to the icon
+  await page.setViewportSize({ width: 1280, height: 844 })
+  for (const [i, button] of buttons.entries()) {
+    await expect(button.locator('span')).toHaveText(i === 0 ? 'Cancel' : 'Edit')
+    expect((await button.boundingBox())?.width).toBeGreaterThan(32)
+  }
+})
+
+test('user sees the Select all shown checkbox unchecked, mixed, checked, and clears the shown picks', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: no write, the same in both modes',
+  )
+  // Given the Pantry list in Select mode: Jam, Rice, Flour, Milk and Tea
+  await seedFixture(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Jam')).toBeVisible()
+  await pantry.getSelectButton().click()
+  const all = pantry.getSelectAllCheckbox()
+  const bar = pantry.getSelectBar()
+
+  // Then nothing is picked: unchecked
+  await expect(all).toHaveAttribute('aria-checked', 'false')
+
+  // When Jam is picked: mixed
+  await pantry.getSelectCheckbox('Jam').check()
+  await expect(all).toHaveAttribute('aria-checked', 'mixed')
+
+  // When the box is pressed: every shown item is picked, checked
+  await all.click()
+  await expect(bar).toContainText('5 selected')
+  await expect(all).toHaveAttribute('aria-checked', 'true')
+
+  // When a search for "r" shows Rice and Flour only, the box stays checked
+  // (every SHOWN item is picked); a press unpicks the two shown items only
+  await pantry.openSearch()
+  await page.getByPlaceholder('Search items...').fill('r')
+  await expect(pantry.getSelectCheckbox('Jam')).toHaveCount(0)
+  await expect(pantry.getSelectCheckbox('Rice')).toBeVisible()
+  await expect(all).toHaveAttribute('aria-checked', 'true')
+  await all.click()
+
+  // Then Jam, Milk and Tea, hidden by the search, stay picked (owner answer
+  // O3), and the box is unchecked for the shown items
+  await expect(bar).toContainText('3 selected')
+  await expect(all).toHaveAttribute('aria-checked', 'false')
+  await expect(pantry.getSelectCheckbox('Rice')).not.toBeChecked()
+  await expect(pantry.getSelectCheckbox('Flour')).not.toBeChecked()
+
+  // When the search matches nothing, the box is off
+  await page.getByPlaceholder('Search items...').fill('zzz')
+  await expect(pantry.getSelectCheckbox('Rice')).toHaveCount(0)
+  await expect(all).toBeDisabled()
+})
+
+test('user sees the Select all shown checkbox stay on screen while the list scrolls', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(baseURL === CLOUD_WEB_URL, 'local mode only: the seed is fast')
+  // Given 40 items, more than one screen on a phone
+  const many: Fixture = {
+    locations: [{ key: HOME, name: 'My Home', isDefault: true }],
+    vendors: [],
+    items: Array.from({ length: 40 }, (_, i) => ({
+      id: `aaaaaaaa-b0e1-0000-0002-${String(i).padStart(12, '0')}`,
+      name: `Item ${String(i).padStart(3, '0')}`,
+    })),
+    stocks: Array.from({ length: 40 }, (_, i) => ({
+      itemId: `aaaaaaaa-b0e1-0000-0002-${String(i).padStart(12, '0')}`,
+      location: HOME,
+      isActive: true,
+    })),
+    shelves: [],
+    recipes: [],
+  }
+  await seedLocalFixture(page, many)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Item 000')).toBeVisible()
+  await pantry.getSelectButton().click()
+  const all = pantry.getSelectAllCheckbox()
+  await expect(all).toBeInViewport()
+  const before = await all.boundingBox()
+
+  // When the list scrolls to its end
+  await page
+    .getByTestId('pantry-scroll')
+    .evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await expect(pantry.getSelectCheckbox('Item 039')).toBeInViewport()
+  await expect(pantry.getSelectCheckbox('Item 000')).not.toBeInViewport()
+
+  // Then the checkbox is still on screen, in the same place
+  await expect(all).toBeInViewport()
+  expect(await all.boundingBox()).toEqual(before)
+
+  // And it lines up with the item checkboxes (the same left edge)
+  const itemBox = await pantry.getSelectCheckbox('Item 039').boundingBox()
+  expect(itemBox?.x).toBe(before?.x)
 })
 
 test('user sees the Select mode bar in place of row 1, and leaves Select mode with Esc', async ({
