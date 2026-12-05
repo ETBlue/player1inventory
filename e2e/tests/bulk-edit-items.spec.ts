@@ -861,7 +861,9 @@ test('user sees Cancel and Edit as named icons on a phone, with text on desktop'
     await expect(button.locator('svg')).toBeVisible()
     await expect(button.locator('span')).toBeHidden()
     // No text is painted (innerText skips display: none)
-    expect(await button.evaluate((b) => b.innerText.trim())).toBe('')
+    expect(
+      await button.evaluate((b) => (b as HTMLElement).innerText.trim()),
+    ).toBe('')
     expect((await button.boundingBox())?.width).toBe(32)
   }
 
