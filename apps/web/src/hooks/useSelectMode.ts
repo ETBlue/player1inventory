@@ -46,10 +46,44 @@ export function useSelectMode(existingIds: readonly string[] | undefined) {
   const selectAllShown = useCallback((shownIds: readonly string[]) => {
     setPicked((current) => new Set([...current, ...shownIds]))
   }, [])
+  // The select-all checkbox when checked: removes every shown row; picks
+  // that are not shown stay (select-all checkbox design, section 2).
+  const deselectShown = useCallback((shownIds: readonly string[]) => {
+    setPicked((current) => {
+      const shown = new Set(shownIds)
+      return new Set([...current].filter((id) => !shown.has(id)))
+    })
+  }, [])
   const isPicked = useCallback(
     (id: string) => picked.has(id) && (!existing || existing.has(id)),
     [picked, existing],
   )
 
-  return { active, pickedIds, start, end, toggle, selectAllShown, isPicked }
+  return {
+    active,
+    pickedIds,
+    start,
+    end,
+    toggle,
+    selectAllShown,
+    deselectShown,
+    isPicked,
+  }
+}
+
+/**
+ * The state of the select-all checkbox (design
+ * docs/features/items/2026-12-05-bulk-select-all-checkbox-design.md,
+ * section 2): `true` when every shown id is picked, `false` when none is (or
+ * nothing is shown), `'indeterminate'` when some are. A pick that is not
+ * shown does not count.
+ */
+export function selectAllState(
+  shownIds: readonly string[],
+  isPicked: (id: string) => boolean,
+): boolean | 'indeterminate' {
+  if (shownIds.length === 0) return false
+  const picked = shownIds.filter(isPicked).length
+  if (picked === 0) return false
+  return picked === shownIds.length ? true : 'indeterminate'
 }

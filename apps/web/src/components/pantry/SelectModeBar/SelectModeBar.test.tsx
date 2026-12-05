@@ -8,7 +8,6 @@ function renderBar(count: number) {
     count,
     onEdit: vi.fn(),
     onCancel: vi.fn(),
-    onSelectAllShown: vi.fn(),
   }
   render(<SelectModeBar {...props} />)
   return props
@@ -46,14 +45,32 @@ describe('SelectModeBar (bulk edit items, design B6, B7)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('0 selected')
   })
 
-  it('user can press Edit, Cancel and Select all shown', async () => {
+  it('user can press Edit and Cancel', async () => {
     const user = userEvent.setup()
     const props = renderBar(2)
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(props.onEdit).toHaveBeenCalledTimes(1)
-    expect(props.onSelectAllShown).toHaveBeenCalledTimes(1)
     expect(props.onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no Select all shown button (it is a checkbox under row 2)', () => {
+    renderBar(2)
+    expect(
+      screen.queryByRole('button', { name: /select all/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('Cancel and Edit are icon buttons on a phone and keep their names', () => {
+    // The top bar rule: an icon with a name below lg, the text from lg up
+    renderBar(2)
+    for (const name of ['Cancel', 'Edit']) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveClass('h-8', 'w-8', 'lg:w-auto')
+      expect(button.querySelector('svg')).not.toBeNull()
+      expect(button.querySelector('span.hidden.lg\\:inline')).toHaveTextContent(
+        name,
+      )
+    }
   })
 })

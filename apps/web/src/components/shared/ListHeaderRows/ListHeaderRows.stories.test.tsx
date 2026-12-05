@@ -21,6 +21,9 @@ describe('ListHeaderRows stories smoke tests', () => {
     expect(
       screen.queryByRole('button', { name: 'Add' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: 'Select all shown' }),
+    ).toHaveAttribute('aria-checked', 'mixed')
   })
 
   it('Row2Only shows the list controls', () => {

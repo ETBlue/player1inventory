@@ -4,7 +4,7 @@ import type { PantryItem } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useActiveLocationRights } from './useActiveLocationRights'
 import { useBulkItemEdit } from './useBulkItemEdit'
-import { useSelectMode } from './useSelectMode'
+import { selectAllState, useSelectMode } from './useSelectMode'
 
 /**
  * Select mode and the bulk edit dialog of one pantry list (bulk edit items,
@@ -26,6 +26,9 @@ import { useSelectMode } from './useSelectMode'
  * also `false` while `canEditHere` is false, so the bar never shows then.
  *
  * The list renders `SelectModeBar` while `active` (with `onCancel={cancel}`),
+ * and `SelectAllCheckbox {...selectAllProps(shownIds)}` as `ListHeaderRows`'
+ * `selectAll` (select-all checkbox design: `shownIds` are the main rows and
+ * the "Inactive here" rows after search and filters, never the search tail),
  * passes `selectButtonRef` to its `SelectModeButton`, passes
  * `cardProps(item)` to each main row's `ItemCard`, and renders
  * `BulkEditDialog` while `dialogOpen`, with `pickedItems`, `access` and
@@ -66,7 +69,7 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     enabled: dialogOpen,
   })
 
-  const { end, toggle, isPicked } = select
+  const { end, toggle, isPicked, selectAllShown, deselectShown } = select
   // B19: after Update the dialog closes and Select mode ends. A failed save
   // rejects, so the dialog stays open and says so.
   const onSave = useCallback(
@@ -98,6 +101,18 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [active, cancel])
 
+  // The select-all checkbox of the shown rows (select-all checkbox design,
+  // section 2): checked, unchecked or mixed; off with nothing shown.
+  const selectAllProps = useCallback(
+    (shownIds: readonly string[]) => ({
+      checked: selectAllState(shownIds, isPicked),
+      disabled: shownIds.length === 0,
+      onSelectShown: () => selectAllShown(shownIds),
+      onDeselectShown: () => deselectShown(shownIds),
+    }),
+    [isPicked, selectAllShown, deselectShown],
+  )
+
   // The props a main row's `ItemCard` gets: nothing outside Select mode.
   const cardProps = useCallback(
     (item: PantryItem) =>
@@ -121,6 +136,7 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     access,
     onSave,
     cardProps,
+    selectAllProps,
     cancel,
     selectButtonRef,
   }

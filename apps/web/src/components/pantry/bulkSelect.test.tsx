@@ -245,7 +245,7 @@ describe.each(views)('$name Select mode', (view) => {
     expect(screen.queryByRole('checkbox', { name: 'Select Mints' })).toBeNull()
   })
 
-  it('user picks only the shown rows with Select all shown, and keeps hidden picks', async () => {
+  it('user picks only the shown rows with the Select all shown checkbox, and keeps hidden picks', async () => {
     await makeItem('Milk')
     await makeItem('Bread')
     await makeItem('Butter')
@@ -259,7 +259,7 @@ describe.each(views)('$name Select mode', (view) => {
     // When a search shows only Milk, and Select all shown is pressed
     await search(user, 'milk')
     await waitFor(() => expect(screen.queryByText('Butter')).toBeNull())
-    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
 
     // Then Milk and the hidden Bread are picked, Butter is not (O3)
     expect(
@@ -279,6 +279,78 @@ describe.each(views)('$name Select mode', (view) => {
     expect(
       await screen.findByRole('dialog', { name: 'Edit 2 items' }),
     ).toBeInTheDocument()
+  })
+
+  it('user sees the select-all checkbox unchecked, mixed, then checked', async () => {
+    await makeItem('Milk')
+    await makeItem('Bread')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+
+    // Given nothing picked: unchecked
+    expect(all).toHaveAttribute('aria-checked', 'false')
+    // When one of two shown items is picked: mixed
+    await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
+    expect(all).toHaveAttribute('aria-checked', 'mixed')
+    // When the other one is picked too: checked
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bread' }))
+    expect(all).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('user clears the shown picks with the checked select-all box, and keeps hidden picks', async () => {
+    await makeItem('Milk')
+    await makeItem('Bread')
+    await makeItem('Butter')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+
+    // Given all three picked
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+    await user.click(all)
+    expect(
+      within(selectBar() as HTMLElement).getByText('3 selected'),
+    ).toBeInTheDocument()
+
+    // When a search shows only Milk, and the box is pressed (checked: all
+    // shown are picked)
+    await search(user, 'milk')
+    await waitFor(() => expect(screen.queryByText('Butter')).toBeNull())
+    expect(all).toHaveAttribute('aria-checked', 'true')
+    await user.click(all)
+
+    // Then only Milk is unpicked; the hidden Bread and Butter stay (O3)
+    expect(
+      within(selectBar() as HTMLElement).getByText('2 selected'),
+    ).toBeInTheDocument()
+    expect(all).toHaveAttribute('aria-checked', 'false')
+    await search(user, '')
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Milk' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select Bread' })).toBeChecked()
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Butter' }),
+    ).toBeChecked()
+  })
+
+  it('user sees the select-all checkbox off when a search shows no item', async () => {
+    await makeItem('Milk')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+    expect(all).toBeEnabled()
+
+    // When a search matches nothing in the list
+    await search(user, 'zzz')
+    await waitFor(() => expect(screen.queryByText('Milk')).toBeNull())
+
+    // Then the box is unchecked and off
+    expect(all).toBeDisabled()
+    expect(all).toHaveAttribute('aria-checked', 'false')
   })
 
   // Main session review M1 of tasks B.7 and B.8: picks made at one location
@@ -460,7 +532,7 @@ describe.each(views)('$name Select mode', (view) => {
 
     // When Select all shown is pressed
     await user.click(await screen.findByRole('button', { name: 'Select' }))
-    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
 
     // Then both are picked, the inactive row too (design B4)
     expect(screen.getByRole('checkbox', { name: 'Select Salt' })).toBeChecked()
@@ -563,9 +635,16 @@ describe.each(views)('$name header rows', (view) => {
     expect(first?.tagName === 'H1' ? first.nextElementSibling : first).toBe(bar)
     for (const button of row1Buttons) expect(button).not.toBeInTheDocument()
     expect(within(bar).getByText('1 selected')).toBeInTheDocument()
-    for (const name of ['Select all shown', 'Cancel', 'Edit']) {
+    for (const name of ['Cancel', 'Edit']) {
       expect(within(bar).getByRole('button', { name })).toBeInTheDocument()
     }
+    // The select-all row is in the header, under row 2 and above the line,
+    // so it does not scroll with the list (owner answer A1)
+    const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+    expect(header).toContainElement(all)
+    const row = all.parentElement as HTMLElement
+    expect(row.previousElementSibling).toBe(row2Of())
+    expect(row.nextElementSibling).toHaveClass('h-px')
     // Row 2 stays (owner answer P3)
     expect(header).toContainElement(sortButton())
     expect(header).toContainElement(
@@ -583,12 +662,6 @@ describe.each(views)('$name header rows', (view) => {
     // No bar with the old top line at the bottom of the page
     expect(document.querySelector('.border-t-2')).toBeNull()
 
-    // Select all shown has the regular outline look, like Cancel
-    const selectAll = within(bar).getByRole('button', {
-      name: 'Select all shown',
-    })
-    const cancel = within(bar).getByRole('button', { name: 'Cancel' })
-    expect(selectAll.className).toBe(cancel.className)
     // No bar button has the small size (h-7)
     for (const button of within(bar).getAllByRole('button')) {
       expect(button).not.toHaveClass('h-7')
@@ -721,10 +794,10 @@ describe.each(groupViews)('$name Select all shown', (view) => {
     const user = userEvent.setup()
     renderAt(await view.path([milk.id]))
 
-    // When Select all shown is pressed
+    // When the Select all shown checkbox is pressed
     await user.click(await screen.findByRole('button', { name: 'Select' }))
     expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Select all shown' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
 
     // Then only Milk is picked, and Edit edits one item
     expect(

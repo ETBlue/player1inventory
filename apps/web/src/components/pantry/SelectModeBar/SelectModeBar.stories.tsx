@@ -7,7 +7,6 @@ const meta: Meta<typeof SelectModeBar> = {
   title: 'Components/Pantry/SelectModeBar',
   component: SelectModeBar,
   args: {
-    onSelectAllShown: () => {},
     onCancel: () => {},
     onEdit: () => {},
   },

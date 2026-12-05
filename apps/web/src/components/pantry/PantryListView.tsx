@@ -8,6 +8,7 @@ import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -308,13 +309,17 @@ export function PantryListView() {
           bulk.active ? (
             <SelectModeBar
               count={bulk.pickedIds.length}
-              // The main rows and the "Inactive here" rows; never the search
-              // tail, whose rows are not stocked here (design B4, B6)
-              onSelectAllShown={() =>
-                bulk.selectAllShown(sortedItems.map((item) => item.id))
-              }
               onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
+            />
+          ) : undefined
+        }
+        // The select-all row under row 2: the shown main and "Inactive here"
+        // rows; never the search tail (design B4; select-all checkbox design)
+        selectAll={
+          bulk.active ? (
+            <SelectAllCheckbox
+              {...bulk.selectAllProps(sortedItems.map((item) => item.id))}
             />
           ) : undefined
         }
