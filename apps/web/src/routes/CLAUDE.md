@@ -456,7 +456,9 @@ Row 2 (`<CookingControlBar>`):
 - **Expand/Collapse All** — toggles all recipe cards open/closed
 - **Search toggle** (`🔍`) — toggles the search input row
 
-Row 3 (search input, inside `CookingControlBar`, conditional):
+The page header is `ListHeaderRows` (since 2026-12-05, toolbar line gaps follow-up): row 1, then for a location viewer the view-only note as `note` (one 1px line under it), then `CookingControlBar` as row 2, then one 1px line.
+
+Row 3 (search input, inside `CookingControlBar`, conditional; one 1px `SubrowLine` above it, no line of its own):
 ```
 [search input ..................] [+ Create | × clear]
 ```
