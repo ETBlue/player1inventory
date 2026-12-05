@@ -2,13 +2,15 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSuggestionCombobox } from '@/components/shared/SuggestionList'
+import { TAG_TREE_INDENT, TagTreeLines } from '@/components/tag/TagTreeLines'
+import { Badge } from '@/components/ui/badge'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { type LocalizedNames, namesInclude } from '@/types'
+import { type LocalizedNames, namesInclude, type TagColor } from '@/types'
 
 /** The kind of entity. It picks the texts (hint, search label, list label). */
 export type EntitySwitcherKind = 'shelf' | 'vendor' | 'recipe' | 'tag' | 'cart'
@@ -22,8 +24,17 @@ export interface EntitySwitcherEntry {
    * (the rule of `rowNameIncludes`). Without it, search matches `label`.
    */
   names?: LocalizedNames
-  /** A child tag's depth under its parent (0 = top). Indents the row. */
+  /**
+   * A child tag's depth under its parent (0 = top). Indents the row, and
+   * draws the tree lines while the search box is empty.
+   */
   depth?: number
+  /**
+   * Only for tags: the tag type's color. The name shows as a pill, the
+   * same as in the tag filter dropdown: filled for the current tag,
+   * the `-inverse` pill for the others.
+   */
+  color?: TagColor
   /** Overrides the switcher's `nameClassName` for this row (for example a fixed text). */
   nameClassName?: string
 }
@@ -193,33 +204,45 @@ function SwitcherPanel({
     rowKey: (row) => row.entry.id,
     renderRow: (row) => {
       const isCurrent = row.entry.id === currentId
+      const depth = row.entry.depth ?? 0
+      const { color } = row.entry
+      const nameClass = row.entry.nameClassName ?? nameClassName
       return (
         <span
           data-current={isCurrent ? 'true' : undefined}
-          className="flex items-center gap-2"
+          className="relative flex items-center gap-2"
           style={
-            row.entry.depth
-              ? { paddingLeft: `${row.entry.depth}rem` }
-              : undefined
+            depth > 0 ? { marginLeft: depth * TAG_TREE_INDENT } : undefined
           }
         >
-          <Check
-            aria-hidden="true"
-            className={cn(
-              'size-4 shrink-0',
-              isCurrent ? 'opacity-100' : 'opacity-0',
-            )}
-          />
-          <span
-            className={cn(
-              'min-w-0 truncate',
-              row.entry.nameClassName ?? nameClassName,
-            )}
-          >
-            {row.entry.label}
-          </span>
+          {/* While searching, a row's parent may be hidden, so a line would
+              point at the wrong row: keep the indent, leave out the lines */}
+          {query === '' && (
+            <TagTreeLines depth={depth} inset={8} stubWidth={8} rowGap={8} />
+          )}
+          {color ? (
+            <Badge
+              data-testid="entity-switcher-pill"
+              variant={isCurrent ? color : `${color}-inverse`}
+              // Above the tree lines of the rows below, which start under it
+              className={cn('relative z-10 min-w-0 max-w-full', nameClass)}
+            >
+              <span className="truncate">{row.entry.label}</span>
+            </Badge>
+          ) : (
+            <span className={cn('min-w-0 truncate', nameClass)}>
+              {row.entry.label}
+            </span>
+          )}
           {isCurrent && (
-            <span className="sr-only"> {t('entitySwitcher.current')}</span>
+            <>
+              <span className="sr-only"> {t('entitySwitcher.current')}</span>
+              <Check
+                aria-hidden="true"
+                data-testid="entity-switcher-check"
+                className="ml-auto size-4 shrink-0"
+              />
+            </>
           )}
         </span>
       )

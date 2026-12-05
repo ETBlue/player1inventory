@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { TagColor } from '@/types'
 import { EntitySwitcher, type EntitySwitcherGroup } from './EntitySwitcher'
 
 // The order is NOT by name on purpose: a switcher that sorts by name fails.
@@ -34,6 +35,38 @@ function renderSwitcher(onSelect = vi.fn()) {
     </h1>,
   )
   return onSelect
+}
+
+const TAG_GROUPS: EntitySwitcherGroup[] = [
+  {
+    id: 'category',
+    heading: 'Category',
+    entries: [
+      { id: 'dairy', label: 'Dairy', color: TagColor.teal },
+      { id: 'cheese', label: 'Cheese', depth: 1, color: TagColor.teal },
+      { id: 'brie', label: 'Brie', depth: 2, color: TagColor.teal },
+    ],
+  },
+  {
+    id: 'storage',
+    heading: 'Storage',
+    entries: [{ id: 'fridge', label: 'Fridge', color: TagColor.blue }],
+  },
+]
+
+function renderTagSwitcher() {
+  render(
+    <h1>
+      <EntitySwitcher
+        kind="tag"
+        currentId="dairy"
+        currentLabel="Dairy"
+        groups={TAG_GROUPS}
+        onSelect={vi.fn()}
+        nameClassName="capitalize"
+      />
+    </h1>,
+  )
 }
 
 function optionNames() {
@@ -180,7 +213,76 @@ describe('EntitySwitcher', () => {
       within(category)
         .getByRole('option', { name: 'Cheese' })
         .querySelector('span'),
-    ).toHaveStyle({ paddingLeft: '1rem' })
+    ).toHaveStyle({ marginLeft: '16px' })
+  })
+
+  it('a tag row is a pill in its tag type color: filled when current, inverse otherwise', async () => {
+    const user = userEvent.setup()
+    renderTagSwitcher()
+    await user.click(screen.getByRole('button', { name: 'Dairy' }))
+
+    const dairy = screen.getByRole('option', { name: /Dairy/ })
+    expect(within(dairy).getByTestId('entity-switcher-pill')).toHaveClass(
+      'bg-tag-teal-background',
+    )
+    const cheese = screen.getByRole('option', { name: 'Cheese' })
+    expect(within(cheese).getByTestId('entity-switcher-pill')).toHaveClass(
+      'bg-tag-teal-background-inverse',
+    )
+    const fridge = screen.getByRole('option', { name: 'Fridge' })
+    expect(within(fridge).getByTestId('entity-switcher-pill')).toHaveClass(
+      'bg-tag-blue-background-inverse',
+    )
+    // The pill keeps the name class (the Name Display Convention)
+    expect(within(fridge).getByTestId('entity-switcher-pill')).toHaveClass(
+      'capitalize',
+    )
+  })
+
+  it('a row with no color shows the plain name, not a pill', async () => {
+    const user = userEvent.setup()
+    renderSwitcher()
+    await user.click(screen.getByRole('button', { name: 'Milk shelf' }))
+    expect(screen.queryByTestId('entity-switcher-pill')).toBeNull()
+  })
+
+  it('the check mark of the current row is on the right, after the name', async () => {
+    const user = userEvent.setup()
+    renderTagSwitcher()
+    await user.click(screen.getByRole('button', { name: 'Dairy' }))
+
+    const dairy = screen.getByRole('option', { name: /Dairy/ })
+    const row = dairy.querySelector('[data-current="true"]')
+    const check = within(dairy).getByTestId('entity-switcher-check')
+    // The last child of the row, pushed to the right edge
+    expect(row?.lastElementChild).toBe(check)
+    expect(check).toHaveClass('ml-auto')
+    const pill = within(dairy).getByTestId('entity-switcher-pill')
+    expect(
+      pill.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // Only the current row has one
+    expect(screen.getAllByTestId('entity-switcher-check')).toHaveLength(1)
+  })
+
+  it('a child tag has tree lines, one per level, and none while searching', async () => {
+    const user = userEvent.setup()
+    renderTagSwitcher()
+    await user.click(screen.getByRole('button', { name: 'Dairy' }))
+
+    const dairy = screen.getByRole('option', { name: /Dairy/ })
+    expect(within(dairy).queryAllByTestId('tag-tree-line')).toHaveLength(0)
+    const cheese = screen.getByRole('option', { name: 'Cheese' })
+    expect(within(cheese).getAllByTestId('tag-tree-line')).toHaveLength(1)
+    expect(within(cheese).getByTestId('tag-tree-stub')).toBeInTheDocument()
+    const brie = screen.getByRole('option', { name: 'Brie' })
+    expect(within(brie).getAllByTestId('tag-tree-line')).toHaveLength(2)
+
+    // A search may hide the parent: the indent stays, the lines go
+    await user.type(screen.getByRole('combobox', { name: 'Search tags' }), 'b')
+    const brieFound = screen.getByRole('option', { name: 'Brie' })
+    expect(within(brieFound).queryAllByTestId('tag-tree-line')).toHaveLength(0)
+    expect(brieFound.querySelector('span')).toHaveStyle({ marginLeft: '32px' })
   })
   it('Escape closes the list and puts the focus back on the name', async () => {
     const user = userEvent.setup()

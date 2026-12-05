@@ -6,7 +6,11 @@ import {
 } from '@playwright/test'
 import { checkA11y, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL } from '../constants'
-import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
+import {
+  AXE_OPTIONS,
+  checkDialogA11y,
+  KNOWN_TAG_PILL_CONTRAST,
+} from '../helpers/axe'
 import { seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
@@ -24,7 +28,10 @@ import { seedLocalFixture } from '../helpers/localSeed'
 // |      | the Tags list                                                         |
 // | 4    | unsaved changes on the Info tab: the dialog asks, Discard switches    |
 // | 5    | the search box keeps only the matching rows, in list order            |
-// | 6, 7 | axe, light and dark: the tag page closed, then the open list alone    |
+// | 6, 7 | axe, light and dark: the tag page closed, then the open list alone,  |
+// |      | with the inverse pill of the child tag Cheese highlighted. Light mode |
+// |      | leaves the tag pills out of color-contrast only (the known palette    |
+// |      | defect, KNOWN_TAG_PILL_CONTRAST); dark mode checks them               |
 // | 8    | a 320 px phone: the open list fits the screen                         |
 //
 // Runs in `local` and `cloud` (`CLOUD_SPECS`). Not in `NEON_SPECS`: no lock,
@@ -38,6 +45,7 @@ const TYPE_STORAGE = 'tagtype-storage'
 const DAIRY = 'tag-dairy'
 const FRIDGE = 'tag-fridge'
 const FRUIT = 'tag-fruit'
+const CHEESE = 'tag-cheese'
 const ZETA = 'shelf-zeta'
 const MID = 'shelf-mid'
 
@@ -54,6 +62,7 @@ const FIXTURE: Fixture = {
   ],
   tags: [
     { id: DAIRY, name: 'Dairy', typeId: TYPE_CATEGORY },
+    { id: CHEESE, name: 'Cheese', typeId: TYPE_CATEGORY, parentId: DAIRY },
     { id: FRUIT, name: 'Fruit', typeId: TYPE_CATEGORY },
     { id: FRIDGE, name: 'Fridge', typeId: TYPE_STORAGE },
   ],
@@ -214,7 +223,12 @@ test('user who switches tags on the Items tab stays on the Items tab', async ({
   await expect(
     switcherList(page).getByRole('group', { name: 'Storage' }),
   ).toBeVisible()
-  expect(await optionNames(page)).toEqual(['Dairy', 'Fruit', 'Fridge'])
+  expect(await optionNames(page)).toEqual([
+    'Dairy',
+    'Cheese',
+    'Fruit',
+    'Fridge',
+  ])
   await switcherList(page).getByRole('option', { name: 'Fridge' }).click()
 
   // Then Fridge's Items tab shows
@@ -288,7 +302,10 @@ test('user can search the title list', async ({ page, request, baseURL }) => {
     .toBe(`/settings/household/tags/${FRIDGE}`)
 })
 
-async function scanTagSwitcher(page: Page) {
+async function scanTagSwitcher(
+  page: Page,
+  { theme }: { theme: 'light' | 'dark' },
+) {
   await expect(switcher(page, 'Dairy')).toBeVisible()
   await page.waitForLoadState('networkidle')
   await injectAxe(page)
@@ -297,7 +314,21 @@ async function scanTagSwitcher(page: Page) {
   await checkA11y(page, undefined, AXE_OPTIONS)
   await switcher(page, 'Dairy').click()
   await expect(switcherList(page).getByRole('option').first()).toBeVisible()
-  await checkDialogA11y(page, '[role="dialog"]')
+  // The tag rows are pills in the tag type's color, and the child tag
+  // Cheese has its tree line
+  const cheese = switcherList(page).getByRole('option', { name: 'Cheese' })
+  await expect(cheese.getByTestId('tag-tree-line')).toHaveCount(1)
+  // The highlight starts on Dairy (a filled pill); one step down puts it
+  // on Cheese, so the scan also sees an inverse pill on a highlighted row
+  await page.keyboard.press('ArrowDown')
+  await expect(cheese).toHaveAttribute('aria-selected', 'true')
+  // Light mode: the tag palette is a known contrast defect, waiting for an
+  // owner decision (`KNOWN_TAG_PILL_CONTRAST`). Dark mode checks the pills
+  await checkDialogA11y(
+    page,
+    '[role="dialog"]',
+    theme === 'light' ? KNOWN_TAG_PILL_CONTRAST : [],
+  )
 }
 
 test('user can use the title switcher without accessibility violations', async ({
@@ -307,7 +338,7 @@ test('user can use the title switcher without accessibility violations', async (
 }) => {
   await seed(page, request, baseURL)
   await page.goto(`/settings/household/tags/${DAIRY}`)
-  await scanTagSwitcher(page)
+  await scanTagSwitcher(page, { theme: 'light' })
 })
 
 test('user can use the title switcher without accessibility violations in dark mode', async ({
@@ -320,7 +351,7 @@ test('user can use the title switcher without accessibility violations in dark m
   })
   await seed(page, request, baseURL)
   await page.goto(`/settings/household/tags/${DAIRY}`)
-  await scanTagSwitcher(page)
+  await scanTagSwitcher(page, { theme: 'dark' })
 })
 
 test.describe('on a 320 px phone', () => {

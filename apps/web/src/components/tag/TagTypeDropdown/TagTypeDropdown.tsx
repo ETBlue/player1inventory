@@ -1,5 +1,6 @@
 import { ChevronDown, Tags, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { TAG_TREE_INDENT, TagTreeLines } from '@/components/tag/TagTreeLines'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -65,25 +66,11 @@ export function TagTypeDropdown({
               checked={isChecked}
               onCheckedChange={() => onToggleTag(tag.id)}
               onSelect={(e) => e.preventDefault()} // Keep menu open
-              style={depth > 0 ? { marginLeft: depth * 16 } : undefined}
+              style={
+                depth > 0 ? { marginLeft: depth * TAG_TREE_INDENT } : undefined
+              }
             >
-              {Array.from({ length: depth }, (_, i) => i * 16 + 4).map(
-                (leftPx) => (
-                  <div
-                    key={`connector-at-${leftPx}px`}
-                    className="border-r border-accessory-default absolute"
-                    style={{
-                      right: 'auto',
-                      top: '-16px',
-                      bottom: '16px',
-                      left: `-${leftPx}px`,
-                    }}
-                  />
-                ),
-              )}
-              {depth > 0 && (
-                <div className="absolute w-2 h-px bg-accessory-default -left-1" />
-              )}
+              <TagTreeLines depth={depth} inset={4} stubWidth={8} />
               <div className="flex items-center justify-between w-full">
                 <Badge
                   variant={

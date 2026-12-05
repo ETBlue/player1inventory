@@ -32,7 +32,8 @@ Item pages and location pages have no switcher.
 | the same entries | the list page Back goes to decides which rows show. The Pantry views and the carts follow the **active location**: the rows stocked here first, then the others, as on the list |
 | the same order | the order of that list. Never a new sort by name |
 | a search box | always at the top. It finds a row by any of its names, in any language ("milk" finds 牛奶). The order stays while the user types |
-| names only | no counts and no icons. The current row has a check mark |
+| names only | no counts and no icons. The current row has a check mark at the **right** end of the row, for every kind |
+| tag rows | the tag's **colored pill** in the tag tree, like the tag filter dropdown, with no checkbox and no count. The current tag is the filled pill, the others the light (`-inverse`) pill. A child tag is indented and joined to its parent by tree lines. While the user types in the search box, the lines are left out (the parent may be hidden), and the indent stays |
 | name style | the Name Display Convention (root `CLAUDE.md`): shelf, recipe and tag names `capitalize`, vendor names as stored (`normal-case`) |
 | a read-only role | may switch. Switching is navigation, not a write |
 | Back | a switch **replaces** the page in the history. After any number of switches, Back goes where it would have gone from the first entity: the list. See [Back Navigation](/patterns/back-navigation/) |

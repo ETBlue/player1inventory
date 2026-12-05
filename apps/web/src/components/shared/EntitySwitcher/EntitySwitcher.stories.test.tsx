@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './EntitySwitcher.stories'
@@ -23,11 +23,16 @@ describe('EntitySwitcher stories smoke tests', () => {
     expect(screen.getByRole('heading', { name: 'Snacks' })).toBeInTheDocument()
   })
 
-  it('TagsGroupedByType shows the tag type headings', async () => {
+  it('TagsGroupedByType shows the tag type headings and colored pills', async () => {
     const user = userEvent.setup()
     render(<TagsGroupedByType />)
-    await user.click(screen.getByRole('button', { name: 'Dairy' }))
+    await user.click(screen.getByRole('button', { name: 'Cheese' }))
     expect(screen.getByRole('group', { name: 'Storage' })).toBeInTheDocument()
+    const cheese = screen.getByRole('option', { name: /Cheese/ })
+    expect(within(cheese).getByTestId('entity-switcher-pill')).toHaveClass(
+      'bg-tag-teal-background',
+    )
+    expect(within(cheese).getByTestId('entity-switcher-check')).toBeTruthy()
   })
 
   it('VendorsKeepTheirCasing renders the vendor name as stored', () => {

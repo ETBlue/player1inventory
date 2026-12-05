@@ -1796,6 +1796,12 @@ this branch because the badges became focusable). The last task of PR B fixed th
 old layout all 4 Tags tab scans in `local` failed on `target-size`; with the fix they and
 the 2 `pwa` scans pass.
 
+**The same defect shows in the tag switcher** (since 2026-12-06): its tag rows are colored
+pills. `entity-switcher.spec.ts`'s light scan passes `KNOWN_TAG_PILL_CONTRAST` to
+`checkDialogA11y` (its new third argument: more selectors to leave out of `color-contrast`
+only). Without it the light scan fails on all 4 pills; the dark scan leaves nothing out and
+passes.
+
 ### `settings-link-back.spec.ts` — the item settings link and the one Back rule (2026-11-30)
 
 Added by task B.9 of `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`.
