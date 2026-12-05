@@ -9,6 +9,7 @@ const {
   Row2Only,
   Sticky,
   SelectModeAllSubrowsOpen,
+  ViewOnlyNote,
 } = composeStories(stories)
 
 describe('ListHeaderRows stories smoke tests', () => {
@@ -29,6 +30,17 @@ describe('ListHeaderRows stories smoke tests', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Select all shown' }),
     ).toHaveAttribute('aria-checked', 'mixed')
+  })
+
+  it('ViewOnlyNote: one line between the note and row 2, none above the note', () => {
+    render(<ViewOnlyNote />)
+    const note = screen.getByText(/view only/i).closest('p') as HTMLElement
+    // Row 1 is right above the note (its own 2px line), no extra line
+    expect(note.previousElementSibling).toHaveClass('border-b-2')
+    expect(note.nextElementSibling).toHaveAttribute('data-subrow-line')
+    expect(note.nextElementSibling?.nextElementSibling).toContainElement(
+      screen.getByRole('button', { name: 'Filters' }),
+    )
   })
 
   it('Row2Only shows the list controls', () => {

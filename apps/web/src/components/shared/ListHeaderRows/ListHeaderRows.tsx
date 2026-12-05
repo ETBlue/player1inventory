@@ -20,6 +20,15 @@ interface ListHeaderRowsProps
    */
   title?: ReactNode
   /**
+   * A note between row 1 (or the Select mode bar) and row 2, such as the
+   * "view only" `ReadOnlyNote` a location viewer sees on the cart and
+   * Cooking pages. Row 1 already ends with its own 2px line, so no line is
+   * added above the note; ONE `SubrowLine` is drawn under it, between the
+   * note and row 2 (toolbar line gaps follow-up). Leave it out, or pass a
+   * falsy value, when there is no note.
+   */
+  note?: ReactNode
+  /**
    * Row 2: the list controls (`ItemListToolbar` with `variant="row2"`), plus
    * its filter and search rows. No background and no border of its own.
    */
@@ -41,8 +50,8 @@ interface ListHeaderRowsProps
 
 /**
  * The header of every item list (bulk edit polish, decision BP4): row 1
- * (or the Select mode bar), row 2, the select-all row in Select mode, then
- * ONE 1px line. It owns no state.
+ * (or the Select mode bar), an optional note, row 2, the select-all row
+ * in Select mode, then ONE 1px line. It owns no state.
  *
  * Every subrow under row 2 (filters, search, select all) starts with a
  * `SubrowLine` ABOVE it, never under it. So the last subrow is followed only
@@ -56,6 +65,7 @@ export function ListHeaderRows({
   row1,
   selectBar,
   title,
+  note,
   row2,
   selectAll,
   sticky = false,
@@ -77,6 +87,12 @@ export function ListHeaderRows({
         </>
       ) : (
         row1 !== undefined && <Toolbar>{row1}</Toolbar>
+      )}
+      {note && (
+        <>
+          {note}
+          <SubrowLine />
+        </>
       )}
       {row2}
       {selectAll && (

@@ -11,6 +11,7 @@ import { ArrowUp, Filter, Plus, Search } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -82,6 +83,17 @@ export const SelectBarReplacesRow1: Story = {
         onDeselectShown={() => {}}
       />
     ),
+  },
+}
+
+// The cart page for a location viewer: the "view only" note sits between
+// row 1 and row 2. Row 1 ends with its own 2px line; one 1px line separates
+// the note from row 2 (toolbar line gaps follow-up).
+export const ViewOnlyNote: Story = {
+  args: {
+    row1,
+    note: <ReadOnlyNote text="View only. You can't change anything here." />,
+    row2,
   },
 }
 
