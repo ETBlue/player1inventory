@@ -1358,5 +1358,34 @@
   },
   "itemCountBar": {
     "more": "+{{count}}"
+  },
+  "entitySwitcher": {
+    "shelf": {
+      "hint": "切換到其他貨架",
+      "search": "搜尋貨架",
+      "list": "貨架"
+    },
+    "vendor": {
+      "hint": "切換到其他供應商",
+      "search": "搜尋供應商",
+      "list": "供應商"
+    },
+    "recipe": {
+      "hint": "切換到其他食譜",
+      "search": "搜尋食譜",
+      "list": "食譜"
+    },
+    "tag": {
+      "hint": "切換到其他標籤",
+      "search": "搜尋標籤",
+      "list": "標籤"
+    },
+    "cart": {
+      "hint": "切換到其他購物車",
+      "search": "搜尋購物車",
+      "list": "購物車"
+    },
+    "empty": "沒有符合的項目",
+    "current": "（目前）"
   }
 }
