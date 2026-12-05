@@ -7,7 +7,12 @@ import {
   ItemSettingsChangeTables,
 } from '@/components/item/ItemSettingsChangeSummary'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
+import {
+  StockNumberGrid,
+  StockNumberRow,
+} from '@/components/item/StockNumberGrid'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { SectionHeading } from '@/components/shared/SectionHeading'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -462,7 +467,8 @@ export function BulkEditDialog({
     ) : null
 
   // One number row of "At {location}": label, stepper, Reset, then the error
-  // or the note under it.
+  // under it. A row of the quick edit grid (`StockNumberGrid`, decision BP13),
+  // so the steppers line up the same way as in the quick edit dialog.
   function numberRow(
     field: 'targetQuantity' | 'refillThreshold',
     labelKey: string,
@@ -481,14 +487,17 @@ export function BulkEditDialog({
       .join(' ')
     const label = t(labelKey)
     return (
-      <div key={field} className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-foreground-muted flex-1">
+      <StockNumberRow
+        key={field}
+        label={
+          <>
             {label}{' '}
             {unitText && (
               <span className="text-xs font-normal">({unitText})</span>
             )}
-          </span>
+          </>
+        }
+        control={
           <QuantityStepper
             value={value}
             onStep={(next) => change(field, String(next))}
@@ -506,14 +515,16 @@ export function BulkEditDialog({
               ...(describedBy ? { 'aria-describedby': describedBy } : {}),
             }}
           />
-          {resetButton(field, labelKey)}
-        </div>
-        {errors[field] && (
-          <p id={errorId} className="text-sm text-status-error-foreground">
-            {errors[field]}
-          </p>
-        )}
-      </div>
+        }
+        end={resetButton(field, labelKey)}
+        below={
+          errors[field] && (
+            <p id={errorId} className="text-sm text-status-error-foreground">
+              {errors[field]}
+            </p>
+          )
+        }
+      />
     )
   }
 
@@ -563,28 +574,30 @@ export function BulkEditDialog({
 
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-6">
             <section className="space-y-3">
-              <h3 className="text-sm font-medium uppercase">
+              <SectionHeading>
                 {t('pantry.bulkEdit.atLocation', {
                   location: access.locationName,
                 })}
-              </h3>
+              </SectionHeading>
               <p className="text-sm text-foreground-muted">
                 {t('pantry.bulkEdit.onlyAtLocation', {
                   location: access.locationName,
                 })}
               </p>
-              {numberRow(
-                'targetQuantity',
-                'pantry.bulkEdit.targetField',
-                'pantry.quickUpdate.decreaseTarget',
-                'pantry.quickUpdate.increaseTarget',
-              )}
-              {numberRow(
-                'refillThreshold',
-                'pantry.bulkEdit.refillField',
-                'pantry.quickUpdate.decreaseRefill',
-                'pantry.quickUpdate.increaseRefill',
-              )}
+              <StockNumberGrid>
+                {numberRow(
+                  'targetQuantity',
+                  'pantry.bulkEdit.targetField',
+                  'pantry.quickUpdate.decreaseTarget',
+                  'pantry.quickUpdate.increaseTarget',
+                )}
+                {numberRow(
+                  'refillThreshold',
+                  'pantry.bulkEdit.refillField',
+                  'pantry.quickUpdate.decreaseRefill',
+                  'pantry.quickUpdate.increaseRefill',
+                )}
+              </StockNumberGrid>
               {numbersNote && (
                 <p id={numbersNoteId} className="text-xs text-foreground-muted">
                   {numbersNote}
@@ -611,9 +624,9 @@ export function BulkEditDialog({
 
             {catalog && (
               <section className="space-y-4">
-                <h3 className="text-sm font-medium uppercase">
+                <SectionHeading>
                   {t('items.form.stockSettingsHeading')}
-                </h3>
+                </SectionHeading>
                 <p className="text-sm text-foreground-muted">
                   {access.scope === 'household'
                     ? t('pantry.quickUpdate.settings.sharedCloud')
@@ -678,9 +691,9 @@ export function BulkEditDialog({
 
             {catalog && (
               <section className="space-y-4">
-                <h3 className="text-sm font-medium uppercase">
+                <SectionHeading>
                   {t('items.form.advancedStockSettingsHeading')}
-                </h3>
+                </SectionHeading>
                 <ExpirationFields
                   ids={{
                     expirationMode: `${ids}-expirationMode`,
