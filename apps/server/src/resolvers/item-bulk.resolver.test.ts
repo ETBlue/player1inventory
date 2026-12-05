@@ -640,6 +640,89 @@ describe('bulkUpdateItems check 10: whole numbers for a non-consumable item (B11
   })
 })
 
+// ─── The amounts (bulk edit polish, plan task A.3) ──────────────────────────
+//
+// `stock.packedQuantity` and `stock.unpackedQuantity`: location fields, like
+// the target (design 2026-12-05-bulk-edit-polish-design.md, section 4).
+
+describe('bulkUpdateItems: the checks of the amounts (bulk edit polish)', () => {
+  it('a household member who is a participant here may set packedQuantity only', async () => {
+    // Given MAY is a household member (no manager role) and a participant at Home
+    const result = await run({ itemIds: [BAG, BOTTLE], locationId: HOME, stock: { packedQuantity: 2 } }, MAY)
+
+    // Then the call passes the checks
+    expectPassedChecks(result)
+  })
+
+  it('refuses amounts together with a stock conversion', async () => {
+    const result = await expectRefused(
+      {
+        itemIds: [GRAMS],
+        settings: { consumable: false },
+        locationId: HOME,
+        stock: { packedQuantity: 2 },
+        stockConversions: [{ itemId: GRAMS, locationId: OFFICE, quantities: { targetQuantity: 3, unpackedQuantity: 0 } }],
+      },
+      'BAD_USER_INPUT',
+    )
+    expect(result.errors?.[0]?.message).toBe('Amounts cannot be sent with stock conversions.')
+  })
+
+  it('refuses unpackedQuantity for items in "g" and "ml"', async () => {
+    await expectRefused(
+      { itemIds: [GRAMS, ML], locationId: HOME, stock: { unpackedQuantity: 5 } },
+      'BAD_USER_INPUT',
+      'UNITS_DIFFER',
+    )
+  })
+
+  it('takes packedQuantity for items in "g" and "ml" (a package is a package)', async () => {
+    expectPassedChecks(await run({ itemIds: [GRAMS, ML], locationId: HOME, stock: { packedQuantity: 2 } }))
+  })
+
+  it('refuses unpackedQuantity other than 0 for a non-consumable item', async () => {
+    await expectRefused(
+      { itemIds: [CUP], locationId: HOME, stock: { unpackedQuantity: 2 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+  })
+
+  it('takes unpackedQuantity 0 for a non-consumable item', async () => {
+    expectPassedChecks(await run({ itemIds: [CUP], locationId: HOME, stock: { unpackedQuantity: 0 } }))
+  })
+
+  it('refuses a fraction in packedQuantity for a non-consumable item', async () => {
+    const result = await expectRefused(
+      { itemIds: [CUP], locationId: HOME, stock: { packedQuantity: 1.5 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+    expect(result.errors?.[0]?.message).toMatch(/packedQuantity must be a whole number for a non-consumable item/)
+  })
+
+  it('takes a fraction in packedQuantity for a consumable item', async () => {
+    expectPassedChecks(await run({ itemIds: [BAG], locationId: HOME, stock: { packedQuantity: 1.5 } }))
+  })
+
+  it('refuses a packedQuantity below 0', async () => {
+    await expectRefused(
+      { itemIds: [BAG], locationId: HOME, stock: { packedQuantity: -1 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+  })
+
+  it('refuses a fraction in packedQuantity for an item that ENDS not consumable', async () => {
+    // Given BAG is consumable now, and the same call turns Consumable off
+    await expectRefused(
+      { itemIds: [BAG], settings: { consumable: false }, locationId: HOME, stock: { packedQuantity: 1.5 } },
+      'BAD_USER_INPUT',
+      'INVALID_STOCK_CONVERSION',
+    )
+  })
+})
+
 describe('bulkUpdateItems check 11: the recipe lists', () => {
   it('refuses a recipe list that attaches a non-consumable item', async () => {
     await expectRefused(

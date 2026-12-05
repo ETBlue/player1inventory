@@ -14,6 +14,7 @@ import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import {
   checkStockConversions,
+  INVALID_STOCK_CONVERSION,
   requireStockConversions,
   type StockConversion,
   toStockData,
@@ -80,10 +81,21 @@ export function settingsKeysThatWrite(settings: Settings | null | undefined): (k
   return keys
 }
 
-/** The stock keys that write something. All three columns are NOT NULL. */
+/**
+ * The stock keys that write something. All five columns are NOT NULL. The two
+ * amounts are location fields, like the target (bulk edit polish, BP17), so a
+ * call with only these keys still asks household `member` (check 1).
+ */
 function stockKeysThatWrite(stock: Stock | null | undefined): (keyof Stock)[] {
   if (!stock) return []
-  return (['targetQuantity', 'refillThreshold', 'isActive'] as const).filter((key) => stock[key] != null)
+  return (['targetQuantity', 'refillThreshold', 'isActive', 'packedQuantity', 'unpackedQuantity'] as const).filter(
+    (key) => stock[key] != null,
+  )
+}
+
+/** `stock` sets an on-hand amount (bulk edit polish): logs may be written. */
+export function writesAmounts(stock: Stock | null | undefined): boolean {
+  return stock?.packedQuantity != null || stock?.unpackedQuantity != null
 }
 
 /** What the checks found, for the write. */
@@ -246,6 +258,14 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   if (stock?.isActive != null) stockValues.isActive = stock.isActive
   const mergedIntoConversion = new Set<string>()
   const conversionsByItem = new Map<string, StockConversion[]>()
+  // Amounts and conversions never come together (bulk edit polish). An
+  // amount write logs each item's change from its row at `locationId`; a
+  // conversion rewrites that row too, so the two would fight over one row.
+  // The web locks the amounts while Consumable changes (BP19). So the merge
+  // below only ever carries the target, the refill and Active here.
+  if (conversions.length > 0 && writesAmounts(stock)) {
+    throw badInput('Amounts cannot be sent with stock conversions.')
+  }
   if (conversions.length > 0) {
     const picked = new Set(itemIds)
     const pairs = new Set<string>()
@@ -295,8 +315,15 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   //
   // A target, a refill or a consume amount is one number for every item, so
   // every item must count in the same kind of unit. Read from the STORED
-  // items, with the shared rule the web uses too.
-  if (stock?.targetQuantity != null || stock?.refillThreshold != null || settings?.consumeAmount != null) {
+  // items, with the shared rule the web uses too. `unpackedQuantity` is in the
+  // tracking unit, so it needs the rule too. `packedQuantity` does not: a
+  // package is a package, whatever each item calls it (bulk edit polish).
+  if (
+    stock?.targetQuantity != null ||
+    stock?.refillThreshold != null ||
+    stock?.unpackedQuantity != null ||
+    settings?.consumeAmount != null
+  ) {
     const rows = await prisma.item.findMany({
       where: { id: { in: itemIds }, householdId },
       select: { id: true, targetUnit: true, measurementUnitNames: true },
@@ -315,10 +342,21 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   // An item that ends NOT consumable counts whole pieces and has no opened
   // stock. "Ends not consumable": `settings.consumable === false`, or no
   // change and the stored item is not consumable. The `stock` numbers are
-  // checked the same way, as one conversion per item at `locationId`.
+  // checked the same way, as one conversion per item at `locationId`. The
+  // amounts join them (bulk edit polish): not finite or below 0 is refused,
+  // and so is `unpackedQuantity` other than 0 for an item that ends not
+  // consumable.
   const stockNumbers =
-    stock?.targetQuantity != null || stock?.refillThreshold != null
-      ? { targetQuantity: stock.targetQuantity, refillThreshold: stock.refillThreshold }
+    stock?.targetQuantity != null ||
+    stock?.refillThreshold != null ||
+    stock?.packedQuantity != null ||
+    stock?.unpackedQuantity != null
+      ? {
+          targetQuantity: stock.targetQuantity,
+          refillThreshold: stock.refillThreshold,
+          packedQuantity: stock.packedQuantity,
+          unpackedQuantity: stock.unpackedQuantity,
+        }
       : null
   if (conversionsByItem.size > 0 || stockNumbers != null) {
     const storedNotConsumable =
@@ -331,6 +369,28 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
         list.push({ locationId, quantities: stockNumbers })
       }
       checkStockConversions(list, { leavesNonConsumable })
+      // Bulk only: a non-consumable item counts whole packages. Not in the
+      // shared `checkStockConversions`: `applyUnitSwitch` and the shelf
+      // dialog use it too, and their rows were not reviewed for this rule.
+      // `upsertItemStock` has no such check (a known gap).
+      if (
+        leavesNonConsumable &&
+        locationId != null &&
+        stock?.packedQuantity != null &&
+        !Number.isInteger(stock.packedQuantity)
+      ) {
+        throw new GraphQLError(
+          `Invalid stock number at ${locationId}: packedQuantity must be a whole number for a non-consumable item`,
+          {
+            extensions: {
+              code: 'BAD_USER_INPUT',
+              reason: INVALID_STOCK_CONVERSION,
+              locationId,
+              field: 'packedQuantity',
+            },
+          },
+        )
+      }
     }
   }
 
