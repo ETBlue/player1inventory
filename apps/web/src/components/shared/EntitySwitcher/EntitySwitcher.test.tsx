@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { EntitySwitcher, type EntitySwitcherGroup } from './EntitySwitcher'
@@ -71,11 +71,13 @@ describe('EntitySwitcher', () => {
       'Unsorted',
     ])
     const current = screen.getByRole('option', { name: /Milk shelf/ })
-    expect(current).toHaveAttribute('data-current', 'true')
+    expect(current.querySelector('[data-current="true"]')).not.toBeNull()
     expect(current).toHaveTextContent('(current)')
     expect(
-      screen.getByRole('option', { name: 'Apple crate' }),
-    ).not.toHaveAttribute('data-current')
+      screen
+        .getByRole('option', { name: 'Apple crate' })
+        .querySelector('[data-current]'),
+    ).toBeNull()
   })
 
   it('user sees a search box at the top that matches every name language and keeps the order', async () => {
@@ -175,7 +177,38 @@ describe('EntitySwitcher', () => {
     expect(within(storage).getByRole('option', { name: 'Fridge' })).toBeTruthy()
     const category = screen.getByRole('group', { name: 'Category' })
     expect(
-      within(category).getByRole('option', { name: 'Cheese' }),
-    ).toHaveStyle({ paddingLeft: '1.5rem' })
+      within(category)
+        .getByRole('option', { name: 'Cheese' })
+        .querySelector('span'),
+    ).toHaveStyle({ paddingLeft: '1rem' })
+  })
+  it('Escape closes the list and puts the focus back on the name', async () => {
+    const user = userEvent.setup()
+    renderSwitcher()
+    const trigger = screen.getByRole('button', { name: 'Milk shelf' })
+    await user.click(trigger)
+    // The search box has the focus when the list opens
+    expect(
+      screen.getByRole('combobox', { name: 'Search shelves' }),
+    ).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('an Enter that ends an IME composition does not pick a row', async () => {
+    const user = userEvent.setup()
+    const onSelect = renderSwitcher()
+    await user.click(screen.getByRole('button', { name: 'Milk shelf' }))
+    const search = screen.getByRole('combobox', { name: 'Search shelves' })
+    await user.keyboard('{ArrowDown}')
+
+    // keyCode 229: the key belongs to the IME (Zhuyin, Pinyin)
+    fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

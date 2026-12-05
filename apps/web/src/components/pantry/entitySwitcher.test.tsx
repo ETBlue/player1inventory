@@ -134,10 +134,11 @@ describe('Pantry view entity switcher', APP_TEST_TIMEOUT, () => {
     // Stocked here by `order` (Zeta, Mid), then Unsorted (stocked here),
     // then Alpha (only at the Cabin). Not by name, and not location-blind.
     expect(optionNames()).toEqual(['Zeta', 'Mid', 'Unsorted', 'Alpha'])
-    expect(screen.getByRole('option', { name: /Zeta/ })).toHaveAttribute(
-      'data-current',
-      'true',
-    )
+    expect(
+      screen
+        .getByRole('option', { name: /Zeta/ })
+        .querySelector('[data-current="true"]'),
+    ).not.toBeNull()
   })
 
   it('user switches to another shelf and Back history still holds the list, not the first shelf', async () => {

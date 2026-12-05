@@ -1,14 +1,7 @@
-import { Check, ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { Check, ChevronDown, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { useSuggestionCombobox } from '@/components/shared/SuggestionList'
 import {
   Popover,
   PopoverContent,
@@ -78,9 +71,14 @@ export function entryMatches(entry: EntitySwitcherEntry, query: string) {
  * another shelf") is the button's `title`: its accessible description (and a
  * tooltip), and not part of the heading's text or name.
  *
- * The popover is a `cmdk` list with a search box at the top. Filtering is
- * ours (`shouldFilter={false}`), so the rows keep the order they were given
- * in: the order of the list page. The caller navigates with `replace: true`.
+ * The popover holds a search box and the list, built on the app's one
+ * combobox, `useSuggestionCombobox` (`components/shared/SuggestionList`):
+ * the focus stays in the search box, `aria-activedescendant` names the
+ * highlighted row, arrow keys move, Enter picks, and a key pressed while an
+ * IME composes is left to it. `alwaysOpen` shows the list whenever it has
+ * rows; Escape closes the popover (Radix), which puts the focus back on the
+ * trigger. The rows keep the order they were given in: the order of the list
+ * page. The caller navigates with `replace: true`.
  */
 export function EntitySwitcher({
   kind,
@@ -93,28 +91,14 @@ export function EntitySwitcher({
 }: EntitySwitcherProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-
-  const shown = groups
-    .map((group) => ({
-      ...group,
-      entries: group.entries.filter((entry) => entryMatches(entry, query)),
-    }))
-    .filter((group) => group.entries.length > 0)
-
-  const handleOpenChange = (next: boolean) => {
-    setOpen(next)
-    // A new opening starts with an empty search
-    if (!next) setQuery('')
-  }
 
   const pick = (id: string) => {
-    handleOpenChange(false)
+    setOpen(false)
     if (id !== currentId) onSelect(id)
   }
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -145,68 +129,127 @@ export function EntitySwitcher({
         // the list never runs off a short screen
         className="flex w-[min(20rem,calc(100vw-2rem))] max-h-[var(--radix-popover-content-available-height)] flex-col p-0"
       >
-        <Command
-          className="min-h-0"
-          shouldFilter={false}
-          loop
-          label={t(`entitySwitcher.${kind}.search`)}
-          defaultValue={currentId}
-        >
-          <CommandInput
-            value={query}
-            onValueChange={setQuery}
-            placeholder={t(`entitySwitcher.${kind}.search`)}
-          />
-          <CommandList className="min-h-0 p-1">
-            <CommandEmpty>{t('entitySwitcher.empty')}</CommandEmpty>
-            {shown.map((group) => (
-              <CommandGroup
-                key={group.id}
-                {...(group.heading !== undefined
-                  ? { heading: group.heading }
-                  : {})}
-              >
-                {group.entries.map((entry) => {
-                  const isCurrent = entry.id === currentId
-                  return (
-                    <CommandItem
-                      key={entry.id}
-                      value={entry.id}
-                      onSelect={() => pick(entry.id)}
-                      data-current={isCurrent ? 'true' : undefined}
-                      className={isCurrent ? 'bg-background-elevated' : ''}
-                      style={
-                        entry.depth
-                          ? { paddingLeft: `${0.5 + entry.depth * 1}rem` }
-                          : undefined
-                      }
-                    >
-                      <Check
-                        aria-hidden="true"
-                        className={isCurrent ? 'opacity-100' : 'opacity-0'}
-                      />
-                      <span
-                        className={cn(
-                          'min-w-0 truncate',
-                          entry.nameClassName ?? nameClassName,
-                        )}
-                      >
-                        {entry.label}
-                      </span>
-                      {isCurrent && (
-                        <span className="sr-only">
-                          {' '}
-                          {t('entitySwitcher.current')}
-                        </span>
-                      )}
-                    </CommandItem>
-                  )
-                })}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </Command>
+        {/* Mounted only while open, so each opening starts with an empty
+            search and the highlight on the current entry */}
+        <SwitcherPanel
+          kind={kind}
+          currentId={currentId}
+          groups={groups}
+          nameClassName={nameClassName}
+          onPick={pick}
+        />
       </PopoverContent>
     </Popover>
+  )
+}
+
+interface SwitcherRow {
+  entry: EntitySwitcherEntry
+  /** The group heading (the tag type), or none */
+  heading: string | undefined
+}
+
+function SwitcherPanel({
+  kind,
+  currentId,
+  groups,
+  nameClassName,
+  onPick,
+}: {
+  kind: EntitySwitcherKind
+  currentId: string
+  groups: EntitySwitcherGroup[]
+  nameClassName: string | undefined
+  onPick: (id: string) => void
+}) {
+  const { t } = useTranslation()
+  const [query, setQuery] = useState('')
+  const searchLabel = t(`entitySwitcher.${kind}.search`)
+
+  // One flat list in list order; a row keeps its group's heading. The same
+  // array while the search text is the same: a new array resets the
+  // highlight (`useSuggestionCombobox`).
+  const rows = useMemo<SwitcherRow[]>(
+    () =>
+      groups.flatMap((group) =>
+        group.entries
+          .filter((entry) => entryMatches(entry, query))
+          .map((entry) => ({ entry, heading: group.heading })),
+      ),
+    [groups, query],
+  )
+  // Start on the current entry, so one arrow press goes to its neighbour
+  const currentIndex = rows.findIndex((row) => row.entry.id === currentId)
+
+  const combobox = useSuggestionCombobox<SwitcherRow>({
+    rows,
+    enabled: true,
+    alwaysOpen: true,
+    initialActiveIndex: query === '' ? currentIndex : -1,
+    label: t(`entitySwitcher.${kind}.list`),
+    listClassName:
+      'mt-0 min-h-0 max-h-80 rounded-none border-0 bg-transparent p-1 divide-y-0',
+    groupLabel: (row) => row.heading,
+    rowKey: (row) => row.entry.id,
+    renderRow: (row) => {
+      const isCurrent = row.entry.id === currentId
+      return (
+        <span
+          data-current={isCurrent ? 'true' : undefined}
+          className="flex items-center gap-2"
+          style={
+            row.entry.depth
+              ? { paddingLeft: `${row.entry.depth}rem` }
+              : undefined
+          }
+        >
+          <Check
+            aria-hidden="true"
+            className={cn(
+              'size-4 shrink-0',
+              isCurrent ? 'opacity-100' : 'opacity-0',
+            )}
+          />
+          <span
+            className={cn(
+              'min-w-0 truncate',
+              row.entry.nameClassName ?? nameClassName,
+            )}
+          >
+            {row.entry.label}
+          </span>
+          {isCurrent && (
+            <span className="sr-only"> {t('entitySwitcher.current')}</span>
+          )}
+        </span>
+      )
+    },
+    onPick: (row) => onPick(row.entry.id),
+  })
+
+  return (
+    <>
+      <div className="flex items-center gap-2 px-2 border-b border-accessory-default">
+        <Search
+          aria-hidden="true"
+          className="size-4 shrink-0 text-foreground-muted"
+        />
+        <input
+          type="text"
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className={`flex h-9 w-full bg-transparent py-2 text-sm outline-none
+            placeholder:text-accessory-emphasized`}
+          {...combobox.inputProps}
+        />
+      </div>
+      {combobox.suggestions ?? (
+        <p className="py-4 text-center text-sm text-foreground-muted">
+          {t('entitySwitcher.empty')}
+        </p>
+      )}
+    </>
   )
 }
