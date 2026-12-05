@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
 import { defined } from '@/test/narrow'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateItemsBrowser.stories'
 
 const { AllItems, WithSelections } = composeStories(stories)
@@ -129,6 +130,14 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
     it('shows the selected item count', () => {
       render(<WithSelections />)
       expect(screen.getByText(/5 items selected/i)).toBeInTheDocument()
+    })
+
+    it('Clear is an icon with its name on a phone (the top bar rule)', () => {
+      render(<WithSelections />)
+      expectTopBarIconButton(
+        screen.getByRole('button', { name: 'Clear' }),
+        'Clear',
+      )
     })
   })
 

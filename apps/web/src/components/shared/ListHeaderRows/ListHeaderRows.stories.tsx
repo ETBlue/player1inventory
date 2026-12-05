@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { ArrowUp, Filter, Plus, Search } from 'lucide-react'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { ListHeaderRows } from '.'
@@ -45,7 +46,8 @@ export const TwoRows: Story = {
   args: { row1, row2 },
 }
 
-// Select mode: the bulk edit bar takes the place of row 1; row 2 stays.
+// Select mode: the bulk edit bar takes the place of row 1; row 2 stays, and
+// the select-all row sits under it.
 export const SelectBarReplacesRow1: Story = {
   args: {
     row1,
@@ -54,12 +56,19 @@ export const SelectBarReplacesRow1: Story = {
       <section aria-label="Selected items">
         <Toolbar className="flex-wrap">
           <output aria-live="polite">2 selected</output>
-          <Button variant="neutral-outline">Select all shown</Button>
           <span className="flex-1" />
           <Button variant="neutral-outline">Cancel</Button>
           <Button>Edit</Button>
         </Toolbar>
       </section>
+    ),
+    selectAll: (
+      <SelectAllCheckbox
+        checked="indeterminate"
+        disabled={false}
+        onSelectShown={() => {}}
+        onDeselectShown={() => {}}
+      />
     ),
   },
 }

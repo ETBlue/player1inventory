@@ -5,7 +5,8 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
 
 - **Row 1** is the top bar: back, the item name and, on every tab but Log, **Save** (on Info
   and Stock since 2026-11-25; on Tags, Vendors and Recipes since the item relations Save,
-  2026-11-28).
+  2026-11-28). Since 2026-12-05 Save is a `Check` icon with the name "Save" below `lg`,
+  and icon and text from `lg` up (the top bar rule); it was a text button before.
 - **The settings link** (since 2026-11-30, design
   `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). On the Tags,
   Vendors and Recipes tabs only, row 1 shows a gear icon LINK left of Save

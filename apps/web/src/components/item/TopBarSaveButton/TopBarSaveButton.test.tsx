@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import { TopBarSaveButton } from '.'
 
 describe('TopBarSaveButton', () => {
@@ -34,6 +35,8 @@ describe('TopBarSaveButton', () => {
     expect(button).toHaveAttribute('type', 'button')
     expect(button).not.toHaveAttribute('form')
     expect(button).toHaveClass('shrink-0')
+    // An icon with its name on a phone (the top bar rule)
+    expectTopBarIconButton(button, 'Save')
     await user.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
     slot.remove()

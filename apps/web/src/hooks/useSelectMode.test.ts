@@ -29,6 +29,17 @@ describe('useSelectMode (bulk edit items, design B5 to B7)', () => {
     expect([...result.current.pickedIds].sort()).toEqual(['a', 'b', 'c'])
   })
 
+  it('deselectShown removes the shown ids and keeps hidden picks', () => {
+    const { result } = renderHook(() => useSelectMode(['a', 'b', 'c']))
+    act(() => result.current.start())
+    // Given a, b and c picked, then c hidden by a filter
+    act(() => result.current.selectAllShown(['a', 'b', 'c']))
+    // When the checked select-all box is pressed with a and b shown
+    act(() => result.current.deselectShown(['a', 'b']))
+    // Then only c stays picked
+    expect(result.current.pickedIds).toEqual(['c'])
+  })
+
   it('a deleted item leaves the picks', () => {
     const { result, rerender } = renderHook(({ ids }) => useSelectMode(ids), {
       initialProps: { ids: ['a', 'b'] },

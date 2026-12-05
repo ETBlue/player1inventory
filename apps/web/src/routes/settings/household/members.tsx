@@ -220,9 +220,16 @@ export function MembersPage() {
           </h1>
         </div>
         {canManageMembers && (
-          <Button onClick={() => setInviteOpen(true)}>
-            <UserPlus />
-            {t('settings.household.members.invite')}
+          <Button
+            size="icon"
+            className="lg:w-auto lg:px-3"
+            icon={<UserPlus />}
+            aria-label={t('settings.household.members.invite')}
+            onClick={() => setInviteOpen(true)}
+          >
+            <span className="hidden lg:inline">
+              {t('settings.household.members.invite')}
+            </span>
           </Button>
         )}
       </Toolbar>

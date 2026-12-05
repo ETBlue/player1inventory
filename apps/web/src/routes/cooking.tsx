@@ -800,19 +800,29 @@ function CookingPage() {
           </span>
           {/* No cook button for a location viewer (H5 decision O10) */}
           {canEditHere && anyChecked && (
+            // On a phone the top bar actions are icons with a name (the top
+            // bar rule, design guide › Button); text from lg up
             <Button
               variant="destructive-ghost"
+              size="icon"
+              className="lg:w-auto lg:px-3"
+              icon={<X />}
+              aria-label={t('common.cancel')}
               onClick={() => setShowCancelDialog(true)}
             >
-              <X /> {t('common.cancel')}
+              <span className="hidden lg:inline">{t('common.cancel')}</span>
             </Button>
           )}
           {canEditHere && (
             <Button
+              size="icon"
+              className="lg:w-auto lg:px-3"
+              icon={<Check />}
+              aria-label={t('common.done')}
               disabled={!anyChecked}
               onClick={() => setShowDoneDialog(true)}
             >
-              <Check /> {t('common.done')}
+              <span className="hidden lg:inline">{t('common.done')}</span>
             </Button>
           )}
         </Toolbar>

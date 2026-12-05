@@ -24,6 +24,12 @@ interface ListHeaderRowsProps
    */
   row2?: ReactNode
   /**
+   * The select-all row of Select mode (`SelectAllCheckbox`), under row 2 and
+   * above the line, so it stays on screen while the list scrolls (select-all
+   * checkbox design, owner answer A1). Leave it out outside Select mode.
+   */
+  selectAll?: ReactNode
+  /**
    * For a list inside a page's scroll area (the Settings item tabs): the rows
    * stay at the top while the list scrolls (decision BP6).
    */
@@ -32,7 +38,8 @@ interface ListHeaderRowsProps
 
 /**
  * The header of every item list (bulk edit polish, decision BP4): row 1
- * (or the Select mode bar), row 2, then ONE 1px line. It owns no state.
+ * (or the Select mode bar), row 2, the select-all row in Select mode, then
+ * ONE 1px line. It owns no state.
  *
  * A toolbar must never scroll away with the list. Put this component in the
  * `auto` row of a `grid-rows-[auto_1fr]` page, or pass `sticky` when it lives
@@ -43,6 +50,7 @@ export function ListHeaderRows({
   selectBar,
   title,
   row2,
+  selectAll,
   sticky = false,
   className,
   ...props
@@ -64,6 +72,7 @@ export function ListHeaderRows({
         row1 !== undefined && <Toolbar>{row1}</Toolbar>
       )}
       {row2}
+      {selectAll}
       <div className="h-px bg-accessory-default" />
     </div>
   )

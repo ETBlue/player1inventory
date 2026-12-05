@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import { elementAt } from '@/test/narrow'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import { expectDocumentOrder, sizeClasses } from '@/test/utils'
 import { ItemForm, type ItemFormValues } from '.'
 
@@ -1606,6 +1607,8 @@ describe('ItemForm — Save in a slot outside the form (submitSlot)', () => {
     expect(form.id).toBeTruthy()
     expect(save).toHaveAttribute('form', form.id)
     expect(save).toHaveAttribute('type', 'submit')
+    // And it is an icon with its name on a phone (the top bar rule)
+    expectTopBarIconButton(save, 'Save')
     slot.remove()
   })
 

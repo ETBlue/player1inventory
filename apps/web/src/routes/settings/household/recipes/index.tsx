@@ -51,9 +51,16 @@ function RecipeSettings() {
           <h1>{t('settings.recipes.label')}</h1>
         </div>
         {canEditCatalog && (
-          <Button onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t('settings.recipes.newButton')}
+          <Button
+            size="icon"
+            className="lg:w-auto lg:px-3"
+            icon={<Plus />}
+            aria-label={t('settings.recipes.newButton')}
+            onClick={() => setOpen(true)}
+          >
+            <span className="hidden lg:inline">
+              {t('settings.recipes.newButton')}
+            </span>
           </Button>
         )}
       </Toolbar>

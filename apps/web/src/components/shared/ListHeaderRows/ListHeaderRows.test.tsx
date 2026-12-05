@@ -43,6 +43,24 @@ describe('ListHeaderRows', () => {
     expect(screen.getByTestId('row2')).toBeInTheDocument()
   })
 
+  it('puts the select-all row under row 2 and above the line', () => {
+    render(
+      <ListHeaderRows
+        data-testid="rows"
+        selectBar={<section aria-label="Selected items">1 selected</section>}
+        row2={row2}
+        selectAll={<div data-testid="select-all">Select all shown</div>}
+      />,
+    )
+    const [bar, second, third, line] = Array.from(
+      screen.getByTestId('rows').children,
+    )
+    expect(bar).toBe(screen.getByRole('region', { name: 'Selected items' }))
+    expect(second).toBe(screen.getByTestId('row2'))
+    expect(third).toBe(screen.getByTestId('select-all'))
+    expect(line).toHaveClass('h-px', 'bg-accessory-default')
+  })
+
   it('keeps the page title as a sr-only h1 only while the bar replaces row 1', () => {
     const { rerender } = render(
       <ListHeaderRows
