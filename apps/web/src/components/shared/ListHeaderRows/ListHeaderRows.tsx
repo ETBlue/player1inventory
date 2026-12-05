@@ -2,7 +2,8 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { cn } from '@/lib/utils'
 
-interface ListHeaderRowsProps extends Omit<ComponentProps<'div'>, 'children'> {
+interface ListHeaderRowsProps
+  extends Omit<ComponentProps<'div'>, 'children' | 'title'> {
   /** Row 1: page controls (switcher, Back, title, Add). Rendered in a `Toolbar` */
   row1?: ReactNode
   /**
@@ -10,6 +11,13 @@ interface ListHeaderRowsProps extends Omit<ComponentProps<'div'>, 'children'> {
    * brings its own landmark and its own row 1 look (`SelectModeBar`).
    */
   selectBar?: ReactNode
+  /**
+   * The page title when row 1 holds the page `<h1>` (the shelf, vendor and
+   * recipe views). While `selectBar` replaces row 1, it is rendered as a
+   * visually hidden `<h1>`, so the page keeps exactly one `h1` with the same
+   * text in both modes. Leave it out when row 1 has no `h1`.
+   */
+  title?: ReactNode
   /**
    * Row 2: the list controls (`ItemListToolbar` with `variant="row2"`), plus
    * its filter and search rows. No background and no border of its own.
@@ -33,6 +41,7 @@ interface ListHeaderRowsProps extends Omit<ComponentProps<'div'>, 'children'> {
 export function ListHeaderRows({
   row1,
   selectBar,
+  title,
   row2,
   sticky = false,
   className,
@@ -46,7 +55,14 @@ export function ListHeaderRows({
       )}
       {...props}
     >
-      {selectBar ?? (row1 !== undefined && <Toolbar>{row1}</Toolbar>)}
+      {selectBar ? (
+        <>
+          {title !== undefined && <h1 className="sr-only">{title}</h1>}
+          {selectBar}
+        </>
+      ) : (
+        row1 !== undefined && <Toolbar>{row1}</Toolbar>
+      )}
       {row2}
       <div className="h-px bg-accessory-default" />
     </div>

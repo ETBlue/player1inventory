@@ -543,8 +543,10 @@ describe.each(views)('$name header rows', (view) => {
 
     // Then the bar is the first row of the header, and row 1's buttons
     // (switcher, view toggle or Back, Add) are gone
+    // (on a detail view after the page title, kept as a sr-only h1)
     const bar = selectBar() as HTMLElement
-    expect(header.firstElementChild).toBe(bar)
+    const first = header.firstElementChild
+    expect(first?.tagName === 'H1' ? first.nextElementSibling : first).toBe(bar)
     for (const button of row1Buttons) expect(button).not.toBeInTheDocument()
     expect(within(bar).getByText('1 selected')).toBeInTheDocument()
     for (const name of ['Select all shown', 'Cancel', 'Edit']) {
@@ -578,6 +580,70 @@ describe.each(views)('$name header rows', (view) => {
       expect(button).not.toHaveClass('h-7')
       expect(button).toHaveClass('h-8')
     }
+  })
+})
+
+// The detail views' page title is the `h1` in row 1. In Select mode the bar
+// takes the place of row 1, so the title must still be ONE `h1` (review of
+// bulk edit polish PR B, note 1).
+const detailViews = [
+  { ...views[1], title: 'Fridge' },
+  { ...views[2], title: 'Corner shop' },
+  { ...views[3], title: 'Breakfast' },
+] as const
+
+describe.each(detailViews)('$name page title and Esc', (view) => {
+  it('user still has exactly one page heading with the view title in Select mode', async () => {
+    await makeItem('Milk')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    const titles = () =>
+      screen.queryAllByRole('heading', { level: 1, name: view.title })
+    await screen.findByRole('button', { name: 'Select' })
+    expect(titles()).toHaveLength(1)
+
+    // When Select mode is on (the bar replaces row 1)
+    await user.click(screen.getByRole('button', { name: 'Select' }))
+    expect(selectBar()).not.toBeNull()
+
+    // Then there is still exactly one h1 with the title
+    expect(titles()).toHaveLength(1)
+  })
+
+  it('user leaves Select mode with Esc, and the focus goes to the Select toggle', async () => {
+    await makeItem('Milk')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(screen.getByText('Milk'))
+    screen.getByRole('checkbox', { name: 'Select Milk' }).focus()
+
+    await user.keyboard('{Escape}')
+
+    expect(selectBar()).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'Select' })
+    expect(toggle).toHaveFocus()
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('Pantry list page heading', () => {
+  it('user keeps the same level-1 headings in Select mode', async () => {
+    await makeItem('Milk')
+    const user = userEvent.setup()
+    renderAt('/')
+    await screen.findByRole('button', { name: 'Select' })
+    const names = () =>
+      screen
+        .queryAllByRole('heading', { level: 1 })
+        .map((heading) => heading.textContent)
+    const before = names()
+    // The Pantry list has no h1 of its own: the app's h1 ("Player 1
+    // Inventory") lives in the layout (sr-only on a phone) and the sidebar
+    expect(before.length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Select' }))
+    expect(selectBar()).not.toBeNull()
+    expect(names()).toEqual(before)
   })
 })
 

@@ -614,6 +614,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           search) with Select at its end. In Select mode the bar takes the
           place of row 1 (BP7); row 2 stays (P3). */}
       <ListHeaderRows
+        // The page h1 is in row 1; it stays (sr-only) while the bar
+        // replaces row 1
+        title={shelfName}
         row1={
           <>
             {/* Leftmost, ahead of the back button — the placement every

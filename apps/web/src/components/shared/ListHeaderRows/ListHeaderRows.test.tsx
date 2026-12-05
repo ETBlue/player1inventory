@@ -43,6 +43,28 @@ describe('ListHeaderRows', () => {
     expect(screen.getByTestId('row2')).toBeInTheDocument()
   })
 
+  it('keeps the page title as a sr-only h1 only while the bar replaces row 1', () => {
+    const { rerender } = render(
+      <ListHeaderRows
+        title="Fridge"
+        row1={<h1>Fridge</h1>}
+        selectBar={<section aria-label="Selected items">1 selected</section>}
+        row2={row2}
+      />,
+    )
+    const titles = screen.getAllByRole('heading', { level: 1, name: 'Fridge' })
+    expect(titles).toHaveLength(1)
+    expect(titles[0]).toHaveClass('sr-only')
+
+    // Without the bar, row 1 holds the title and no second h1 is added
+    rerender(
+      <ListHeaderRows title="Fridge" row1={<h1>Fridge</h1>} row2={row2} />,
+    )
+    const shown = screen.getAllByRole('heading', { level: 1, name: 'Fridge' })
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).not.toHaveClass('sr-only')
+  })
+
   it('renders only row 2 and the line when there is no row 1', () => {
     render(<ListHeaderRows data-testid="rows" row2={row2} />)
     const rows = screen.getByTestId('rows')

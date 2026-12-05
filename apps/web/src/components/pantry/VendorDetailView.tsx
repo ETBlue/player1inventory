@@ -316,6 +316,9 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           search) with Select at its end. In Select mode the bar takes the
           place of row 1 (BP7); row 2 stays (P3). */}
       <ListHeaderRows
+        // The page h1 is in row 1; it stays (sr-only) while the bar
+        // replaces row 1
+        title={title}
         row1={
           <>
             {/* Leftmost, ahead of the back button — the placement every
