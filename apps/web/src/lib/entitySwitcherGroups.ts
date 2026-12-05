@@ -1,0 +1,59 @@
+// The rows of the entity switchers (`components/shared/EntitySwitcher`), built
+// from the list each switcher must copy (design
+// `docs/global/navigation/2026-12-05-entity-switcher-design.md`). Pure
+// functions: the caller passes the rows in list order and the name helpers.
+
+import type {
+  EntitySwitcherEntry,
+  EntitySwitcherGroup,
+} from '@/components/shared/EntitySwitcher'
+import { type NamedRow, rowNames } from '@/lib/catalogNameRows'
+
+/** A row with an id and catalog names. */
+export type SwitcherRow = NamedRow & { id: string }
+
+/** One switcher row for a catalog row: its shown name, and every name for search. */
+export function switcherEntry(
+  row: SwitcherRow,
+  displayName: (row: NamedRow) => string,
+  depth?: number,
+): EntitySwitcherEntry {
+  return {
+    id: row.id,
+    label: displayName(row),
+    names: rowNames(row),
+    ...(depth ? { depth } : {}),
+  }
+}
+
+/**
+ * The switcher of a Pantry shelf, vendor or recipe view: the entries of its
+ * group list (`usePantry…Groups().entries`), in that order. The unsorted
+ * pseudo-group (`row: null`) gets `unsortedLabel`.
+ */
+export function pantrySwitcherGroups<T extends SwitcherRow>(
+  entries: readonly { id: string; row: T | null }[],
+  displayName: (row: NamedRow) => string,
+  unsortedLabel: string,
+): EntitySwitcherGroup[] {
+  return [
+    {
+      id: 'all',
+      entries: entries.map((entry) =>
+        entry.row
+          ? switcherEntry(entry.row, displayName)
+          : { id: entry.id, label: unsortedLabel },
+      ),
+    },
+  ]
+}
+
+/** A switcher with one group: the rows, in the order given. */
+export function rowSwitcherGroups(
+  rows: readonly SwitcherRow[],
+  displayName: (row: NamedRow) => string,
+): EntitySwitcherGroup[] {
+  return [
+    { id: 'all', entries: rows.map((row) => switcherEntry(row, displayName)) },
+  ]
+}
