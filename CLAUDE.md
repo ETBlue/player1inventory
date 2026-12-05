@@ -773,6 +773,29 @@ becomes the PR description — so a report missing its traps or its known gaps l
 them for good. The brief should also ask, explicitly, what the plan got wrong: an
 agent that silently works around a bad instruction leaves the next one to hit it.
 
+### Third-Party Libraries
+
+**Do not add a third-party library unless it is really necessary** (owner rule,
+2026-12-05). Every new package is more code to download, more updates to follow, and one
+more way to do a thing the app already does.
+
+Before you add a package to any `package.json`:
+
+1. **Look for what the repo already has.** Check `apps/web/src/components/ui/`,
+   `components/shared/`, `lib/` and `hooks/`, and the packages already in `package.json`.
+2. **Prefer a small change to existing code** over a new package that does the same job.
+3. **Add a package only when** writing it yourself would be large or risky (for example
+   focus and position handling of a floating panel, a date library, a parser), and nothing
+   in the repo does it.
+4. **Say why in the PR.** Name the package and its version, what it does that the repo
+   cannot, and what you checked first. A subagent must not add a package without saying
+   so in its report; the main session asks the owner when in doubt.
+
+Example: the entity switcher (2026-12-05) first added `cmdk` for its search list. The repo
+already had `components/shared/SuggestionList`, a tested combobox with the same keyboard
+and IME handling, so `cmdk` was removed. `@radix-ui/react-popover` stayed: nothing in the
+repo gave a floating panel that holds a text field.
+
 ### Documentation Updates
 
 Before creating a PR, update all relevant documentation:
