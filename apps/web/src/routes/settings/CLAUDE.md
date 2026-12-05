@@ -102,6 +102,15 @@ edits, by a tab or Back: **Cancel** (`neutral-outline`), **Discard** (`destructi
 - Tests: `settings/household/unsavedDialogSave.cloud.test.tsx`, 6 tests × the 4 pages (the
   tab, Back, a held write, a failed write, an empty name, Cancel and Discard).
 
+### The entity switcher in the title of a detail page (since 2026-12-05)
+
+Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`. The title of a tag, vendor, recipe or shelf page (`LayoutInnerPages`' `title`) is an `EntitySwitcher` with the rows of its list page, in the same order: tags by `tagListGroups` (types by name, a child under its parent, one group per type), shelves by `settingsShelfRows` (the list's own order; no Unsorted, it has no page), vendors and recipes by `sortRowsByName`.
+
+- **A pick keeps the tab** (Info, Items, Filters). A shelf has a Filters tab only when it is a filter shelf and an Items tab only when it is a selection shelf; when the new shelf lacks the tab, the switch opens its Info tab.
+- **The leave guard is shared**: `useDetailLeaveGuard` (`hooks/CLAUDE.md`). With unsaved changes on the Info tab a pick opens `UnsavedChangesDialog` first, the same as a tab or Back. The switch navigates with `replace: true`, also after the dialog, so Back still goes to the list.
+- **Each layout is keyed by its id** (`<TagLayoutProvider key={id}>` and the same for the other three), so the form, the dirty state and the Items tab start clean on the new row. Search and filters are URL params and are dropped.
+- Vendor names show as stored (`normal-case`). Until this change the vendor page's title had the `capitalize` of `LayoutInnerPages`' `h1`, so "iHerb" showed as "IHerb".
+
 ### The name field on the detail pages (catalog names PR 5, 2026-12-01)
 
 The tag, vendor and recipe Info tabs, the tag type edit dialog and the shelf Info page show

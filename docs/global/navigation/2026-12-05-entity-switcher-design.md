@@ -154,3 +154,17 @@ Unsaved changes on the Info tab: a pick opens the existing **Unsaved changes** d
 
 Item pages and location pages (not asked). The location switcher and the household switcher
 stay as they are.
+
+## As built (2026-12-05, tasks E.1–E.9)
+
+Built on `feature/entity-switcher`, from `develop` at `7a05f8e3`. Not merged, not deployed.
+
+| # | The design said | What was built | Why |
+|---|---|---|---|
+| 1 | (silent) where the row lists are built | `lib/entitySwitcherGroups.ts`: `switcherEntry`, `pantrySwitcherGroups`, `rowSwitcherGroups`, `tagSwitcherGroups` (pure) | the seven pages build their rows the same way |
+| 2 | the cart reads the sort from the page history | `lib/shoppingListSort.ts`: `shoppingListSortForBack(history, current)` (through `backTarget`), `parseShoppingListSearch` (now the Shopping route's `validateSearch`), `CART_BACK_FALLBACK` | one parser for the list and the cart |
+| 3 | the list height | `max-h-80` for the list, the popover at most `--radix-popover-content-available-height` | `lib/pageHeightRule.test.ts` refuses a `vh` unit outside `Layout` (the first version used `60vh`) |
+| 4 | (silent) a long title on a Settings page | `LayoutInnerPages`' `h1` got `min-w-0`, and the trigger's focus outline is drawn inside (`-outline-offset-2`) | the `h1` has `truncate` (`overflow: hidden`), which would cut an outside outline |
+| 5 | (silent) the vendor page title | `normal-case` on the trigger text | a bug found: the vendor page title had the `h1`'s `capitalize`, so "iHerb" showed as "IHerb" |
+| 6 | Pantry Select mode resets | the three detail views are keyed by their id in `routes/index.tsx`; the cart page by its vendor id; each Settings layout provider by its id | a new id on the same route kept React state before |
+| 7 | the cart page state reset | built (`key={vendorId}`), but no test pins it | listed as a known gap |
