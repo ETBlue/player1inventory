@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -90,7 +91,7 @@ export function CookingControlBar({
 
   return (
     <>
-      {/* Row 1: controls */}
+      {/* Row 2 of the cooking header (`ListHeaderRows`): the controls */}
       <div className="flex items-center gap-2 px-3 py-2">
         <span className="hidden lg:inline text-sm text-foreground-muted">
           {t('cookingControlBar.sortBy')}
@@ -194,9 +195,12 @@ export function CookingControlBar({
         </Button>
       </div>
 
-      {/* Row 2: search input (conditional) */}
+      {/* The search subrow (conditional). Like every subrow under row 2 it
+          starts with ONE line above it and draws no line of its own; the
+          page header's line follows it (toolbar subrow lines design). */}
+      {searchVisible && <SubrowLine />}
       {searchVisible && (
-        <div className="flex items-center gap-2 border-b-2 border-accessory-default px-3">
+        <div className="flex items-center gap-2 px-3">
           <Input
             placeholder={t('cookingControlBar.searchPlaceholder')}
             value={q}
@@ -242,7 +246,7 @@ export function CookingControlBar({
         !onCreateRecipe &&
         createReadOnlyNote &&
         !hasExactTitleMatch && (
-          <p className="border-b-2 border-accessory-default px-3 py-2 text-xs text-foreground-muted">
+          <p className="px-3 pb-2 text-xs text-foreground-muted">
             {createReadOnlyNote}
           </p>
         )}

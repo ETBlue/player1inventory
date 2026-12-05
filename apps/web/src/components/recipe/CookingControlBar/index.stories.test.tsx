@@ -47,6 +47,28 @@ describe('CookingControlBar stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
+  // Toolbar line gaps follow-up (docs/features/items/2026-12-05-toolbar-subrow-lines-design.md):
+  // the search row is a subrow under row 2, so it starts with ONE 1px line
+  // above it and draws no line of its own. The header's own line follows it.
+  it('user sees one line above the search row and no line under it but the header line', async () => {
+    render(<WithSearch />)
+    const input = await screen.findByPlaceholderText(/search recipes/i)
+    const searchRow = input.closest('.px-3') as HTMLElement
+    expect(searchRow).not.toHaveClass('border-b-2')
+    const above = searchRow.previousElementSibling as HTMLElement
+    expect(above).toHaveAttribute('data-subrow-line')
+    expect(above).toHaveClass('h-px', 'bg-accessory-default')
+    // Row 2 (the sort and search buttons) is right above that line
+    expect(above.previousElementSibling).toContainElement(
+      screen.getByRole('button', { name: 'Toggle search' }),
+    )
+    // Under the search row: the header's own line, and nothing more
+    const below = searchRow.nextElementSibling as HTMLElement
+    expect(below).toHaveClass('h-px', 'bg-accessory-default')
+    expect(below).not.toHaveAttribute('data-subrow-line')
+    expect(below.nextElementSibling).toBeNull()
+  })
+
   // A11y keyboard sweep: the search toggle showed on or off by color only
   it('user hears whether the search toggle is on', async () => {
     // Given the cooking page with the search row closed
