@@ -102,6 +102,23 @@ The rule is the same on both. Only the place of the Back button differs.
 
 On desktop the household sidebar links one list to another. So on desktop the user can move from list to list, and Back skips those lists (rule step 3).
 
+### A page with a Back button has no bottom bar on a phone
+
+**On a phone, a page with a Back button in its top bar has no bottom navigation bar.** The Back button is the way out, and the list gets the whole screen height. On desktop the sidebar follows its own rule, which does not change.
+
+| Page | Phone: bottom bar | Desktop: sidebar |
+|---|---|---|
+| Pantry, Shopping, Cooking, and the Pantry lists of shelves, vendors and recipes | shown | shown |
+| a vendor's cart | **hidden** | shown |
+| a shelf, vendor or recipe view in Pantry (its **Go back** opens the Pantry list) | **hidden** | shown |
+| an item page | hidden | hidden |
+| the settings menu, and every settings section page | hidden | shown (the household sidebar) |
+| one location, tag, vendor, recipe or shelf | hidden | hidden |
+
+The views in Pantry count too, though their **Go back** does not follow the Back rule above: what matters is the Back button in the top bar.
+
+**When you add a page with a Back button in its top bar**, add it to `isFullscreenPage` in `apps/web/src/lib/layoutRules.ts`. That one function decides when the bottom bar and the sidebar are hidden. A full-screen page must have its own `<h1>`: the layout adds its hidden app-name heading only on pages with the bottom bar.
+
 ---
 
 ## Backs that do not follow this rule
