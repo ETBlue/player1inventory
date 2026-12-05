@@ -149,6 +149,8 @@ Select mode the Select mode bar takes the place of row 1; row 2 stays. The Tab o
 follows the rows. See `components/CLAUDE.md`, *Select mode and
 bulk edit*, and `hooks/CLAUDE.md`, `usePantryBulkEdit`.
 
+**On a phone the shelf, vendor and recipe views (with an `id`) have no bottom bar** (since 2026-12-05): they have a Back button in their top bar. `isFullscreenPage` reads the search params for this. The group lists (no `id`) and the flat list keep the bar. Desktop is unchanged. See `components/CLAUDE.md`, `Navigation`.
+
 **URL search params** (validated by `validateSearch` on the route):
 - `?groupBy` — `'shelf'` | `'vendor'` | `'recipe'` — switches to group view; absent = flat list view
 - `?id` — entity ID for drill-down detail within a group view (e.g. `/?groupBy=shelf&id=<shelfId>`)
@@ -356,7 +358,7 @@ Row 1 (single combined toolbar):
 ```
 - `LocationSwitcher` — leading, left of the back button (same placement as every other main page's toolbar), `lg:hidden` so the sidebar copy takes over on desktop; switching location re-reads the active-location-scoped cart via `useVendorCart`'s query key, so the page shows the target location's cart rather than stale rows
 - Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`. Since 2026-11-30 it calls `useAppNavigation('/shopping?sort=recent&dir=desc').goBack` (the one Back rule, `lib/backTarget.ts`): it returns to the Shopping URL the user came from, with its sort and direction. With no Shopping page in the history it opens Shopping sorted by recent (the fallback; before, every Back opened that URL). The navigations after checkout and abandon are not a Back and still go to the recent sort
-- Vendor name: `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor"
+- Vendor name: the page `<h1>` (since 2026-12-05; a `<span>` before), `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor". On a phone this page has no bottom bar (`isFullscreenPage`, since 2026-12-05), so `Layout` adds no sr-only app-name `<h1>` and this is the only one
 - Cancel: icon-only on mobile, "Cancel" text on desktop — visible only when `cartItems.length > 0`
 - Done: icon-only on mobile, "Done" text on desktop — disabled when no item has `quantity > 0`
 

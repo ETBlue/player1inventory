@@ -93,4 +93,51 @@ describe('Layout', () => {
     // shows its own <h1>)
     expect(main.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
+
+  // Owner request 2026-12-05: on a phone, a page with a Back button in its
+  // top bar has no bottom bar. The pantry views share the path `/` with the
+  // Pantry list, so these go through a real router to prove the search
+  // params reach the rule.
+  describe('pages with a Back button in the top bar', () => {
+    const bottomBar = () =>
+      screen.queryByRole('navigation', { name: 'Bottom navigation' })
+
+    it('user on a phone sees the bottom bar on the Pantry list', async () => {
+      mockScreen({ desktop: false })
+
+      const main = await renderLayout('/?groupBy=shelf')
+
+      // A group list has no Back button, so it keeps the bar and the app h1
+      expect(bottomBar()).toBeInTheDocument()
+      expect(main.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    })
+
+    it.each([
+      '/?groupBy=shelf&id=s1',
+      '/?groupBy=vendor&id=v1',
+      '/?groupBy=recipe&id=r1',
+      '/shopping/v1',
+    ])('user on a phone sees no bottom bar on %s', async (path) => {
+      mockScreen({ desktop: false })
+
+      const main = await renderLayout(path)
+
+      expect(bottomBar()).toBeNull()
+      // The page brings its own h1, so the layout adds none
+      expect(main.queryByRole('heading', { level: 1 })).toBeNull()
+    })
+
+    it.each([
+      '/?groupBy=shelf&id=s1',
+      '/shopping/v1',
+    ])('user on desktop keeps the sidebar on %s', async (path) => {
+      mockScreen({ desktop: true })
+
+      await renderLayout(path)
+
+      expect(
+        screen.getByRole('navigation', { name: 'Sidebar navigation' }),
+      ).toBeInTheDocument()
+    })
+  })
 })

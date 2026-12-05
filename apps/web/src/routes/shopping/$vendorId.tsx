@@ -494,7 +494,12 @@ function VendorCart() {
             >
               <span className="hidden lg:inline">{t('common.goBack')}</span>
             </Button>
-            <span
+            {/* The page h1. On a phone this page is full-screen (no bottom
+                bar, `isFullscreenPage`), so `Layout` drops its sr-only
+                app-name h1 and this is the only one. Preflight gives an h1
+                the inherited size and weight, so it looks like the span it
+                was before 2026-12-05. */}
+            <h1
               aria-live="polite"
               aria-atomic="true"
               className={
@@ -502,7 +507,7 @@ function VendorCart() {
               }
             >
               {vendor ? displayName(vendor) : t('shopping.noVendor')}
-            </span>
+            </h1>
             <span
               aria-live="polite"
               aria-atomic="true"
