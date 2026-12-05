@@ -91,7 +91,8 @@ Each list has a search box at the top. Search matches every name of a row, in an
 | the button's name | the entity name (WCAG 2.5.3 Label in Name). Radix adds `aria-haspopup="dialog"` and `aria-expanded` |
 | the hint | "Switch to another shelf" as the button's `title` (its accessible description, and a tooltip). Not a span: any span in the button is part of the `h1`'s text |
 | the popover | `role="dialog"` with an `aria-label` ("Shelves") |
-| the current entry | a check mark (`aria-hidden`) and a visually hidden "(current)" in the option's text |
+| the current entry | a check mark (`aria-hidden`) at the RIGHT end of the row (since 2026-12-06; it was on the left), and a visually hidden "(current)" in the option's text |
+| tag rows | since 2026-12-06 (owner request): the tag's colored pill in the tag tree, like the tag filter dropdown (`TagTypeDropdown`), with no checkbox and no count. The current tag is the filled pill, the others the `-inverse` pill. While the search box has text the tree lines are left out (a parent may be hidden), the indent stays. In light mode the pills fail `color-contrast`: the known tag palette defect (`KNOWN_TAG_PILL_CONTRAST`, `e2e/helpers/axe.ts`) |
 | axe | scan the page closed, then the popover alone (a Radix portal makes a whole-page scan fail `aria-hidden-focus`; see `e2e/CLAUDE.md`) |
 
 ## History: a switch replaces
