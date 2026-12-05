@@ -102,6 +102,43 @@ describe('BulkEditDialog', () => {
     ).toBeInTheDocument()
   })
 
+  it('user sees Target and Refill in one quick edit grid, with Reset in column 3', async () => {
+    // Given three items, with Refill changed so its Reset shows
+    const user = userEvent.setup()
+    renderDialog({ items: DIFFERENT })
+    await user.type(refillField(), '4')
+
+    // Then both steppers sit in the SAME 3-column grid as quick edit
+    const grid = targetField().closest('.grid')
+    expect(grid).toHaveClass('grid-cols-[auto_auto_auto]')
+    expect(refillField().closest('.grid')).toBe(grid)
+
+    // And each row is label, stepper, end cell: Refill's Reset is the third
+    // cell of its row, Target's end cell is empty (nothing changed there)
+    const cells = Array.from((grid as HTMLElement).children)
+    const reset = screen.getByRole('button', { name: 'Reset Refill threshold' })
+    const refillStepper = cells.find((cell) => cell.contains(refillField()))
+    const targetStepper = cells.find((cell) => cell.contains(targetField()))
+    expect(cells.indexOf(reset)).toBe(
+      cells.indexOf(refillStepper as Element) + 1,
+    )
+    expect(cells.indexOf(reset) % 3).toBe(2)
+    const targetEnd = cells[cells.indexOf(targetStepper as Element) + 1]
+    expect(targetEnd?.childNodes).toHaveLength(0)
+  })
+
+  it('user sees the three section headings centered between two lines', () => {
+    renderDialog({ items: DIFFERENT })
+    for (const name of [
+      'At Home',
+      'Stock Settings',
+      'Advanced Stock Settings',
+    ]) {
+      const heading = screen.getByRole('heading', { level: 3, name })
+      expect(heading.parentElement).toHaveClass('grid-cols-[1fr_auto_1fr]')
+    }
+  })
+
   it('user sees Mixed in a field where the picked items differ', () => {
     renderDialog({ items: DIFFERENT })
     // A Mixed number field is empty, with the placeholder and the

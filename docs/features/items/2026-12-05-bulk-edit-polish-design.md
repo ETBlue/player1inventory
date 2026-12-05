@@ -1,6 +1,6 @@
 # Design: bulk edit polish
 
-Date: 2026-12-05. Status: 🔲 Pending (PR A built, see *As built: PR A* at the end; PR B and PR C not yet).
+Date: 2026-12-05. Status: PR A (server) merged into `develop` as #497 (see *As built: PR A*); PR B (web polish) built (see *As built: PR B*); PR C 🔲 Pending.
 Branch: `feature/bulk-edit-polish`, from `develop` at `6c581408`.
 Brainstorming log (the request, the owner answers P1 to P6, the defaults):
 [`2026-12-05-brainstorming-bulk-edit-polish.md`](2026-12-05-brainstorming-bulk-edit-polish.md).
@@ -53,7 +53,7 @@ Earlier work on the same problem (newest first):
 | Where | Before | After |
 |---|---|---|
 | `components/shared/ListHeaderRows` (new) | each list builds row 1, row 2 and the line by hand, with different classes | one component; every pantry list uses it |
-| `components/shared/SectionHeading` (new) | 8 hand-written copies of the centered heading (`grid-cols-[1fr_auto_1fr]`) in 4 files, plus a private `SectionHeading` in `NewItemDialog` | one component with `as` (`h2` / `h3`) and `className` |
+| `components/shared/SectionHeading` (new) | 8 hand-written copies of the centered heading (`grid-cols-[1fr_auto_1fr]`) in 4 files, the private `SectionHeading` in `NewItemDialog` among them | one component with `as` (`h2` / `h3`) and `className` |
 | `components/item/StockNumberGrid` (new) | the quick edit grid is inline in a 1426-line file; the bulk dialog has its own flex rows | one grid and one row component, used by both dialogs |
 | `ItemListToolbar` | `stackOnPhone`, `childrenFirst` and `useMediaQuery` for the phone row order; callers pass `className="bg-transparent border-none"` for row 2 | `stackOnPhone` and `childrenFirst` deleted (no caller left); `variant="row2"` gives the row 2 look; its search Escape marks the event it used |
 | `SelectModeBar` | a bottom `<section>` with `border-t-2` | the row 1 replacement, inside `ListHeaderRows` |
@@ -86,7 +86,7 @@ Numbered BP1 to BP20, so they do not clash with B1 to B22 of the first design.
 |---|---|
 | BP1 | **Two rows on every pantry item list, at every width.** Row 1 is a `Toolbar` with its default look (`bg-background-surface`, `border-b-2 border-accessory-default`). Row 2 has no background and no border. After row 2 (and after its filter and search rows) comes ONE 1px line, `h-px bg-accessory-default`. This is the shopping cart page today (`routes/shopping/$vendorId.tsx` l.484–571) |
 | BP2 | **Pantry list (`/`).** Row 1: `LocationSwitcher` (`lg:hidden`), `ViewToggle`, a spacer, Add. Row 2: `ItemListToolbar` (sort, direction, relations, filters, search) with **Select** at its end (its `children`). Replaces B2's one-row list and the M2 `stackOnPhone` fix: row 2 holds at most 6 icon buttons, which fit at 320 px. `stackOnPhone`, `childrenFirst` and the `useMediaQuery(SM_MEDIA_QUERY)` call in `ItemListToolbar` have no caller left and are deleted |
-| BP3 | **shelf / vendor / recipe detail views.** Row 1 stays: switcher (`lg:hidden`), Back, title, settings link. Row 2: `ItemListToolbar` with Select at its end. Only the classes change: row 2 loses `border-b-1`, and row 1 loses its `border-b-1` override, so it gets the `Toolbar` default `border-b-2`. The shelf view's 1px line moves out of its scroll area (`ShelfDetailView.tsx` l.680) |
+| BP3 | **shelf / vendor / recipe detail views.** Row 1 stays: switcher (`lg:hidden`), Back, title, settings link. Row 2: `ItemListToolbar` with Select at its end. Only the classes change: row 2 loses `border-b-1`, and row 1 loses its `border-b-1` override, so it gets the `Toolbar` default `border-b-2`. The shelf view's 1px line moves out of its scroll area (`ShelfDetailView.tsx` l.680). **As built:** the vendor and recipe views had the same line inside their scroll area, so all three moved |
 | BP4 | **One component: `ListHeaderRows`** (`components/shared/ListHeaderRows/`). Props: `row1?: ReactNode` (rendered inside a `Toolbar`), `selectBar?: ReactNode` (when given, it REPLACES `row1`), `row2?: ReactNode`, `sticky?: boolean`. It renders row 1 (or the bar), row 2, then the line. It owns no state. The page puts it in the `auto` row of its `grid-rows-[auto_1fr]` layout, so it never scrolls. With `sticky` it adds `sticky top-0 z-10 bg-background-base` for a page whose scroll area it lives in (BP6) |
 | BP5 | **`ItemListToolbar` gets `variant?: 'row1' \| 'row2'`** (default `row1`, today's look). `row2` gives `bg-transparent border-none`. The four callers that pass that `className` today (the cart page and the four Settings item tabs) switch to `variant="row2"` |
 | BP6 | **Toolbars never scroll away (owner answer P6).** The Settings item tabs (`routes/settings/household/{shelves/$shelfId,vendors/$id,recipes/$id,tags/$id}/items.tsx`) live inside `LayoutInnerPages`' scroll area. They wrap their toolbar and its line in `ListHeaderRows` with `sticky` and no `row1` (the page's row 1 is `LayoutInnerPages`' own toolbar). Rejected: a portal into a new `LayoutInnerPages` slot, like `saveSlot`. It needs a context in four detail layouts for the same result |
@@ -305,7 +305,7 @@ PR C reuses `pantry.quickUpdate.decreasePacked` / `increasePacked` / `decreaseUn
 | A whole-packed rule exists in bulk only, not in `upsertItemStock` (quick edit trusts the web's `normalizePacked`) | Known gap, named. Not fixed here: it would change `upsertItemStock` for every client |
 | Two bulk amount writes on the same rows at once | The lock (`FOR UPDATE`, ordered by id) runs them one after the other, so the second log's `delta` starts from the first one's total. Proved by call order in the fake only; the fake has no row lock |
 | `sticky` on the Settings item tabs needs `bg-background-base` to hide the rows under it | The same token as the page; checked in both themes in the a11y scans |
-| `SectionHeading` replaces 9 copies; one may differ in a class nobody noticed | BP14: a copy that differs is left alone and named in the PR |
+| `SectionHeading` replaces 8 copies; one may differ in a class nobody noticed (as built: none differed) | BP14: a copy that differs is left alone and named in the PR |
 | Expires on (date mode) is not in the bulk dialog | Not asked for. Out of scope |
 
 ## 13. What this design changes in the first design
@@ -341,3 +341,30 @@ Known gaps:
 
 What the plan got wrong is listed in the PR description; the plan itself is corrected
 (the rollback mutation of task A.4, and `E2E_DATABASE=neon` in task A.6).
+
+## As built: PR B
+
+Built 2026-12-05 on `feature/bulk-edit-polish`, tasks B.1 to B.9. No server change.
+
+| Decision | As built |
+|---|---|
+| BP1–BP3 | as designed. The 1px line was inside the scroll area on all three detail views, not only the shelf view; all three moved |
+| BP4 | `ListHeaderRows` renders `selectBar` as given. `SelectModeBar` brings the row 1 look itself (its `section` has the surface background and `border-b-2`), so the landmark wraps its own content |
+| BP9 (review note) | on the shelf, vendor and recipe views the page `<h1>` (the view title) is in row 1, so Select mode left the page with no title `h1`. `ListHeaderRows` takes `title`: while `selectBar` replaces row 1 it renders `<h1 className="sr-only">{title}</h1>` before the bar, so the page has exactly one title `h1`, with the same text, in both modes. The Pantry list (`/`) has no `h1` of its own: its `h1` is the app name in `Layout` (sr-only below `lg`) and in `Sidebar` (from `lg`), outside the list, so Select mode does not change it |
+| BP5 | `variant="row2"` on the cart page, the four Settings item tabs and the four pantry lists |
+| BP2 | `stackOnPhone`, `childrenFirst`, the `useMediaQuery` call in `ItemListToolbar` AND `SM_MEDIA_QUERY` (`hooks/useIsDesktop.ts`) deleted: no caller was left |
+| BP6 | `ListHeaderRows sticky` on the four Settings item tabs |
+| BP7, BP8, BP10 | as designed. At 320 px the bar wraps; E2E checks that no bar button is cut off (with `flex-wrap` removed, Edit is cut off and the test fails) |
+| BP11, BP12 | as designed. `ItemListToolbar`'s search Escape did NOT call `preventDefault` before this PR; it does now, only when the search had text. `usePantryBulkEdit` returns `cancel` and `selectButtonRef` |
+| BP13 | as designed. The quick edit DOM is the same (one grid, same cells) |
+| BP14 | 8 copies in 4 files; none differed in a class, so all 8 use `SectionHeading` |
+| BP16 | in the design guide, `patterns/forms.mdx`, *Section headings* |
+
+Tests added: `SectionHeading.test.tsx` (4), `StockNumberGrid.test.tsx` (5), `ListHeaderRows.test.tsx` (5),
+the three new story smoke test files, `usePantryBulkEdit.test.tsx` (7, Esc), `itemTabToolbar.test.tsx` (4,
+sticky), 13 header-row tests in `bulkSelect.test.tsx`, 2 in `BulkEditDialog.test.tsx`, 1 in
+`QuickUpdateDialog.test.tsx` (every grid row keeps three cells), 2 in `ItemListToolbar.stories.test.tsx`.
+The two `stackOnPhone` Tab order tests became one. E2E: `bulk-edit-items.spec.ts` test 7 rewritten
+(two rows and the bar at 320 px) and test 8 (the bar in row 1, Esc); `settings/tags.spec.ts` (the
+sticky Items toolbar); `a11y.spec.ts` (the shelf view in Select mode at 390 px).
+

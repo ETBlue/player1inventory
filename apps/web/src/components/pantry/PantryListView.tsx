@@ -10,6 +10,7 @@ import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -267,70 +268,90 @@ export function PantryListView() {
   }
 
   return (
-    <div className="h-[100cqh] grid grid-rows-[auto_1fr_auto]">
-      <div>
-        <ItemListToolbar
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={(field, direction) => {
-            setSortBy(field)
-            setSortDirection(direction)
-          }}
-          isRelationsToggleEnabled
-          stackOnPhone
-          items={items}
-          className="border-b"
-          onCreateFromSearch={
-            // Creating here also stocks the item here: a catalog right AND a
-            // location right (households H5 tasks F.5 and F.6). No button,
-            // no Enter, and a note that says why.
-            canCreate ? handleCreateFromSearch : undefined
-          }
-          createReadOnlyNote={createReadOnlyNote}
-          hasExactMatch={hasExactGlobalMatch}
-          vendors={vendors}
-          recipes={recipes}
-          leading={
-            <>
-              <LocationSwitcher className="lg:hidden" />
-              <ViewToggle
-                current="list"
-                onChange={(view) => {
-                  if (view === 'group') {
-                    setPantryView('group')
-                    navigate({
-                      to: '/',
-                      search: { groupBy: getStoredGroupBy() },
-                    })
-                  }
-                }}
-              />
-            </>
-          }
-        >
-          {/* Select mode writes stock here, so it needs the location right
-              (design B3; a household member may use it, owner answer O4) */}
-          {canEditHere && (
-            <SelectModeButton
-              active={bulk.active}
-              onToggle={bulk.active ? bulk.end : bulk.start}
+    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+      {/* Two rows at every width (bulk edit polish, BP1 and BP2). Row 1: the
+          switcher (phone; the sidebar has it on desktop), the view toggle and
+          Add. Row 2: sort ... search, with Select at its end. In Select mode
+          the bar takes the place of row 1 (BP7); row 2 stays (P3). */}
+      <ListHeaderRows
+        row1={
+          <>
+            <LocationSwitcher className="lg:hidden" />
+            <ViewToggle
+              current="list"
+              onChange={(view) => {
+                if (view === 'group') {
+                  setPantryView('group')
+                  navigate({
+                    to: '/',
+                    search: { groupBy: getStoredGroupBy() },
+                  })
+                }
+              }}
             />
-          )}
-          {/* Adding stocks an item here: a location write (H5 task F.6) */}
-          {canEditHere && (
-            <Button
-              size="icon"
-              className="lg:w-auto lg:px-3"
-              aria-label={t('pantry.addItem')}
-              onClick={() => setNewItemOpen(true)}
-            >
-              <Plus />
-              <span className="hidden lg:inline">{t('common.add')}</span>
-            </Button>
-          )}
-        </ItemListToolbar>
-        <div className="h-px bg-accessory-default" />
-      </div>
+            <span className="flex-1" />
+            {/* Adding stocks an item here: a location write (H5 task F.6) */}
+            {canEditHere && (
+              <Button
+                size="icon"
+                className="lg:w-auto lg:px-3"
+                aria-label={t('pantry.addItem')}
+                onClick={() => setNewItemOpen(true)}
+              >
+                <Plus />
+                <span className="hidden lg:inline">{t('common.add')}</span>
+              </Button>
+            )}
+          </>
+        }
+        selectBar={
+          bulk.active ? (
+            <SelectModeBar
+              count={bulk.pickedIds.length}
+              // The main rows and the "Inactive here" rows; never the search
+              // tail, whose rows are not stocked here (design B4, B6)
+              onSelectAllShown={() =>
+                bulk.selectAllShown(sortedItems.map((item) => item.id))
+              }
+              onCancel={bulk.cancel}
+              onEdit={bulk.openDialog}
+            />
+          ) : undefined
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={(field, direction) => {
+              setSortBy(field)
+              setSortDirection(direction)
+            }}
+            isRelationsToggleEnabled
+            items={items}
+            onCreateFromSearch={
+              // Creating here also stocks the item here: a catalog right AND
+              // a location right (households H5 tasks F.5 and F.6). No
+              // button, no Enter, and a note that says why.
+              canCreate ? handleCreateFromSearch : undefined
+            }
+            createReadOnlyNote={createReadOnlyNote}
+            hasExactMatch={hasExactGlobalMatch}
+            vendors={vendors}
+            recipes={recipes}
+          >
+            {/* Select mode writes stock here, so it needs the location right
+                (design B3; a household member may use it, owner answer O4) */}
+            {canEditHere && (
+              <SelectModeButton
+                ref={bulk.selectButtonRef}
+                active={bulk.active}
+                onToggle={bulk.active ? bulk.end : bulk.start}
+              />
+            )}
+          </ItemListToolbar>
+        }
+      />
       <div
         ref={scrollRef}
         data-testid="pantry-scroll"
@@ -476,18 +497,6 @@ export function PantryListView() {
           />
         )}
       </div>
-      {bulk.active && (
-        <SelectModeBar
-          count={bulk.pickedIds.length}
-          // The main rows and the "Inactive here" rows; never the search
-          // tail, whose rows are not stocked here (design B4, B6)
-          onSelectAllShown={() =>
-            bulk.selectAllShown(sortedItems.map((item) => item.id))
-          }
-          onCancel={bulk.end}
-          onEdit={bulk.openDialog}
-        />
-      )}
       {bulk.dialogOpen && (
         <BulkEditDialog
           items={bulk.pickedItems}

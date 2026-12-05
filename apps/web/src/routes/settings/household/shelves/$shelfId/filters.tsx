@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
+import { SectionHeading } from '@/components/shared/SectionHeading'
 import { ClearRecipeFiltersDialog } from '@/components/shelf/ClearRecipeFiltersDialog'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
@@ -183,16 +184,9 @@ function ShelfFiltersTab() {
       {/* Consumable — first, because it decides whether Recipes can be
           added (decision C17). Saved at once, like the badges. */}
       <div>
-        <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
-          <div className="h-px bg-accessory-emphasized" />
-          <h2
-            id={consumableHeadingId}
-            className="text-sm font-medium uppercase"
-          >
-            {t('settings.shelves.filters.consumable.heading')}
-          </h2>
-          <div className="h-px bg-accessory-emphasized" />
-        </div>
+        <SectionHeading as="h2" id={consumableHeadingId} className="my-2">
+          {t('settings.shelves.filters.consumable.heading')}
+        </SectionHeading>
         {/* A member sees the choice turned off: it still shows the rule */}
         <RadioGroup
           value={rule ?? 'all'}
@@ -246,13 +240,9 @@ function ShelfFiltersTab() {
             )
             return (
               <div key={tagType.id}>
-                <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
-                  <div className="h-px bg-accessory-emphasized" />
-                  <h2 className="text-sm font-medium uppercase">
-                    {displayName(tagType)}
-                  </h2>
-                  <div className="h-px bg-accessory-emphasized" />
-                </div>
+                <SectionHeading as="h2" className="my-2">
+                  {displayName(tagType)}
+                </SectionHeading>
                 <div className="space-y-1">
                   {typeTags.map((tag) => {
                     const isSelected =
@@ -320,13 +310,9 @@ function ShelfFiltersTab() {
       {/* Vendors */}
       {vendors.length > 0 && (
         <div>
-          <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
-            <div className="h-px bg-accessory-emphasized" />
-            <h2 className="text-sm font-medium uppercase">
-              {t('settings.vendors.label')}
-            </h2>
-            <div className="h-px bg-accessory-emphasized" />
-          </div>
+          <SectionHeading as="h2" className="my-2">
+            {t('settings.vendors.label')}
+          </SectionHeading>
           <div className="flex flex-wrap gap-1">
             {vendors.map((vendor) => {
               const isSelected =
@@ -359,13 +345,9 @@ function ShelfFiltersTab() {
       {/* Recipes */}
       {recipes.length > 0 && (
         <div>
-          <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center my-2">
-            <div className="h-px bg-accessory-emphasized" />
-            <h2 className="text-sm font-medium uppercase">
-              {t('settings.recipes.label')}
-            </h2>
-            <div className="h-px bg-accessory-emphasized" />
-          </div>
+          <SectionHeading as="h2" className="my-2">
+            {t('settings.recipes.label')}
+          </SectionHeading>
           {/* Recipes hold consumable items only (decision C18) */}
           {rule === 'notConsumable' && (
             <p

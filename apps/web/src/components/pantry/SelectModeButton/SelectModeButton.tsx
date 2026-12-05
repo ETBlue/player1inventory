@@ -1,4 +1,5 @@
 import { ListChecks } from 'lucide-react'
+import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 
@@ -12,12 +13,19 @@ import { Button } from '@/components/ui/button'
 export interface SelectModeButtonProps {
   active: boolean
   onToggle: () => void
+  /** The list puts the focus here after Esc or Cancel (bulk edit polish, BP12) */
+  ref?: Ref<HTMLButtonElement>
 }
 
-export function SelectModeButton({ active, onToggle }: SelectModeButtonProps) {
+export function SelectModeButton({
+  active,
+  onToggle,
+  ref,
+}: SelectModeButtonProps) {
   const { t } = useTranslation()
   return (
     <Button
+      ref={ref}
       size="icon"
       variant={active ? 'neutral' : 'neutral-ghost'}
       onClick={onToggle}

@@ -146,6 +146,14 @@ export const Default: Story = {
   render: () => <Controlled items={mockItems} />,
 }
 
+// Row 2 of a list header (`ListHeaderRows`): no background and no border,
+// so it reads as part of the list, under row 1 (bulk edit polish, BP5).
+export const Row2Variant: Story = {
+  render: () => (
+    <Controlled variant="row2" isRelationsToggleEnabled items={mockItems} />
+  ),
+}
+
 export const WithTagsToggle: Story = {
   render: () => <Controlled isRelationsToggleEnabled items={mockItems} />,
 }

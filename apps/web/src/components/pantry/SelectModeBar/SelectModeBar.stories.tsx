@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { SelectModeBar } from '.'
 
-// The bottom bar of Select mode (bulk edit items, design B6, B7).
+// The bar of Select mode (bulk edit items, design B6, B7). Since bulk edit
+// polish (BP7) it takes the place of row 1 of the list header.
 const meta: Meta<typeof SelectModeBar> = {
   title: 'Components/Pantry/SelectModeBar',
   component: SelectModeBar,

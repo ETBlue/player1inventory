@@ -1,0 +1,103 @@
+---
+title: List Toolbars
+description: The two toolbar rows above every item list, the Select mode bar, and why a toolbar never scrolls away.
+---
+
+**Every item list has the same header: row 1 for the page, row 2 for the list, then one thin line. A toolbar never scrolls away with the list.**
+
+The shopping cart page is the model. The Pantry list, the shelf, vendor and recipe views, and the Settings item tabs follow it.
+
+---
+
+## The two rows
+
+| Row | Holds | Look |
+|---|---|---|
+| Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
+| Row 2 | list controls: sort, sort direction, relations, filters, search, and Select at the end | no background, no border (`ItemListToolbar variant="row2"`) |
+| Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2 and after its filter and search rows |
+
+- The rows are the same at every width. On a phone row 2 holds at most six icon buttons, which fit at 320 px.
+- On desktop the location switcher is in the sidebar, so row 1 shows its copy only below `lg` (`lg:hidden`).
+- The DOM order is the visual order. Tab goes through row 1, then row 2.
+
+### What goes in each row
+
+| Page | Row 1 | Row 2 |
+|---|---|---|
+| Pantry list (`/`) | switcher, view toggle, Add | sort … search, Select |
+| shelf, vendor, recipe view | switcher, Back, title, settings link | sort … search, Select |
+| shopping cart | switcher, Back, vendor name, count, Cancel, Done | sort … search |
+| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar | sort … search |
+| Cooking | its own `CookingControlBar` rows | follows the same rule |
+
+### In code
+
+Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not build the rows by hand.
+
+```tsx
+<div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+  <ListHeaderRows
+    row1={
+      <>
+        <LocationSwitcher className="lg:hidden" />
+        <ViewToggle current="list" onChange={…} />
+        <span className="flex-1" />
+        <Button size="icon" aria-label="Add item" icon={<Plus />} />
+      </>
+    }
+    selectBar={bulk.active ? <SelectModeBar … /> : undefined}
+    row2={
+      <ItemListToolbar variant="row2" … >
+        <SelectModeButton ref={bulk.selectButtonRef} … />
+      </ItemListToolbar>
+    }
+  />
+  <div className="overflow-y-auto">{/* the list */}</div>
+</div>
+```
+
+---
+
+## Toolbars never scroll away
+
+**The header stays on screen while the list scrolls.** There are two ways:
+
+| Where the list is | How the header stays |
+|---|---|
+| the page owns its scroll area (Pantry, the views, the cart) | put `ListHeaderRows` in the `auto` row of a `grid-rows-[auto_1fr]` page. The list is the `1fr` row, with `overflow-y-auto`. The line is outside the scroll area |
+| the list is inside a scroll area the page does not own (the Settings item tabs, inside `LayoutInnerPages`) | pass `sticky`. The rows get `sticky top-0 z-10 bg-background-base`, so the list scrolls under them |
+
+```tsx
+<ListHeaderRows
+  sticky
+  row2={<ItemListToolbar variant="row2" … />}
+/>
+```
+
+---
+
+## Select mode
+
+**In Select mode the Select mode bar takes the place of row 1. Row 2 stays.**
+
+| Part | Rule |
+|---|---|
+| the bar | `{count} selected`, **Select all shown**, a spacer, **Cancel**, **Edit**. The count is a polite live region. Edit is off at 0 and above 200 picks |
+| buttons | default size. Select all shown and Cancel are `neutral-outline`; Edit is the filled default |
+| row 1 | hidden while the mode is on, with the switcher and Back. A location change ends Select mode anyway |
+| row 2 | stays, so the person can filter, then Select all shown |
+| a narrow phone | the bar wraps to two lines. It never scrolls sideways and no button is cut off |
+| leaving | Cancel, the Select toggle in row 2, or **Esc** |
+
+### Esc
+
+Esc goes to the innermost thing first:
+
+1. An open dialog or menu closes. Select mode stays.
+2. Text in the search field is cleared. Select mode stays.
+3. Otherwise Select mode ends.
+
+After Esc or Cancel the focus goes to the Select toggle in row 2.
+
+In code: `usePantryBulkEdit` listens for `keydown` on `document` while the mode is on. It ends the mode only when `event.defaultPrevented` is false. Radix dialogs and menus, and the search field when it clears text, call `preventDefault` on the Escape they use. An Escape that ends an input method composition (`isComposing`) is ignored.

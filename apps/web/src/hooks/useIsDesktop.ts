@@ -8,10 +8,6 @@ import { useCallback, useSyncExternalStore } from 'react'
 // default, 64rem is 1024px.
 export const DESKTOP_MEDIA_QUERY = '(min-width: 64rem)'
 
-// The Tailwind `sm` breakpoint (`--breakpoint-sm: 40rem`, 640px at the usual
-// 16px default). `ItemListToolbar`'s `stackOnPhone` reads it.
-export const SM_MEDIA_QUERY = '(min-width: 40rem)'
-
 function getMediaQueryList(query: string): MediaQueryList | null {
   if (typeof window === 'undefined' || !window.matchMedia) return null
   return window.matchMedia(query)

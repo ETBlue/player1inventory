@@ -643,6 +643,24 @@ describe('QuickUpdateDialog — stock settings layout', () => {
     expect(refillGrid).toBe(packedGrid)
   })
 
+  it('user sees every grid row keep three cells, also with no Unpack for a non-consumable item', () => {
+    // Given a non-consumable item: its Amount row has no Unpack button
+    renderDialog(makeItem({ consumable: false }))
+
+    // When the grid's cells are counted, without the full-width bar row
+    const grid = targetInput().closest('.grid') as HTMLElement
+    const cells = Array.from(grid.children).filter(
+      (cell) => !cell.classList.contains('col-span-3'),
+    )
+
+    // Then every row has three cells, so Target and Refill start in
+    // column 1. Without the empty end cell the Target label would land in
+    // column 3 of the Amount row.
+    expect(cells.length % 3).toBe(0)
+    const targetCell = cells.find((cell) => cell.contains(targetInput()))
+    expect(cells.indexOf(targetCell as Element) % 3).toBe(1)
+  })
+
   it('user sees the Expires on row join the same grid as the four steppers', () => {
     // Given a date-mode item, so the Expires on row renders
     renderDialog(makeItem({ expirationMode: 'date' }))

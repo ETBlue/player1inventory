@@ -251,8 +251,11 @@ with NO change in the DOM: the same classes, the same cell order, the progress b
 **Guard for the move:** `QuickUpdateDialog.test.tsx` (the one-grid test, the row order
 tests with `expectDocumentOrder`, the size tests) must pass with no edit.
 
-**Mutation check:** make `StockNumberRow` skip the empty end cell → the "3 cells" test AND
-the quick edit "one grid" or row order test go red.
+**Mutation check:** make `StockNumberRow` skip the empty end cell → the "3 cells" test goes
+red. **Corrected while building:** no existing quick edit test went red (the "one grid" test
+uses `closest('.grid')`, and the order tests check DOM order, not columns). A new test in
+`QuickUpdateDialog.test.tsx` checks that every grid row keeps three cells for a
+non-consumable item; it goes red with this mutation.
 
 **Commit:** `refactor(web): share the stock number grid of the quick edit dialog`
 
@@ -317,8 +320,10 @@ the end of row 2 on the Pantry list. `SelectModeBar`: no `size="sm"`; Select all
 | Select all shown has the `neutral-outline` classes; no bar button has the `sm` size classes | the same |
 | the shelf view's 1px line is outside the scroll element | a shelf with 2 items |
 
-Delete the tests of `stackOnPhone` and the phone Tab order (`ItemListToolbar.test.tsx`);
-say in the report which ones, and why (no caller left).
+Delete the tests of `stackOnPhone` and the phone Tab order; say in the report which ones,
+and why (no caller left). **Corrected while building:** there is no
+`ItemListToolbar.test.tsx`. The two Tab order tests are in
+`components/pantry/bulkSelect.test.tsx` (*Pantry list toolbar Tab order*); they became one.
 
 **Mutation check:** pass `row1` instead of `selectBar` in Select mode in `PantryListView` →
 "the switcher … gone" goes red.
@@ -352,7 +357,11 @@ has no test file today), `components/item/ItemListToolbar/ItemListToolbar.tsx` (
 - drop the `defaultPrevented` check → the dialog test AND the sort menu test go red.
 - make the search handler always call `preventDefault` → the "second Esc" test goes red.
 - remove the listener cleanup → "Select mode off, Esc" stays green: a negative control; say
-  so. Instead check with a spy that `removeEventListener` runs on end.
+  so. Instead check with a spy that `removeEventListener` runs on end. **Corrected while
+  building:** a spy on `document.removeEventListener('keydown', …)` passes before the
+  feature exists (Radix and other parts of the page remove keydown listeners too). The test
+  instead ends the mode, focuses the search toggle and presses Esc: a listener left behind
+  moves the focus to the Select toggle, so the test goes red.
 
 **Commit:** `feat(pantry): leave Select mode with Esc`
 

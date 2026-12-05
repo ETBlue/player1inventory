@@ -39,7 +39,8 @@ import { makeGql } from '../utils/cloud'
 // | 4 | the shelf view: the title row holds no item toolbar button; Active here off for 2 items, read back |
 // | 5 | local only: 201 items, Select all shown: Edit off with the 200 note; 200: Edit on |
 // | 6 | cloud only: a household member who participates here sees "At My Home" only, passes an axe scan, sets Target 7 for 2 items |
-// | 7 | local only: at 390, 360 and 320 px every Pantry list toolbar button is painted (main session review M2) |
+// | 7 | local only: at 1280, 390, 360 and 320 px every button of the two header rows is painted, and at 320 and 1280 px every button of the Select mode bar too (bulk edit polish BP2, BP10) |
+// | 8 | local only: the Select mode bar is in place of row 1; Esc closes the dialog first, clears the search text first, then ends Select mode with the focus on the Select toggle (BP7, BP11, BP12) |
 //
 // What the tests can tell apart:
 // - Every write is read back from the BACKEND (IndexedDB in local, GraphQL in
@@ -695,37 +696,21 @@ test('household member changes only the numbers at their location', async ({
   expect((await readItem(page, request, baseURL, JAM))?.consumable).toBe(true)
 })
 
-test('user can reach every pantry toolbar button on a narrow phone', async ({
-  page,
-  request,
-  baseURL,
-}) => {
-  test.skip(
-    baseURL === CLOUD_WEB_URL,
-    'local mode only: the layout is the same',
-  )
-  test.setTimeout(60000)
-  // Given the Pantry list with Select and Add in the toolbar
-  await seedFixture(page, request, baseURL)
-  const pantry = new PantryPage(page)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await pantry.navigateTo()
-  await expect(pantry.getSelectButton()).toBeVisible()
-
-  const clipped: string[] = []
-  for (const width of [390, 360, 320]) {
-    // When the screen is this wide
-    await page.setViewportSize({ width, height: 844 })
-
-    // Then every toolbar button is inside the screen, and its left and
-    // right edges are painted (a parent with `overflow: hidden` that cuts a
-    // button off leaves another element at that point)
-    const report = await page
-      .getByRole('button', { name: 'Toggle search' })
-      .evaluate((search) => {
-        const toolbar = search.closest('[class*="grid-cols-"]')
-        if (!toolbar) throw new Error('no toolbar grid')
-        return [...toolbar.querySelectorAll('button')].map((button) => {
+/**
+ * Every button in the element around `anchor` (found with `closest`), with
+ * its box and whether its left and right edges are painted. A parent with
+ * `overflow: hidden` that cuts a button off leaves another element there.
+ */
+async function paintedButtons(page: Page, anchor: string, container: string) {
+  return page
+    .getByRole('button', { name: anchor, exact: true })
+    .first()
+    .evaluate((start, selector) => {
+      const root = start.closest(selector)
+      if (!root) throw new Error(`no ${selector} around the button`)
+      return [...root.querySelectorAll('button')]
+        .filter((button) => button.getClientRects().length > 0)
+        .map((button) => {
           const box = button.getBoundingClientRect()
           const y = box.top + box.height / 2
           const painted = (x: number) => {
@@ -743,14 +728,169 @@ test('user can reach every pantry toolbar button on a narrow phone', async ({
               painted(box.right - 2),
           }
         })
+    }, container)
+}
+
+test('user can reach every pantry toolbar button on a narrow phone', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: the layout is the same',
+  )
+  test.setTimeout(60000)
+  // Given the Pantry list: row 1 (switcher, view toggle, Add) and row 2
+  // (sort ... search, Select)
+  await seedFixture(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await pantry.navigateTo()
+  await expect(pantry.getSelectButton()).toBeVisible()
+
+  // Row 2 is the toolbar grid that holds the search button. Row 1 is the
+  // row that holds Add.
+  const row2Grid =
+    '[class*="grid-cols-"]:has(> div > [aria-label="Toggle search"])'
+  const clipped: string[] = []
+  for (const width of [1280, 390, 360, 320]) {
+    // When the screen is this wide (1280: desktop, the switcher is in the
+    // sidebar)
+    await page.setViewportSize({ width, height: 844 })
+
+    // Then every button of both rows is inside the screen and painted
+    const row2 = await paintedButtons(page, 'Toggle search', row2Grid)
+    const row1 = await page
+      .getByRole('button', { name: 'Add item' })
+      .evaluate((add) => {
+        const row = add.parentElement
+        if (!row) throw new Error('no row 1')
+        return [...row.querySelectorAll('button')]
+          .filter((button) => button.getClientRects().length > 0)
+          .map((button) => {
+            const box = button.getBoundingClientRect()
+            return {
+              name: button.getAttribute('aria-label') ?? button.textContent,
+              ok: box.left >= 0 && box.right <= window.innerWidth,
+            }
+          })
       })
+    // Row 1 is above row 2
+    const addBox = await page
+      .getByRole('button', { name: 'Add item' })
+      .boundingBox()
+    const sortBox = await page
+      .getByRole('button', { name: 'Sort by criteria' })
+      .boundingBox()
+    expect(addBox && sortBox && addBox.y < sortBox.y).toBe(true)
     test.info().annotations.push({
-      type: `toolbar at ${width}px`,
-      description: JSON.stringify(report),
+      type: `toolbar rows at ${width}px`,
+      description: JSON.stringify({ row1, row2 }),
     })
     clipped.push(
-      ...report.filter((b) => !b.ok).map((b) => `${width}px: ${b.name}`),
+      ...[...row1, ...row2]
+        .filter((b) => !b.ok)
+        .map((b) => `${width}px: ${b.name}`),
     )
   }
+  // Row 2 holds the six list buttons, with Select last
+  const row2Names = (await paintedButtons(page, 'Toggle search', row2Grid)).map(
+    (b) => b.name,
+  )
+  expect(row2Names[row2Names.length - 1]).toBe('Select')
+
+  // When Select mode is on at 320 px, with two picks
+  await pantry.getSelectButton().click()
+  await pantry.getSelectCheckbox('Jam').check()
+  await pantry.getSelectCheckbox('Tea').check()
+  await expect(pantry.getSelectBar()).toContainText('2 selected')
+
+  // Then the bar (it may wrap to two lines on a phone) cuts off no button,
+  // and it does not scroll sideways, on a phone and on desktop
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const bar = await paintedButtons(page, 'Select all shown', 'section')
+    test.info().annotations.push({
+      type: `Select mode bar at ${width}px`,
+      description: JSON.stringify(bar),
+    })
+    expect(bar.map((b) => b.name)).toEqual([
+      'Select all shown',
+      'Cancel',
+      'Edit',
+    ])
+    clipped.push(
+      ...bar.filter((b) => !b.ok).map((b) => `bar at ${width}px: ${b.name}`),
+    )
+    expect(
+      await pantry
+        .getSelectBar()
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+  }
   expect(clipped, 'clipped toolbar buttons').toEqual([])
+})
+
+test('user sees the Select mode bar in place of row 1, and leaves Select mode with Esc', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: no write, the same in both modes',
+  )
+  test.setTimeout(60000)
+  // Given the Pantry list in Select mode, Jam picked
+  await seedFixture(page, request, baseURL)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  const add = page.getByRole('button', { name: 'Add item' })
+  await expect(add).toBeVisible()
+  await pantry.getSelectButton().click()
+  await pantry.getSelectCheckbox('Jam').check()
+  const bar = pantry.getSelectBar()
+  await expect(bar).toContainText('1 selected')
+
+  // Then the bar is at the top, above row 2, and row 1 (Add) is gone
+  await expect(add).toHaveCount(0)
+  const barBox = await bar.boundingBox()
+  const sortBox = await page
+    .getByRole('button', { name: 'Sort by criteria' })
+    .boundingBox()
+  expect(barBox && sortBox && barBox.y + barBox.height <= sortBox.y + 1).toBe(
+    true,
+  )
+
+  // When the bulk edit dialog is open and Esc is pressed
+  await pantry.getBulkEditButton().click()
+  await expect(pantry.getBulkEditDialog()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Then only the dialog closes
+  await expect(pantry.getBulkEditDialog()).toHaveCount(0)
+  await expect(bar).toContainText('1 selected')
+
+  // When text is typed in the search field and Esc is pressed
+  await pantry.openSearch()
+  const input = page.getByPlaceholder('Search items...')
+  await input.fill('ja')
+  await page.keyboard.press('Escape')
+
+  // Then only the text is cleared
+  await expect(input).toHaveValue('')
+  await expect(bar).toBeVisible()
+
+  // When Esc is pressed again, with the search empty
+  await page.keyboard.press('Escape')
+
+  // Then Select mode ends, row 1 is back, and the focus is on Select
+  await expect(bar).toHaveCount(0)
+  await expect(add).toBeVisible()
+  await expect(pantry.getSelectButton()).toBeFocused()
+  await expect(pantry.getSelectButton()).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
 })

@@ -135,16 +135,18 @@ Telling those two cases apart needs the global catalog, which `useStockedItems()
 `docs/features/items/2026-12-05-bulk-edit-items-design.md`). The Pantry list and the shelf,
 vendor and recipe detail views have a **Select** button, for a person with `canEditHere`
 (a household `member` who is a participant here too, owner answer O4). Select mode is page
-state: leaving the page, Cancel, a save, a change of the active location, or losing
+state: leaving the page, Cancel, Esc (bulk edit polish; an open dialog or menu, or search
+text, takes the Esc first), a save, a change of the active location, or losing
 `canEditHere` ends it. What can be picked: every item stocked here, the "Inactive here" rows
 included, and a pick that a later search or filter hides stays picked (O3). **Select all
 shown** adds the shown main and "Inactive here" rows; the search tail is never picked (B4).
 Edit opens `BulkEditDialog`; the "At {location}" fields write only at the active location,
-the other sections write the item for every location. The detail views have two toolbar
-rows (B2): row 1 is `LocationSwitcher` (phone), Back, the title and the settings link; row 2
-is `ItemListToolbar` with Select. On a phone (below `sm`) the Pantry list's toolbar also has
-two rows (`stackOnPhone`): row 1 holds the switcher, the view toggle, Select and Add; row 2
-the sort, relations, filters and search buttons. The Tab order follows the rows. See `components/CLAUDE.md`, *Select mode and
+the other sections write the item for every location. Every one of the four lists has two
+toolbar rows at every width (`ListHeaderRows`; bulk edit polish, BP1 to BP3): row 1 is
+`LocationSwitcher` (phone), then the view toggle and Add (Pantry list) or Back, the title and
+the settings link (detail views); row 2 is `ItemListToolbar` with Select at its end. In
+Select mode the Select mode bar takes the place of row 1; row 2 stays. The Tab order
+follows the rows. See `components/CLAUDE.md`, *Select mode and
 bulk edit*, and `hooks/CLAUDE.md`, `usePantryBulkEdit`.
 
 **URL search params** (validated by `validateSearch` on the route):
