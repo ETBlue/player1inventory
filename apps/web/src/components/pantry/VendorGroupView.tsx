@@ -9,9 +9,12 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
-import { useItems, useStockedItems } from '@/hooks'
 import { useDisplayName } from '@/hooks/useDisplayName'
-import { useVendors } from '@/hooks/useVendors'
+import {
+  type PantryGroupEntry,
+  UNSORTED_GROUP_ID,
+  usePantryVendorGroups,
+} from '@/hooks/usePantryGroups'
 import {
   getGroupPackTotals,
   isEmptyStock,
@@ -19,58 +22,34 @@ import {
   isLowStock,
 } from '@/lib/quantityUtils'
 import { setPantryView, setStoredGroupBy } from '@/lib/viewPreference'
-import type { PantryItem, Vendor } from '@/types'
+import type { Vendor } from '@/types'
 
 export function VendorGroupView() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const navigate = useNavigate()
-  const { data: vendors = [], isLoading: vendorsLoading } = useVendors()
-  const { data: items = [], isLoading: itemsLoading } = useStockedItems()
-  // Only used to tell "no unfiled items exist at all" from "unfiled items
-  // exist but none are stocked here" — `items` above cannot see the latter.
-  const { data: allItems = [], isLoading: allItemsLoading } = useItems()
+  const { isLoading, entries, getItems } = usePantryVendorGroups()
 
-  const isLoading = vendorsLoading || itemsLoading || allItemsLoading
-
-  const getVendorItems = (vendorId: string): PantryItem[] =>
-    vendorId === 'unsorted'
-      ? items.filter((i) => !i.vendorIds || i.vendorIds.length === 0)
-      : items.filter((i) => i.vendorIds?.includes(vendorId))
-
-  const getItemCount = (vendorId: string) => getVendorItems(vendorId).length
+  const getItemCount = (vendorId: string) => getItems(vendorId).length
 
   const getOutOfStockCount = (vendorId: string) =>
-    getVendorItems(vendorId).filter(isEmptyStock).length
+    getItems(vendorId).filter(isEmptyStock).length
 
   const getLowStockCount = (vendorId: string) =>
-    getVendorItems(vendorId).filter(isLowStock).length
+    getItems(vendorId).filter(isLowStock).length
 
   const getActiveCount = (vendorId: string) =>
-    getVendorItems(vendorId).filter((i) => !isInactive(i)).length
+    getItems(vendorId).filter((i) => !isInactive(i)).length
 
   const getPackTotals = (vendorId: string) =>
-    getGroupPackTotals(getVendorItems(vendorId))
+    getGroupPackTotals(getItems(vendorId))
 
-  const unsortedItems = getVendorItems('unsorted')
-
-  // A vendor is "stocked here" when at least one of its items has stock in the
-  // active location. `items` comes from useStockedItems(), which is already
-  // location-scoped (and falls back to the full list in cloud mode), so a zero
-  // count is the signal — no stockId guard or cloud bypass belongs here.
-  //
-  // Partitioning with two filters rather than a sort: filter preserves relative
-  // order, so the view's existing (incidental) vendor order survives within
-  // each half instead of being replaced by a stocked-ness sort.
-  const stockedVendors = vendors.filter((v) => getItemCount(v.id) > 0)
-  const unstockedVendors = vendors.filter((v) => getItemCount(v.id) === 0)
-
-  // The "No vendor" bucket's zero is ambiguous: it means either nothing is
-  // unfiled anywhere (genuinely empty — stay hidden) or unfiled items exist but
-  // are stocked in other locations (render, below the divider).
-  const hasUnsortedAnywhere = allItems.some((i) => !i.vendorIds?.length)
-  const unsortedSinks = hasUnsortedAnywhere && unsortedItems.length === 0
-  const unstockedGroupCount = unstockedVendors.length + (unsortedSinks ? 1 : 0)
+  // The list order lives in `usePantryVendorGroups` (`hooks/usePantryGroups.ts`):
+  // the ones stocked here first, then the others, each half in the order of
+  // the list it reads; the unsorted card at the end of its half. The
+  // vendor view's switcher reads the same entries, so the two orders cannot drift.
+  const stockedHalf = entries.filter((e) => e.stockedHere)
+  const unstockedHalf = entries.filter((e) => !e.stockedHere)
 
   const renderVendorCard = (vendor: Vendor) => {
     const totals = getPackTotals(vendor.id)
@@ -98,27 +77,36 @@ export function VendorGroupView() {
   }
 
   const renderUnsortedCard = () => {
-    const totals = getPackTotals('unsorted')
+    const totals = getPackTotals(UNSORTED_GROUP_ID)
     return (
       <GroupCard
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
         name={t('pantry.group.noVendor')}
-        itemCount={unsortedItems.length}
-        outOfStockCount={getOutOfStockCount('unsorted')}
-        lowStockCount={getLowStockCount('unsorted')}
-        activeCount={getActiveCount('unsorted')}
+        itemCount={getItemCount(UNSORTED_GROUP_ID)}
+        outOfStockCount={getOutOfStockCount(UNSORTED_GROUP_ID)}
+        lowStockCount={getLowStockCount(UNSORTED_GROUP_ID)}
+        activeCount={getActiveCount(UNSORTED_GROUP_ID)}
         totalPackedQuantity={totals.totalPacked}
         totalTargetInPacks={totals.totalTarget}
         totalRefillInPacks={totals.totalRefill}
         onClick={() =>
           navigate({
             to: '/',
-            search: { groupBy: 'vendor', id: 'unsorted' },
+            search: { groupBy: 'vendor', id: UNSORTED_GROUP_ID },
           })
         }
       />
     )
   }
+
+  // One half of the list: its rows, then the unsorted card when it is in
+  // this half (`orderPantryGroups` puts it after the rows of its half)
+  const renderHalf = (half: PantryGroupEntry<Vendor>[]) => (
+    <>
+      {half.flatMap((e) => (e.row ? [renderVendorCard(e.row)] : []))}
+      {half.some((e) => e.row === null) && renderUnsortedCard()}
+    </>
+  )
 
   if (isLoading) {
     return (
@@ -191,15 +179,13 @@ export function VendorGroupView() {
         </Toolbar>
       </div>
       <div className="overflow-y-auto flex flex-col gap-px">
-        {stockedVendors.map(renderVendorCard)}
-        {hasUnsortedAnywhere && !unsortedSinks && renderUnsortedCard()}
-        {unstockedGroupCount > 0 && (
+        {renderHalf(stockedHalf)}
+        {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedGroupCount })}
+            {t('common.notStockedHere', { count: unstockedHalf.length })}
           </ListSectionDivider>
         )}
-        {unstockedVendors.map(renderVendorCard)}
-        {unsortedSinks && renderUnsortedCard()}
+        {renderHalf(unstockedHalf)}
       </div>
     </div>
   )

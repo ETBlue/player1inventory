@@ -9,89 +9,47 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
-import { useItems, useStockedItems } from '@/hooks'
 import { useDisplayName } from '@/hooks/useDisplayName'
-import { useRecipes } from '@/hooks/useRecipes'
+import {
+  type PantryGroupEntry,
+  UNSORTED_GROUP_ID,
+  usePantryRecipeGroups,
+} from '@/hooks/usePantryGroups'
 import {
   getGroupPackTotals,
   isEmptyStock,
   isInactive,
   isLowStock,
 } from '@/lib/quantityUtils'
-import { cookingRecipe, nonConsumableItemIds } from '@/lib/recipeConsumables'
 import { setPantryView, setStoredGroupBy } from '@/lib/viewPreference'
-import type { PantryItem, Recipe } from '@/types'
+import type { Recipe } from '@/types'
 
 export function RecipeGroupView() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const navigate = useNavigate()
-  const { data: storedRecipes = [], isLoading: recipesLoading } = useRecipes()
-  const { data: items = [], isLoading: itemsLoading } = useStockedItems()
-  // Only used to tell "every item anywhere belongs to a recipe" from "unfiled
-  // items exist but none are stocked here" — `items` above cannot see the latter.
-  const { data: allItems = [], isLoading: allItemsLoading } = useItems()
+  const { isLoading, entries, getItems } = usePantryRecipeGroups()
 
-  const isLoading = recipesLoading || itemsLoading || allItemsLoading
-
-  // Only consumable items can be in a recipe (owner decision 2026-11-26), so
-  // every recipe is read without its non-consumable items, the same way the
-  // cooking page reads it (`cookingRecipe`). No write makes such a link any
-  // more; this hides one made before that change. A non-consumable item then
-  // counts as "Not added to recipe". `allItems`, not `items`: the ids must
-  // cover items not stocked here too.
-  const nonConsumable = nonConsumableItemIds(allItems)
-  const recipes = storedRecipes.map((r) => cookingRecipe(r, nonConsumable))
-
-  const getAllRecipeItemIds = () =>
-    new Set(recipes.flatMap((r) => r.items.map((ri) => ri.itemId)))
-
-  const getRecipeItems = (recipeId: string): PantryItem[] => {
-    if (recipeId === 'unsorted') {
-      const allIds = getAllRecipeItemIds()
-      return items.filter((i) => !allIds.has(i.id))
-    }
-    const recipe = recipes.find((r) => r.id === recipeId)
-    if (!recipe) return []
-    const ids = new Set(recipe.items.map((ri) => ri.itemId))
-    return items.filter((i) => ids.has(i.id))
-  }
-
-  const getItemCount = (recipeId: string) => getRecipeItems(recipeId).length
+  const getItemCount = (recipeId: string) => getItems(recipeId).length
 
   const getOutOfStockCount = (recipeId: string) =>
-    getRecipeItems(recipeId).filter(isEmptyStock).length
+    getItems(recipeId).filter(isEmptyStock).length
 
   const getLowStockCount = (recipeId: string) =>
-    getRecipeItems(recipeId).filter(isLowStock).length
+    getItems(recipeId).filter(isLowStock).length
 
   const getActiveCount = (recipeId: string) =>
-    getRecipeItems(recipeId).filter((i) => !isInactive(i)).length
+    getItems(recipeId).filter((i) => !isInactive(i)).length
 
   const getPackTotals = (recipeId: string) =>
-    getGroupPackTotals(getRecipeItems(recipeId))
+    getGroupPackTotals(getItems(recipeId))
 
-  const unsortedItems = getRecipeItems('unsorted')
-
-  // A recipe is "stocked here" when at least one of its items has stock in the
-  // active location. `items` comes from useStockedItems(), which is already
-  // location-scoped (and falls back to the full list in cloud mode), so a zero
-  // count is the signal — no stockId guard or cloud bypass belongs here.
-  //
-  // Partitioning with two filters rather than a sort: filter preserves relative
-  // order, so the view's existing (incidental) recipe order survives within
-  // each half instead of being replaced by a stocked-ness sort.
-  const stockedRecipes = recipes.filter((r) => getItemCount(r.id) > 0)
-  const unstockedRecipes = recipes.filter((r) => getItemCount(r.id) === 0)
-
-  // The "Not added to recipe" bucket's zero is ambiguous: it means either every
-  // item anywhere belongs to some recipe (genuinely empty — stay hidden) or
-  // unfiled items exist but are stocked in other locations (render, below the
-  // divider).
-  const allRecipeItemIds = getAllRecipeItemIds()
-  const hasUnsortedAnywhere = allItems.some((i) => !allRecipeItemIds.has(i.id))
-  const unsortedSinks = hasUnsortedAnywhere && unsortedItems.length === 0
-  const unstockedGroupCount = unstockedRecipes.length + (unsortedSinks ? 1 : 0)
+  // The list order lives in `usePantryRecipeGroups` (`hooks/usePantryGroups.ts`):
+  // the ones stocked here first, then the others, each half in the order of
+  // the list it reads; the unsorted card at the end of its half. The
+  // recipe view's switcher reads the same entries, so the two orders cannot drift.
+  const stockedHalf = entries.filter((e) => e.stockedHere)
+  const unstockedHalf = entries.filter((e) => !e.stockedHere)
 
   const renderRecipeCard = (recipe: Recipe) => {
     const totals = getPackTotals(recipe.id)
@@ -118,27 +76,36 @@ export function RecipeGroupView() {
   }
 
   const renderUnsortedCard = () => {
-    const totals = getPackTotals('unsorted')
+    const totals = getPackTotals(UNSORTED_GROUP_ID)
     return (
       <GroupCard
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
         name={t('pantry.group.noRecipe')}
-        itemCount={unsortedItems.length}
-        outOfStockCount={getOutOfStockCount('unsorted')}
-        lowStockCount={getLowStockCount('unsorted')}
-        activeCount={getActiveCount('unsorted')}
+        itemCount={getItemCount(UNSORTED_GROUP_ID)}
+        outOfStockCount={getOutOfStockCount(UNSORTED_GROUP_ID)}
+        lowStockCount={getLowStockCount(UNSORTED_GROUP_ID)}
+        activeCount={getActiveCount(UNSORTED_GROUP_ID)}
         totalPackedQuantity={totals.totalPacked}
         totalTargetInPacks={totals.totalTarget}
         totalRefillInPacks={totals.totalRefill}
         onClick={() =>
           navigate({
             to: '/',
-            search: { groupBy: 'recipe', id: 'unsorted' },
+            search: { groupBy: 'recipe', id: UNSORTED_GROUP_ID },
           })
         }
       />
     )
   }
+
+  // One half of the list: its rows, then the unsorted card when it is in
+  // this half (`orderPantryGroups` puts it after the rows of its half)
+  const renderHalf = (half: PantryGroupEntry<Recipe>[]) => (
+    <>
+      {half.flatMap((e) => (e.row ? [renderRecipeCard(e.row)] : []))}
+      {half.some((e) => e.row === null) && renderUnsortedCard()}
+    </>
+  )
 
   if (isLoading) {
     return (
@@ -211,15 +178,13 @@ export function RecipeGroupView() {
         </Toolbar>
       </div>
       <div className="overflow-y-auto flex flex-col gap-px">
-        {stockedRecipes.map(renderRecipeCard)}
-        {hasUnsortedAnywhere && !unsortedSinks && renderUnsortedCard()}
-        {unstockedGroupCount > 0 && (
+        {renderHalf(stockedHalf)}
+        {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedGroupCount })}
+            {t('common.notStockedHere', { count: unstockedHalf.length })}
           </ListSectionDivider>
         )}
-        {unstockedRecipes.map(renderRecipeCard)}
-        {unsortedSinks && renderUnsortedCard()}
+        {renderHalf(unstockedHalf)}
       </div>
     </div>
   )

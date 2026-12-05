@@ -10,27 +10,25 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { ShelfList } from '@/components/shelf/ShelfList'
 import { Button } from '@/components/ui/button'
-import { useShelvesQuery, useStockedItems } from '@/hooks'
-import { useRecipes } from '@/hooks/useRecipes'
-import { useTags } from '@/hooks/useTags'
+import {
+  type PantryGroupEntry,
+  UNSORTED_GROUP_ID,
+  usePantryShelfGroups,
+} from '@/hooks/usePantryGroups'
 import {
   getGroupPackTotals,
   isEmptyStock,
   isInactive,
   isLowStock,
 } from '@/lib/quantityUtils'
-import { matchesFilterConfig } from '@/lib/shelfUtils'
 import { setPantryView, setStoredGroupBy } from '@/lib/viewPreference'
-import type { PantryItem, Shelf } from '@/types'
+import type { Shelf } from '@/types'
 
 export function ShelfGroupView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: shelves, isLoading: shelvesLoading } = useShelvesQuery()
-  const { data: items, isLoading: itemsLoading } = useStockedItems()
-  const { data: recipes = [] } = useRecipes()
-  const { data: tags = [] } = useTags()
+  const { isLoading, entries, getItems } = usePantryShelfGroups()
 
   const handleShelfClick = (shelfId: string) => {
     navigate({ to: '/', search: { groupBy: 'shelf', id: shelfId } })
@@ -40,93 +38,19 @@ export function ShelfGroupView() {
     navigate({ to: '/', search: { groupBy: 'shelf', id: 'unsorted' } })
   }
 
-  const getShelfItems = (shelfId: string): PantryItem[] => {
-    if (!items || !shelves) return []
+  const getItemCount = (shelfId: string): number => getItems(shelfId).length
 
-    const shelf = shelves.find((s: Shelf) => s.id === shelfId)
-    if (!shelf) return []
+  const getOutOfStockCount = (shelfId: string): number =>
+    getItems(shelfId).filter(isEmptyStock).length
 
-    if (shelf.type === 'selection') {
-      const ids = new Set(shelf.itemIds ?? [])
-      return items.filter((item: PantryItem) => ids.has(item.id))
-    }
+  const getLowStockCount = (shelfId: string): number =>
+    getItems(shelfId).filter(isLowStock).length
 
-    const { filterConfig } = shelf
-    if (!filterConfig) return items
+  const getActiveCount = (shelfId: string): number =>
+    getItems(shelfId).filter((item) => !isInactive(item)).length
 
-    return items.filter((item: PantryItem) =>
-      matchesFilterConfig(item, filterConfig, recipes, tags),
-    )
-  }
-
-  // Counts the shelf's items in the ACTIVE LOCATION, by reusing the resolved
-  // list rather than re-deriving one. A selection shelf's raw `itemIds` is
-  // location-blind: it includes items stocked only elsewhere, so counting it
-  // advertised a total the card's own health counts (all `getShelfItems`-based)
-  // never agreed with — and let a shelf sit below the "not stocked here"
-  // divider still showing a non-zero count.
-  const getItemCount = (shelfId: string): number =>
-    getShelfItems(shelfId).length
-
-  const getOutOfStockCount = (shelfId: string): number => {
-    return getShelfItems(shelfId).filter(isEmptyStock).length
-  }
-
-  const getLowStockCount = (shelfId: string): number => {
-    return getShelfItems(shelfId).filter(isLowStock).length
-  }
-
-  const getActiveCount = (shelfId: string): number => {
-    return getShelfItems(shelfId).filter((item) => !isInactive(item)).length
-  }
-
-  const getShelfPackTotals = (shelfId: string) => {
-    return getGroupPackTotals(getShelfItems(shelfId))
-  }
-
-  const getUnsortedItems = (): PantryItem[] => {
-    if (!items || !shelves) return []
-
-    const selectionItemIds = new Set<string>()
-    for (const shelf of shelves) {
-      if (shelf.type === 'selection' && shelf.itemIds) {
-        for (const id of shelf.itemIds) selectionItemIds.add(id)
-      }
-    }
-
-    const filterMatchedIds = new Set<string>()
-    for (const shelf of shelves) {
-      if (shelf.type === 'filter' && shelf.filterConfig) {
-        for (const item of items) {
-          if (matchesFilterConfig(item, shelf.filterConfig, recipes, tags)) {
-            filterMatchedIds.add(item.id)
-          }
-        }
-      }
-    }
-
-    return items.filter(
-      (item: PantryItem) =>
-        !selectionItemIds.has(item.id) && !filterMatchedIds.has(item.id),
-    )
-  }
-
-  const getUnsortedCount = (): number => getUnsortedItems().length
-
-  const getUnsortedOutOfStockCount = (): number =>
-    getUnsortedItems().filter(isEmptyStock).length
-
-  const getUnsortedLowStockCount = (): number =>
-    getUnsortedItems().filter(isLowStock).length
-
-  const getUnsortedActiveCount = (): number =>
-    getUnsortedItems().filter((item) => !isInactive(item)).length
-
-  const getUnsortedPackTotals = () => {
-    return getGroupPackTotals(getUnsortedItems())
-  }
-
-  const isLoading = shelvesLoading || itemsLoading
+  const getShelfPackTotals = (shelfId: string) =>
+    getGroupPackTotals(getItems(shelfId))
 
   if (isLoading) {
     return (
@@ -158,28 +82,12 @@ export function ShelfGroupView() {
     )
   }
 
-  const sortedShelves = [...(shelves ?? [])].sort((a, b) => a.order - b.order)
-
-  // A shelf is "stocked here" when at least one of its items has stock in the
-  // active location. `getShelfItems` resolves against `useStockedItems()`,
-  // which is already location-scoped (and falls back to the full list in cloud
-  // mode), so an empty resolved list is the signal — no stockId guard or cloud
-  // bypass belongs here.
-  //
-  // Partitioning with two filters rather than a sort: filter preserves relative
-  // order, so the user's `order` sort survives within each half instead of
-  // being overridden by a stocked-ness primary key.
-  const isShelfStockedHere = (shelf: Shelf) =>
-    getShelfItems(shelf.id).length > 0
-  const stockedShelves = sortedShelves.filter(isShelfStockedHere)
-  const unstockedShelves = sortedShelves.filter((s) => !isShelfStockedHere(s))
-
-  // The Unsorted bucket is never hidden (it is the only route to items on no
-  // shelf), but it does participate in the partition: with nothing here it
-  // sinks below the divider rather than disappearing.
-  const unsortedCount = getUnsortedCount()
-  const unsortedSinks = unsortedCount === 0
-  const unstockedGroupCount = unstockedShelves.length + (unsortedSinks ? 1 : 0)
+  // The list order lives in `usePantryShelfGroups` (`hooks/usePantryGroups.ts`):
+  // shelves by `order`, the ones stocked here first, "Unsorted" after them,
+  // or below the divider when nothing of it is here. The shelf view's
+  // switcher reads the same entries, so the two orders cannot drift.
+  const stockedHalf = entries.filter((e) => e.stockedHere)
+  const unstockedHalf = entries.filter((e) => !e.stockedHere)
 
   const renderShelfList = (list: Shelf[]) => (
     <ShelfList
@@ -194,15 +102,15 @@ export function ShelfGroupView() {
   )
 
   const renderUnsortedCard = () => {
-    const unsortedPackTotals = getUnsortedPackTotals()
+    const unsortedPackTotals = getShelfPackTotals(UNSORTED_GROUP_ID)
     return (
       <GroupCard
         name={t('pantry.group.noShelf')}
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
-        itemCount={unsortedCount}
-        outOfStockCount={getUnsortedOutOfStockCount()}
-        lowStockCount={getUnsortedLowStockCount()}
-        activeCount={getUnsortedActiveCount()}
+        itemCount={getItemCount(UNSORTED_GROUP_ID)}
+        outOfStockCount={getOutOfStockCount(UNSORTED_GROUP_ID)}
+        lowStockCount={getLowStockCount(UNSORTED_GROUP_ID)}
+        activeCount={getActiveCount(UNSORTED_GROUP_ID)}
         onClick={handleUnsortedClick}
         totalPackedQuantity={unsortedPackTotals.totalPacked}
         totalTargetInPacks={unsortedPackTotals.totalTarget}
@@ -210,6 +118,15 @@ export function ShelfGroupView() {
       />
     )
   }
+
+  // One half of the list: its shelves, then "Unsorted" when it is in this
+  // half (`orderPantryGroups` puts it after the shelves of its half)
+  const renderHalf = (half: PantryGroupEntry<Shelf>[]) => (
+    <>
+      {renderShelfList(half.flatMap((e) => (e.row ? [e.row] : [])))}
+      {half.some((e) => e.row === null) && renderUnsortedCard()}
+    </>
+  )
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
@@ -252,15 +169,13 @@ export function ShelfGroupView() {
         </Toolbar>
       </div>
       <div className="overflow-y-auto flex flex-col gap-px">
-        {renderShelfList(stockedShelves)}
-        {!unsortedSinks && renderUnsortedCard()}
-        {unstockedGroupCount > 0 && (
+        {renderHalf(stockedHalf)}
+        {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedGroupCount })}
+            {t('common.notStockedHere', { count: unstockedHalf.length })}
           </ListSectionDivider>
         )}
-        {renderShelfList(unstockedShelves)}
-        {unsortedSinks && renderUnsortedCard()}
+        {renderHalf(unstockedHalf)}
       </div>
     </div>
   )
