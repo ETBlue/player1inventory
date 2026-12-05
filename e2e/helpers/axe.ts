@@ -90,9 +90,15 @@ export const KNOWN_FILLED_BUTTON_CONTRAST = [
 /**
  * Scan the open dialog that `selector` finds (`[role="dialog"]` or
  * `[role="alertdialog"]`) with the WCAG AA rules, allowing only the known
- * filled-button contrast defect above.
+ * filled-button contrast defect above. `knownContrast` adds more selectors
+ * to leave out of the `color-contrast` rule only (for example
+ * `KNOWN_TAG_PILL_CONTRAST` below); every other rule still checks them.
  */
-export async function checkDialogA11y(page: Page, selector: string) {
+export async function checkDialogA11y(
+  page: Page,
+  selector: string,
+  knownContrast: string[][] = [],
+) {
   // 1. Every WCAG AA rule except color-contrast, nothing excluded. `rules`
   //    beats `runOnly` for a named rule (axe checks `rules[id].enabled`
   //    before the tag filter).
@@ -108,7 +114,10 @@ export async function checkDialogA11y(page: Page, selector: string) {
   // 2. color-contrast alone, without the known filled buttons.
   const contrast = await getViolations(
     page,
-    { include: [[selector]], exclude: KNOWN_FILLED_BUTTON_CONTRAST },
+    {
+      include: [[selector]],
+      exclude: [...KNOWN_FILLED_BUTTON_CONTRAST, ...knownContrast],
+    },
     { runOnly: { type: 'rule', values: ['color-contrast'] } },
   )
   expect(
@@ -153,6 +162,17 @@ export async function checkDialogA11y(page: Page, selector: string) {
 // `KNOWN_TAG_BADGE_DEFECTS` and scan the tab with
 // `checkA11y(page, undefined, AXE_OPTIONS)`.
 export const KNOWN_TAG_BADGE_DEFECTS = [['[role="button"][class*="bg-tag-"]']]
+
+// The SAME tag palette defect, in the tag switcher (`EntitySwitcher`, since
+// 2026-12-06, `feature/tag-switcher-pills`): its tag rows are the tag's
+// colored pill, like the tag filter dropdown. Measured by axe in `local`,
+// light mode, the blue and green tag types of `entity-switcher.spec.ts`:
+// every pill fails `color-contrast`, the filled one (the current tag) and
+// the `-inverse` ones, highlighted or not. Dark mode passes, so the dark
+// scan leaves nothing out.
+//
+// REMOVAL CONDITION: the same as `KNOWN_TAG_BADGE_DEFECTS` above.
+export const KNOWN_TAG_PILL_CONTRAST = [['[role="option"] [class*="bg-tag-"]']]
 
 /**
  * Scan a page that shows item Tags tab badges with the WCAG AA rules,
