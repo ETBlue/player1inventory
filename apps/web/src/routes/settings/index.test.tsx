@@ -10,11 +10,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { entriesFromUrls } from '@/lib/navigationHistory'
-import { saveNavigationHistory } from '@/lib/sessionStorage'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
-import { APP_LOAD_WAIT } from '@/test/appLoad'
 import { mockScreen } from '@/test/viewport'
 
 describe('Settings page (/settings)', () => {
@@ -79,70 +76,44 @@ describe('Settings page (/settings)', () => {
   })
 
   describe('on mobile', () => {
-    it('user sees no bottom bar on the settings page, and a Back icon in the top bar', async () => {
+    it('user sees the bottom bar with Settings active, and no Back in the top bar', async () => {
       // Given the mobile /settings page
       mockScreen({ desktop: false })
       renderSettings()
-      const title = await screen.findByRole('heading', {
-        level: 1,
-        name: 'Settings',
-      })
+      await screen.findByRole('heading', { level: 1, name: 'Settings' })
 
-      // Then the bottom bar is gone (owner request, 2026-11-23)
-      expect(
-        screen.queryByRole('navigation', { name: 'Bottom navigation' }),
-      ).toBeNull()
+      // Then the bottom bar shows, with the Settings tab active: /settings is
+      // one of the four tab pages (owner request, 2026-12-05)
+      const nav = screen.getByRole('navigation', { name: 'Bottom navigation' })
+      expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveClass(
+        'text-foreground-emphasized',
+      )
 
-      // And Back sits before the title, as an icon with the name "Back"
-      const back = screen.getByRole('button', { name: 'Back' })
-      expect(back).toHaveTextContent(/^$/)
+      // And the top bar has no Back button
+      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+
+      // And the page has exactly one h1, its own title
+      // (scoped to <main>: jsdom loads no CSS, so the desktop sidebar's h1,
+      // hidden on a phone by `hidden lg:flex`, is still in the DOM)
       expect(
-        back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
+        within(screen.getByRole('main')).getAllByRole('heading', { level: 1 }),
+      ).toHaveLength(1)
     })
 
-    it('user goes Back from the settings menu to the item page they came from', async () => {
-      // Given the user saw a cart, then an item, then the settings menu
-      sessionStorage.clear()
-      saveNavigationHistory(
-        entriesFromUrls([
-          '/cooking',
-          '/shopping/v1?q=milk',
-          '/items/i1',
-          '/settings',
-        ]),
-      )
+    it('user in cloud mode sees exactly one h1 on the settings page', async () => {
+      // Given the mobile /settings page in cloud mode
       mockScreen({ desktop: false })
-      const router = renderSettings()
+      localStorage.setItem('data-mode', 'cloud')
+      vi.stubEnv('VITE_E2E_TEST_USER_ID', '')
+      renderSettings()
+      await screen.findByRole('heading', { level: 1, name: 'Settings' })
 
-      // When the user presses Back
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Back' }, APP_LOAD_WAIT),
-      )
-
-      // Then they are on the item page again, not the cart: an item page is
-      // higher than settings (owner answers 3 and 4). The desktop household
-      // sidebar's Back uses the same rule
-      await waitFor(() => {
-        expect(router.state.location.href).toBe('/items/i1')
-      })
-    })
-
-    it('user who opened the settings menu from a link goes Back to the pantry', async () => {
-      // Given the user opened the settings menu straight from a link, so the
-      // history holds no other page
-      mockScreen({ desktop: false })
-      const router = renderSettings()
-
-      // When the user presses Back
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Back' }, APP_LOAD_WAIT),
-      )
-
-      // Then they are on the pantry (the fallback)
-      await waitFor(() => {
-        expect(router.state.location.href).toBe('/')
-      })
+      // Then the title is the only h1
+      // (scoped to <main>: jsdom loads no CSS, so the desktop sidebar's h1,
+      // hidden on a phone by `hidden lg:flex`, is still in the DOM)
+      expect(
+        within(screen.getByRole('main')).getAllByRole('heading', { level: 1 }),
+      ).toHaveLength(1)
     })
 
     it('user stays on /settings and sees both accordion items open', async () => {

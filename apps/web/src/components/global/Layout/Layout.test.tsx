@@ -140,4 +140,40 @@ describe('Layout', () => {
       ).toBeInTheDocument()
     })
   })
+
+  // Owner request 2026-12-05: `/settings` is one of the four bottom bar tab
+  // pages. On a phone it shows the bottom bar, with the Settings tab active.
+  describe('the settings root page on a phone', () => {
+    it.each([
+      '/settings',
+      '/settings/',
+    ])('user sees the bottom bar with Settings active on %s, and no layout h1', async (path) => {
+      mockScreen({ desktop: false })
+
+      const main = await renderLayout(path)
+
+      const nav = screen.getByRole('navigation', {
+        name: 'Bottom navigation',
+      })
+      expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveClass(
+        'text-foreground-emphasized',
+      )
+      expect(within(nav).getByRole('link', { name: 'Pantry' })).toHaveClass(
+        'text-foreground-muted',
+      )
+      // The settings page brings its own visible h1 ("Settings"), so the
+      // layout adds no sr-only one: the page keeps exactly one h1
+      expect(main.queryByRole('heading', { level: 1 })).toBeNull()
+    })
+
+    it('user sees no bottom bar on a page below /settings', async () => {
+      mockScreen({ desktop: false })
+
+      await renderLayout('/settings/household')
+
+      expect(
+        screen.queryByRole('navigation', { name: 'Bottom navigation' }),
+      ).toBeNull()
+    })
+  })
 })

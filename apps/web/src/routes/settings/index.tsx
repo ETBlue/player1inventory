@@ -1,6 +1,5 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import {
-  ArrowLeft,
   ChefHat,
   History,
   Home,
@@ -27,8 +26,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
-import { Button } from '@/components/ui/button'
-import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -50,26 +47,14 @@ function SettingsAccordion() {
   const { t } = useTranslation()
   const { mode } = useDataMode()
   const { canReadActivity } = usePermissions()
-  // The same Back as the desktop household sidebar's: this page is the mobile
-  // copy of that sidebar, and mobile settings pages have no bottom bar (owner
-  // request, 2026-11-23), so this is the way out of settings. It follows the
-  // one Back rule (`lib/backTarget.ts`): the page the user came from (also a
-  // lower one, when it opened this page), else the first higher page in the
-  // history, else `/`.
-  const { goBack } = useAppNavigation('/')
+  // No Back button: on mobile `/settings` is one of the four bottom bar tab
+  // pages, like Pantry, Shopping and Cooking, so the bottom bar is the way out
+  // (owner request, 2026-12-05). From 2026-11-23 to then it was full-screen
+  // with a Back button. Every page below `/settings` keeps its Back.
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       <Toolbar>
-        <Button
-          variant="neutral-ghost"
-          size="icon"
-          className="shrink-0"
-          aria-label={t('navigation.back')}
-          onClick={goBack}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
         <h1 className="min-w-0">{t('settings.title')}</h1>
         <span className="h-8" />
       </Toolbar>
