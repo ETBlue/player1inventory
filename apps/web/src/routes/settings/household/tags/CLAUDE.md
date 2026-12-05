@@ -8,6 +8,8 @@ The Items tab is a **global** assignment surface: rows carry `showStock={false}`
 
 **Tag badge visual style**: `TagBadge` uses the tint variant (`${tagType.color}-tint`) — light background, colored border, dark text. On the tags list page, each badge is paired with an X (delete) button whose border and icon color match the badge's border color. This uses `TAG_COLOR_BORDER` and `TAG_COLOR_TEXT` lookup tables (static `Record<TagColor, string>` maps) in `src/routes/settings/household/tags/index.tsx` to avoid dynamic Tailwind class names that won't survive production builds.
 
+**Item counts on the list page** (since 2026-12-05): `TagSettings` calls `useItemCountsByTag()` once and passes each badge its count (`DraggableTagBadge`'s `itemCount`, `TagBadge`'s `count`, the drag overlay too). The delete confirm reads the same number. Before, every badge called `useItemCountByTag`, so in cloud the page sent one `ItemCountByTag` per tag, and again on every catalog change. The tag detail page still uses `useItemCountByTag` for its one tag. E2E: `e2e/tests/settings/tags.spec.ts`, *user sees every tag count on the tags page from one request* (cloud). Design: `docs/features/tags/2026-12-05-item-counts-by-tag-design.md`.
+
 **Tag type modification**: Users can change a tag's type in two ways:
 1. **Drag-and-drop** (tags list page `/settings/household/tags`): Drag tag badges between tag type cards. Saves immediately with 5-second undo toast.
 2. **Select dropdown** (tag detail Info tab): Choose tag type from dropdown. Saves with Save button, respects dirty state.
