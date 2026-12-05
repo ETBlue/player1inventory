@@ -51,6 +51,7 @@ import {
   useShelvesQuery,
 } from '@/hooks/useShelves'
 import { useTags } from '@/hooks/useTags'
+import { settingsShelfRows } from '@/lib/entityListOrder'
 import { showSaveError } from '@/lib/saveError'
 import { countSelectedFilters, matchesFilterConfig } from '@/lib/shelfUtils'
 import type { Shelf } from '@/types'
@@ -192,7 +193,9 @@ export function ShelfSettingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   // Split into user shelves (sortable) and virtual unsorted
-  const userShelves = shelves.filter((s) => s.type !== undefined)
+  // `settingsShelfRows` (lib/entityListOrder.ts): the shelf page's switcher
+  // lists the same rows in the same order
+  const userShelves = settingsShelfRows(shelves)
   // The empty state shows when there is nothing to list: no shelf, and no
   // item, so the Unsorted row would only say "0 items". It waits until both
   // lists have loaded, so it never shows for a moment before the rows. In

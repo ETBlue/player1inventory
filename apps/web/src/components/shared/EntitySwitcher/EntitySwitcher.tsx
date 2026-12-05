@@ -124,7 +124,7 @@ export function EntitySwitcher({
             `inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm
             -mx-1 px-1 py-0.5 text-left font-[inherit] text-[length:inherit]
             hover:bg-background-base
-            focus-visible:outline-2 focus-visible:outline-offset-1`,
+            focus-visible:outline-2 focus-visible:-outline-offset-2`,
             className,
           )}
         >

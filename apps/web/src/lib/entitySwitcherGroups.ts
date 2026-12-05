@@ -8,6 +8,7 @@ import type {
   EntitySwitcherGroup,
 } from '@/components/shared/EntitySwitcher'
 import { type NamedRow, rowNames } from '@/lib/catalogNameRows'
+import type { TagListGroup } from '@/lib/entityListOrder'
 
 /** A row with an id and catalog names. */
 export type SwitcherRow = NamedRow & { id: string }
@@ -56,4 +57,25 @@ export function rowSwitcherGroups(
   return [
     { id: 'all', entries: rows.map((row) => switcherEntry(row, displayName)) },
   ]
+}
+
+/**
+ * The switcher of a Settings tag page: one group per tag type, as Settings ›
+ * Tags groups them (`tagListGroups`), with the tag type's name as the
+ * heading. A child tag is indented by its depth. A type with no tag is left
+ * out.
+ */
+export function tagSwitcherGroups(
+  groups: readonly TagListGroup[],
+  displayName: (row: NamedRow) => string,
+): EntitySwitcherGroup[] {
+  return groups
+    .filter((group) => group.tags.length > 0)
+    .map((group) => ({
+      id: group.tagType.id,
+      heading: displayName(group.tagType),
+      entries: group.tags.map((tag) =>
+        switcherEntry(tag, displayName, tag.depth),
+      ),
+    }))
 }

@@ -2,7 +2,6 @@ import {
   createFileRoute,
   Link,
   Outlet,
-  useNavigate,
   useRouter,
 } from '@tanstack/react-router'
 import {
@@ -13,15 +12,18 @@ import {
   SlidersVertical,
   SquareMousePointer,
 } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { Badge } from '@/components/ui/badge'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDetailLeaveGuard } from '@/hooks/useDetailLeaveGuard'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { ShelfLayoutProvider, useShelfLayout } from '@/hooks/useShelfLayout'
-import { useShelfQuery } from '@/hooks/useShelves'
+import { useShelfQuery, useShelvesQuery } from '@/hooks/useShelves'
+import { settingsShelfRows } from '@/lib/entityListOrder'
+import { rowSwitcherGroups } from '@/lib/entitySwitcherGroups'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId')({
   component: ShelfDetailLayout,
@@ -31,52 +33,32 @@ function ShelfDetailLayoutInner() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const { shelfId } = Route.useParams()
-  const navigate = useNavigate()
   const router = useRouter()
   const { data: shelf } = useShelfQuery(shelfId)
+  const { data: allShelves = [] } = useShelvesQuery()
   const { isDirty, saveControl } = useShelfLayout()
   const { goBack } = useAppNavigation('/settings/household/shelves')
 
-  const [showDiscardDialog, setShowDiscardDialog] = useState(false)
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(
-    null,
-  )
+  const guard = useDetailLeaveGuard({ isDirty, goBack })
 
-  const handleTabClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    path: string,
-  ) => {
-    if (isDirty && router.state.location.pathname !== path) {
-      e.preventDefault()
-      setPendingNavigation(path)
-      setShowDiscardDialog(true)
-    }
-  }
-
-  const handleBackClick = () => {
-    if (isDirty) {
-      setPendingNavigation('BACK')
-      setShowDiscardDialog(true)
-    } else {
-      goBack()
-    }
-  }
-
-  const confirmDiscard = () => {
-    if (pendingNavigation) {
-      setShowDiscardDialog(false)
-      if (pendingNavigation === 'BACK') {
-        goBack()
-      } else {
-        navigate({ to: pendingNavigation })
-      }
-      setPendingNavigation(null)
-    }
-  }
-
-  const cancelDiscard = () => {
-    setShowDiscardDialog(false)
-    setPendingNavigation(null)
+  // The title is an entity switcher (design
+  // docs/global/navigation/2026-12-05-entity-switcher-design.md): the shelves
+  // of Settings › Shelves, in that list's order (`settingsShelfRows`). A pick
+  // keeps the tab and replaces the history entry. A filter shelf has a
+  // Filters tab and a selection shelf an Items tab; when the new shelf does
+  // not have the tab, the switch opens its Info tab.
+  const shelfRows = settingsShelfRows(allShelves)
+  const tabSuffix = router.state.location.pathname
+    .slice(`/settings/household/shelves/${shelfId}`.length)
+    .replace(/\/$/, '')
+  const switchTo = (nextId: string) => {
+    const next = shelfRows.find((s) => s.id === nextId)
+    const keepsTab =
+      (tabSuffix === '/filters' && next?.type === 'filter') ||
+      (tabSuffix === '/items' && next?.type === 'selection')
+    guard.switchTo(
+      `/settings/household/shelves/${nextId}${keepsTab ? tabSuffix : ''}`,
+    )
   }
 
   if (!shelf) {
@@ -86,9 +68,18 @@ function ShelfDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={displayName(shelf)}
+        title={
+          <EntitySwitcher
+            kind="shelf"
+            currentId={shelfId}
+            currentLabel={displayName(shelf)}
+            groups={rowSwitcherGroups(shelfRows, displayName)}
+            onSelect={switchTo}
+            nameClassName="capitalize"
+          />
+        }
         icon={<ShelvingUnit className="h-4 w-4 text-foreground-muted" />}
-        onBack={handleBackClick}
+        onBack={guard.back}
         toolbarEnd={
           <>
             {shelf.type !== 'system' && (
@@ -116,7 +107,7 @@ function ShelfDetailLayoutInner() {
                 className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
                 activeProps={{ className: 'border-foreground-muted' }}
                 onClick={(e) =>
-                  handleTabClick(e, `/settings/household/shelves/${shelfId}`)
+                  guard.onTabClick(e, `/settings/household/shelves/${shelfId}`)
                 }
               >
                 <Info className="h-4 w-4" />
@@ -129,7 +120,7 @@ function ShelfDetailLayoutInner() {
                   className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
                   activeProps={{ className: 'border-foreground-muted' }}
                   onClick={(e) =>
-                    handleTabClick(
+                    guard.onTabClick(
                       e,
                       `/settings/household/shelves/${shelfId}/filters`,
                     )
@@ -146,7 +137,7 @@ function ShelfDetailLayoutInner() {
                   className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
                   activeProps={{ className: 'border-foreground-muted' }}
                   onClick={(e) =>
-                    handleTabClick(
+                    guard.onTabClick(
                       e,
                       `/settings/household/shelves/${shelfId}/items`,
                     )
@@ -166,9 +157,9 @@ function ShelfDetailLayoutInner() {
           form's own save and goes where the user pressed only when it
           worked. */}
       <UnsavedChangesDialog
-        open={showDiscardDialog}
-        onCancel={cancelDiscard}
-        onLeave={confirmDiscard}
+        open={guard.dialogOpen}
+        onCancel={guard.cancel}
+        onLeave={guard.confirm}
         saveControl={saveControl}
       />
     </>
@@ -176,8 +167,11 @@ function ShelfDetailLayoutInner() {
 }
 
 function ShelfDetailLayout() {
+  const { shelfId } = Route.useParams()
   return (
-    <ShelfLayoutProvider>
+    // Keyed by the id: a switch to another shelf starts with a clean form and
+    // a clean unsaved-changes state
+    <ShelfLayoutProvider key={shelfId}>
       <ShelfDetailLayoutInner />
     </ShelfLayoutProvider>
   )
