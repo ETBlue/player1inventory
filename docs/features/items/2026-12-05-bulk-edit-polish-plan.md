@@ -160,7 +160,11 @@ test can see the lock ran inside the transaction.
 - read `amountPerPackage` before the settings write is not testable here (amounts and a unit
   change are not sent together); state that it is a negative control.
 - publish `['STOCK']` only → the `LOG` test goes red.
-- move `createMany` outside the transaction → the rollback test goes red.
+- move `createMany` outside the transaction → the rollback test does NOT go red (as
+  built: a throw stops the code before a write placed after the commit). The lock-order
+  test records whether the log write ran inside the transaction, and THAT test goes red.
+  The rollback test goes red when the log store is left out of the fake's rollback
+  stores.
 
 **Commit:** `feat(server): write a stock count log for each bulk amount change`
 
