@@ -89,7 +89,7 @@ Each list has a search box at the top. Search matches every name of a row, in an
 |---|---|
 | one `<h1>` | the button is inside the page `<h1>`. The heading text is the entity name only |
 | the button's name | the entity name (WCAG 2.5.3 Label in Name). Radix adds `aria-haspopup="dialog"` and `aria-expanded` |
-| the hint | "Switch to another shelf" in a `hidden` span, named by `aria-describedby`. Hidden text is not part of the heading's name |
+| the hint | "Switch to another shelf" as the button's `title` (its accessible description, and a tooltip). Not a span: any span in the button is part of the `h1`'s text |
 | the popover | `role="dialog"` with an `aria-label` ("Shelves") |
 | the current entry | a check mark (`aria-hidden`) and a visually hidden "(current)" in the option's text |
 | axe | scan the page closed, then the popover alone (a Radix portal makes a whole-page scan fail `aria-hidden-focus`; see `e2e/CLAUDE.md`) |
@@ -168,3 +168,4 @@ Built on `feature/entity-switcher`, from `develop` at `7a05f8e3`. Not merged, no
 | 5 | (silent) the vendor page title | `normal-case` on the trigger text | a bug found: the vendor page title had the `h1`'s `capitalize`, so "iHerb" showed as "IHerb" |
 | 6 | Pantry Select mode resets | the three detail views are keyed by their id in `routes/index.tsx`; the cart page by its vendor id; each Settings layout provider by its id | a new id on the same route kept React state before |
 | 7 | the cart page state reset | built (`key={vendorId}`), but no test pins it | listed as a known gap |
+| 8 | the hint is a `hidden` span named by `aria-describedby` | the hint is the button's `title` | a `hidden` span inside the button is still part of the `h1`'s text content, so E2E `toHaveText` on the shelf view's `h1` read "Fruit ShelfSwitch to another shelf" (`shelves.spec.ts:256`). A portal to the body fixed that but broke the unmount of whole-app tests (`locationViewer.test.tsx`, "The node to be removed is not a child of this node") |

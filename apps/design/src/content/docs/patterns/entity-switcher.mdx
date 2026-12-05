@@ -55,7 +55,7 @@ Item pages and location pages have no switcher.
 | Part | Rule |
 |---|---|
 | the trigger | the name with a small chevron, a ghost button. It is INSIDE the page `<h1>`, so the page still has one `<h1>` with the entity name |
-| the trigger's name | the entity name only (WCAG 2.5.3 Label in Name). The hint "Switch to another shelf" is its description, not its name |
+| the trigger's name | the entity name only (WCAG 2.5.3 Label in Name). The hint "Switch to another shelf" is its `title`: its description and a tooltip, not its name |
 | on a phone | a long name is cut with "…". The list is at most the screen width minus 2rem, so it fits a 320 px screen |
 | keyboard | Enter or Space opens; type to search; arrow keys move; Enter picks; Esc closes and returns the focus to the name |
 | the list | a popover with `role="dialog"` named "Shelves" (or Vendors, Recipes, Tags, Carts), a search box (`role="combobox"`) and a listbox |
