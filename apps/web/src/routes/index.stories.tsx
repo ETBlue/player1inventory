@@ -975,6 +975,14 @@ export const ShelfDetailView: Story = {
   render: () => <ShelfDetailViewStory />,
 }
 
+// The shelf view on a phone (320 px, Storybook's `mobile1`): two toolbar
+// rows (bulk edit items, design B2). Row 1: the location switcher, Back,
+// the title and the settings link. Row 2: sort, relations, search and Select.
+export const ShelfDetailViewPhone: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  render: () => <ShelfDetailViewStory />,
+}
+
 export const ShelfDetailViewSearchTail: Story = {
   render: () => <ShelfDetailViewSearchTailStory />,
 }

@@ -19,12 +19,16 @@ import { callArgs } from '@/test/narrow'
 import { asPantryDataResult } from '@/test/pantryData'
 import type { PantryItem } from '@/types'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
-import { activeLocationStorageKey } from './useActiveLocation'
+import {
+  ActiveLocationProvider,
+  activeLocationStorageKey,
+} from './useActiveLocation'
 import { useItemSortData } from './useItemSortData'
 import { useItemStocks } from './useItemStocks'
 import {
   useAddItemToLocation,
   useApplyUnitSwitch,
+  useBulkUpdateItems,
   useCartItemCountByItem,
   useCreateItem,
   useDeleteItem,
@@ -76,28 +80,6 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       refetch: () => Promise.resolve(),
     }),
     useGetItemQuery: () => mockUseGetItemQuery(),
-    // The cloud location gate (`useCloudLocationKnown`) reads the location list
-    // to check the active id is real before sending `PantryData` or
-    // `LastPurchaseDates`.
-    // These fixtures pin the ACTIVE location (`ActiveLocationProvider`'s
-    // provider-less fallback, `DEFAULT_LOCATION_ID`), so the gate must see it in
-    // the list or every cloud read here would stay `isLoading`.
-    useGetLocationsQuery: () => ({
-      data: {
-        locations: [
-          {
-            __typename: 'Location',
-            id: DEFAULT_LOCATION_ID,
-            name: 'My Home',
-            order: 0,
-            createdAt: '2026-01-01T00:00:00.000Z',
-            updatedAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-      },
-      loading: false,
-      error: undefined,
-    }),
     // The pantry hooks read `PantryData` now, not `GetItems`. The cloud
     // fixtures below are still written as item lists; `asPantryDataResult`
     // lifts each item's inline stock values into the ItemStock row the join
@@ -119,6 +101,8 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     // dual-mode — a hook cannot sit behind the mode branch, so a local-mode
     // test rendering it would otherwise reach the real Apollo hook.
     useApplyUnitSwitchMutation: () => [mockCloudApplyUnitSwitch, {}],
+    // Mounted in both modes by `useBulkUpdateItems`, for the same reason.
+    useBulkUpdateItemsMutation: () => [vi.fn(), {}],
     useDeleteItemMutation: (options: unknown) => {
       mockUseDeleteItemMutationOptions(options)
       return [mockCloudDelete, {}]
@@ -147,6 +131,22 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // The cloud location gate (`useCloudLocationKnown`) reads the location list
+    // to check the active id is real before sending `PantryData` or
+    // `LastPurchaseDates`.
+    // These fixtures pin the ACTIVE location (`ActiveLocationProvider`'s
+    // provider-less fallback, `DEFAULT_LOCATION_ID`), so the gate must see it in
+    // the list or every cloud read here would stay `isLoading`.
+
+    // Mounted by `ActiveLocationProvider` in every mode (the bulk edit test
+    // that checks the ACTIVE location needs the provider)
+    useGetLocationsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useBootstrapCartsMutation: () => [vi.fn(), {}],
+    useMarkLocationVisitedMutation: () => [vi.fn(), {}],
   }
 })
 
@@ -1116,5 +1116,136 @@ describe('useUpdateItem and the catalog name maps (local mode)', () => {
 
     const stored = await getItem(milk.id)
     expect(stored?.names).toEqual({ en: 'Milk', tw: '牛奶' })
+  })
+})
+
+// Bulk edit (plan task B.2): ONE Dexie transaction, then every family it
+// touched is read again before `mutateAsync` resolves. Asserted through the
+// real reader hooks sharing one QueryClient, as for the unit switch above.
+describe('useBulkUpdateItems (local mode)', () => {
+  beforeEach(async () => {
+    // `useItem` calls the (skipped) cloud read in every mode
+    mockUseGetItemQuery.mockReturnValue({ data: undefined, loading: false })
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.recipes.clear()
+    await db.locations.clear()
+    localStorage.removeItem('data-mode')
+    localStorage.removeItem(activeLocationStorageKey('local'))
+  })
+
+  it('user saving a bulk edit sees every picked item change once the call resolves', async () => {
+    // Given two items stocked at the active location, read by live hooks
+    const rice = await createItem(
+      { name: 'Rice', tagIds: [], targetQuantity: 3, refillThreshold: 1 },
+      DEFAULT_LOCATION_ID,
+    )
+    const salt = await createItem(
+      { name: 'Salt', tagIds: [], targetQuantity: 2, refillThreshold: 0 },
+      DEFAULT_LOCATION_ID,
+    )
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const { result } = renderHook(
+      () => ({
+        rice: useItem(rice.id),
+        salt: useItem(salt.id),
+        bulk: useBulkUpdateItems(),
+      }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        ),
+      },
+    )
+    await waitFor(() => {
+      expect(result.current.rice.data?.targetQuantity).toBe(3)
+      expect(result.current.salt.data?.targetQuantity).toBe(2)
+    })
+
+    // When one Target is set for both, with no location named
+    await result.current.bulk.mutateAsync({
+      itemIds: [rice.id, salt.id],
+      stock: { targetQuantity: 5 },
+    })
+
+    // Then no read is still running when the call resolves: the screens
+    // read again BEFORE it resolved (the dialog ends Select mode then)
+    expect(queryClient.isFetching()).toBe(0)
+    // And both readers show the new Target, at the ACTIVE location
+    await waitFor(() => {
+      expect(result.current.rice.data?.targetQuantity).toBe(5)
+      expect(result.current.salt.data?.targetQuantity).toBe(5)
+    })
+    expect(
+      (await getItemStock(rice.id, DEFAULT_LOCATION_ID))?.targetQuantity,
+    ).toBe(5)
+  })
+
+  it('user saving a bulk edit with no location named writes at the ACTIVE location, not the default one', async () => {
+    // Given an item stocked at the default location AND at the Cabin, and
+    // the Cabin active (review: a hard-coded DEFAULT_LOCATION_ID must fail)
+    const rice = await createItem(
+      { name: 'Rice', tagIds: [], targetQuantity: 3, refillThreshold: 1 },
+      DEFAULT_LOCATION_ID,
+    )
+    const cabin = await createLocation('Cabin')
+    await upsertItemStock(rice.id, cabin.id, { targetQuantity: 4 })
+    localStorage.setItem(activeLocationStorageKey('local'), cabin.id)
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const { result } = renderHook(() => useBulkUpdateItems(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          <ActiveLocationProvider>{children}</ActiveLocationProvider>
+        </QueryClientProvider>
+      ),
+    })
+
+    // When a Target is saved with no location named
+    await waitFor(async () => {
+      await result.current.mutateAsync({
+        itemIds: [rice.id],
+        stock: { targetQuantity: 9 },
+      })
+      // Then the Cabin row changed, and the default row did not
+      expect((await getItemStock(rice.id, cabin.id))?.targetQuantity).toBe(9)
+    })
+    expect(
+      (await getItemStock(rice.id, DEFAULT_LOCATION_ID))?.targetQuantity,
+    ).toBe(3)
+  })
+
+  it('a refused bulk edit rejects and writes nothing', async () => {
+    // Given an item that is NOT stocked at the active location
+    const rice = await createItem(
+      { name: 'Rice', tagIds: [], targetQuantity: 3, refillThreshold: 1 },
+      DEFAULT_LOCATION_ID,
+    )
+    const elsewhere = await createLocation('Cabin')
+    const salt = await createItem(
+      { name: 'Salt', tagIds: [], targetQuantity: 2, refillThreshold: 0 },
+      elsewhere.id,
+    )
+    const { result } = renderHook(() => useBulkUpdateItems(), {
+      wrapper: createWrapper(),
+    })
+
+    // When both get a Target here
+    await expect(
+      result.current.mutateAsync({
+        itemIds: [rice.id, salt.id],
+        stock: { targetQuantity: 5 },
+      }),
+    ).rejects.toThrow('Not stocked at this location')
+
+    // Then Rice kept its Target
+    expect(
+      (await getItemStock(rice.id, DEFAULT_LOCATION_ID))?.targetQuantity,
+    ).toBe(3)
   })
 })

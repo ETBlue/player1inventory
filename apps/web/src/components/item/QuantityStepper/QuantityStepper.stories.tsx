@@ -91,3 +91,30 @@ export const CustomInputClassName: Story = {
     />
   ),
 }
+
+// A bulk edit where the picked items hold different numbers (design
+// 2026-12-05, B9): the field is empty, with the placeholder "Mixed".
+function MixedHarness() {
+  const [text, setText] = useState('')
+  return (
+    <QuantityStepper
+      value={Number(text) || 0}
+      onStep={(next) => setText(String(next))}
+      step={1}
+      decreaseLabel="Decrease target"
+      increaseLabel="Increase target"
+      mixed={text === ''}
+      inputProps={{
+        'aria-label': 'Target',
+        value: text,
+        onChange: (e) => setText(e.target.value),
+      }}
+    />
+  )
+}
+
+export const Mixed: Story = {
+  name: 'Mixed — bulk edit',
+  args: {} as never,
+  render: () => <MixedHarness />,
+}

@@ -5,10 +5,14 @@ import {
   type RefetchAfterWrite,
   useRefetchAfterWrite,
 } from '@/apollo/refetchAfterWrite'
-import type { UnitSwitchBatchInput } from '@/db/operations'
+import type {
+  BulkUpdateItemsBatchInput,
+  UnitSwitchBatchInput,
+} from '@/db/operations'
 import {
   addItemToLocation,
   applyUnitSwitchBatch,
+  bulkUpdateItemsBatch,
   createItem,
   deleteItem,
   getAllItems,
@@ -21,6 +25,9 @@ import {
   updateItem,
 } from '@/db/operations'
 import type {
+  BulkItemSettingsInput,
+  BulkItemStockInput,
+  BulkUpdateItemsInput,
   CreateItemInput,
   ItemStockInput,
   PantryDataQuery,
@@ -34,6 +41,7 @@ import {
   PantryDataDocument,
   useAddItemToLocationMutation,
   useApplyUnitSwitchMutation,
+  useBulkUpdateItemsMutation,
   useCartItemCountByItemQuery,
   useCreateItemMutation,
   useDeleteItemMutation,
@@ -61,6 +69,7 @@ import {
 } from '@/lib/itemStock'
 import { getCurrentQuantity } from '@/lib/quantityUtils'
 import type { Item, ItemStock, PantryItem, StockFields } from '@/types'
+import { toNamePairs } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import {
   useCloudLocationId,
@@ -1350,6 +1359,170 @@ export function useApplyUnitSwitch() {
   }
 
   return localMutation
+}
+
+// Bulk edit (design docs/features/items/2026-12-05-bulk-edit-items-design.md,
+// sections 6 to 8): many items, one change, ONE transaction in both modes.
+// Local goes through `bulkUpdateItemsBatch` (one Dexie transaction); cloud
+// sends ONE `bulkUpdateItems` mutation (one `prisma.$transaction`).
+//
+// `locationId` is the location of `stock`. Left out, it is the ACTIVE
+// location. It is sent only with `stock`: the server refuses one without the
+// other.
+//
+// No new query, so `QUERIES_BY_KIND` (apollo/liveUpdates.ts) does not
+// change: the server publishes `CATALOG` and `STOCK`, and the queries that
+// read them are listed there already.
+
+/**
+ * The cloud input of a bulk edit. Every key is written out by name, the
+ * same guard as `toCreateItemInput` above: a spread would let a key the
+ * schema does not know through, and the whole request would fail
+ * validation. Exported for its tests.
+ */
+export function toBulkUpdateItemsInput(
+  input: BulkUpdateItemsBatchInput,
+  stockLocationId: string | undefined,
+): BulkUpdateItemsInput {
+  const out: BulkUpdateItemsInput = { itemIds: [...input.itemIds] }
+  const settings = input.settings
+  if (settings) {
+    const sent: BulkItemSettingsInput = {}
+    if (settings.consumable !== undefined) {
+      sent.consumable = settings.consumable
+    }
+    if (settings.consumeAmount !== undefined) {
+      sent.consumeAmount = settings.consumeAmount
+    }
+    if (settings.packageUnitNames !== undefined) {
+      // The whole map; `[]` clears the unit
+      sent.packageUnitNames = toNamePairs(settings.packageUnitNames)
+    }
+    if (settings.expirationMode !== undefined) {
+      sent.expirationMode = settings.expirationMode
+    }
+    // `null` clears these two, so the key decides, not the value
+    if (settings.estimatedDueDays !== undefined) {
+      sent.estimatedDueDays = settings.estimatedDueDays
+    }
+    if (settings.expirationThreshold !== undefined) {
+      sent.expirationThreshold = settings.expirationThreshold
+    }
+    out.settings = sent
+  }
+  if (input.stock && stockLocationId !== undefined) {
+    const stock: BulkItemStockInput = {}
+    if (input.stock.targetQuantity !== undefined) {
+      stock.targetQuantity = input.stock.targetQuantity
+    }
+    if (input.stock.refillThreshold !== undefined) {
+      stock.refillThreshold = input.stock.refillThreshold
+    }
+    if (input.stock.isActive !== undefined) {
+      stock.isActive = input.stock.isActive
+    }
+    out.locationId = stockLocationId
+    out.stock = stock
+  }
+  if (input.perItem) {
+    out.perItem = input.perItem.map((row) => ({
+      itemId: row.itemId,
+      ...(row.targetUnit !== undefined && { targetUnit: row.targetUnit }),
+      ...(row.consumeAmount !== undefined && {
+        consumeAmount: row.consumeAmount,
+      }),
+    }))
+  }
+  if (input.stockConversions) {
+    out.stockConversions = input.stockConversions.map((conversion) => ({
+      itemId: conversion.itemId,
+      locationId: conversion.locationId,
+      quantities: toStockInput(conversion.quantities),
+    }))
+  }
+  if (input.recipeUpdates) {
+    out.recipeUpdates = input.recipeUpdates.map((update) => ({
+      recipeId: update.recipeId,
+      items: update.items.map((recipeItem) => ({
+        itemId: recipeItem.itemId,
+        defaultAmount: recipeItem.defaultAmount,
+      })),
+    }))
+  }
+  return out
+}
+
+export function useBulkUpdateItems() {
+  const queryClient = useQueryClient()
+  const { mode } = useDataMode()
+  const { activeLocationId } = useActiveLocation()
+  const resolveCloudLocationId = useCloudLocationId()
+  const resolveRequiredLocationId = useRequiredCloudLocationId()
+  const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
+
+  const localMutation = useMutation({
+    mutationFn: (input: BulkUpdateItemsBatchInput) =>
+      bulkUpdateItemsBatch({
+        ...input,
+        ...(input.stock && {
+          locationId: input.locationId ?? activeLocationId,
+        }),
+      }),
+    // Returned, so `mutateAsync` resolves only after the screens re-read:
+    // the dialog ends Select mode then (design B19).
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['items'] }),
+        queryClient.invalidateQueries({ queryKey: ['itemStocks'] }),
+        queryClient.invalidateQueries({ queryKey: ['recipes'] }),
+        queryClient.invalidateQueries({ queryKey: ['sort'] }),
+      ]),
+  })
+
+  // Conversions may change EVERY location's row, so the two stock list
+  // fields are evicted, as after a unit switch.
+  const [cloudBulk, { loading: cloudLoading }] = useBulkUpdateItemsMutation({
+    update: (cache) => evictStockLists(cache),
+  })
+
+  if (mode === 'cloud') {
+    const runCloud = async (input: BulkUpdateItemsBatchInput) => {
+      // Resolved at CALL time (see `useCloudLocationId`). With `stock` the
+      // write needs a location; without it, only the refetch below does.
+      const stockLocationId = input.stock
+        ? await resolveRequiredLocationId(input.locationId)
+        : undefined
+      const pantryLocationId =
+        stockLocationId ?? (await resolveCloudLocationId(input.locationId))
+      await cloudBulk({
+        variables: { input: toBulkUpdateItemsInput(input, stockLocationId) },
+      })
+      // The catalog, the pantry's stock rows and the recipe amounts. A
+      // failed read does not reject the write that worked.
+      await refetchAfterWrite([
+        { query: GetItemsDocument },
+        { query: GetRecipesDocument },
+        // Consumable off deletes recipe links, and this tab gets no CATALOG
+        // event of its own (by name: only a mounted count is read again;
+        // the same as `useApplyShelfFilterPicks`)
+        'ItemCountByRecipe',
+        ...(pantryLocationId === undefined
+          ? []
+          : stockListRefetches(pantryLocationId)),
+      ])
+    }
+    return {
+      mutateAsync: runCloud,
+      isPending: cloudLoading || isRefetching,
+    }
+  }
+
+  return {
+    mutateAsync: async (input: BulkUpdateItemsBatchInput) => {
+      await localMutation.mutateAsync(input)
+    },
+    isPending: localMutation.isPending,
+  }
 }
 
 export function useDeleteItem() {

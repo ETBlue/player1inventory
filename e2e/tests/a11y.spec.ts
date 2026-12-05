@@ -8,6 +8,7 @@ import {
   checkDialogA11y,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { seedLocalFixture } from '../helpers/localSeed'
 import { seedRows } from '../helpers/locationSeed'
 import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
@@ -1004,6 +1005,79 @@ async function openTagNameSuggestions(
   ).toBeVisible()
 }
 
+// Bulk edit items, task B.9: Select mode with two picks, the bulk edit
+// dialog with Mixed fields, the converted amounts step and the confirm. Jam
+// and Rice have different targets, so Target and Refill show Mixed; Rice
+// has opened stock and a fractional target, so turning Consumable off opens
+// the converted amounts step. Each dialog has a filled primary button, so
+// `checkDialogA11y` (the known `opacity-90` contrast defect). The cloud
+// member view is scanned in `bulk-edit-items.spec.ts`: this file does not run
+// in `cloud`.
+async function scanBulkEdit(page: import('@playwright/test').Page) {
+  await seedLocalFixture(page, {
+    locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+    vendors: [],
+    items: [
+      { id: 'a11y-bulk-jam', name: 'Jam' },
+      { id: 'a11y-bulk-rice', name: 'Rice' },
+    ],
+    stocks: [
+      {
+        itemId: 'a11y-bulk-jam',
+        location: 'HOME',
+        packedQuantity: 2,
+        targetQuantity: 4,
+        refillThreshold: 1,
+        isActive: true,
+      },
+      {
+        itemId: 'a11y-bulk-rice',
+        location: 'HOME',
+        packedQuantity: 2,
+        unpackedQuantity: 0.5,
+        targetQuantity: 2.5,
+        refillThreshold: 1.5,
+        isActive: true,
+      },
+    ],
+    shelves: [],
+    recipes: [],
+  })
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await page.waitForLoadState('networkidle')
+
+  // 1. Select mode with two picks: the whole page, with the Select bar
+  await pantry.getSelectButton().click()
+  await pantry.getSelectCheckbox('Jam').check()
+  await pantry.getSelectCheckbox('Rice').check()
+  await expect(pantry.getSelectBar()).toContainText('2 selected')
+  await injectAxe(page)
+  await checkA11y(page, undefined, AXE_OPTIONS)
+
+  // 2. The dialog, with Target and Refill Mixed
+  await pantry.getBulkEditButton().click()
+  const dialog = pantry.getBulkEditDialog()
+  await expect(
+    dialog.getByRole('spinbutton', { name: /^Target quantity/ }),
+  ).toHaveAccessibleDescription(/Mixed/)
+  await checkDialogA11y(page, '[role="dialog"]')
+
+  // 3. Consumable off, Update: the converted amounts step
+  await dialog.getByRole('switch', { name: 'Consumable' }).click()
+  await pantry.submitBulkEdit()
+  await expect(pantry.getBulkConversionsDialog()).toBeVisible()
+  await checkDialogA11y(page, '[role="alertdialog"]')
+
+  // 4. Next: the confirm
+  await pantry
+    .getBulkConversionsDialog()
+    .getByRole('button', { name: 'Next', exact: true })
+    .click()
+  await expect(pantry.getBulkConfirmDialog()).toBeVisible()
+  await checkDialogA11y(page, '[role="alertdialog"]')
+}
+
 test.describe('detail page a11y', () => {
   // Item detail page (/items/:id)
   test('user can view item detail page without accessibility violations', async ({
@@ -1264,6 +1338,13 @@ test.describe('detail page a11y', () => {
 
   // Catalog names PR 6 (task P.5), rewritten for the template fill form
   // (task F.12): the template list, the filled Add Item and the Info tab
+  test('user can bulk edit items without accessibility violations', async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    await scanBulkEdit(page)
+  })
+
   test('user can view the template fill without accessibility violations', async ({
     page,
   }) => {
@@ -1852,6 +1933,13 @@ test.describe('dark mode a11y', () => {
     await scanTemplateFill(page)
   })
 
+  test('user can bulk edit items without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    await scanBulkEdit(page)
+  })
+
   test('user can view the tag name suggestion list without accessibility violations in dark mode', async ({
     page,
   }) => {
@@ -1867,6 +1955,13 @@ test.describe('dark mode a11y', () => {
 
 test.describe('mobile viewport a11y', () => {
   test.use({ viewport: { width: 390, height: 844 } }) // iPhone 14 Pro
+
+  test('user can bulk edit items without accessibility violations on mobile', async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    await scanBulkEdit(page)
+  })
 
   test('user can view pantry page without accessibility violations on mobile', async ({
     page,

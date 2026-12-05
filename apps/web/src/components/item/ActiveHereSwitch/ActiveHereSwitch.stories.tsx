@@ -45,3 +45,9 @@ export const Disabled: Story = {
   name: 'Disabled — read only',
   args: { checked: true, showHint: true, disabled: true },
 }
+
+// A bulk edit where the picked items differ (design 2026-12-05, B9).
+export const Mixed: Story = {
+  name: 'Mixed — bulk edit',
+  args: { checked: false, mixed: true },
+}

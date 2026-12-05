@@ -15,6 +15,10 @@ interface ActiveHereSwitchProps {
   // `aria-describedby`. The item Stock tab shows it; the quick edit dialog
   // does not (decision Q2 of the quick edit settings UX design).
   showHint?: boolean
+  // The picked items of a bulk edit differ (design 2026-12-05 bulk edit
+  // items, B9): "Mixed" shows after the label, and the switch names it in
+  // `aria-describedby`. The switch keeps its off look; `checked` is false.
+  mixed?: boolean
   className?: string
 }
 
@@ -28,10 +32,15 @@ export function ActiveHereSwitch({
   onCheckedChange,
   disabled = false,
   showHint = false,
+  mixed = false,
   className,
 }: ActiveHereSwitchProps) {
   const { t } = useTranslation()
   const hintId = useId()
+  const mixedId = useId()
+  const describedBy =
+    [showHint && hintId, mixed && mixedId].filter(Boolean).join(' ') ||
+    undefined
 
   return (
     <div className={cn('space-y-1', className)}>
@@ -41,11 +50,16 @@ export function ActiveHereSwitch({
           checked={checked}
           onCheckedChange={onCheckedChange}
           disabled={disabled}
-          {...(showHint ? { 'aria-describedby': hintId } : {})}
+          {...(describedBy ? { 'aria-describedby': describedBy } : {})}
         />
         <Label htmlFor={id} className="cursor-pointer">
           {t('items.form.isActive.label')}
         </Label>
+        {mixed && (
+          <span id={mixedId} className="text-xs text-foreground-muted">
+            {t('pantry.bulkEdit.mixed')}
+          </span>
+        )}
       </div>
       {showHint && (
         <p id={hintId} className="text-xs text-foreground-muted">

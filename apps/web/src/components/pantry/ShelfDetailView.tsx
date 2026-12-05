@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpFromLine, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
@@ -10,9 +11,12 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { SelectModeBar } from '@/components/pantry/SelectModeBar'
+import { SelectModeButton } from '@/components/pantry/SelectModeButton'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
+import { Toolbar } from '@/components/shared/Toolbar'
 import { ShelfFilterPicksDialog } from '@/components/shelf/ShelfFilterPicksDialog'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems } from '@/hooks'
@@ -33,6 +37,7 @@ import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
+import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
@@ -181,6 +186,10 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
       return item ? [item] : []
     })
   }, [isUnsorted, shelf, allItems, allShelves, recipes, tags])
+
+  // Select mode (bulk edit items, design B3 to B7). Every item of this group
+  // stocked here can be picked, also one a search hides now (owner answer O3).
+  const bulk = usePantryBulkEdit(inShelfItems)
 
   const sortedInShelfItems = useMemo((): PantryItem[] => {
     return sortItems(
@@ -598,8 +607,45 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   }
 
   return (
-    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+    <div className="h-[100cqh] grid grid-rows-[auto_1fr_auto]">
       <div>
+        {/* Two rows (bulk edit items, design B2, owner Q1). Row 1: the
+            location switcher (phone), Back, the title and the settings link.
+            Row 2: the item list toolbar (sort, relations, search). */}
+        <Toolbar className="border-b-1">
+          {/* Leftmost, ahead of the back button — the placement every
+              other toolbar uses (shopping, cooking, pantry group views). */}
+          <LocationSwitcher className="lg:hidden" />
+          <Button
+            variant="neutral-ghost"
+            size="icon"
+            className="lg:w-auto lg:mr-3 flex-shrink-0"
+            onClick={() => navigate({ to: '/', search: { groupBy: 'shelf' } })}
+            aria-label={t('common.goBack')}
+          >
+            <ArrowLeft />
+            <span className="hidden lg:inline">{t('common.goBack')}</span>
+          </Button>
+          <h1 className="flex-1 min-w-0 text-base font-regular truncate capitalize">
+            {shelfName}
+          </h1>
+          {!isUnsorted && (
+            <Link
+              to="/settings/household/shelves/$shelfId"
+              params={{ shelfId }}
+              aria-label={t('pantry.shelfCard.settings')}
+            >
+              <Button
+                variant="neutral-ghost"
+                size="icon"
+                tabIndex={-1}
+                aria-hidden={true}
+              >
+                <Settings />
+              </Button>
+            </Link>
+          )}
+        </Toolbar>
         <ItemListToolbar
           className="border-b-1"
           sortBy={sortBy}
@@ -619,44 +665,13 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           createReadOnlyNote={createReadOnlyNote}
           hasExactMatch={hasExactGlobalMatch}
           isCreating={addCreatedToShelfWrite.isPending}
-          leading={
-            <>
-              {/* Leftmost, ahead of the back button — the placement every
-                  other toolbar uses (shopping, cooking, pantry group views). */}
-              <LocationSwitcher className="lg:hidden" />
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                className="lg:w-auto lg:mr-3 flex-shrink-0"
-                onClick={() =>
-                  navigate({ to: '/', search: { groupBy: 'shelf' } })
-                }
-                aria-label={t('common.goBack')}
-              >
-                <ArrowLeft />
-                <span className="hidden lg:inline">{t('common.goBack')}</span>
-              </Button>
-              <h1 className="text-base font-regular truncate capitalize">
-                {shelfName}
-              </h1>
-            </>
-          }
         >
-          {!isUnsorted && (
-            <Link
-              to="/settings/household/shelves/$shelfId"
-              params={{ shelfId }}
-              aria-label={t('pantry.shelfCard.settings')}
-            >
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                tabIndex={-1}
-                aria-hidden={true}
-              >
-                <Settings />
-              </Button>
-            </Link>
+          {/* Select mode writes stock here: the location right (design B3) */}
+          {canEditHere && (
+            <SelectModeButton
+              active={bulk.active}
+              onToggle={bulk.active ? bulk.end : bulk.start}
+            />
           )}
         </ItemListToolbar>
       </div>
@@ -688,6 +703,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                 {...(canEditHere && {
                   onQuickUpdate: () => setQuickUpdateItemId(item.id),
                 })}
+                {...bulk.cardProps(item)}
               />
             )
 
@@ -772,6 +788,27 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           )}
         </div>
       </div>
+      {bulk.active && (
+        <SelectModeBar
+          count={bulk.pickedIds.length}
+          // The shown main and "Inactive here" rows; never the search tail
+          // (design B4, B6)
+          onSelectAllShown={() =>
+            bulk.selectAllShown(displayedInShelfItems.map((item) => item.id))
+          }
+          onCancel={bulk.end}
+          onEdit={bulk.openDialog}
+        />
+      )}
+      {bulk.dialogOpen && (
+        <BulkEditDialog
+          items={bulk.pickedItems}
+          isOpen={true}
+          onClose={bulk.closeDialog}
+          access={bulk.access}
+          onSave={bulk.onSave}
+        />
+      )}
       <NewItemDialog
         {...addItemDialog.dialogProps}
         // No navigation: the new item shows on this shelf

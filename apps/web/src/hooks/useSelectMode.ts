@@ -1,0 +1,55 @@
+import { useCallback, useMemo, useState } from 'react'
+
+/**
+ * Select mode of an item list (bulk edit items, design
+ * docs/features/items/2026-12-05-bulk-edit-items-design.md, B5 to B7).
+ *
+ * Page state, not URL state: leaving the page ends it.
+ *
+ * `existingIds`: every item the list could pick (the items stocked at the
+ * active location), NOT only the shown ones. A pick hidden by a later filter
+ * or search stays picked (owner answer O3). A picked item that is deleted
+ * (another tab, a live update) leaves the picks: `pickedIds` holds only ids
+ * that still exist.
+ */
+export function useSelectMode(existingIds: readonly string[] | undefined) {
+  const [active, setActive] = useState(false)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
+
+  const existing = useMemo(
+    () => (existingIds ? new Set(existingIds) : undefined),
+    [existingIds],
+  )
+  const pickedIds = useMemo(
+    () => [...picked].filter((id) => !existing || existing.has(id)),
+    [picked, existing],
+  )
+
+  const start = useCallback(() => {
+    setPicked(new Set())
+    setActive(true)
+  }, [])
+  // Cancel, and the end after a save (B19): Select mode ends, the picks go.
+  const end = useCallback(() => {
+    setActive(false)
+    setPicked(new Set())
+  }, [])
+  const toggle = useCallback((id: string) => {
+    setPicked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+  // B6: adds every shown row; picks that are not shown stay.
+  const selectAllShown = useCallback((shownIds: readonly string[]) => {
+    setPicked((current) => new Set([...current, ...shownIds]))
+  }, [])
+  const isPicked = useCallback(
+    (id: string) => picked.has(id) && (!existing || existing.has(id)),
+    [picked, existing],
+  )
+
+  return { active, pickedIds, start, end, toggle, selectAllShown, isPicked }
+}

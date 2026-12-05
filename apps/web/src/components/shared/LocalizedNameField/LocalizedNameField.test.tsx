@@ -566,3 +566,26 @@ describe('LocalizedNameField: the description line and the controlled fold', () 
     expect(details).toHaveAttribute('open')
   })
 })
+
+describe('LocalizedNameField with Mixed values', () => {
+  it('user sees the "Mixed" placeholder and hears it as the description', () => {
+    // Given the picked items hold different units (bulk edit, design B9)
+    render(
+      <LocalizedNameField
+        id="unit"
+        label="Package Unit"
+        value={{}}
+        onChange={vi.fn()}
+        required={false}
+        placeholder="e.g. bottle"
+        mixed
+      />,
+    )
+
+    // Then "Mixed" wins over the caller's placeholder, and is the description
+    const mixed = i18n.t('pantry.bulkEdit.mixed')
+    const input = screen.getByLabelText('Package Unit')
+    expect(input).toHaveAttribute('placeholder', mixed)
+    expect(input).toHaveAccessibleDescription(mixed)
+  })
+})

@@ -10,7 +10,11 @@ import {
 function Controlled(
   props: Pick<
     ExpirationFieldsProps,
-    'expirationMode' | 'estimatedDueDays' | 'expirationThreshold' | 'readOnly'
+    | 'expirationMode'
+    | 'estimatedDueDays'
+    | 'expirationThreshold'
+    | 'readOnly'
+    | 'mixed'
   >,
 ) {
   const [mode, setMode] = useState<ExpirationMode>(props.expirationMode)
@@ -31,6 +35,7 @@ function Controlled(
         expirationThreshold={threshold}
         onExpirationThresholdChange={setThreshold}
         readOnly={props.readOnly}
+        mixed={props.mixed}
       />
     </div>
   )
@@ -75,5 +80,14 @@ export const ReadOnly: Story = {
     estimatedDueDays: '7',
     expirationThreshold: '2',
     readOnly: true,
+  },
+}
+
+// A bulk edit where the picked items use different modes and warnings
+// (design 2026-12-05, B9): the select says "Mixed", and only "Warning in"
+// shows, empty, with the placeholder "Mixed".
+export const Mixed: Story = {
+  args: {
+    mixed: { expirationMode: true, expirationThreshold: true },
   },
 }

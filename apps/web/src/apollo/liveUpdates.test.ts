@@ -170,10 +170,13 @@ describe('QUERIES_BY_KIND', () => {
     ])
   })
 
-  it('STOCK refetches the two stock queries and the activity log', () => {
+  it('STOCK refetches the three stock queries and the activity log', () => {
+    // `AllItemStocks` since bulk edit items task B.5: the bulk edit dialog
+    // watches it while open, so its converted amounts follow another tab
     expect(QUERIES_BY_KIND.STOCK).toEqual([
       'PantryData',
       'ItemStocksForItem',
+      'AllItemStocks',
       'HouseholdActivity',
     ])
   })

@@ -2,11 +2,14 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { SelectModeBar } from '@/components/pantry/SelectModeBar'
+import { SelectModeButton } from '@/components/pantry/SelectModeButton'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -20,6 +23,7 @@ import {
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useShowStock } from '@/hooks/useShowStock'
@@ -62,6 +66,10 @@ export function PantryListView() {
   const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
   const [newItemOpen, setNewItemOpen] = useState(false)
   const [newItemInitialName, setNewItemInitialName] = useState('')
+
+  // Select mode (bulk edit items, design B3 to B7). Every stocked-here item
+  // can be picked, also one a search or filter hides now (owner answer O3).
+  const bulk = usePantryBulkEdit(items)
 
   const handleCreateFromSearch = (query: string) => {
     setNewItemInitialName(query)
@@ -259,7 +267,7 @@ export function PantryListView() {
   }
 
   return (
-    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+    <div className="h-[100cqh] grid grid-rows-[auto_1fr_auto]">
       <div>
         <ItemListToolbar
           sortBy={sortBy}
@@ -269,6 +277,7 @@ export function PantryListView() {
             setSortDirection(direction)
           }}
           isRelationsToggleEnabled
+          stackOnPhone
           items={items}
           className="border-b"
           onCreateFromSearch={
@@ -299,6 +308,14 @@ export function PantryListView() {
             </>
           }
         >
+          {/* Select mode writes stock here, so it needs the location right
+              (design B3; a household member may use it, owner answer O4) */}
+          {canEditHere && (
+            <SelectModeButton
+              active={bulk.active}
+              onToggle={bulk.active ? bulk.end : bulk.start}
+            />
+          )}
           {/* Adding stocks an item here: a location write (H5 task F.6) */}
           {canEditHere && (
             <Button
@@ -397,6 +414,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                {...bulk.cardProps(item)}
               />
             ))}
 
@@ -427,6 +445,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                {...bulk.cardProps(item)}
               />
             ))}
 
@@ -457,6 +476,27 @@ export function PantryListView() {
           />
         )}
       </div>
+      {bulk.active && (
+        <SelectModeBar
+          count={bulk.pickedIds.length}
+          // The main rows and the "Inactive here" rows; never the search
+          // tail, whose rows are not stocked here (design B4, B6)
+          onSelectAllShown={() =>
+            bulk.selectAllShown(sortedItems.map((item) => item.id))
+          }
+          onCancel={bulk.end}
+          onEdit={bulk.openDialog}
+        />
+      )}
+      {bulk.dialogOpen && (
+        <BulkEditDialog
+          items={bulk.pickedItems}
+          isOpen={true}
+          onClose={bulk.closeDialog}
+          access={bulk.access}
+          onSave={bulk.onSave}
+        />
+      )}
       <NewItemDialog
         open={newItemOpen}
         onOpenChange={setNewItemOpen}

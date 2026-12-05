@@ -396,3 +396,81 @@ describe('StockSettingsFields', () => {
     })
   })
 })
+
+describe('StockSettingsFields with Mixed values', () => {
+  it('user sees and hears "Mixed" on each field the picked items differ in', () => {
+    // Given the three settings differ across the picked items (bulk edit, B9)
+    renderFields({
+      consumable: false,
+      packageUnitNames: {},
+      consumeAmount: 0,
+      consumeAmountInputProps: {
+        value: '',
+        onChange: vi.fn(),
+        onBlur: vi.fn(),
+      },
+      consumeAmountUnit: undefined,
+      mixed: { consumable: true, packageUnit: true, consumeAmount: true },
+    })
+
+    // Then the switch shows "Mixed" after its label, in its description
+    const consumable = screen.getByRole('switch', { name: 'Consumable' })
+    expect(consumable).toHaveAccessibleDescription(/Mixed$/)
+    // And both fields have the placeholder and the description
+    const packageUnit = screen.getByLabelText('Package Unit')
+    expect(packageUnit).toHaveAttribute('placeholder', 'Mixed')
+    expect(packageUnit).toHaveAccessibleDescription('Mixed')
+    const consumeAmount = screen.getByLabelText(/amount per consume/i)
+    expect(consumeAmount).toHaveAttribute('placeholder', 'Mixed')
+    expect(consumeAmount).toHaveAccessibleDescription('Mixed')
+  })
+
+  it('user sees no "Mixed" without the prop', () => {
+    renderFields()
+    expect(screen.queryByText('Mixed')).not.toBeInTheDocument()
+    expect(
+      screen.getByLabelText('Package Unit'),
+    ).not.toHaveAccessibleDescription()
+  })
+})
+
+describe('StockSettingsFields in a bulk edit (design B10, B12)', () => {
+  it('user sees Amount per Consume off, with the note that says why', () => {
+    // Given the consume amount turned off with a note
+    renderFields({
+      consumeAmountDisabled: true,
+      consumeAmountNote: 'Change Consumable first. Then change the numbers.',
+    })
+
+    // Then the field and both buttons are off, and the field names the note
+    const field = screen.getByLabelText(/amount per consume/i)
+    expect(field).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /increase consume amount/i }),
+    ).toBeDisabled()
+    expect(field).toHaveAccessibleDescription(
+      /change consumable first\. then change the numbers\./i,
+    )
+    // The other two fields stay on
+    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeEnabled()
+  })
+
+  it('user sees a control the caller puts after each field', () => {
+    renderFields({
+      fieldEnd: {
+        consumable: <button type="button">Reset Consumable</button>,
+        packageUnit: <button type="button">Reset Package Unit</button>,
+        consumeAmount: <button type="button">Reset Amount</button>,
+      },
+    })
+    expect(
+      screen.getByRole('button', { name: 'Reset Consumable' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Reset Package Unit' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Reset Amount' }),
+    ).toBeInTheDocument()
+  })
+})

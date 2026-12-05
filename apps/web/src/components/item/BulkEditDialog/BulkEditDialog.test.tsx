@@ -1,0 +1,878 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { BulkUpdateItemsBatchInput } from '@/db/operations'
+import type { BulkEditAccess } from '@/hooks/useBulkItemEdit'
+import type { BulkItem } from '@/lib/bulkItemEdit'
+import { BulkLimitError, MAX_BULK_CONVERSIONS } from '@/lib/bulkUpdateErrors'
+import {
+  bulkItem,
+  editableAccess,
+  gramsItem,
+  HOME,
+  memberAccess,
+  OFFICE,
+  stockRow,
+} from '@/test/bulkEditAccess'
+import { callArgs } from '@/test/narrow'
+import { BulkEditDialog } from '.'
+
+function renderDialog({
+  items,
+  access = editableAccess(),
+  onSave = vi.fn(async (_input: BulkUpdateItemsBatchInput) => {}),
+}: {
+  items: BulkItem[]
+  access?: BulkEditAccess
+  onSave?: (input: BulkUpdateItemsBatchInput) => Promise<void>
+}) {
+  const onClose = vi.fn()
+  render(
+    <BulkEditDialog
+      items={items}
+      isOpen
+      onClose={onClose}
+      access={access}
+      onSave={onSave}
+    />,
+  )
+  return { onSave, onClose }
+}
+
+// Three items that differ in every field the dialog shows
+const DIFFERENT = [
+  bulkItem('rice', {
+    targetQuantity: 2,
+    refillThreshold: 1,
+    isActive: true,
+    consumable: true,
+    consumeAmount: 1,
+    packageUnitNames: { en: 'bag' },
+    expirationMode: 'disabled',
+    expirationThreshold: 2,
+  }),
+  bulkItem('salt', {
+    targetQuantity: 3,
+    refillThreshold: 2,
+    isActive: false,
+    consumable: false,
+    consumeAmount: 2,
+    packageUnitNames: { en: 'box' },
+    expirationMode: 'date',
+    expirationThreshold: 3,
+  }),
+  bulkItem('flour', {
+    targetQuantity: 4,
+    refillThreshold: 0,
+    isActive: true,
+    consumable: true,
+    consumeAmount: 3,
+    packageUnitNames: { en: 'sack' },
+    expirationMode: 'days from purchase',
+    estimatedDueDays: 30,
+    expirationThreshold: 4,
+  }),
+]
+
+const refillField = () =>
+  screen.getByRole('spinbutton', { name: /refill threshold/i })
+const targetField = () =>
+  screen.getByRole('spinbutton', { name: /target quantity/i })
+const updateButton = () => screen.getByRole('button', { name: 'Update' })
+
+async function pressUpdateAndApply(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(updateButton())
+  const confirm = await screen.findByRole('alertdialog')
+  await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+}
+
+describe('BulkEditDialog', () => {
+  it('user sees the title with the count and three sections', () => {
+    renderDialog({ items: DIFFERENT })
+    expect(
+      screen.getByRole('heading', { name: 'Edit 3 items' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'At Home' })).toBeInTheDocument()
+    expect(screen.getByText('Only at Home.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Advanced Stock Settings' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees Mixed in a field where the picked items differ', () => {
+    renderDialog({ items: DIFFERENT })
+    // A Mixed number field is empty, with the placeholder and the
+    // description "Mixed" (a placeholder is not a label)
+    expect(refillField()).toHaveValue(null)
+    expect(refillField()).toHaveAttribute('placeholder', 'Mixed')
+    expect(refillField()).toHaveAccessibleDescription(/mixed/i)
+    expect(
+      screen.getByRole('switch', { name: 'Consumable' }),
+    ).toHaveAccessibleDescription(/mixed/i)
+  })
+
+  it('user who changes only Refill sends only Refill, at the active location', async () => {
+    // Given three items that differ in every field
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({ items: DIFFERENT })
+
+    // When Refill is set to 4 and Update, then Apply, is pressed
+    await user.type(refillField(), '4')
+    await pressUpdateAndApply(user)
+
+    // Then the save gets the ids, the location and Refill, and nothing else
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0]).toStrictEqual({
+      itemIds: ['rice', 'salt', 'flour'],
+      stock: { refillThreshold: 4 },
+      locationId: HOME,
+    })
+  })
+
+  it('user can put a changed field back to "not changed" with Reset', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items: DIFFERENT })
+
+    // Given Refill changed
+    await user.type(refillField(), '4')
+    expect(updateButton()).toBeEnabled()
+
+    // When Reset is pressed
+    await user.click(
+      screen.getByRole('button', { name: 'Reset Refill threshold' }),
+    )
+
+    // Then the field is Mixed again, and there is nothing to update
+    expect(refillField()).toHaveValue(null)
+    expect(refillField()).toHaveAttribute('placeholder', 'Mixed')
+    expect(updateButton()).toBeDisabled()
+    expect(
+      screen.queryByRole('button', { name: 'Reset Refill threshold' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user sees the three numbers off with a note for items in g and ml', () => {
+    renderDialog({
+      items: [
+        gramsItem('flour'),
+        gramsItem('milk', { measurementUnitNames: { en: 'ml' } }),
+      ],
+    })
+    expect(targetField()).toBeDisabled()
+    expect(refillField()).toBeDisabled()
+    expect(
+      screen.getByRole('spinbutton', { name: /amount per consume/i }),
+    ).toBeDisabled()
+    expect(targetField()).toHaveAccessibleDescription(
+      /tracked in different units/i,
+    )
+  })
+
+  it('user can set one Target for a bag item and a bottle item (packs)', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [
+        bulkItem('rice', { packageUnitNames: { en: 'bag' } }),
+        bulkItem('juice', { packageUnitNames: { en: 'bottle' } }),
+      ],
+    })
+    // The label says "packs": the package names differ
+    expect(targetField()).toBeEnabled()
+    expect(screen.getAllByText('(packs)').length).toBeGreaterThan(0)
+
+    await user.clear(targetField())
+    await user.type(targetField(), '5')
+    await pressUpdateAndApply(user)
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0].stock).toStrictEqual({
+      targetQuantity: 5,
+    })
+  })
+
+  it('user who changes Consumable sees the numbers turned off, and the typed number dropped', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [bulkItem('rice'), bulkItem('salt')],
+    })
+
+    // Given a Target typed first
+    await user.clear(targetField())
+    await user.type(targetField(), '9')
+
+    // When Consumable is changed
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+
+    // Then the numbers are off with the note, and the Target is not changed
+    expect(targetField()).toBeDisabled()
+    expect(targetField()).toHaveValue(2)
+    expect(targetField()).toHaveAccessibleDescription(
+      /change consumable first/i,
+    )
+
+    // And the save sends no number
+    await pressUpdateAndApply(user)
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const input = callArgs(vi.mocked(onSave).mock, 0)[0]
+    expect(input.stock).toBeUndefined()
+    expect(input.settings).toStrictEqual({ consumable: false })
+  })
+
+  it('a household member sees only "At {location}" and the note, and no catalog field', () => {
+    renderDialog({ items: DIFFERENT, access: memberAccess() })
+
+    // Something present first: the location section and its fields
+    expect(screen.getByRole('heading', { name: 'At Home' })).toBeInTheDocument()
+    expect(refillField()).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Only a household owner or manager can change item settings.',
+      ),
+    ).toBeInTheDocument()
+    // Then the catalog sections are not in the DOM at all
+    expect(
+      screen.queryByRole('switch', { name: 'Consumable' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Stock Settings' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Advanced Stock Settings' }),
+    ).not.toBeInTheDocument()
+  })
+
+  describe('Consumable off with converted amounts (B13, B14)', () => {
+    // An item in grams with a fraction of a pack at two locations
+    const flour = gramsItem('flour')
+    const stocks = new Map([
+      [
+        'flour',
+        [
+          stockRow('flour', HOME, {
+            unpackedQuantity: 250,
+            targetQuantity: 750,
+            refillThreshold: 250,
+          }),
+          stockRow('flour', OFFICE, {
+            unpackedQuantity: 0,
+            targetQuantity: 1250,
+            refillThreshold: 500,
+          }),
+        ],
+      ],
+    ])
+
+    it('user sees the converted amounts of every location, then the confirm', async () => {
+      const user = userEvent.setup()
+      const { onSave } = renderDialog({
+        items: [flour, bulkItem('rice')],
+        access: editableAccess({ stocksByItem: stocks }),
+      })
+
+      // When Consumable is turned off and Update is pressed
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+
+      // Then the step lists the item, with one row per location
+      const step = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      expect(
+        within(step).getByRole('heading', { name: 'flour' }),
+      ).toBeInTheDocument()
+      expect(
+        within(step).getByRole('spinbutton', {
+          name: /new target quantity at home/i,
+        }),
+      ).toHaveValue(2)
+      expect(
+        within(step).getByRole('spinbutton', {
+          name: /new target quantity at office/i,
+        }),
+      ).toHaveValue(3)
+
+      // When the Office target is changed and Next, then Apply, is pressed
+      const office = within(step).getByRole('spinbutton', {
+        name: /new target quantity at office/i,
+      })
+      await user.clear(office)
+      await user.type(office, '4')
+      await user.click(within(step).getByRole('button', { name: 'Next' }))
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Change 2 items?',
+      })
+      await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+
+      // Then every row is sent, with the typed number, and flour moves to
+      // packages
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      const input = callArgs(vi.mocked(onSave).mock, 0)[0]
+      expect(input.settings).toStrictEqual({ consumable: false })
+      expect(input.perItem).toStrictEqual([
+        { itemId: 'flour', targetUnit: 'package', consumeAmount: 0.2 },
+      ])
+      expect(input.stockConversions).toStrictEqual([
+        {
+          itemId: 'flour',
+          locationId: HOME,
+          quantities: {
+            unpackedQuantity: 0,
+            targetQuantity: 2,
+            refillThreshold: 1,
+          },
+        },
+        {
+          itemId: 'flour',
+          locationId: OFFICE,
+          quantities: {
+            unpackedQuantity: 0,
+            targetQuantity: 4,
+            refillThreshold: 1,
+          },
+        },
+      ])
+    })
+
+    it('user who tries again after a failed save finds the numbers typed in the step (review L4)', async () => {
+      // Given a save that fails
+      const user = userEvent.setup()
+      const onSave = vi.fn(async () => {
+        throw new Error('refused')
+      })
+      renderDialog({
+        items: [flour, bulkItem('rice')],
+        access: editableAccess({ stocksByItem: stocks }),
+        onSave,
+      })
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+      const step = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      const office = within(step).getByRole('spinbutton', {
+        name: /new target quantity at office/i,
+      })
+      await user.clear(office)
+      await user.type(office, '4')
+      await user.click(within(step).getByRole('button', { name: 'Next' }))
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Change 2 items?',
+      })
+      await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+      expect(
+        await screen.findByText('Could not save the change. Please try again.'),
+      ).toBeInTheDocument()
+
+      // When Update is pressed again
+      await user.click(updateButton())
+
+      // Then the Office target is still the typed 4, not the suggestion 3
+      const again = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      expect(
+        within(again).getByRole('spinbutton', {
+          name: /new target quantity at office/i,
+        }),
+      ).toHaveValue(4)
+    })
+
+    it('user who presses Next lands on the confirm, with the focus in it (review L5)', async () => {
+      const user = userEvent.setup()
+      renderDialog({
+        items: [flour, bulkItem('rice')],
+        access: editableAccess({ stocksByItem: stocks }),
+      })
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+      const step = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      await user.click(within(step).getByRole('button', { name: 'Next' }))
+
+      // The confirm's Cancel has the focus: Enter right away never applies
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Change 2 items?',
+      })
+      await waitFor(() =>
+        expect(
+          within(confirm).getByRole('button', { name: 'Cancel' }),
+        ).toHaveFocus(),
+      )
+    })
+
+    it('a location the person may only view locks the step', async () => {
+      const user = userEvent.setup()
+      renderDialog({
+        items: [flour],
+        access: editableAccess({
+          stocksByItem: stocks,
+          canEditLocation: (id) => id !== OFFICE,
+        }),
+      })
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+
+      const step = await screen.findByRole('alertdialog', {
+        name: 'Converted amounts',
+      })
+      expect(
+        within(step).getByText(
+          'You can view this location, but not change it.',
+        ),
+      ).toBeInTheDocument()
+      expect(within(step).getByRole('button', { name: 'Next' })).toBeDisabled()
+    })
+  })
+
+  it('user sees the groups and every picked name in the confirm; 12 items show 10 and "and 2 more"', async () => {
+    const user = userEvent.setup()
+    const items = Array.from({ length: 12 }, (_, i) =>
+      bulkItem(`item ${String(i + 1).padStart(2, '0')}`),
+    )
+    renderDialog({ items })
+
+    // Given a location field and a catalog field changed (not Refill: a
+    // Consumable change drops a typed number, B12)
+    await user.click(screen.getByRole('switch', { name: 'Active here' }))
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    await user.click(updateButton())
+
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('This changes 12 items.')).toBeVisible()
+    // The "At Home" group says it is only at Home; the catalog group says
+    // every location
+    expect(
+      within(confirm).getByRole('heading', { name: 'At Home' }),
+    ).toBeInTheDocument()
+    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(
+      within(confirm).getByRole('heading', { name: 'Stock Settings' }),
+    ).toBeInTheDocument()
+    expect(within(confirm).getByText('In every location.')).toBeInTheDocument()
+    // The names: the first 10, then "and 2 more"
+    const names = within(confirm).getByRole('list', { name: 'Items' })
+    expect(within(names).getAllByRole('listitem')).toHaveLength(11)
+    expect(within(names).getByText('item 10')).toBeInTheDocument()
+    expect(within(names).queryByText('item 11')).not.toBeInTheDocument()
+    expect(within(names).getByText('and 2 more')).toBeInTheDocument()
+  })
+
+  it('Update is off while the recipes are loading', async () => {
+    const user = userEvent.setup()
+    renderDialog({
+      items: DIFFERENT,
+      access: editableAccess({ recipes: undefined }),
+    })
+    await user.type(refillField(), '4')
+    // Something changed, but the reads are not done
+    expect(
+      screen.getByRole('button', { name: 'Reset Refill threshold' }),
+    ).toBeInTheDocument()
+    expect(updateButton()).toBeDisabled()
+  })
+
+  // The dialog's `isOpen` belongs to the caller, so "the dialog stays open"
+  // cannot fail here; what the dialog itself decides is the message and the
+  // kept values (review of tasks B.5 and B.6).
+  it('a failed save shows a message and keeps the typed values', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async () => {
+      throw new Error('refused')
+    })
+    renderDialog({ items: DIFFERENT, onSave })
+
+    await user.type(refillField(), '4')
+    await pressUpdateAndApply(user)
+
+    expect(
+      await screen.findByText('Could not save the change. Please try again.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(refillField()).toHaveValue(4)
+    expect(updateButton()).toBeEnabled()
+  })
+
+  it('user applies to the items the confirm shows, even when one leaves the list meanwhile (review M2)', async () => {
+    // Given Refill changed for rice, salt and flour, and the confirm open
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_input: BulkUpdateItemsBatchInput) => {})
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      access: editableAccess(),
+      onSave,
+    }
+    const { rerender } = render(<BulkEditDialog {...props} items={DIFFERENT} />)
+    await user.type(refillField(), '4')
+    await user.click(updateButton())
+    const confirm = await screen.findByRole('alertdialog')
+
+    // When flour leaves the picked items (a live update) before Apply
+    rerender(<BulkEditDialog {...props} items={DIFFERENT.slice(0, 2)} />)
+
+    // Then the confirm still names flour, and Apply sends what it named
+    expect(within(confirm).getByText('This changes 3 items.')).toBeVisible()
+    expect(within(confirm).getByText('flour')).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(onSave.mock, 0)[0].itemIds).toEqual([
+      'rice',
+      'salt',
+      'flour',
+    ])
+  })
+
+  // Main session review M1 of tasks B.7 and B.8: the location Update took is
+  // the one Apply writes, even when the active location changes meanwhile.
+  it('user applies at the location the confirm showed, even when the active location changes', async () => {
+    // Given Refill changed at Home, and the confirm open
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_input: BulkUpdateItemsBatchInput) => {})
+    const props = { isOpen: true, onClose: vi.fn(), onSave, items: DIFFERENT }
+    const { rerender } = render(
+      <BulkEditDialog {...props} access={editableAccess()} />,
+    )
+    await user.type(refillField(), '4')
+    await user.click(updateButton())
+    const confirm = await screen.findByRole('alertdialog')
+
+    // When the active location becomes Office before Apply
+    rerender(
+      <BulkEditDialog
+        {...props}
+        access={editableAccess({ locationId: OFFICE, locationName: 'Office' })}
+      />,
+    )
+
+    // Then the confirm still names Home, where Apply writes
+    expect(within(confirm).getByText('At Home')).toBeInTheDocument()
+    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(within(confirm).queryByText(/Office/)).toBeNull()
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+
+    // And the save writes at Home
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(onSave.mock, 0)[0].locationId).toBe(HOME)
+  })
+
+  // Main session review L2 of tasks B.7 and B.8
+  it('Update is off when a live update leaves no picked item', async () => {
+    const user = userEvent.setup()
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      access: editableAccess(),
+      onSave: vi.fn(async () => {}),
+    }
+    const { rerender } = render(
+      <BulkEditDialog {...props} items={[bulkItem('rice')]} />,
+    )
+    await user.type(refillField(), '4')
+    expect(updateButton()).toBeEnabled()
+
+    // When the only picked item leaves the list
+    rerender(<BulkEditDialog {...props} items={[]} />)
+
+    // Then Update is off, and no "too large" message shows
+    expect(updateButton()).toBeDisabled()
+    expect(screen.queryByText(/too large/i)).toBeNull()
+  })
+
+  // Main session review L3 of tasks B.7 and B.8
+  it('user sees that the stock is loading until the fresh read answers', () => {
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      onSave: vi.fn(async () => {}),
+      items: [bulkItem('rice')],
+    }
+    const { rerender } = render(
+      <BulkEditDialog
+        {...props}
+        access={editableAccess({ stocksByItem: undefined })}
+      />,
+    )
+    expect(screen.getByText('Loading the stock…')).toBeInTheDocument()
+
+    rerender(<BulkEditDialog {...props} access={editableAccess()} />)
+    expect(screen.queryByText('Loading the stock…')).toBeNull()
+  })
+
+  it('Update is off when the only typed field is a number a live update turned off (review L3)', async () => {
+    // Given Target typed for two items in packages
+    const user = userEvent.setup()
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      access: editableAccess(),
+      onSave: vi.fn(async () => {}),
+    }
+    const { rerender } = render(
+      <BulkEditDialog
+        {...props}
+        items={[bulkItem('rice'), bulkItem('salt')]}
+      />,
+    )
+    await user.type(targetField(), '5')
+    expect(updateButton()).toBeEnabled()
+
+    // When a live update moves one item to g and the other to ml
+    rerender(
+      <BulkEditDialog
+        {...props}
+        items={[
+          gramsItem('rice'),
+          gramsItem('salt', { measurementUnitNames: { en: 'ml' } }),
+        ]}
+      />,
+    )
+
+    // Then the number is off, and there is nothing left to update
+    expect(targetField()).toBeDisabled()
+    expect(updateButton()).toBeDisabled()
+  })
+
+  describe('the expiration fields (review of tasks B.5 and B.6)', () => {
+    async function intoDaysMode(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: /days from purchase/i }),
+      )
+    }
+
+    it('user moving items into days from purchase must type the days when they differ (review L1)', async () => {
+      // Given rice in days mode (7 days) and salt with no expiration (30
+      // stored), so Expires in is Mixed
+      const user = userEvent.setup()
+      const { onSave } = renderDialog({
+        items: [
+          bulkItem('rice', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+          bulkItem('salt', { estimatedDueDays: 30 }),
+        ],
+      })
+
+      // When both move into days from purchase with Expires in left Mixed
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: /days from purchase/i }),
+      )
+
+      // Then Update is off, and the field says why
+      const days = screen.getByRole('spinbutton', { name: /expires in/i })
+      expect(updateButton()).toBeDisabled()
+      expect(days).toHaveAccessibleDescription(
+        expect.stringContaining('Enter the days for these items.'),
+      )
+
+      // When 10 is typed, the save sends it for both
+      await user.type(days, '10')
+      await pressUpdateAndApply(user)
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      expect(callArgs(vi.mocked(onSave).mock, 0)[0].settings).toStrictEqual({
+        expirationMode: 'days from purchase',
+        estimatedDueDays: 10,
+      })
+    })
+
+    // Main session review L1 of tasks B.7 and B.8: a digit typed and
+    // deleted leaves '' in the draft. That must still ask for the days, not
+    // send `estimatedDueDays: null`.
+    it('user who types the days and deletes them must still type the days', async () => {
+      const user = userEvent.setup()
+      renderDialog({
+        items: [
+          bulkItem('rice', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+          bulkItem('salt', { estimatedDueDays: 30 }),
+        ],
+      })
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: /days from purchase/i }),
+      )
+      const days = screen.getByRole('spinbutton', { name: /expires in/i })
+      await user.type(days, '5')
+      await user.clear(days)
+
+      expect(updateButton()).toBeDisabled()
+      expect(days).toHaveAccessibleDescription(
+        expect.stringContaining('Enter the days for these items.'),
+      )
+    })
+
+    it('user leaving days from purchase sends estimatedDueDays: null (B18)', async () => {
+      const user = userEvent.setup()
+      const { onSave } = renderDialog({
+        items: [
+          bulkItem('rice', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+          bulkItem('salt', {
+            expirationMode: 'days from purchase',
+            estimatedDueDays: 7,
+          }),
+        ],
+      })
+      await user.click(
+        screen.getByRole('combobox', { name: 'Calculate Expiration based on' }),
+      )
+      await user.click(
+        await screen.findByRole('option', { name: 'No expiration' }),
+      )
+      await pressUpdateAndApply(user)
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      expect(callArgs(vi.mocked(onSave).mock, 0)[0].settings).toStrictEqual({
+        expirationMode: 'disabled',
+        estimatedDueDays: null,
+      })
+    })
+
+    it('an invalid Expires in keeps Update off and is named by its input', async () => {
+      const user = userEvent.setup()
+      renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
+      await intoDaysMode(user)
+      const days = screen.getByRole('spinbutton', { name: /expires in/i })
+      await user.type(days, '0')
+
+      expect(updateButton()).toBeDisabled()
+      expect(days).toHaveAttribute('aria-invalid', 'true')
+      expect(days).toHaveAccessibleDescription(
+        'Enter a whole number of days, 1 or more.',
+      )
+    })
+
+    it('an invalid Warning in keeps Update off', async () => {
+      const user = userEvent.setup()
+      renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
+      await intoDaysMode(user)
+      await user.type(
+        screen.getByRole('spinbutton', { name: /expires in/i }),
+        '7',
+      )
+      expect(updateButton()).toBeEnabled()
+      await user.type(
+        screen.getByRole('spinbutton', { name: /warning in/i }),
+        '1.5',
+      )
+
+      expect(updateButton()).toBeDisabled()
+      expect(
+        screen.getByRole('spinbutton', { name: /warning in/i }),
+      ).toHaveAttribute('aria-invalid', 'true')
+    })
+  })
+
+  it('user who changes the package unit sends the whole unit map', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [bulkItem('rice'), bulkItem('salt')],
+    })
+    const unit = screen.getByRole('combobox', { name: /^package unit$/i })
+    await user.clear(unit)
+    await user.type(unit, 'tin')
+    await user.keyboard('{Escape}')
+    await pressUpdateAndApply(user)
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0].settings).toStrictEqual({
+      packageUnitNames: { en: 'tin' },
+    })
+  })
+
+  it('user who changes the consume amount also sends the new recipe amounts (B17)', async () => {
+    // Given rice in a recipe, 3 per cook at 1 per consume
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({
+      items: [bulkItem('rice'), bulkItem('salt')],
+      access: editableAccess({
+        recipes: [
+          {
+            id: 'bread',
+            name: 'Bread',
+            names: { en: 'Bread' },
+            items: [{ itemId: 'rice', defaultAmount: 3 }],
+            createdAt: new Date(0),
+            updatedAt: new Date(0),
+          },
+        ],
+      }),
+    })
+
+    // When Amount per Consume is set to 2 (3 snaps to 4)
+    const consume = screen.getByRole('spinbutton', {
+      name: /amount per consume/i,
+    })
+    await user.clear(consume)
+    await user.type(consume, '2')
+    await pressUpdateAndApply(user)
+
+    // Then the input carries the recipe list with its new amount
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const input = callArgs(vi.mocked(onSave).mock, 0)[0]
+    expect(input.settings).toStrictEqual({ consumeAmount: 2 })
+    expect(input.recipeUpdates).toStrictEqual([
+      { recipeId: 'bread', items: [{ itemId: 'rice', defaultAmount: 4 }] },
+    ])
+  })
+
+  describe('the limits (review M1)', () => {
+    const TOO_LARGE =
+      'This edit is too large to save at once. Pick fewer items.'
+
+    it('a save refused for its size says so, not "could not save"', async () => {
+      const user = userEvent.setup()
+      const onSave = vi.fn(async () => {
+        throw new BulkLimitError('Pick 1 to 200 items.')
+      })
+      renderDialog({ items: DIFFERENT, onSave })
+
+      await user.type(refillField(), '4')
+      await pressUpdateAndApply(user)
+
+      expect(await screen.findByText(TOO_LARGE)).toBeInTheDocument()
+      expect(
+        screen.queryByText('Could not save the change. Please try again.'),
+      ).toBeNull()
+    })
+
+    it('Consumable off with more than 1000 stock rows to convert says so and sends nothing', async () => {
+      // Given one item in g with opened stock at 1001 locations
+      const user = userEvent.setup()
+      const rows = Array.from({ length: MAX_BULK_CONVERSIONS + 1 }, (_, i) =>
+        stockRow('flour', `loc-${i}`, { unpackedQuantity: 100 }),
+      )
+      const { onSave } = renderDialog({
+        items: [gramsItem('flour'), gramsItem('rice')],
+        access: editableAccess({
+          stocksByItem: new Map([['flour', rows]]),
+        }),
+      })
+
+      // When Consumable is turned off and Update is pressed
+      await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+      await user.click(updateButton())
+
+      // Then no step opens, the message shows, and nothing is sent
+      expect(await screen.findByText(TOO_LARGE)).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(onSave).not.toHaveBeenCalled()
+    })
+  })
+})

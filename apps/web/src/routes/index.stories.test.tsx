@@ -13,6 +13,7 @@ const {
   VendorGroupView,
   RecipeGroupView,
   ShelfDetailView,
+  ShelfDetailViewPhone,
   ShelfDetailViewSearchTail,
   VendorDetailView,
   VendorDetailViewSearchTail,
@@ -64,6 +65,29 @@ describe('Pantry index stories smoke tests', () => {
   it('WithItems renders seeded items', async () => {
     render(<WithItems />)
     expect(await screen.findByText(/milk/i)).toBeInTheDocument()
+  })
+
+  it('ShelfDetailViewPhone shows the title row above the sort row', async () => {
+    render(<ShelfDetailViewPhone />)
+    // Scoped to <main>: the sidebar has its own h1 in jsdom (no CSS)
+    const main = await screen.findByRole('main')
+    const heading = await within(main).findByRole('heading', {
+      level: 1,
+      name: 'Fridge',
+    })
+    const sort = within(main).getByRole('button', { name: /sort by/i })
+    expect(heading.parentElement).not.toContainElement(sort)
+    expect(
+      heading.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('WithItems shows the Select button of Select mode', async () => {
+    render(<WithItems />)
+    const main = await screen.findByRole('main')
+    expect(
+      await within(main).findByRole('button', { name: 'Select' }),
+    ).toBeInTheDocument()
   })
 
   describe('Offline', () => {

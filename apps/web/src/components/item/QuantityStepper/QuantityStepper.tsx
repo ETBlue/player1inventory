@@ -1,5 +1,6 @@
 import { Minus, Plus } from 'lucide-react'
-import type { ComponentPropsWithoutRef, Ref } from 'react'
+import { type ComponentPropsWithoutRef, type Ref, useId } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -42,6 +43,15 @@ export interface QuantityStepperProps {
   // A ref to the `+` button, so a dialog can focus it when it opens
   // (`CartAmountDialog`).
   increaseButtonRef?: Ref<HTMLButtonElement>
+  // The picked items of a bulk edit hold different numbers (design
+  // 2026-12-05 bulk edit items, B9). The input shows the placeholder
+  // "Mixed", and names a hidden "Mixed" text in `aria-describedby`, after
+  // the caller's own ids: a placeholder is not a label. The caller passes an
+  // empty text in `inputProps.value`; `value` (the number the buttons step
+  // from) is the caller's choice. The bulk edit dialog passes 0, so `+`
+  // from Mixed gives one step and the field then shows that number (review
+  // L3).
+  mixed?: boolean
 }
 
 export function QuantityStepper({
@@ -57,7 +67,14 @@ export function QuantityStepper({
   size = 'sm',
   inputProps,
   increaseButtonRef,
+  mixed = false,
 }: QuantityStepperProps) {
+  const { t } = useTranslation()
+  const mixedId = useId()
+  const describedBy =
+    [inputProps?.['aria-describedby'], mixed && mixedId]
+      .filter(Boolean)
+      .join(' ') || undefined
   function bump(delta: number) {
     const stepped = value + delta
     const normalized = round ? round(stepped) : stepped
@@ -101,7 +118,14 @@ export function QuantityStepper({
         disabled={disabled}
         readOnly={readOnly}
         {...inputProps}
+        {...(mixed ? { placeholder: t('pantry.bulkEdit.mixed') } : {})}
+        aria-describedby={describedBy}
       />
+      {mixed && (
+        <span id={mixedId} className="sr-only">
+          {t('pantry.bulkEdit.mixed')}
+        </span>
+      )}
       <Button
         ref={increaseButtonRef}
         type="button"
