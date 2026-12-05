@@ -18,7 +18,12 @@ const {
   HideVendorFilter,
   HideRecipeFilter,
   CreateReadOnlyNote,
+  FiltersAndSearchOpen,
+  FilterStatusOnly,
 } = composeStories(stories)
+
+const isSubrowLine = (el: Element | null) =>
+  el?.hasAttribute('data-subrow-line') ?? false
 
 describe('ItemListToolbar stories smoke tests', () => {
   it('Default renders without error', async () => {
@@ -162,5 +167,38 @@ describe('ItemListToolbar stories smoke tests', () => {
       'aria-pressed',
       before === 'true' ? 'false' : 'true',
     )
+  })
+
+  // Toolbar subrow lines design: every subrow under row 2 starts with one
+  // 1px line, and no subrow draws a line under itself.
+  describe('subrow lines', () => {
+    it('the filter row and the search row each start with a line', async () => {
+      render(<FiltersAndSearchOpen />)
+      const search = await screen.findByPlaceholderText(/search items/i)
+      const status = screen.getByText(/showing \d+ of \d+ items/i)
+        .parentElement as HTMLElement
+      // The filter row comes first, the status row is part of it
+      const filterRow = status.previousElementSibling
+      expect(isSubrowLine(filterRow)).toBe(false)
+      expect(isSubrowLine(filterRow?.previousElementSibling ?? null)).toBe(true)
+      // The search row (the input has its own `w-full` wrapper inside it)
+      const searchRow = search.closest('.px-3') as HTMLElement
+      expect(isSubrowLine(searchRow.previousElementSibling)).toBe(true)
+      // The status row is followed by the search line, not a second line
+      expect(status.nextElementSibling).toBe(searchRow.previousElementSibling)
+    })
+
+    it('the status row alone (filters closed, a filter on) starts with a line', async () => {
+      render(<FilterStatusOnly />)
+      const status = (await screen.findByText(/showing \d+ of \d+ items/i))
+        .parentElement as HTMLElement
+      expect(isSubrowLine(status.previousElementSibling)).toBe(true)
+    })
+
+    it('draws no line when no subrow is open', async () => {
+      const { container } = render(<Row2Variant />)
+      await screen.findByRole('button', { name: /sort by criteria/i })
+      expect(container.querySelectorAll('[data-subrow-line]')).toHaveLength(0)
+    })
   })
 })

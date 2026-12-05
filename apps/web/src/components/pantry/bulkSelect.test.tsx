@@ -639,12 +639,17 @@ describe.each(views)('$name header rows', (view) => {
       expect(within(bar).getByRole('button', { name })).toBeInTheDocument()
     }
     // The select-all row is in the header, under row 2 and above the line,
-    // so it does not scroll with the list (owner answer A1)
+    // so it does not scroll with the list (owner answer A1). It is a subrow,
+    // so one subrow line sits between row 2 and it (toolbar subrow lines
+    // design), and the header's own line follows it
     const all = screen.getByRole('checkbox', { name: 'Select all shown' })
     expect(header).toContainElement(all)
     const row = all.parentElement as HTMLElement
-    expect(row.previousElementSibling).toBe(row2Of())
+    const lineAbove = row.previousElementSibling
+    expect(lineAbove).toHaveAttribute('data-subrow-line')
+    expect(lineAbove?.previousElementSibling).toBe(row2Of())
     expect(row.nextElementSibling).toHaveClass('h-px')
+    expect(row.nextElementSibling).toBe(header.lastElementChild)
     // Row 2 stays (owner answer P3)
     expect(header).toContainElement(sortButton())
     expect(header).toContainElement(

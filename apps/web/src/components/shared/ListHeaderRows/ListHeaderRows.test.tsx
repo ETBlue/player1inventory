@@ -52,13 +52,19 @@ describe('ListHeaderRows', () => {
         selectAll={<div data-testid="select-all">Select all shown</div>}
       />,
     )
-    const [bar, second, third, line] = Array.from(
+    const [bar, second, subrowLine, third, line] = Array.from(
       screen.getByTestId('rows').children,
     )
     expect(bar).toBe(screen.getByRole('region', { name: 'Selected items' }))
     expect(second).toBe(screen.getByTestId('row2'))
+    // The select-all row is a subrow: one 1px line above it (toolbar subrow
+    // lines design), and the header's own line under it. No two lines touch.
+    expect(subrowLine).toHaveAttribute('data-subrow-line')
+    expect(subrowLine).toHaveClass('h-px', 'bg-accessory-default')
     expect(third).toBe(screen.getByTestId('select-all'))
     expect(line).toHaveClass('h-px', 'bg-accessory-default')
+    expect(line).not.toHaveAttribute('data-subrow-line')
+    expect(screen.getByTestId('rows').children).toHaveLength(5)
   })
 
   it('keeps the page title as a sr-only h1 only while the bar replaces row 1', () => {
