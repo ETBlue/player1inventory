@@ -9,6 +9,7 @@ import {
 } from '@/components/item/NewItemDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { useItems, useTagTypes, useUpdateItem } from '@/hooks'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -215,25 +216,36 @@ function VendorItemsTab() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <ItemListToolbar
-        sortBy={sortBy}
-        sortDirection={sortDirection}
-        onSortChange={(field, direction) => {
-          setSortBy(field)
-          setSortDirection(direction)
-        }}
-        items={items}
-        vendors={vendors}
-        recipes={recipes}
-        onCreateFromSearch={canEditCatalog ? addItemDialog.openWith : undefined}
-        createReadOnlyNote={
-          roleKnown && !canEditCatalog ? t('items.createReadOnly') : undefined
+      {/* The toolbar stays on screen while the list scrolls (bulk edit
+          polish, BP6): this tab lives in the page's scroll area, so the
+          rows are sticky. Row 1 is the page's own toolbar. */}
+      <ListHeaderRows
+        sticky
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={(field, direction) => {
+              setSortBy(field)
+              setSortDirection(direction)
+            }}
+            items={items}
+            vendors={vendors}
+            recipes={recipes}
+            onCreateFromSearch={
+              canEditCatalog ? addItemDialog.openWith : undefined
+            }
+            createReadOnlyNote={
+              roleKnown && !canEditCatalog
+                ? t('items.createReadOnly')
+                : undefined
+            }
+            hasExactMatch={hasExactMatch}
+            isCreating={updateItem.isPending}
+          />
         }
-        hasExactMatch={hasExactMatch}
-        isCreating={updateItem.isPending}
-        className="bg-transparent border-none"
       />
-      <div className="h-px bg-accessory-default" />
 
       {items.length === 0 && !search.trim() && (
         <EmptyState
