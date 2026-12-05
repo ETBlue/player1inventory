@@ -8,10 +8,15 @@ const HOUSEHOLD_LIST_PAGE = /^\/settings\/household(?:\/[^/]+)?\/?$/
 // Anything below a section: `/settings/household/<section>/<id>…`.
 const HOUSEHOLD_DETAIL_PAGE = /^\/settings\/household\/[^/]+\/[^/]+/
 
-// `/settings` and every page below it. On mobile all of them are full-screen
-// (no bottom bar), and each has a Back button in its own top bar (owner
-// request, 2026-11-23). `/settingsx` is not one.
+// `/settings` and every page below it. `/settingsx` is not one. On mobile
+// every page BELOW `/settings` is full-screen (no bottom bar), and each has a
+// Back button in its own top bar (owner request, 2026-11-23).
 const SETTINGS_PAGE = /^\/settings(?:\/.*)?$/
+
+// `/settings` itself, with an optional trailing slash. It is one of the four
+// bottom bar tab pages, so on mobile it shows the bottom bar and has no Back
+// button (owner request, 2026-12-05).
+const SETTINGS_ROOT_PAGE = /^\/settings\/?$/
 
 // The cart page: `/shopping/<vendorId>`, with an optional trailing slash.
 // Not the Shopping list (`/shopping` or `/shopping/`).
@@ -53,6 +58,16 @@ export function isSettingsPage(pathname: string): boolean {
 }
 
 /**
+ * True for `/settings` itself (also `/settings/`), not for a page below it.
+ * On mobile it is a bottom bar tab page, like Pantry, Shopping and Cooking.
+ * Its visible title is its `<h1>`, so `Layout` adds no sr-only app-name `<h1>`
+ * there.
+ */
+export function isSettingsRootPage(pathname: string): boolean {
+  return SETTINGS_ROOT_PAGE.test(pathname)
+}
+
+/**
  * True for a household settings list page: `/settings/household` and
  * `/settings/household/<section>`. False for a detail page below a section.
  */
@@ -72,9 +87,13 @@ export function isHouseholdSettingsPage(pathname: string): boolean {
  * - Onboarding, the join page of an invite link (`/join/<token>`), item
  *   pages and household detail pages are full-screen on every screen.
  * - On desktop, household list pages show the sidebar.
- * - On mobile, every settings page (`/settings` and below) is full-screen:
- *   no bottom bar, and a Back button in the page's own top bar. Until
+ * - On mobile, every settings page BELOW `/settings` is full-screen: no
+ *   bottom bar, and a Back button in the page's own top bar. Until
  *   2026-11-23 only the tags, vendors, recipes and shelves lists were.
+ * - `/settings` itself is a bottom bar tab page: on mobile it shows the bottom
+ *   bar and has no Back button (owner request, 2026-12-05). From 2026-11-23
+ *   to then it was full-screen with a Back button. On desktop it moves to
+ *   `/settings/household`.
  * - On mobile, a page with a Back button in its top bar has no bottom bar
  *   (owner request, 2026-12-05): the cart page (`/shopping/<vendorId>`) and
  *   the Pantry shelf, vendor and recipe views (`/?groupBy=…&id=…`). On
@@ -92,5 +111,6 @@ export function isFullscreenPage(
   if (pathname.startsWith('/items/')) return true
   if (HOUSEHOLD_DETAIL_PAGE.test(pathname)) return true
   if (options.desktop) return false
+  if (isSettingsRootPage(pathname)) return false
   return isSettingsPage(pathname) || isInnerAppPage(pathname, options.search)
 }

@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './Navigation.stories'
 
@@ -7,8 +7,13 @@ import * as stories from './Navigation.stories'
 // router mounts and both the bottom <nav> and sidebar <nav> appear. Smoke tests
 // use findByRole (async) to assert the bottom navigation element is present
 // once the router finishes mounting.
-const { PantryActive, CartActive, CookingActive, HiddenOnFullscreen } =
-  composeStories(stories)
+const {
+  PantryActive,
+  CartActive,
+  CookingActive,
+  SettingsActive,
+  HiddenOnFullscreen,
+} = composeStories(stories)
 
 describe('Navigation stories smoke tests', () => {
   it('PantryActive renders without error', async () => {
@@ -43,11 +48,21 @@ describe('Navigation stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('HiddenOnFullscreen shows no bottom bar on the mobile /settings page', async () => {
+  it('SettingsActive shows the bottom bar with the Settings tab active', async () => {
+    render(<SettingsActive />)
+    const nav = await screen.findByRole('navigation', {
+      name: 'Bottom navigation',
+    })
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveClass(
+      'text-foreground-emphasized',
+    )
+  })
+
+  it('HiddenOnFullscreen shows no bottom bar on a mobile page below /settings', async () => {
     render(<HiddenOnFullscreen />)
-    // Present first: the settings page has rendered
+    // Present first: the household page has rendered
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Settings' }),
+      await screen.findByRole('heading', { level: 1, name: 'General' }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('navigation', { name: 'Bottom navigation' }),

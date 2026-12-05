@@ -2097,12 +2097,13 @@ test.describe('mobile viewport a11y', () => {
       page.getByRole('button', { name: 'Preferences' }),
     ).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByText('Theme', { exact: true })).toBeVisible()
-    // Settings pages have no bottom bar on mobile since 2026-11-23. The way
-    // out is the Back icon in the top bar, so the scan covers it.
-    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible()
+    // On a phone `/settings` is a bottom bar tab page (owner request,
+    // 2026-12-05): it shows the bottom bar, with Settings active, and has no
+    // Back. The scan covers the bar.
     await expect(
       page.getByRole('navigation', { name: 'Bottom navigation' }),
-    ).toHaveCount(0)
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)

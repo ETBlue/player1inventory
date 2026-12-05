@@ -3,6 +3,7 @@ import {
   isFullscreenPage,
   isHouseholdSettingsPage,
   isSettingsPage,
+  isSettingsRootPage,
 } from './layoutRules'
 
 const BOTH = [true, false] as const
@@ -37,11 +38,19 @@ describe('isFullscreenPage', () => {
     })
   })
 
-  // Owner request 2026-11-23: on mobile every settings page hides the bottom
-  // bar and shows its own Back button.
+  // Owner request 2026-12-05: `/settings` is one of the four bottom bar tab
+  // pages, so on a phone it shows the bottom bar and has no Back button.
+  it.each(
+    BOTH,
+  )('/settings and /settings/ are not full-screen (desktop: %s)', (desktop) => {
+    for (const path of ['/settings', '/settings/']) {
+      expect(isFullscreenPage(path, { desktop, search: NO_SEARCH })).toBe(false)
+    }
+  })
+
+  // Owner request 2026-11-23: on mobile every settings page below `/settings`
+  // hides the bottom bar and shows its own Back button.
   const SETTINGS_LIST_PAGES = [
-    '/settings',
-    '/settings/',
     '/settings/household',
     '/settings/household/',
     '/settings/household/locations',
@@ -192,6 +201,26 @@ describe('isSettingsPage', () => {
     '/items/settings',
   ])('%s is not a settings page', (path) => {
     expect(isSettingsPage(path)).toBe(false)
+  })
+})
+
+describe('isSettingsRootPage', () => {
+  it.each([
+    '/settings',
+    '/settings/',
+  ])('%s is the settings root page', (path) => {
+    expect(isSettingsRootPage(path)).toBe(true)
+  })
+
+  it.each([
+    '/',
+    '/settingsx',
+    '/settings/household',
+    '/settings/household/',
+    '/settings/x',
+    '/settings//',
+  ])('%s is not the settings root page', (path) => {
+    expect(isSettingsRootPage(path)).toBe(false)
   })
 })
 

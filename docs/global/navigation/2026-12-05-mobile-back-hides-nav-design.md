@@ -46,3 +46,35 @@ and item page.
 - `search` is a required argument, so a new caller cannot forget it (`tsc` fails).
 - The rule is written in the design guide (*Patterns › Back navigation* and
   *Tokens › Layout*).
+
+## Follow-up (2026-12-05): `/settings` is a tab page on a phone
+
+Owner request, the same day, after #499 merged: "on mobile: path `/settings` renders no
+back button on top bar, instead show the bottom navbar".
+
+Settings is one of the four bottom bar tabs. So on a phone the `/settings` page itself is a
+level-1 page, like Pantry, Shopping and Cooking. The rule is now:
+
+- The four bottom bar tab pages (`/`, `/shopping`, `/cooking`, `/settings`) show the bottom
+  bar on a phone, and no Back button.
+- A page with a Back button in its top bar has no bottom bar (unchanged).
+
+| Page | Phone | Desktop |
+|---|---|---|
+| `/settings` (also `/settings/`) | bottom bar, Settings tab active, no Back (new) | unchanged: it moves to `/settings/household` |
+| every page below `/settings` (`/settings/household`, `/settings/household/…`) | full-screen with Back, unchanged | unchanged |
+
+Where it lives: `isFullscreenPage` in `apps/web/src/lib/layoutRules.ts` gives `false` for
+`/settings` and `/settings/` (`isSettingsRootPage`). The page (`routes/settings/index.tsx`)
+drops its Back button.
+
+The page `<h1>`: `/settings` keeps its visible title "Settings" as its one `<h1>`. `Layout`
+does not add its sr-only app-name `<h1>` there (`isSettingsRootPage`), so there is still
+exactly one `<h1>`. Pantry, Shopping and Cooking have no visible title, so they keep the
+sr-only one.
+
+What the user gets: on a phone, the settings menu is reached and left like the other three
+tabs. The bottom bar shows which tab is open.
+
+What the developer gets: the bottom bar's Settings tab active check in `Navigation` is used
+again (it was dead code from 2026-11-23 to this change).
