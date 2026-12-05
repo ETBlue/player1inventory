@@ -45,9 +45,16 @@ function PantryView() {
     }
   }, [groupBy, navigate])
 
-  if (groupBy === 'shelf' && id) return <ShelfDetailView shelfId={id} />
-  if (groupBy === 'vendor' && id) return <VendorDetailView vendorId={id} />
-  if (groupBy === 'recipe' && id) return <RecipeDetailView recipeId={id} />
+  // Keyed by the id: the title's switcher moves from one shelf, vendor or
+  // recipe to another on this same route, and a new id must start clean
+  // (Select mode and its picks, open dialogs). Search and filters live in the
+  // URL, which the switch replaces without them.
+  if (groupBy === 'shelf' && id)
+    return <ShelfDetailView key={id} shelfId={id} />
+  if (groupBy === 'vendor' && id)
+    return <VendorDetailView key={id} vendorId={id} />
+  if (groupBy === 'recipe' && id)
+    return <RecipeDetailView key={id} recipeId={id} />
   if (groupBy === 'shelf') return <ShelfGroupView />
   if (groupBy === 'vendor') return <VendorGroupView />
   if (groupBy === 'recipe') return <RecipeGroupView />

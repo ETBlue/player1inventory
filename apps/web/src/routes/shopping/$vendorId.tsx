@@ -16,6 +16,7 @@ import {
 } from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -60,11 +61,13 @@ import { useItemSortData } from '@/hooks/useItemSortData'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { isCartChangedError } from '@/hooks/useShoppingCart'
+import { useShoppingCartList } from '@/hooks/useShoppingCartList'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
+import { switcherEntry } from '@/lib/entitySwitcherGroups'
 import {
   filterItems,
   filterItemsByConsumable,
@@ -72,6 +75,11 @@ import {
 } from '@/lib/filterUtils'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
+import { loadNavigationHistory } from '@/lib/sessionStorage'
+import {
+  CART_BACK_FALLBACK,
+  shoppingListSortForBack,
+} from '@/lib/shoppingListSort'
 import { sortItems } from '@/lib/sortUtils'
 import {
   isBeingBought,
@@ -87,9 +95,13 @@ export const Route = createFileRoute('/shopping/$vendorId')({
 // Households H5 task F.7: with no location, the page is not rendered at all
 // (`NoLocationsGate`), so none of its location-scoped reads run.
 function VendorCartRoute() {
+  const { vendorId } = Route.useParams()
   return (
     <NoLocationsGate>
-      <VendorCart />
+      {/* Keyed by the vendor id: the title's switcher moves from one cart to
+          another on this same route, and a new cart must start clean (open
+          dialogs, pending rows). */}
+      <VendorCart key={vendorId} />
     </NoLocationsGate>
   )
 }
@@ -112,10 +124,17 @@ function VendorCart() {
   // Back returns to the Shopping list the user came from, with its sort and
   // direction (`backTarget`, `lib/backTarget.ts`). With no such page in the
   // history, it opens the list sorted by recent, as before.
-  const { goBack } = useAppNavigation('/shopping?sort=recent&dir=desc')
+  const { goBack } = useAppNavigation(CART_BACK_FALLBACK)
   const { vendorId: vendorIdParam } = Route.useParams()
   const cartVendorId: string | null =
     vendorIdParam === 'no-vendor' ? null : vendorIdParam
+  // The switcher's carts: the Shopping list Back goes to, in its sort. The
+  // history is read on each render; the tracker writes it after each visit.
+  const currentUrl = useRouterState({
+    select: (s) => s.location.pathname + (s.location.searchStr ?? ''),
+  })
+  const listSort = shoppingListSortForBack(loadNavigationHistory(), currentUrl)
+  const cartList = useShoppingCartList(listSort.sort, listSort.dir)
 
   const { data: items = [], isLoading, refetch: refetchItems } = useItems()
   const showStock = useShowStock()
@@ -166,9 +185,6 @@ function VendorCart() {
 
   const allDataLoaded =
     !isLoading && !isTagsLoading && !isTagTypesLoading && !isRecipesLoading
-  const currentUrl = useRouterState({
-    select: (s) => s.location.pathname + (s.location.searchStr ?? ''),
-  })
   const scrollRef = useRef<HTMLDivElement>(null)
   const { restoreScroll } = useScrollRestoration(currentUrl, scrollRef)
   useEffect(() => {
@@ -499,14 +515,41 @@ function VendorCart() {
                 app-name h1 and this is the only one. Preflight gives an h1
                 the inherited size and weight, so it looks like the span it
                 was before 2026-12-05. */}
+            {/* The title is an entity switcher: the vendor name opens the other
+                carts, in the order of the Shopping list Back goes to (design
+                docs/global/navigation/2026-12-05-entity-switcher-design.md).
+                A pick REPLACES the history entry, so Back still goes to the
+                list. */}
             <h1
               aria-live="polite"
               aria-atomic="true"
-              className={
-                vendor ? 'normal-case flex-1 truncate' : 'flex-1 truncate'
-              }
+              className="flex-1 min-w-0"
             >
-              {vendor ? displayName(vendor) : t('shopping.noVendor')}
+              <EntitySwitcher
+                kind="cart"
+                currentId={vendorIdParam}
+                currentLabel={
+                  vendor ? displayName(vendor) : t('shopping.noVendor')
+                }
+                groups={[
+                  {
+                    id: 'all',
+                    entries: cartList.entries.map((entry) =>
+                      entry.vendor
+                        ? switcherEntry(entry.vendor, displayName)
+                        : { id: entry.id, label: t('shopping.noVendor') },
+                    ),
+                  },
+                ]}
+                onSelect={(id) =>
+                  navigate({
+                    to: '/shopping/$vendorId',
+                    params: { vendorId: id },
+                    replace: true,
+                  })
+                }
+                nameClassName="normal-case"
+              />
             </h1>
             <span
               aria-live="polite"

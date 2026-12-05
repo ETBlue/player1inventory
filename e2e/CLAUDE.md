@@ -2711,3 +2711,29 @@ Measured 2026-12-05, the PR C files by path: `local` (`bulk-edit-items`, `item-l
 | the local batch never calls `db.inventoryLogs.add` for an amount write | 13 (`local`): `toEqual`, expected Jam's `{ delta: 1, quantity: 3 }`, received `[]` |
 | `bulkInput` never sends `packedQuantity` | 13 (`local`): the save is refused ("Nothing to change."), the confirm stays open: `toHaveCount(0)` at `applyBulkEdit` |
 
+
+### `entity-switcher.spec.ts` — the entity name in the top bar (2026-12-05)
+
+Added by task E.8 of `docs/global/navigation/2026-12-05-entity-switcher-plan.md`. Runs in
+`local` and `cloud` (in `CLOUD_SPECS`; not in `NEON_SPECS`: no lock, race or socket). Seeds
+through `helpers/fixture.ts`: two vendors, two tag types, three tags, two shelves whose
+`order` is not the name order. 8 tests; first run (2026-12-05): `local` 8 passed in 42.0 s,
+`cloud` 8 passed in 50.9 s.
+
+| Test | What it proves |
+|---|---|
+| 1 | Pantry shelf list → Zeta → switch to Mid; the list shows Zeta, Mid, Unsorted; the browser's Back opens `/?groupBy=shelf`, not Zeta |
+| 2 | `/shopping?sort=alpha&dir=desc` → Costco → switch to Aldi; **Go back** opens the list with `sort=alpha` (the fallback is `recent`) |
+| 3 | Dairy's Items tab → switch to Fridge: Fridge's Items tab; grouped by tag type; the browser's Back opens the Tags list |
+| 4 | a changed name on Dairy's Info tab: the switch opens "Unsaved changes"; Discard opens Fridge with its own name |
+| 5 | the search box has the focus, keeps the matching rows in list order, and ArrowDown + Enter picks. Since the switcher uses `SuggestionList` (owner decision 2026-12-05), no row is highlighted after typing, so the test presses ArrowDown twice to reach the second row |
+| 6, 7 | axe, light and dark: the tag page with the list closed (`checkA11y`), then the open list alone (`checkDialogA11y('[role="dialog"]')`) |
+| 8 | a 320 px phone: the open list is inside the screen and the page does not scroll sideways |
+
+**The switcher's button is inside the page `<h1>`**, so the spec finds it with
+`getByRole('heading', { level: 1 }).getByRole('button', { name, exact: true })`.
+
+Proved by mutation in `local`, each run as `entity-switcher.spec.ts:<line>`, restored from a
+copy: no `replace` on the shelf switch (test 1), the tag switch drops the tab (test 3), the
+switch ignores unsaved changes (test 4), the search does not filter (test 5), the popover
+`w-96` (test 8): each red.

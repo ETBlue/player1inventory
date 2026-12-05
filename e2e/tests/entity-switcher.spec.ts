@@ -1,0 +1,351 @@
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test'
+import { checkA11y, injectAxe } from 'axe-playwright'
+import { CLOUD_WEB_URL } from '../constants'
+import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
+import { seedCloudFixture } from '../helpers/cloudSeed'
+import { cleanupCloudData } from '../helpers/cloudTeardown'
+import type { Fixture } from '../helpers/fixture'
+import { seedLocalFixture } from '../helpers/localSeed'
+
+// The entity name in the top bar is a switcher (design
+// docs/global/navigation/2026-12-05-entity-switcher-design.md, plan task E.8).
+//
+// | Test | What it proves                                                        |
+// |------|-----------------------------------------------------------------------|
+// | 1    | Pantry shelf → shelf; the browser's Back then opens the shelf list,   |
+// |      | not the first shelf (the switch replaced the history entry)           |
+// | 2    | cart → cart; Go back opens the Shopping list with the sort it had     |
+// | 3    | tag → tag on the Items tab keeps the tab; the browser's Back opens    |
+// |      | the Tags list                                                         |
+// | 4    | unsaved changes on the Info tab: the dialog asks, Discard switches    |
+// | 5    | the search box keeps only the matching rows, in list order            |
+// | 6, 7 | axe, light and dark: the tag page closed, then the open list alone    |
+// | 8    | a 320 px phone: the open list fits the screen                         |
+//
+// Runs in `local` and `cloud` (`CLOUD_SPECS`). Not in `NEON_SPECS`: no lock,
+// no race and no socket.
+
+const HOME = 'HOME'
+const COSTCO = 'vendor-costco'
+const ALDI = 'vendor-aldi'
+const TYPE_CATEGORY = 'tagtype-category'
+const TYPE_STORAGE = 'tagtype-storage'
+const DAIRY = 'tag-dairy'
+const FRIDGE = 'tag-fridge'
+const FRUIT = 'tag-fruit'
+const ZETA = 'shelf-zeta'
+const MID = 'shelf-mid'
+
+// Shelf `order` is not the name order; tags are grouped by type
+const FIXTURE: Fixture = {
+  locations: [{ key: HOME, name: 'Home', isDefault: true }],
+  vendors: [
+    { id: COSTCO, name: 'Costco' },
+    { id: ALDI, name: 'Aldi' },
+  ],
+  tagTypes: [
+    { id: TYPE_CATEGORY, name: 'Category', color: 'blue' },
+    { id: TYPE_STORAGE, name: 'Storage', color: 'green' },
+  ],
+  tags: [
+    { id: DAIRY, name: 'Dairy', typeId: TYPE_CATEGORY },
+    { id: FRUIT, name: 'Fruit', typeId: TYPE_CATEGORY },
+    { id: FRIDGE, name: 'Fridge', typeId: TYPE_STORAGE },
+  ],
+  items: [
+    { id: 'item-milk', name: 'Milk', tagIds: [DAIRY], vendorIds: [COSTCO] },
+    { id: 'item-apple', name: 'Apple', tagIds: [FRUIT], vendorIds: [ALDI] },
+  ],
+  stocks: [
+    { itemId: 'item-milk', location: HOME },
+    { itemId: 'item-apple', location: HOME },
+  ],
+  shelves: [
+    {
+      id: ZETA,
+      name: 'Zeta',
+      type: 'selection',
+      order: 0,
+      itemIds: ['item-milk'],
+    },
+    {
+      id: MID,
+      name: 'Mid',
+      type: 'selection',
+      order: 1,
+      itemIds: ['item-apple'],
+    },
+  ],
+  recipes: [],
+}
+
+async function seed(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<void> {
+  if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, FIXTURE)
+  else await seedLocalFixture(page, FIXTURE)
+}
+
+/** The title switcher: the button inside the page h1. */
+function switcher(page: Page, name: string) {
+  return page.getByRole('heading', { level: 1 }).getByRole('button', {
+    name,
+    exact: true,
+  })
+}
+
+/** The open list (a popover, `role="dialog"`). */
+function switcherList(page: Page) {
+  return page.getByRole('dialog')
+}
+
+async function optionNames(page: Page): Promise<string[]> {
+  const texts = await switcherList(page).getByRole('option').allTextContents()
+  return texts.map((t) => t.replace('(current)', '').trim())
+}
+
+/** The pathname without one trailing slash, plus the search string. */
+function urlOf(page: Page): string {
+  const url = new URL(page.url())
+  return url.pathname.replace(/(.)\/$/, '$1') + url.search
+}
+
+test.beforeEach(async ({ page, request, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('e2e-skip-onboarding', 'true')
+  })
+  if (baseURL === CLOUD_WEB_URL) await cleanupCloudData(request)
+})
+
+test.afterEach(async ({ page, baseURL }) => {
+  if (baseURL === CLOUD_WEB_URL) return
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const dbs = await indexedDB.databases()
+    await Promise.all(
+      dbs.map(({ name }) => {
+        return new Promise<void>((resolve, reject) => {
+          if (!name) {
+            resolve()
+            return
+          }
+          const req = indexedDB.deleteDatabase(name)
+          req.onsuccess = () => resolve()
+          req.onerror = () => reject(req.error)
+          req.onblocked = () => resolve()
+        })
+      }),
+    )
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+})
+
+test('user can switch to another shelf from the title, and Back still opens the shelf list', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Pantry shelf list, and the shelf Zeta opened from it
+  await seed(page, request, baseURL)
+  await page.goto('/?groupBy=shelf')
+  await page.getByRole('button', { name: 'Zeta', exact: true }).click()
+  await expect(switcher(page, 'Zeta')).toBeVisible()
+
+  // When the user opens the title's list: the shelves in shelf order, then
+  // Unsorted (it is empty here, so it sinks to the end)
+  await switcher(page, 'Zeta').click()
+  expect(await optionNames(page)).toEqual(['Zeta', 'Mid', 'Unsorted'])
+
+  // And picks Mid
+  await switcherList(page).getByRole('option', { name: 'Mid' }).click()
+  await expect(switcher(page, 'Mid')).toBeVisible()
+  await expect.poll(() => urlOf(page)).toBe(`/?groupBy=shelf&id=${MID}`)
+
+  // Then the browser's Back opens the list: the switch replaced Zeta
+  await page.goBack()
+  await expect.poll(() => urlOf(page)).toBe('/?groupBy=shelf')
+})
+
+test('user can switch to another cart from the title, and Back keeps the Shopping sort', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Shopping list sorted by name, and the Costco cart opened from it
+  await seed(page, request, baseURL)
+  await page.goto('/shopping?sort=alpha&dir=desc')
+  await page.getByRole('button', { name: /Costco/ }).click()
+  await expect(switcher(page, 'Costco')).toBeVisible()
+
+  // When the user picks Aldi in the title's list (A to Z, as the list)
+  await switcher(page, 'Costco').click()
+  expect(await optionNames(page)).toEqual(['Aldi', 'Costco'])
+  await switcherList(page).getByRole('option', { name: 'Aldi' }).click()
+  await expect(switcher(page, 'Aldi')).toBeVisible()
+  await expect.poll(() => urlOf(page)).toBe(`/shopping/${ALDI}`)
+
+  // Then Go back opens the Shopping list with its sort. The fallback is
+  // sorted by recent, so only the history gives `sort=alpha`.
+  await page.getByRole('button', { name: 'Go back', exact: true }).click()
+  await expect.poll(() => urlOf(page)).toBe('/shopping?sort=alpha&dir=desc')
+})
+
+test('user who switches tags on the Items tab stays on the Items tab', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Tags list, then the Dairy tag's Items tab
+  await seed(page, request, baseURL)
+  await page.goto('/settings/household/tags')
+  await page.goto(`/settings/household/tags/${DAIRY}/items`)
+  await expect(switcher(page, 'Dairy')).toBeVisible()
+
+  // When the user picks Fridge in the title's list (grouped by tag type)
+  await switcher(page, 'Dairy').click()
+  await expect(
+    switcherList(page).getByRole('group', { name: 'Storage' }),
+  ).toBeVisible()
+  expect(await optionNames(page)).toEqual(['Dairy', 'Fruit', 'Fridge'])
+  await switcherList(page).getByRole('option', { name: 'Fridge' }).click()
+
+  // Then Fridge's Items tab shows
+  await expect
+    .poll(() => urlOf(page))
+    .toBe(`/settings/household/tags/${FRIDGE}/items`)
+  await expect(switcher(page, 'Fridge')).toBeVisible()
+
+  // And the browser's Back opens the Tags list, not Dairy
+  await page.goBack()
+  await expect.poll(() => urlOf(page)).toBe('/settings/household/tags')
+})
+
+test('user with unsaved changes is asked before a switch, and Discard switches', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Dairy tag's Info tab with a changed name
+  await seed(page, request, baseURL)
+  await page.goto(`/settings/household/tags/${DAIRY}`)
+  const name = page.locator('#tag-name')
+  await expect(name).toHaveValue('Dairy')
+  await name.fill('Dairy things')
+
+  // When the user picks Fridge in the title's list
+  await switcher(page, 'Dairy').click()
+  await switcherList(page).getByRole('option', { name: 'Fridge' }).click()
+
+  // Then the unsaved changes dialog asks first, and the page stays
+  await expect(
+    page.getByRole('alertdialog').getByRole('heading', {
+      name: 'Unsaved changes',
+    }),
+  ).toBeVisible()
+  expect(urlOf(page)).toBe(`/settings/household/tags/${DAIRY}`)
+
+  // When the user discards
+  await page.getByRole('button', { name: 'Discard' }).click()
+
+  // Then Fridge's Info tab shows, with its own name
+  await expect
+    .poll(() => urlOf(page))
+    .toBe(`/settings/household/tags/${FRIDGE}`)
+  await expect(page.locator('#tag-name')).toHaveValue('Fridge')
+})
+
+test('user can search the title list', async ({ page, request, baseURL }) => {
+  await seed(page, request, baseURL)
+  await page.goto(`/settings/household/tags/${DAIRY}`)
+  await switcher(page, 'Dairy').click()
+
+  // The search box is first, and has the focus
+  const search = switcherList(page).getByRole('combobox', {
+    name: 'Search tags',
+  })
+  await expect(search).toBeFocused()
+  await search.fill('fr')
+
+  // Only the rows with "fr", in list order
+  await expect(switcherList(page).getByRole('option')).toHaveCount(2)
+  expect(await optionNames(page)).toEqual(['Fruit', 'Fridge'])
+
+  // After typing no row is highlighted (the `SuggestionList` rule), so
+  // the first ArrowDown goes to Fruit and the second to Fridge; Enter picks
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect
+    .poll(() => urlOf(page))
+    .toBe(`/settings/household/tags/${FRIDGE}`)
+})
+
+async function scanTagSwitcher(page: Page) {
+  await expect(switcher(page, 'Dairy')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await injectAxe(page)
+  // The page with the list closed, then the open list alone (a Radix
+  // portal: a whole-page scan with it open can fail `aria-hidden-focus`)
+  await checkA11y(page, undefined, AXE_OPTIONS)
+  await switcher(page, 'Dairy').click()
+  await expect(switcherList(page).getByRole('option').first()).toBeVisible()
+  await checkDialogA11y(page, '[role="dialog"]')
+}
+
+test('user can use the title switcher without accessibility violations', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  await page.goto(`/settings/household/tags/${DAIRY}`)
+  await scanTagSwitcher(page)
+})
+
+test('user can use the title switcher without accessibility violations in dark mode', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('theme-preference', 'dark')
+  })
+  await seed(page, request, baseURL)
+  await page.goto(`/settings/household/tags/${DAIRY}`)
+  await scanTagSwitcher(page)
+})
+
+test.describe('on a 320 px phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  test('user sees the whole title list on a narrow phone', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    await seed(page, request, baseURL)
+    await page.goto(`/shopping/${COSTCO}`)
+    await switcher(page, 'Costco').click()
+    await expect(switcherList(page).getByRole('option').first()).toBeVisible()
+
+    // The list is inside the screen, left and right
+    const box = await switcherList(page).boundingBox()
+    expect(box).not.toBeNull()
+    if (!box) return
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+    // And the page itself does not scroll sideways
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    )
+    expect(scrollWidth).toBeLessThanOrEqual(320)
+  })
+})

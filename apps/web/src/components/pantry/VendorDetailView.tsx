@@ -10,6 +10,7 @@ import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -21,6 +22,7 @@ import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
+import { usePantryVendorGroups } from '@/hooks/usePantryGroups'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
@@ -28,6 +30,7 @@ import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
+import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
 import { isInactive } from '@/lib/quantityUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
 import type { PantryItem, Recipe } from '@/types'
@@ -39,6 +42,8 @@ interface VendorDetailViewProps {
 export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  // The rows of the title's switcher: the Pantry vendor list, in its order
+  const { entries: switcherEntries } = usePantryVendorGroups()
   const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = vendorId === 'unsorted'
@@ -337,8 +342,30 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
               <ArrowLeft />
               <span className="hidden lg:inline">{t('common.goBack')}</span>
             </Button>
-            <h1 className="flex-1 min-w-0 text-base font-regular truncate">
-              {title}
+            {/* The page h1 holds the entity switcher: the vendor name opens
+                the other vendors, in the order of the Pantry vendor list
+                (design docs/global/navigation/2026-12-05-entity-switcher-design.md).
+                A pick REPLACES the history entry, so Go back still opens the
+                list. */}
+            <h1 className="flex-1 min-w-0 text-base font-regular">
+              <EntitySwitcher
+                kind="vendor"
+                currentId={vendorId}
+                currentLabel={title}
+                groups={pantrySwitcherGroups(
+                  switcherEntries,
+                  displayName,
+                  t('pantry.group.noVendor'),
+                )}
+                onSelect={(id) =>
+                  navigate({
+                    to: '/',
+                    search: { groupBy: 'vendor', id },
+                    replace: true,
+                  })
+                }
+                nameClassName="normal-case"
+              />
             </h1>
             {!isUnsorted && (
               <Link

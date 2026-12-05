@@ -2,18 +2,20 @@ import {
   createFileRoute,
   Link,
   Outlet,
-  useNavigate,
   useRouter,
 } from '@tanstack/react-router'
 import { Info, ListTodo, Tags } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useDetailLeaveGuard } from '@/hooks/useDetailLeaveGuard'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { TagLayoutProvider, useTagLayout } from '@/hooks/useTagLayout'
-import { useTags } from '@/hooks/useTags'
+import { useTags, useTagTypes } from '@/hooks/useTags'
+import { tagListGroups } from '@/lib/entityListOrder'
+import { tagSwitcherGroups } from '@/lib/entitySwitcherGroups'
 
 export const Route = createFileRoute('/settings/household/tags/$id')({
   component: TagDetailLayout,
@@ -22,55 +24,26 @@ export const Route = createFileRoute('/settings/household/tags/$id')({
 function TagDetailLayoutInner() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
+  const { data: tagTypes = [] } = useTagTypes()
   const { id } = Route.useParams()
-  const navigate = useNavigate()
   const router = useRouter()
   const { data: tags = [] } = useTags()
   const tag = tags.find((tag) => tag.id === id)
   const { isDirty, saveControl } = useTagLayout()
   const { goBack } = useAppNavigation('/settings/household/tags')
 
-  const [showDiscardDialog, setShowDiscardDialog] = useState(false)
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(
-    null,
-  )
+  const guard = useDetailLeaveGuard({ isDirty, goBack })
 
-  const handleTabClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    path: string,
-  ) => {
-    if (isDirty && router.state.location.pathname !== path) {
-      e.preventDefault()
-      setPendingNavigation(path)
-      setShowDiscardDialog(true)
-    }
-  }
-
-  const handleBackClick = () => {
-    if (isDirty) {
-      setPendingNavigation('BACK')
-      setShowDiscardDialog(true)
-    } else {
-      goBack()
-    }
-  }
-
-  const confirmDiscard = () => {
-    if (pendingNavigation) {
-      setShowDiscardDialog(false)
-      if (pendingNavigation === 'BACK') {
-        goBack()
-      } else {
-        navigate({ to: pendingNavigation })
-      }
-      setPendingNavigation(null)
-    }
-  }
-
-  const cancelDiscard = () => {
-    setShowDiscardDialog(false)
-    setPendingNavigation(null)
-  }
+  // The title is an entity switcher (design
+  // docs/global/navigation/2026-12-05-entity-switcher-design.md): the other
+  // tags of Settings › Tags, in that list's order. A pick
+  // keeps the tab (Info or Items) and replaces the history entry.
+  const tabSuffix = router.state.location.pathname
+    .slice(`/settings/household/tags/${id}`.length)
+    .replace(/\/$/, '')
+  const switchTo = (nextId: string) =>
+    guard.switchTo(`/settings/household/tags/${nextId}${tabSuffix}`)
 
   if (!tag) {
     return <div className="p-4">{t('settings.tags.detail.notFound')}</div>
@@ -79,9 +52,21 @@ function TagDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={displayName(tag)}
+        title={
+          <EntitySwitcher
+            kind="tag"
+            currentId={id}
+            currentLabel={displayName(tag)}
+            groups={tagSwitcherGroups(
+              tagListGroups(tagTypes, tags, language),
+              displayName,
+            )}
+            onSelect={switchTo}
+            nameClassName="capitalize"
+          />
+        }
         icon={<Tags className="h-4 w-4 text-foreground-muted" />}
-        onBack={handleBackClick}
+        onBack={guard.back}
         toolbarEnd={
           <div className="flex items-center -my-2">
             <Link
@@ -92,7 +77,7 @@ function TagDetailLayoutInner() {
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
-                handleTabClick(e, `/settings/household/tags/${id}`)
+                guard.onTabClick(e, `/settings/household/tags/${id}`)
               }
             >
               <Info className="h-4 w-4" />
@@ -104,7 +89,7 @@ function TagDetailLayoutInner() {
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
-                handleTabClick(e, `/settings/household/tags/${id}/items`)
+                guard.onTabClick(e, `/settings/household/tags/${id}/items`)
               }
             >
               <ListTodo className="h-4 w-4" />
@@ -119,9 +104,9 @@ function TagDetailLayoutInner() {
           form's own save and goes where the user pressed only when it
           worked. */}
       <UnsavedChangesDialog
-        open={showDiscardDialog}
-        onCancel={cancelDiscard}
-        onLeave={confirmDiscard}
+        open={guard.dialogOpen}
+        onCancel={guard.cancel}
+        onLeave={guard.confirm}
         saveControl={saveControl}
       />
     </>
@@ -129,8 +114,11 @@ function TagDetailLayoutInner() {
 }
 
 function TagDetailLayout() {
+  const { id } = Route.useParams()
   return (
-    <TagLayoutProvider>
+    // Keyed by the id: a switch to another row starts with a clean form
+    // and a clean unsaved-changes state
+    <TagLayoutProvider key={id}>
       <TagDetailLayoutInner />
     </TagLayoutProvider>
   )

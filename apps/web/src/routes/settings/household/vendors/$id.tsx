@@ -2,18 +2,20 @@ import {
   createFileRoute,
   Link,
   Outlet,
-  useNavigate,
   useRouter,
 } from '@tanstack/react-router'
 import { Info, ListTodo, Store } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useDetailLeaveGuard } from '@/hooks/useDetailLeaveGuard'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useVendorLayout, VendorLayoutProvider } from '@/hooks/useVendorLayout'
 import { useVendors } from '@/hooks/useVendors'
+import { sortRowsByName } from '@/lib/catalogNameRows'
+import { rowSwitcherGroups } from '@/lib/entitySwitcherGroups'
 
 export const Route = createFileRoute('/settings/household/vendors/$id')({
   component: VendorDetailLayout,
@@ -22,55 +24,25 @@ export const Route = createFileRoute('/settings/household/vendors/$id')({
 function VendorDetailLayoutInner() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
   const { id } = Route.useParams()
-  const navigate = useNavigate()
   const router = useRouter()
   const { data: vendors = [] } = useVendors()
   const vendor = vendors.find((v) => v.id === id)
   const { isDirty, saveControl } = useVendorLayout()
   const { goBack } = useAppNavigation('/settings/household/vendors')
 
-  const [showDiscardDialog, setShowDiscardDialog] = useState(false)
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(
-    null,
-  )
+  const guard = useDetailLeaveGuard({ isDirty, goBack })
 
-  const handleTabClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    path: string,
-  ) => {
-    if (isDirty && router.state.location.pathname !== path) {
-      e.preventDefault()
-      setPendingNavigation(path)
-      setShowDiscardDialog(true)
-    }
-  }
-
-  const handleBackClick = () => {
-    if (isDirty) {
-      setPendingNavigation('BACK')
-      setShowDiscardDialog(true)
-    } else {
-      goBack()
-    }
-  }
-
-  const confirmDiscard = () => {
-    if (pendingNavigation) {
-      setShowDiscardDialog(false)
-      if (pendingNavigation === 'BACK') {
-        goBack()
-      } else {
-        navigate({ to: pendingNavigation })
-      }
-      setPendingNavigation(null)
-    }
-  }
-
-  const cancelDiscard = () => {
-    setShowDiscardDialog(false)
-    setPendingNavigation(null)
-  }
+  // The title is an entity switcher (design
+  // docs/global/navigation/2026-12-05-entity-switcher-design.md): the other
+  // vendors of Settings › Vendors, in that list's order. A pick
+  // keeps the tab (Info or Items) and replaces the history entry.
+  const tabSuffix = router.state.location.pathname
+    .slice(`/settings/household/vendors/${id}`.length)
+    .replace(/\/$/, '')
+  const switchTo = (nextId: string) =>
+    guard.switchTo(`/settings/household/vendors/${nextId}${tabSuffix}`)
 
   if (!vendor) {
     return <div className="p-4">{t('settings.vendors.notFound')}</div>
@@ -79,9 +51,21 @@ function VendorDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={displayName(vendor)}
+        title={
+          <EntitySwitcher
+            kind="vendor"
+            currentId={id}
+            currentLabel={displayName(vendor)}
+            groups={rowSwitcherGroups(
+              sortRowsByName(vendors, language),
+              displayName,
+            )}
+            onSelect={switchTo}
+            nameClassName="normal-case"
+          />
+        }
         icon={<Store className="h-4 w-4 text-foreground-muted" />}
-        onBack={handleBackClick}
+        onBack={guard.back}
         toolbarEnd={
           <div className="flex items-center -my-2">
             <Link
@@ -92,7 +76,7 @@ function VendorDetailLayoutInner() {
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
-                handleTabClick(e, `/settings/household/vendors/${id}`)
+                guard.onTabClick(e, `/settings/household/vendors/${id}`)
               }
             >
               <Info className="h-4 w-4" />
@@ -104,7 +88,7 @@ function VendorDetailLayoutInner() {
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
-                handleTabClick(e, `/settings/household/vendors/${id}/items`)
+                guard.onTabClick(e, `/settings/household/vendors/${id}/items`)
               }
             >
               <ListTodo className="h-4 w-4" />
@@ -119,9 +103,9 @@ function VendorDetailLayoutInner() {
           form's own save and goes where the user pressed only when it
           worked. */}
       <UnsavedChangesDialog
-        open={showDiscardDialog}
-        onCancel={cancelDiscard}
-        onLeave={confirmDiscard}
+        open={guard.dialogOpen}
+        onCancel={guard.cancel}
+        onLeave={guard.confirm}
         saveControl={saveControl}
       />
     </>
@@ -129,8 +113,11 @@ function VendorDetailLayoutInner() {
 }
 
 function VendorDetailLayout() {
+  const { id } = Route.useParams()
   return (
-    <VendorLayoutProvider>
+    // Keyed by the id: a switch to another row starts with a clean form
+    // and a clean unsaved-changes state
+    <VendorLayoutProvider key={id}>
       <VendorDetailLayoutInner />
     </VendorLayoutProvider>
   )

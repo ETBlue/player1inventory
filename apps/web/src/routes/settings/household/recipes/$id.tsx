@@ -2,18 +2,20 @@ import {
   createFileRoute,
   Link,
   Outlet,
-  useNavigate,
   useRouter,
 } from '@tanstack/react-router'
 import { ChefHat, Info, ListTodo } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import { useDetailLeaveGuard } from '@/hooks/useDetailLeaveGuard'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { RecipeLayoutProvider, useRecipeLayout } from '@/hooks/useRecipeLayout'
 import { useRecipes } from '@/hooks/useRecipes'
+import { sortRowsByName } from '@/lib/catalogNameRows'
+import { rowSwitcherGroups } from '@/lib/entitySwitcherGroups'
 
 export const Route = createFileRoute('/settings/household/recipes/$id')({
   component: RecipeDetailLayout,
@@ -21,7 +23,6 @@ export const Route = createFileRoute('/settings/household/recipes/$id')({
 
 function RecipeDetailLayoutInner() {
   const { id } = Route.useParams()
-  const navigate = useNavigate()
   const router = useRouter()
   const { data: recipes = [] } = useRecipes()
   const recipe = recipes.find((r) => r.id === id)
@@ -29,48 +30,19 @@ function RecipeDetailLayoutInner() {
   const { goBack } = useAppNavigation('/settings/household/recipes')
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const language = useAppLanguage()
 
-  const [showDiscardDialog, setShowDiscardDialog] = useState(false)
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(
-    null,
-  )
+  const guard = useDetailLeaveGuard({ isDirty, goBack })
 
-  const handleTabClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    path: string,
-  ) => {
-    if (isDirty && router.state.location.pathname !== path) {
-      e.preventDefault()
-      setPendingNavigation(path)
-      setShowDiscardDialog(true)
-    }
-  }
-
-  const handleBackClick = () => {
-    if (isDirty) {
-      setPendingNavigation('BACK')
-      setShowDiscardDialog(true)
-    } else {
-      goBack()
-    }
-  }
-
-  const confirmDiscard = () => {
-    if (pendingNavigation) {
-      setShowDiscardDialog(false)
-      if (pendingNavigation === 'BACK') {
-        goBack()
-      } else {
-        navigate({ to: pendingNavigation })
-      }
-      setPendingNavigation(null)
-    }
-  }
-
-  const cancelDiscard = () => {
-    setShowDiscardDialog(false)
-    setPendingNavigation(null)
-  }
+  // The title is an entity switcher (design
+  // docs/global/navigation/2026-12-05-entity-switcher-design.md): the other
+  // recipes of Settings › Recipes, in that list's order. A pick
+  // keeps the tab (Info or Items) and replaces the history entry.
+  const tabSuffix = router.state.location.pathname
+    .slice(`/settings/household/recipes/${id}`.length)
+    .replace(/\/$/, '')
+  const switchTo = (nextId: string) =>
+    guard.switchTo(`/settings/household/recipes/${nextId}${tabSuffix}`)
 
   if (!recipe) {
     return <div className="p-4">{t('settings.recipes.notFound')}</div>
@@ -79,9 +51,21 @@ function RecipeDetailLayoutInner() {
   return (
     <>
       <LayoutInnerPages
-        title={displayName(recipe)}
+        title={
+          <EntitySwitcher
+            kind="recipe"
+            currentId={id}
+            currentLabel={displayName(recipe)}
+            groups={rowSwitcherGroups(
+              sortRowsByName(recipes, language),
+              displayName,
+            )}
+            onSelect={switchTo}
+            nameClassName="capitalize"
+          />
+        }
         icon={<ChefHat className="h-4 w-4 text-foreground-muted" />}
-        onBack={handleBackClick}
+        onBack={guard.back}
         toolbarEnd={
           <div className="flex items-center -my-2">
             <Link
@@ -92,7 +76,7 @@ function RecipeDetailLayoutInner() {
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
-                handleTabClick(e, `/settings/household/recipes/${id}`)
+                guard.onTabClick(e, `/settings/household/recipes/${id}`)
               }
             >
               <Info className="h-4 w-4" />
@@ -104,7 +88,7 @@ function RecipeDetailLayoutInner() {
               className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
               activeProps={{ className: 'border-foreground-muted' }}
               onClick={(e) =>
-                handleTabClick(e, `/settings/household/recipes/${id}/items`)
+                guard.onTabClick(e, `/settings/household/recipes/${id}/items`)
               }
             >
               <ListTodo className="h-4 w-4" />
@@ -119,9 +103,9 @@ function RecipeDetailLayoutInner() {
           form's own save and goes where the user pressed only when it
           worked. */}
       <UnsavedChangesDialog
-        open={showDiscardDialog}
-        onCancel={cancelDiscard}
-        onLeave={confirmDiscard}
+        open={guard.dialogOpen}
+        onCancel={guard.cancel}
+        onLeave={guard.confirm}
         saveControl={saveControl}
       />
     </>
@@ -129,8 +113,11 @@ function RecipeDetailLayoutInner() {
 }
 
 function RecipeDetailLayout() {
+  const { id } = Route.useParams()
   return (
-    <RecipeLayoutProvider>
+    // Keyed by the id: a switch to another row starts with a clean form
+    // and a clean unsaved-changes state
+    <RecipeLayoutProvider key={id}>
       <RecipeDetailLayoutInner />
     </RecipeLayoutProvider>
   )

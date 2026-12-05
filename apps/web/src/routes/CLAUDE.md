@@ -257,6 +257,17 @@ Both take `inGroupIds` from `inScopeItems` — the page's **pre-search**, locati
 
   **Ten tests in `routes/index.test.tsx` pin this** — two per view, plus the shelf filter case, plus one `unsorted` search case per view. The three older ones were renamed to *"user sees the empty-group state…"*: their fixtures build a group with NO items, where the pre-search count is already 0, so they pass against the broken guard as well as the fixed one. The other seven build a group that HAS items; each fails when its own view's guard is reverted, and the four `unsorted` ones also fail when their view's `isUnsorted` branch is dropped.
 
+### The entity switcher in the title (since 2026-12-05)
+
+Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`; design guide *Patterns › Entity Switcher*. The title of a Pantry shelf, vendor or recipe view (`/?groupBy=…&id=…`) and of a cart (`/shopping/$vendorId`) is an `EntitySwitcher` (`components/CLAUDE.md`), inside the page `<h1>`.
+
+| Page | Rows, in the order of | A pick |
+|---|---|---|
+| a Pantry shelf, vendor or recipe view | the Pantry group list at the ACTIVE location (`usePantry…Groups().entries`), with the unsorted pseudo-group where that list shows it | `navigate({ to: '/', search: { groupBy, id }, replace: true })`. `routes/index.tsx` keys each detail view by its id, so Select mode, its picks and open dialogs start clean; search and filters are URL params and are dropped |
+| a cart | the Shopping list Back goes to, in its sort (`useShoppingCartList` with `shoppingListSortForBack`; with no such list, most recent first), with "No vendor" where the list shows it | `navigate({ to: '/shopping/$vendorId', params, replace: true })`. `VendorCartRoute` keys `VendorCart` by the vendor id |
+
+A switch REPLACES the history entry. The tracker then replaces the last entry (rule R6 on `/`, R4 on a cart), so the cart's Back (`backTarget`) and the browser's Back still go to the list. The Pantry views' **Go back** is a fixed link anyway. A location viewer or a household member may switch: it is navigation.
+
 ### Item List Filter Pipeline
 
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:

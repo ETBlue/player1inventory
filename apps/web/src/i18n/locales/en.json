@@ -1358,5 +1358,34 @@
   },
   "itemCountBar": {
     "more": "+{{count}}"
+  },
+  "entitySwitcher": {
+    "shelf": {
+      "hint": "Switch to another shelf",
+      "search": "Search shelves",
+      "list": "Shelves"
+    },
+    "vendor": {
+      "hint": "Switch to another vendor",
+      "search": "Search vendors",
+      "list": "Vendors"
+    },
+    "recipe": {
+      "hint": "Switch to another recipe",
+      "search": "Search recipes",
+      "list": "Recipes"
+    },
+    "tag": {
+      "hint": "Switch to another tag",
+      "search": "Search tags",
+      "list": "Tags"
+    },
+    "cart": {
+      "hint": "Switch to another cart",
+      "search": "Search carts",
+      "list": "Carts"
+    },
+    "empty": "No match",
+    "current": "(current)"
   }
 }
