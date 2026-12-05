@@ -409,7 +409,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (52 on 2026-12-05, after bulk edit items PR A; 48 on 2026-11-30) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 9 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason; 8 until 2026-12-05), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -922,7 +922,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 52 files today, of 56 spec files** (measured 2026-12-05 after bulk edit items PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 53 files today, of 57 spec files** (measured 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -2283,6 +2283,22 @@ toward location coverage. That is what `location-not-stocked-here.spec.ts` and
 `item-stock-pager.spec.ts` is different: it seeds several locations, and its scoping
 mutation did go red.
 
+### `shelves.spec.ts` — no bottom bar on a page with a Back button (2026-12-05)
+
+One more test, in `local` and `cloud` (design
+`docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`): at 390×844 the
+bottom bar ("Bottom navigation") shows on `/` and `/?groupBy=shelf`, and is gone on the
+shelf view (`/?groupBy=shelf&id=…`) and on the cart `/shopping/no-vendor`. On each of
+those two it first checks the **Go back** button and that the page has exactly ONE `h1`
+(the shelf name, the cart name), then the absence. At 1280 px the shelf view keeps the
+sidebar. Proved by mutation in `local`, each red:
+
+| Mutation | Red at |
+|---|---|
+| the cart line of `isFullscreenPage` removed (`lib/layoutRules.ts`) | the cart's `h1` check: two `h1`, the layout's app name too |
+| the pantry view rule never true | the shelf view's `h1` check, the same way |
+| `Navigation` passes `search: {}` (`Layout` still right) | the shelf view's `toHaveCount(0)`: Expected 0, Received 1 |
+
 ## Driving a local → cloud migration from a cloud spec
 
 `e2e/tests/settings/data-mode-migration.spec.ts` (cloud-parity PR C, issue #334) is the only
@@ -2558,3 +2574,114 @@ Proved by mutation, each in `cloud`, restored from a copy:
 | check 1 always asks `member` (`itemBulk.resolver.ts`) | 2: `Received promise resolved instead of rejected` |
 | the `stock` `updateMany` without `locationId` | 2: Office target, Expected 5, Received 4 |
 | `updateItem` treats `estimatedDueDays: null` as "not changed" (`item.resolver.ts`) | 5: `toBeNull`, Received 7 |
+
+### `bulk-edit-items.spec.ts` — bulk edit from the pantry (2026-12-05)
+
+Added by bulk edit items PR B, task B.9 (plan
+`docs/features/items/2026-12-05-bulk-edit-items-plan.md`). Runs in `local` AND `cloud` (in
+`CLOUD_SPECS`; not in `NEON_SPECS`: one write at a time, no lock race, no socket; the
+transaction itself runs on Neon in `bulk-update-items-api.spec.ts`). Seeds through
+`helpers/fixture.ts`: My Home and Office; Jam and Tea (packs), Rice (packs, opened stock and
+fractional numbers at BOTH locations), Flour (g), Milk (ml); a selection shelf "Breakfast"
+with Jam and Tea. Every write is read back from the backend (`readStockAt`, and the `item`
+query or IndexedDB). Page object: the Select mode helpers of `e2e/pages/PantryPage.ts`
+(`getSelectButton`, `getSelectCheckbox`, `getSelectBar`, `getSelectAllCheckbox`, `selectAllShown`,
+`getBulkEditButton`, `openSearch`, `getBulkEditDialog`, `getBulkConversionsDialog`,
+`getBulkConfirmDialog`, `submitBulkEdit`, `applyBulkEdit`). 7 tests, 6 run in `local`, 5 in `cloud`:
+
+| Test | What it proves |
+|---|---|
+| 1 | Jam picked, then a search for "r" hides it, then **Select all shown**: "3 selected" (owner answer O3). Consumable off; the numbers are off with "Change Consumable first."; the converted amounts step shows Rice with My Home (3) and Office (4) as fields and Flour; 6 typed at Office; the confirm names all 3. Read back: all 3 not consumable, Rice in whole packs at both locations (Office target 6), Flour counted in packs, Jam's numbers unchanged |
+| 2 | Flour (g) + Milk (ml): Target off with the units note; Jam + Tea (packs): Target "(packs)" set to 6, read back; Flour unchanged |
+| 3 | Jam + Rice: Target and Refill have "Mixed" in their description; only Refill set to 2; the confirm lists Refill and not Target; read back: targets 4 and 2.5 kept, Consumable and Active here kept |
+| 4 | the shelf view: the `h1`'s row holds no Select or search button (the second toolbar row, design B2); Active here off for Jam and Tea; read back, targets kept |
+| 5, local only | 201 items, Select all shown: "201 selected", Edit off with "You can edit up to 200 items at once." as its description; one unticked: Edit on |
+| 6, cloud only | a household `member` who participates at My Home (`addHouseholdMember` BEFORE `newUserContext` opens a page): "At My Home" and the member note, Active here, no Consumable switch and no Stock settings heading (a present field first); an axe scan of the dialog (`checkDialogA11y`); Target 7 for Jam and Tea, read back; Jam still consumable |
+| 7, local only | at 390, 360 and 320 px every Pantry list toolbar button is inside the screen and painted at its left and right edge (`elementFromPoint`). Each button's box is in the `toolbar at …px` annotation of the HTML report |
+
+**Trap: the toolbar search field is not a `searchbox`.** It is a plain text input with the
+placeholder "Search items...", so `PantryPage.searchFor` (which finds `getByRole('searchbox')`)
+waits until the test times out. Test 1 fills it by its placeholder.
+
+**Trap: the confirm lists the names in list order**, not by name. Test 1 compares them
+sorted.
+
+**Test 7 measured the toolbar** (main session review M2 of tasks B.7 and B.8). Before the
+fix: at 360 px "Toggle sort direction" (151 to 183) was covered by "Toggle relations"
+(from 164); at 320 px the sort trigger, the sort direction and Search were cut off. After
+`stackOnPhone` (`ItemListToolbar`) every button is painted at all three widths. Axe did not
+see this: the a11y scans run at 390 px only, and `target-size` passed there.
+
+`a11y.spec.ts` gained 3 scans (`scanBulkEdit`: light, dark, 390 × 844; they run in `local`
+and `pwa`): Select mode with 2 picks (whole page), the dialog with Mixed Target and Refill,
+the converted amounts step and the confirm (`checkDialogA11y`).
+
+Measured 2026-12-05: `local` 6 passed, 1 skipped; `cloud` 5 passed, 2 skipped. Collected
+after this task: `local` 306 tests in 33 files, `cloud` 338 in 53, `pwa` 90 in 2.
+
+Proved by mutation, each run alone, restored from a copy:
+
+| Mutation | Red test, failure |
+|---|---|
+| `selectAllShown` replaces the picks (`hooks/useSelectMode.ts`) | 1 (`local`): `toContainText`, the bar did not say "3 selected" |
+| `numbersEnabled` always `true` (`lib/bulkItemEdit.ts`) | 2 (`local`): the units note not found |
+| `bulkInput` always sends Target (`changes.targetQuantity ?? 0`) | 3 (`local`): `toEqual`, Jam's target changed |
+| `bulkInput` writes Active here inverted | 4 (`local`): `toBe(false)`, received `true` |
+| the 200 limit off by one (`SelectModeBar`) | 5 (`local`): Edit `toBeDisabled`, received enabled |
+| `bulkCanEditCatalog` always `true` | 6 (`cloud`): the Consumable switch `toHaveCount(0)`, received 1 |
+| `PantryListView` without `stackOnPhone` | 7 (`local`): 4 clipped buttons at 360 and 320 px |
+| the bar's count text with no contrast (`text-[#fdfdfd]`) | the light `scanBulkEdit` scan: `1 accessibility violation was detected` |
+| the "At {location}" heading with no contrast | the light `scanBulkEdit` dialog scan: `color-contrast violations in [role="dialog"]` |
+
+**Bulk edit polish PR B (2026-12-05)** changed the header of the four pantry lists to two rows
+at every width, with the Select mode bar in place of row 1 (design
+`docs/features/items/2026-12-05-bulk-edit-polish-design.md`, BP1 to BP12). In this spec:
+
+| Test | What it proves now |
+|---|---|
+| 7, local only (rewritten) | at 1280, 390, 360 and 320 px every button of row 1 (the row of Add) and of row 2 (the toolbar grid of the search button) is inside the screen and painted; row 1 is above row 2; Select is the last button of row 2. Then in Select mode, at 320 and 1280 px, Select all shown, Cancel and Edit are painted and the bar does not scroll sideways (it may wrap) |
+| 8, local only (new) | the bar is above row 2 and Add is gone; Esc closes the bulk edit dialog only; Esc clears the search text only; a second Esc ends Select mode, Add is back and the focus is on Select (`aria-pressed="false"`) |
+
+`settings/tags.spec.ts` gained *user keeps the Items tab toolbar on screen while the list
+scrolls* (local only, 390 × 600, 30 items): after the last item is scrolled into view, the
+search button is still in the viewport (`ListHeaderRows sticky`, BP6). `a11y.spec.ts` gained a
+390 × 844 scan of the shelf view in Select mode (it runs in `local` and `pwa`).
+
+Measured 2026-12-05, the PR B files by path: `local` (with `a11y.spec.ts`) 157 passed, 8
+skipped, in 5.3 min; `cloud` 67 passed, 10 skipped, in 1.6 min.
+
+| Mutation | Red test, failure |
+|---|---|
+| `sticky` removed from `settings/household/tags/$id/items.tsx` | the tags spec test: `toBeInViewport` failed on the search button (line 362) |
+| the search field's Escape never calls `preventDefault` (`ItemListToolbar`) | 8: `toBeVisible` on the bar, `element(s) not found` (the first Esc ended Select mode) |
+| `SelectModeBar` without `flex-wrap`, with `overflow-hidden` | 7: `clipped toolbar buttons`, received `"bar at 320px: Edit"` |
+
+**The select-all checkbox and icon top bars (2026-12-05)** (design
+`docs/features/items/2026-12-05-bulk-select-all-checkbox-design.md`). "Select all shown" is a
+checkbox under row 2 now (`PantryPage.getSelectAllCheckbox()`; `selectAllShown()` clicks it
+and first checks it is not already checked). The Select mode bar holds Cancel and Edit only,
+as icons with names below `lg`. Tests 1 and 5 use the checkbox; test 7's bar list is
+`['Cancel', 'Edit']`. New, all local only:
+
+| Test | What it proves |
+|---|---|
+| 9 | at 390 px Cancel and Edit are 32 px wide, show an icon, and paint no text (`innerText` is empty), and keep their names; at 1280 px they show the text |
+| 10 | the checkbox is unchecked, then mixed (one pick), then checked (a press picks all 5); with a search for "r" it is checked for the 2 shown items, and a press unpicks only those 2 ("3 selected" stays); a search matching nothing turns it off |
+| 11 | 40 items at 390 px: after the list scrolls to its end, the checkbox is still in the viewport, in the same box, and its left edge is the same as an item checkbox's |
+
+`cooking.spec.ts` gained *user sees Cancel and Done as named icons on a phone* (local only):
+the same checks as test 9, on the cooking top bar.
+
+**Check that no text is painted with `innerText`, not with `span` alone.** The first version
+checked only that the `hidden lg:inline` span was hidden. With the span removed (the text a
+plain text node, shown at every width), `locator('span').toBeHidden()` still passed, because
+no span exists, and the width stayed 32 px, because the text overflows a `size="icon"`
+button. `innerText` skips `display: none` and counts a plain text node, so it fails.
+
+| Mutation | Red test, failure |
+|---|---|
+| `deselectShown` drops every pick (`hooks/useSelectMode.ts`) | 10: `Expected substring: "3 selected"`, received `"0 selected…"` |
+| the checkbox rendered inside the scroll area (`PantryListView`) | 11: `toBeInViewport`, `viewport ratio 0` |
+| Cancel's text as a plain text node (`SelectModeBar`) | 9: `Expected: ""`, `Received: "Cancel"` |
+| Done's text as a plain text node (`cooking.tsx`) | the cooking test: `Expected: ""`, `Received: "Done"` |
+

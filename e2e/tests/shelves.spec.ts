@@ -245,3 +245,53 @@ test('user sees packed progress label on shelf card', async ({
   await expect(fruitShelfCard.getByText('5 / 9')).toBeVisible()
   await expect(fruitShelfCard.getByText('pack')).toBeVisible()
 })
+
+// Owner request 2026-12-05 (design
+// docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md): on a
+// phone, a page with a Back button in its top bar has no bottom bar. The
+// shelf view shares the path `/` with the Pantry list, so only the search
+// params tell them apart. Every absence check comes AFTER a check that the
+// page has rendered (its Back button and its one h1): an absent bar on a page
+// still loading would prove nothing.
+test('user on a phone sees no bottom bar on a shelf view or a cart, and sees it on the Pantry', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given a phone, 390×844, and a shelf with two items
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedFixture(page, request, baseURL, FIXTURE_PACK_TOTAL)
+  const bottomBar = page.getByRole('navigation', { name: 'Bottom navigation' })
+  const goBack = page.getByRole('button', { name: 'Go back' })
+  const h1 = page.getByRole('heading', { level: 1 })
+
+  // The Pantry list and the list of shelves have no Back: the bar shows
+  await page.goto('/')
+  await expect(bottomBar).toBeVisible()
+  await page.goto('/?groupBy=shelf')
+  await expect(page.getByRole('button', { name: /Fruit Shelf/ })).toBeVisible()
+  await expect(bottomBar).toBeVisible()
+
+  // When the user opens the shelf view
+  await page.goto(`/?groupBy=shelf&id=${FRUIT_SHELF}`)
+
+  // Then it has its Back and its own h1, and no bottom bar
+  await expect(goBack).toBeVisible()
+  await expect(h1).toHaveText(['Fruit Shelf'])
+  await expect(bottomBar).toHaveCount(0)
+
+  // When the user opens a cart
+  await page.goto('/shopping/no-vendor')
+
+  // Then the same: its Back, one h1 (the cart name), and no bottom bar
+  await expect(goBack).toBeVisible()
+  await expect(h1).toHaveText(['No vendor'])
+  await expect(bottomBar).toHaveCount(0)
+
+  // And on desktop the shelf view keeps the sidebar (desktop is unchanged)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`/?groupBy=shelf&id=${FRUIT_SHELF}`)
+  await expect(
+    page.getByRole('navigation', { name: 'Sidebar navigation' }),
+  ).toBeVisible()
+})

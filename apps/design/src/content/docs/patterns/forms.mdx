@@ -56,3 +56,26 @@ page), the app asks first. The dialog has three buttons, in this order:
 
 In code, use the shared `UnsavedChangesDialog`
 (`apps/web/src/components/shared/UnsavedChangesDialog`). Do not build a new copy.
+
+---
+
+## Section headings
+
+**A heading that folds is a left-aligned accordion trigger. A heading that does not fold is centered, with a line on each side.**
+
+| Heading | Looks like | Example | In code |
+|---|---|---|---|
+| folds (opens and closes) | left-aligned, with a chevron | the quick edit dialog's **Stock settings** | `Accordion` and `AccordionTrigger` |
+| does not fold | centered, `text-sm font-medium uppercase`, a line on the left and the right | the item Info tab's **Stock Settings**, the bulk edit dialog's three sections, the Add Item dialog | `SectionHeading` |
+
+- Never mix the two at one level of a form. A reader cannot tell which headings open.
+- `SectionHeading` is an `h3` by default. Use `as="h2"` on a page whose title is the `h1`, and keep `h3` inside a dialog.
+- Pass the spacing with `className`: `pt-2` in item forms, `my-2` in lists of choices.
+
+```tsx
+import { SectionHeading } from '@/components/shared/SectionHeading'
+
+<SectionHeading as="h2" className="pt-2">
+  {t('items.form.stockSettingsHeading')}
+</SectionHeading>
+```

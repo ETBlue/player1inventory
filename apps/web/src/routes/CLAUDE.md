@@ -131,6 +131,28 @@ The unfiled pseudo-cards split sink from hide:
 
 Telling those two cases apart needs the global catalog, which `useStockedItems()` cannot see — that is the **only** reason `VendorGroupView` and `RecipeGroupView` also run a `useItems()` query.
 
+**Select mode and bulk edit** (bulk edit items PR B, 2026-12-05; design
+`docs/features/items/2026-12-05-bulk-edit-items-design.md`). The Pantry list and the shelf,
+vendor and recipe detail views have a **Select** button, for a person with `canEditHere`
+(a household `member` who is a participant here too, owner answer O4). Select mode is page
+state: leaving the page, Cancel, Esc (bulk edit polish; an open dialog or menu, or search
+text, takes the Esc first), a save, a change of the active location, or losing
+`canEditHere` ends it. What can be picked: every item stocked here, the "Inactive here" rows
+included, and a pick that a later search or filter hides stays picked (O3). The **Select all
+shown** checkbox (under row 2 since 2026-12-05; a button in the bar before) picks or unpicks
+the shown main and "Inactive here" rows and shows checked, mixed or unchecked; the search
+tail is never picked (B4).
+Edit opens `BulkEditDialog`; the "At {location}" fields write only at the active location,
+the other sections write the item for every location. Every one of the four lists has two
+toolbar rows at every width (`ListHeaderRows`; bulk edit polish, BP1 to BP3): row 1 is
+`LocationSwitcher` (phone), then the view toggle and Add (Pantry list) or Back, the title and
+the settings link (detail views); row 2 is `ItemListToolbar` with Select at its end. In
+Select mode the Select mode bar takes the place of row 1; row 2 stays. The Tab order
+follows the rows. See `components/CLAUDE.md`, *Select mode and
+bulk edit*, and `hooks/CLAUDE.md`, `usePantryBulkEdit`.
+
+**On a phone the shelf, vendor and recipe views (with an `id`) have no bottom bar** (since 2026-12-05): they have a Back button in their top bar. `isFullscreenPage` reads the search params for this. The group lists (no `id`) and the flat list keep the bar. Desktop is unchanged. See `components/CLAUDE.md`, `Navigation`.
+
 **URL search params** (validated by `validateSearch` on the route):
 - `?groupBy` — `'shelf'` | `'vendor'` | `'recipe'` — switches to group view; absent = flat list view
 - `?id` — entity ID for drill-down detail within a group view (e.g. `/?groupBy=shelf&id=<shelfId>`)
@@ -338,7 +360,7 @@ Row 1 (single combined toolbar):
 ```
 - `LocationSwitcher` — leading, left of the back button (same placement as every other main page's toolbar), `lg:hidden` so the sidebar copy takes over on desktop; switching location re-reads the active-location-scoped cart via `useVendorCart`'s query key, so the page shows the target location's cart rather than stale rows
 - Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`. Since 2026-11-30 it calls `useAppNavigation('/shopping?sort=recent&dir=desc').goBack` (the one Back rule, `lib/backTarget.ts`): it returns to the Shopping URL the user came from, with its sort and direction. With no Shopping page in the history it opens Shopping sorted by recent (the fallback; before, every Back opened that URL). The navigations after checkout and abandon are not a Back and still go to the recent sort
-- Vendor name: `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor"
+- Vendor name: the page `<h1>` (since 2026-12-05; a `<span>` before), `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor". On a phone this page has no bottom bar (`isFullscreenPage`, since 2026-12-05), so `Layout` adds no sr-only app-name `<h1>` and this is the only one
 - Cancel: icon-only on mobile, "Cancel" text on desktop — visible only when `cartItems.length > 0`
 - Done: icon-only on mobile, "Done" text on desktop — disabled when no item has `quantity > 0`
 
@@ -423,6 +445,7 @@ Row 1 (`<Toolbar>`):
 - Count text (`N serving(s) cooked`) — always visible; shows 0 when nothing is checked; uses `flex-1` to push buttons right
 - **Cancel** (`destructive-ghost`, X icon) — visible only when something is checked; disappears entirely otherwise
 - **Done** (Check icon) — always visible; disabled when nothing is checked
+- Both are icon-only below `lg`, with their name in `aria-label`, and show the text from `lg` up (since 2026-12-05, the top bar rule; the cart page's pattern)
 
 Row 2 (`<CookingControlBar>`):
 ```
@@ -433,7 +456,9 @@ Row 2 (`<CookingControlBar>`):
 - **Expand/Collapse All** — toggles all recipe cards open/closed
 - **Search toggle** (`🔍`) — toggles the search input row
 
-Row 3 (search input, inside `CookingControlBar`, conditional):
+The page header is `ListHeaderRows` (since 2026-12-05, toolbar line gaps follow-up): row 1, then for a location viewer the view-only note as `note` (one 1px line under it), then `CookingControlBar` as row 2, then one 1px line.
+
+Row 3 (search input, inside `CookingControlBar`, conditional; one 1px `SubrowLine` above it, no line of its own):
 ```
 [search input ..................] [+ Create | × clear]
 ```

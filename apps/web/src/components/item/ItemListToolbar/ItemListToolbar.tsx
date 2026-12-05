@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
 import { FilterStatus } from '@/components/shared/FilterStatus'
+import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,6 +50,10 @@ interface ItemListToolbarProps {
 
   // Toolbar Row 1 customization
   className?: string // passed to <Toolbar>
+  // `row1` (default): the row 1 look, a surface background and a 2px line.
+  // `row2`: no background and no border, for row 2 of `ListHeaderRows`
+  // (bulk edit polish, decision BP5).
+  variant?: 'row1' | 'row2'
   leading?: ReactNode // left of controls row
   children?: ReactNode // right of controls row (add item, etc.)
 
@@ -81,6 +86,7 @@ export function ItemListToolbar({
   isRelationsToggleEnabled,
   items = [],
   className,
+  variant = 'row1',
   leading,
   children,
   onSearchSubmit,
@@ -97,6 +103,9 @@ export function ItemListToolbar({
   showSearch = true,
 }: ItemListToolbarProps) {
   const { t } = useTranslation()
+  const childrenSlot = children && (
+    <div className="flex items-center gap-2">{children}</div>
+  )
 
   const sortLabels: Record<SortField, string> = {
     expiring: t('itemListToolbar.sortExpiringSoon'),
@@ -159,6 +168,10 @@ export function ItemListToolbar({
       }
     }
     if (e.key === 'Escape') {
+      // Esc with text clears the search, and marks the key as used, so Select
+      // mode stays on. With no text the key is left for Select mode, which
+      // ends on an unused Escape (bulk edit polish, BP11).
+      if (search !== '') e.preventDefault()
       setSearch('')
     }
   }
@@ -167,13 +180,16 @@ export function ItemListToolbar({
     <>
       {/* Row 1: always visible toolbar */}
       <Toolbar
-        className={`grid grid-cols-[1fr_auto_auto] gap-2 ${className !== undefined ? className : ''}`}
+        className={`grid grid-cols-[1fr_auto_auto] gap-2 ${variant === 'row2' ? 'bg-transparent border-none' : ''} ${className !== undefined ? className : ''}`}
       >
         {leading && <div className="flex items-center gap-2">{leading}</div>}
 
-        <div className="flex items-center gap-2 truncate">
+        {/* Smaller gaps below `lg`: on a 390 px phone the pantry list row
+            (with Select and Add, bulk edit items task B.7) is full, and the
+            sort trigger must keep 24 px (WCAG 2.5.8, target-size). */}
+        <div className="flex items-center gap-1 lg:gap-2 truncate">
           {showSort && (
-            <div className="flex items-center gap-2 ml-2 truncate">
+            <div className="flex items-center gap-1 lg:gap-2 lg:ml-2 truncate">
               <span className="hidden lg:inline text-sm text-foreground-muted">
                 {t('itemListToolbar.sortBy')}
               </span>
@@ -183,7 +199,7 @@ export function ItemListToolbar({
                     size="default"
                     variant="neutral-ghost"
                     aria-label={t('itemListToolbar.sortByCriteria')}
-                    className="px-0 font-normal truncate"
+                    className="px-0 min-w-6 font-normal truncate"
                   >
                     <span className="truncate">{sortLabels[sortBy]}</span>
                   </Button>
@@ -287,22 +303,25 @@ export function ItemListToolbar({
           )}
         </div>
 
-        {children && <div className="flex items-center gap-2">{children}</div>}
+        {childrenSlot}
       </Toolbar>
+
+      {/* Each subrow under the toolbar starts with ONE line above it, never
+          under it (toolbar subrow lines design). The filter subrow is the
+          filter row and its status row; with the filters closed but a filter
+          still on, only the status row shows, and it still gets the line. */}
+      {(isFiltersVisible || hasActiveFilters) && <SubrowLine />}
 
       {/* Row 2: filters — disabled while searching */}
       {isFiltersVisible && (
-        <>
-          <div className="h-px bg-accessory-default" />
-          <ItemFilters
-            items={items}
-            disabled={!!search}
-            vendors={vendors ?? []}
-            recipes={recipes ?? []}
-            hideVendorFilter={hideVendorFilter ?? false}
-            hideRecipeFilter={hideRecipeFilter ?? false}
-          />
-        </>
+        <ItemFilters
+          items={items}
+          disabled={!!search}
+          vendors={vendors ?? []}
+          recipes={recipes ?? []}
+          hideVendorFilter={hideVendorFilter ?? false}
+          hideRecipeFilter={hideRecipeFilter ?? false}
+        />
       )}
 
       {/* Row 3: filter status — grey out while searching */}
@@ -319,7 +338,7 @@ export function ItemListToolbar({
       {/* Row 4: search input */}
       {showSearch && searchVisible && (
         <>
-          <div className="h-px bg-accessory-default" />
+          <SubrowLine />
 
           <div className="flex items-center gap-2 px-3">
             <Input

@@ -6,6 +6,7 @@ import * as stories from './ItemListToolbar.stories'
 
 const {
   Default,
+  Row2Variant,
   WithTagsToggle,
   WithAddButton,
   WithLeadingSlot,
@@ -17,7 +18,12 @@ const {
   HideVendorFilter,
   HideRecipeFilter,
   CreateReadOnlyNote,
+  FiltersAndSearchOpen,
+  FilterStatusOnly,
 } = composeStories(stories)
+
+const isSubrowLine = (el: Element | null) =>
+  el?.hasAttribute('data-subrow-line') ?? false
 
 describe('ItemListToolbar stories smoke tests', () => {
   it('Default renders without error', async () => {
@@ -25,6 +31,41 @@ describe('ItemListToolbar stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: /sort by criteria/i }),
     ).toBeInTheDocument()
+  })
+
+  it('Row2Variant has no background and no border', async () => {
+    render(<Row2Variant />)
+    const sort = await screen.findByRole('button', {
+      name: /sort by criteria/i,
+    })
+    const toolbar = sort.closest('.px-3') as HTMLElement
+    expect(toolbar).toHaveClass('bg-transparent', 'border-none')
+  })
+
+  it('Default keeps the row 1 look', async () => {
+    render(<Default />)
+    const sort = await screen.findByRole('button', {
+      name: /sort by criteria/i,
+    })
+    const toolbar = sort.closest('.px-3') as HTMLElement
+    expect(toolbar).toHaveClass('bg-background-surface', 'border-b-2')
+    expect(toolbar).not.toHaveClass('bg-transparent')
+  })
+
+  // jsdom has no layout, so this pins the classes. The real check is the
+  // phone-width axe scan of the pantry (`a11y.spec.ts`, target-size): with
+  // Select next to Add the row is full at 390 px, and the sort trigger had
+  // shrunk to 7 px (bulk edit items task B.7).
+  it('the sort trigger keeps at least 24 px, and the gaps are smaller below lg', async () => {
+    render(<WithAddButton />)
+    const sort = await screen.findByRole('button', {
+      name: /sort by criteria/i,
+    })
+    expect(sort).toHaveClass('min-w-6')
+    const sortGroup = sort.parentElement as HTMLElement
+    expect(sortGroup).toHaveClass('gap-1', 'lg:gap-2', 'lg:ml-2')
+    expect(sortGroup).not.toHaveClass('ml-2')
+    expect(sortGroup.parentElement).toHaveClass('gap-1', 'lg:gap-2')
   })
 
   it('WithTagsToggle renders without error', async () => {
@@ -126,5 +167,38 @@ describe('ItemListToolbar stories smoke tests', () => {
       'aria-pressed',
       before === 'true' ? 'false' : 'true',
     )
+  })
+
+  // Toolbar subrow lines design: every subrow under row 2 starts with one
+  // 1px line, and no subrow draws a line under itself.
+  describe('subrow lines', () => {
+    it('the filter row and the search row each start with a line', async () => {
+      render(<FiltersAndSearchOpen />)
+      const search = await screen.findByPlaceholderText(/search items/i)
+      const status = screen.getByText(/showing \d+ of \d+ items/i)
+        .parentElement as HTMLElement
+      // The filter row comes first, the status row is part of it
+      const filterRow = status.previousElementSibling
+      expect(isSubrowLine(filterRow)).toBe(false)
+      expect(isSubrowLine(filterRow?.previousElementSibling ?? null)).toBe(true)
+      // The search row (the input has its own `w-full` wrapper inside it)
+      const searchRow = search.closest('.px-3') as HTMLElement
+      expect(isSubrowLine(searchRow.previousElementSibling)).toBe(true)
+      // The status row is followed by the search line, not a second line
+      expect(status.nextElementSibling).toBe(searchRow.previousElementSibling)
+    })
+
+    it('the status row alone (filters closed, a filter on) starts with a line', async () => {
+      render(<FilterStatusOnly />)
+      const status = (await screen.findByText(/showing \d+ of \d+ items/i))
+        .parentElement as HTMLElement
+      expect(isSubrowLine(status.previousElementSibling)).toBe(true)
+    })
+
+    it('draws no line when no subrow is open', async () => {
+      const { container } = render(<Row2Variant />)
+      await screen.findByRole('button', { name: /sort by criteria/i })
+      expect(container.querySelectorAll('[data-subrow-line]')).toHaveLength(0)
+    })
   })
 })

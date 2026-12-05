@@ -242,7 +242,8 @@ export class PantryPage {
   }
 
   getDetailHeading(name: string): Locator {
-    // The <h1> in a detail view's toolbar `leading` slot, carrying the
+    // The <h1> in the first toolbar row of a detail view (since bulk edit
+    // items task B.8 the item list toolbar is the second row), carrying the
     // group's own name: `vendor?.name ?? 'Vendor'`
     // (src/components/pantry/VendorDetailView.tsx:218,266) and
     // `recipe?.name ?? 'Recipe'`
@@ -261,5 +262,111 @@ export class PantryPage {
     // aria-label={t('itemListToolbar.createItem')} — "Create item"
     // (src/components/item/ItemListToolbar/index.tsx)
     return this.page.getByRole('button', { name: 'Create item' })
+  }
+  // ── Select mode and bulk edit (bulk edit items, plan task B.9) ──────────
+
+  getSelectButton(): Locator {
+    // The Select toggle in the item list toolbar: aria-label
+    // t('pantry.bulkEdit.select') = "Select", aria-pressed
+    // (src/components/pantry/SelectModeButton/SelectModeButton.tsx:24).
+    // `exact`, so no other "Select …" name matches.
+    return this.page.getByRole('button', { name: 'Select', exact: true })
+  }
+
+  getSelectCheckbox(itemName: string): Locator {
+    // A card's checkbox in Select mode: aria-label
+    // t('pantry.bulkEdit.selectItem') = "Select {name}"
+    // (src/components/item/ItemCard/ItemCard.tsx:232)
+    return this.page.getByRole('checkbox', {
+      name: `Select ${itemName}`,
+      exact: true,
+    })
+  }
+
+  getSelectBar(): Locator {
+    // SelectModeBar: a <section> named t('pantry.bulkEdit.selectBar') =
+    // "Selected items", so role="region"
+    // (src/components/pantry/SelectModeBar/SelectModeBar.tsx). It holds
+    // "{count} selected" (an <output>), Cancel and Edit.
+    return this.page.getByRole('region', { name: 'Selected items' })
+  }
+
+  getSelectAllCheckbox(): Locator {
+    // The select-all row under row 2 (since 2026-12-05): a checkbox labelled
+    // t('pantry.bulkEdit.selectAllShown') = "Select all shown", aria-checked
+    // true, false or "mixed"
+    // (src/components/pantry/SelectAllCheckbox/SelectAllCheckbox.tsx)
+    return this.page.getByRole('checkbox', {
+      name: 'Select all shown',
+      exact: true,
+    })
+  }
+
+  async selectAllShown() {
+    // Unchecked or mixed: a click picks every shown item
+    const box = this.getSelectAllCheckbox()
+    await expect(box).not.toHaveAttribute('aria-checked', 'true')
+    await box.click()
+  }
+
+  getBulkEditButton(): Locator {
+    // t('pantry.bulkEdit.edit') = "Edit", off at 0 picks and above 200
+    // (SelectModeBar.tsx:47)
+    return this.getSelectBar().getByRole('button', {
+      name: 'Edit',
+      exact: true,
+    })
+  }
+
+  async openSearch() {
+    // The search toggle: aria-label t('itemListToolbar.toggleSearch') =
+    // "Toggle search" (src/components/item/ItemListToolbar/ItemListToolbar.tsx:283).
+    // The search field it opens is a plain text input with the placeholder
+    // "Search items..." (`itemListToolbar.searchPlaceholder`), not a
+    // `searchbox`, so `searchFor` does not find it.
+    await this.page.getByRole('button', { name: 'Toggle search' }).click()
+  }
+
+  getBulkEditDialog(): Locator {
+    // BulkEditDialog: a Radix Dialog titled t('pantry.bulkEdit.title') =
+    // "Edit {count} item(s)"
+    // (src/components/item/BulkEditDialog/BulkEditDialog.tsx:544)
+    return this.page.getByRole('dialog', { name: /^Edit \d+ items?$/ })
+  }
+
+  getBulkConversionsDialog(): Locator {
+    // The converted amounts step: an AlertDialog titled
+    // t('pantry.bulkEdit.conversionsTitle') = "Converted amounts"
+    // (BulkEditDialog.tsx:778). Next (`pantry.bulkEdit.next`, line 845)
+    // moves on to the confirm in the same AlertDialog.
+    return this.page.getByRole('alertdialog', { name: 'Converted amounts' })
+  }
+
+  getBulkConfirmDialog(): Locator {
+    // The confirm: the same AlertDialog, titled
+    // t('pantry.bulkEdit.confirmTitle') = "Change {count} item(s)?"
+    // (BulkEditDialog.tsx:853)
+    return this.page.getByRole('alertdialog', { name: /^Change \d+ items?\?$/ })
+  }
+
+  async submitBulkEdit() {
+    // The dialog footer's Update (`pantry.quickUpdate.submit`,
+    // BulkEditDialog.tsx:747): off until a field changed
+    await this.getBulkEditDialog()
+      .getByRole('button', { name: 'Update', exact: true })
+      .click()
+  }
+
+  async applyBulkEdit() {
+    // The confirm's Apply (`pantry.quickUpdate.settings.apply`,
+    // BulkEditDialog.tsx:940). On success the list closes both dialogs and
+    // ends Select mode (design B19); wait for that, so the caller can rely
+    // on the write.
+    await this.getBulkConfirmDialog()
+      .getByRole('button', { name: 'Apply', exact: true })
+      .click()
+    await expect(this.getBulkConfirmDialog()).toHaveCount(0)
+    await expect(this.page.getByRole('dialog')).toHaveCount(0)
+    await expect(this.getSelectBar()).toHaveCount(0)
   }
 }

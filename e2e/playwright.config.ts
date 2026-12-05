@@ -198,6 +198,9 @@ const CLOUD_SPECS = [
   '**/shelf-filter-consumable.spec.ts',
   // Bulk edit items, PR A task A.7 (2026-12-05). Cloud only, no browser.
   '**/bulk-update-items-api.spec.ts',
+  // Bulk edit items from the pantry, PR B task B.9 (2026-12-05). Runs in local
+  // too; its household member test is cloud only.
+  '**/bulk-edit-items.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so

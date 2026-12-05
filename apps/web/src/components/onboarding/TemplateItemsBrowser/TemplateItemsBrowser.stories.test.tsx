@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
 import { defined } from '@/test/narrow'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateItemsBrowser.stories'
 
 const { AllItems, WithSelections } = composeStories(stories)
@@ -130,6 +131,14 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
       render(<WithSelections />)
       expect(screen.getByText(/5 items selected/i)).toBeInTheDocument()
     })
+
+    it('Clear is an icon with its name on a phone (the top bar rule)', () => {
+      render(<WithSelections />)
+      expectTopBarIconButton(
+        screen.getByRole('button', { name: 'Clear' }),
+        'Clear',
+      )
+    })
   })
 
   // A11y keyboard sweep: the Filters and Search toggles showed on or off by
@@ -149,5 +158,49 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
 
     // Then the toggle says it is on
     expect(button).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  // Toolbar line gaps follow-up (docs/features/items/2026-12-05-toolbar-subrow-lines-design.md):
+  // the same order and lines as ItemListToolbar. The filter subrow (filters,
+  // then the "Showing" status) comes first, then the search subrow. Each
+  // subrow starts with ONE line above it; no line inside a subrow; the
+  // header's own line ends it, and no two lines touch.
+  it('user sees filters and status first, then search, each with one line above it', async () => {
+    // Given the filters and the search are open, with a search typed
+    const user = userEvent.setup()
+    render(<AllItems />)
+    await user.click(screen.getByRole('button', { name: 'Filters' }))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    const input = screen.getByPlaceholderText('Search items...')
+    await user.type(input, 'milk')
+
+    // When the rows of the header are read in order
+    const status = screen.getByText(/^Showing \d+ of \d+ items$/)
+      .parentElement as HTMLElement
+    const searchRow = input.closest('.px-3') as HTMLElement
+    const root = status.parentElement as HTMLElement
+    const children = Array.from(root.children)
+    const isLine = (el: Element | undefined) =>
+      el?.classList.contains('h-px') ?? false
+
+    // Then the status comes before the search row
+    expect(children.indexOf(status)).toBeLessThan(children.indexOf(searchRow))
+    // The status belongs to the filter subrow: no line between them, and one
+    // subrow line above the filter row
+    const filterRow = status.previousElementSibling as HTMLElement
+    expect(isLine(filterRow)).toBe(false)
+    expect(filterRow.previousElementSibling).toHaveAttribute('data-subrow-line')
+    // The search row starts with one subrow line, right after the status
+    expect(searchRow.previousElementSibling).toHaveAttribute('data-subrow-line')
+    expect(searchRow.previousElementSibling?.previousElementSibling).toBe(
+      status,
+    )
+    // The header's own line follows the search row
+    expect(isLine(searchRow.nextElementSibling ?? undefined)).toBe(true)
+    expect(searchRow.nextElementSibling).not.toHaveAttribute('data-subrow-line')
+    // No line follows another line
+    children.forEach((el, i) => {
+      if (isLine(el)) expect(isLine(children[i + 1])).toBe(false)
+    })
   })
 })

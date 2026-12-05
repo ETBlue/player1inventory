@@ -68,7 +68,7 @@ export function Sidebar() {
     setFocusUserButton(false)
   }
 
-  if (isFullscreenPage(pathname, { desktop })) {
+  if (isFullscreenPage(pathname, { desktop, search: location.search })) {
     return null
   }
 

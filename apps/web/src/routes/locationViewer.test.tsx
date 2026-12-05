@@ -384,6 +384,40 @@ describe.each(people)('$who on the cooking page', (person) => {
   })
 })
 
+// Toolbar line gaps follow-up (docs/features/items/2026-12-05-toolbar-subrow-lines-design.md):
+// the view-only note sits between row 1 and row 2. Row 1 ends with its own
+// 2px line, so no line is added above the note; ONE 1px subrow line is drawn
+// between the note and row 2, and no two lines touch.
+function expectNoteLines(rowTwoControl: HTMLElement) {
+  const note = screen.getByText(VIEW_ONLY_NOTE).closest('p') as HTMLElement
+  // Above the note: row 1, which draws its own 2px line
+  expect(note.previousElementSibling).toHaveClass('border-b-2')
+  // Under the note: one subrow line, then row 2
+  const line = note.nextElementSibling as HTMLElement
+  expect(line).toHaveAttribute('data-subrow-line')
+  expect(line).toHaveClass('h-px', 'bg-accessory-default')
+  expect(line.nextElementSibling).toContainElement(rowTwoControl)
+  expect(note).not.toHaveClass('border-b-2')
+}
+
+describe('location viewer sees one line between the view-only note and row 2', () => {
+  it('location viewer sees one line between the view-only note and row 2 on the cart page', async () => {
+    const vendor = await createVendor('iHerb')
+    await makeItem('Milk', { vendorIds: [vendor.id] })
+    asLocationRole('viewer')
+    renderAt(`/shopping/${vendor.id}`)
+    await screen.findByText(VIEW_ONLY_NOTE)
+    expectNoteLines(screen.getByRole('button', { name: /toggle search/i }))
+  })
+
+  it('location viewer sees one line between the view-only note and row 2 on the cooking page', async () => {
+    asLocationRole('viewer')
+    renderAt('/cooking')
+    await screen.findByText(VIEW_ONLY_NOTE)
+    expectNoteLines(screen.getByRole('button', { name: /toggle search/i }))
+  })
+})
+
 describe('household role and location role are two checks', () => {
   it('household manager who is only a viewer of the active location still gets the catalog action in the search tail', async () => {
     // Review Focus 4: Apply vendor is a catalog write, so the viewer (a

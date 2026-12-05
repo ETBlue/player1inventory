@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 // The Tailwind `lg` breakpoint. Tailwind v4 defines it as
 // `--breakpoint-lg: 64rem` (tailwindcss/theme.css), and this app does not
@@ -8,20 +8,32 @@ import { useSyncExternalStore } from 'react'
 // default, 64rem is 1024px.
 export const DESKTOP_MEDIA_QUERY = '(min-width: 64rem)'
 
-function getMediaQueryList(): MediaQueryList | null {
+function getMediaQueryList(query: string): MediaQueryList | null {
   if (typeof window === 'undefined' || !window.matchMedia) return null
-  return window.matchMedia(DESKTOP_MEDIA_QUERY)
+  return window.matchMedia(query)
 }
 
-function subscribe(onChange: () => void): () => void {
-  const mql = getMediaQueryList()
-  if (!mql) return () => {}
-  mql.addEventListener('change', onChange)
-  return () => mql.removeEventListener('change', onChange)
-}
-
-function getSnapshot(): boolean {
-  return getMediaQueryList()?.matches ?? false
+/**
+ * Reports whether `query` matches now, and renders again when it changes.
+ * Returns `false` when `matchMedia` does not exist. Use it only where the
+ * width changes what is rendered or in which order; for styling, use the
+ * Tailwind classes.
+ */
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const mql = getMediaQueryList(query)
+      if (!mql) return () => {}
+      mql.addEventListener('change', onChange)
+      return () => mql.removeEventListener('change', onChange)
+    },
+    [query],
+  )
+  const getSnapshot = useCallback(
+    () => getMediaQueryList(query)?.matches ?? false,
+    [query],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
 
 /**
@@ -32,5 +44,5 @@ function getSnapshot(): boolean {
  * Returns `false` when `matchMedia` does not exist.
  */
 export function useIsDesktop(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot, () => false)
+  return useMediaQuery(DESKTOP_MEDIA_QUERY)
 }

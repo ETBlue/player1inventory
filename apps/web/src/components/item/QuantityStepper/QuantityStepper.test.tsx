@@ -319,3 +319,50 @@ describe('QuantityStepper', () => {
     })
   })
 })
+
+describe('QuantityStepper with Mixed values', () => {
+  it('user sees the "Mixed" placeholder and hears it as the description', () => {
+    // Given the picked items hold different numbers (bulk edit, design B9)
+    render(
+      <>
+        <QuantityStepper
+          value={0}
+          onStep={vi.fn()}
+          step={1}
+          decreaseLabel="Decrease target"
+          increaseLabel="Increase target"
+          mixed
+          inputProps={{
+            'aria-label': 'Target',
+            value: '',
+            onChange: vi.fn(),
+            'aria-describedby': 'note',
+          }}
+        />
+        <p id="note">Only at Home.</p>
+      </>,
+    )
+
+    // Then the empty field says "Mixed", and so does its description,
+    // after the caller's own note
+    const input = screen.getByRole('spinbutton', { name: 'Target' })
+    expect(input).toHaveAttribute('placeholder', 'Mixed')
+    expect(input).toHaveAccessibleDescription('Only at Home. Mixed')
+  })
+
+  it('user sees the caller placeholder without the prop', () => {
+    render(
+      <QuantityStepper
+        value={1}
+        onStep={vi.fn()}
+        step={1}
+        decreaseLabel="Decrease target"
+        increaseLabel="Increase target"
+        inputProps={{ 'aria-label': 'Target', placeholder: '0' }}
+      />,
+    )
+    const input = screen.getByRole('spinbutton', { name: 'Target' })
+    expect(input).toHaveAttribute('placeholder', '0')
+    expect(input).not.toHaveAccessibleDescription()
+  })
+})

@@ -2652,3 +2652,184 @@ describe('ItemCard - catalog names in the app language (D.3)', () => {
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
   })
 })
+
+describe('ItemCard in Select mode (bulk edit items, design B5)', () => {
+  const stocked = () =>
+    makeItem({
+      name: 'Rice',
+      names: { en: 'Rice' },
+      targetUnit: 'package',
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    })
+
+  it('user sees the checkbox named "Select {name}"', async () => {
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={() => {}}
+      />,
+    )
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Rice' }),
+    ).not.toBeChecked()
+  })
+
+  it('a tap on the card toggles it and does not open the item', async () => {
+    // Given a card in Select mode, with the quick edit callback passed
+    const onToggle = vi.fn()
+    const onQuickUpdate = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+        onQuickUpdate={onQuickUpdate}
+      />,
+    )
+    const name = await screen.findByText('Rice')
+
+    // When the card body is tapped
+    await user.click(name)
+
+    // Then it toggles once, there is no link to the item (a tap cannot
+    // navigate), and there is no quick edit button
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /update quantity/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  // Review L6 of tasks B.5 and B.6: the WHOLE card toggles, not only the name
+  it('a tap on the lower part of the card toggles it too', async () => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[{ id: 't1', name: 'Dairy', typeId: 'type1' }]}
+        tagTypes={[{ id: 'type1', name: 'Category', color: TagColor.blue }]}
+        showTags={false}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+      />,
+    )
+    // The tag count line sits below the header, in the card's content
+    await user.click(await screen.findByText('1 tag'))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a tap on the checkbox toggles once, not twice', async () => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+      />,
+    )
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Select Rice' }),
+    )
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a tap on a tag, vendor or recipe badge toggles the pick and sets no filter', async () => {
+    // Given badge filters wired, as the pantry list does
+    const onToggle = vi.fn()
+    const onTagClick = vi.fn()
+    const onVendorClick = vi.fn()
+    const onRecipeClick = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[{ id: 't1', name: 'Dairy', typeId: 'type1' }]}
+        tagTypes={[{ id: 'type1', name: 'Category', color: TagColor.blue }]}
+        vendors={[{ id: 'v1', name: 'Costco', createdAt: new Date() }]}
+        recipes={[
+          {
+            id: 'r1',
+            name: 'Pancakes',
+            items: [],
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+        onTagClick={onTagClick}
+        onVendorClick={onVendorClick}
+        onRecipeClick={onRecipeClick}
+      />,
+    )
+
+    // Then the badges are not buttons in Select mode
+    expect(await screen.findByTestId('vendor-badge-Costco')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Costco' })).toBeNull()
+
+    // When each badge is tapped
+    await user.click(screen.getByTestId('tag-badge-Dairy'))
+    await user.click(screen.getByTestId('vendor-badge-Costco'))
+    await user.click(screen.getByText('Pancakes'))
+
+    // Then no filter is set, and each tap toggled the pick (the whole card)
+    expect(onTagClick).not.toHaveBeenCalled()
+    expect(onVendorClick).not.toHaveBeenCalled()
+    expect(onRecipeClick).not.toHaveBeenCalled()
+    expect(onToggle).toHaveBeenCalledTimes(3)
+  })
+
+  // Main session review L4 of tasks B.7 and B.8: a card that cannot be
+  // changed now must not toggle from a tap on its body either.
+  it.each([
+    ['disabled', { disabled: true }],
+    ['pending', { isPending: true }],
+  ] as const)('a %s card in Select mode does not toggle', async (_name, props) => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <ItemCard
+        item={stocked()}
+        tags={[]}
+        tagTypes={[]}
+        lastPurchaseDate={undefined}
+        selectMode
+        isChecked={false}
+        onCheckboxToggle={onToggle}
+        {...props}
+      />,
+    )
+
+    // When the card body and the checkbox are tapped
+    await user.click(await screen.findByText('Rice'))
+    const checkbox = screen.getByRole('checkbox', { name: 'Select Rice' })
+    await user.click(checkbox)
+
+    // Then nothing toggles, and the checkbox says it is off
+    expect(checkbox).toBeDisabled()
+    expect(onToggle).not.toHaveBeenCalled()
+  })
+})

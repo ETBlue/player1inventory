@@ -71,13 +71,16 @@ export const CookingActive: Story = {
   render: () => <NavigationStory path="/cooking" />,
 }
 
-// There is no "Settings tab active" story any more: since 2026-11-23 every
-// settings page is full-screen on mobile, so the bar never shows while the
-// Settings tab would be active.
-
-// Story 4: Hidden on fullscreen pages (items, and every settings page on
-// mobile). The bar is lg:hidden, so on a desktop-width canvas it is hidden on
-// every page.
-export const HiddenOnFullscreen: Story = {
+// Story 4: Settings tab active. On mobile `/settings` is one of the four
+// bottom bar tab pages, so the bar shows there (owner request, 2026-12-05).
+// From 2026-11-23 to then it was full-screen, and this story did not exist.
+export const SettingsActive: Story = {
   render: () => <NavigationStory path="/settings" />,
+}
+
+// Story 5: Hidden on fullscreen pages (items, and every settings page below
+// `/settings` on mobile). The bar is lg:hidden, so on a desktop-width canvas
+// it is hidden on every page.
+export const HiddenOnFullscreen: Story = {
+  render: () => <NavigationStory path="/settings/household" />,
 }

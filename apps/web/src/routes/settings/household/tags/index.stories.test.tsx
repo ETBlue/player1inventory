@@ -2,6 +2,7 @@ import { composeStories } from '@storybook/react'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cloudRoleStorySetup } from '@/test/cloudRoleStory'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './index.stories'
 
 // The real generated hooks and Apollo React hooks, so the `MockedProvider`
@@ -36,9 +37,11 @@ describe('Settings tags index stories smoke tests', () => {
       await screen.findByRole('heading', { name: /tags/i }),
     ).toBeInTheDocument()
     // The "New Tag Type" button should be visible in the toolbar
-    expect(
+    // An icon with its name on a phone (the top bar rule)
+    expectTopBarIconButton(
       await screen.findByRole('button', { name: /new tag type/i }),
-    ).toBeInTheDocument()
+      'New Tag Type',
+    )
   })
 
   it('WithParentSelector renders tag list with sibling tags', async () => {

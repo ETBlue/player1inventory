@@ -146,6 +146,14 @@ export const Default: Story = {
   render: () => <Controlled items={mockItems} />,
 }
 
+// Row 2 of a list header (`ListHeaderRows`): no background and no border,
+// so it reads as part of the list, under row 1 (bulk edit polish, BP5).
+export const Row2Variant: Story = {
+  render: () => (
+    <Controlled variant="row2" isRelationsToggleEnabled items={mockItems} />
+  ),
+}
+
 export const WithTagsToggle: Story = {
   render: () => <Controlled isRelationsToggleEnabled items={mockItems} />,
 }
@@ -298,6 +306,34 @@ export const CreateReadOnlyNote: Story = {
       items={mockItems}
       hasExactMatch={false}
       createReadOnlyNote="Only a household owner or manager can create a new item."
+    />
+  ),
+}
+
+// Row 2 with both subrows open: the filter row (and its status) and the search
+// row. Each subrow starts with one 1px line (toolbar subrow lines design).
+export const FiltersAndSearchOpen: Story = {
+  parameters: { initialUrl: '/?filters=1&q=Milk' },
+  render: () => (
+    <Controlled
+      variant="row2"
+      items={mockItems}
+      vendors={mockVendors}
+      recipes={mockRecipes}
+    />
+  ),
+}
+
+// Filters closed but a vendor filter still on: only the status row shows,
+// and it still starts with the line.
+export const FilterStatusOnly: Story = {
+  parameters: { initialUrl: '/?f_vendor=v1' },
+  render: () => (
+    <Controlled
+      variant="row2"
+      items={mockItems}
+      vendors={mockVendors}
+      recipes={mockRecipes}
     />
   ),
 }

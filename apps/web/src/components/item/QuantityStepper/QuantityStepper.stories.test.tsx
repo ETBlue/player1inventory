@@ -47,3 +47,15 @@ describe('QuantityStepper stories smoke tests', () => {
     )
   })
 })
+
+describe('QuantityStepper Mixed story', () => {
+  const { Mixed } = composeStories(stories)
+
+  it('Mixed shows an empty field with the "Mixed" placeholder', () => {
+    render(<Mixed />)
+    const input = screen.getByRole('spinbutton', { name: 'Target' })
+    expect(input).toHaveValue(null)
+    expect(input).toHaveAttribute('placeholder', 'Mixed')
+    expect(input).toHaveAccessibleDescription('Mixed')
+  })
+})

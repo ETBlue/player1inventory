@@ -16,10 +16,10 @@ import {
 } from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
-import { Toolbar } from '@/components/shared/Toolbar'
 import { CartAmountDialog } from '@/components/shopping/CartAmountDialog'
 import {
   AlertDialog,
@@ -480,96 +480,105 @@ function VendorCart() {
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <div>
-        <Toolbar>
-          <LocationSwitcher className="lg:hidden" />
-          <Button
-            size="icon"
-            variant="neutral-ghost"
-            className="-mx-1 lg:w-auto lg:px-3"
-            aria-label={t('common.goBack')}
-            onClick={goBack}
-            icon={<ArrowLeft />}
-          >
-            <span className="hidden lg:inline">{t('common.goBack')}</span>
-          </Button>
-          <span
-            aria-live="polite"
-            aria-atomic="true"
-            className={
-              vendor ? 'normal-case flex-1 truncate' : 'flex-1 truncate'
+      <ListHeaderRows
+        row1={
+          <>
+            <LocationSwitcher className="lg:hidden" />
+            <Button
+              size="icon"
+              variant="neutral-ghost"
+              className="-mx-1 lg:w-auto lg:px-3"
+              aria-label={t('common.goBack')}
+              onClick={goBack}
+              icon={<ArrowLeft />}
+            >
+              <span className="hidden lg:inline">{t('common.goBack')}</span>
+            </Button>
+            {/* The page h1. On a phone this page is full-screen (no bottom
+                bar, `isFullscreenPage`), so `Layout` drops its sr-only
+                app-name h1 and this is the only one. Preflight gives an h1
+                the inherited size and weight, so it looks like the span it
+                was before 2026-12-05. */}
+            <h1
+              aria-live="polite"
+              aria-atomic="true"
+              className={
+                vendor ? 'normal-case flex-1 truncate' : 'flex-1 truncate'
+              }
+            >
+              {vendor ? displayName(vendor) : t('shopping.noVendor')}
+            </h1>
+            <span
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-sm whitespace-nowrap"
+            >
+              {t('shopping.toolbar.cartCount', { count: cartTotal })}
+            </span>
+            {/* No abandon and no checkout for a location viewer (H5 task F.6) */}
+            {canEditHere && cartItems.length > 0 && (
+              <>
+                <Button
+                  size="icon"
+                  variant="destructive-ghost"
+                  className="lg:w-auto lg:px-3"
+                  onClick={() => setShowAbandonDialog(true)}
+                  icon={<X />}
+                  aria-label={t('common.cancel')}
+                >
+                  <span className="hidden lg:inline">{t('common.cancel')}</span>
+                </Button>
+                <Button
+                  size="icon"
+                  className="lg:w-auto lg:px-3"
+                  disabled={
+                    isCartLoading || !cartItems.some((ci) => ci.quantity > 0)
+                  }
+                  onClick={() => setShowCheckoutDialog(true)}
+                  icon={<Check />}
+                  aria-label={t('common.done')}
+                >
+                  <span className="hidden lg:inline">{t('common.done')}</span>
+                </Button>
+              </>
+            )}
+          </>
+        }
+        // Between row 1 and row 2, with one line under it (toolbar line gaps
+        // follow-up). Row 1 draws its own line above it.
+        note={
+          isViewerHere && (
+            <ReadOnlyNote
+              id={viewOnlyNoteId}
+              text={t('common.locationViewOnly')}
+            />
+          )
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={(f, d) => {
+              setSortBy(f)
+              setSortDirection(d)
+            }}
+            items={vendorScopedItems}
+            recipes={recipes}
+            onCreateFromSearch={
+              // Creating here also stocks the item here: a catalog right AND a
+              // location right (households H5 tasks F.5 and F.6). No button,
+              // no Enter, and a note that says why.
+              canCreate ? addItemDialog.openWith : undefined
             }
-          >
-            {vendor ? displayName(vendor) : t('shopping.noVendor')}
-          </span>
-          <span
-            aria-live="polite"
-            aria-atomic="true"
-            className="text-sm whitespace-nowrap"
-          >
-            {t('shopping.toolbar.cartCount', { count: cartTotal })}
-          </span>
-          {/* No abandon and no checkout for a location viewer (H5 task F.6) */}
-          {canEditHere && cartItems.length > 0 && (
-            <>
-              <Button
-                size="icon"
-                variant="destructive-ghost"
-                className="lg:w-auto lg:px-3"
-                onClick={() => setShowAbandonDialog(true)}
-                icon={<X />}
-                aria-label={t('common.cancel')}
-              >
-                <span className="hidden lg:inline">{t('common.cancel')}</span>
-              </Button>
-              <Button
-                size="icon"
-                className="lg:w-auto lg:px-3"
-                disabled={
-                  isCartLoading || !cartItems.some((ci) => ci.quantity > 0)
-                }
-                onClick={() => setShowCheckoutDialog(true)}
-                icon={<Check />}
-                aria-label={t('common.done')}
-              >
-                <span className="hidden lg:inline">{t('common.done')}</span>
-              </Button>
-            </>
-          )}
-        </Toolbar>
-
-        {isViewerHere && (
-          <ReadOnlyNote
-            id={viewOnlyNoteId}
-            text={t('common.locationViewOnly')}
+            createReadOnlyNote={
+              // A viewer already sees the same reason above the list
+              isViewerHere ? undefined : createReadOnlyNote
+            }
+            hasExactMatch={hasExactGlobalMatch}
           />
-        )}
-
-        <ItemListToolbar
-          className="bg-transparent border-none"
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={(f, d) => {
-            setSortBy(f)
-            setSortDirection(d)
-          }}
-          items={vendorScopedItems}
-          recipes={recipes}
-          onCreateFromSearch={
-            // Creating here also stocks the item here: a catalog right AND a
-            // location right (households H5 tasks F.5 and F.6). No button,
-            // no Enter, and a note that says why.
-            canCreate ? addItemDialog.openWith : undefined
-          }
-          createReadOnlyNote={
-            // A viewer already sees the same reason above the list
-            isViewerHere ? undefined : createReadOnlyNote
-          }
-          hasExactMatch={hasExactGlobalMatch}
-        />
-
-        <div className="h-px bg-accessory-default" />
-      </div>
+        }
+      />
       <div
         ref={scrollRef}
         className="relative overflow-y-auto [container-type:size]"

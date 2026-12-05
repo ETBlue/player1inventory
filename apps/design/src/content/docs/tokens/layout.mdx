@@ -102,7 +102,7 @@ The global `Layout` component wraps every page. It uses a two-column grid that a
 </div>
 ```
 
-**Mobile (< 1024px):** the sidebar column collapses (hidden), giving the main content full width. A four-tab bottom navigation bar occupies the `auto` row below.
+**Mobile (< 1024px):** the sidebar column collapses (hidden), giving the main content full width. A four-tab bottom navigation bar occupies the `auto` row below, on pages without a Back button in their top bar. **A page with a Back button in its top bar has no bottom bar** (see [Back Navigation](/patterns/back-navigation/#a-page-with-a-back-button-has-no-bottom-bar-on-a-phone)), so its content fills the whole height.
 
 **Desktop (≥ 1024px):** a `w-56` sidebar fills the `auto` column on the left. The bottom bar is hidden, so the main content fills the full viewport height.
 
@@ -122,13 +122,15 @@ Mobile                          Desktop
 
 Three patterns are used across the app. The outer shell differs between breakpoints (sidebar vs bottom nav), but the page-level structure is the same.
 
+The header rows of an item list (row 1, row 2, one line, and the Select mode bar) have their own page: [List Toolbars](/patterns/list-toolbars/).
+
 **One height rule.** Only `Layout` is sized to the viewport (`h-dvh`). Every page sizes itself to Layout's `<main>` with `h-[100cqh]` or `min-h-[100cqh]`. Do not use `h-screen`, `min-h-screen` or any `vh` / `svh` / `lvh` / `dvh` height on a page: on iOS in home-screen mode `100vh` can be taller than `100dvh`, which leaves empty space at the bottom of the page. The test `apps/web/src/lib/pageHeightRule.test.ts` fails when a page breaks this rule.
 
 ### Mobile
 
 <MobileLayouts />
 
-**Toolbar + list + bottom nav** — level 1 pages (pantry, shopping, cooking, settings). The toolbar shows a page title and an optional action button. The bottom nav sits outside the page content in the outer shell.
+**Toolbar + list + bottom nav** — pages with no Back button: Pantry (its list, and its lists of shelves, vendors and recipes), Shopping, Cooking and the settings menu (`/settings`, since 2026-12-05). The toolbar shows a page title and an optional action button. The bottom nav sits outside the page content in the outer shell.
 
 ```tsx
 <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
@@ -141,7 +143,7 @@ Three patterns are used across the app. The outer shell differs between breakpoi
 
 `h-[100cqh]` sizes to the container query height of Layout's `<main>` — the viewport minus the bottom nav height.
 
-**Toolbar + list** — level 2+ pages (item detail, shelf detail). The toolbar requires a back button. `h-[100cqh]` fills Layout's `<main>`, with or without the bottom nav.
+**Toolbar + list** — every page with a Back button in its top bar: a vendor's cart, a shelf, vendor or recipe view in Pantry, an item page, and the settings pages below the settings menu. The toolbar requires a back button, and there is no bottom nav. `h-[100cqh]` fills Layout's `<main>`.
 
 ```tsx
 <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
@@ -175,7 +177,7 @@ Three patterns are used across the app. The outer shell differs between breakpoi
 </div>
 ```
 
-**Toolbar + list** — same as mobile: no sidebar, no bottom nav. The toolbar requires a back button. `h-[100cqh]` fills Layout's `<main>`.
+**Toolbar + list** — item pages and one location, tag, vendor, recipe or shelf: no sidebar, no bottom nav. The toolbar requires a back button. `h-[100cqh]` fills Layout's `<main>`. A vendor's cart, a shelf, vendor or recipe view in Pantry, and the settings section pages keep the sidebar on desktop (the first pattern), even though they have a Back button.
 
 ```tsx
 <div className="h-[100cqh] grid grid-rows-[auto_1fr]">

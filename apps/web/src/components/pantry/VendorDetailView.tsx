@@ -2,10 +2,15 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpFromLine, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import { SelectModeBar } from '@/components/pantry/SelectModeBar'
+import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -15,6 +20,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
@@ -80,6 +86,10 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
     }
     return allItems.filter((i) => i.vendorIds?.includes(vendorId))
   }, [isUnsorted, allItems, vendorId])
+
+  // Select mode (bulk edit items, design B3 to B7). Every item of this group
+  // stocked here can be picked, also one a search hides now (owner answer O3).
+  const bulk = usePantryBulkEdit(inScopeItems)
 
   const sortedItems = useMemo((): PantryItem[] => {
     return sortItems(
@@ -292,6 +302,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       {...(canEditHere && {
         onQuickUpdate: () => setQuickUpdateItemId(item.id),
       })}
+      {...bulk.cardProps(item)}
     />
   )
 
@@ -300,57 +311,94 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <div>
-        <ItemListToolbar
-          className="border-b-1"
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={handleSortChange}
-          isRelationsToggleEnabled={true}
-          hideFiltersToggle={true}
-          items={inScopeItems}
-          leading={
-            <>
-              {/* Leftmost, ahead of the back button — the placement every
-                  other toolbar uses (shopping, cooking, pantry group views). */}
-              <LocationSwitcher className="lg:hidden" />
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                className="lg:w-auto lg:mr-3 flex-shrink-0"
-                onClick={() =>
-                  navigate({ to: '/', search: { groupBy: 'vendor' } })
-                }
-                aria-label={t('common.goBack')}
-              >
-                <ArrowLeft />
-                <span className="hidden lg:inline">{t('common.goBack')}</span>
-              </Button>
-              <h1 className="text-base font-regular truncate">{title}</h1>
-            </>
-          }
-        >
-          {!isUnsorted && (
-            <Link
-              to="/settings/household/vendors/$id"
-              params={{ id: vendorId }}
-              aria-label={t('pantry.detail.vendorSettings')}
+      {/* Two rows (bulk edit items, design B2, owner Q1; bulk edit polish
+          BP1, BP3). Row 1: the location switcher (phone), Back, the title and
+          the settings link. Row 2: the item list toolbar (sort, relations,
+          search) with Select at its end. In Select mode the bar takes the
+          place of row 1 (BP7); row 2 stays (P3). */}
+      <ListHeaderRows
+        // The page h1 is in row 1; it stays (sr-only) while the bar
+        // replaces row 1
+        title={title}
+        row1={
+          <>
+            {/* Leftmost, ahead of the back button — the placement every
+              other toolbar uses (shopping, cooking, pantry group views). */}
+            <LocationSwitcher className="lg:hidden" />
+            <Button
+              variant="neutral-ghost"
+              size="icon"
+              className="lg:w-auto lg:mr-3 flex-shrink-0"
+              onClick={() =>
+                navigate({ to: '/', search: { groupBy: 'vendor' } })
+              }
+              aria-label={t('common.goBack')}
             >
-              <Button
-                variant="neutral-ghost"
-                size="icon"
-                tabIndex={-1}
-                aria-hidden={true}
+              <ArrowLeft />
+              <span className="hidden lg:inline">{t('common.goBack')}</span>
+            </Button>
+            <h1 className="flex-1 min-w-0 text-base font-regular truncate">
+              {title}
+            </h1>
+            {!isUnsorted && (
+              <Link
+                to="/settings/household/vendors/$id"
+                params={{ id: vendorId }}
+                aria-label={t('pantry.detail.vendorSettings')}
               >
-                <Settings />
-              </Button>
-            </Link>
-          )}
-        </ItemListToolbar>
-      </div>
+                <Button
+                  variant="neutral-ghost"
+                  size="icon"
+                  tabIndex={-1}
+                  aria-hidden={true}
+                >
+                  <Settings />
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+        selectBar={
+          bulk.active ? (
+            <SelectModeBar
+              count={bulk.pickedIds.length}
+              onCancel={bulk.cancel}
+              onEdit={bulk.openDialog}
+            />
+          ) : undefined
+        }
+        // The select-all row under row 2: the shown main and "Inactive here"
+        // rows; never the search tail (design B4; select-all checkbox design)
+        selectAll={
+          bulk.active ? (
+            <SelectAllCheckbox
+              {...bulk.selectAllProps(displayedItems.map((item) => item.id))}
+            />
+          ) : undefined
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={handleSortChange}
+            isRelationsToggleEnabled={true}
+            hideFiltersToggle={true}
+            items={inScopeItems}
+          >
+            {/* Select mode writes stock here: the location right (design B3) */}
+            {canEditHere && (
+              <SelectModeButton
+                ref={bulk.selectButtonRef}
+                active={bulk.active}
+                onToggle={bulk.active ? bulk.end : bulk.start}
+              />
+            )}
+          </ItemListToolbar>
+        }
+      />
 
       <div className="overflow-y-auto">
-        <div className="h-px bg-accessory-default" />
         <div className="flex flex-col gap-px">
           {activeDisplayed.map(renderItemCard)}
           {inactiveDisplayed.length > 0 && (
@@ -414,6 +462,15 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           )}
         </div>
       </div>
+      {bulk.dialogOpen && (
+        <BulkEditDialog
+          items={bulk.pickedItems}
+          isOpen={true}
+          onClose={bulk.closeDialog}
+          access={bulk.access}
+          onSave={bulk.onSave}
+        />
+      )}
       {quickUpdateItem && (
         <QuickUpdateDialog
           item={quickUpdateItem}

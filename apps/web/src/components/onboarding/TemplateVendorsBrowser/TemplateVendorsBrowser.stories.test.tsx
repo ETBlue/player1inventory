@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
+import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateVendorsBrowser.stories'
 
 const { AllVendors, WithSelections } = composeStories(stories)
@@ -82,6 +83,35 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     it('shows the selected vendor count', () => {
       render(<WithSelections />)
       expect(screen.getByText(/4 vendors selected/i)).toBeInTheDocument()
+    })
+
+    it('Clear is an icon with its name on a phone (the top bar rule)', () => {
+      render(<WithSelections />)
+      expectTopBarIconButton(
+        screen.getByRole('button', { name: 'Clear' }),
+        'Clear',
+      )
+    })
+  })
+
+  // Toolbar line gaps follow-up: here the search field is IN row 2, so the
+  // "Showing" status is the only subrow. It starts with ONE subrow line, and
+  // the header's own line follows it. No two lines touch.
+  it('user sees one line above the status row and the header line under it', async () => {
+    const user = userEvent.setup()
+    render(<AllVendors />)
+    await user.type(screen.getByPlaceholderText('Search vendors...'), 'a')
+
+    const status = screen.getByText(/^Showing \d+ of \d+ vendors$/)
+      .parentElement as HTMLElement
+    expect(status.previousElementSibling).toHaveAttribute('data-subrow-line')
+    expect(status.nextElementSibling).toHaveClass('h-px')
+    expect(status.nextElementSibling).not.toHaveAttribute('data-subrow-line')
+    const children = Array.from(status.parentElement?.children ?? [])
+    const isLine = (el: Element | undefined) =>
+      el?.classList.contains('h-px') ?? false
+    children.forEach((el, i) => {
+      if (isLine(el)) expect(isLine(children[i + 1])).toBe(false)
     })
   })
 })

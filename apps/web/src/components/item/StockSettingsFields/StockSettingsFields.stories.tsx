@@ -20,6 +20,11 @@ interface HarnessProps {
   consumableDisabled?: boolean
   consumableNote?: string
   was?: { packageUnit?: string; consumeAmount?: string }
+  mixed?: {
+    consumable?: boolean
+    packageUnit?: boolean
+    consumeAmount?: boolean
+  }
 }
 
 function StockSettingsFieldsHarness({
@@ -29,6 +34,7 @@ function StockSettingsFieldsHarness({
   consumableDisabled,
   consumableNote,
   was,
+  mixed,
   ...initial
 }: HarnessProps) {
   const [consumable, setConsumable] = useState(initial.consumable)
@@ -88,6 +94,7 @@ function StockSettingsFieldsHarness({
         consumableDisabled={consumableDisabled}
         consumableNote={consumableNote}
         was={was}
+        mixed={mixed}
       />
     </div>
   )
@@ -175,5 +182,18 @@ export const WithWasLines: Story = {
     consumeAmountStep: 50,
     consumeAmountUnit: 'mL',
     was: { packageUnit: 'Was: can · 罐', consumeAmount: 'Was: 1 pack' },
+  },
+}
+
+// A bulk edit where the picked items differ in all three settings (design
+// 2026-12-05, B9): Consumable says "Mixed", and the two fields are empty
+// with the placeholder "Mixed".
+export const Mixed: Story = {
+  args: {
+    consumable: false,
+    packageUnitNames: {},
+    consumeAmount: '',
+    consumeAmountUnit: '',
+    mixed: { consumable: true, packageUnit: true, consumeAmount: true },
   },
 }

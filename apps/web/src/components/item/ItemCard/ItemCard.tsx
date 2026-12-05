@@ -94,6 +94,11 @@ interface ItemCardProps {
   // rather than content, and are exactly the ones a partial gate misses.
   showStock?: boolean
   highlightedName?: React.ReactNode
+  // Select mode of a pantry list (bulk edit items, design B5): the checkbox
+  // is named "Select {name}", a tap on the card body toggles it, and the
+  // card is not a link. The quick edit button does not show. Pass
+  // `isChecked` and `onCheckboxToggle` with it.
+  selectMode?: boolean
 }
 
 export function ItemCard({
@@ -101,7 +106,7 @@ export function ItemCard({
   tags,
   tagTypes,
   lastPurchaseDate,
-  onTagClick,
+  onTagClick: onTagClickProp,
   showTags = true,
   mode = 'pantry',
   isChecked,
@@ -117,8 +122,8 @@ export function ItemCard({
   isPending = false,
   vendors = [],
   recipes = [],
-  onVendorClick,
-  onRecipeClick,
+  onVendorClick: onVendorClickProp,
+  onRecipeClick: onRecipeClickProp,
   activeVendorIds,
   activeRecipeIds,
   activeTagIds,
@@ -126,10 +131,16 @@ export function ItemCard({
   showTagSummary = true,
   showStock = true,
   highlightedName,
+  selectMode = false,
 }: ItemCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const language = useAppLanguage()
+  // In Select mode a badge is not a filter: a tap on it picks the card, like
+  // a tap anywhere else on the card (bulk edit items, design B5).
+  const onTagClick = selectMode ? undefined : onTagClickProp
+  const onVendorClick = selectMode ? undefined : onVendorClickProp
+  const onRecipeClick = selectMode ? undefined : onRecipeClickProp
   // The item's name in the app language (catalog names, D.3).
   const itemName = displayName(item)
   const estimatedDueDate = computeExpiryDate(
@@ -174,13 +185,24 @@ export function ItemCard({
     if (!isPending) setPendingDirection(null)
   }, [isPending])
 
+  // Select mode: a disabled or pending card cannot be picked now
+  const selectLocked = selectMode && (!!disabled || isPending)
+
   return (
     <Card
       variant={
         !showStock || isInactive(item) || status === 'ok' ? 'default' : status
       }
+      // Select mode: a tap anywhere on the card toggles the pick (design B5).
+      // The checkbox is the control for the keyboard and screen readers.
+      // Not while the card is disabled or pending (main session review L4
+      // of tasks B.7 and B.8).
+      {...(selectMode && onCheckboxToggle && !selectLocked
+        ? { onClick: () => onCheckboxToggle() }
+        : {})}
       className={cn(
         onCheckboxToggle ? 'ml-10' : '',
+        selectMode ? 'cursor-pointer' : '',
         // The right inset reserves room for the amount control, which sits
         // outside the card. The cart's one amount button (`onAmountEdit`) is
         // 3rem wide at `-right-14`, so it needs 4rem: 0.5rem on each side of it.
@@ -189,8 +211,11 @@ export function ItemCard({
         isAmountControllable ? (onAmountEdit ? 'mr-16' : 'mr-28') : '',
       )}
     >
+      {/* Select mode shows no spinner: no list saves one card at a time
+          there (main session review L5 of tasks B.7 and B.8). A pending card
+          keeps its checkbox, turned off. */}
       {onCheckboxToggle &&
-        (isPending ? (
+        (isPending && !selectMode ? (
           <Loader2
             className="h-4 w-4 animate-spin [transform-box:fill-box] absolute -ml-10"
             aria-label={
@@ -203,12 +228,17 @@ export function ItemCard({
           <Checkbox
             checked={!!isChecked}
             onCheckedChange={() => onCheckboxToggle()}
-            disabled={disabled}
+            // The card's own click toggles in Select mode; this click must
+            // not reach it, or one tap toggles twice
+            {...(selectMode ? { onClick: (e) => e.stopPropagation() } : {})}
+            disabled={disabled || selectLocked}
             aria-describedby={controlsDescribedBy}
             aria-label={
-              isChecked
-                ? t('common.removeName', { name: itemName })
-                : t('common.addName', { name: itemName })
+              selectMode
+                ? t('pantry.bulkEdit.selectItem', { name: itemName })
+                : isChecked
+                  ? t('common.removeName', { name: itemName })
+                  : t('common.addName', { name: itemName })
             }
             className="absolute -ml-10"
           />
@@ -288,18 +318,30 @@ export function ItemCard({
           showsInactive ? 'opacity-80' : '',
         )}
       >
-        <Link
-          to="/items/$id"
-          params={{ id: item.id }}
-          className="flex-1 min-w-0"
-        >
-          <ItemStockSummary
-            item={item}
-            showStock={showStock}
-            name={highlightedName}
-          />
-        </Link>
-        {onQuickUpdate && mode === 'pantry' && (
+        {selectMode ? (
+          // Not a link in Select mode (B5): the whole card toggles the pick
+          // (its `onClick` above), so this part is a plain block.
+          <div className="flex-1 min-w-0">
+            <ItemStockSummary
+              item={item}
+              showStock={showStock}
+              name={highlightedName}
+            />
+          </div>
+        ) : (
+          <Link
+            to="/items/$id"
+            params={{ id: item.id }}
+            className="flex-1 min-w-0"
+          >
+            <ItemStockSummary
+              item={item}
+              showStock={showStock}
+              name={highlightedName}
+            />
+          </Link>
+        )}
+        {onQuickUpdate && mode === 'pantry' && !selectMode && (
           <Button
             variant="neutral-outline"
             size="icon"

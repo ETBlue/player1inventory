@@ -156,3 +156,23 @@ export const WithQuickUpdatePending: Story = {
     isPending: true,
   },
 }
+
+// Select mode of a pantry list (bulk edit items, design B5): the checkbox is
+// "Select {name}", the card is not a link, no quick edit button.
+export const Selectable: Story = {
+  name: 'Select mode — not picked',
+  args: {
+    ...WithQuickUpdate.args,
+    selectMode: true,
+    isChecked: false,
+    onCheckboxToggle: () => {},
+  },
+}
+
+export const Selected: Story = {
+  name: 'Select mode — picked',
+  args: {
+    ...Selectable.args,
+    isChecked: true,
+  },
+}

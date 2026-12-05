@@ -2,11 +2,16 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import { SelectModeBar } from '@/components/pantry/SelectModeBar'
+import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -20,6 +25,7 @@ import {
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useShowStock } from '@/hooks/useShowStock'
@@ -62,6 +68,10 @@ export function PantryListView() {
   const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
   const [newItemOpen, setNewItemOpen] = useState(false)
   const [newItemInitialName, setNewItemInitialName] = useState('')
+
+  // Select mode (bulk edit items, design B3 to B7). Every stocked-here item
+  // can be picked, also one a search or filter hides now (owner answer O3).
+  const bulk = usePantryBulkEdit(items)
 
   const handleCreateFromSearch = (query: string) => {
     setNewItemInitialName(query)
@@ -260,60 +270,93 @@ export function PantryListView() {
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <div>
-        <ItemListToolbar
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={(field, direction) => {
-            setSortBy(field)
-            setSortDirection(direction)
-          }}
-          isRelationsToggleEnabled
-          items={items}
-          className="border-b"
-          onCreateFromSearch={
-            // Creating here also stocks the item here: a catalog right AND a
-            // location right (households H5 tasks F.5 and F.6). No button,
-            // no Enter, and a note that says why.
-            canCreate ? handleCreateFromSearch : undefined
-          }
-          createReadOnlyNote={createReadOnlyNote}
-          hasExactMatch={hasExactGlobalMatch}
-          vendors={vendors}
-          recipes={recipes}
-          leading={
-            <>
-              <LocationSwitcher className="lg:hidden" />
-              <ViewToggle
-                current="list"
-                onChange={(view) => {
-                  if (view === 'group') {
-                    setPantryView('group')
-                    navigate({
-                      to: '/',
-                      search: { groupBy: getStoredGroupBy() },
-                    })
-                  }
-                }}
+      {/* Two rows at every width (bulk edit polish, BP1 and BP2). Row 1: the
+          switcher (phone; the sidebar has it on desktop), the view toggle and
+          Add. Row 2: sort ... search, with Select at its end. In Select mode
+          the bar takes the place of row 1 (BP7); row 2 stays (P3). */}
+      <ListHeaderRows
+        row1={
+          <>
+            <LocationSwitcher className="lg:hidden" />
+            <ViewToggle
+              current="list"
+              onChange={(view) => {
+                if (view === 'group') {
+                  setPantryView('group')
+                  navigate({
+                    to: '/',
+                    search: { groupBy: getStoredGroupBy() },
+                  })
+                }
+              }}
+            />
+            <span className="flex-1" />
+            {/* Adding stocks an item here: a location write (H5 task F.6) */}
+            {canEditHere && (
+              <Button
+                size="icon"
+                className="lg:w-auto lg:px-3"
+                aria-label={t('pantry.addItem')}
+                onClick={() => setNewItemOpen(true)}
+              >
+                <Plus />
+                <span className="hidden lg:inline">{t('common.add')}</span>
+              </Button>
+            )}
+          </>
+        }
+        selectBar={
+          bulk.active ? (
+            <SelectModeBar
+              count={bulk.pickedIds.length}
+              onCancel={bulk.cancel}
+              onEdit={bulk.openDialog}
+            />
+          ) : undefined
+        }
+        // The select-all row under row 2: the shown main and "Inactive here"
+        // rows; never the search tail (design B4; select-all checkbox design)
+        selectAll={
+          bulk.active ? (
+            <SelectAllCheckbox
+              {...bulk.selectAllProps(sortedItems.map((item) => item.id))}
+            />
+          ) : undefined
+        }
+        row2={
+          <ItemListToolbar
+            variant="row2"
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={(field, direction) => {
+              setSortBy(field)
+              setSortDirection(direction)
+            }}
+            isRelationsToggleEnabled
+            items={items}
+            onCreateFromSearch={
+              // Creating here also stocks the item here: a catalog right AND
+              // a location right (households H5 tasks F.5 and F.6). No
+              // button, no Enter, and a note that says why.
+              canCreate ? handleCreateFromSearch : undefined
+            }
+            createReadOnlyNote={createReadOnlyNote}
+            hasExactMatch={hasExactGlobalMatch}
+            vendors={vendors}
+            recipes={recipes}
+          >
+            {/* Select mode writes stock here, so it needs the location right
+                (design B3; a household member may use it, owner answer O4) */}
+            {canEditHere && (
+              <SelectModeButton
+                ref={bulk.selectButtonRef}
+                active={bulk.active}
+                onToggle={bulk.active ? bulk.end : bulk.start}
               />
-            </>
-          }
-        >
-          {/* Adding stocks an item here: a location write (H5 task F.6) */}
-          {canEditHere && (
-            <Button
-              size="icon"
-              className="lg:w-auto lg:px-3"
-              aria-label={t('pantry.addItem')}
-              onClick={() => setNewItemOpen(true)}
-            >
-              <Plus />
-              <span className="hidden lg:inline">{t('common.add')}</span>
-            </Button>
-          )}
-        </ItemListToolbar>
-        <div className="h-px bg-accessory-default" />
-      </div>
+            )}
+          </ItemListToolbar>
+        }
+      />
       <div
         ref={scrollRef}
         data-testid="pantry-scroll"
@@ -397,6 +440,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                {...bulk.cardProps(item)}
               />
             ))}
 
@@ -427,6 +471,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                {...bulk.cardProps(item)}
               />
             ))}
 
@@ -457,6 +502,15 @@ export function PantryListView() {
           />
         )}
       </div>
+      {bulk.dialogOpen && (
+        <BulkEditDialog
+          items={bulk.pickedItems}
+          isOpen={true}
+          onClose={bulk.closeDialog}
+          access={bulk.access}
+          onSave={bulk.onSave}
+        />
+      )}
       <NewItemDialog
         open={newItemOpen}
         onOpenChange={setNewItemOpen}

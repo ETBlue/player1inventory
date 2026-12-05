@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { SectionHeading } from '@/components/shared/SectionHeading'
 import { StoredTagTypeMenu, TagTypeMenu } from '@/components/tag/TagTypeMenu'
 import {
   mergePlannedRows,
@@ -89,18 +90,6 @@ const union = (list: readonly string[], more: readonly string[]) => [
   ...list,
   ...more.filter((value) => !list.includes(value)),
 ]
-
-// One section heading between two lines, the style of `ItemForm`'s headings.
-// An `h3`: the dialog title is the heading above (design section 9).
-function SectionHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-center pt-2">
-      <div className="h-px bg-accessory-emphasized" />
-      <h3 className="text-sm font-medium uppercase">{children}</h3>
-      <div className="h-px bg-accessory-emphasized" />
-    </div>
-  )
-}
 
 // One row of the dialog's list
 type Option =
@@ -914,7 +903,9 @@ export function NewItemDialog({
         </DialogHeader>
         <DialogMain className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1">
           {showSections && (
-            <SectionHeading>{t('items.addDialog.infoHeading')}</SectionHeading>
+            <SectionHeading className="pt-2">
+              {t('items.addDialog.infoHeading')}
+            </SectionHeading>
           )}
           <div className="space-y-2">
             {/* Before a pick: the app-language field only, no fold (catalog
@@ -1096,7 +1087,7 @@ export function NewItemDialog({
           </div>
           {showSections && (
             <>
-              <SectionHeading>
+              <SectionHeading className="pt-2">
                 {t('items.form.stockSettingsHeading')}
               </SectionHeading>
               {/* The Info tab's fields (B2), each with its fold (T26) */}
@@ -1162,7 +1153,7 @@ export function NewItemDialog({
               )}
               {showTagsSection && (
                 <>
-                  <SectionHeading>
+                  <SectionHeading className="pt-2">
                     {t('items.addDialog.tagsHeading')}
                   </SectionHeading>
                   {tagsFailed ? (

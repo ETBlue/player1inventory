@@ -33,6 +33,9 @@ import { TagsPage } from '../pages/settings/TagsPage'
 // |      | lands on the item Tags tab                                          |
 // | 5    | cloud only: the location page's Back goes to the Locations list,   |
 // |      | then the sidebar Back goes to Pantry                               |
+// | 6    | phone: `/settings` shows the bottom bar (Settings active) and no   |
+// |      | Back; General below it has Go back and no bar; Go back returns     |
+// |      | to `/settings` (owner request 2026-12-05)                          |
 //
 // Test 5 is real coverage, not only a smoke run: with the old fixed link to
 // the Locations list put back, the sidebar Back on the list finds the
@@ -330,5 +333,55 @@ test.describe('on a phone', () => {
 
     // Then Pantry shows, still searched for "milk"
     await expectSearchedPantry(page)
+  })
+
+  // Owner request 2026-12-05: `/settings` is one of the four bottom bar tab
+  // pages, so on a phone it shows the bottom bar and has no Back. Every page
+  // below it keeps its Back and has no bottom bar. Each absence is checked
+  // AFTER a present thing (the page title, the Go back button): an absent bar
+  // on a page still loading would prove nothing.
+  test('user on a phone sees the bottom bar and no Back on the settings menu, and Back with no bar below it', async ({
+    page,
+  }) => {
+    const bottomBar = page.getByRole('navigation', {
+      name: 'Bottom navigation',
+    })
+    const h1 = page.getByRole('heading', { level: 1 })
+
+    // Given the user opens the settings menu on a phone
+    await page.goto('/settings')
+
+    // Then it has one h1, its title, and the bottom bar with Settings active
+    await expect(h1).toHaveText(['Settings'])
+    await expect(bottomBar).toBeVisible()
+    await expect(
+      bottomBar.getByRole('link', { name: 'Settings', exact: true }),
+    ).toHaveClass(/text-foreground-emphasized/)
+    await expect(
+      bottomBar.getByRole('link', { name: 'Pantry', exact: true }),
+    ).toHaveClass(/text-foreground-muted/)
+
+    // And no Back button in its top bar
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+    await expect(goBackButton(page)).toHaveCount(0)
+
+    // When the user opens General, a page below the settings menu
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /General/ })
+      .click()
+    await expect.poll(() => pathOf(page)).toBe('/settings/household')
+
+    // Then it has its Go back, and no bottom bar
+    await expect(goBackButton(page)).toBeVisible()
+    await expect(bottomBar).toHaveCount(0)
+
+    // When the user presses Go back
+    await goBackButton(page).click()
+
+    // Then the settings menu shows again, with the bottom bar
+    await expect.poll(() => pathOf(page)).toBe('/settings')
+    await expect(h1).toHaveText(['Settings'])
+    await expect(bottomBar).toBeVisible()
   })
 })

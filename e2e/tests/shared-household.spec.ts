@@ -9,6 +9,7 @@ import {
 import { CLOUD_WEB_URL, E2E_SECOND_USER_ID, E2E_USER_ID } from '../constants'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { addHouseholdMember } from '../helpers/cloudUsers'
+import { readHeaderRows } from '../helpers/headerRows'
 import {
   connects,
   markDocument,
@@ -260,11 +261,25 @@ test.describe('two people in one household', () => {
     await expect(memberMilk).toBeVisible()
     await expect(memberMilk).not.toBeChecked()
     await expect(memberMilk).toBeDisabled()
-    await expect(
-      member.page
-        .getByRole('main')
-        .getByText('You can view this location, but not change it.'),
-    ).toBeVisible()
+    const viewOnlyNote = member.page
+      .getByRole('main')
+      .getByText('You can view this location, but not change it.')
+    await expect(viewOnlyNote).toBeVisible()
+    // The note sits between row 1 and row 2 (toolbar line gaps follow-up):
+    // row 1 ends with its own 2px line, ONE 1px line separates the note from
+    // row 2, and the note draws no line of its own. Read as painted
+    const rows = await readHeaderRows(
+      viewOnlyNote.locator('xpath=ancestor::p[1]'),
+    )
+    const note = rows.findIndex((r) => r.text.startsWith('You can view'))
+    expect(rows[note - 1]?.borderBottom).toBe('2px')
+    expect(rows[note - 1]?.line).toBe(false)
+    expect(rows[note]?.borderBottom).toBe('0px')
+    expect(rows[note + 1]?.line).toBe(true)
+    expect(rows[note + 2]?.buttons).toContain('Toggle search')
+    rows.forEach((row, i) => {
+      if (row.line) expect(rows[i + 1]?.line ?? false).toBe(false)
+    })
     // The subscription is live: a change OWNER makes through the API reaches
     // MEMBER's socket (e2e/helpers/liveSocket.ts, *The warm-up*)
     await expect.poll(() => connects(member.page), { timeout: 15_000 }).toBe(1)

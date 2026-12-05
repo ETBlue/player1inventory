@@ -7,6 +7,7 @@ import {
 import { CLOUD_WEB_URL } from '../constants'
 import { ensureCloudHomeLocation } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { readHeaderRows } from '../helpers/headerRows'
 import { splitInlineStock } from '../helpers/locationSeed'
 import { CookingPage } from '../pages/CookingPage'
 import { ItemPage } from '../pages/ItemPage'
@@ -266,4 +267,82 @@ test('user can cook a recipe with partial items and multiple servings', async ({
   await pantry.getItemCard('Eggs').click()
   await item.navigateToStockTab()
   await expect(item.getPackedQuantityInput()).toHaveValue('12')
+})
+
+test('user sees Cancel and Done as named icons on a phone', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: the layout is the same in both modes',
+  )
+  // Given a checked recipe on a phone (390 px), so both top bar buttons show
+  const cooking = new CookingPage(page)
+  await seedDatabase(page, request, baseURL)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await cooking.navigateTo()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await cooking.checkRecipe('Pancakes')
+
+  // Then each is a 32px icon with its name, and its text is not shown (the
+  // top bar rule, design guide › Button)
+  for (const name of ['Cancel', 'Done']) {
+    const button = page.getByRole('button', { name, exact: true })
+    await expect(button).toBeVisible()
+    await expect(button.locator('svg')).toBeVisible()
+    await expect(button.locator('span')).toBeHidden()
+    // No text is painted (innerText skips display: none)
+    expect(
+      await button.evaluate((b) => (b as HTMLElement).innerText.trim()),
+    ).toBe('')
+    expect((await button.boundingBox())?.width).toBe(32)
+  }
+
+  // When the screen is a desktop, the text shows
+  await page.setViewportSize({ width: 1280, height: 844 })
+  for (const name of ['Cancel', 'Done']) {
+    await expect(
+      page.getByRole('button', { name, exact: true }).locator('span'),
+    ).toHaveText(name)
+  }
+})
+
+test('user sees one line above the recipe search row, and never two lines together', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'local mode only: the header markup is the same in both modes',
+  )
+  // Given the cooking page with the search row open (toolbar line gaps
+  // follow-up, docs/features/items/2026-12-05-toolbar-subrow-lines-design.md)
+  const cooking = new CookingPage(page)
+  await seedDatabase(page, request, baseURL)
+  await cooking.navigateTo()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle search' }).click()
+  const input = page.getByPlaceholder('Search recipes or items...')
+  await expect(input).toBeVisible()
+
+  // When the header's rows are read from the page, as painted
+  const rows = await readHeaderRows(
+    input.locator('xpath=ancestor::div[contains(@class, "px-3")][1]'),
+  )
+
+  // Then: row 1 (its own 2px line), row 2, ONE 1px line, the search row with
+  // no line of its own, and the header's 1px line. No two lines touch
+  expect(rows).toHaveLength(5)
+  expect(rows[0]?.borderBottom).toBe('2px')
+  expect(rows[1]?.buttons).toContain('Toggle search')
+  expect(rows[2]?.line).toBe(true)
+  expect(rows[3]?.placeholder).toBe('Search recipes or items...')
+  expect(rows[3]?.borderBottom).toBe('0px')
+  expect(rows[4]?.line).toBe(true)
+  rows.forEach((row, i) => {
+    if (row.line) expect(rows[i + 1]?.line ?? false).toBe(false)
+  })
 })

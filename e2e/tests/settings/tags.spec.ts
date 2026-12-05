@@ -329,6 +329,40 @@ test('user can assign and unassign an item on Items tab', async ({
   await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
 })
 
+// Bulk edit polish, decision BP6 (owner answer P6): no toolbar scrolls away
+// with its list. The Items tab lives in the page's scroll area, so its
+// toolbar rows are sticky. Local only: the layout is the same in cloud.
+test('user keeps the Items tab toolbar on screen while the list scrolls', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(baseURL === CLOUD_WEB_URL, 'local mode only: same layout')
+  // Given a tag and 30 items, on a short phone screen
+  await page.setViewportSize({ width: 390, height: 600 })
+  const { tagIds } = await seedTags(
+    page,
+    [{ name: 'Protein', color: 'green' }],
+    [{ name: 'Chicken', typeIndex: 0 }],
+  )
+  for (let i = 1; i <= 30; i++) {
+    await seedItem(page, `Item ${String(i).padStart(2, '0')}`)
+  }
+  const detail = new TagDetailPage(page)
+  await detail.navigateToItems(tagIds[0] as string)
+  const search = page.getByRole('button', { name: 'Toggle search' })
+  await expect(search).toBeInViewport()
+
+  // When the list is scrolled to its last item
+  const last = detail.getItemCheckbox('Item 30')
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport()
+  await expect(detail.getItemCheckbox('Item 01')).not.toBeInViewport()
+
+  // Then the search button is still on screen, and nothing covers it
+  await expect(search).toBeInViewport()
+  await search.click({ trial: true })
+})
+
 test('user can delete a tag type', async ({ page, baseURL }) => {
   const tagsPage = new TagsPage(page)
 

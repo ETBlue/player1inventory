@@ -9,6 +9,10 @@ import {
 } from '@/components/item/ItemSettingsChangeSummary'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
+import {
+  StockNumberGrid,
+  StockNumberRow,
+} from '@/components/item/StockNumberGrid'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
@@ -37,7 +41,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
@@ -801,7 +804,7 @@ export function QuickUpdateDialog({
           </DialogHeader>
 
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1">
-            <div className="grid grid-cols-[auto_auto_auto] items-center gap-2">
+            <StockNumberGrid>
               {/* ONE grid for the whole body, the progress bar included. The
                 label column and the stepper column have to line up above AND
                 below the bar, and two adjacent grids size their columns
@@ -827,117 +830,131 @@ export function QuickUpdateDialog({
               {/* Packed row — label format matches item info tab. For a
                 non-consumable item it is the one "Amount" row, in whole
                 pieces of the package unit. */}
-              <span className="text-sm text-foreground-muted shrink-0">
-                {consumable
-                  ? t('pantry.quickUpdate.packedLabel')
-                  : t('pantry.quickUpdate.amountLabel')}{' '}
-                <span className="text-xs font-normal">({packedUnit})</span>
-              </span>
-              <QuantityStepper
-                value={localPacked}
-                onStep={setLocalPacked}
-                step={1}
-                decreaseLabel={
-                  consumable
-                    ? t('pantry.quickUpdate.decreasePacked')
-                    : t('pantry.quickUpdate.decreaseAmount')
+              <StockNumberRow
+                label={
+                  <>
+                    {consumable
+                      ? t('pantry.quickUpdate.packedLabel')
+                      : t('pantry.quickUpdate.amountLabel')}{' '}
+                    <span className="text-xs font-normal">({packedUnit})</span>
+                  </>
                 }
-                increaseLabel={
-                  consumable
-                    ? t('pantry.quickUpdate.increasePacked')
-                    : t('pantry.quickUpdate.increaseAmount')
-                }
-                disabled={isPending}
-                inputProps={{
-                  'aria-label': packedAriaLabel,
-                  value: localPacked,
-                  onChange: (e) => {
-                    const parsed = Number.parseFloat(e.target.value)
-                    setLocalPacked(Number.isNaN(parsed) ? 0 : parsed)
-                  },
-                  onBlur: (e) => {
-                    const parsed = Number.parseFloat(e.target.value)
-                    setLocalPacked(
-                      Math.max(
-                        0,
-                        Number.isNaN(parsed) ? 0 : normalizePacked(parsed),
-                      ),
-                    )
-                  },
-                }}
-              />
-              {/* Disabled condition mirrors item info tab: packedQuantity < 1.
-                A non-consumable item has no opened packs, so no Unpack; an
-                empty cell keeps the grid's three columns. */}
-              {consumable ? (
-                <Button
-                  type="button"
-                  variant="neutral-outline"
-                  size="sm"
-                  disabled={unpackDisabled}
-                  onClick={handleUnpack}
-                  icon={<PackageOpen />}
-                >
-                  {t('pantry.quickUpdate.unpack')}
-                </Button>
-              ) : (
-                <span />
-              )}
-
-              {/* Unpacked row — label format matches item info tab. Hidden for
-                a non-consumable item, like the Stock tab. A fragment, so the
-                three cells stay in the grid's columns. */}
-              {consumable && (
-                <>
-                  <span className="text-sm text-foreground-muted shrink-0">
-                    {t('pantry.quickUpdate.unpackedLabel')}{' '}
-                    <span className="text-xs font-normal">
-                      ({unpackedUnit})
-                    </span>
-                  </span>
+                control={
                   <QuantityStepper
-                    value={localUnpacked}
-                    onStep={setLocalUnpacked}
-                    step={step}
-                    round={(n) => roundToStep(n, step)}
-                    decreaseLabel={t('pantry.quickUpdate.decreaseUnpacked')}
-                    increaseLabel={t('pantry.quickUpdate.increaseUnpacked')}
+                    value={localPacked}
+                    onStep={setLocalPacked}
+                    step={1}
+                    decreaseLabel={
+                      consumable
+                        ? t('pantry.quickUpdate.decreasePacked')
+                        : t('pantry.quickUpdate.decreaseAmount')
+                    }
+                    increaseLabel={
+                      consumable
+                        ? t('pantry.quickUpdate.increasePacked')
+                        : t('pantry.quickUpdate.increaseAmount')
+                    }
                     disabled={isPending}
                     inputProps={{
-                      step,
-                      'aria-label': unpackedAriaLabel,
-                      value: localUnpacked,
+                      'aria-label': packedAriaLabel,
+                      value: localPacked,
                       onChange: (e) => {
                         const parsed = Number.parseFloat(e.target.value)
-                        setLocalUnpacked(
-                          Number.isNaN(parsed) ? 0 : roundToStep(parsed, step),
-                        )
+                        setLocalPacked(Number.isNaN(parsed) ? 0 : parsed)
                       },
                       onBlur: (e) => {
                         const parsed = Number.parseFloat(e.target.value)
-                        setLocalUnpacked(
+                        setLocalPacked(
                           Math.max(
                             0,
-                            Number.isNaN(parsed)
-                              ? 0
-                              : roundToStep(parsed, step),
+                            Number.isNaN(parsed) ? 0 : normalizePacked(parsed),
                           ),
                         )
                       },
                     }}
                   />
-                  {/* Disabled condition mirrors item info tab exactly */}
-                  <Button
-                    type="button"
-                    variant="neutral-outline"
-                    size="sm"
-                    disabled={packDisabled}
-                    onClick={handlePack}
-                    icon={<Package />}
-                  >
-                    {t('pantry.quickUpdate.pack')}
-                  </Button>
-                </>
+                }
+                // Disabled condition mirrors item info tab: packedQuantity < 1.
+                // A non-consumable item has no opened packs, so no Unpack; the
+                // row's empty end cell keeps the grid's three columns.
+                end={
+                  consumable ? (
+                    <Button
+                      type="button"
+                      variant="neutral-outline"
+                      size="sm"
+                      disabled={unpackDisabled}
+                      onClick={handleUnpack}
+                      icon={<PackageOpen />}
+                    >
+                      {t('pantry.quickUpdate.unpack')}
+                    </Button>
+                  ) : undefined
+                }
+              />
+
+              {/* Unpacked row — label format matches item info tab. Hidden for
+                a non-consumable item, like the Stock tab. A fragment, so the
+                three cells stay in the grid's columns. */}
+              {consumable && (
+                <StockNumberRow
+                  label={
+                    <>
+                      {t('pantry.quickUpdate.unpackedLabel')}{' '}
+                      <span className="text-xs font-normal">
+                        ({unpackedUnit})
+                      </span>
+                    </>
+                  }
+                  control={
+                    <QuantityStepper
+                      value={localUnpacked}
+                      onStep={setLocalUnpacked}
+                      step={step}
+                      round={(n) => roundToStep(n, step)}
+                      decreaseLabel={t('pantry.quickUpdate.decreaseUnpacked')}
+                      increaseLabel={t('pantry.quickUpdate.increaseUnpacked')}
+                      disabled={isPending}
+                      inputProps={{
+                        step,
+                        'aria-label': unpackedAriaLabel,
+                        value: localUnpacked,
+                        onChange: (e) => {
+                          const parsed = Number.parseFloat(e.target.value)
+                          setLocalUnpacked(
+                            Number.isNaN(parsed)
+                              ? 0
+                              : roundToStep(parsed, step),
+                          )
+                        },
+                        onBlur: (e) => {
+                          const parsed = Number.parseFloat(e.target.value)
+                          setLocalUnpacked(
+                            Math.max(
+                              0,
+                              Number.isNaN(parsed)
+                                ? 0
+                                : roundToStep(parsed, step),
+                            ),
+                          )
+                        },
+                      }}
+                    />
+                  }
+                  // Disabled condition mirrors item info tab exactly
+                  end={
+                    <Button
+                      type="button"
+                      variant="neutral-outline"
+                      size="sm"
+                      disabled={packDisabled}
+                      onClick={handlePack}
+                      icon={<Package />}
+                    >
+                      {t('pantry.quickUpdate.pack')}
+                    </Button>
+                  }
+                />
               )}
 
               {/* Expires on row — the due date is the one expiration field
@@ -952,24 +969,24 @@ export function QuickUpdateDialog({
                 its label/hint line up with Packed and Unpacked above it and
                 with Target/Refill below the progress bar. */}
               {consumable && localExpirationMode === 'date' && (
-                <>
-                  <Label
-                    htmlFor="quickUpdateDueDate"
-                    className="text-sm text-foreground-muted shrink-0"
-                  >
-                    {t('common.expiresOn')}
-                  </Label>
-                  <Input
-                    id="quickUpdateDueDate"
-                    type="date"
-                    value={localDueDate}
-                    onChange={(e) => setLocalDueDate(e.target.value)}
-                    disabled={isPending}
-                  />
-                  <span className="text-xs text-foreground-muted">
-                    {t('common.expiresOnHint')}
-                  </span>
-                </>
+                <StockNumberRow
+                  label={t('common.expiresOn')}
+                  labelFor="quickUpdateDueDate"
+                  control={
+                    <Input
+                      id="quickUpdateDueDate"
+                      type="date"
+                      value={localDueDate}
+                      onChange={(e) => setLocalDueDate(e.target.value)}
+                      disabled={isPending}
+                    />
+                  }
+                  end={
+                    <span className="text-xs text-foreground-muted">
+                      {t('common.expiresOnHint')}
+                    </span>
+                  }
+                />
               )}
 
               {/* Progress bar + clear/fill actions. `my-2` on the spanning row
@@ -1016,81 +1033,101 @@ export function QuickUpdateDialog({
                 item form owns, editable here so a low-stock warning can be
                 tuned from the pantry list. */}
               {/* Target row */}
-              <span className="text-sm text-foreground-muted shrink-0">
-                {t('pantry.quickUpdate.targetLabel')}{' '}
-                <span className="text-xs font-normal">({unpackedUnit})</span>
-              </span>
-              <QuantityStepper
-                value={localTarget}
-                onStep={setLocalTarget}
-                step={targetStep}
-                round={normalizeTarget}
-                decreaseLabel={t('pantry.quickUpdate.decreaseTarget')}
-                increaseLabel={t('pantry.quickUpdate.increaseTarget')}
-                disabled={isPending}
-                inputProps={{
-                  step: targetStep,
-                  'aria-label': targetAriaLabel,
-                  value: localTarget,
-                  onChange: (e) => {
-                    const parsed = Number.parseFloat(e.target.value)
-                    setLocalTarget(
-                      Number.isNaN(parsed) ? 0 : normalizeTarget(parsed),
-                    )
-                  },
-                  onBlur: (e) => {
-                    const parsed = Number.parseFloat(e.target.value)
-                    setLocalTarget(
-                      Math.max(
-                        0,
-                        Number.isNaN(parsed) ? 0 : normalizeTarget(parsed),
-                      ),
-                    )
-                  },
-                }}
+              <StockNumberRow
+                label={
+                  <>
+                    {t('pantry.quickUpdate.targetLabel')}{' '}
+                    <span className="text-xs font-normal">
+                      ({unpackedUnit})
+                    </span>
+                  </>
+                }
+                control={
+                  <QuantityStepper
+                    value={localTarget}
+                    onStep={setLocalTarget}
+                    step={targetStep}
+                    round={normalizeTarget}
+                    decreaseLabel={t('pantry.quickUpdate.decreaseTarget')}
+                    increaseLabel={t('pantry.quickUpdate.increaseTarget')}
+                    disabled={isPending}
+                    inputProps={{
+                      step: targetStep,
+                      'aria-label': targetAriaLabel,
+                      value: localTarget,
+                      onChange: (e) => {
+                        const parsed = Number.parseFloat(e.target.value)
+                        setLocalTarget(
+                          Number.isNaN(parsed) ? 0 : normalizeTarget(parsed),
+                        )
+                      },
+                      onBlur: (e) => {
+                        const parsed = Number.parseFloat(e.target.value)
+                        setLocalTarget(
+                          Math.max(
+                            0,
+                            Number.isNaN(parsed) ? 0 : normalizeTarget(parsed),
+                          ),
+                        )
+                      },
+                    }}
+                  />
+                }
+                end={
+                  <span className="text-xs text-foreground-muted">
+                    {t('pantry.quickUpdate.targetHint')}
+                  </span>
+                }
               />
-              <span className="text-xs text-foreground-muted">
-                {t('pantry.quickUpdate.targetHint')}
-              </span>
 
               {/* Refill row */}
-              <span className="text-sm text-foreground-muted shrink-0">
-                {t('pantry.quickUpdate.refillLabel')}{' '}
-                <span className="text-xs font-normal">({unpackedUnit})</span>
-              </span>
-              <QuantityStepper
-                value={localRefill}
-                onStep={setLocalRefill}
-                step={refillStep}
-                round={normalizeRefill}
-                decreaseLabel={t('pantry.quickUpdate.decreaseRefill')}
-                increaseLabel={t('pantry.quickUpdate.increaseRefill')}
-                disabled={isPending}
-                inputProps={{
-                  step: refillStep,
-                  'aria-label': refillAriaLabel,
-                  value: localRefill,
-                  onChange: (e) => {
-                    const parsed = Number.parseFloat(e.target.value)
-                    setLocalRefill(
-                      Number.isNaN(parsed) ? 0 : normalizeRefill(parsed),
-                    )
-                  },
-                  onBlur: (e) => {
-                    const parsed = Number.parseFloat(e.target.value)
-                    setLocalRefill(
-                      Math.max(
-                        0,
-                        Number.isNaN(parsed) ? 0 : normalizeRefill(parsed),
-                      ),
-                    )
-                  },
-                }}
+              <StockNumberRow
+                label={
+                  <>
+                    {t('pantry.quickUpdate.refillLabel')}{' '}
+                    <span className="text-xs font-normal">
+                      ({unpackedUnit})
+                    </span>
+                  </>
+                }
+                control={
+                  <QuantityStepper
+                    value={localRefill}
+                    onStep={setLocalRefill}
+                    step={refillStep}
+                    round={normalizeRefill}
+                    decreaseLabel={t('pantry.quickUpdate.decreaseRefill')}
+                    increaseLabel={t('pantry.quickUpdate.increaseRefill')}
+                    disabled={isPending}
+                    inputProps={{
+                      step: refillStep,
+                      'aria-label': refillAriaLabel,
+                      value: localRefill,
+                      onChange: (e) => {
+                        const parsed = Number.parseFloat(e.target.value)
+                        setLocalRefill(
+                          Number.isNaN(parsed) ? 0 : normalizeRefill(parsed),
+                        )
+                      },
+                      onBlur: (e) => {
+                        const parsed = Number.parseFloat(e.target.value)
+                        setLocalRefill(
+                          Math.max(
+                            0,
+                            Number.isNaN(parsed) ? 0 : normalizeRefill(parsed),
+                          ),
+                        )
+                      },
+                    }}
+                  />
+                }
+                end={
+                  <span className="text-xs text-foreground-muted">
+                    {t('pantry.quickUpdate.refillHint')}
+                  </span>
+                }
               />
-              <span className="text-xs text-foreground-muted">
-                {t('pantry.quickUpdate.refillHint')}
-              </span>
-            </div>
+            </StockNumberGrid>
 
             {/* Active here (owner requests 2026-12-04, decision Q2): the
               same switch as on the item Stock tab (`ActiveHereSwitch`),

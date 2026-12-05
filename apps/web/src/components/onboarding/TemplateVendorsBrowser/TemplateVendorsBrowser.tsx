@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -99,10 +100,15 @@ export function TemplateVendorsBrowser({
         <Button
           type="button"
           variant="neutral-outline"
+          size="icon"
+          className="lg:w-auto lg:px-3"
+          icon={<X />}
+          aria-label={t('onboarding.vendorsBrowser.clearSelection')}
           onClick={handleClearSelection}
         >
-          <X />
-          {t('onboarding.vendorsBrowser.clearSelection')}
+          <span className="hidden lg:inline">
+            {t('onboarding.vendorsBrowser.clearSelection')}
+          </span>
         </Button>
       </Toolbar>
 
@@ -138,10 +144,12 @@ export function TemplateVendorsBrowser({
         </Button>
       </Toolbar>
 
-      {/* Filter status (conditional) */}
+      {/* Filter status (conditional): the only subrow here, because the
+          search field is in row 2. It starts with ONE line above it, and the
+          header's own line follows it (toolbar subrow lines design). */}
       {isFiltered && (
         <>
-          <div className="h-px bg-accessory-default" />
+          <SubrowLine />
           <div className="flex items-center justify-between gap-2 px-3 py-1">
             <span className="text-xs text-foreground-muted">
               {t('onboarding.vendorsBrowser.showing', {
