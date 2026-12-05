@@ -61,6 +61,17 @@ describe('SelectModeBar (bulk edit items, design B6, B7)', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('Cancel is the red ghost button of every top bar (design guide, Button)', () => {
+    // The top bar Cancel rule: destructive-ghost, like the cart and cooking bars
+    renderBar(2)
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveClass(
+      'border-transparent',
+      'text-importance-destructive-foreground',
+    )
+    expect(cancel).not.toHaveClass('border-importance-neutral-background')
+  })
+
   it('Cancel and Edit are icon buttons on a phone and keep their names', () => {
     // The top bar rule: an icon with a name below lg, the text from lg up
     renderBar(2)
