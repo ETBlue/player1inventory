@@ -16,6 +16,7 @@ import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
 import { readStockAt } from '../helpers/stockReadback'
 import { newUserContext } from '../helpers/userContext'
+import { ItemPage } from '../pages/ItemPage'
 import { PantryPage } from '../pages/PantryPage'
 import { makeGql } from '../utils/cloud'
 
@@ -45,6 +46,7 @@ import { makeGql } from '../utils/cloud'
 // | 10 | local only: the Select all shown checkbox is unchecked, mixed, then checked; with a search, a press unpicks only the shown items; off when nothing is shown |
 // | 11 | local only: 40 items at 390 px: the checkbox stays in the same place while the list scrolls to its end, and lines up with the item checkboxes |
 // | 12 | local only: with the filters, the search and Select mode open, each subrow under row 2 starts with one painted 1px line, and no line follows another (toolbar subrow lines design) |
+// | 13 | Jam 2, Rice 2 + 0.5 opened, Tea 3: Packed is Mixed; set to 3 for all three; the confirm has the log note; read back: three rows hold 3 packs, Jam and Rice get ONE stock count row each (+1), Tea none; Jam's Log tab shows the row (bulk edit polish PR C) |
 //
 // What the tests can tell apart:
 // - Every write is read back from the BACKEND (IndexedDB in local, GraphQL in
@@ -219,6 +221,37 @@ async function stockNumbers(
     targetQuantity: row.targetQuantity,
     refillThreshold: row.refillThreshold,
   }
+}
+
+type LogRow = { delta: number; quantity: number; logKey: string | null }
+
+/** The stock count rows of one item at one location, from the backend. */
+async function stockCountLogs(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  itemId: string,
+  locationId: string,
+): Promise<{ delta: number; quantity: number }[]> {
+  let rows: LogRow[]
+  if (baseURL === CLOUD_WEB_URL) {
+    const { itemLogs } = await makeGql(request)<{ itemLogs: LogRow[] }>(
+      'query ($itemId: ID!, $locationId: ID!) { itemLogs(itemId: $itemId, locationId: $locationId) { delta quantity logKey } }',
+      { itemId, locationId },
+    )
+    rows = itemLogs
+  } else {
+    rows = (await readRows(page, 'inventoryLogs'))
+      .filter((r) => r.itemId === itemId && r.locationId === locationId)
+      .map((r) => ({
+        delta: r.delta as number,
+        quantity: r.quantity as number,
+        logKey: (r.logKey as string | undefined) ?? null,
+      }))
+  }
+  return rows
+    .filter((r) => r.logKey === 'stockCount')
+    .map(({ delta, quantity }) => ({ delta, quantity }))
 }
 
 /** A CSS selector for the open dialog named `name` (Radix ids hold `:`). */
@@ -1095,4 +1128,84 @@ test('user sees the Select mode bar in place of row 1, and leaves Select mode wi
     'aria-pressed',
     'false',
   )
+})
+
+test('user can set Packed for 3 items, and each changed item gets one stock count row', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given Jam (2 packs), Rice (2 packs and 0.5 opened) and Tea (3 packs)
+  const locationIds = await seedFixture(page, request, baseURL)
+  const home = locationIds[HOME] as string
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Jam')).toBeVisible()
+  // The cloud seed writes its stock through `upsertItemStock`, which writes
+  // a stock count row of its own; the local seed writes none. So the test
+  // compares with the rows read now.
+  const logsBefore = async (itemId: string) =>
+    stockCountLogs(page, request, baseURL, itemId, home)
+  const jamBefore = await logsBefore(JAM)
+  const riceBefore = await logsBefore(RICE)
+  const teaBefore = await logsBefore(TEA)
+
+  // When the user picks the three and opens Edit
+  await pantry.getSelectButton().click()
+  for (const name of ['Jam', 'Rice', 'Tea']) {
+    await pantry.getSelectCheckbox(name).check()
+  }
+  await pantry.getBulkEditButton().click()
+  const dialog = pantry.getBulkEditDialog()
+
+  // Then Packed is Mixed (2, 2, 3), above Target
+  const packed = dialog.getByRole('spinbutton', { name: /^Packed/ })
+  await expect(packed).toHaveAccessibleDescription(/Mixed/)
+  await expect(packed).toHaveValue('')
+
+  // When the user sets Packed to 3 and presses Update
+  await packed.fill('3')
+  await pantry.submitBulkEdit()
+
+  // Then the confirm lists Packed at My Home, with the log note
+  const confirm = pantry.getBulkConfirmDialog()
+  await expect(confirm).toContainText('At My Home')
+  await expect(confirm).toContainText('Packed')
+  await expect(confirm).toContainText(
+    'Each item whose amount changes gets a stock count entry in its log.',
+  )
+  await pantry.applyBulkEdit()
+
+  // Then all three rows hold 3 packs; Rice keeps its opened 0.5
+  await expect
+    .poll(() => stockNumbers(page, request, baseURL, TEA, home))
+    .toMatchObject({ packedQuantity: 3, unpackedQuantity: 0 })
+  expect(await stockNumbers(page, request, baseURL, JAM, home)).toMatchObject({
+    packedQuantity: 3,
+  })
+  expect(await stockNumbers(page, request, baseURL, RICE, home)).toMatchObject({
+    packedQuantity: 3,
+    unpackedQuantity: 0.5,
+  })
+
+  // And Jam and Rice each got ONE stock count row (+1); Tea, already at 3,
+  // got none. The rows were written with the stock rows, so they are there
+  // once the stock reads 3.
+  const sameOrder = (rows: { delta: number; quantity: number }[]) =>
+    [...rows].sort((a, b) => a.quantity - b.quantity || a.delta - b.delta)
+  expect(sameOrder(await logsBefore(JAM))).toEqual(
+    sameOrder([...jamBefore, { delta: 1, quantity: 3 }]),
+  )
+  expect(sameOrder(await logsBefore(RICE))).toEqual(
+    sameOrder([...riceBefore, { delta: 1, quantity: 3.5 }]),
+  )
+  expect(sameOrder(await logsBefore(TEA))).toEqual(sameOrder(teaBefore))
+
+  // And Jam's Log tab shows the new row first (newest first)
+  await page.goto(`/items/${JAM}/log`)
+  const entries = new ItemPage(page).getLogEntries()
+  await expect(entries).toHaveCount(jamBefore.length + 1)
+  await expect(entries.first()).toContainText('+1 pack')
+  await expect(entries.first()).toContainText('Stock count')
 })
