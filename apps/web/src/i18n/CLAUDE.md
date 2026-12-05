@@ -201,7 +201,7 @@ snapshot. The Log tab builds the label when it shows the row, in the reader's la
 |---|---|---|
 | `purchase` (`PURCHASE_LOG_KEY`) | `{ vendorId, vendorName, vendorNames }`, all three `null` for the no-vendor cart (`vendorNames` since catalog names task W.6) | checkout (`routes/shopping/$vendorId.tsx`), both modes |
 | `cooking` (`COOKING_LOG_KEY`) | `{ recipes: [{ id, name, names }] }`, maybe empty (`names` since catalog names task W.6) | cooking (`routes/cooking.tsx`), both modes |
-| `stockCount` (`STOCK_COUNT_LOG_KEY`) | none | the server's `upsertItemStock` and local `updateItem` |
+| `stockCount` (`STOCK_COUNT_LOG_KEY`) | none | the server's `upsertItemStock` and local `updateItem`; since bulk edit polish an amount write of the server's `bulkUpdateItems` (PR A) and of local `bulkUpdateItemsBatch` (PR C), one row per item whose amount changed |
 
 `logParams` is `Record<string, unknown>` (it holds an array for cooking), not
 `Record<string, string>` as before.
