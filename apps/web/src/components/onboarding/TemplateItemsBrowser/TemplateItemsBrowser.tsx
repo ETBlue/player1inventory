@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Filter, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -266,28 +267,52 @@ export function TemplateItemsBrowser({
         </Button>
       </Toolbar>
 
+      {/* Subrows under row 2, in the same order and with the same lines as
+          ItemListToolbar (toolbar subrow lines design): the filter subrow
+          (the filters, then the "Showing" status) first, then the search
+          subrow. Each starts with ONE line above it and draws none under it;
+          the header's own line follows the last one, so no two lines touch. */}
+      {(filtersVisible || isFiltered) && <SubrowLine />}
+
       {/* Filters panel (conditional) */}
       {filtersVisible && (
-        <>
-          <div className="h-px bg-accessory-default" />
-          <ItemFilters
-            items={templateItemsAsItems}
-            tagTypes={mockTagTypes}
-            tags={mockTags}
-            tagsWithDepth={mockTagsWithDepth}
-            filterState={filterState}
-            onFilterStateChange={setFilterState}
-            hideVendorFilter
-            hideRecipeFilter
-            hideEditTagsLink
-          />
-        </>
+        <ItemFilters
+          items={templateItemsAsItems}
+          tagTypes={mockTagTypes}
+          tags={mockTags}
+          tagsWithDepth={mockTagsWithDepth}
+          filterState={filterState}
+          onFilterStateChange={setFilterState}
+          hideVendorFilter
+          hideRecipeFilter
+          hideEditTagsLink
+        />
+      )}
+
+      {/* Filter status (conditional) */}
+      {isFiltered && (
+        <div className="flex items-center justify-between gap-2 px-3 py-1">
+          <span className="text-xs text-foreground-muted">
+            {t('onboarding.itemsBrowser.showing', {
+              count: visibleItems.length,
+              total: templateItems.length,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            className="flex items-center gap-1 text-xs text-foreground-muted hover:text-foreground transition-colors"
+          >
+            <X className="h-3 w-3" />
+            {t('onboarding.itemsBrowser.clearFilter')}
+          </button>
+        </div>
       )}
 
       {/* Search input (conditional) */}
       {searchVisible && (
         <>
-          <div className="h-px bg-accessory-default" />
+          <SubrowLine />
           <div className="flex items-center gap-2 px-3">
             <Input
               placeholder={t('onboarding.itemsBrowser.searchPlaceholder')}
@@ -310,29 +335,6 @@ export function TemplateItemsBrowser({
                 <X />
               </Button>
             )}
-          </div>
-        </>
-      )}
-
-      {/* Filter status (conditional) */}
-      {isFiltered && (
-        <>
-          <div className="h-px bg-accessory-default" />
-          <div className="flex items-center justify-between gap-2 px-3 py-1">
-            <span className="text-xs text-foreground-muted">
-              {t('onboarding.itemsBrowser.showing', {
-                count: visibleItems.length,
-                total: templateItems.length,
-              })}
-            </span>
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="flex items-center gap-1 text-xs text-foreground-muted hover:text-foreground transition-colors"
-            >
-              <X className="h-3 w-3" />
-              {t('onboarding.itemsBrowser.clearFilter')}
-            </button>
           </div>
         </>
       )}
