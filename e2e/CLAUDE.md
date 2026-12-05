@@ -2283,6 +2283,22 @@ toward location coverage. That is what `location-not-stocked-here.spec.ts` and
 `item-stock-pager.spec.ts` is different: it seeds several locations, and its scoping
 mutation did go red.
 
+### `shelves.spec.ts` — no bottom bar on a page with a Back button (2026-12-05)
+
+One more test, in `local` and `cloud` (design
+`docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`): at 390×844 the
+bottom bar ("Bottom navigation") shows on `/` and `/?groupBy=shelf`, and is gone on the
+shelf view (`/?groupBy=shelf&id=…`) and on the cart `/shopping/no-vendor`. On each of
+those two it first checks the **Go back** button and that the page has exactly ONE `h1`
+(the shelf name, the cart name), then the absence. At 1280 px the shelf view keeps the
+sidebar. Proved by mutation in `local`, each red:
+
+| Mutation | Red at |
+|---|---|
+| the cart line of `isFullscreenPage` removed (`lib/layoutRules.ts`) | the cart's `h1` check: two `h1`, the layout's app name too |
+| the pantry view rule never true | the shelf view's `h1` check, the same way |
+| `Navigation` passes `search: {}` (`Layout` still right) | the shelf view's `toHaveCount(0)`: Expected 0, Received 1 |
+
 ## Driving a local → cloud migration from a cloud spec
 
 `e2e/tests/settings/data-mode-migration.spec.ts` (cloud-parity PR C, issue #334) is the only
