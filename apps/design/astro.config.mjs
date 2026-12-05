@@ -37,6 +37,7 @@ export default defineConfig({
           label: 'Patterns',
           items: [
             { label: 'Filter Pipeline', slug: 'patterns/filter-pipeline' },
+            { label: 'List Toolbars', slug: 'patterns/list-toolbars' },
             { label: 'Forms', slug: 'patterns/forms' },
             { label: 'Empty States', slug: 'patterns/empty-states' },
             { label: 'Back Navigation', slug: 'patterns/back-navigation' },

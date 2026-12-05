@@ -122,6 +122,8 @@ Mobile                          Desktop
 
 Three patterns are used across the app. The outer shell differs between breakpoints (sidebar vs bottom nav), but the page-level structure is the same.
 
+The header rows of an item list (row 1, row 2, one line, and the Select mode bar) have their own page: [List Toolbars](/patterns/list-toolbars/).
+
 **One height rule.** Only `Layout` is sized to the viewport (`h-dvh`). Every page sizes itself to Layout's `<main>` with `h-[100cqh]` or `min-h-[100cqh]`. Do not use `h-screen`, `min-h-screen` or any `vh` / `svh` / `lvh` / `dvh` height on a page: on iOS in home-screen mode `100vh` can be taller than `100dvh`, which leaves empty space at the bottom of the page. The test `apps/web/src/lib/pageHeightRule.test.ts` fails when a page breaks this rule.
 
 ### Mobile
