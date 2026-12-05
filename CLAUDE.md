@@ -380,7 +380,7 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | tests | web **3899 / 378 files**, server **2834 / 89**, `scripts/spec` **70** |
 > | cloud spec files | **40 of 44** in `e2e/tests/`; `--list` collects **218** in `cloud`, **190** in `local`, **73** in `pwa` |
 >
-> **`bulkUpdateItems` asks `member`, not `manager`, for a call with ONLY location fields** (bulk edit items, owner answer O4; `apps/server/src/resolvers/itemBulk.resolver.ts`). Any catalog field (`settings`, `perItem`, `stockConversions`, `recipeUpdates`) asks `manager`; the `stock` location always asks `participant`. Design: `docs/features/items/2026-12-05-bulk-edit-items-design.md`, section 6.
+> **`bulkUpdateItems` asks `member`, not `manager`, for a call with ONLY location fields** (bulk edit items, owner answer O4; `apps/server/src/resolvers/itemBulk.resolver.ts`). Any catalog field (`settings`, `perItem`, `stockConversions`, `recipeUpdates`) asks `manager`; the `stock` location always asks `participant`. The location fields are the five `stock` keys: `targetQuantity`, `refillThreshold`, `isActive`, and since bulk edit polish PR A `packedQuantity` and `unpackedQuantity`. Design: `docs/features/items/2026-12-05-bulk-edit-items-design.md`, section 6, and `docs/features/items/2026-12-05-bulk-edit-polish-design.md`, section 4.
 >
 > **`removeItemFromLocation` needs `organizer`, not `participant`** (owner decision 2026-11-11, `f4d993db`). It deletes every log of the item at that location, including other members' logs.
 >
@@ -582,7 +582,7 @@ and no server change).
 > |---|---|---|---|
 > | `CART` | location | cart mutations, `checkout`, `removeItemFromLocation`, `deleteItem`, `createVendor`, `deleteVendor`, `removeAllLocationItems` (H6a) | the 5 cart queries |
 > | `STOCK` | location | `upsertItemStock`, `addItemToLocation`, `checkout`, `consumeRecipes`, `applyUnitSwitch`, `applyShelfFilterPicks` (only at the locations its `stockConversions` name, since shelf PR A), stock imports, `deleteItem`, `removeAllLocationItems` (H6a) | `PantryData`, `ItemStocksForItem` |
-> | `LOG` | location | `addInventoryLog`, `checkout`, `consumeRecipes`, `upsertItemStock` (only when it wrote a stock count row, since 2026-11-25), log imports, `deleteItem` | `ItemLogs`, `InventoryLogCountByItem`, `LastPurchaseDates` |
+> | `LOG` | location | `addInventoryLog`, `checkout`, `consumeRecipes`, `upsertItemStock` (only when it wrote a stock count row, since 2026-11-25), `bulkUpdateItems` (only when an amount write wrote a stock count row, since bulk edit polish PR A), log imports, `deleteItem` | `ItemLogs`, `InventoryLogCountByItem`, `LastPurchaseDates` |
 > | `LOCATION` | household (`locationId: null`) | the location mutations and imports (not `reorderLocations` since H7b: the order is personal), `clearAllData`, `deleteAllLocations` (H6a), the household and member mutations (H5b, H5c), the four offer writes and the `user.deleted` hand-over (H6b) | **every active query** (`'all'`) |
 > | `CATALOG` | household (`locationId: null`) | every catalog mutation and import, `renameHousehold`, `clearAllData` | `PantryData` and the 15 catalog queries |
 >
@@ -626,7 +626,10 @@ and no server change).
 > `feature/bulk-edit-items`; count with the two commands in the H6b *Counts* table above).
 > Bulk edit items PR A added `bulkUpdateItems` to `publishes` (household-level `CATALOG`
 > when item rows or recipe lists changed, and ONE `STOCK` call at the `stock` location plus
-> every conversion location; tested in `item-bulk.resolver.test.ts`). Before it: 85, 78 and
+> every conversion location; tested in `item-bulk.resolver.test.ts`). Bulk edit polish PR A
+> changed its kinds to `['CATALOG', 'STOCK', 'LOG']`: `LOG` joins the `STOCK` call when a
+> `packedQuantity` / `unpackedQuantity` write wrote at least one stock count row. The counts
+> stay 86, 79 and 7 (measured 2026-12-05 on `feature/bulk-edit-amounts-server`). Before it: 85, 78 and
 > 7, measured 2026-11-27 on `feature/item-relations-save-server`. The item relations Save PR A added `setItemRecipes` to `publishes`
 > (household-level `CATALOG`, only when the list changed something). Before it: 84, 77
 > and 7, measured 2026-11-22 after households H7b. H7b added

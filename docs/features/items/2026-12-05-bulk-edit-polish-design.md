@@ -1,6 +1,6 @@
 # Design: bulk edit polish
 
-Date: 2026-12-05. Status: 🔲 Pending (design only; no code yet).
+Date: 2026-12-05. Status: 🔲 Pending (PR A built, see *As built: PR A* at the end; PR B and PR C not yet).
 Branch: `feature/bulk-edit-polish`, from `develop` at `6c581408`.
 Brainstorming log (the request, the owner answers P1 to P6, the defaults):
 [`2026-12-05-brainstorming-bulk-edit-polish.md`](2026-12-05-brainstorming-bulk-edit-polish.md).
@@ -318,3 +318,20 @@ PR C reuses `pantry.quickUpdate.decreasePacked` / `increasePacked` / `decreaseUn
 | B12: Consumable changed → Target, Refill, Amount per Consume locked | BP19: Packed and Unpacked locked too |
 | Section 6: "No inventory log row is written", "No `LOG`" | BP20 and section 4: one `stockCount` log per item whose amount changed; `LOG` when written |
 | M2 (As built): `stackOnPhone` | deleted (BP2) |
+
+## As built: PR A (server, 2026-12-05)
+
+Branch `feature/bulk-edit-amounts-server` (section 6 named it `feature/bulk-edit-polish-server`),
+from `080d59e0`. Plan tasks A.1 to A.6. Section 4 is built as written, with these notes:
+
+| Part | As built |
+|---|---|
+| `inventoryLogFake.createMany` | inserts each row through the same code as `create`; returns `{ count }`. Pinned in the new `apps/server/src/test/inventoryLogFake.test.ts` (2 tests) |
+| checks | `stockKeysThatWrite` counts the two keys; `writesAmounts(stock)` (exported) is the "amount write" test. Check 9 refuses amounts with any conversion BEFORE the conversion loop. The whole-packed rule is in `checkBulkUpdate`, after `checkStockConversions`, with the same error shape (`reason: INVALID_STOCK_CONVERSION`, `field: 'packedQuantity'`) |
+| the transaction | without an amount write: the old single `updateMany`. With one: lock, before `findMany`, `updateMany`, after `findMany`, `item.findMany` for `amountPerPackage`, one `createMany`. The lock is `SELECT id FROM "ItemStock" WHERE "itemId" IN (…) AND "locationId" = … ORDER BY id FOR UPDATE` (`Prisma.join`) |
+| live events | `['STOCK', 'LOG']` in the one existing `publishChange` call when at least one row was written, else `['STOCK']` |
+| unit tests | `item-bulk.resolver.test.ts`: 10 check tests, 6 write and log tests, 2 live event tests. The test's Prisma mock gained `inventoryLog` (rolled back with the rest), a `$queryRaw` stub and a `$transaction` wrapper that records whether a lock, read or log write ran inside a transaction |
+| E2E | `bulk-update-items-api.spec.ts` +2 tests (5 → 7): the packed write with its two logs, and the `UNITS_DIFFER` refusal. Green in `cloud` and in `cloud-neon` |
+
+What the plan got wrong is listed in the PR description; the plan itself is corrected
+(the rollback mutation of task A.4, and `E2E_DATABASE=neon` in task A.6).

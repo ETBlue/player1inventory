@@ -201,7 +201,10 @@ for every item are ONE query each, so the time does not grow with the item count
 | Consumable off | `tx.recipeItem.deleteMany({ where: { itemId: { in: itemIds } } })`, AFTER the recipe updates, so a list that still names an item cannot bring it back |
 
 A throw anywhere rolls back every write. No inventory log row is written (a settings change
-is not a stock count; `applyUnitSwitch` writes none either). No activity row (item writes are
+is not a stock count; `applyUnitSwitch` writes none either). **Changed by bulk edit polish
+(BP20, [design](2026-12-05-bulk-edit-polish-design.md) section 4):** a `packedQuantity` or
+`unpackedQuantity` write in `stock` writes one `stockCount` row per item whose on-hand total
+changed. No activity row (item writes are
 not logged, households decision T51).
 
 ### Live events
@@ -212,7 +215,8 @@ After the commit, never inside the callback (root `CLAUDE.md`, *Live updates*):
 - `STOCK` at `locationId` (when `stock` was written) and at every location of
   `stockConversions`, in ONE `publishChange` call (it removes duplicates, and it sets
   `Location.dataUpdatedAt`).
-- No `LOG`.
+- No `LOG`. **Changed by bulk edit polish (BP20):** `LOG` in the same call when an amount
+  write wrote a log row; the guard entry is `['CATALOG', 'STOCK', 'LOG']`.
 
 `bulkUpdateItems` goes into `publishes` in `live-publish.guard.test.ts` with
 `['CATALOG', 'STOCK']`. A test in `stock-live-publish.resolver.test.ts` or

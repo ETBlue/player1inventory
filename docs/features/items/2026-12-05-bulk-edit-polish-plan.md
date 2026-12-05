@@ -192,8 +192,11 @@ the first design's section 6 (a pointer: "changed by bulk edit polish, BP20"), t
 
 ```bash
 pnpm test:e2e --project=cloud e2e/tests/bulk-update-items-api.spec.ts e2e/tests/item-logs.spec.ts
-pnpm test:e2e --project=cloud-neon e2e/tests/bulk-update-items-api.spec.ts
+E2E_DATABASE=neon pnpm test:e2e --project=cloud-neon e2e/tests/bulk-update-items-api.spec.ts
 ```
+
+(As built: the `cloud-neon` project refuses to start without `E2E_DATABASE=neon`; this
+line said the command without it.)
 
 No UI change, so no `a11y.spec.ts`. Report: counts before and after (live guard fields,
 server tests), the Neon time of the 200-item call if measured.
