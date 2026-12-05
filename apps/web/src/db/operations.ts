@@ -727,15 +727,24 @@ async function writeStockConversions(
 // | a consume amount is above 0 | `Error` |
 // | a conversion: a picked item, one per (item, location), an existing row | `Error` / `NotStockedHereError` |
 // | a conversion at `locationId` may not set a field `stock` also sets; else the `stock` keys join that row | `Error` |
-// | Target, Refill or a consume amount: every item in the same unit (`sameTrackingUnit`) | `UnitsDifferError` |
-// | numbers are 0 or more; an item that ends not consumable has whole Target and Refill and no opened stock | `Error` |
+// | amounts (`stock.packedQuantity` / `unpackedQuantity`) never with a stock conversion | `Error` |
+// | Target, Refill, Unpacked or a consume amount: every item in the same unit (`sameTrackingUnit`) | `UnitsDifferError` |
+// | numbers are 0 or more; an item that ends not consumable has whole Target, Refill and Packed and no opened stock | `Error` |
 // | no recipe twice, no item twice in one list, every recipe exists, no list ATTACHES a non-consumable item | `Error` / `NotConsumableError` |
 //
 // `null` CLEARS `estimatedDueDays` and `expirationThreshold` (the server's
 // rule for its two nullable columns). A `packageUnitNames` map is the WHOLE
 // map, written through lib/catalogNameWrites.ts with its mirror; `{}` clears
-// the unit. No log row (a settings change is not a stock count, like
-// `applyUnitSwitchBatch`). No role check: local mode is one person.
+// the unit. No role check: local mode is one person.
+//
+// The log (bulk edit polish, design
+// docs/features/items/2026-12-05-bulk-edit-polish-design.md, section 5 and
+// BP20). A settings change, Target, Refill and Active here write NO log row
+// (none of them is a stock count, like `applyUnitSwitchBatch`). An AMOUNT
+// write (`stock.packedQuantity` or `stock.unpackedQuantity`) writes ONE
+// `stockCount` row for each item whose on-hand total changed, in the same
+// transaction, the rule of local `updateItem` and the server's
+// `bulkUpdateItems`.
 
 /** The settings every picked item gets. An absent key is not changed. */
 export interface BulkItemSettings {
@@ -786,7 +795,14 @@ const STOCK_BULK_KEYS = [
   'targetQuantity',
   'refillThreshold',
   'isActive',
+  'packedQuantity',
+  'unpackedQuantity',
 ] as const
+
+/** Does `stock` write an on-hand amount (the server's `writesAmounts`)? */
+function writesAmounts(stock: BulkItemStock | undefined): boolean {
+  return stock?.packedQuantity != null || stock?.unpackedQuantity != null
+}
 const NUMBER_KEYS = [
   'targetQuantity',
   'refillThreshold',
@@ -858,6 +874,11 @@ function checkBulkInput(input: BulkUpdateItemsBatchInput): void {
   }
   if ((input.stock == null) !== (input.locationId == null)) {
     throw new Error('`stock` and `locationId` must be sent together.')
+  }
+  // The server's check 9: a conversion sets the numbers of a row, so an
+  // amount sent beside it would be two sources for one row.
+  if (conversions.length > 0 && writesAmounts(input.stock)) {
+    throw new Error('Amounts cannot be sent with stock conversions.')
   }
   const picked = new Set(itemIds)
   if (conversions.length > 0 && settings.consumable !== false) {
@@ -950,16 +971,17 @@ export async function bulkUpdateItemsBatch(
   const stockValues: Partial<StockFields> = {}
   for (const key of STOCK_BULK_KEYS) {
     const value = input.stock?.[key]
-    // biome-ignore lint/suspicious/noExplicitAny: copying the three keys by name
+    // biome-ignore lint/suspicious/noExplicitAny: copying the five keys by name
     if (value != null) (stockValues as any)[key] = value
   }
   const stockWrite = Object.keys(stockValues).length > 0
+  const amountWrite = writesAmounts(input.stock)
   const locationId = input.locationId
   const now = new Date()
 
   await db.transaction(
     'rw',
-    [db.items, db.itemStocks, db.recipes],
+    [db.items, db.itemStocks, db.inventoryLogs, db.recipes],
     async () => {
       // ── The reads and checks: nothing is written until all pass ──
       const items = await db.items.bulkGet(itemIds)
@@ -1029,9 +1051,12 @@ export async function bulkUpdateItemsBatch(
       }
 
       // The same tracking unit (design B10), on the stored items.
+      // `unpackedQuantity` is in the tracking unit, so it needs the rule too.
+      // `packedQuantity` does not: a package is a package (the server's rule).
       if (
         stockValues.targetQuantity != null ||
         stockValues.refillThreshold != null ||
+        stockValues.unpackedQuantity != null ||
         settings.consumeAmount != null
       ) {
         // `withItemNames`: a row with no unit map (an E2E seed) is read with
@@ -1051,6 +1076,17 @@ export async function bulkUpdateItemsBatch(
         }
         if (stockWrite && !mergedIntoConversion.has(item.id)) {
           checkStockNumbers(stockValues, leavesNonConsumable)
+          // Bulk only, as on the server: a non-consumable item counts whole
+          // pieces. Not in `checkStockNumbers`, which conversions share.
+          if (
+            leavesNonConsumable &&
+            stockValues.packedQuantity != null &&
+            !Number.isInteger(stockValues.packedQuantity)
+          ) {
+            throw new Error(
+              'Invalid stock number: packedQuantity must be a whole number for a non-consumable item',
+            )
+          }
         }
       }
 
@@ -1095,7 +1131,29 @@ export async function bulkUpdateItemsBatch(
       if (stockWrite && locationId != null) {
         for (const id of itemIds) {
           if (mergedIntoConversion.has(id)) continue
+          // Without an amount the row's total cannot change: no reads, no log
+          const before = amountWrite
+            ? await getItemStock(id, locationId)
+            : undefined
           await upsertItemStock(id, locationId, stockValues)
+          if (!amountWrite) continue
+          const after = await getItemStock(id, locationId)
+          if (!after) continue
+          // Read AFTER the settings write above, as `updateItem` does
+          const item = await db.items.get(id)
+          const change = stockCountChange(before, after, item?.amountPerPackage)
+          if (!change) continue
+          await db.inventoryLogs.add({
+            id: crypto.randomUUID(),
+            itemId: id,
+            locationId,
+            // Both in PACKAGES, like a checkout row
+            delta: change.delta,
+            quantity: change.quantity,
+            occurredAt: now,
+            createdAt: now,
+            logKey: STOCK_COUNT_LOG_KEY,
+          })
         }
       }
       for (const [itemId, list] of conversionsByItem) {
