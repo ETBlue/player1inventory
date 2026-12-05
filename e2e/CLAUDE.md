@@ -2726,7 +2726,7 @@ through `helpers/fixture.ts`: two vendors, two tag types, three tags, two shelve
 | 2 | `/shopping?sort=alpha&dir=desc` → Costco → switch to Aldi; **Go back** opens the list with `sort=alpha` (the fallback is `recent`) |
 | 3 | Dairy's Items tab → switch to Fridge: Fridge's Items tab; grouped by tag type; the browser's Back opens the Tags list |
 | 4 | a changed name on Dairy's Info tab: the switch opens "Unsaved changes"; Discard opens Fridge with its own name |
-| 5 | the search box has the focus, keeps the matching rows in list order, and ArrowDown + Enter picks |
+| 5 | the search box has the focus, keeps the matching rows in list order, and ArrowDown + Enter picks. Since the switcher uses `SuggestionList` (owner decision 2026-12-05), no row is highlighted after typing, so the test presses ArrowDown twice to reach the second row |
 | 6, 7 | axe, light and dark: the tag page with the list closed (`checkA11y`), then the open list alone (`checkDialogA11y('[role="dialog"]')`) |
 | 8 | a 320 px phone: the open list is inside the screen and the page does not scroll sideways |
 

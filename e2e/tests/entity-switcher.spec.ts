@@ -278,7 +278,9 @@ test('user can search the title list', async ({ page, request, baseURL }) => {
   await expect(switcherList(page).getByRole('option')).toHaveCount(2)
   expect(await optionNames(page)).toEqual(['Fruit', 'Fridge'])
 
-  // The keyboard picks the highlighted row
+  // After typing no row is highlighted (the `SuggestionList` rule), so
+  // the first ArrowDown goes to Fruit and the second to Fridge; Enter picks
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect
