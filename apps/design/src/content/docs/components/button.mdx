@@ -39,7 +39,7 @@ Available sizes: `xs`, `sm`, `default` (h-8), `lg`, plus square icon sizes `icon
 | Where | Buttons |
 |---|---|
 | row 1 and row 2 of a list header | icon buttons (`size="icon"`), with the word from `lg` up. Toggles use `neutral` when on, `neutral-ghost` when off |
-| the Select mode bar | **Cancel** (`neutral-outline`, `X`) and **Edit** (the filled default, `Pencil`), both top bar actions (next section) |
+| the Select mode bar | **Cancel** (`destructive-ghost`, `X`) and **Edit** (the filled default, `Pencil`), both top bar actions (next sections) |
 
 See [List Toolbars](/patterns/list-toolbars/).
 
@@ -80,6 +80,33 @@ Use the same icon for the same action everywhere:
 | Back | `ArrowLeft` |
 
 In tests, `expectTopBarIconButton(button, label)` (`apps/web/src/test/topBarButton.ts`) checks the classes, the icon and the name.
+
+## Top bar Cancel
+
+**Cancel in a top bar is always `destructive-ghost` with the `X` icon. The main action (Done, Edit, Save) is the filled primary button.**
+
+Red says "you lose what you picked". That is true in every top bar with a Cancel:
+
+| Top bar | Cancel drops | Main action |
+|---|---|---|
+| shopping cart | the items in the cart (after a confirm) | **Done** (`Check`) |
+| cooking | the recipes and amounts picked (after a confirm) | **Done** (`Check`) |
+| the Select mode bar | the items picked | **Edit** (`Pencil`) |
+
+```tsx
+<Button
+  variant="destructive-ghost"
+  size="icon"
+  className="lg:w-auto lg:px-3"
+  icon={<X />}
+  aria-label={t('common.cancel')}
+  onClick={…}
+>
+  <span className="hidden lg:inline">{t('common.cancel')}</span>
+</Button>
+```
+
+This is for top bars only. A Cancel in a dialog footer closes the dialog and keeps the edits, so it stays `neutral-outline` (see [Forms](/patterns/forms/)). The onboarding **Clear** button is not a Cancel: it clears the picks and leaves no mode.
 
 ## Usage
 
