@@ -29,10 +29,22 @@ type Item {
   updatedAt: String!
 }
 
+# One row of `itemCountsByTag`.
+type TagItemCount {
+  tagId: ID!
+  count: Int!
+}
+
 extend type Query {
   items: [Item!]!
   item(id: ID!): Item
   itemCountByTag(tagId: String!): Int!
+  # Every tag of the household that has at least one item, with its count, in
+  # ONE read. The same count as `itemCountByTag` (direct assignments only, the
+  # household's items only). A tag with no item is NOT in the list: the
+  # client reads a missing id as 0. Settings › Tags uses this instead of one
+  # `itemCountByTag` per badge (docs/features/tags/2026-12-05-item-counts-by-tag-design.md).
+  itemCountsByTag: [TagItemCount!]!
   itemCountByVendor(vendorId: String!): Int!
   itemCountByRecipe(recipeId: String!): Int!
 }

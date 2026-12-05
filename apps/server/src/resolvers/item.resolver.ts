@@ -240,6 +240,23 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       return prisma.itemTag.count({ where: { tagId, item: { householdId } } })
     },
 
+    // One read for the whole tags page, instead of one `itemCountByTag` per
+    // badge. A SQL `GROUP BY "tagId"` over the junction rows of the
+    // household's items. The `tag: { householdId }` filter keeps another
+    // household's tag out of the answer: before #273 a client could attach
+    // one to its own item, and its id must not leak here. It does not change
+    // any count of the household's own tags. A tag with no item has no
+    // junction row, so it is not in the list; the client reads it as 0.
+    itemCountsByTag: async (_, __, ctx) => {
+      const householdId = await requireCatalogRole(ctx, 'member')
+      const groups = await prisma.itemTag.groupBy({
+        by: ['tagId'],
+        where: { item: { householdId }, tag: { householdId } },
+        _count: { _all: true },
+      })
+      return groups.map((g) => ({ tagId: g.tagId, count: g._count._all }))
+    },
+
     itemCountByVendor: async (_, { vendorId }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'member')
       return prisma.itemVendor.count({ where: { vendorId, item: { householdId } } })

@@ -68,6 +68,8 @@ vi.mock('../lib/prisma.js', async () => {
   const catalog = { scope: 'householdId' as const }
 
   type Junction = Record<string, unknown>
+  // Every `groupBy` call, by model, so a test can count the reads.
+  const groupByCalls: string[] = []
 
   /**
    * One composite-key junction table. `keys` are its key columns; `extra`
@@ -84,6 +86,9 @@ vi.mock('../lib/prisma.js', async () => {
       // check, match no row, and raise no error. The three `itemCountBy*`
       // queries send a plain string.
       item: { nested: { householdId: 'equals' as const } },
+      // Only `itemCountsByTag` sends it, on `ItemTag`. Resolved through the
+      // tag store, the same way `item` is resolved through the item store.
+      tag: { nested: { householdId: 'equals' as const } },
     }
     const pk = (row: Junction) => keys.map((k) => String(row[k])).join('|')
     const matches = (row: Junction, where: Record<string, unknown>) => {
@@ -93,6 +98,12 @@ vi.mock('../lib/prisma.js', async () => {
           const householdId = (filter as { householdId: string }).householdId
           const item = itemStore.state.rows.find((i) => i.id === row.itemId)
           if (!item || item.householdId !== householdId) return false
+          continue
+        }
+        if (key === 'tag') {
+          const householdId = (filter as { householdId: string }).householdId
+          const tag = tagStore.state.rows.find((t) => t.id === row.tagId)
+          if (!tag || tag.householdId !== householdId) return false
           continue
         }
         const value = row[key]
@@ -106,6 +117,36 @@ vi.mock('../lib/prisma.js', async () => {
       count: async ({ where = {} }: { where?: Record<string, unknown> } = {}) => {
         checkWhere(`junctionFake(${model})`, where, spec)
         return state.rows.filter((r) => matches(r, where)).length
+      },
+      // Prisma's `groupBy` with `_count: { _all: true }`, one key column in
+      // `by`. Any other shape throws, so a resolver that asks for something
+      // else cannot pass here by accident. A group exists only when at least
+      // one row matches, the same as SQL `GROUP BY`.
+      groupBy: async ({
+        by,
+        where = {},
+        _count,
+        ...rest
+      }: {
+        by: string[]
+        where?: Record<string, unknown>
+        _count?: unknown
+      }) => {
+        checkWhere(`junctionFake(${model})`, where, spec)
+        if (Object.keys(rest).length > 0) throw new Error(`junctionFake(${model}).groupBy: unmodelled args ${Object.keys(rest)}`)
+        const [column] = by
+        if (by.length !== 1 || column === undefined || !keys.includes(column)) {
+          throw new Error(`junctionFake(${model}).groupBy models one key column in by, not ${JSON.stringify(by)}`)
+        }
+        if (JSON.stringify(_count) !== JSON.stringify({ _all: true })) {
+          throw new Error(`junctionFake(${model}).groupBy models _count: { _all: true } only`)
+        }
+        groupByCalls.push(model)
+        const counts = new Map<unknown, number>()
+        for (const row of state.rows.filter((r) => matches(r, where))) {
+          counts.set(row[column], (counts.get(row[column]) ?? 0) + 1)
+        }
+        return [...counts].map(([value, n]) => ({ [column]: value, _count: { _all: n } }))
       },
       createMany: async ({ data, skipDuplicates }: { data: Junction[]; skipDuplicates?: boolean }) => {
         let count = 0
@@ -326,6 +367,7 @@ vi.mock('../lib/prisma.js', async () => {
         recipeItem,
       },
       $snapshot: () => structuredClone(stores),
+      $groupByCalls: groupByCalls,
     },
   }
 })
@@ -352,6 +394,7 @@ const handles = prisma as unknown as {
     recipeItem: JunctionStore
   }
   $snapshot: () => unknown
+  $groupByCalls: string[]
 }
 const world = handles.$world
 const S = handles.$stores
@@ -542,6 +585,37 @@ describe('a household member reads the household catalog, and never another hous
 
     expect(result.errors).toBeUndefined()
     expect(result.data?.[field]).toBe(expected)
+  })
+
+  // The list form of `itemCountByTag`, for Settings › Tags. hh-1 has tag-1
+  // (2 of hh-1's items, plus the stranger's item through a cross-household
+  // row) and tag-1b (no item). The stranger's own tag and a row that puts
+  // hh-1's item under the stranger's tag must not show.
+  it("user's itemCountsByTag gives the household's tag counts in one read, and never another household's", async () => {
+    // Given the stranger's tag on the stranger's item, and on hh-1's item
+    S.tag.state.rows.push({ id: 'tag-s2', householdId: 'hh-2', userId: 'stranger', name: 'Theirs 2', typeId: 'tt-s', parentId: null })
+    S.itemTag.state.rows.push({ itemId: 'item-s', tagId: 'tag-s2' }, { itemId: 'item-1', tagId: 'tag-s2' })
+    handles.$groupByCalls.length = 0
+
+    // When the caller reads every count
+    const result = await exec('{ itemCountsByTag { tagId count } }')
+
+    // Then only hh-1's tag with items is listed, with the direct count
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.itemCountsByTag).toEqual([{ tagId: 'tag-1', count: 2 }])
+    // And it was one read of the junction table
+    expect(handles.$groupByCalls).toEqual(['ItemTag'])
+  })
+
+  it('user gets an empty itemCountsByTag when no tag of the household has an item', async () => {
+    // Given hh-1's only tagged rows are removed
+    S.itemTag.state.rows = S.itemTag.state.rows.filter((r) => r.itemId === 'item-s')
+
+    const result = await exec('{ itemCountsByTag { tagId count } }')
+
+    // Then the list is empty: a tag with no item is read as 0 by the client
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.itemCountsByTag).toEqual([])
   })
 })
 
