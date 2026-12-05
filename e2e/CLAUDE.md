@@ -2585,7 +2585,7 @@ transaction itself runs on Neon in `bulk-update-items-api.spec.ts`). Seeds throu
 fractional numbers at BOTH locations), Flour (g), Milk (ml); a selection shelf "Breakfast"
 with Jam and Tea. Every write is read back from the backend (`readStockAt`, and the `item`
 query or IndexedDB). Page object: the Select mode helpers of `e2e/pages/PantryPage.ts`
-(`getSelectButton`, `getSelectCheckbox`, `getSelectBar`, `selectAllShown`,
+(`getSelectButton`, `getSelectCheckbox`, `getSelectBar`, `getSelectAllCheckbox`, `selectAllShown`,
 `getBulkEditButton`, `openSearch`, `getBulkEditDialog`, `getBulkConversionsDialog`,
 `getBulkConfirmDialog`, `submitBulkEdit`, `applyBulkEdit`). 7 tests, 6 run in `local`, 5 in `cloud`:
 
@@ -2655,4 +2655,33 @@ skipped, in 5.3 min; `cloud` 67 passed, 10 skipped, in 1.6 min.
 | `sticky` removed from `settings/household/tags/$id/items.tsx` | the tags spec test: `toBeInViewport` failed on the search button (line 362) |
 | the search field's Escape never calls `preventDefault` (`ItemListToolbar`) | 8: `toBeVisible` on the bar, `element(s) not found` (the first Esc ended Select mode) |
 | `SelectModeBar` without `flex-wrap`, with `overflow-hidden` | 7: `clipped toolbar buttons`, received `"bar at 320px: Edit"` |
+
+**The select-all checkbox and icon top bars (2026-12-05)** (design
+`docs/features/items/2026-12-05-bulk-select-all-checkbox-design.md`). "Select all shown" is a
+checkbox under row 2 now (`PantryPage.getSelectAllCheckbox()`; `selectAllShown()` clicks it
+and first checks it is not already checked). The Select mode bar holds Cancel and Edit only,
+as icons with names below `lg`. Tests 1 and 5 use the checkbox; test 7's bar list is
+`['Cancel', 'Edit']`. New, all local only:
+
+| Test | What it proves |
+|---|---|
+| 9 | at 390 px Cancel and Edit are 32 px wide, show an icon, and paint no text (`innerText` is empty), and keep their names; at 1280 px they show the text |
+| 10 | the checkbox is unchecked, then mixed (one pick), then checked (a press picks all 5); with a search for "r" it is checked for the 2 shown items, and a press unpicks only those 2 ("3 selected" stays); a search matching nothing turns it off |
+| 11 | 40 items at 390 px: after the list scrolls to its end, the checkbox is still in the viewport, in the same box, and its left edge is the same as an item checkbox's |
+
+`cooking.spec.ts` gained *user sees Cancel and Done as named icons on a phone* (local only):
+the same checks as test 9, on the cooking top bar.
+
+**Check that no text is painted with `innerText`, not with `span` alone.** The first version
+checked only that the `hidden lg:inline` span was hidden. With the span removed (the text a
+plain text node, shown at every width), `locator('span').toBeHidden()` still passed, because
+no span exists, and the width stayed 32 px, because the text overflows a `size="icon"`
+button. `innerText` skips `display: none` and counts a plain text node, so it fails.
+
+| Mutation | Red test, failure |
+|---|---|
+| `deselectShown` drops every pick (`hooks/useSelectMode.ts`) | 10: `Expected substring: "3 selected"`, received `"0 selected…"` |
+| the checkbox rendered inside the scroll area (`PantryListView`) | 11: `toBeInViewport`, `viewport ratio 0` |
+| Cancel's text as a plain text node (`SelectModeBar`) | 9: `Expected: ""`, `Received: "Cancel"` |
+| Done's text as a plain text node (`cooking.tsx`) | the cooking test: `Expected: ""`, `Received: "Done"` |
 

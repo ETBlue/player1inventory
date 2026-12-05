@@ -1,6 +1,6 @@
 # Bulk select-all checkbox and icon top bars — design
 
-Date: 2026-12-05. Status: built on `feature/bulk-select-all-checkbox` (see *As built*).
+Date: 2026-12-05. Status: built on `feature/bulk-select-all-checkbox`, not merged (see *As built*).
 Branch from `develop` at `b9bba935`.
 Brainstorming log (the request, owner answers A1 and A2, decisions D1 to D10, choices C1 to C4):
 [`2026-12-05-brainstorming-bulk-select-all-checkbox.md`](2026-12-05-brainstorming-bulk-select-all-checkbox.md).
@@ -78,3 +78,20 @@ name. From `lg` (1024 px) up it shows the icon and the text. The pattern is the 
 - `patterns/list-toolbars.mdx`: the select-all row, and the Select mode bar without "Select all shown".
 - `components/button.mdx`: *Top bar actions on a phone*, the rule and the code, linked from
   `patterns/list-toolbars.mdx`.
+
+## As built
+
+Built 2026-12-05. No server change, no migration.
+
+| Part | As built |
+|---|---|
+| section 2 | as designed. `selectAllState` lives in `hooks/useSelectMode.ts` (not in the component), so the hook does not import a component. `useSelectMode` gains `deselectShown`; `usePantryBulkEdit` gains `selectAllProps(shownIds)` |
+| the `Checkbox` primitive | it drew NOTHING for `checked="indeterminate"` before this branch: the `Indeterminate` story looked the same as `Unchecked`. It now shows a `Minus` icon with the filled style (`components/ui/checkbox.tsx`) |
+| section 3 | as designed, the inline cart pattern (choice C3). Save on the item page (both the `ItemForm` slot and `TopBarSaveButton`) uses `Check`. The onboarding button is named "Clear" (`onboarding.*.clearSelection`), not "Clear selection" |
+| tests | `expectTopBarIconButton` (`apps/web/src/test/topBarButton.ts`) checks each changed button in a unit or story test. E2E: 3 new tests in `bulk-edit-items.spec.ts` and 1 in `cooking.spec.ts`; see `e2e/CLAUDE.md` |
+
+Known gaps:
+
+- The onboarding Clear and the settings list buttons have no phone-width E2E check; their
+  unit and story tests check the classes only (jsdom has no CSS).
+- The 22 older call sites of the same pattern are not moved to a shared component (choice C3).
