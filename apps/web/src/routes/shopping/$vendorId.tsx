@@ -81,6 +81,7 @@ import {
   shoppingListSortForBack,
 } from '@/lib/shoppingListSort'
 import { sortItems } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import {
   isBeingBought,
   type PantryItem,
@@ -180,8 +181,13 @@ function VendorCart() {
     'shopping',
     { defaultSortBy: 'stock' },
   )
-  const { search, filterState, selectedRecipeIds, consumableFilter } =
-    useUrlSearchAndFilters()
+  const {
+    search,
+    filterState,
+    selectedRecipeIds,
+    consumableFilter,
+    trackingUnitFilter,
+  } = useUrlSearchAndFilters()
 
   const allDataLoaded =
     !isLoading && !isTagsLoading && !isTagTypesLoading && !isRecipesLoading
@@ -239,9 +245,12 @@ function VendorCart() {
   )
 
   const tagFiltered = filterItems(vendorScopedItems, filterState, tags)
-  const filteredItems = filterItemsByConsumable(
-    filterItemsByRecipes(tagFiltered, selectedRecipeIds, recipes),
-    consumableFilter,
+  const filteredItems = filterItemsByTrackingUnit(
+    filterItemsByConsumable(
+      filterItemsByRecipes(tagFiltered, selectedRecipeIds, recipes),
+      consumableFilter,
+    ),
+    trackingUnitFilter,
   )
 
   const displayItems = search.trim() ? searchedItems : filteredItems

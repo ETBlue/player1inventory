@@ -676,6 +676,13 @@
       "all": "All",
       "consumable": "Consumable",
       "notConsumable": "Not consumable"
+    },
+    "unit": {
+      "label": "Unit",
+      "active": "Unit: {{unit}}",
+      "all": "All",
+      "packages": "Packages",
+      "measurement": "Measurement"
     }
   },
   "filterStatus": {

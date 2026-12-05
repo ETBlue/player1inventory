@@ -281,9 +281,12 @@ const searchedItems = items.filter((item) => rowNameIncludes(item, search))
 // Branch B: all URL-param filters, no search
 const tagFiltered = filterItems(items, filterState)
 const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-const filteredItems = filterItemsByConsumable(
-  filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
-  consumableFilter, // since consumable items PR 2: 'all' keeps every item
+const filteredItems = filterItemsByTrackingUnit(
+  filterItemsByConsumable(
+    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
+    consumableFilter, // since consumable items PR 2: 'all' keeps every item
+  ),
+  trackingUnitFilter, // since 2026-12-06: { kind: 'all' } keeps every item
 )
 
 // Converge at sort — `search.trim()` guards whitespace-only input. The name
@@ -315,8 +318,9 @@ shows its shown name (decision D4: no hint).
 - `activeTagIds` — badge renders bold `x` variant instead of tint `x-tint` variant; defaults to tint when not provided
 
 **`ItemFilters` dropdown behavior:**
-- Render order: Consumable dropdown → vendor dropdown → recipe dropdown → tag type dropdowns → Edit link
-- The Consumable dropdown (`ConsumableFilterDropdown`, All / Consumable / Not consumable) shows on every list that shows `ItemFilters`: pantry, shelf page, cart page, the four settings item lists. It is a URL filter like the others (`f_consumable`), and a choice other than All counts as an active filter. Each page applies `filterItemsByConsumable` LAST in Branch B; `ItemListToolbar`'s "Showing N of M" count does the same
+- Render order: Consumable dropdown → Unit dropdown → vendor dropdown → recipe dropdown → tag type dropdowns → Edit link
+- The Consumable dropdown (`ConsumableFilterDropdown`, All / Consumable / Not consumable) shows on every list that shows `ItemFilters`: pantry, shelf page, cart page, the four settings item lists. It is a URL filter like the others (`f_consumable`), and a choice other than All counts as an active filter. Each page applies `filterItemsByConsumable` in Branch B, after the recipe filter; `ItemListToolbar`'s "Showing N of M" count does the same
+- The Unit dropdown (`TrackingUnitFilterDropdown`, since 2026-12-06; design `docs/features/items/2026-12-06-tracking-unit-filter-design.md`) shows on the same lists. All / Packages / one choice per measurement unit in use. URL param `f_unit`: `package`, or the unit's whole name map, lower case, as `en:g|tw:克` (`trackingUnitParam` in `lib/trackingUnitFilter.ts`), so a language change keeps its meaning. Each page applies `filterItemsByTrackingUnit` LAST in Branch B, after the Consumable filter, and so does the "Showing N of M" count. A choice other than All is an active filter (the settings item lists' empty note checks `trackingUnitFilter.kind !== 'all'`). Its goal: Consumable + one unit, then Select all shown, makes Bulk edit show Unpacked (`unpackedAllowed`)
 - Tag badges inside tag type dropdowns: unselected tags render with `${color}-tint` variant (light), selected tags render with `${color}` variant (solid)
 - Vendor and recipe dropdowns include a "Manage X" link at the bottom (always visible, with Pencil icon): "Manage vendors" (`settings.vendors.manage`) → `/settings/household/vendors` and "Manage recipes" (`settings.recipes.manage`) → `/settings/household/recipes`
 

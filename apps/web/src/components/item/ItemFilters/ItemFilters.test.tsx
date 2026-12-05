@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { elementAt } from '@/test/narrow'
 import { renderWithRouter } from '@/test/utils'
 import type { Item, Recipe, Tag, TagType, Vendor } from '@/types'
 import { TagColor } from '@/types'
@@ -19,6 +20,8 @@ vi.mock('@/hooks/useUrlSearchAndFilters', () => ({
     clearRecipeIds: vi.fn(),
     consumableFilter: 'all' as const,
     setConsumableFilter: vi.fn(),
+    trackingUnitFilter: { kind: 'all' as const },
+    setTrackingUnitFilter: vi.fn(),
   })),
 }))
 
@@ -104,6 +107,8 @@ describe('ItemFilters count badges', () => {
       clearRecipeIds: vi.fn(),
       consumableFilter: 'all' as const,
       setConsumableFilter: vi.fn(),
+      trackingUnitFilter: { kind: 'all' as const },
+      setTrackingUnitFilter: vi.fn(),
       search: '',
       isFiltersVisible: false,
       isTagsVisible: false,
@@ -130,6 +135,8 @@ describe('ItemFilters count badges', () => {
       clearRecipeIds: vi.fn(),
       consumableFilter: 'all' as const,
       setConsumableFilter: vi.fn(),
+      trackingUnitFilter: { kind: 'all' as const },
+      setTrackingUnitFilter: vi.fn(),
       search: '',
       isFiltersVisible: false,
       isTagsVisible: false,
@@ -161,6 +168,8 @@ describe('ItemFilters count badges', () => {
       clearRecipeIds: vi.fn(),
       consumableFilter: 'all' as const,
       setConsumableFilter: vi.fn(),
+      trackingUnitFilter: { kind: 'all' as const },
+      setTrackingUnitFilter: vi.fn(),
       search: '',
       isFiltersVisible: false,
       isTagsVisible: false,
@@ -212,6 +221,8 @@ describe('ItemFilters count badges', () => {
       clearRecipeIds: vi.fn(),
       consumableFilter: 'all' as const,
       setConsumableFilter: vi.fn(),
+      trackingUnitFilter: { kind: 'all' as const },
+      setTrackingUnitFilter: vi.fn(),
       search: '',
       isFiltersVisible: false,
       isTagsVisible: false,
@@ -249,6 +260,7 @@ describe('ItemFilters Consumable filter', () => {
   function hookState(
     consumableFilter: 'all' | 'consumable' | 'notConsumable',
     setConsumableFilter = vi.fn(),
+    setTrackingUnitFilter = vi.fn(),
   ) {
     vi.mocked(useUrlSearchAndFilters).mockReturnValue({
       filterState: {},
@@ -261,6 +273,8 @@ describe('ItemFilters Consumable filter', () => {
       clearRecipeIds: vi.fn(),
       consumableFilter,
       setConsumableFilter,
+      trackingUnitFilter: { kind: 'all' },
+      setTrackingUnitFilter,
       search: '',
       isFiltersVisible: false,
       isTagsVisible: false,
@@ -317,6 +331,47 @@ describe('ItemFilters Consumable filter', () => {
     )
     expect(
       screen.queryByRole('button', { name: 'Consumable' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user can filter by one measurement unit', async () => {
+    // Given one package item and one item counted in grams
+    const setTrackingUnitFilter = vi.fn()
+    hookState('all', vi.fn(), setTrackingUnitFilter)
+    const grams: Item = {
+      ...elementAt(mockItems, 0),
+      id: 'item-2',
+      targetUnit: 'measurement',
+      measurementUnitNames: { en: 'g', tw: '克' },
+    }
+    await renderWithRouter(<ItemFilters items={[...mockItems, grams]} />)
+    const user = userEvent.setup()
+
+    // When the user opens the Unit menu and picks g
+    await user.click(screen.getByRole('button', { name: 'Unit' }))
+    await user.click(screen.getByRole('menuitemradio', { name: /^g/ }))
+
+    // Then the URL filter gets the whole unit, not its English name only
+    expect(setTrackingUnitFilter).toHaveBeenCalledWith({
+      kind: 'measurement',
+      unit: { en: 'g', tw: '克' },
+    })
+  })
+
+  it('the onboarding template list (controlled mode) has no Unit filter', async () => {
+    hookState('all')
+    await renderWithRouter(
+      <ItemFilters
+        items={mockItems}
+        tagTypes={[]}
+        tags={[]}
+        tagsWithDepth={[]}
+        filterState={{}}
+        onFilterStateChange={vi.fn()}
+      />,
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Unit' }),
     ).not.toBeInTheDocument()
   })
 })

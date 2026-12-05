@@ -29,6 +29,7 @@ import {
 } from '@/lib/filterUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import type { Recipe, Vendor } from '@/types'
 
 export const Route = createFileRoute('/settings/household/tags/$id/items')({
@@ -65,6 +66,7 @@ function TagItemsTab() {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     toggleVendorId,
     toggleRecipeId,
   } = useUrlSearchAndFilters()
@@ -184,9 +186,12 @@ function TagItemsTab() {
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-  const recipeFiltered = filterItemsByConsumable(
-    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
-    consumableFilter,
+  const recipeFiltered = filterItemsByTrackingUnit(
+    filterItemsByConsumable(
+      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
+      consumableFilter,
+    ),
+    trackingUnitFilter,
   )
 
   // Converge at sort
@@ -310,7 +315,8 @@ function TagItemsTab() {
         (Object.values(filterState).some((ids) => ids.length > 0) ||
           selectedVendorIds.length > 0 ||
           selectedRecipeIds.length > 0 ||
-          consumableFilter !== 'all') &&
+          consumableFilter !== 'all' ||
+          trackingUnitFilter.kind !== 'all') &&
         !search.trim() && (
           <p className="text-sm text-foreground-muted py-4 px-1">
             {t('settings.tags.items.emptyFiltered')}
