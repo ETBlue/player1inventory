@@ -293,6 +293,129 @@ test('user can filter the shopping cart to items that are not consumable', async
   ).toBeVisible()
 })
 
+// The Unit filter (docs/features/items/2026-12-06-tracking-unit-filter-design.md).
+// Tissue is in packs, Flour and Sugar in g, Milk in ml, all consumable; Cups
+// is in packs and not consumable. So "Consumable" alone leaves 3 units, and
+// Bulk edit hides Unpacked; "Consumable" + "g" leaves one unit, and Bulk edit
+// shows it (the owner's goal).
+const SUGAR = 'dddddddd-0000-0000-0000-000000000004'
+const MILK = 'dddddddd-0000-0000-0000-000000000005'
+const FIXTURE_UNITS: Fixture = {
+  ...FIXTURE_CUPS_NOT_CONSUMABLE,
+  items: [
+    ...FIXTURE_CUPS_NOT_CONSUMABLE.items,
+    {
+      id: SUGAR,
+      name: 'Sugar',
+      targetUnit: 'measurement',
+      measurementUnit: 'g',
+      amountPerPackage: 1000,
+      consumeAmount: 50,
+    },
+    {
+      id: MILK,
+      name: 'Milk',
+      targetUnit: 'measurement',
+      measurementUnit: 'ml',
+      amountPerPackage: 1000,
+      consumeAmount: 200,
+    },
+  ],
+  stocks: [
+    ...FIXTURE_CUPS_NOT_CONSUMABLE.stocks,
+    {
+      itemId: SUGAR,
+      location: 'HOME',
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2000,
+      refillThreshold: 500,
+    },
+    {
+      itemId: MILK,
+      location: 'HOME',
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2000,
+      refillThreshold: 500,
+    },
+  ],
+}
+
+test('user can filter the pantry to one unit, so Bulk edit shows Unpacked', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Given consumable items in packs, g and ml, and Cups (not consumable)
+  await seedFixture(page, request, baseURL, FIXTURE_UNITS)
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Milk')).toBeVisible()
+
+  // When the user filters to Consumable and selects all shown
+  await page.getByRole('button', { name: 'Toggle filters' }).click()
+  await page.getByRole('button', { name: 'Consumable' }).click()
+  await page.getByRole('menuitemradio', { name: /^Consumable/ }).click()
+  await expect(pantry.getItemCard('Tissue')).toBeVisible()
+  await expect(pantry.getItemCard('Cups')).toHaveCount(0)
+  await pantry.getSelectButton().click()
+  await pantry.selectAllShown()
+  await expect(pantry.getSelectBar()).toContainText('4 selected')
+
+  // Then Bulk edit hides Unpacked: the units are mixed (the owner's report)
+  await pantry.getBulkEditButton().click()
+  const mixed = pantry.getBulkEditDialog()
+  await expect(
+    mixed.getByText(
+      'Unpacked can be changed only when every item is consumable and tracked in one unit.',
+    ),
+  ).toBeVisible()
+  await expect(
+    mixed.getByRole('spinbutton', { name: /^Unpacked/ }),
+  ).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(mixed).toHaveCount(0)
+  await pantry.getSelectButton().click()
+  await expect(pantry.getSelectBar()).toHaveCount(0)
+
+  // When the user also picks the unit g
+  await page.getByRole('button', { name: 'Unit' }).click()
+  const choices = page.getByRole('menuitemradio')
+  // All, Packages, then the units in use, by name: g and ml
+  await expect(choices).toHaveText([/^All/, /^Packages/, /^g\(2\)/, /^ml\(1\)/])
+  await page.getByRole('menuitemradio', { name: /^g/ }).click()
+
+  // Then only Flour and Sugar are listed. Present first, so the absence
+  // checks are not satisfied by an empty list.
+  await expect(pantry.getItemCard('Flour')).toBeVisible()
+  await expect(pantry.getItemCard('Sugar')).toBeVisible()
+  await expect(pantry.getItemCard('Tissue')).toHaveCount(0)
+  await expect(pantry.getItemCard('Milk')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Unit: g' })).toBeVisible()
+  await expect(page).toHaveURL(/f_unit=/)
+
+  // When the user selects all shown and opens Bulk edit
+  await pantry.getSelectButton().click()
+  await pantry.selectAllShown()
+  await expect(pantry.getSelectBar()).toContainText('2 selected')
+  await pantry.getBulkEditButton().click()
+
+  // Then Unpacked shows
+  const oneUnit = pantry.getBulkEditDialog()
+  await expect(oneUnit).toHaveAccessibleName('Edit 2 items')
+  await expect(
+    oneUnit.getByRole('spinbutton', { name: /^Unpacked/ }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // And a reload keeps the unit choice from the URL
+  await page.reload()
+  await expect(pantry.getItemCard('Sugar')).toBeVisible()
+  await expect(pantry.getItemCard('Milk')).toHaveCount(0)
+})
+
 test('user sees one square per piece in the quick edit dialog and on the Stock tab', async ({
   page,
   request,
@@ -594,6 +717,12 @@ async function scanConsumableUi(
   await checkA11y(page, undefined, AXE_OPTIONS)
   await page.getByRole('button', { name: 'Consumable' }).click()
   await expect(page.getByRole('menuitemradio')).toHaveCount(3)
+  await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+  await page.keyboard.press('Escape')
+  // The open Unit menu: All, Packages, then the Measurement group with g
+  await page.getByRole('button', { name: 'Unit' }).click()
+  await expect(page.getByRole('menuitemradio')).toHaveCount(3)
+  await expect(page.getByRole('menu').getByText('Measurement')).toBeVisible()
   await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
   await page.keyboard.press('Escape')
 
