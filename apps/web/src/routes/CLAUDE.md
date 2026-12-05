@@ -138,8 +138,10 @@ vendor and recipe detail views have a **Select** button, for a person with `canE
 state: leaving the page, Cancel, Esc (bulk edit polish; an open dialog or menu, or search
 text, takes the Esc first), a save, a change of the active location, or losing
 `canEditHere` ends it. What can be picked: every item stocked here, the "Inactive here" rows
-included, and a pick that a later search or filter hides stays picked (O3). **Select all
-shown** adds the shown main and "Inactive here" rows; the search tail is never picked (B4).
+included, and a pick that a later search or filter hides stays picked (O3). The **Select all
+shown** checkbox (under row 2 since 2026-12-05; a button in the bar before) picks or unpicks
+the shown main and "Inactive here" rows and shows checked, mixed or unchecked; the search
+tail is never picked (B4).
 Edit opens `BulkEditDialog`; the "At {location}" fields write only at the active location,
 the other sections write the item for every location. Every one of the four lists has two
 toolbar rows at every width (`ListHeaderRows`; bulk edit polish, BP1 to BP3): row 1 is
@@ -443,6 +445,7 @@ Row 1 (`<Toolbar>`):
 - Count text (`N serving(s) cooked`) — always visible; shows 0 when nothing is checked; uses `flex-1` to push buttons right
 - **Cancel** (`destructive-ghost`, X icon) — visible only when something is checked; disappears entirely otherwise
 - **Done** (Check icon) — always visible; disabled when nothing is checked
+- Both are icon-only below `lg`, with their name in `aria-label`, and show the text from `lg` up (since 2026-12-05, the top bar rule; the cart page's pattern)
 
 Row 2 (`<CookingControlBar>`):
 ```
