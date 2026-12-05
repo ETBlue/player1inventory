@@ -60,7 +60,7 @@ Item pages and location pages have no switcher.
 | keyboard | Enter or Space opens; type to search; arrow keys move; Enter picks; Esc closes and returns the focus to the name |
 | the list | a popover with `role="dialog"` named "Shelves" (or Vendors, Recipes, Tags, Carts), a search box (`role="combobox"`) and a listbox |
 
-In code: `EntitySwitcher` (`apps/web/src/components/shared/EntitySwitcher`). Each page builds its rows from the SAME code its list page uses, so the two orders cannot drift:
+In code: `EntitySwitcher` (`apps/web/src/components/shared/EntitySwitcher`). Its search box and list use the app's one combobox, `useSuggestionCombobox` (`components/shared/SuggestionList`), the same as the unit and template suggestion lists, so the keys and the IME handling are the same everywhere. Each page builds its rows from the SAME code its list page uses, so the two orders cannot drift:
 
 | List | Shared code |
 |---|---|

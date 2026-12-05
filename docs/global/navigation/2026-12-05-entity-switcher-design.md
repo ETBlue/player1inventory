@@ -3,7 +3,7 @@
 Date: 2026-12-05. Status: owner answers recorded (brainstorming log, same folder:
 `2026-12-05-brainstorming-entity-switcher.md`). Plan: `2026-12-05-entity-switcher-plan.md`.
 Branch: `feature/entity-switcher`, from `develop` at `7a05f8e3`. Web only. No server change,
-no Dexie change, no GraphQL change. Two new web dependencies (see *Risks*).
+no Dexie change, no GraphQL change. One new web dependency, `@radix-ui/react-popover` (see *Risks*; the first build also added `cmdk`, dropped by the owner the same day, see *As built* row 9).
 
 ## The problem
 
@@ -50,7 +50,7 @@ Each list has a search box at the top. Search matches every name of a row, in an
 - The four Settings detail layouts share one leave guard, `useDetailLeaveGuard`
   (`hooks/useDetailLeaveGuard.ts`): a tab click, Back and a switch all ask first when the Info
   form has unsaved changes. Before, each layout had its own copy.
-- Cost: two new dependencies, and the group views now read their data through a hook.
+- Cost: one new dependency, and the group views now read their data through a hook.
 
 ## The component
 
@@ -78,9 +78,9 @@ Each list has a search box at the top. Search matches every name of a row, in an
 
 - The trigger is a ghost button with the name (truncated) and a chevron. On a phone it
   truncates; the popover is at most `calc(100vw - 2rem)` wide, so it fits a 320 px screen.
-- The popover holds a `cmdk` command list: a search input (`role="combobox"`), a listbox,
-  options. Arrow keys move, Enter picks, Esc closes. Filtering is ours (`shouldFilter={false}`),
-  so the order never changes while typing.
+- The popover holds a search input (`role="combobox"`) and a listbox, built on the app's one
+  combobox, `useSuggestionCombobox` (`components/shared/SuggestionList`). Arrow keys move,
+  Enter picks, Esc closes. Filtering is ours, so the order never changes while typing.
 - A pick closes the popover and calls `onSelect`. Focus returns to the trigger.
 
 ### Accessibility
@@ -145,7 +145,7 @@ Unsaved changes on the Info tab: a pick opens the existing **Unsaved changes** d
 
 | Risk | What we do |
 |---|---|
-| two new dependencies (`@radix-ui/react-popover`, `cmdk`) | both are the shadcn standard; `@radix-ui/react-popover` 1.1.15 shares its Radix parts with the dialog and menu already here |
+| one new dependency (`@radix-ui/react-popover`) | the shadcn standard; 1.1.15 shares its Radix parts with the dialog and menu already here |
 | a list page and its switcher drift | one shared hook or function per list; tests use fixtures whose list order differs from name order |
 | the cart switcher reads the sort from the page history | when the history has no Shopping list (a cart opened from a link), it uses the cart's Back fallback order: most recent first |
 | keying a page by its id remounts it | the data is cached (TanStack Query, Apollo), so no spinner; the scroll goes to the top, which is right for a new list |
@@ -169,3 +169,4 @@ Built on `feature/entity-switcher`, from `develop` at `7a05f8e3`. Not merged, no
 | 6 | Pantry Select mode resets | the three detail views are keyed by their id in `routes/index.tsx`; the cart page by its vendor id; each Settings layout provider by its id | a new id on the same route kept React state before |
 | 7 | the cart page state reset | built (`key={vendorId}`), but no test pins it | listed as a known gap |
 | 8 | the hint is a `hidden` span named by `aria-describedby` | the hint is the button's `title` | a `hidden` span inside the button is still part of the `h1`'s text content, so E2E `toHaveText` on the shelf view's `h1` read "Fruit ShelfSwitch to another shelf" (`shelves.spec.ts:256`). A portal to the body fixed that but broke the unmount of whole-app tests (`locationViewer.test.tsx`, "The node to be removed is not a child of this node") |
+| 9 | a Radix `Popover` with a `cmdk` list (`components/ui/command.tsx`) | the search box and the list are built on `useSuggestionCombobox` (`components/shared/SuggestionList`); `cmdk` and `command.tsx` are removed | owner decision (2026-12-05): "use SuggestionList and drop cmdk". One combobox in the app instead of two; its keys and its IME handling are already tested (and used by the unit and template lists); one new library instead of two. `SuggestionList` got four optional options (`alwaysOpen`, `initialActiveIndex`, `groupLabel`, `listClassName`); its two older users leave them out and behave as before |
