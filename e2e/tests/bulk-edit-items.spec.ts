@@ -589,11 +589,13 @@ test('user can bulk edit from a shelf, with the item toolbar in the second row',
   await pantry.getSelectCheckbox('Tea').check()
   await pantry.getBulkEditButton().click()
   const dialog = pantry.getBulkEditDialog()
-  const active = dialog.getByRole('switch', { name: 'Active here' })
+  const active = dialog.getByRole('switch', { name: 'Active at this location' })
   await expect(active).toBeChecked()
   await active.click()
   await pantry.submitBulkEdit()
-  await expect(pantry.getBulkConfirmDialog()).toContainText('Active here')
+  await expect(pantry.getBulkConfirmDialog()).toContainText(
+    'Active at this location',
+  )
   await pantry.applyBulkEdit()
 
   // Then both items are inactive at My Home, with their numbers kept
@@ -693,7 +695,7 @@ test('household member changes only the numbers at their location', async ({
   })
   await expect(target).toBeEnabled()
   await expect(
-    dialog.getByRole('heading', { name: 'At My Home' }),
+    dialog.getByRole('heading', { name: 'At My Home (only this location)' }),
   ).toBeVisible()
   await expect(
     dialog.getByText(
@@ -701,7 +703,7 @@ test('household member changes only the numbers at their location', async ({
     ),
   ).toBeVisible()
   await expect(
-    dialog.getByRole('switch', { name: 'Active here' }),
+    dialog.getByRole('switch', { name: 'Active at this location' }),
   ).toBeVisible()
   await expect(dialog.getByRole('switch', { name: 'Consumable' })).toHaveCount(
     0,
