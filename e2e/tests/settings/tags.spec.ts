@@ -5,6 +5,7 @@ import { ItemPage } from '../../pages/ItemPage'
 import { PantryPage } from '../../pages/PantryPage'
 import { TagDetailPage } from '../../pages/settings/TagDetailPage'
 import { TagsPage } from '../../pages/settings/TagsPage'
+import { makeGql } from '../../utils/cloud'
 
 // Seed tag types and tags directly into IndexedDB.
 // Navigate to '/' first so Dexie initialises the DB schema.
@@ -1039,4 +1040,71 @@ test('user can open a tag from the keyboard on the tags list', async ({
   // Name input of TagInfoForm, label "Name"
   // (src/components/tag/TagInfoForm/TagInfoForm.tsx)
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Dairy')
+})
+
+// The owner report of 2026-12-05: Settings › Tags sent one `ItemCountByTag`
+// request per tag. Since the item counts by tag PR 2 it sends ONE
+// `ItemCountsByTag` (docs/features/tags/2026-12-05-item-counts-by-tag-design.md).
+// Cloud only: local mode sends no request. The counts on the badges are
+// checked too, so a page that sends nothing and shows nothing cannot pass.
+test('user sees every tag count on the tags page from one request', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(baseURL !== CLOUD_WEB_URL, 'cloud only: local sends no request')
+  const gql = makeGql(request)
+
+  // Given three tags: Apple on 2 items, Pear on 1, Plum on none
+  const { createTagType } = await gql<{ createTagType: { id: string } }>(
+    `mutation ($name: String!, $color: String!) {
+      createTagType(name: $name, color: $color) { id }
+    }`,
+    { name: 'Fruit', color: 'green' },
+  )
+  const tagIds: Record<string, string> = {}
+  for (const name of ['Apple', 'Pear', 'Plum']) {
+    const { createTag } = await gql<{ createTag: { id: string } }>(
+      `mutation ($name: String!, $typeId: String!) {
+        createTag(name: $name, typeId: $typeId) { id }
+      }`,
+      { name, typeId: createTagType.id },
+    )
+    tagIds[name] = createTag.id
+  }
+  const CREATE_ITEM = `mutation ($input: CreateItemInput!) {
+    createItem(input: $input) { id }
+  }`
+  await gql(CREATE_ITEM, {
+    input: { name: 'Crumble', tagIds: [tagIds.Apple, tagIds.Pear] },
+  })
+  await gql(CREATE_ITEM, { input: { name: 'Juice', tagIds: [tagIds.Apple] } })
+
+  // And every GraphQL operation the page sends is recorded by name
+  const operations: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'POST' || !req.url().endsWith('/graphql')) return
+    const name = (req.postDataJSON() as { operationName?: string } | null)
+      ?.operationName
+    if (name) operations.push(name)
+  })
+
+  // When the user opens the tags page
+  await new TagsPage(page).navigateTo()
+
+  // Then each badge shows its count
+  const tagsPage = new TagsPage(page)
+  await expect(tagsPage.getTagBadge('Apple')).toHaveText('Apple (2)')
+  await expect(tagsPage.getTagBadge('Pear')).toHaveText('Pear (1)')
+  await expect(tagsPage.getTagBadge('Plum')).toHaveText('Plum (0)')
+  await page.waitForLoadState('networkidle')
+
+  // And the counts came from ONE request, with no per-tag request
+  const count = (name: string) => operations.filter((o) => o === name).length
+  test.info().annotations.push({
+    type: 'count requests',
+    description: `ItemCountByTag ${count('ItemCountByTag')}, ItemCountsByTag ${count('ItemCountsByTag')}`,
+  })
+  expect(count('ItemCountByTag')).toBe(0)
+  expect(count('ItemCountsByTag')).toBe(1)
 })

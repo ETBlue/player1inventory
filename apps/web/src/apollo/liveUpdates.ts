@@ -57,6 +57,7 @@ export const LIVE_BATCH_MS = 300
  * | `GetHouseholdLocations` | `householdLocations`, `myRole`, `hasOrganizer` | LOCATION     |
  * | `GetItem`, `GetItems`  | items                                      | CATALOG          |
  * | `ItemCountByTag` / `ByVendor` / `ByRecipe` | counts of item links   | CATALOG          |
+ * | `ItemCountsByTag`      | every tag's count of item links (Settings › Tags) | CATALOG   |
  * | `GetRecipes`, `GetRecipe` | recipes, incl. `lastCookedAt`           | CATALOG          |
  * | `GetShelves`, `GetShelf` | shelves                                  | CATALOG          |
  * | `GetTagTypes`, `GetTags`, `GetTagsByType`, `TagCountByType` | tags  | CATALOG          |
@@ -160,6 +161,7 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'GetItem',
     'GetItems',
     'ItemCountByTag',
+    'ItemCountsByTag',
     'ItemCountByVendor',
     'ItemCountByRecipe',
     'GetRecipes',

@@ -1609,6 +1609,23 @@ export async function getItemCountByTag(tagId: string): Promise<number> {
   return items
 }
 
+/**
+ * The direct item count of every tag, in one pass over the items. The same
+ * count as `getItemCountByTag`, for every tag at once. A tag with no item is
+ * not in the map (the cloud query answers the same way).
+ */
+export async function getItemCountsByTag(): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  await db.items.each((item) => {
+    // A Set, so a tag id written twice on one item counts once, like the
+    // cloud `ItemTag` table, whose key is (itemId, tagId)
+    for (const tagId of new Set(item.tagIds)) {
+      counts.set(tagId, (counts.get(tagId) ?? 0) + 1)
+    }
+  })
+  return counts
+}
+
 export async function getItemCountByVendor(vendorId: string): Promise<number> {
   return db.items
     .filter((item) => item.vendorIds?.includes(vendorId) ?? false)

@@ -11,6 +11,7 @@ import {
   useDeleteTag,
   useDeleteTagType,
   useItemCountByTag,
+  useItemCountsByTag,
   useTagCountByType,
   useTags,
   useTagsByType,
@@ -24,6 +25,7 @@ const mockUseGetTagTypesQuery = vi.fn()
 const mockUseGetTagsQuery = vi.fn()
 const mockUseGetTagsByTypeQuery = vi.fn()
 const mockUseItemCountByTagQuery = vi.fn()
+const mockUseItemCountsByTagQuery = vi.fn()
 const mockUseTagCountByTypeQuery = vi.fn()
 let capturedItemCountByTagOptions: Record<string, unknown> | undefined
 const mockCloudCreateTagType = vi.fn()
@@ -44,6 +46,8 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       capturedItemCountByTagOptions = options
       return mockUseItemCountByTagQuery()
     },
+    useItemCountsByTagQuery: (options?: Record<string, unknown>) =>
+      mockUseItemCountsByTagQuery(options),
     useTagCountByTypeQuery: () => mockUseTagCountByTypeQuery(),
     useCreateTagTypeMutation: () => [mockCloudCreateTagType, {}],
     useUpdateTagTypeMutation: () => [mockCloudUpdateTagType, {}],
@@ -384,6 +388,61 @@ describe('useItemCountByTag (cloud mode)', () => {
     expect(capturedItemCountByTagOptions).toMatchObject({
       fetchPolicy: 'cache-and-network',
     })
+  })
+})
+
+// ─── useItemCountsByTag ───────────────────────────────────────────────────────
+
+describe('useItemCountsByTag (cloud mode)', () => {
+  it('user gets every tag count from one Apollo query, as a map', () => {
+    // Given cloud mode and the server answers two tags
+    localStorage.setItem('data-mode', 'cloud')
+    mockUseItemCountsByTagQuery.mockReturnValue({
+      data: {
+        itemCountsByTag: [
+          { tagId: 'tag-1', count: 3 },
+          { tagId: 'tag-2', count: 1 },
+        ],
+      },
+      loading: false,
+      error: undefined,
+    })
+
+    // When the hook is rendered
+    const { result } = renderHook(() => useItemCountsByTag(), {
+      wrapper: createWrapper(),
+    })
+
+    // Then the counts are a map by tag id, and a tag not listed is absent
+    expect(Object.fromEntries(result.current.data)).toEqual({
+      'tag-1': 3,
+      'tag-2': 1,
+    })
+    expect(result.current.data.get('tag-3')).toBeUndefined()
+    // And the query runs with cache-and-network, like the one-tag count
+    expect(mockUseItemCountsByTagQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fetchPolicy: 'cache-and-network',
+        skip: false,
+      }),
+    )
+  })
+
+  it('skips the Apollo query in local mode', () => {
+    // Given local mode
+    mockUseItemCountsByTagQuery.mockReturnValue({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    })
+
+    // When the hook is rendered
+    renderHook(() => useItemCountsByTag(), { wrapper: createWrapper() })
+
+    // Then the cloud query is skipped
+    expect(mockUseItemCountsByTagQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: true }),
+    )
   })
 })
 

@@ -36,8 +36,8 @@ import type {
 import {
   GetItemsDocument,
   GetRecipesDocument,
-  ItemCountByTagDocument,
   ItemCountByVendorDocument,
+  ItemCountsByTagDocument,
   PantryDataDocument,
   useAddItemToLocationMutation,
   useApplyUnitSwitchMutation,
@@ -1566,10 +1566,12 @@ export function useDeleteItem() {
         query: ItemCountByVendorDocument,
         variables: { vendorId },
       })),
-      ...(tagIds ?? []).map((tagId) => ({
-        query: ItemCountByTagDocument,
-        variables: { tagId },
-      })),
+      // ONE read for every tag count (Settings › Tags), not one
+      // `ItemCountByTag` per tag of the item. A page that shows one tag's
+      // count (the tag page) reads it again when it mounts.
+      ...(tagIds && tagIds.length > 0
+        ? [{ query: ItemCountsByTagDocument }]
+        : []),
     ]
 
     return {

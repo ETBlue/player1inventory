@@ -226,6 +226,11 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    useItemCountsByTagQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useTagCountByTypeQuery: () => ({
       data: undefined,
       loading: false,
