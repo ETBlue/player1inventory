@@ -143,7 +143,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the location name of a stock conversion row',
   },
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
-  'routes/items/$id/stock.tsx': { name: 6, reason: 'location names' },
+  'routes/items/$id/stock.tsx': { name: 5, reason: 'location names' },
   'routes/settings/household/locations/$id.tsx': {
     name: 2,
     reason: 'location name',

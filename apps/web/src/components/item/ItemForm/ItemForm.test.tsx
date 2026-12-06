@@ -184,13 +184,7 @@ describe('ItemForm — the section headings say their scope', () => {
   it('user reads the TW scope words in the headings', async () => {
     // Given the app in Traditional Chinese
     await i18n.changeLanguage('tw')
-    render(
-      <ItemForm
-        onSubmit={vi.fn()}
-        sections={['info', 'stock']}
-        stockLocationName="廚房"
-      />,
-    )
+    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
 
     // Then the headings use 據點
     expect(
@@ -199,40 +193,18 @@ describe('ItemForm — the section headings say their scope', () => {
     expect(
       screen.getByRole('heading', { name: '進階庫存設定（套用到所有據點）' }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: '在廚房（只套用到此據點）' }),
-    ).toBeInTheDocument()
   })
 
-  it('user reads the location name above the stock numbers', () => {
-    // Given the stock section for Cabin
-    render(
-      <ItemForm
-        onSubmit={vi.fn()}
-        sections={['stock']}
-        stockLocationName="Cabin"
-      />,
-    )
-
-    // Then the heading names Cabin, before the first number
-    const heading = screen.getByRole('heading', {
-      level: 2,
-      name: 'At Cabin (only this location)',
-    })
-    expectDocumentOrder([
-      ['At Cabin', heading],
-      ['Packed', screen.getByLabelText(/^packed/i)],
-    ])
-  })
-
-  it('the stock section has no heading when no location name is given', () => {
-    // Given the stock section with no location name (a negative control: a
-    // caller that names no location gets no heading with an empty name)
+  // Owner request 2026-12-06: the Stock tab's location pager, right above
+  // the form, already names the location, so the stock section has no
+  // "At {location}" heading.
+  it('user sees no location heading above the stock numbers', () => {
+    // Given the stock section
     render(<ItemForm onSubmit={vi.fn()} sections={['stock']} />)
 
-    // Then the first number shows, and no "At …" heading
+    // Then the first number shows, and the section has no heading at all
     expect(screen.getByLabelText(/^packed/i)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
+    expect(screen.queryByRole('heading')).toBeNull()
   })
 })
 
@@ -253,38 +225,6 @@ describe('ItemForm — a line above a section heading only after content', () =>
         'border-t',
       )
     }
-  })
-
-  it('user sees no line above the location heading on the Stock tab', () => {
-    // Given the stock section alone: its heading is the first thing
-    render(
-      <ItemForm
-        onSubmit={vi.fn()}
-        sections={['stock']}
-        stockLocationName="Cabin"
-      />,
-    )
-
-    // Then the heading has no line above it
-    expect(
-      screen.getByRole('heading', { name: 'At Cabin (only this location)' }),
-    ).not.toHaveClass('border-t')
-  })
-
-  it('user sees a line above the location heading when the Info section comes first', () => {
-    // Given both sections in one form
-    render(
-      <ItemForm
-        onSubmit={vi.fn()}
-        sections={['info', 'stock']}
-        stockLocationName="Cabin"
-      />,
-    )
-
-    // Then the location heading follows content, so it has a line
-    expect(
-      screen.getByRole('heading', { name: 'At Cabin (only this location)' }),
-    ).toHaveClass('border-t')
   })
 })
 

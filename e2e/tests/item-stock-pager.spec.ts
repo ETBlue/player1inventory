@@ -433,8 +433,10 @@ test.describe('items stock tab — location pager', () => {
       'aria-selected',
       'true',
     )
-    // And the form's heading names that location (owner request 2026-12-06)
-    await expect(stockTab.getStockHeading('My Home')).toBeVisible()
+    // And the form has no "At …" heading: the pager above names the
+    // location (owner request 2026-12-06). The form is visible above, so
+    // this absence is not the loading state
+    await expect(stockTab.getAtLocationHeadings()).toHaveCount(0)
     // And the caption says it is the current location again
     await expect(stockTab.getActiveHint()).toHaveText('Current location')
   })

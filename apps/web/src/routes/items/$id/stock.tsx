@@ -154,13 +154,10 @@ function buildStockUpdates(values: ItemFormValues): ItemUpdatePayload {
 function StockFormPanel({
   item,
   locationId,
-  locationName,
   readOnly,
 }: {
   item: PantryItem
   locationId?: string
-  /** The location this page shows: the form's heading names it. */
-  locationName: string
   /** A location `viewer` of this page's location (households H5 task F.6). */
   readOnly: boolean
 }) {
@@ -212,9 +209,6 @@ function StockFormPanel({
       isPending={updateItem.isPending}
       readOnly={readOnly}
       submitSlot={saveSlot}
-      // "At {location} (only this location)": the numbers are kept per
-      // location (owner request 2026-12-06).
-      stockLocationName={locationName}
     />
   )
 }
@@ -426,7 +420,6 @@ function StockTab({ itemId }: { itemId: string }) {
               key={viewed.id}
               item={withLocationStock(item, stock)}
               locationId={viewed.id}
-              locationName={viewed.name}
               readOnly={!canEditHere}
             />
             {isOrganizerAt(viewed.id) && (
