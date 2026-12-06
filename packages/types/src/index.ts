@@ -420,3 +420,7 @@ export * from './catalogNames'
 // 2026-12-05 bulk edit items, decision B10): `sameTrackingUnit` and
 // `sameUnitNames`.
 export * from './trackingUnit'
+
+// The limits of the personal access tokens (MCP shopping design 2026-12-06,
+// section 9.2): the name length and the number of open tokens.
+export * from './accessTokens'

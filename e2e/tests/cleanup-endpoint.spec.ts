@@ -21,7 +21,7 @@ import { makeGql } from '../utils/cloud'
 // households H5b task G.6 added `householdInvites`, 20 since households H6
 // task J.1 added `householdActivities`, 21 since households H6b task K.1
 // added `ownershipOffers`, 22 since households H7b task M.1 added
-// `locationPreferences`). The seed
+// `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -379,6 +379,24 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     )
     expect(markLocationVisited).toBe(true)
 
+    // AccessToken — one token for the user's own household, made with the
+    // real `createAccessToken` mutation (MCP plan PR 2a). The delete runs
+    // before the household and `User` deletes, which would take it by
+    // cascade, so this seed is what lets `accessTokens` read at least 1.
+    const { household: own } = await gql<{ household: { id: string } }>(
+      `query { household { id } }`,
+    )
+    await gql(
+      `mutation ($householdId: ID!) {
+        createAccessToken(name: "Cleanup token", expiry: NEVER, householdId: $householdId) { plainToken }
+      }`,
+      { householdId: own.id },
+    )
+    const { myAccessTokens } = await gql<{
+      myAccessTokens: { name: string }[]
+    }>(`query { myAccessTokens { name } }`)
+    expect(myAccessTokens.map((t) => t.name)).toEqual(['Cleanup token'])
+
     // ── The seed really wrote rows ───────────────────────────────────────────
     //
     // A seed that quietly wrote nothing would leave every readback empty, so the
@@ -434,6 +452,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // above wrote its row (task M.5). Between tasks M.1 and M.5 nothing
     // seeded one, and this spec failed on `"locationPreferences":0`.
     expect(deleted.locationPreferences).toBeGreaterThanOrEqual(1)
+    // And for the model MCP plan PR 2a added (the token seeded above).
+    expect(deleted.accessTokens).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

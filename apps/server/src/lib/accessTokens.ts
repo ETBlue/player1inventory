@@ -1,4 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
+import type { AccessToken } from '@prisma/client'
+import type { Context } from '../context.js'
+import { requireAuth } from '../context.js'
+import { forbidden } from './authz.js'
+import { prisma } from './prisma.js'
 
 // Personal access tokens for the MCP endpoint (MCP plan PR 2a; design
 // docs/global/mcp/2026-12-06-mcp-shopping-design.md, section 9).
@@ -84,4 +89,30 @@ export function expiresAtFor(expiry: AccessTokenExpiry, now: Date): Date | null 
  */
 export function looksLikeToken(header: string | undefined): boolean {
   return header !== undefined && BEARER_TOKEN.test(header)
+}
+
+/**
+ * The caller's own token row, or FORBIDDEN. Another person's id and an id no
+ * token has get the same FORBIDDEN, so the answer does not tell a stranger
+ * that a token exists.
+ *
+ * ── WHY `row.userId === ctx.userId` IS THE RULE HERE ──
+ *
+ * The root CLAUDE.md says "never write `row.userId === ctx.userId` as a
+ * check; use a helper in `lib/authz.ts`". That rule is about household and
+ * location data, which other members may share: a check on who WROTE a row
+ * would deny a legitimate member. A token is never shared. It belongs to one
+ * person, and no household or location role gives anyone else a right to it
+ * (design 9.2): not a household owner, not a location organizer. So here the
+ * comparison IS the rule. It lives in this one helper so a reviewer does not
+ * "fix" it into an authz helper, and so no resolver writes it twice.
+ *
+ * It needs a session only, no household: a person with `NO_HOUSEHOLD` may
+ * still revoke their tokens.
+ */
+export async function requireOwnAccessToken(ctx: Context, id: string): Promise<AccessToken> {
+  const userId = requireAuth(ctx)
+  const row = await prisma.accessToken.findUnique({ where: { id } })
+  if (!row || row.userId !== userId) throw forbidden()
+  return row
 }
