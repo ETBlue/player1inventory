@@ -1861,13 +1861,14 @@ before):
 | 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
 | 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
 | 7 | (since 2026-12-04, quick edit settings UX; it was cloud only and checked the measurement lock of owner decision P1, which is gone) Flour, tracked in grams: Consumable off shows whole packs at once (2000 g → 2), Update shows the confirm with the changed fields grouped (owner request 6: "Stock Settings" lists Consumable and Amount per Consume, "Advanced Stock Settings" lists Track in measurement) and "Now counting whole pack.", nothing is written before Apply, then the item is tracked in packs and My Home holds whole packs |
-| 7b | (2026-12-04) Milk, tracked in ml: the Advanced Stock Settings section is open with the Stock settings; Track in measurement off shows packs (1000 ml → 2), the confirm lists it under "Advanced Stock Settings", Apply; the item is tracked in packs and My Home holds the dialog's numbers |
+| 7b | (2026-12-04) Milk, tracked in ml: the Advanced Stock Settings section shows with the Stock settings (since 2026-12-06 its heading is a plain heading, and the dialog has ONE `button[aria-expanded]`); Track in measurement off shows packs (1000 ml → 2), the confirm lists it under "Advanced Stock Settings", Apply; the item is tracked in packs and My Home holds the dialog's numbers |
 | 7c | (2026-12-04) a phone, 390×844, Milk's settings open: the dialog fits the screen, Update is in view, and after scrolling to the last field (`#quickUpdateExpirationMode`) Update is still in view |
 | 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844; since 2026-12-04 with the Advanced section open, the phone scan scrolled to its last field) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
 
 The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
 `getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,
 `getQuickUpdateConsumeAmountInput`, `getQuickUpdateConsumeAmountButton`,
+`getQuickUpdateAdvancedHeading` (since 2026-12-06),
 `getSettingsConfirmDialog` and `applySettingsChange`. `confirmText(baseURL)` holds the full
 EN confirm sentence of each mode.
 
