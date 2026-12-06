@@ -371,8 +371,9 @@ Vendor-scoped cart with three-toolbar layout.
 
 Row 1 (single combined toolbar):
 ```
-[LocationSwitcher]  [← Go back]  [Vendor name]  [flex-1]  [N packs in cart]  [✕ Cancel]  [✓ Done]
+[LocationSwitcher]  [← Go back]  [Vendor name  flex-1]  [⚙]  [N packs in cart]  [✕ Cancel]  [✓ Done]
 ```
+- `⚙` (since 2026-12-06, owner request): a link to the vendor's settings page, `/settings/household/vendors/$id`, named `pantry.detail.vendorSettings` ("Vendor settings"). The same markup as `VendorDetailView`'s link: a `<Link>` with the `aria-label`, around a `Button variant="neutral-ghost" size="icon" tabIndex={-1} aria-hidden`. Not on the no-vendor cart (`cartVendorId === null`). Every role sees it; the settings page is read-only for a household member. It sits after the name, so Cancel and Done stay at the end. Back on the vendor page (or the sidebar Back on desktop) returns to the cart (`backTarget`: the cart is level 2, the vendor page level 6). Tests: `$vendorId.test.tsx` (*vendor settings page from the cart top bar*, *no vendor settings link on the no-vendor cart*); E2E `settings-link-back.spec.ts`
 - `LocationSwitcher` — leading, left of the back button (same placement as every other main page's toolbar), `lg:hidden` so the sidebar copy takes over on desktop; switching location re-reads the active-location-scoped cart via `useVendorCart`'s query key, so the page shows the target location's cart rather than stale rows
 - Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`. Since 2026-11-30 it calls `useAppNavigation('/shopping?sort=recent&dir=desc').goBack` (the one Back rule, `lib/backTarget.ts`): it returns to the Shopping URL the user came from, with its sort and direction. With no Shopping page in the history it opens Shopping sorted by recent (the fallback; before, every Back opened that URL). The navigations after checkout and abandon are not a Back and still go to the recent sort
 - Vendor name: the page `<h1>` (since 2026-12-05; a `<span>` before), `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor". On a phone this page has no bottom bar (`isFullscreenPage`, since 2026-12-05), so `Layout` adds no sr-only app-name `<h1>` and this is the only one
@@ -455,8 +456,9 @@ Cooking page at `/cooking` for consuming ingredients via recipes.
 
 Row 1 (`<Toolbar>`):
 ```
-[N serving(s) cooked  flex-1]  [Cancel ×]  [Done ✓]
+[LocationSwitcher]  [N serving(s) cooked  flex-1]  [⚙]  [Cancel ×]  [Done ✓]
 ```
+- `⚙` (since 2026-12-06, owner request): a link to the recipe settings LIST, `/settings/household/recipes`, named `settings.recipes.manage` ("Manage recipes"; the page lists every recipe, so it links to the list, not one recipe). The same icon-only markup as the Pantry detail views' settings link. Every role sees it; the list is read-only for a household member. Back on the list (Go back on a phone, the sidebar Back on desktop) returns to Cooking (`backTarget`: Cooking is level 1, the list level 5). Tests: `cooking.test.tsx` (*recipe settings list from the Cooking top bar*); E2E `settings-link-back.spec.ts`
 - Count text (`N serving(s) cooked`) — always visible; shows 0 when nothing is checked; uses `flex-1` to push buttons right
 - **Cancel** (`destructive-ghost`, X icon) — visible only when something is checked; disappears entirely otherwise
 - **Done** (Check icon) — always visible; disabled when nothing is checked
