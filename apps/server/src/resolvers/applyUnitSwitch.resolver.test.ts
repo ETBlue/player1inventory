@@ -351,6 +351,25 @@ describe('applyUnitSwitch', () => {
     ])
   })
 
+  it('a unit switch converts the numbers and leaves the last check time alone', async () => {
+    // Given both rows were last checked at an OLD time (not null: with null,
+    // "left alone" and "written as null" would look the same)
+    const old = new Date('2026-01-01T00:00:00.000Z')
+    for (const loc of [LOC_KITCHEN, LOC_GARAGE]) {
+      const row = stockAt(loc)
+      if (row) row.lastCheckedAt = old
+    }
+
+    // When the user switches the unit (MCP design 2026-12-06, M1: the
+    // numbers are converted, not counted)
+    const res = await run(MUTATION, { input: fullSwitch })
+
+    // Then both rows hold the converted numbers, and still the old time
+    expect(res.errors).toBeUndefined()
+    expect(stockAt(LOC_KITCHEN)).toMatchObject({ unpackedQuantity: 0.5, lastCheckedAt: old })
+    expect(stockAt(LOC_GARAGE)).toMatchObject({ unpackedQuantity: 1.5, lastCheckedAt: old })
+  })
+
   // Two tests stood here until cloud locations PR 5 task 3. Both asserted
   // `Item`'s five legacy state columns after a switch — one that the DEFAULT
   // location's converted numbers were copied onto them, one that a

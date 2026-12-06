@@ -21,7 +21,7 @@ vi.mock('./prisma.js', async () => {
   return { prisma: { ...stockFake.client, $stockFake: stockFake } }
 })
 
-import { writeStock } from './itemStockWrite.js'
+import { ensureStockAtLocation, writeStock } from './itemStockWrite.js'
 import { prisma } from './prisma.js'
 import { makeStock, type StockFake } from '../test/stockFake.js'
 
@@ -285,5 +285,21 @@ describe('writeStock and lastCheckedAt', () => {
     expect(rowAt(HOME)?.lastCheckedAt).toEqual(NOW)
     // The garage row of the same item was never checked and stays so.
     expect(rowAt(GARAGE)?.lastCheckedAt).toBeUndefined()
+  })
+
+  it('copy-on-add opens the new row with null, even when the source row has a value', async () => {
+    // Given item-milk is stocked at HOME, checked at OLD, and not at the
+    // third location
+    const SHED = 'loc-shed'
+    stockFake.state.locations.push({ id: SHED, householdId: 'hh-a' } as (typeof stockFake.state.locations)[number])
+
+    // When it is added to the shed, copying from HOME
+    const row = await ensureStockAtLocation('item-milk', SHED, [HOME, GARAGE, SHED], HOME)
+
+    // Then the target is copied but the check time is not: nobody counted
+    // the new row (MCP design 2026-12-06, M1)
+    expect(row.targetQuantity).toBe(3)
+    expect(row.lastCheckedAt).toBeNull()
+    expect(rowAt(SHED)?.lastCheckedAt).toBeNull()
   })
 })

@@ -516,6 +516,48 @@ describe('itemStock resolvers', () => {
     expect(res.data?.upsertItemStock).toEqual({ dueDate: '2026-12-25T00:00:00.000Z' })
   })
 
+  // ── lastCheckedAt (MCP design 2026-12-06, M1 and M2; plan task 1b.4) ──
+  //
+  // Both fixtures start from an OLD time, never null: with null, "left
+  // alone" and "written as null" would look the same.
+  const OLD_CHECK = new Date('2026-01-01T00:00:00.000Z')
+
+  it('user saving the same amount marks the stock as checked now', async () => {
+    // Given st-home holds 2 packs, last checked long ago
+    const home = stockState.itemStocks.find((s) => s.id === 'st-home')
+    if (home) home.lastCheckedAt = OLD_CHECK
+    const before = Date.now()
+
+    // When the Stock tab saves the SAME number (a save means "I looked")
+    const res = await run(
+      `mutation M($i: ID!, $l: ID!, $in: ItemStockInput!) { upsertItemStock(itemId: $i, locationId: $l, input: $in) { lastCheckedAt } }`,
+      { i: 'item-milk', l: 'loc-a', in: { packedQuantity: 2, unpackedQuantity: 0 } },
+    )
+
+    // Then the row is checked now, not at the old time
+    expect(res.errors).toBeUndefined()
+    const stored = stockState.itemStocks.find((s) => s.id === 'st-home')?.lastCheckedAt
+    expect(stored).toBeInstanceOf(Date)
+    expect(stored?.getTime() ?? 0).toBeGreaterThanOrEqual(before)
+    expect((res.data?.upsertItemStock as { lastCheckedAt: string }).lastCheckedAt).toBe(stored?.toISOString())
+  })
+
+  it('a save of only the target leaves the last check time alone', async () => {
+    // Given st-home was last checked long ago
+    const home = stockState.itemStocks.find((s) => s.id === 'st-home')
+    if (home) home.lastCheckedAt = OLD_CHECK
+
+    // When a save names only the target (no amount key)
+    const res = await run(
+      `mutation M($i: ID!, $l: ID!, $in: ItemStockInput!) { upsertItemStock(itemId: $i, locationId: $l, input: $in) { targetQuantity } }`,
+      { i: 'item-milk', l: 'loc-a', in: { targetQuantity: 6 } },
+    )
+
+    // Then the old time stays
+    expect(res.errors).toBeUndefined()
+    expect(stockState.itemStocks.find((s) => s.id === 'st-home')?.lastCheckedAt).toEqual(OLD_CHECK)
+  })
+
   it('upsert with an empty input still returns a row of zeroes', async () => {
     // Given item-new is stocked nowhere, and the input names no field at all
     // When it is upserted

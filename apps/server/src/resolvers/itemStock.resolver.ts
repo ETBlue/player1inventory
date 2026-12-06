@@ -9,7 +9,7 @@ import {
   requireLocationItems,
   requireLocationRole,
 } from '../lib/authz.js'
-import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
+import { ensureStockAtLocation, writeStock, type StockWrite } from '../lib/itemStockWrite.js'
 import {
   checkStockConversions,
   requireStockConversions,
@@ -122,7 +122,15 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // The item must be an item of the location's household (households
       // H3a, task 3.8). Checked before the write, so a refusal writes nothing.
       await requireLocationItems(ctx, locationId, [itemId])
-      const data = toStockData(input as StockInput)
+      // A save that carries an amount key is a check, even when the number
+      // is the same (MCP design 2026-12-06, M2): the Stock tab and quick edit
+      // always send both amounts, and a save means "I looked at this number".
+      // A save of only the target, refill, due date or "Active here" is not.
+      const counted = input.packedQuantity != null || input.unpackedQuantity != null
+      const data: StockWrite = {
+        ...toStockData(input as StockInput),
+        ...(counted ? { lastCheckedAt: new Date() } : {}),
+      }
       // `writeStock` (lib/itemStockWrite.ts) is the one place per-location
       // stock is written. Until cloud locations PR 5 this was followed by a
       // REVERSE mirror onto `Item`'s five legacy state columns; PR 5 dropped

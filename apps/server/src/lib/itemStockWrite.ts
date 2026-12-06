@@ -306,6 +306,10 @@ export async function ensureStockAtLocation(
       // design): adding or buying an item at a location is a choice to use it
       // there. Explicit for the same reason as in `writeStock`.
       isActive: true,
+      // Never checked, NOT copied from the source (MCP design 2026-12-06,
+      // M1): the row opens at 0 and nobody counted it. `checkout` sets it
+      // right after, through `writeStock`. Explicit `null`, for the fakes.
+      lastCheckedAt: null,
     },
   })
 }
