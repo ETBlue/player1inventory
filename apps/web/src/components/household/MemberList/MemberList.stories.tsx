@@ -53,6 +53,22 @@ export const AsOwner: Story = {
   args: { members: people('u-olive'), callerRole: 'owner' },
 }
 
+/**
+ * The owner on a 390px phone (owner request 2026-12-07). Every row has two
+ * rows: the name and the role, then the note and the buttons. Switch the
+ * toolbar language to TW: the layout must stay the same.
+ */
+export const AsOwnerOnPhone: Story = {
+  args: { members: people('u-olive'), callerRole: 'owner' },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 390 }}>
+        <Story />
+      </div>
+    ),
+  ],
+}
+
 /** A manager: Remove on member rows only, and their own Leave. */
 export const AsManager: Story = {
   args: { members: people('u-mona'), callerRole: 'manager' },

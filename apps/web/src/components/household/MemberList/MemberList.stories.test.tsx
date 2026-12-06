@@ -6,6 +6,7 @@ import * as stories from './MemberList.stories'
 
 const {
   AsOwner,
+  AsOwnerOnPhone,
   AsManager,
   AsMember,
   AsOwnerWithNoLocationRoles,
@@ -25,6 +26,22 @@ describe('MemberList stories smoke tests', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Transfer ownership to mia' }),
+    ).toBeInTheDocument()
+  })
+
+  it('AsOwnerOnPhone puts the name and role in row 1 and the note in row 2', () => {
+    render(<AsOwnerOnPhone />)
+    const item = screen.getByText('Olive Lin').closest('li')
+    const main = item?.querySelector<HTMLElement>('[data-member-row="main"]')
+    const details = item?.querySelector<HTMLElement>(
+      '[data-member-row="details"]',
+    )
+    if (!main || !details) throw new Error('no two rows')
+    expect(within(main).getByText('Owner')).toBeInTheDocument()
+    expect(
+      within(details).getByText(
+        'The owner cannot leave. Transfer ownership first.',
+      ),
     ).toBeInTheDocument()
   })
 

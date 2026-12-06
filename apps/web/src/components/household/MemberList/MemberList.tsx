@@ -191,131 +191,154 @@ export function MemberList({
           !!pendingTransfer && pendingTransfer.toUserId === person.userId
         return (
           <li key={person.userId}>
-            <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-              <CardTitle className="min-w-0 flex-1 break-words">
-                {person.displayName}
-                {person.isMe && (
-                  <span className="ml-1 font-normal text-foreground-muted">
-                    {t('settings.household.members.you')}
+            {/* Two rows below `lg`, the same in every language (owner
+                request 2026-12-07). Row 1: the name and the role. Row 2:
+                the notes and the buttons, under row 1. Until then the card
+                was ONE wrapping flex line and the name had `flex-1` (basis
+                0), so whatever fit beside it stayed there: the short TW note
+                "擁有者不能離開。…" fit, the longer EN note did not, and the
+                name was squeezed into a narrow column ("Mo / na"). From
+                `lg` up the two rows sit side by side. */}
+            <Card className="flex flex-col gap-2 py-2 lg:flex-row lg:items-center lg:gap-4">
+              <div
+                data-member-row="main"
+                className="flex min-w-0 items-center gap-4 lg:flex-1"
+              >
+                <CardTitle className="min-w-0 flex-1 break-words">
+                  {person.displayName}
+                  {person.isMe && (
+                    <span className="ml-1 font-normal text-foreground-muted">
+                      {t('settings.household.members.you')}
+                    </span>
+                  )}
+                </CardTitle>
+                {canSetRole ? (
+                  <Select
+                    value={person.role}
+                    onValueChange={(next) => {
+                      if (next !== person.role)
+                        onSetRole(person, next as HouseholdRole)
+                    }}
+                  >
+                    <SelectTrigger
+                      className="w-36"
+                      aria-label={t('settings.household.members.roleLabel', {
+                        name: person.displayName,
+                      })}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="member">
+                        {t('roles.household.member')}
+                      </SelectItem>
+                      <SelectItem value="manager">
+                        {t('roles.household.manager')}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <span className="shrink-0 text-sm text-foreground-muted">
+                    {t(`roles.household.${person.role}`)}
                   </span>
                 )}
-              </CardTitle>
-              {showLocationRoleMarks && person.hasLocationRole === false && (
-                <span className="flex items-center gap-2 text-sm">
-                  <span className="text-foreground-muted">
-                    {t('settings.household.members.noLocationRoles')}
-                  </span>
-                  {/* The role is given on a location's page, with Add
+              </div>
+              {/* Row 2. Empty (a member looking at another row) hides it,
+                  so the card keeps one row and no gap. */}
+              <div
+                data-member-row="details"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
+              >
+                {showLocationRoleMarks && person.hasLocationRole === false && (
+                  <span className="flex items-center gap-2 text-sm">
+                    <span className="text-foreground-muted">
+                      {t('settings.household.members.noLocationRoles')}
+                    </span>
+                    {/* The role is given on a location's page, with Add
                       person (O28-A). The list is one click from there. */}
-                  <Link
-                    to="/settings/household/locations"
-                    className="underline underline-offset-4"
-                  >
-                    {t('settings.household.members.giveLocationRole')}
-                  </Link>
-                </span>
-              )}
-              {canSetRole ? (
-                <Select
-                  value={person.role}
-                  onValueChange={(next) => {
-                    if (next !== person.role)
-                      onSetRole(person, next as HouseholdRole)
-                  }}
-                >
-                  <SelectTrigger
-                    className="w-36"
-                    aria-label={t('settings.household.members.roleLabel', {
-                      name: person.displayName,
-                    })}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="member">
-                      {t('roles.household.member')}
-                    </SelectItem>
-                    <SelectItem value="manager">
-                      {t('roles.household.manager')}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : (
-                <span className="text-sm text-foreground-muted">
-                  {t(`roles.household.${person.role}`)}
-                </span>
-              )}
-              {person.isMe && person.role === 'owner' && (
-                // Why the owner's row has no Leave (households H6b task K.7).
-                <span className="text-sm text-foreground-muted">
-                  {t('settings.household.members.ownerCannotLeave')}
-                </span>
-              )}
-              {waitsForThisPerson && waiting(pendingTransfer)}
-              {canTransfer && onTransfer && !pendingTransfer && (
-                <TransferButton
-                  name={person.displayName}
-                  householdName={householdName ?? ''}
-                  disabled={transferBusy}
-                  onConfirm={() => onTransfer(person)}
-                />
-              )}
-              {canRemove && removingUserIds?.has(person.userId) && (
-                <output className="text-sm text-foreground-muted">
-                  {t('settings.household.members.removing')}
-                </output>
-              )}
-              {canRemove && !removingUserIds?.has(person.userId) && (
-                <DeleteButton
-                  trigger={<UserMinus />}
-                  buttonSize="icon"
-                  buttonAriaLabel={t('settings.household.members.removeLabel', {
-                    name: person.displayName,
-                  })}
-                  dialogTitle={t('settings.household.members.remove')}
-                  dialogDescription={
-                    // A manager could see the token of every open `member`
-                    // invite. Their own open invites are revoked with the
-                    // removal (owner decision O20), but they may have copied
-                    // one made by someone else. A member sees no tokens, so
-                    // the extra sentence is for a manager only.
-                    person.role === 'manager'
-                      ? `${t('settings.household.members.removeConfirm', {
-                          name: person.displayName,
-                        })} ${t('settings.household.members.removeConfirmManager')}`
-                      : t('settings.household.members.removeConfirm', {
-                          name: person.displayName,
-                        })
-                  }
-                  confirmLabel={t('settings.household.members.remove')}
-                  onDelete={() => onRemove(person)}
-                />
-              )}
-              {canLeave && leaving && (
-                <output className="text-sm text-foreground-muted">
-                  {t('settings.household.members.leaving')}
-                </output>
-              )}
-              {canLeave && !leaving && (
-                <DeleteButton
-                  trigger={
-                    <>
-                      <LogOut />
-                      {t('settings.household.members.leave')}
-                    </>
-                  }
-                  buttonVariant="destructive-outline"
-                  dialogTitle={t('settings.household.members.leave')}
-                  dialogDescription={t(
-                    lastPerson
-                      ? 'settings.household.members.lastLeaveWarning'
-                      : 'settings.household.members.leaveConfirm',
-                  )}
-                  confirmLabel={t('settings.household.members.leave')}
-                  disabled={leaveDisabled}
-                  onDelete={onLeave}
-                />
-              )}
+                    <Link
+                      to="/settings/household/locations"
+                      className="underline underline-offset-4"
+                    >
+                      {t('settings.household.members.giveLocationRole')}
+                    </Link>
+                  </span>
+                )}
+                {person.isMe && person.role === 'owner' && (
+                  // Why the owner's row has no Leave (households H6b task K.7).
+                  <span className="text-sm text-foreground-muted">
+                    {t('settings.household.members.ownerCannotLeave')}
+                  </span>
+                )}
+                {waitsForThisPerson && waiting(pendingTransfer)}
+                {canTransfer && onTransfer && !pendingTransfer && (
+                  <TransferButton
+                    name={person.displayName}
+                    householdName={householdName ?? ''}
+                    disabled={transferBusy}
+                    onConfirm={() => onTransfer(person)}
+                  />
+                )}
+                {canRemove && removingUserIds?.has(person.userId) && (
+                  <output className="text-sm text-foreground-muted">
+                    {t('settings.household.members.removing')}
+                  </output>
+                )}
+                {canRemove && !removingUserIds?.has(person.userId) && (
+                  <DeleteButton
+                    trigger={<UserMinus />}
+                    buttonSize="icon"
+                    buttonAriaLabel={t(
+                      'settings.household.members.removeLabel',
+                      {
+                        name: person.displayName,
+                      },
+                    )}
+                    dialogTitle={t('settings.household.members.remove')}
+                    dialogDescription={
+                      // A manager could see the token of every open `member`
+                      // invite. Their own open invites are revoked with the
+                      // removal (owner decision O20), but they may have copied
+                      // one made by someone else. A member sees no tokens, so
+                      // the extra sentence is for a manager only.
+                      person.role === 'manager'
+                        ? `${t('settings.household.members.removeConfirm', {
+                            name: person.displayName,
+                          })} ${t('settings.household.members.removeConfirmManager')}`
+                        : t('settings.household.members.removeConfirm', {
+                            name: person.displayName,
+                          })
+                    }
+                    confirmLabel={t('settings.household.members.remove')}
+                    onDelete={() => onRemove(person)}
+                  />
+                )}
+                {canLeave && leaving && (
+                  <output className="text-sm text-foreground-muted">
+                    {t('settings.household.members.leaving')}
+                  </output>
+                )}
+                {canLeave && !leaving && (
+                  <DeleteButton
+                    trigger={
+                      <>
+                        <LogOut />
+                        {t('settings.household.members.leave')}
+                      </>
+                    }
+                    buttonVariant="destructive-outline"
+                    dialogTitle={t('settings.household.members.leave')}
+                    dialogDescription={t(
+                      lastPerson
+                        ? 'settings.household.members.lastLeaveWarning'
+                        : 'settings.household.members.leaveConfirm',
+                    )}
+                    confirmLabel={t('settings.household.members.leave')}
+                    disabled={leaveDisabled}
+                    onDelete={onLeave}
+                  />
+                )}
+              </div>
             </Card>
           </li>
         )
