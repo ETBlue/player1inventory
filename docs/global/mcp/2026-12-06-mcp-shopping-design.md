@@ -142,11 +142,16 @@ them into code rules. `M` = this design.
 `isActive`: an old Dexie row, a backup or a test fixture may not have it.
 
 `StockFields` (`Omit<ItemStock, 'id' | 'itemId' | 'locationId' | 'createdAt' | 'updatedAt'>`)
-then carries it too. **Trap:** `STOCK_FIELD_KEYS` in `db/operations.ts` routes keys of an
-`updateItem` payload to the stock row. `lastCheckedAt` must NOT be in that list as a value
-the form can send; the writers in 5.2 set it themselves. Add `'lastCheckedAt'` to the
-`Omit` of a new type, `StockEditFields`, or keep it out of `STOCK_FIELD_KEYS` and add a
-test that a payload with `lastCheckedAt` from a form is ignored. The plan picks one.
+would carry it too. **Trap, decided while planning:** `STOCK_FIELD_KEYS`
+(`apps/web/src/lib/itemStock.ts`) lists every key of `StockFields`, and a type-level check
+(`StockFieldKeysAreExhaustive`) fails `tsc` when a key is missing. So `lastCheckedAt` cannot
+simply sit in `StockFields` and stay out of the list. And it must stay out of the list:
+`updateItem` routes the listed keys to the stock row, and `pickStockFields` copies them in
+copy-on-add (`addItemToLocation`), which would give a new row ANOTHER location's check time.
+**Decision:** add `'lastCheckedAt'` to the `Omit` of `StockFields`, so `StockFields` stays
+"the state a form edits". `PantryItem` gets `lastCheckedAt?: Date` as its own member
+(`joinItemStock` already spreads every stock row key onto the item, so the value arrives
+at run time; only the type is new).
 
 GraphQL, `apps/server/src/schema/itemStock.graphql`, type `ItemStock`:
 `lastCheckedAt: String` (ISO time, null = never).
@@ -184,7 +189,8 @@ each "Yes" caller above passes `lastCheckedAt: now` itself. `writeStock`'s `crea
 copies it (`lastCheckedAt: data.lastCheckedAt ?? null`), its `update` branch already spreads
 `data`. Explicit, like `isActive`, because the Prisma fakes apply no column default.
 
-A guard test, `lastCheckedWriters.guard.test.ts` (server), reads the resolver files and
+A guard test, `lastCheckedWriters.guard.test.ts` (server), reads the resolver files AND
+`lib/stockConversions.ts` and `lib/itemStockWrite.ts` (both call `writeStock` too), and
 fails when a new `writeStock(` call appears that is in neither list ("sets the check" /
 "conversion or copy-on-add"). The same idea as `live-publish.guard.test.ts`. It cannot see
 whether the call really passes the key; the per-resolver tests check that.
@@ -896,7 +902,10 @@ Rules:
 `apps/web/src/lib/quantityUtils.ts`. The server cannot import the web. PR 1 moves
 `getStockStatus` to `packages/types/src/quantity.ts` (next to `getCurrentQuantity`) and
 adds `shoppingNeedOf(stock & config)`; the web file re-exports `getStockStatus` so no web
-import changes. `isStockStale` goes to the same package.
+import changes. `isStockStale` goes to the same package. `packages/types` has no test
+runner, so the tests of these rules live in `apps/server/src/lib/` (the precedent is
+`isBeingBought.test.ts`), plus the existing web tests of `getStockStatus` in
+`apps/web/src/lib/quantityUtils.test.ts`.
 
 ### 9.6 Library: the MCP SDK (the third-party library rule)
 
