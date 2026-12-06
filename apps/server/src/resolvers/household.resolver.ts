@@ -1,4 +1,5 @@
 import { GraphQLError } from 'graphql'
+import { STOCK_FRESH_DAYS_MAX, STOCK_FRESH_DAYS_MIN } from '@p1i/types'
 import type { HouseholdRole, Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
 import { forbidden, requireHousehold, requireHouseholdRole } from '../lib/authz.js'
@@ -50,6 +51,9 @@ export function cleanHouseholdName(name: string): string {
 function badInput(message: string): GraphQLError {
   return new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } })
 }
+
+/** `extensions.reason` when `setStockFreshDays` gets a value outside 1 to 365. */
+export const STOCK_FRESH_DAYS_RANGE = 'STOCK_FRESH_DAYS_RANGE'
 
 /** The owner first, then managers and members by when they joined. */
 const OWNER_FIRST: Record<HouseholdRole, number> = { owner: 0, manager: 1, member: 1 }
@@ -122,12 +126,12 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       const role = await requireHouseholdRole(ctx, householdId, 'member')
       const row = await prisma.household.findUnique({
         where: { id: householdId },
-        select: { id: true, name: true },
+        select: { id: true, name: true, stockFreshDays: true },
       })
       // Unreachable while the caller holds a role in it: `HouseholdMember`
       // has a foreign key to the household.
       if (!row) throw new Error('household: the household row of the caller is gone')
-      return householdAnswer({ id: row.id, name: row.name, role })
+      return householdAnswer({ ...row, role })
     },
 
     // Every household the caller is in, for "Switch to…" (households H7 task
@@ -231,7 +235,7 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         const row = await tx.household.update({
           where: { id: householdId },
           data: { name: clean },
-          select: { id: true, name: true },
+          select: { id: true, name: true, stockFreshDays: true },
         })
         return { row, role }
       })
@@ -239,7 +243,48 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // sidebar, and on the web `GetHousehold` is refetched for `CATALOG`.
       // For the SAVED row's household. After the commit.
       await publishHouseholdChange(ctx, ['CATALOG'], row.id)
-      return householdAnswer({ id: row.id, name: row.name, role })
+      return householdAnswer({ ...row, role })
+    },
+
+    // How many days a stock status stays fresh (MCP plan PR 1c, task 1c.3;
+    // design 2026-12-06, M5 and section 7). Household role `manager` or
+    // higher. The same shape as `renameHousehold`: the household lock FIRST,
+    // then the role through `tx` (root CLAUDE.md, *Lock order*), then the
+    // range check, so a member gets FORBIDDEN whatever value they send.
+    //
+    // A whole number from 1 to 365. A fraction never reaches this code: the
+    // `Int!` argument refuses it with BAD_USER_INPUT before any resolver runs.
+    //
+    // The same value again writes nothing and publishes nothing (a write
+    // that changes nothing publishes nothing). No activity row: renaming
+    // writes none either.
+    setStockFreshDays: async (_, { days }, ctx) => {
+      const householdId = await requireHousehold(ctx)
+      const { row, role, changed } = await prisma.$transaction(async (tx) => {
+        await lockHouseholdOrForbid(tx, householdId)
+        const role = await requireHouseholdRole(ctx, householdId, 'manager', tx)
+        if (days < STOCK_FRESH_DAYS_MIN || days > STOCK_FRESH_DAYS_MAX) {
+          throw new GraphQLError(
+            `The stock status stays fresh for ${STOCK_FRESH_DAYS_MIN} to ${STOCK_FRESH_DAYS_MAX} days.`,
+            { extensions: { code: 'BAD_USER_INPUT', reason: STOCK_FRESH_DAYS_RANGE } },
+          )
+        }
+        const select = { id: true, name: true, stockFreshDays: true } as const
+        const current = await tx.household.findUnique({ where: { id: householdId }, select })
+        // Unreachable: the lock above found this row.
+        if (!current) throw forbidden()
+        if (current.stockFreshDays === days) return { row: current, role, changed: false }
+        const row = await tx.household.update({
+          where: { id: householdId },
+          data: { stockFreshDays: days },
+          select,
+        })
+        return { row, role, changed: true }
+      })
+      // After the commit. `CATALOG`, as for a rename: on the web
+      // `GetHousehold` holds the setting and is refetched for `CATALOG`.
+      if (changed) await publishHouseholdChange(ctx, ['CATALOG'], row.id)
+      return householdAnswer({ ...row, role })
     },
 
     // Household role `owner` (households H6 task J.4, owner decision O38-A).
@@ -528,11 +573,11 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         await tx.user.update({ where: { id: userId }, data: { activeHouseholdId: householdId } })
         const row = await tx.household.findUnique({
           where: { id: householdId },
-          select: { id: true, name: true },
+          select: { id: true, name: true, stockFreshDays: true },
         })
         // Unreachable: the member row has a foreign key to the household.
         if (!row) throw forbidden()
-        return householdAnswer({ id: row.id, name: row.name, role: member.role })
+        return householdAnswer({ ...row, role: member.role })
       })
     },
 
@@ -605,7 +650,7 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         // against a remote database.
       }, { timeout: HOUSEHOLD_MOVE_TIMEOUT_MS })
       await publishHouseholdChange(ctx, ['LOCATION'], created.id)
-      return householdAnswer({ id: created.id, name: created.name, role: 'owner' })
+      return householdAnswer({ ...created, role: 'owner' })
     },
   },
 }
