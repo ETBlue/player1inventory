@@ -36,6 +36,13 @@ describe('Members page stories smoke tests', () => {
     expect(
       await screen.findByRole('combobox', { name: 'Household role of mia' }),
     ).toBeInTheDocument()
+    // Both sections start with a section heading (owner request 2026-12-07)
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Current members' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Open invites' }),
+    ).toBeInTheDocument()
     // An icon with its name on a phone (the top bar rule)
     expectTopBarIconButton(
       screen.getByRole('button', { name: 'Invite someone' }),

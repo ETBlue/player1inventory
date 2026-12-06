@@ -535,6 +535,68 @@ describe('Members page — who sees which control', () => {
   })
 })
 
+// Owner request 2026-12-07: the page's sections use the form section heading
+// look (`SectionHeading`), and the member list gets a heading too. The first
+// heading of the page has no line; every later one has the dashed line.
+describe('Members page — section headings', () => {
+  it('user sees a "Current members" heading over the list, with no line above it', async () => {
+    // Given the owner
+    server.members = people('u-olive')
+    renderPage('owner')
+
+    // Then the list is a region named by its h2 heading
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: 'Current members',
+    })
+    const region = screen.getByRole('region', { name: 'Current members' })
+    expect(await within(region).findByText('Mona')).toBeInTheDocument()
+    // And it is the first heading, so it has the section look and no line
+    expect(heading).toHaveClass('text-sm', 'font-medium')
+    expect(heading).not.toHaveClass('border-t')
+  })
+
+  it('user sees the "Open invites" heading with the dashed line above it', async () => {
+    // Given the owner, who sees the open invites
+    server.members = people('u-olive')
+    renderPage('owner')
+
+    // Then the invites heading is an h2 with the section heading line
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: 'Open invites',
+    })
+    expect(heading).toHaveClass(
+      'border-t',
+      'border-dashed',
+      'border-accessory-default',
+      'pt-1',
+      'mt-6',
+      'text-sm',
+      'font-medium',
+    )
+    // And it names its own region
+    expect(
+      screen.getByRole('region', { name: 'Open invites' }),
+    ).toBeInTheDocument()
+  })
+
+  it('household member sees the "Current members" heading too', async () => {
+    // Given a member, who sees no invites
+    server.members = people('u-mia')
+    renderPage('member')
+
+    // Then the list heading shows for them as well
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Current members',
+      }),
+    ).toBeInTheDocument()
+    await rowOf('Mona')
+  })
+})
+
 // Households H5c task H.6, owner decision O28-A. Milo joined with no
 // location role (O14-A). Every other person has one.
 describe('Members page — No location roles', () => {
