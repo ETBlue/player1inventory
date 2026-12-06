@@ -1269,7 +1269,9 @@ describe('Item stock tab', () => {
     expect(
       await screen.findByRole('button', { name: /add to location/i }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/not stocked here/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/not stocked at this location/i),
+    ).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /save/i }),
@@ -1683,7 +1685,7 @@ describe('Item stock tab', () => {
   // answers: a test that passed by reading the target would fail here.
   describe('the Active here switch', () => {
     const activeSwitch = () =>
-      screen.getByRole('switch', { name: 'Active here' })
+      screen.getByRole('switch', { name: 'Active at this location' })
     const barIsInactive = () =>
       document.body.querySelector('.bg-status-inactive-background-muted') !==
       null

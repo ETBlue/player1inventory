@@ -11,7 +11,9 @@ const HINT =
 describe('ActiveHereSwitch stories smoke tests', () => {
   it('On renders a checked switch named Active here, with no hint', () => {
     render(<On />)
-    const control = screen.getByRole('switch', { name: 'Active here' })
+    const control = screen.getByRole('switch', {
+      name: 'Active at this location',
+    })
     expect(control).toBeChecked()
     expect(control).not.toHaveAccessibleDescription()
   })
@@ -19,20 +21,22 @@ describe('ActiveHereSwitch stories smoke tests', () => {
   it('Off renders an unchecked switch', () => {
     render(<Off />)
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).not.toBeChecked()
   })
 
   it('WithHint names the hint as the switch description', () => {
     render(<WithHint />)
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).toHaveAccessibleDescription(HINT)
   })
 
   it('Disabled renders a disabled switch', () => {
     render(<Disabled />)
-    expect(screen.getByRole('switch', { name: 'Active here' })).toBeDisabled()
+    expect(
+      screen.getByRole('switch', { name: 'Active at this location' }),
+    ).toBeDisabled()
   })
 })
 
@@ -41,7 +45,7 @@ describe('ActiveHereSwitch Mixed story', () => {
     render(<Mixed />)
     expect(screen.getByText('Mixed')).toBeInTheDocument()
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).toHaveAccessibleDescription('Mixed')
   })
 })

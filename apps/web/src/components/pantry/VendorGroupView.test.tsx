@@ -25,7 +25,7 @@ const cardsInDomOrder = () =>
         ?.textContent ?? '',
   )
 
-const divider = () => screen.getByText(/not stocked here/i)
+const divider = () => screen.getByText(/not stocked at this location/i)
 
 const isBefore = (a: Element, b: Element) =>
   !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -128,7 +128,7 @@ describe('VendorGroupView location partition', APP_TEST_TIMEOUT, () => {
     ).toBe(true)
 
     // And the divider counts exactly the below-the-line groups
-    expect(divider()).toHaveTextContent('2 not stocked here')
+    expect(divider()).toHaveTextContent('2 not stocked at this location')
 
     // And the view's incidental vendor order is preserved within each section
     // (filtering groups, it never re-sorts — see ruling R3)
@@ -153,7 +153,9 @@ describe('VendorGroupView location partition', APP_TEST_TIMEOUT, () => {
     await screen.findByRole('button', { name: 'Alpine Mart' }, APP_LOAD_WAIT)
 
     // Then nothing sinks and no divider is rendered
-    expect(screen.queryByText(/not stocked here/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/not stocked at this location/i),
+    ).not.toBeInTheDocument()
   })
 
   it('user sees the no-vendor card below the divider when its items are stocked only elsewhere', async () => {
@@ -170,7 +172,7 @@ describe('VendorGroupView location partition', APP_TEST_TIMEOUT, () => {
     // Then the no-vendor bucket is not hidden — it sinks below the divider
     const noVendor = await screen.findByRole('button', { name: 'No vendor' })
     expect(isBefore(divider(), noVendor)).toBe(true)
-    expect(divider()).toHaveTextContent('1 not stocked here')
+    expect(divider()).toHaveTextContent('1 not stocked at this location')
   })
 
   it('user sees no no-vendor card when nothing is unfiled anywhere', async () => {
@@ -189,7 +191,7 @@ describe('VendorGroupView location partition', APP_TEST_TIMEOUT, () => {
       screen.queryByRole('button', { name: 'No vendor' }),
     ).not.toBeInTheDocument()
     // ...and only Costco sinks
-    expect(divider()).toHaveTextContent('1 not stocked here')
+    expect(divider()).toHaveTextContent('1 not stocked at this location')
   })
 
   it('user sees an item turned off here add its stock but not its target to a vendor card', async () => {

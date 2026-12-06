@@ -1734,7 +1734,7 @@ describe('Members page — the last person leaves (O37-A)', () => {
       }),
     )
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'You are the last person here. Leaving deletes the household and everything in it.',
+      'You are the last person in this household. Leaving deletes the household and everything in it.',
     )
   })
 
@@ -1801,7 +1801,7 @@ describe('Members page — the last person leaves (O37-A)', () => {
     await waitFor(() => expect(ready).toBeEnabled())
     await user.click(ready)
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'You are the last person here. Leaving deletes the household and everything in it.',
+      'You are the last person in this household. Leaving deletes the household and everything in it.',
     )
   })
 

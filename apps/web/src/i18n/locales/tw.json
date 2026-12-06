@@ -45,7 +45,7 @@
     "expiresOn": "到期日",
     "expiresOnHint": "這個據點的庫存到期時間",
     "refillWhenBelow": "低於 {{value}} 時補貨",
-    "notConsumable": "這裡有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
+    "notConsumable": "其中有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
     "templateSuggestions": "建議名稱",
     "otherLanguages": "其他語言",
     "nameLanguages": {
@@ -138,9 +138,9 @@
     },
     "recipe": {
       "itemCount": "{{count}} / {{total}} 項已勾選",
-      "availableHere": "此地點有 {{count}} / {{total}} 項",
-      "emptyCount_one": "{{count}} 項缺貨",
-      "emptyCount_other": "{{count}} 項缺貨",
+      "availableHere": "此據點有 {{count}} / {{total}} 項",
+      "emptyCount_one": "{{count}} 項用罄",
+      "emptyCount_other": "{{count}} 項用罄",
       "lowStockCount_one": "{{count}} 項偏低",
       "lowStockCount_other": "{{count}} 項偏低",
       "noItems": "食譜裡還沒有任何品項喔。",
@@ -239,8 +239,8 @@
       "items_other": "{{count}} 項",
       "lowStock_one": "{{count}} 項偏低",
       "lowStock_other": "{{count}} 項偏低",
-      "outOfStock_one": "{{count}} 項缺貨",
-      "outOfStock_other": "{{count}} 項缺貨",
+      "outOfStock_one": "{{count}} 項用罄",
+      "outOfStock_other": "{{count}} 項用罄",
       "settings": "貨架設定",
       "activeCount": "{{active}} / {{total}} 項使用中"
     },
@@ -306,9 +306,8 @@
       "mixed": "不一致",
       "title_one": "編輯 {{count}} 個品項",
       "title_other": "編輯 {{count}} 個品項",
-      "atLocation": "在{{location}}",
-      "onlyAtLocation": "只套用到{{location}}。",
-      "inEveryLocation": "套用到所有據點。",
+      "atLocation": "在{{location}}（只套用到此據點）",
+      "headingEveryLocation": "{{heading}}（套用到所有據點）",
       "memberNote": "只有家庭擁有者或管理者可以變更品項設定。",
       "unitsDiffer": "這些品項的計算單位不同。請只選以包裝計算的品項，或只選同一個計量單位的品項，才能變更這些數量。",
       "consumableFirst": "請先變更「可消耗」，再變更這些數量。",
@@ -369,7 +368,7 @@
       "noResults": "找不到品項",
       "createOption": "建立「{{name}}」",
       "createButton": "建立「{{name}}」",
-      "alreadyStocked": "已在此地點",
+      "alreadyStocked": "已在此據點",
       "alreadyStockedHere": "「{{name}}」已在「{{location}}」中。",
       "createFailed": "無法建立「{{name}}」，請再試一次。",
       "infoHeading": "品項資訊",
@@ -410,7 +409,7 @@
       "addToRecipe": "加入食譜",
       "inRecipes": "屬於 {{recipes}}",
       "addToShelf": "加入貨架",
-      "catalogReadOnly": "只有擁有者或管理者可以加到這裡。",
+      "catalogReadOnly": "只有擁有者或管理者可以加到這個清單。",
       "notMatchingShelf": "不符合此貨架的篩選條件",
       "filterPicks": {
         "consumableAxis": "消耗品",
@@ -531,8 +530,8 @@
         "hint": "即將到期時顯示警示"
       },
       "isActive": {
-        "label": "在這裡使用中",
-        "hint": "關閉後，這個品項在這個地點會顯示為暫時沒在用。目標數量和補貨點都會保留。"
+        "label": "在此據點使用中",
+        "hint": "關閉後，這個品項在這個據點會顯示為暫時沒在用。目標數量和補貨點都會保留。"
       },
       "targetQuantity": {
         "label": "目標數量",
@@ -769,12 +768,12 @@
         "cancelOfferLabel": "取消給 {{name}} 的邀請",
         "becomeOwner": "成為擁有者",
         "noOwner": "這個家庭沒有擁有者。",
-        "lastLeaveWarning": "你是這裡的最後一個人。離開會刪除這個家庭和裡面的所有東西。"
+        "lastLeaveWarning": "你是這個家庭的最後一個人。離開會刪除這個家庭和裡面的所有東西。"
       },
       "activity": {
         "title": "動態",
         "description": "誰在這個家庭裡改了什麼",
-        "empty": "這裡還沒有任何動態。",
+        "empty": "這個家庭還沒有任何動態。",
         "loadMore": "載入更多",
         "noAccess": "只有擁有者和管理者可以看到動態。",
         "back": "回到家庭",
@@ -964,8 +963,8 @@
         "add": "新增人員",
         "addPerson": "人員",
         "addRole": "角色",
-        "noOneToAdd": "家庭裡的每個人在這裡都已經有角色了。",
-        "nobody": "這裡還沒有任何人有角色。",
+        "noOneToAdd": "家庭裡的每個人在這個據點都已經有角色了。",
+        "nobody": "這個據點還沒有任何人有角色。",
         "removeLabel": "把 {{name}} 移出這個據點",
         "removeConfirm": "要把 {{name}} 移出{{location}}嗎？對方將無法再看到這個據點的庫存、購物車和紀錄。",
         "leave": "離開據點",
@@ -1151,12 +1150,12 @@
       "confirmTitle": "要把離線資料複製到 {{household}} 嗎？",
       "confirmDescription": "這台裝置上的資料會複製一份到這個家庭，裝置上的資料不會變動。",
       "confirmShared": "這個家庭是共用的，而且你不是擁有者。家庭裡的其他人會看到這些資料。",
-      "copyHere": "複製到這裡",
+      "copyHere": "複製到這個家庭",
       "dontCopy": "不要複製",
       "cannotCopyMember": "只有這個家庭的擁有者或管理者可以把資料複製進來。這台裝置上的資料不會變動。",
       "cannotCopyClear": "只有這個家庭的擁有者可以清除它並把資料複製進來。這台裝置上的資料不會變動。",
       "clearConfirmTitle": "要先清空 {{household}} 嗎？",
-      "clearConfirmDescription": "「複製到這裡」會先刪除 {{household}} 的目錄和所有據點及其內容，然後複製您的離線資料。成員和他們的家庭角色會保留。",
+      "clearConfirmDescription": "「複製到這個家庭」會先刪除 {{household}} 的目錄和所有據點及其內容，然後複製您的離線資料。成員和他們的家庭角色會保留。",
       "chooseLabel": "複製到",
       "newHousehold": "新的家庭",
       "newHouseholdName": "新家庭的名稱",
@@ -1318,7 +1317,7 @@
     "join": "加入",
     "alreadyMember": "你已經在這個家庭裡了。",
     "invalid": "這個邀請已經失效，請再要一個新的。",
-    "needsCloud": "加入家庭需要使用雲端同步。這台裝置上的資料會留在這裡，不會被複製。",
+    "needsCloud": "加入家庭需要使用雲端同步。你的資料會留在這台裝置上，不會被複製。",
     "signIn": "登入以加入",
     "error": "無法加入，請再試一次。",
     "loadError": "無法讀取這個邀請，請再試一次。"

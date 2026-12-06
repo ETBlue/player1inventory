@@ -403,7 +403,7 @@ describe('MemberList', () => {
       const user = userEvent.setup()
       await user.click(screen.getByRole('button', { name: 'Leave household' }))
       expect(screen.getByRole('alertdialog')).toHaveTextContent(
-        'You are the last person here. Leaving deletes the household and everything in it.',
+        'You are the last person in this household. Leaving deletes the household and everything in it.',
       )
     })
 

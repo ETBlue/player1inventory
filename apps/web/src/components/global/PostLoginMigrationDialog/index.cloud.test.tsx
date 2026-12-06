@@ -115,7 +115,9 @@ describe('PostLoginMigrationDialog — cloud, the copy question reads the real h
         /Only the owner or a manager of this household can copy data into it/,
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Copy into this household' }),
+    ).toBeNull()
 
     // When the member presses Done
     await user.click(screen.getByRole('button', { name: 'Done' }))
@@ -144,8 +146,10 @@ describe('PostLoginMigrationDialog — cloud, the copy question reads the real h
     ).toBeInTheDocument()
     expect(screen.getByText(/This household is shared/)).toBeInTheDocument()
 
-    // When the manager presses Copy here and picks the location
-    await user.click(screen.getByRole('button', { name: 'Copy here' }))
+    // When the manager presses Copy into this household and picks the location
+    await user.click(
+      screen.getByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -165,7 +169,9 @@ describe('PostLoginMigrationDialog — cloud, the copy question reads the real h
     renderDialog()
 
     // When the manager copies
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
 

@@ -19,7 +19,9 @@ describe('ActiveHereSwitch', () => {
 
     // Then "Mixed" is visible text, linked to the switch
     expect(screen.getByText('Mixed')).toBeInTheDocument()
-    const control = screen.getByRole('switch', { name: 'Active here' })
+    const control = screen.getByRole('switch', {
+      name: 'Active at this location',
+    })
     expect(control).toHaveAccessibleDescription('Mixed')
   })
 
@@ -34,7 +36,7 @@ describe('ActiveHereSwitch', () => {
       />,
     )
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).toHaveAccessibleDescription(`${HINT} Mixed`)
   })
 
@@ -42,7 +44,7 @@ describe('ActiveHereSwitch', () => {
     render(<ActiveHereSwitch id="isActive" checked onCheckedChange={vi.fn()} />)
     expect(screen.queryByText('Mixed')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).not.toHaveAccessibleDescription()
   })
 })

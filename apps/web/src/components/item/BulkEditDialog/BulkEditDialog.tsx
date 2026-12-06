@@ -661,11 +661,6 @@ export function BulkEditDialog({
                   location: access.locationName,
                 })}
               </SectionHeading>
-              <p className="text-sm text-foreground-muted">
-                {t('pantry.bulkEdit.onlyAtLocation', {
-                  location: access.locationName,
-                })}
-              </p>
               <StockNumberGrid>
                 {numberRow({
                   field: 'packedQuantity',
@@ -745,13 +740,10 @@ export function BulkEditDialog({
             {catalog && (
               <section className="space-y-4">
                 <SectionHeading>
-                  {t('items.form.stockSettingsHeading')}
+                  {t('pantry.bulkEdit.headingEveryLocation', {
+                    heading: t('items.form.stockSettingsHeading'),
+                  })}
                 </SectionHeading>
-                <p className="text-sm text-foreground-muted">
-                  {access.scope === 'household'
-                    ? t('pantry.quickUpdate.settings.sharedCloud')
-                    : t('pantry.quickUpdate.settings.sharedLocal')}
-                </p>
                 <StockSettingsFields
                   ids={{
                     consumable: `${ids}-consumable`,
@@ -812,7 +804,9 @@ export function BulkEditDialog({
             {catalog && (
               <section className="space-y-4">
                 <SectionHeading>
-                  {t('items.form.advancedStockSettingsHeading')}
+                  {t('pantry.bulkEdit.headingEveryLocation', {
+                    heading: t('items.form.advancedStockSettingsHeading'),
+                  })}
                 </SectionHeading>
                 <ExpirationFields
                   ids={{
@@ -1024,11 +1018,6 @@ export function BulkEditDialog({
                           location: confirmLocationName,
                         })}
                       </h3>
-                      <span className="block">
-                        {t('pantry.bulkEdit.onlyAtLocation', {
-                          location: confirmLocationName,
-                        })}
-                      </span>
                       <ul className="list-disc pl-5">
                         {atLocationChanged.map(([field, key]) => (
                           <li key={field}>{t(key)}</li>
@@ -1044,11 +1033,10 @@ export function BulkEditDialog({
                   {catalogGroups.map((group) => (
                     <div key={group.headingKey}>
                       <h3 className="font-medium text-foreground">
-                        {t(group.headingKey)}
+                        {t('pantry.bulkEdit.headingEveryLocation', {
+                          heading: t(group.headingKey),
+                        })}
                       </h3>
-                      <span className="block">
-                        {t('pantry.bulkEdit.inEveryLocation')}
-                      </span>
                       <ul className="list-disc pl-5">
                         {group.fieldKeys.map((key) => (
                           <li key={key}>{t(key)}</li>

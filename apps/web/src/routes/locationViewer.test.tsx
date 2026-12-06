@@ -160,7 +160,9 @@ describe.each(people)('$who on the pantry', (person) => {
     // 2026-11-17), but only a participant gets Add to location
     await search('Bread')
     expect(await screen.findByText('Bread')).toBeInTheDocument()
-    expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('1 not stocked at this location'),
+    ).toBeInTheDocument()
     expectFor(
       person.canEdit,
       screen.queryByRole('button', { name: /^Add to .*: Bread$/ }),
@@ -447,7 +449,7 @@ describe('household role and location role are two checks', () => {
     // place of Apply iHerb
     expect(await screen.findByText('Bread')).toBeInTheDocument()
     expect(
-      screen.getByText('Only an owner or manager can add it here.'),
+      screen.getByText('Only an owner or manager can add it to this list.'),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Apply iHerb: Bread' }),

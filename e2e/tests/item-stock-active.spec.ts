@@ -145,7 +145,7 @@ function switchIn(scope: Locator) {
   // <Label htmlFor> on its right. The Stock tab's switch is id="isActive"
   // (ItemForm.tsx); the quick edit dialog's is id="quickUpdateIsActive"
   // (QuickUpdateDialog.tsx). Both sit below Refill since 2026-12-04.
-  return scope.getByRole('switch', { name: 'Active here' })
+  return scope.getByRole('switch', { name: 'Active at this location' })
 }
 
 test.beforeEach(async ({ page, request, baseURL }) => {

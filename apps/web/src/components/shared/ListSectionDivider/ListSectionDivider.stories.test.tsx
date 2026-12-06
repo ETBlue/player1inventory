@@ -19,6 +19,8 @@ describe('ListSectionDivider stories smoke tests', () => {
 
   it('NotStockedHere renders the not-stocked-here label', () => {
     render(<NotStockedHere />)
-    expect(screen.getByText('2 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('2 not stocked at this location'),
+    ).toBeInTheDocument()
   })
 })

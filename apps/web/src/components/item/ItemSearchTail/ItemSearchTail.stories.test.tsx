@@ -17,7 +17,9 @@ describe('ItemSearchTail stories smoke tests', () => {
   it('BothSections renders both dividers and one action button per row', () => {
     render(<BothSections />)
     expect(screen.getByText('1 not in this list')).toBeInTheDocument()
-    expect(screen.getByText('2 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('2 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Apply Costco: Bread' }),
     ).toBeInTheDocument()
@@ -29,18 +31,24 @@ describe('ItemSearchTail stories smoke tests', () => {
   it('InLocationOnly omits the not-stocked-here divider', () => {
     render(<InLocationOnly />)
     expect(screen.getByText('1 not in this list')).toBeInTheDocument()
-    expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/not stocked at this location/),
+    ).not.toBeInTheDocument()
   })
 
   it('NotStockedHereOnly omits the not-in-this-list divider', () => {
     render(<NotStockedHereOnly />)
-    expect(screen.getByText('2 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('2 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
   })
 
   it('NotStockedHereReadOnly lists the rows with no action button', () => {
     render(<NotStockedHereReadOnly />)
-    expect(screen.getByText('2 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('2 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Milk Powder')).toBeInTheDocument()
     expect(screen.getByText('Oat Milk')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()

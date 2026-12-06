@@ -126,7 +126,7 @@ export const Confirm: Story = {
   },
   play: async () => {
     await userEvent.click(
-      await screen.findByRole('switch', { name: 'Active here' }),
+      await screen.findByRole('switch', { name: 'Active at this location' }),
     )
     await userEvent.click(screen.getByRole('switch', { name: 'Consumable' }))
     await userEvent.click(screen.getByRole('button', { name: 'Update' }))

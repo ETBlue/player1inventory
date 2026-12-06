@@ -310,7 +310,7 @@ test.describe('invite, join and members', () => {
     // Then local mode explains cloud sync and offers "Sign in to join"
     await expect(
       newcomerPage.getByText(
-        'Joining a household uses cloud sync. Your data on this device stays here and is not copied.',
+        'Joining a household uses cloud sync. Your data stays on this device and is not copied.',
       ),
     ).toBeVisible()
     await join.signInToJoin()

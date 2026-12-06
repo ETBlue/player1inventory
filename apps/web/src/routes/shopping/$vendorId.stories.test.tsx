@@ -51,7 +51,9 @@ describe('ShoppingVendorCart page stories smoke tests', () => {
     render(<WithSearchTail />)
 
     expect(await screen.findByText(/not in this list/i)).toBeInTheDocument()
-    expect(screen.getByText(/not stocked here/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/not stocked at this location/i),
+    ).toBeInTheDocument()
 
     expect(
       screen.getByRole('button', { name: 'Apply Costco: Milk Chocolate' }),

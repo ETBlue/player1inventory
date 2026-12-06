@@ -214,7 +214,7 @@ export class PantryPage {
     // VendorGroupView.tsx:206, RecipeGroupView.tsx:216). Also the search
     // tail's bucket-3 divider (ItemSearchTail.tsx) on the flat pantry and
     // shelf detail.
-    return this.page.getByText(/\d+ not stocked here/)
+    return this.page.getByText(/\d+ not stocked at this location/)
   }
 
   async gotoWithSearch(params: Record<string, string>) {

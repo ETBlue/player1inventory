@@ -30,7 +30,7 @@ export class CookingPage {
     // ListSectionDivider carrying t('common.notStockedHere') — "{{count}} not
     // stocked here"; recipes with nothing stocked in the active location sink
     // below it (src/routes/cooking.tsx:782-788)
-    return this.page.getByText(/\d+ not stocked here/)
+    return this.page.getByText(/\d+ not stocked at this location/)
   }
 
   async expandRecipe(name: string) {

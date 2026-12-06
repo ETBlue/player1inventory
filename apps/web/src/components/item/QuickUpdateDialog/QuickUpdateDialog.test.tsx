@@ -374,7 +374,9 @@ describe('QuickUpdateDialog — live preview of stock settings', () => {
     // Then the preview is still not grey, and the switch is still on
     expect(targetInput()).toHaveValue(0)
     expect(progressStatus()).toBe('ok')
-    expect(screen.getByRole('switch', { name: 'Active here' })).toBeChecked()
+    expect(
+      screen.getByRole('switch', { name: 'Active at this location' }),
+    ).toBeChecked()
   })
 
   it('user sees the progress bar re-scale to the edited target', async () => {
@@ -1016,7 +1018,8 @@ describe('QuickUpdateDialog — a non-consumable item', () => {
 // decision Q2). It is the same switch as on the item Stock tab
 // (`ActiveHereSwitch`). For a few hours that day it was a checkbox.
 describe('QuickUpdateDialog — the Active here switch', () => {
-  const activeSwitch = () => screen.getByRole('switch', { name: 'Active here' })
+  const activeSwitch = () =>
+    screen.getByRole('switch', { name: 'Active at this location' })
 
   it('user sees the switch on for an active item and off for an inactive item with a target', () => {
     // Given an inactive item that keeps a target of 4
@@ -1150,7 +1153,7 @@ describe('QuickUpdateDialog — the Active here switch', () => {
       ],
       ['Target', targetInput()],
       ['Refill below', refillInput()],
-      ['Active here', activeSwitch()],
+      ['Active at this location', activeSwitch()],
     ])
   })
 })

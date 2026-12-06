@@ -194,7 +194,7 @@ describe('join page, local mode', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Joining a household uses cloud sync. Your data on this device stays here and is not copied.',
+        'Joining a household uses cloud sync. Your data stays on this device and is not copied.',
       ),
     ).toBeInTheDocument()
     // And the empty catalog does not send them to onboarding. The redirect

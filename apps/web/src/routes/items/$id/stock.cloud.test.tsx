@@ -165,7 +165,9 @@ describe('Item stock tab — cloud mode', () => {
       'aria-selected',
       'true',
     )
-    expect(await screen.findByText(/not stocked here/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/not stocked at this location/i),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /add to location/i }),
     ).toBeInTheDocument()
@@ -185,7 +187,7 @@ describe('Item stock tab — cloud mode', () => {
 
     // Given the tab open on Cloud Kitchen, where Rice has no stock row
     renderStockTab()
-    await screen.findByText(/not stocked here/i)
+    await screen.findByText(/not stocked at this location/i)
 
     // When the user presses "Add to location"
     await user.click(screen.getByRole('button', { name: /add to location/i }))

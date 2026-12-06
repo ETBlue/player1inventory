@@ -111,7 +111,7 @@ async function search(query: string) {
   return user
 }
 
-const TAIL_NOTE = 'Only an owner or manager can add it here.'
+const TAIL_NOTE = 'Only an owner or manager can add it to this list.'
 // Where Create item would have shown, a member is told why it is missing
 const CREATE_NOTE = 'Only a household owner or manager can create a new item.'
 

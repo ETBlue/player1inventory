@@ -612,7 +612,9 @@ test.describe('household ownership', () => {
     const people = new LocationPeoplePage(page)
     await people.navigateTo(garage)
     await expect(
-      people.main().getByText('Nobody has a role here yet.', { exact: true }),
+      people
+        .main()
+        .getByText('Nobody has a role at this location yet.', { exact: true }),
     ).toBeVisible()
     await expect(people.personRow(BEN_NAME)).toHaveCount(0)
     // The owner still owns the household: BEN was a member
@@ -787,7 +789,7 @@ test.describe('household ownership', () => {
     await members.openLeave()
     // Then the confirm warns that the household will be deleted (O37-A)
     await expect(members.confirmDialog()).toContainText(
-      'You are the last person here. Leaving deletes the household and everything in it.',
+      'You are the last person in this household. Leaving deletes the household and everything in it.',
     )
     await members
       .confirmDialog()

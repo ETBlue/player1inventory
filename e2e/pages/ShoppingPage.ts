@@ -106,7 +106,7 @@ export class ShoppingPage {
     // ListSectionDivider carrying t('common.notStockedHere') — "{{count}} not
     // stocked here"; separates vendors with something stocked in the active
     // location from those with nothing (src/routes/shopping/index.tsx:288-292)
-    return this.page.getByText(/\d+ not stocked here/)
+    return this.page.getByText(/\d+ not stocked at this location/)
   }
 
   async clickDone() {

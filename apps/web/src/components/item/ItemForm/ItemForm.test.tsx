@@ -924,7 +924,10 @@ describe('ItemForm — stock tab field order', () => {
         'Refill When Below',
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
-      ['Active here', screen.getByRole('switch', { name: 'Active here' })],
+      [
+        'Active at this location',
+        screen.getByRole('switch', { name: 'Active at this location' }),
+      ],
     ])
   })
 
@@ -959,7 +962,10 @@ describe('ItemForm — stock tab field order', () => {
         'Refill When Below',
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
-      ['Active here', screen.getByRole('switch', { name: 'Active here' })],
+      [
+        'Active at this location',
+        screen.getByRole('switch', { name: 'Active at this location' }),
+      ],
     ])
   })
 

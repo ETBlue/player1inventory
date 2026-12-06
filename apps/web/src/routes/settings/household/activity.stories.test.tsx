@@ -35,7 +35,7 @@ describe('Activity page stories smoke tests', () => {
     onTestFinished(cloudRoleStorySetup())
     render(<Empty />)
     expect(
-      await screen.findByText('Nothing has happened here yet.'),
+      await screen.findByText('Nothing has happened in this household yet.'),
     ).toBeInTheDocument()
   })
 

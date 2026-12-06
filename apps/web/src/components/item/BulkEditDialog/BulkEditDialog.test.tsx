@@ -92,13 +92,19 @@ describe('BulkEditDialog', () => {
     expect(
       screen.getByRole('heading', { name: 'Edit 3 items' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'At Home' })).toBeInTheDocument()
-    expect(screen.getByText('Only at Home.')).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Stock Settings' }),
+      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Only at Home.')).toBeNull()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Advanced Stock Settings' }),
+      screen.getByRole('heading', {
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
   })
 
@@ -130,9 +136,9 @@ describe('BulkEditDialog', () => {
   it('user sees the three section headings centered between two lines', () => {
     renderDialog({ items: DIFFERENT })
     for (const name of [
-      'At Home',
-      'Stock Settings',
-      'Advanced Stock Settings',
+      'At Home (only this location)',
+      'Stock Settings (applies to every location)',
+      'Advanced Stock Settings (applies to every location)',
     ]) {
       const heading = screen.getByRole('heading', { level: 3, name })
       expect(heading.parentElement).toHaveClass('grid-cols-[1fr_auto_1fr]')
@@ -262,7 +268,9 @@ describe('BulkEditDialog', () => {
     renderDialog({ items: DIFFERENT, access: memberAccess() })
 
     // Something present first: the location section and its fields
-    expect(screen.getByRole('heading', { name: 'At Home' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+    ).toBeInTheDocument()
     expect(refillField()).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -274,10 +282,14 @@ describe('BulkEditDialog', () => {
       screen.queryByRole('switch', { name: 'Consumable' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Stock Settings' }),
+      screen.queryByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Advanced Stock Settings' }),
+      screen.queryByRole('heading', {
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
     ).not.toBeInTheDocument()
   })
 
@@ -474,22 +486,29 @@ describe('BulkEditDialog', () => {
 
     // Given a location field and a catalog field changed (not Refill: a
     // Consumable change drops a typed number, B12)
-    await user.click(screen.getByRole('switch', { name: 'Active here' }))
+    await user.click(
+      screen.getByRole('switch', { name: 'Active at this location' }),
+    )
     await user.click(screen.getByRole('switch', { name: 'Consumable' }))
     await user.click(updateButton())
 
     const confirm = await screen.findByRole('alertdialog')
     expect(within(confirm).getByText('This changes 12 items.')).toBeVisible()
-    // The "At Home" group says it is only at Home; the catalog group says
-    // every location
+    // The "At Home" heading says it is only this location; the catalog
+    // heading says every location. No separate line says it (owner request
+    // 2026-12-06)
     expect(
-      within(confirm).getByRole('heading', { name: 'At Home' }),
+      within(confirm).getByRole('heading', {
+        name: 'At Home (only this location)',
+      }),
     ).toBeInTheDocument()
-    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(within(confirm).queryByText('Only at Home.')).toBeNull()
     expect(
-      within(confirm).getByRole('heading', { name: 'Stock Settings' }),
+      within(confirm).getByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
-    expect(within(confirm).getByText('In every location.')).toBeInTheDocument()
+    expect(within(confirm).queryByText('In every location.')).toBeNull()
     // The names: the first 10, then "and 2 more"
     const names = within(confirm).getByRole('list', { name: 'Items' })
     expect(within(names).getAllByRole('listitem')).toHaveLength(11)
@@ -586,8 +605,10 @@ describe('BulkEditDialog', () => {
     )
 
     // Then the confirm still names Home, where Apply writes
-    expect(within(confirm).getByText('At Home')).toBeInTheDocument()
-    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(
+      within(confirm).getByText('At Home (only this location)'),
+    ).toBeInTheDocument()
+    expect(within(confirm).queryByText('Only at Home.')).toBeNull()
     expect(within(confirm).queryByText(/Office/)).toBeNull()
     await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
 
@@ -1071,7 +1092,7 @@ describe('BulkEditDialog amounts', () => {
 
     const confirm = await screen.findByRole('alertdialog')
     const group = within(confirm)
-      .getByRole('heading', { name: 'At Home' })
+      .getByRole('heading', { name: 'At Home (only this location)' })
       .closest('div') as HTMLElement
     expect(within(group).getByRole('listitem')).toHaveTextContent('Packed')
     expect(
@@ -1089,7 +1110,11 @@ describe('BulkEditDialog amounts', () => {
     await user.click(updateButton())
     const confirm = await screen.findByRole('alertdialog')
     // Something present first: the location group
-    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(
+      within(confirm).getByRole('heading', {
+        name: 'At Home (only this location)',
+      }),
+    ).toBeInTheDocument()
     expect(
       within(confirm).queryByText(/stock count entry/i),
     ).not.toBeInTheDocument()

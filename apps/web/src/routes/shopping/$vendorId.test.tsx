@@ -786,7 +786,9 @@ describe('Vendor cart page', () => {
 
       // Then it is offered under the not-stocked-here divider rather than
       // vanishing behind an empty state
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
       expect(screen.queryByText('No items yet')).not.toBeInTheDocument()
     })
@@ -805,7 +807,7 @@ describe('Vendor cart page', () => {
 
       // Then Create is suppressed — pressing it would mint a second global
       // Item that then follows the user to every location
-      await screen.findByText('1 not stocked here')
+      await screen.findByText('1 not stocked at this location')
       expect(
         screen.queryByRole('button', { name: 'Create item' }),
       ).not.toBeInTheDocument()
@@ -878,7 +880,9 @@ describe('Vendor cart page', () => {
       // Then it moves up into the in-location section — stocked here, but
       // still not carrying this vendor. Applying the vendor is a SECOND press.
       expect(await screen.findByText('1 not in this list')).toBeInTheDocument()
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Apply Costco: Bread' }),
       ).toBeInTheDocument()
@@ -948,7 +952,9 @@ describe('Vendor cart page', () => {
       // it explains itself — it belongs to Costco, not to this cart
       expect(await screen.findByText('1 not in this list')).toBeInTheDocument()
       expect(screen.getByText('In Costco')).toBeInTheDocument()
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
     })
 
     it('user can stock a VENDORLESS item from the no-vendor cart and it lands in the cart list itself', async () => {
@@ -970,7 +976,9 @@ describe('Vendor cart page', () => {
       expect(
         await screen.findByRole('checkbox', { name: /salt/i }),
       ).toBeInTheDocument()
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
     })
 
@@ -994,7 +1002,9 @@ describe('Vendor cart page', () => {
       renderVendorCart('deleted-vendor-id', 'wheat')
 
       // Then bucket 3 still renders normally
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Wheat Crackers' }),
       ).toBeInTheDocument()
