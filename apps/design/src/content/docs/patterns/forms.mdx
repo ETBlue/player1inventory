@@ -69,7 +69,7 @@ kinds were not to be mixed at one level.)
 
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
-| does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** and its **Advanced Stock Settings** | `SectionHeading` |
+| does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** and its **Advanced Stock Settings**, the sections of a settings page (**Current members** and **Open invites** on Settings › Members, since 2026-12-07) | `SectionHeading` (or `sectionHeadingClassName()` on a heading that needs a ref) |
 | folds (opens and closes) | the same, plus a chevron at the right end | the quick edit dialog's **Stock settings (applies to every location)** | `AccordionTrigger` with `className={cn('pb-2', sectionHeadingClassName({ spaceAbove: false }))}`, inside an `Accordion` with `className={SECTION_SPACE_ABOVE}` |
 
 - **The line above.** `SectionHeading` draws it by default: `mt-6 border-t
