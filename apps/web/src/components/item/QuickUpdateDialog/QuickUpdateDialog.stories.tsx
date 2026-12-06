@@ -265,7 +265,8 @@ const MILK_SETTINGS = {
 
 // Settings open on a phone (owner request 2026-12-04, decision Q1): the
 // dialog body scrolls, and Cancel and Update stay at the bottom. The
-// Advanced Stock Settings section is open. Both headings say the settings
+// Advanced Stock Settings show under the Stock settings fields (since
+// 2026-12-06 they do not fold on their own). Both headings say the settings
 // apply to every location (since 2026-12-06).
 export const SettingsOpenOnPhone: Story = {
   name: 'Stock settings — open on a phone',

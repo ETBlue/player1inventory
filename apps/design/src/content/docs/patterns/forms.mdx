@@ -69,7 +69,7 @@ kinds were not to be mixed at one level.)
 
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
-| does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** | `SectionHeading` |
+| does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** and its **Advanced Stock Settings** | `SectionHeading` |
 | folds (opens and closes) | the same, plus a chevron at the right end | the quick edit dialog's **Stock settings (applies to every location)** | `AccordionTrigger` with `className={cn('pb-2', sectionHeadingClassName({ spaceAbove: false }))}`, inside an `Accordion` with `className={SECTION_SPACE_ABOVE}` |
 
 - **The line above.** `SectionHeading` draws it by default: `mt-6 border-t
@@ -96,6 +96,13 @@ kinds were not to be mixed at one level.)
   space goes on the `Accordion` around it (`className={SECTION_SPACE_ABOVE}`), where it
   collapses like a plain heading's margin. Its `pb-2` replaces the trigger's own `py-4`
   at the bottom.
+- **One fold per section. Do not put a fold inside a fold.** A heading inside an open
+  fold is a plain `SectionHeading` with its line, so one press opens or closes the
+  whole section. (Owner request 2026-12-06: the quick edit dialog's **Advanced Stock
+  Settings** folded on its own inside **Stock settings** until then. Now it is a plain
+  heading, and **Stock settings** opens and closes both.) Inside the fold's content
+  (a `space-y-4` block) the heading's `mt-6` collapses with the 16px gap, so the space
+  above its line is 24px, the same as above the fold's own line.
 - `SectionHeading` is an `h3` by default. Use `as="h2"` on a page whose title is the `h1`, and keep `h3` inside a dialog.
 - `className` goes on the heading: the space around it (`pb-2` before a grid, `mb-2` in
   lists of choices), or `text-foreground` inside a muted confirm text.
@@ -153,7 +160,7 @@ reader must see which one before they change a field.
 | item page › Info tab | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
 | item page › Stock tab | "At `{location}` (only this location)", with the location the pager shows |
 | Add Item dialog | "Item info (applies to every location)", "Stock Settings (applies to every location)", "Tags (applies to every location)" |
-| quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it "Advanced Stock Settings (applies to every location)" |
+| quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it the plain (not folding) "Advanced Stock Settings (applies to every location)" |
 | quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
 | bulk edit dialog | "At `{location}` (only this location)", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
 | bulk edit confirm | "Changes at `{location}` (only this location)" / 「在`{location}`的變更（只套用到此據點）」, "Changes for every location" / 「在所有據點的變更」 (one group for every setting that applies to every location), then "Items to change" / 「要變更的品項」 (owner text, 2026-12-06) |

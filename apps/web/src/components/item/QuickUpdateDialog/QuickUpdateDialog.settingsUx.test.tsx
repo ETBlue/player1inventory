@@ -132,10 +132,10 @@ const settingsToggle = () =>
 const openSettings = (user: User) => user.click(settingsToggle())
 const consumableSwitch = () =>
   screen.getByRole('switch', { name: 'Consumable' })
-const advancedToggle = () =>
-  screen.getByRole('button', {
-    name: 'Advanced Stock Settings (applies to every location)',
-  })
+const ADVANCED_HEADING = 'Advanced Stock Settings (applies to every location)'
+// Since 2026-12-06 the Advanced heading does not fold: it is a plain `h3`
+const advancedHeading = () =>
+  screen.getByRole('heading', { level: 3, name: ADVANCED_HEADING })
 const trackSwitch = () =>
   screen.getByRole('switch', { name: /Track in measurement/ })
 const targetInput = (unit: string) =>
@@ -285,7 +285,7 @@ describe('QuickUpdateDialog — Consumable for every item (Q3, Q4)', () => {
 })
 
 describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
-  it('user sees the Advanced section open as soon as the Stock settings open', async () => {
+  it('user sees the Advanced section as soon as the Stock settings open', async () => {
     // Given the dialog
     const user = userEvent.setup()
     renderDialog(makeRice())
@@ -293,13 +293,80 @@ describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
     // When the user opens the Stock settings
     await openSettings(user)
 
-    // Then the Advanced section is open, with its fields
-    expect(advancedToggle()).toHaveAttribute('aria-expanded', 'true')
+    // Then the Advanced heading and its fields show
+    expect(advancedHeading()).toBeInTheDocument()
     expect(trackSwitch()).not.toBeChecked()
     expect(screen.getByLabelText('Amount per Package (g)')).toHaveValue(1000)
     expect(
       screen.getByLabelText('Calculate Expiration based on'),
     ).toBeInTheDocument()
+  })
+
+  // Owner request 2026-12-06: "remove the expand/collapse from advanced
+  // stock settings. the expand/collapse on stock settings controls both
+  // sections at once".
+  it('user sees only one fold in the dialog: Stock settings', async () => {
+    // Given the dialog on a consumable item
+    const user = userEvent.setup()
+    renderDialog(makeRice())
+
+    // When the user opens Stock settings (a fold inside it would only
+    // exist once it is open; the Advanced fields are there, so it is)
+    await openSettings(user)
+    expect(trackSwitch()).toBeInTheDocument()
+
+    // Then exactly one button folds a section, and it is Stock settings
+    const folds = within(screen.getByRole('dialog'))
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-expanded'))
+    expect(folds).toEqual([settingsToggle()])
+  })
+
+  it('user sees an Advanced field when Stock settings opens, and none after it closes', async () => {
+    // Given the dialog, with Stock settings closed
+    const user = userEvent.setup()
+    renderDialog(makeRice())
+    expect(screen.queryByLabelText(/Track in measurement/)).toBeNull()
+
+    // When the user opens Stock settings
+    await openSettings(user)
+
+    // Then an Advanced field shows, with no second press
+    expect(trackSwitch()).toBeInTheDocument()
+    expect(screen.getByLabelText('Calculate Expiration based on')).toBeVisible()
+
+    // When the user closes Stock settings
+    await user.click(settingsToggle())
+
+    // Then the Stock settings fields and the Advanced fields are gone
+    expect(settingsToggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Package Unit')).toBeNull()
+    expect(
+      screen.queryByRole('switch', { name: /Track in measurement/ }),
+    ).toBeNull()
+    expect(screen.queryByLabelText('Calculate Expiration based on')).toBeNull()
+    expect(screen.queryByRole('heading', { name: ADVANCED_HEADING })).toBeNull()
+  })
+
+  it('user reads Advanced Stock Settings as a heading, not as a button', async () => {
+    // Given the dialog with Stock settings open
+    const user = userEvent.setup()
+    renderDialog(makeRice())
+    await openSettings(user)
+
+    // Then Advanced Stock Settings is an h3 heading
+    const heading = advancedHeading()
+    expect(heading.tagName).toBe('H3')
+    // And no button carries its name, and the heading holds no button
+    expect(screen.queryByRole('button', { name: ADVANCED_HEADING })).toBeNull()
+    expect(within(heading).queryByRole('button')).toBeNull()
+    // And it comes after the Stock settings fields and before the
+    // Advanced fields
+    expectDocumentOrder([
+      ['Amount per Consume', screen.getByLabelText(/amount per consume/i)],
+      ['Advanced heading', heading],
+      ['Track in measurement', trackSwitch()],
+    ])
   })
 
   it('user does not see the Advanced section while Consumable is off', async () => {
@@ -311,11 +378,14 @@ describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
     // When the user turns Consumable off
     await user.click(consumableSwitch())
 
-    // Then the Advanced section is gone
+    // Then the Advanced section is gone (the switch is still there, so the
+    // section has rendered)
+    expect(consumableSwitch()).not.toBeChecked()
     expect(
-      screen.queryByRole('button', {
-        name: 'Advanced Stock Settings (applies to every location)',
-      }),
+      screen.queryByRole('heading', { name: ADVANCED_HEADING }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('switch', { name: /Track in measurement/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -441,7 +511,7 @@ describe('QuickUpdateDialog — the headings say the settings apply to every loc
 
     // Then both headings carry the scope (each finder names the full text)
     expect(settingsToggle()).toHaveAttribute('aria-expanded', 'true')
-    expect(advancedToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(advancedHeading()).toBeInTheDocument()
     // And the section region is named by its heading and has no description
     const region = screen.getByRole('region', {
       name: 'Stock settings (applies to every location)',
@@ -486,8 +556,8 @@ describe('QuickUpdateDialog — the stock numbers say they apply to this locatio
 // folding or not: left-aligned, `text-sm font-medium`, and a line above it
 // when content comes before it. A folding one also has its chevron.
 describe('QuickUpdateDialog — the section headings look alike', () => {
-  it('user sees the location heading with no line, and a line above each folding heading', async () => {
-    // Given the dialog, with the Stock settings opened (Advanced opens too)
+  it('user sees the location heading with no line, and a line above the folding heading and the Advanced heading', async () => {
+    // Given the dialog, with the Stock settings opened (Advanced shows too)
     const user = userEvent.setup()
     renderDialog(makeItem())
     await openSettings(user)
@@ -499,27 +569,39 @@ describe('QuickUpdateDialog — the section headings look alike', () => {
     })
     expect(atHere).toHaveClass('text-left', 'text-sm', 'font-medium')
     expect(atHere).not.toHaveClass('border-t')
-    // And each folding heading has the same look, plus a line above it
-    for (const toggle of [settingsToggle(), advancedToggle()]) {
-      expect(toggle).toHaveClass(
-        'text-left',
-        'text-sm',
-        'font-medium',
-        'border-t',
-        'border-dashed',
-        'border-accessory-default',
-        // The small gap between the line and the text, the same as a
-        // plain heading
-        'pt-1',
-      )
-      expect(toggle).not.toHaveClass('pt-3')
-      // The trigger is a flex item, so its margin would add to the gap
-      // above: the space goes on the Accordion root instead
-      expect(toggle).not.toHaveClass('mt-6')
-      expect(
-        toggle.closest('[data-orientation]:not([data-state])'),
-      ).toHaveClass('mt-6')
-    }
+    // And the plain Advanced heading has the same look, a line above it,
+    // and its own space above the line (it is in a block, so the margin
+    // collapses with the gap above)
+    expect(advancedHeading()).toHaveClass(
+      'text-left',
+      'text-sm',
+      'font-medium',
+      'border-t',
+      'border-dashed',
+      'border-accessory-default',
+      'pt-1',
+      'mt-6',
+    )
+    // And the folding heading has the same look, plus a line above it
+    const toggle = settingsToggle()
+    expect(toggle).toHaveClass(
+      'text-left',
+      'text-sm',
+      'font-medium',
+      'border-t',
+      'border-dashed',
+      'border-accessory-default',
+      // The small gap between the line and the text, the same as a
+      // plain heading
+      'pt-1',
+    )
+    expect(toggle).not.toHaveClass('pt-3')
+    // The trigger is a flex item, so its margin would add to the gap
+    // above: the space goes on the Accordion root instead
+    expect(toggle).not.toHaveClass('mt-6')
+    expect(toggle.closest('[data-orientation]:not([data-state])')).toHaveClass(
+      'mt-6',
+    )
   })
 
   it('user sees a line above each group heading in the confirm', async () => {

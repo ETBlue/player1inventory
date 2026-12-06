@@ -124,7 +124,10 @@ export class PantryPage {
     // `common.headingEveryLocation` ("Stock settings (applies to every
     // location)", since 2026-12-06)
     // (src/components/item/QuickUpdateDialog/QuickUpdateDialog.tsx). Radix
-    // unmounts the closed content, so the three fields exist only after this.
+    // unmounts the closed content, so the fields exist only after this. It
+    // is the dialog's only fold since 2026-12-06: it also shows the Advanced
+    // Stock Settings fields, under a plain heading
+    // (`getQuickUpdateAdvancedHeading`).
     const trigger = this.getQuickUpdateSettingsToggle()
     await trigger.click()
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -152,6 +155,17 @@ export class PantryPage {
     // See `openQuickUpdateSettings`.
     return this.getQuickUpdateDialog().getByRole('button', {
       name: 'Stock settings (applies to every location)',
+      exact: true,
+    })
+  }
+
+  getQuickUpdateAdvancedHeading(): Locator {
+    // "Advanced Stock Settings (applies to every location)": a plain h3
+    // `SectionHeading` inside the open Stock settings section, not a fold,
+    // since 2026-12-06 (src/components/item/QuickUpdateDialog/QuickUpdateDialog.tsx)
+    return this.getQuickUpdateDialog().getByRole('heading', {
+      level: 3,
+      name: 'Advanced Stock Settings (applies to every location)',
       exact: true,
     })
   }
