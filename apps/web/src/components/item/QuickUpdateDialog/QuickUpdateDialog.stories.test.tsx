@@ -399,13 +399,18 @@ describe('QuickUpdateDialog — stock settings stories', () => {
     ).toBeInTheDocument()
   })
 
-  it('SettingsOpenOnPhone shows the Advanced section open, its heading with the scope', async () => {
+  it('SettingsOpenOnPhone shows the Advanced section, its heading with the scope', async () => {
     await SettingsOpenOnPhone.run()
+    // Since 2026-12-06 the heading does not fold: an h3, not a button
     expect(
-      await screen.findByRole('button', {
+      await screen.findByRole('heading', {
+        level: 3,
         name: 'Advanced Stock Settings (applies to every location)',
       }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: /Track in measurement/ }),
+    ).toBeInTheDocument()
   })
 
   it('MeasurementNotConsumable shows the converted amounts of both locations', async () => {

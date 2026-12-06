@@ -1159,10 +1159,11 @@ export function QuickUpdateDialog({
             />
 
             {/* Stock settings — the nine settings every location shares
-              (plan decision 8; the Advanced six since decision Q6). Closed
-              each time the dialog opens: no `defaultValue`, and Radix
-              unmounts closed content, so their field ids do not exist until
-              it is opened. */}
+              (plan decision 8; the Advanced six since decision Q6). The
+              dialog's ONE fold (since 2026-12-06; Advanced was a second,
+              nested fold before). Closed each time the dialog opens: no
+              `defaultValue`, and Radix unmounts closed content, so their
+              field ids do not exist until it is opened. */}
             {/* The space above the folding heading goes on the Accordion,
               not on the trigger (`SECTION_SPACE_ABOVE`). */}
             <Accordion
@@ -1262,67 +1263,54 @@ export function QuickUpdateDialog({
                   />
 
                   {/* Advanced Stock Settings (owner request 2026-12-04,
-                    decision Q6): the Info tab's block, as a section that
-                    starts OPEN each time the Stock settings open. Only while
-                    Consumable is on, as on the Info tab. */}
+                    decision Q6): the Info tab's block. Only while Consumable
+                    is on, as on the Info tab. Since 2026-12-06 (owner
+                    request) it does not fold: "Stock settings" is the one
+                    fold, so opening it shows these fields too, and closing
+                    it hides them. Its heading is a plain `SectionHeading`
+                    with the line above it. Its `mt-6` and the 16px gap of
+                    this `space-y-4` block collapse, so the space above the
+                    line is 24px, the same as before. */}
                   {consumable && (
-                    <Accordion
-                      type="single"
-                      collapsible
-                      defaultValue="advanced"
-                      className={SECTION_SPACE_ABOVE}
-                    >
-                      <AccordionItem value="advanced" className="border-b-0">
-                        <AccordionTrigger
-                          className={cn(
-                            'pb-2',
-                            sectionHeadingClassName({ spaceAbove: false }),
-                          )}
-                        >
-                          {t('common.headingEveryLocation', {
-                            heading: t(
-                              'items.form.advancedStockSettingsHeading',
-                            ),
-                          })}
-                        </AccordionTrigger>
-                        <AccordionContent className="space-y-4 pt-2">
-                          <MeasurementFields
-                            ids={{
-                              targetUnit: 'quickUpdateTargetUnit',
-                              measurementUnit: 'quickUpdateMeasurementUnit',
-                              amountPerPackage: 'quickUpdateAmountPerPackage',
-                            }}
-                            targetUnit={localTargetUnit}
-                            onTargetUnitChange={handleTargetUnitChange}
-                            measurementUnitNames={localMeasurementUnitNames}
-                            onMeasurementUnitNamesChange={
-                              handleMeasurementUnitNamesChange
-                            }
-                            amountPerPackage={localAmountPerPackage}
-                            onAmountPerPackageChange={
-                              handleAmountPerPackageChange
-                            }
-                            measurementUnitError={measurementUnitError}
-                            amountPerPackageError={amountPerPackageError}
-                            readOnly={!settingsAccess.canEdit || isPending}
-                          />
-                          <ExpirationFields
-                            ids={{
-                              expirationMode: 'quickUpdateExpirationMode',
-                              estimatedDueDays: 'quickUpdateDueDays',
-                              expirationThreshold: 'quickUpdateThreshold',
-                            }}
-                            expirationMode={localExpirationMode}
-                            onExpirationModeChange={setLocalExpirationMode}
-                            estimatedDueDays={localDueDays}
-                            onEstimatedDueDaysChange={setLocalDueDays}
-                            expirationThreshold={localThreshold}
-                            onExpirationThresholdChange={setLocalThreshold}
-                            readOnly={!settingsAccess.canEdit || isPending}
-                          />
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
+                    <>
+                      <SectionHeading>
+                        {t('common.headingEveryLocation', {
+                          heading: t('items.form.advancedStockSettingsHeading'),
+                        })}
+                      </SectionHeading>
+                      <MeasurementFields
+                        ids={{
+                          targetUnit: 'quickUpdateTargetUnit',
+                          measurementUnit: 'quickUpdateMeasurementUnit',
+                          amountPerPackage: 'quickUpdateAmountPerPackage',
+                        }}
+                        targetUnit={localTargetUnit}
+                        onTargetUnitChange={handleTargetUnitChange}
+                        measurementUnitNames={localMeasurementUnitNames}
+                        onMeasurementUnitNamesChange={
+                          handleMeasurementUnitNamesChange
+                        }
+                        amountPerPackage={localAmountPerPackage}
+                        onAmountPerPackageChange={handleAmountPerPackageChange}
+                        measurementUnitError={measurementUnitError}
+                        amountPerPackageError={amountPerPackageError}
+                        readOnly={!settingsAccess.canEdit || isPending}
+                      />
+                      <ExpirationFields
+                        ids={{
+                          expirationMode: 'quickUpdateExpirationMode',
+                          estimatedDueDays: 'quickUpdateDueDays',
+                          expirationThreshold: 'quickUpdateThreshold',
+                        }}
+                        expirationMode={localExpirationMode}
+                        onExpirationModeChange={setLocalExpirationMode}
+                        estimatedDueDays={localDueDays}
+                        onEstimatedDueDaysChange={setLocalDueDays}
+                        expirationThreshold={localThreshold}
+                        onExpirationThresholdChange={setLocalThreshold}
+                        readOnly={!settingsAccess.canEdit || isPending}
+                      />
+                    </>
                   )}
                 </AccordionContent>
               </AccordionItem>
