@@ -66,11 +66,14 @@ In code, use the shared `UnsavedChangesDialog`
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
 | folds (opens and closes) | left-aligned, with a chevron | the quick edit dialog's **Stock settings (applies to every location)** | `Accordion` and `AccordionTrigger` |
-| does not fold | centered, `text-sm font-medium uppercase`, a line on the left and the right | the item Info tab's **Stock Settings**, the bulk edit dialog's three sections, the Add Item dialog | `SectionHeading` |
+| does not fold | centered, `text-sm font-medium` (not uppercase), a line on the left and the right | the item Info tab's **Stock Settings**, the bulk edit dialog's three sections, the Add Item dialog | `SectionHeading` |
 
 - Never mix the two at one level of a form. A reader cannot tell which headings open.
 - `SectionHeading` is an `h3` by default. Use `as="h2"` on a page whose title is the `h1`, and keep `h3` inside a dialog.
 - Pass the spacing with `className`: `pt-2` in item forms, `my-2` in lists of choices.
+- The heading shows its text as written, with no `uppercase`. It can hold a location
+  name ("At my Garage (only this location)"), and a location name shows as stored. A
+  tag type name in a heading goes in its own `<span className="capitalize">`.
 
 ```tsx
 import { SectionHeading } from '@/components/shared/SectionHeading'

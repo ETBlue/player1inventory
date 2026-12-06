@@ -178,7 +178,7 @@ The **cart rows themselves survive** (they are shared by every item in the locat
 > Every tab but Log registers a dirty state through `useItemLayout()`: Info and Stock through `ItemForm`, Tags, Vendors and Recipes through `useRelationTabSave` (since 2026-11-28). The tab-row guard in `$id.tsx` (`isOnEditableTab`, a list of the five paths, so a new tab is added on purpose) shows the unsaved-changes dialog when navigating away dirty from any of them. Log never goes dirty. Until 2026-11-28 Tags, Vendors and Recipes wrote on every press and never went dirty.
 
 **3. Tags (`/items/$id/tags`, `Tags` icon)**
-- Tag assignment interface with uppercase text styling for tag type names
+- Tag assignment interface; each tag type name shows in title case (`capitalize`) in its `SectionHeading`
 - Each tag type is drawn by the shared `TagTypeSection` (`components/tag/TagTypeSection/`,
   since the template fill form task F.3; it was a private function of `tags.tsx`). Add Item
   will use the same component for its Tags section (task F.10)
