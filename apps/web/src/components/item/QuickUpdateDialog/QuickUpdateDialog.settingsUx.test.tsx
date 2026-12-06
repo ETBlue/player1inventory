@@ -2,7 +2,8 @@
 // `docs/features/items/2026-12-04-quick-edit-settings-ux-design.md`). One
 // file for the five requests: the phone scroll, the Active here switch,
 // Consumable for every item, the Advanced Stock Settings section and the
-// line that the settings apply to every location.
+// scope of the settings (since 2026-12-06 in the section headings, not in a
+// line of its own).
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -125,12 +126,16 @@ type User = ReturnType<typeof userEvent.setup>
 
 const updateButton = () => screen.getByRole('button', { name: 'Update' })
 const settingsToggle = () =>
-  screen.getByRole('button', { name: 'Stock settings' })
+  screen.getByRole('button', {
+    name: 'Stock settings (applies to every location)',
+  })
 const openSettings = (user: User) => user.click(settingsToggle())
 const consumableSwitch = () =>
   screen.getByRole('switch', { name: 'Consumable' })
 const advancedToggle = () =>
-  screen.getByRole('button', { name: 'Advanced Stock Settings' })
+  screen.getByRole('button', {
+    name: 'Advanced Stock Settings (applies to every location)',
+  })
 const trackSwitch = () =>
   screen.getByRole('switch', { name: /Track in measurement/ })
 const targetInput = (unit: string) =>
@@ -308,7 +313,9 @@ describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
 
     // Then the Advanced section is gone
     expect(
-      screen.queryByRole('button', { name: 'Advanced Stock Settings' }),
+      screen.queryByRole('button', {
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
     ).not.toBeInTheDocument()
   })
 
@@ -417,45 +424,35 @@ describe('QuickUpdateDialog — Advanced Stock Settings (Q6, Q7, Q8)', () => {
   })
 })
 
-describe('QuickUpdateDialog — the settings apply to every location (Q11)', () => {
-  const CLOUD =
-    'These settings apply to every location in this household, not only this one.'
-  const LOCAL = 'These settings apply to every location, not only this one.'
-
-  it('user reads the household line first in the Stock settings, and the section names it', async () => {
-    // Given a cloud household
+// Owner request 2026-12-06: the scope is in the section headings, the same
+// way as in the bulk edit dialog (#516). The line of decision Q11 ("These
+// settings apply to every location…") is gone, because it said the same.
+describe('QuickUpdateDialog — the headings say the settings apply to every location', () => {
+  it.each([
+    ['a cloud household', 'household' as const],
+    ['local mode', 'device' as const],
+  ])('user reads the scope in both section headings in %s, with no separate line', async (_label, scope) => {
+    // Given the dialog in this mode
     const user = userEvent.setup()
-    renderDialog(makeRice(), submitSpy(), {
-      ...EDITABLE_SETTINGS,
-      scope: 'household',
+    renderDialog(makeRice(), submitSpy(), { ...EDITABLE_SETTINGS, scope })
+
+    // When the user opens the Stock settings
+    await openSettings(user)
+
+    // Then both headings carry the scope (each finder names the full text)
+    expect(settingsToggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(advancedToggle()).toHaveAttribute('aria-expanded', 'true')
+    // And the section region is named by its heading and has no description
+    const region = screen.getByRole('region', {
+      name: 'Stock settings (applies to every location)',
     })
-
-    // When the user opens the Stock settings
-    await openSettings(user)
-
-    // Then the line shows before the first field
-    const line = screen.getByText(CLOUD)
-    expectDocumentOrder([
-      ['household line', line],
-      ['Consumable', consumableSwitch()],
-      ['Advanced', advancedToggle()],
-    ])
-    // And the section region is described by it
+    expect(region).not.toHaveAttribute('aria-describedby')
+    // And no separate scope line shows (the first field is there, so the
+    // section has rendered)
+    expect(consumableSwitch()).toBeInTheDocument()
     expect(
-      screen.getByRole('region', { name: 'Stock settings' }),
-    ).toHaveAccessibleDescription(CLOUD)
-  })
-
-  it('user reads the device line in local mode', async () => {
-    // Given local mode
-    const user = userEvent.setup()
-    renderDialog(makeRice())
-
-    // When the user opens the Stock settings
-    await openSettings(user)
-
-    // Then the line names every location, with no household
-    expect(screen.getByText(LOCAL)).toBeInTheDocument()
+      screen.queryByText(/These settings apply to every location/),
+    ).not.toBeInTheDocument()
   })
 })
 

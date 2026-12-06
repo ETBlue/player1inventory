@@ -132,7 +132,9 @@ describe('Quick edit stock settings, cloud', APP_TEST_TIMEOUT, () => {
     )
     const dialog = await screen.findByRole('dialog')
     await user.click(
-      within(dialog).getByRole('button', { name: 'Stock settings' }),
+      within(dialog).getByRole('button', {
+        name: 'Stock settings (applies to every location)',
+      }),
     )
     return { user, dialog }
   }
@@ -379,7 +381,9 @@ describe('Quick edit stock settings, cloud', APP_TEST_TIMEOUT, () => {
     )
     const dialog = await screen.findByRole('dialog')
     await user.click(
-      within(dialog).getByRole('button', { name: 'Stock settings' }),
+      within(dialog).getByRole('button', {
+        name: 'Stock settings (applies to every location)',
+      }),
     )
     await user.click(within(dialog).getByRole('switch', { name: 'Consumable' }))
     await updateAndApply(user, dialog)

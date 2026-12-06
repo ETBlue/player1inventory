@@ -178,7 +178,9 @@ export const NotConsumable: Story = {
 // Opens the folded Stock settings section, the way a person does.
 const openSettings = async () => {
   await userEvent.click(
-    await screen.findByRole('button', { name: 'Stock settings' }),
+    await screen.findByRole('button', {
+      name: 'Stock settings (applies to every location)',
+    }),
   )
 }
 
@@ -263,7 +265,8 @@ const MILK_SETTINGS = {
 
 // Settings open on a phone (owner request 2026-12-04, decision Q1): the
 // dialog body scrolls, and Cancel and Update stay at the bottom. The
-// Advanced Stock Settings section is open, under the household line.
+// Advanced Stock Settings section is open. Both headings say the settings
+// apply to every location (since 2026-12-06).
 export const SettingsOpenOnPhone: Story = {
   name: 'Stock settings — open on a phone',
   globals: { viewport: { value: 'mobile1', isRotated: false } },

@@ -209,7 +209,6 @@ export function QuickUpdateDialog({
     stored: TrackedAmounts
     shown: TrackedAmounts
   } | null>(null)
-  const sharedLineId = useId()
   const groupIdBase = useId()
 
   const [isPending, setIsPending] = useState(false)
@@ -1150,24 +1149,14 @@ export function QuickUpdateDialog({
             <Accordion type="single" collapsible className="mt-4">
               <AccordionItem value="settings" className="border-b-0">
                 <AccordionTrigger className="py-2 text-sm">
-                  {t('pantry.quickUpdate.settings.toggle')}
+                  {/* The heading says the scope (owner request 2026-12-06):
+                    the settings apply to every location. Same key as the
+                    bulk edit headings. */}
+                  {t('common.headingEveryLocation', {
+                    heading: t('pantry.quickUpdate.settings.toggle'),
+                  })}
                 </AccordionTrigger>
-                <AccordionContent
-                  className="space-y-4 pt-2"
-                  aria-describedby={sharedLineId}
-                >
-                  {/* The settings are shared by every location (owner
-                    request 2026-12-04, decision Q11). First in the section,
-                    and the section's description, so a screen reader reads
-                    it with the section. */}
-                  <p
-                    id={sharedLineId}
-                    className="text-sm text-foreground-muted"
-                  >
-                    {settingsAccess.scope === 'household'
-                      ? t('pantry.quickUpdate.settings.sharedCloud')
-                      : t('pantry.quickUpdate.settings.sharedLocal')}
-                  </p>
+                <AccordionContent className="space-y-4 pt-2">
                   {settingsAccess.showReadOnlyNote && (
                     <ReadOnlyNote
                       text={t('settings.catalogReadOnlyItem')}
@@ -1256,7 +1245,11 @@ export function QuickUpdateDialog({
                     >
                       <AccordionItem value="advanced" className="border-b-0">
                         <AccordionTrigger className="py-2 text-sm">
-                          {t('items.form.advancedStockSettingsHeading')}
+                          {t('common.headingEveryLocation', {
+                            heading: t(
+                              'items.form.advancedStockSettingsHeading',
+                            ),
+                          })}
                         </AccordionTrigger>
                         <AccordionContent className="space-y-4 pt-2">
                           <MeasurementFields

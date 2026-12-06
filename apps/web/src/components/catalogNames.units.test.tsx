@@ -205,7 +205,9 @@ describe('stock settings in the quick update dialog (catalog names)', () => {
   async function openSettings(user: ReturnType<typeof userEvent.setup>) {
     await user.click(
       screen.getByRole('button', {
-        name: t('pantry.quickUpdate.settings.toggle'),
+        name: i18n.t('common.headingEveryLocation', {
+          heading: t('pantry.quickUpdate.settings.toggle'),
+        }),
       }),
     )
   }
