@@ -288,14 +288,16 @@ describe('Activity page', () => {
     renderPage()
     expect(document.querySelector('.animate-spin')).not.toBeNull()
     expect(screen.queryByRole('list')).toBeNull()
-    expect(screen.queryByText('Nothing has happened here yet.')).toBeNull()
+    expect(
+      screen.queryByText('Nothing has happened in this household yet.'),
+    ).toBeNull()
   })
 
-  it('user sees "Nothing has happened here yet." for an empty log', () => {
+  it('user sees "Nothing has happened in this household yet." for an empty log', () => {
     setHook({ data: [] })
     renderPage()
     expect(
-      screen.getByText('Nothing has happened here yet.'),
+      screen.getByText('Nothing has happened in this household yet.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
   })

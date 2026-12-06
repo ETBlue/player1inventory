@@ -80,7 +80,7 @@ export class StockPagerPage {
   getNotStockedEmptyState(): Locator {
     // EmptyState title: items.detail.locationPager.notStockedTitle
     // → "Not stocked here" (stock.tsx:572-578)
-    return this.page.getByText('Not stocked here')
+    return this.page.getByText('Not stocked at this location')
   }
 
   getAddToLocationButton(): Locator {

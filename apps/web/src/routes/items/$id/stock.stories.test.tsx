@@ -125,7 +125,7 @@ describe('Item detail stock tab stories smoke tests', () => {
       await screen.findByRole('spinbutton', { name: /target quantity/i }),
     ).toHaveValue(4)
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).not.toBeChecked()
   })
 
@@ -186,7 +186,9 @@ describe('Item detail stock tab stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: /add to location/i }),
     ).toBeInTheDocument()
-    expect(await screen.findByText(/not stocked here/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/not stocked at this location/i),
+    ).toBeInTheDocument()
   })
 
   it('RemoveFromLocationConfirmation opens a dialog naming the item and the location', async () => {

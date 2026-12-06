@@ -283,16 +283,20 @@ function forbiddenError() {
 }
 
 // Owner decision O40 (households H6 task K.0): a stored `clear` copy deletes
-// the household's catalog and locations first, so its Copy here opens a
+// the household's catalog and locations first, so its Copy into this household opens a
 // second confirm that asks for the household name, typed exactly. This
-// presses Copy here, types the name and confirms.
+// presses Copy into this household, types the name and confirms.
 async function confirmClearCopy(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Copy into this household' }),
+  )
   await user.type(
     await screen.findByLabelText('Type Our Home to confirm'),
     'Our Home',
   )
-  await user.click(screen.getByRole('button', { name: 'Copy here' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Copy into this household' }),
+  )
 }
 
 // REWRITTEN BY CLOUD LOCATIONS PR 4b TASK 7. This file held two describes and
@@ -346,7 +350,9 @@ describe('PostLoginMigrationDialog — signing in copies the local pantry', () =
     renderDialog()
 
     // When the user accepts the import prompt
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
 
     // Then the copy asks where, with Home checked, and has not run yet
     expect(
@@ -374,7 +380,9 @@ describe('PostLoginMigrationDialog — signing in copies the local pantry', () =
     renderDialog()
 
     // When the user accepts the import prompt and the location question
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -403,7 +411,9 @@ describe('PostLoginMigrationDialog — signing in copies the local pantry', () =
     renderDialog()
 
     // When the user accepts the import prompt and the location question
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -456,7 +466,7 @@ describe('PostLoginMigrationDialog — signing in copies the local pantry', () =
     localStorage.setItem('migration-strategy', 'clear')
     vi.mocked(importCloudData).mockRejectedValueOnce(forbiddenError())
 
-    // When the user presses Copy here after sign-in, and types the name
+    // When the user presses Copy into this household after sign-in, and types the name
     const user = userEvent.setup()
     renderDialog()
     await confirmClearCopy(user)
@@ -496,7 +506,7 @@ describe('PostLoginMigrationDialog — signing in copies the local pantry', () =
       new ImportRefusedError('role'),
     )
 
-    // When the user presses Copy here after sign-in, and types the name
+    // When the user presses Copy into this household after sign-in, and types the name
     const user = userEvent.setup()
     renderDialog()
     await confirmClearCopy(user)
@@ -563,7 +573,7 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Copy here' }),
+      screen.getByRole('button', { name: 'Copy into this household' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: "Don't copy" }),
@@ -587,7 +597,7 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
       ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Copy here' }),
+      screen.getByRole('button', { name: 'Copy into this household' }),
     ).toBeInTheDocument()
   })
 
@@ -596,8 +606,10 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
     const user = userEvent.setup()
     renderDialog()
 
-    // When the owner presses Copy here
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    // When the owner presses Copy into this household
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
 
     // Then nothing is cleared or copied by that press alone
     await drain()
@@ -605,7 +617,9 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
 
     // And a field asks for the household name, and the confirm is off
     const field = await screen.findByLabelText('Type Our Home to confirm')
-    const confirm = screen.getByRole('button', { name: 'Copy here' })
+    const confirm = screen.getByRole('button', {
+      name: 'Copy into this household',
+    })
     expect(confirm).toBeDisabled()
 
     // When the name is typed with the wrong case
@@ -634,8 +648,10 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
     const user = userEvent.setup()
     renderDialog()
 
-    // When the owner presses Copy here
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    // When the owner presses Copy into this household
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
 
     // Then no name is asked for: the copy goes on to its next step
     expect(
@@ -646,12 +662,12 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
     expect(screen.queryByLabelText('Type Our Home to confirm')).toBeNull()
   })
 
-  it('user pressing Copy here has the stored copy run', async () => {
+  it('user pressing Copy into this household has the stored copy run', async () => {
     // Given the question is open for a stored `clear` copy
     const user = userEvent.setup()
     renderDialog()
 
-    // When the user presses Copy here and types the household name
+    // When the user presses Copy into this household and types the household name
     await confirmClearCopy(user)
 
     // Then the copy runs with the stored strategy
@@ -686,13 +702,15 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
     const user = userEvent.setup()
     renderDialog()
 
-    // Then the sentence says who can, and there is no Copy here
+    // Then the sentence says who can, and there is no Copy into this household
     expect(
       await screen.findByText(
         /Only the owner or a manager of this household can copy data into it/,
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Copy into this household' }),
+    ).toBeNull()
 
     // When the user presses Done
     await user.click(screen.getByRole('button', { name: 'Done' }))
@@ -708,13 +726,15 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
     setHousehold('manager')
     renderDialog()
 
-    // Then the clear sentence shows, and there is no Copy here
+    // Then the clear sentence shows, and there is no Copy into this household
     expect(
       await screen.findByText(
         /Only the owner of this household can clear it and copy data into it/,
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Copy into this household' }),
+    ).toBeNull()
   })
 
   it('nothing is shown or copied while the household is loading', async () => {
@@ -793,7 +813,7 @@ describe('PostLoginMigrationDialog — the copy question names the household', (
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Copy here' }),
+      screen.getByRole('button', { name: 'Copy into this household' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: "Don't copy" }),
@@ -814,8 +834,10 @@ describe('PostLoginMigrationDialog — the copy question names the household', (
       ),
     ).toBeInTheDocument()
 
-    // When the manager presses Copy here and picks the location
-    await user.click(screen.getByRole('button', { name: 'Copy here' }))
+    // When the manager presses Copy into this household and picks the location
+    await user.click(
+      screen.getByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -841,7 +863,9 @@ describe('PostLoginMigrationDialog — the copy question names the household', (
         /Only the owner or a manager of this household can copy data into it/,
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Copy into this household' }),
+    ).toBeNull()
 
     // When the member presses Done
     await user.click(screen.getByRole('button', { name: 'Done' }))
@@ -889,7 +913,9 @@ describe('PostLoginMigrationDialog — the copy question names the household', (
     renderDialog()
 
     // When the manager copies
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -949,7 +975,7 @@ describe('PostLoginMigrationDialog — after joining a household', () => {
 
     // Then the question comes
     expect(
-      await screen.findByRole('button', { name: 'Copy here' }),
+      await screen.findByRole('button', { name: 'Copy into this household' }),
     ).toBeInTheDocument()
   })
 
@@ -1123,8 +1149,10 @@ describe('PostLoginMigrationDialog — the copy can go into another household', 
     const user = userEvent.setup()
     renderDialog()
 
-    // When the user presses Copy here with Our Home selected
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    // When the user presses Copy into this household with Our Home selected
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
 
     // Then the page does not move, and the location question opens
     expect(
@@ -1381,7 +1409,9 @@ describe('PostLoginMigrationDialog — a spinner shows while the copy runs', () 
     await db.items.put(makeItem({ id: 'item-1', name: 'Milk' }))
     const user = userEvent.setup()
     renderDialog()
-    await user.click(await screen.findByRole('button', { name: 'Copy here' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
     await screen.findByRole('heading', { name: 'Import into which location?' })
     await user.click(screen.getByRole('button', { name: 'Import' }))
   }
@@ -1390,14 +1420,16 @@ describe('PostLoginMigrationDialog — a spinner shows while the copy runs', () 
     // Given a copy the server has not answered yet
     const copy = heldCopy()
 
-    // When the user presses Copy here and picks the location
+    // When the user presses Copy into this household and picks the location
     await startCopyHere()
 
-    // Then a spinner shows, and the question with Copy here has closed
+    // Then a spinner shows, and the question with Copy into this household has closed
     expect(await screen.findByRole('status')).toHaveAccessibleName(
       'Copying local data to cloud…',
     )
-    expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Copy into this household' }),
+    ).toBeNull()
 
     // When the copy has sent 2 of 5 batches
     await copy.progress({
@@ -1459,7 +1491,9 @@ describe('PostLoginMigrationDialog — a spinner shows while the copy runs', () 
     // Then the copy runs at once, with the spinner
     await waitFor(() => expect(importCloudData).toHaveBeenCalledTimes(1))
     expect(spinner()).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Copy into this household' }),
+    ).toBeNull()
 
     // When the copy ends, the spinner goes
     await copy.resolve()

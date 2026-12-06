@@ -64,9 +64,9 @@ describe('ShoppingIndex page stories smoke tests', () => {
   it('WithNotStockedHere sinks the unstocked vendor and no-vendor bucket below the divider', async () => {
     render(<WithNotStockedHere />)
     await waitFor(() =>
-      expect(screen.getByText(/not stocked here/i)).toHaveTextContent(
-        '2 not stocked here',
-      ),
+      expect(
+        screen.getByText(/not stocked at this location/i),
+      ).toHaveTextContent('2 not stocked at this location'),
     )
     expect(screen.getByText(/costco/i)).toBeInTheDocument()
     expect(screen.getByText(/cabin supply/i)).toBeInTheDocument()

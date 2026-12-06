@@ -32,7 +32,7 @@ describe('showSaveError', () => {
   // Only consumable items can be in a recipe or be cooked. Another tab may
   // turn an item off while this one still shows it; the refusal says why.
   const NOT_CONSUMABLE_TEXT =
-    'An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.'
+    'One of these items is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.'
 
   it('user sees why a cloud write was refused for a non-consumable item', () => {
     const err = new CombinedGraphQLErrors({

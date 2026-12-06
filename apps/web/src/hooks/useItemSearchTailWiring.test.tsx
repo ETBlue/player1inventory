@@ -382,7 +382,7 @@ describe('useItemSearchTailWiring', () => {
 
     it('user whose household role cannot be read gets neither the action nor the member note', () => {
       // Given GetHousehold failed: the action would fail at the server, and
-      // "Only an owner or manager can add it here." may be untrue (an owner)
+      // "Only an owner or manager can add it to this list." may be untrue (an owner)
       household = 'unknown'
       mockMode('cloud')
       mockActiveLocation(homeLocation)

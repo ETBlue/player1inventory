@@ -178,7 +178,9 @@ describe.each(people)('$who on the Stock tab', ({ who, role }) => {
 
     // Present first: this location's packed quantity
     expect(await screen.findByLabelText(/^packed/i)).toHaveValue(3)
-    const activeSwitch = screen.getByRole('switch', { name: 'Active here' })
+    const activeSwitch = screen.getByRole('switch', {
+      name: 'Active at this location',
+    })
 
     // Then the switch shows the stored value, and only an editor can flip it
     expect(activeSwitch).toBeChecked()

@@ -109,7 +109,7 @@ function PromptingStory() {
   return <PostLoginMigrationDialog />
 }
 
-// The owner: "Copy your offline data into Our Home?" with Copy here.
+// The owner: "Copy your offline data into Our Home?" with Copy into this household.
 export const Prompting: Story = {
   name: 'Prompting — owner, local data found, copy question open',
   decorators: [
@@ -230,9 +230,9 @@ function storedCopy(strategy: 'skip' | 'clear') {
   }
 }
 
-// The owner of the household: the question with Copy here and Don't copy.
+// The owner of the household: the question with Copy into this household and Don't copy.
 export const AskBeforeCopy: Story = {
-  name: 'AskBeforeCopy — owner, stored copy waits for Copy here',
+  name: 'AskBeforeCopy — owner, stored copy waits for Copy into this household',
   decorators: [
     (Story) => (
       <MockedProvider mocks={cloudMocks('owner')}>
@@ -243,7 +243,7 @@ export const AskBeforeCopy: Story = {
   beforeEach: storedCopy('skip'),
 }
 
-// The owner with a stored `clear` copy. Copy here opens a second confirm that
+// The owner with a stored `clear` copy. Copy into this household opens a second confirm that
 // asks for the household name, typed exactly (owner decision O40, households
 // H6 task K.0), because `clear` deletes the household's catalog and
 // locations first.
@@ -272,7 +272,7 @@ export const AskBeforeCopyShared: Story = {
   beforeEach: storedCopy('skip'),
 }
 
-// A member cannot import (decision O1): no Copy here, one button.
+// A member cannot import (decision O1): no Copy into this household, one button.
 export const MemberCannotCopy: Story = {
   name: 'MemberCannotCopy — member, only Done',
   decorators: [

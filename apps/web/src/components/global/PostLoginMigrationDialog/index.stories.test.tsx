@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as stories from './index.stories'
 
 // Freeze fetchLocalPayload on a never-resolving promise so the 'auto-importing'
-// state stays mounted long enough to assert (after Copy here in AskBeforeCopy). Without this, the hook's async
+// state stays mounted long enough to assert (after Copy into this household in AskBeforeCopy). Without this, the hook's async
 // chain (fetchLocalPayload → importCloudData → 'done') settles in a single tick
 // — fetchLocalPayload rejects against the empty test DB and the .catch jumps the
 // hook straight to 'done', closing the progress dialog before findByText can
@@ -133,7 +133,7 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
         }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Copy here' }),
+        screen.getByRole('button', { name: 'Copy into this household' }),
       ).toBeInTheDocument()
     })
 
@@ -148,7 +148,9 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
       expect(
         screen.getByText(/Only the owner or a manager of this household/),
       ).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: 'Copy into this household' }),
+      ).toBeNull()
     })
   })
 
@@ -159,7 +161,7 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
       state.role = 'owner'
     })
 
-    it('AskBeforeCopy asks by name, and Copy here starts the copy', async () => {
+    it('AskBeforeCopy asks by name, and Copy into this household starts the copy', async () => {
       state.role = 'owner'
       render(<AskBeforeCopy />)
       expect(
@@ -168,7 +170,9 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
         }),
       ).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Copy here' }))
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy into this household' }),
+      )
       expect(
         await screen.findByText('Copying local data to cloud…'),
       ).toBeInTheDocument()
@@ -183,11 +187,15 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
       localStorage.setItem('migration-strategy', 'clear')
       render(<AskBeforeClear />)
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Copy here' }))
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Copy into this household' }),
+      )
       expect(
         await screen.findByLabelText('Type Our Home to confirm'),
       ).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Copy here' })).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'Copy into this household' }),
+      ).toBeDisabled()
     })
 
     it('AskBeforeCopyShared says the household is shared', async () => {
@@ -204,7 +212,9 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
       expect(
         await screen.findByText(/Only the owner or a manager/),
       ).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Copy here' })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: 'Copy into this household' }),
+      ).toBeNull()
     })
   })
 
@@ -249,7 +259,9 @@ describe('PostLoginMigrationDialog stories smoke tests', () => {
       expect(
         screen.getByRole('radio', { name: 'Our Home (Owner)' }),
       ).toBeChecked()
-      expect(screen.getByRole('button', { name: 'Copy here' })).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: 'Copy into this household' }),
+      ).toBeEnabled()
     })
   })
 })

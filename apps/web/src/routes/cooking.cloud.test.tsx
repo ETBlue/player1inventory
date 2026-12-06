@@ -256,7 +256,7 @@ describe('Use (Cooking) Page — cloud mode', () => {
 
     // Then the availability line counts it as stocked here
     await waitFor(() =>
-      expect(screen.getByText('1 / 1 here')).toBeInTheDocument(),
+      expect(screen.getByText('1 / 1 at this location')).toBeInTheDocument(),
     )
 
     // And the recipe checkbox is never disabled in cloud mode
@@ -294,7 +294,7 @@ describe('Use (Cooking) Page — cloud mode', () => {
     const coldBrew = screen.getByLabelText('Cold Brew')
 
     // And the divider counts exactly the one that sank
-    const divider = screen.getByText(/1 not stocked here/i)
+    const divider = screen.getByText(/1 not stocked at this location/i)
 
     // And Pasta is above it while Cold Brew is below
     expect(pasta.compareDocumentPosition(divider)).toBe(

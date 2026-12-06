@@ -264,7 +264,7 @@ test('user can view cooking page without accessibility violations', async ({
   // an empty page
   await page.goto('/cooking')
   await page.waitForLoadState('networkidle')
-  await expect(page.getByText('0 / 2 here')).toBeVisible()
+  await expect(page.getByText('0 / 2 at this location')).toBeVisible()
 
   // When axe scans the page for accessibility violations
   await injectAxe(page)
@@ -1453,7 +1453,7 @@ test.describe('dark mode a11y', () => {
     // unavailable card has rendered
     await page.goto('/cooking')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByText('0 / 2 here')).toBeVisible()
+    await expect(page.getByText('0 / 2 at this location')).toBeVisible()
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)
@@ -2073,7 +2073,7 @@ test.describe('mobile viewport a11y', () => {
     // unavailable card has rendered
     await page.goto('/cooking')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByText('0 / 2 here')).toBeVisible()
+    await expect(page.getByText('0 / 2 at this location')).toBeVisible()
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)

@@ -75,7 +75,7 @@ vi.mock('sonner', async (importOriginal) => {
 
 const SAVE_FAILED = 'Could not save the change. Please try again.'
 const NOT_CONSUMABLE =
-  'An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.'
+  'One of these items is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.'
 
 describe('Recipes Tab', () => {
   let queryClient: QueryClient

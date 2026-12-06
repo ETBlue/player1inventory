@@ -118,7 +118,7 @@ describe('Members page stories smoke tests', () => {
     onTestFinished(cloudRoleStorySetup())
     await LastPersonLeaves.run()
     expect(screen.getByRole('alertdialog')).toHaveTextContent(
-      'You are the last person here. Leaving deletes the household and everything in it.',
+      'You are the last person in this household. Leaving deletes the household and everything in it.',
     )
   })
 })

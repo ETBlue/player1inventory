@@ -165,7 +165,8 @@ describe('QuickUpdateDialog — phone scroll (Q1)', () => {
 // Q2, changed later on 2026-12-04: the control is a switch, the same as on
 // the item Stock tab (`ActiveHereSwitch`), not a checkbox.
 describe('QuickUpdateDialog — Active here switch (Q2)', () => {
-  const activeBox = () => screen.getByRole('switch', { name: 'Active here' })
+  const activeBox = () =>
+    screen.getByRole('switch', { name: 'Active at this location' })
 
   it('user sees a switch, with no description, below the refill threshold', () => {
     // Given an active item
@@ -175,13 +176,13 @@ describe('QuickUpdateDialog — Active here switch (Q2)', () => {
     expect(activeBox()).toBeChecked()
     expect(activeBox()).not.toHaveAccessibleDescription()
     expect(
-      screen.queryByRole('checkbox', { name: 'Active here' }),
+      screen.queryByRole('checkbox', { name: 'Active at this location' }),
     ).not.toBeInTheDocument()
     // And it comes after the refill threshold, outside the steppers' grid
     expectDocumentOrder([
       ['Target', targetInput('bag')],
       ['Refill', refillInput('bag')],
-      ['Active here', activeBox()],
+      ['Active at this location', activeBox()],
     ])
     // (start at the switch's parent, as the control may carry its own
     // layout classes)
@@ -195,7 +196,7 @@ describe('QuickUpdateDialog — Active here switch (Q2)', () => {
     renderDialog(makeItem({ isActive: true }), onSubmit)
 
     // When the user clicks the label and presses Update
-    await user.click(screen.getByText('Active here'))
+    await user.click(screen.getByText('Active at this location'))
     await user.click(updateButton())
 
     // Then the save carries isActive false

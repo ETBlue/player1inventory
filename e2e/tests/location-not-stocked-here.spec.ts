@@ -247,7 +247,7 @@ test.describe('location-scoped group lists — items not stocked here', () => {
       // assertions below place the other two above the line, so "1" is pinned
       // to the set of groups that actually sank.
       const divider = pantry.getNotStockedHereDivider()
-      await expect(divider).toHaveText('1 not stocked here')
+      await expect(divider).toHaveText('1 not stocked at this location')
 
       // And it renders BELOW the divider
       await expectInDocumentOrder(divider, pantry.getGroupCard(elsewhere))
@@ -279,7 +279,7 @@ test.describe('location-scoped group lists — items not stocked here', () => {
     // And the divider counts exactly it — the list holds three cards (Costco,
     // Bodega and the "No vendor" bucket, which has Bread stocked here)
     const divider = shopping.getNotStockedHereDivider()
-    await expect(divider).toHaveText('1 not stocked here')
+    await expect(divider).toHaveText('1 not stocked at this location')
 
     // And it renders BELOW the divider
     await expectInDocumentOrder(
@@ -319,7 +319,7 @@ test.describe('location-scoped group lists — items not stocked here', () => {
     // And the divider counts exactly it — cooking has no unfiled bucket, so the
     // list is just the two seeded recipes
     const divider = cooking.getNotStockedHereDivider()
-    await expect(divider).toHaveText('1 not stocked here')
+    await expect(divider).toHaveText('1 not stocked at this location')
 
     // And it renders BELOW the divider
     await expectInDocumentOrder(

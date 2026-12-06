@@ -968,7 +968,7 @@ describe('Item Recipes tab - the Save (cloud)', () => {
     // Then the write was sent, and a message says why nothing was saved
     expect(
       await screen.findByText(
-        'An item here is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.',
+        'One of these items is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.',
       ),
     ).toBeInTheDocument()
     expect(cloudServer.calls.useSetItemRecipesMutation).toHaveLength(1)

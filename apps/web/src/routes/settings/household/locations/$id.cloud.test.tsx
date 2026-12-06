@@ -473,7 +473,9 @@ describe('location people page — who sees what', () => {
       within(page).queryByRole('button', { name: 'Add person' }),
     ).toBeNull()
     expect(within(page).queryByRole('button', { name: /^Rename/ })).toBeNull()
-    expect(within(page).queryByText(/already has a role here/)).toBeNull()
+    expect(
+      within(page).queryByText(/already has a role at this location/),
+    ).toBeNull()
   })
 
   it('location organizer sees only participant and viewer as choices', async () => {
@@ -616,7 +618,7 @@ describe('location people page — Add person', () => {
     const page = await main()
     expect(
       await within(page).findByText(
-        'Everyone in this household already has a role here.',
+        'Everyone in this household already has a role at this location.',
       ),
     ).toBeInTheDocument()
     expect(

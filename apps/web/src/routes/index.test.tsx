@@ -971,7 +971,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
     })
 
     // And the tail is empty, so the empty-state block is reached
-    expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/not stocked at this location/),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
     // Then both lines of the SEARCH empty state render
@@ -1010,7 +1012,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       // Then it is offered under the not-stocked-here divider, not the main
       // list — the flat pantry has no bucket 2, so this is the only tail
       // section it ever shows
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
     })
 
@@ -1035,7 +1039,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       // stocked-here item, so bucket 1 IS bucket 2 and there is no separate
       // "not in this list" step to pass through first
       await waitFor(() => {
-        expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/not stocked at this location/),
+        ).not.toBeInTheDocument()
       })
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
       expect(
@@ -1059,7 +1065,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // Then Create is suppressed — pressing it would mint a second global
       // Item that then follows the user to every location
-      await screen.findByText('1 not stocked here')
+      await screen.findByText('1 not stocked at this location')
       expect(
         screen.queryByRole('button', { name: 'Create item' }),
       ).not.toBeInTheDocument()
@@ -1100,7 +1106,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // Then bucket 3 still renders — the empty-pantry CTA must not win
       // ahead of the tail just because nothing is stocked here
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
       expect(
         screen.queryByText(/your pantry is empty/i),
@@ -1180,7 +1188,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('heading', { name: 'Milk Substitute' }),
       ).toBeInTheDocument()
@@ -1250,7 +1260,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // When the user searches for milk
       await openSearch(user, 'milk')
-      expect(await screen.findByText('2 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('2 not stocked at this location'),
+      ).toBeInTheDocument()
 
       // Then the two bucket-3 rows render in the chosen DESCENDING order —
       // asserted as a SEQUENCE, not as presence
@@ -1283,7 +1295,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'milk')
 
       // Then it is offered under "not stocked here", not the shelf's own list
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
 
       // And the empty state is gone — the shelf holds no items, so its count
@@ -1325,7 +1339,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('zzz')
 
       // Then the tail is empty...
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // ...and the content pane is NOT blank: with no tail to suppress it,
@@ -1380,7 +1396,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // And the tail is empty: both buckets hold only items whose name
       // contains the query, so a query matching nothing empties both
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane is NOT blank — it carries the no-match message
@@ -1499,7 +1517,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // And the tail is empty: both buckets hold only items whose name
       // contains the query, so a query matching nothing empties both
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane carries the UNSORTED search wording
@@ -1561,7 +1581,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       })
       expect(addToShelfButton).toBeInTheDocument()
       await waitFor(() => {
-        expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/not stocked at this location/),
+        ).not.toBeInTheDocument()
       })
       const shelfAfterFirstPress = await db.shelves.get(shelf.id)
       expect(shelfAfterFirstPress?.itemIds ?? []).not.toContain(milk.id)
@@ -1603,7 +1625,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // Then it is offered under "not stocked here" — membership alone does
       // not put it in the shelf's own list without local stock
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       const addToLocationButton = screen.getByRole('button', {
         name: 'Add to My Home: Milk',
       })
@@ -1619,7 +1643,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       // same render — checking them in two separate waits can catch the
       // transient render where only one has refetched.
       await waitFor(() => {
-        expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/not stocked at this location/),
+        ).not.toBeInTheDocument()
         expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
       })
       expect(
@@ -1706,7 +1732,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // Then bucket 3 is unaffected by the shelf's filter type — it is
       // group-agnostic
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Chips' }),
       ).toBeInTheDocument()
@@ -1740,7 +1768,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'frozen')
 
       // Then bucket 3 still renders — Add to {location} is group-agnostic
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Frozen Peas' }),
       ).toBeInTheDocument()
@@ -1892,7 +1922,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // When the user searches for milk
       await openSearch(user, 'milk')
-      expect(await screen.findByText('2 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('2 not stocked at this location'),
+      ).toBeInTheDocument()
 
       // Then the two bucket-3 rows render in the chosen DESCENDING order
       const rows = await screen.findAllByRole('button', {
@@ -1944,7 +1976,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'milk')
 
       // Then Milk Substitute is offered as a bucket-3 row
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', {
           name: 'Add to My Home: Milk Substitute',
@@ -1987,7 +2021,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'milk')
 
       // Then it is offered under "not stocked here", with the location action
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Milk' }),
       ).toBeInTheDocument()
@@ -2031,7 +2067,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('zzz')
 
       // Then the tail is empty...
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // ...and the content pane is NOT blank: with no tail to suppress it,
@@ -2081,7 +2119,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // And the tail is empty: both buckets hold only items whose name
       // contains the query, so a query matching nothing empties both
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane is NOT blank — it carries the no-match message
@@ -2136,7 +2176,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // And the tail is empty: both buckets hold only items whose name
       // contains the query, so a query matching nothing empties both
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane carries the UNSORTED wording
@@ -2208,7 +2250,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
         expect(milkAfterSecondPress?.vendorIds ?? []).toContain(vendor.id)
       })
       await waitFor(() => {
-        expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/not stocked at this location/),
+        ).not.toBeInTheDocument()
         expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
       })
       expect(
@@ -2253,7 +2297,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       // Then exactly ONE row sits in each tail bucket — Milk Powder, which
       // the page already renders, is subtracted from both
       expect(await screen.findByText('1 not in this list')).toBeInTheDocument()
-      expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        screen.getByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Apply Costco: Milk' }),
       ).toBeInTheDocument()
@@ -2310,7 +2356,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       ).not.toBeInTheDocument()
 
       // And bucket 3 is unaffected — "Add to {location}" is group-agnostic
-      expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        screen.getByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Milk Water' }),
       ).toBeInTheDocument()
@@ -2340,7 +2388,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'milk')
 
       // Then bucket 3 still renders — it does not depend on the vendor
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Milk Water' }),
       ).toBeInTheDocument()
@@ -2412,7 +2462,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // When the user searches for milk
       await openSearch(user, 'milk')
-      expect(await screen.findByText('2 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('2 not stocked at this location'),
+      ).toBeInTheDocument()
 
       // Then the two bucket-3 rows render in the chosen DESCENDING order
       const rows = await screen.findAllByRole('button', {
@@ -2445,7 +2497,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'milk')
 
       // Then it is offered under "not stocked here", with the location action
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Milk' }),
       ).toBeInTheDocument()
@@ -2489,7 +2543,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.getByPlaceholderText(/search items/i)).toHaveValue('zzz')
 
       // Then the tail is empty...
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // ...and the content pane is NOT blank: with no tail to suppress it,
@@ -2541,7 +2597,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // And the tail is empty: both buckets hold only items whose name
       // contains the query, so a query matching nothing empties both
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane is NOT blank — it carries the no-match message
@@ -2599,7 +2657,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
 
       // And the tail is empty: both buckets hold only items whose name
       // contains the query, so a query matching nothing empties both
-      expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/not stocked at this location/),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane carries the UNSORTED wording
@@ -2682,7 +2742,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       // And both tail sections clear — Milk is now stocked here AND in the
       // recipe, so the page's own list renders it
       await waitFor(() => {
-        expect(screen.queryByText(/not stocked here/)).not.toBeInTheDocument()
+        expect(
+          screen.queryByText(/not stocked at this location/),
+        ).not.toBeInTheDocument()
         expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
       })
       expect(
@@ -2734,7 +2796,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       // Then exactly ONE row sits in each tail bucket — Milk Powder, which
       // the page already renders, is subtracted from both
       expect(await screen.findByText('1 not in this list')).toBeInTheDocument()
-      expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        screen.getByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to recipe: Milk' }),
       ).toBeInTheDocument()
@@ -2808,7 +2872,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       ).not.toBeInTheDocument()
 
       // And bucket 3 is unaffected — "Add to {location}" is group-agnostic
-      expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        screen.getByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Milk Water' }),
       ).toBeInTheDocument()
@@ -2838,7 +2904,9 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       await openSearch(user, 'milk')
 
       // Then bucket 3 still renders — it does not depend on the recipe
-      expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+      expect(
+        await screen.findByText('1 not stocked at this location'),
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Milk Water' }),
       ).toBeInTheDocument()

@@ -232,10 +232,10 @@ describe('ActivityList', () => {
     ])
   })
 
-  it('user sees an empty list as "Nothing has happened here yet."', () => {
+  it('user sees an empty list as "Nothing has happened in this household yet."', () => {
     render(<ActivityList entries={[]} />)
     expect(
-      screen.getByText('Nothing has happened here yet.'),
+      screen.getByText('Nothing has happened in this household yet.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('listitem')).toBeNull()
   })

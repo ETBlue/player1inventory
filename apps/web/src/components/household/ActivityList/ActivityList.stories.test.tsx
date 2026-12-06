@@ -32,7 +32,7 @@ describe('ActivityList stories smoke tests', () => {
   it('Empty says nothing has happened yet', () => {
     render(<Empty />)
     expect(
-      screen.getByText('Nothing has happened here yet.'),
+      screen.getByText('Nothing has happened in this household yet.'),
     ).toBeInTheDocument()
   })
 })

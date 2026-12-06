@@ -130,7 +130,7 @@ export function isCopyPromptPausedPath(pathname: string): boolean {
 export type MigrationState =
   | 'idle'
   // "Copy your offline data into {household}?" is open (owner decision
-  // O22-A). A stored strategy waits here for Copy here or Don't copy.
+  // O22-A). A stored strategy waits here for Copy into this household or Don't copy.
   | 'confirming'
   | 'prompting'
   | 'conflict'
@@ -232,7 +232,7 @@ export type MigrationInput = MigrationAuth & {
  *
  * Both copy questions read this so they never offer a copy the server will
  * refuse: the stored copy's (owner decision O22-A) with its stored strategy,
- * and the one with no stored strategy with `skip`, the strategy its Copy here
+ * and the one with no stored strategy with `skip`, the strategy its Copy into this household
  * runs (docs/global/bugs/2026-11-19-bug-manual-import-names-no-household.md).
  * The server still checks; this only picks what the dialog shows.
  */
@@ -322,7 +322,7 @@ export function usePostLoginMigration({
   // A refresh mounts the hook again with a fresh ref, so the user can retry.
   const importStarted = useRef(false)
   // `true` while `importData` or `chooseLocation` runs a copy. A second press
-  // of Copy here or Import, before React has closed the dialog, returns at
+  // of Copy into this household or Import, before React has closed the dialog, returns at
   // once instead of starting a second copy (issue #402).
   const copyRunning = useRef(false)
 
@@ -414,14 +414,14 @@ export function usePostLoginMigration({
     householdRole,
   ])
 
-  // Copy here. Runs the stored copy, as it ran before the confirm existed:
+  // Copy into this household. Runs the stored copy, as it ran before the confirm existed:
   // "Import into which location?" for `skip` and `replace`, none for `clear`.
   function confirmCopy() {
     if (waiting === null) return
     runStoredCopy(waiting)
   }
 
-  // The stored copy, into the household the page shows. Called by Copy here,
+  // The stored copy, into the household the page shows. Called by Copy into this household,
   // and by the effect after the page moved to the household the person chose.
   function runStoredCopy(storedStrategy: ImportStrategy) {
     setWaiting(null)
@@ -469,7 +469,7 @@ export function usePostLoginMigration({
   // The page moves there first; the copy runs after the reload (see
   // `COPY_INTO_HOUSEHOLD_KEY`). Nothing is copied before the move. The
   // strategy is the stored one, or `skip` for the question with no stored
-  // strategy (what its Copy here runs); it is stored for the reload.
+  // strategy (what its Copy into this household runs); it is stored for the reload.
   //
   // `beforeSwitch` runs after the server has answered, so nothing is stored
   // for a refused move. When the move fails after that (the cache could not
