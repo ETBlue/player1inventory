@@ -71,7 +71,7 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 ### The settings button is always the right-most control
 
-**A settings button in a top bar is always the right-most control of row 1.** It comes after Cancel, Done, Add and every other action. So a person finds it in the same place on every page, and Tab reaches it last.
+**A settings button in a top bar is always the right-most control of row 1.** It comes after Cancel, Done, Add, Save and every other action. So a person finds it in the same place on every page, and Tab reaches it last.
 
 | Page | Settings button | Goes to |
 |---|---|---|
@@ -80,6 +80,7 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 | Shopping (`/shopping`) | **Manage vendors** | the vendor list |
 | a shopping cart (`/shopping/$vendorId`) | **Vendor settings** (not on the "No vendor" cart) | the vendor's settings page |
 | Cooking (`/cooking`) | **Manage recipes** | the recipe list |
+| an item's Tags, Vendors and Recipes tabs (`/items/$id/tags`, `/vendors`, `/recipes`) | **Manage tags**, **Manage vendors**, **Manage recipes**, after **Save** | the Settings list of that kind |
 
 - An icon button (`Settings` icon) with its name in `aria-label`. The Pantry group lists also show the text from `lg` up.
 - Every role sees it. The settings pages are read-only for a household member.
