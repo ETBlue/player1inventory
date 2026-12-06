@@ -482,6 +482,54 @@ describe('QuickUpdateDialog — the stock numbers say they apply to this locatio
   })
 })
 
+// Owner request 2026-12-06: every item form section heading looks the same,
+// folding or not: left-aligned, `text-sm font-medium`, and a line above it
+// when content comes before it. A folding one also has its chevron.
+describe('QuickUpdateDialog — the section headings look alike', () => {
+  it('user sees the location heading with no line, and a line above each folding heading', async () => {
+    // Given the dialog, with the Stock settings opened (Advanced opens too)
+    const user = userEvent.setup()
+    renderDialog(makeItem())
+    await openSettings(user)
+
+    // Then the first heading is left-aligned with no line above it
+    const atHere = screen.getByRole('heading', {
+      level: 3,
+      name: 'At Home (only this location)',
+    })
+    expect(atHere).toHaveClass('text-left', 'text-sm', 'font-medium')
+    expect(atHere).not.toHaveClass('border-t')
+    // And each folding heading has the same look, plus a line above it
+    for (const toggle of [settingsToggle(), advancedToggle()]) {
+      expect(toggle).toHaveClass(
+        'text-left',
+        'text-sm',
+        'font-medium',
+        'border-t',
+        'border-accessory-emphasized',
+      )
+    }
+  })
+
+  it('user sees a line above each group heading in the confirm', async () => {
+    // Given the confirm, after a package unit change
+    const user = userEvent.setup()
+    renderDialog(makeItem())
+    await openSettings(user)
+    await user.clear(screen.getByLabelText('Package Unit'))
+    await user.type(screen.getByLabelText('Package Unit'), 'box')
+    await user.click(updateButton())
+
+    // Then the group heading follows the confirm sentence, with a line
+    expect(
+      within(confirmDialog()).getByRole('heading', {
+        level: 3,
+        name: 'Stock Settings (applies to every location)',
+      }),
+    ).toHaveClass('text-left', 'border-t')
+  })
+})
+
 // Owner request 6 (2026-12-04): "instead of listing every field plainly,
 // write the content in field group with list like 'stock settings (...
 // unordered list of fields)' 'advanced stock settings (... ul of fields)'".

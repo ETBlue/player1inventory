@@ -785,7 +785,7 @@ export function ItemForm({
               it lives on the Info tab; the Stock tab holds only the
               per-location numbers. The heading says so (owner request
               2026-12-06), like the bulk edit and quick edit dialogs. */}
-          <SectionHeading as="h2" className="pt-2">
+          <SectionHeading as="h2">
             {t('common.headingEveryLocation', {
               heading: t('items.form.stockSettingsHeading'),
             })}
@@ -841,7 +841,7 @@ export function ItemForm({
               expiry. The values stay in the form and are saved unchanged. */}
           {consumable && (
             <>
-              <SectionHeading as="h2" className="pt-2">
+              <SectionHeading as="h2">
                 {t('common.headingEveryLocation', {
                   heading: t('items.form.advancedStockSettingsHeading'),
                 })}
@@ -893,7 +893,8 @@ export function ItemForm({
           {/* Every field below is kept per location (`ItemStock`), so the
               heading names the location (owner request 2026-12-06). */}
           {stockLocationName !== undefined && (
-            <SectionHeading as="h2" className="pb-2">
+            // A line above only when the Info section comes before it
+            <SectionHeading as="h2" lineAbove={showInfo} className="pb-2">
               {t('common.headingAtLocation', {
                 location: stockLocationName,
               })}

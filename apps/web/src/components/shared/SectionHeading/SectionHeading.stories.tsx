@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { SectionHeading } from '.'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
+import { cn } from '@/lib/utils'
+import { SectionHeading, sectionHeadingClassName } from '.'
 
 const meta = {
   title: 'Components/Shared/SectionHeading',
@@ -42,4 +49,42 @@ export const WithNewMark: Story = {
       </>
     ),
   },
+}
+
+// The first heading of a form or dialog: nothing comes before it, so no
+// line above it.
+export const FirstHeading: Story = {
+  args: {
+    lineAbove: false,
+    children: 'At my Garage (only this location)',
+  },
+}
+
+// Both kinds in one form, as in the quick edit dialog: the first heading
+// with no line, then a folding heading with the same look, a line above
+// and a chevron, and a heading inside it.
+export const FormWithBothKinds: Story = {
+  args: { children: 'unused' },
+  render: () => (
+    <div className="max-w-md space-y-4">
+      <SectionHeading lineAbove={false} className="pb-2">
+        At my Garage (only this location)
+      </SectionHeading>
+      <p className="text-sm">Packed, Unpacked, Target, Refill…</p>
+      <Accordion type="single" collapsible defaultValue="settings">
+        <AccordionItem value="settings" className="border-b-0">
+          <AccordionTrigger className={cn('py-2', sectionHeadingClassName())}>
+            Stock settings (applies to every location)
+          </AccordionTrigger>
+          <AccordionContent className="space-y-4 pt-2">
+            <p className="text-sm">Consumable, Package Unit…</p>
+            <SectionHeading>
+              Advanced Stock Settings (applies to every location)
+            </SectionHeading>
+            <p className="text-sm">Track in measurement…</p>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  ),
 }

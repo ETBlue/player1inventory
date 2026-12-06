@@ -906,7 +906,8 @@ export function NewItemDialog({
               heading says it applies to every location (owner request
               2026-12-06; design guide *Forms › Section headings*). */}
           {showSections && (
-            <SectionHeading className="pt-2">
+            // The first heading of the dialog: no line above it
+            <SectionHeading lineAbove={false} className="pt-2">
               {t('common.headingEveryLocation', {
                 heading: t('items.addDialog.infoHeading'),
               })}
@@ -1092,7 +1093,7 @@ export function NewItemDialog({
           </div>
           {showSections && (
             <>
-              <SectionHeading className="pt-2">
+              <SectionHeading>
                 {t('common.headingEveryLocation', {
                   heading: t('items.form.stockSettingsHeading'),
                 })}
@@ -1160,7 +1161,7 @@ export function NewItemDialog({
               )}
               {showTagsSection && (
                 <>
-                  <SectionHeading className="pt-2">
+                  <SectionHeading>
                     {t('common.headingEveryLocation', {
                       heading: t('items.addDialog.tagsHeading'),
                     })}

@@ -151,10 +151,12 @@ function TagsTab() {
         </div>
       ) : (
         <div className="space-y-3">
-          {sortRowsByName(tagTypes, language).map((tagType) => (
+          {sortRowsByName(tagTypes, language).map((tagType, index) => (
             <TagTypeSection
               key={tagType.id}
               tagType={tagType}
+              // The first tag type has nothing above it: no line
+              lineAbove={index > 0}
               shownIds={draft.shown}
               onToggle={toggleTag}
               onAddTag={canEditCatalog ? setAddTagDialog : undefined}

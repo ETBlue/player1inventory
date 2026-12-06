@@ -133,15 +133,20 @@ describe('BulkEditDialog', () => {
     expect(targetEnd?.childNodes).toHaveLength(0)
   })
 
-  it('user sees the three section headings centered between two lines', () => {
+  it('user sees the three section headings left-aligned, with a line above each one but the first', () => {
     renderDialog({ items: DIFFERENT })
+    const heading = (name: string) =>
+      screen.getByRole('heading', { level: 3, name })
+    // The first heading has nothing above it: no line
+    const first = heading('At Home (only this location)')
+    expect(first).toHaveClass('text-left')
+    expect(first).not.toHaveClass('border-t')
+    // The later headings follow the fields above them: a line each
     for (const name of [
-      'At Home (only this location)',
       'Stock Settings (applies to every location)',
       'Advanced Stock Settings (applies to every location)',
     ]) {
-      const heading = screen.getByRole('heading', { level: 3, name })
-      expect(heading.parentElement).toHaveClass('grid-cols-[1fr_auto_1fr]')
+      expect(heading(name)).toHaveClass('text-left', 'border-t')
     }
   })
 
@@ -509,6 +514,18 @@ describe('BulkEditDialog', () => {
       }),
     ).toBeInTheDocument()
     expect(within(confirm).queryByText('In every location.')).toBeNull()
+    // The confirm sentence comes first, so every group heading has a line
+    // above it (owner request 2026-12-06)
+    for (const name of [
+      'At Home (only this location)',
+      'Stock Settings (applies to every location)',
+      'Items',
+    ]) {
+      expect(within(confirm).getByRole('heading', { name })).toHaveClass(
+        'text-left',
+        'border-t',
+      )
+    }
     // The names: the first 10, then "and 2 more"
     const names = within(confirm).getByRole('list', { name: 'Items' })
     expect(within(names).getAllByRole('listitem')).toHaveLength(11)

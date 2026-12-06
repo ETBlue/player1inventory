@@ -656,7 +656,8 @@ export function BulkEditDialog({
 
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-6">
             <section className="space-y-3">
-              <SectionHeading>
+              {/* The first heading of the dialog: no line above it */}
+              <SectionHeading lineAbove={false}>
                 {t('common.headingAtLocation', {
                   location: access.locationName,
                 })}
@@ -1013,11 +1014,13 @@ export function BulkEditDialog({
                   </span>
                   {atLocationChanged.length > 0 && (
                     <div>
-                      <h3 className="font-medium text-foreground">
+                      {/* The confirm sentence comes first, so every group
+                        heading has a line above it */}
+                      <SectionHeading className="text-foreground">
                         {t('common.headingAtLocation', {
                           location: confirmLocationName,
                         })}
-                      </h3>
+                      </SectionHeading>
                       <ul className="list-disc pl-5">
                         {atLocationChanged.map(([field, key]) => (
                           <li key={field}>{t(key)}</li>
@@ -1032,11 +1035,11 @@ export function BulkEditDialog({
                   )}
                   {catalogGroups.map((group) => (
                     <div key={group.headingKey}>
-                      <h3 className="font-medium text-foreground">
+                      <SectionHeading className="text-foreground">
                         {t('common.headingEveryLocation', {
                           heading: t(group.headingKey),
                         })}
-                      </h3>
+                      </SectionHeading>
                       <ul className="list-disc pl-5">
                         {group.fieldKeys.map((key) => (
                           <li key={key}>{t(key)}</li>
@@ -1052,12 +1055,12 @@ export function BulkEditDialog({
                     </span>
                   )}
                   <div>
-                    <h3
+                    <SectionHeading
                       id={namesHeadingId}
-                      className="font-medium text-foreground"
+                      className="text-foreground"
                     >
                       {t('pantry.bulkEdit.itemsHeading')}
-                    </h3>
+                    </SectionHeading>
                     <ul
                       aria-labelledby={namesHeadingId}
                       className="list-disc pl-5"

@@ -6,39 +6,58 @@ interface SectionHeadingProps {
   as?: 'h2' | 'h3'
   /** Put on the heading, so a control can name it in `aria-labelledby` */
   id?: string
-  /** The spacing of the row: `pt-2` in item forms, `my-2` in lists */
+  /**
+   * A line above the heading. `true` by default. Pass `false` for the
+   * FIRST heading of a form or dialog: nothing comes before it, so it needs
+   * no line.
+   */
+  lineAbove?: boolean
+  /** Extra classes on the heading, for example the space around it */
   className?: string
   children: ReactNode
 }
 
 /**
- * A section heading that does NOT fold: centered, with a line on each side
- * (the item Info tab, the bulk edit dialog). A heading that folds is a
- * left-aligned accordion trigger instead. See the design guide,
- * *Forms › Section headings*.
+ * The look of every section heading in a form: left-aligned, `text-sm
+ * font-medium`, and a line above it when content comes before it. A folding
+ * heading (an accordion trigger) uses the same classes and adds its chevron.
+ * See the design guide, *Forms › Section headings*.
  *
  * The heading is NOT `uppercase`. It can hold a location name ("At My Garage
- * (only this location)"), and a location name shows as stored. A caller that
- * puts a tag type name in it wraps that name in a `capitalize` span.
+ * (only this location)"), and a location name shows as stored.
+ */
+export function sectionHeadingClassName({
+  lineAbove = true,
+}: {
+  lineAbove?: boolean
+} = {}) {
+  return cn(
+    'text-left text-sm font-medium',
+    lineAbove && 'border-t border-accessory-emphasized pt-3',
+  )
+}
+
+/**
+ * A section heading that does NOT fold (the item Info and Stock tabs, Add
+ * Item, bulk edit and its confirm, the quick edit dialog). A heading that
+ * folds is an accordion trigger with `sectionHeadingClassName()`.
+ *
+ * A caller that puts a tag type name in it wraps that name in a
+ * `capitalize` span.
  */
 export function SectionHeading({
   as: Heading = 'h3',
   id,
+  lineAbove = true,
   className,
   children,
 }: SectionHeadingProps) {
   return (
-    <div
-      className={cn(
-        'grid grid-cols-[1fr_auto_1fr] gap-4 items-center',
-        className,
-      )}
+    <Heading
+      id={id}
+      className={cn(sectionHeadingClassName({ lineAbove }), className)}
     >
-      <div className="h-px bg-accessory-emphasized" />
-      <Heading id={id} className="text-sm font-medium">
-        {children}
-      </Heading>
-      <div className="h-px bg-accessory-emphasized" />
-    </div>
+      {children}
+    </Heading>
   )
 }

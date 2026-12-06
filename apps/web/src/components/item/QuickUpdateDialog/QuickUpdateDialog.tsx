@@ -17,6 +17,10 @@ import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
+  SectionHeading,
+  sectionHeadingClassName,
+} from '@/components/shared/SectionHeading'
+import {
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -72,6 +76,7 @@ import {
   type TrackedQuantities,
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
+import { cn } from '@/lib/utils'
 import type { ExpirationMode, LocalizedNames, PantryItem } from '@/types'
 import { isConsumable, isStockActive } from '@/types'
 
@@ -805,15 +810,15 @@ export function QuickUpdateDialog({
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1">
             {/* The stock numbers and Active here are kept per location, so
               their heading names the location (owner request 2026-12-06).
-              Left-aligned and the same size as the Stock settings trigger
-              below it, so the dialog's headings look alike; it has no
-              chevron because it does not fold. An `h3`, like the
-              triggers (Radix's accordion header). */}
-            <h3 className="pb-2 text-sm font-medium">
+              The same look as the folding triggers below it (they use
+              `sectionHeadingClassName`), with no chevron because it does not
+              fold. The first heading of the dialog, so no line above it. An
+              `h3`, like the triggers (Radix's accordion header). */}
+            <SectionHeading lineAbove={false} className="pb-2">
               {t('common.headingAtLocation', {
                 location: settingsAccess.locationName,
               })}
-            </h3>
+            </SectionHeading>
             <StockNumberGrid>
               {/* ONE grid for the whole body, the progress bar included. The
                 label column and the stepper column have to line up above AND
@@ -1159,7 +1164,9 @@ export function QuickUpdateDialog({
               it is opened. */}
             <Accordion type="single" collapsible className="mt-4">
               <AccordionItem value="settings" className="border-b-0">
-                <AccordionTrigger className="py-2 text-sm">
+                <AccordionTrigger
+                  className={cn('py-2', sectionHeadingClassName())}
+                >
                   {/* The heading says the scope (owner request 2026-12-06):
                     the settings apply to every location. Same key as the
                     bulk edit headings. */}
@@ -1255,7 +1262,9 @@ export function QuickUpdateDialog({
                       defaultValue="advanced"
                     >
                       <AccordionItem value="advanced" className="border-b-0">
-                        <AccordionTrigger className="py-2 text-sm">
+                        <AccordionTrigger
+                          className={cn('py-2', sectionHeadingClassName())}
+                        >
                           {t('common.headingEveryLocation', {
                             heading: t(
                               'items.form.advancedStockSettingsHeading',
@@ -1384,16 +1393,17 @@ export function QuickUpdateDialog({
                     const headingId = `${groupIdBase}-${index}`
                     return (
                       <div key={group.headingKey} className="mt-2">
-                        <h3
+                        {/* The same scope words and look as the section
+                          headings (owner request 2026-12-06). The confirm
+                          sentence comes first, so every group has a line. */}
+                        <SectionHeading
                           id={headingId}
-                          className="font-medium text-foreground"
+                          className="text-foreground"
                         >
-                          {/* The same scope words as the section headings
-                            (owner request 2026-12-06). */}
                           {t('common.headingEveryLocation', {
                             heading: t(group.headingKey),
                           })}
-                        </h3>
+                        </SectionHeading>
                         <ul className="list-disc pl-5">
                           {group.fieldKeys.map((fieldKey) => (
                             <li key={fieldKey}>{t(fieldKey)}</li>
