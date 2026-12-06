@@ -617,7 +617,7 @@
         "label": "各據點庫存",
         "previous": "上一個據點",
         "next": "下一個據點",
-        "currentHint": "目前所在",
+        "currentHint": "目前所在據點",
         "notCurrent": "非目前所在據點",
         "viewing": "{{location}}：{{status}}",
         "notStockedTitle": "這個據點還沒有庫存",
