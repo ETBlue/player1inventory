@@ -242,3 +242,48 @@ describe('writeStock', () => {
     expect(kept.dueDate).toEqual(new Date('2026-09-01T00:00:00.000Z'))
   })
 })
+
+// ── lastCheckedAt (MCP design 2026-12-06, M1; plan task 1b.3) ──
+//
+// `writeStock` does not decide what counts as a check. It writes the key the
+// caller passes. The create path must write it EXPLICITLY (a value or
+// `null`): the fake applies no column default, so a create that leaves the
+// key out stores no key at all, and a test can tell that from `null`.
+describe('writeStock and lastCheckedAt', () => {
+  const OLD = new Date('2026-01-01T00:00:00.000Z')
+  const NOW = new Date('2026-12-07T10:00:00.000Z')
+
+  beforeEach(() => {
+    reset()
+    // An OLD value, not null. With null, "left alone" and "written as null"
+    // would look the same.
+    const home = rowAt(HOME)
+    if (home) home.lastCheckedAt = OLD
+  })
+
+  it('a create with lastCheckedAt stores it', async () => {
+    const saved = await writeStock('item-bread', HOME, { packedQuantity: 1, lastCheckedAt: NOW })
+    expect(saved.lastCheckedAt).toEqual(NOW)
+    expect(rowAt(HOME, 'item-bread')?.lastCheckedAt).toEqual(NOW)
+  })
+
+  it('a create without lastCheckedAt stores null, not an absent key', async () => {
+    await writeStock('item-bread', HOME, { packedQuantity: 1 })
+    const row = rowAt(HOME, 'item-bread')
+    expect(row).toBeDefined()
+    expect(Object.keys(row ?? {})).toContain('lastCheckedAt')
+    expect(row?.lastCheckedAt).toBeNull()
+  })
+
+  it('an update without the key leaves an old value untouched', async () => {
+    await writeStock('item-milk', HOME, { targetQuantity: 5 })
+    expect(rowAt(HOME)?.lastCheckedAt).toEqual(OLD)
+  })
+
+  it('an update with the key writes it on that location only', async () => {
+    await writeStock('item-milk', HOME, { packedQuantity: 4, lastCheckedAt: NOW })
+    expect(rowAt(HOME)?.lastCheckedAt).toEqual(NOW)
+    // The garage row of the same item was never checked and stays so.
+    expect(rowAt(GARAGE)?.lastCheckedAt).toBeUndefined()
+  })
+})

@@ -77,6 +77,28 @@ import type { ItemStock, Prisma } from '@prisma/client'
  * | `checkout` (cart.resolver.ts) | `requireCartLocation`, which parses the location out of the cart id and calls `requireLocationRole` |
  * | `consumeRecipes` (recipe.resolver.ts) | `requireLocationRole` on `input.locationId` |
  *
+ * ── WHO SETS THE CHECK (`lastCheckedAt`) ──
+ *
+ * `ItemStock.lastCheckedAt` records when a person or an event last stated
+ * this row's on-hand amount (MCP design 2026-12-06, rule M1). This function
+ * does NOT decide that. It cannot tell a count from a conversion: both pass
+ * the same `StockWrite` shape. So each caller that counts passes
+ * `lastCheckedAt: now` itself, and the others pass nothing:
+ *
+ * | Caller | Sets it? |
+ * |---|---|
+ * | `upsertItemStock` | yes, when the input carries `packedQuantity` or `unpackedQuantity` (M2: a save with the same number still counts) |
+ * | `checkout` | yes (owner answer 18) |
+ * | `consumeRecipes` | yes |
+ * | `writeStockConversions` (`applyUnitSwitch`, `applyShelfFilterPicks`, `bulkUpdateItems`) | no: the numbers are converted, not counted |
+ * | `ensureStockAtLocation` (copy-on-add) | no: the row opens at 0 with `null`, nobody counted |
+ *
+ * `bulkUpdateItems` writes stock with `updateMany`, not here; it sets the
+ * check only for an amount write. The two imports write the payload's value.
+ * `lastCheckedWriters.guard.test.ts` (resolvers/) fails when a new stock
+ * writer appears that is in neither of its two lists. It cannot see whether
+ * a listed caller really passes the key; the per-caller tests check that.
+ *
  * ── THE LAST PARAMETER IS THE CLIENT TO WRITE THROUGH ──
  *
  * `applyUnitSwitch` writes stock from inside a `prisma.$transaction`
@@ -122,6 +144,10 @@ export type StockWrite = {
   // The "Active here" switch. Absent = leave an existing row alone, and open a
   // new row active (see `writeStock`).
   isActive?: boolean
+  // When the amount was last stated. Absent = leave an existing row alone, and
+  // open a new row at `null` ("never checked"). Only the callers that count
+  // the amount pass it; see "WHO SETS THE CHECK" in the header.
+  lastCheckedAt?: Date
 }
 
 // The value a brand-new row should open at. An increment applied to a row that
@@ -165,6 +191,9 @@ export async function writeStock(
       // test can see. A new row is active unless the caller says otherwise
       // (2026-11-26 design, owner answer 2A).
       isActive: data.isActive ?? true,
+      // EXPLICIT `null` for the same reason: the fakes apply no default, so a
+      // key left out would be absent there, not `null`.
+      lastCheckedAt: data.lastCheckedAt ?? null,
     },
   })
 }
