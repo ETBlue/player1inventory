@@ -20,7 +20,10 @@
 //
 // Nothing here may import from `apps/web` or `apps/server`.
 
-import type { StockConfigFields, StockFields } from './index'
+// `isStockActive` is a value import from `./index`, which also re-exports this
+// file. The cycle is safe: `shoppingNeedOf` reads it only when it is called,
+// never while the modules load.
+import { isStockActive, type StockConfigFields, type StockFields } from './index'
 
 // Quantity helpers operate on the whole joined stock shape: the per-location
 // state (StockFields, on ItemStock) plus the global configuration
@@ -83,6 +86,23 @@ export function isStockStale(
 ): boolean {
   if (lastCheckedAt == null) return true
   return now.getTime() - lastCheckedAt.getTime() > days * DAY_MS
+}
+
+export type ShoppingNeed = 'below_refill' | 'at_refill'
+
+// Is this stock row something to buy? (MCP shopping design, rule M11.) Only an
+// item active here can be a need. Then the app's stock status of the current
+// amount decides: `error` is `below_refill`, `warning` is `at_refill`, `ok` is
+// no need (`null`). So 0 on hand with refill 0 is no need: the refill level is
+// not reached (owner answer 17). The amount goes through `getCurrentQuantity`,
+// so an item tracked in measurement compares grams (or ml) with its refill
+// level, not packs.
+export function shoppingNeedOf(row: Stock): ShoppingNeed | null {
+  if (!isStockActive(row)) return null
+  const status = getStockStatus(getCurrentQuantity(row), row.refillThreshold)
+  if (status === 'error') return 'below_refill'
+  if (status === 'warning') return 'at_refill'
+  return null
 }
 
 /**
