@@ -438,8 +438,11 @@ than trusting a number here — it said **four** when there were seven.
   raw-SQL rule above needs nothing new. The ids of every `"Household"` row are read before
   the deploy (`householdIdsBeforeStockFreshDays`), and `assertHouseholdStockFreshDays`
   checks after it that each one reads `1`, plus the type, `NOT NULL`, `DEFAULT 1`, a `23502`
-  for an explicit `NULL`, and a stored `7`. **Not run yet** when it was written (the
-  subagent may not touch a database); the main session runs it with the owner's consent.
+  for an explicit `NULL`, and a stored `7`. The main session ran the script on the
+  test database on 2026-12-07, with the owner's consent (branch tip `fd485879`): "Migration
+  verified.", 372 lines `ok`, the 7 lines of `add_household_stock_fresh_days:` among them.
+  The mutation `DEFAULT 1` → `DEFAULT 2` went red with `FAIL: "Household"."stockFreshDays"
+  defaults to 1 (read: 2)`; a clean run after it left the test database fully migrated.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
