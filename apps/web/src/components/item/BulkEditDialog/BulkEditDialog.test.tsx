@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { BulkUpdateItemsBatchInput } from '@/db/operations'
 import type { BulkEditAccess } from '@/hooks/useBulkItemEdit'
+import i18n from '@/i18n'
 import type { BulkItem } from '@/lib/bulkItemEdit'
 import { BulkLimitError, MAX_BULK_CONVERSIONS } from '@/lib/bulkUpdateErrors'
 import {
@@ -498,36 +499,33 @@ describe('BulkEditDialog', () => {
     await user.click(updateButton())
 
     const confirm = await screen.findByRole('alertdialog')
-    expect(within(confirm).getByText('This changes 12 items.')).toBeVisible()
-    // The "At Home" heading says it is only this location; the catalog
-    // heading says every location. No separate line says it (owner request
-    // 2026-12-06)
-    expect(
-      within(confirm).getByRole('heading', {
-        name: 'At Home (only this location)',
-      }),
-    ).toBeInTheDocument()
+    // The title says the count; no sentence repeats it (owner request
+    // 2026-12-06). A present thing first: the title
+    expect(confirm).toHaveAccessibleName('Change 12 items?')
+    expect(within(confirm).queryByText(/This changes/)).toBeNull()
+    // The "Changes at Home" heading says it is only this location; the
+    // catalog heading says every location. No separate line says it
+    const atHome = within(confirm).getByRole('heading', {
+      name: 'Changes at Home (only this location)',
+    })
     expect(within(confirm).queryByText('Only at Home.')).toBeNull()
-    expect(
-      within(confirm).getByRole('heading', {
-        name: 'Stock Settings (applies to every location)',
-      }),
-    ).toBeInTheDocument()
+    const stockSettings = within(confirm).getByRole('heading', {
+      name: 'Changes to Stock Settings (applies to every location)',
+    })
     expect(within(confirm).queryByText('In every location.')).toBeNull()
-    // The confirm sentence comes first, so every group heading has a line
-    // above it (owner request 2026-12-06)
-    for (const name of [
-      'At Home (only this location)',
-      'Stock Settings (applies to every location)',
-      'Items',
-    ]) {
-      expect(within(confirm).getByRole('heading', { name })).toHaveClass(
-        'text-left',
-        'border-t',
-      )
-    }
+    const itemsHeading = within(confirm).getByRole('heading', {
+      name: 'Items to change',
+    })
+    // The first group heading has nothing above it: no line. The later
+    // ones have a line (owner request 2026-12-06)
+    expect(atHome).toHaveClass('text-left')
+    expect(atHome).not.toHaveClass('border-t')
+    expect(stockSettings).toHaveClass('text-left', 'border-t')
+    expect(itemsHeading).toHaveClass('text-left', 'border-t')
     // The names: the first 10, then "and 2 more"
-    const names = within(confirm).getByRole('list', { name: 'Items' })
+    const names = within(confirm).getByRole('list', {
+      name: 'Items to change',
+    })
     expect(within(names).getAllByRole('listitem')).toHaveLength(11)
     expect(within(names).getByText('item 10')).toBeInTheDocument()
     expect(within(names).queryByText('item 11')).not.toBeInTheDocument()
@@ -588,7 +586,7 @@ describe('BulkEditDialog', () => {
     rerender(<BulkEditDialog {...props} items={DIFFERENT.slice(0, 2)} />)
 
     // Then the confirm still names flour, and Apply sends what it named
-    expect(within(confirm).getByText('This changes 3 items.')).toBeVisible()
+    expect(confirm).toHaveAccessibleName('Change 3 items?')
     expect(within(confirm).getByText('flour')).toBeInTheDocument()
     await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
@@ -623,7 +621,7 @@ describe('BulkEditDialog', () => {
 
     // Then the confirm still names Home, where Apply writes
     expect(
-      within(confirm).getByText('At Home (only this location)'),
+      within(confirm).getByText('Changes at Home (only this location)'),
     ).toBeInTheDocument()
     expect(within(confirm).queryByText('Only at Home.')).toBeNull()
     expect(within(confirm).queryByText(/Office/)).toBeNull()
@@ -1109,7 +1107,7 @@ describe('BulkEditDialog amounts', () => {
 
     const confirm = await screen.findByRole('alertdialog')
     const group = within(confirm)
-      .getByRole('heading', { name: 'At Home (only this location)' })
+      .getByRole('heading', { name: 'Changes at Home (only this location)' })
       .closest('div') as HTMLElement
     expect(within(group).getByRole('listitem')).toHaveTextContent('Packed')
     expect(
@@ -1117,6 +1115,59 @@ describe('BulkEditDialog amounts', () => {
         'Each item whose amount changes gets a stock count entry in its log.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('user who changes only a setting sees its group first in the confirm, with no line above it', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items: [bulkItem('rice'), bulkItem('beans')] })
+    // Only a catalog field changes (no location field)
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    await user.click(updateButton())
+
+    const confirm = await screen.findByRole('alertdialog')
+    // The Stock Settings group is the first thing: no line above it
+    const first = within(confirm).getByRole('heading', {
+      name: 'Changes to Stock Settings (applies to every location)',
+    })
+    expect(first).not.toHaveClass('border-t')
+    expect(
+      within(confirm).queryByRole('heading', { name: /^Changes at / }),
+    ).toBeNull()
+    // The items list after it has a line
+    expect(
+      within(confirm).getByRole('heading', { name: 'Items to change' }),
+    ).toHaveClass('border-t')
+  })
+
+  it('user reads the confirm headings in TW', async () => {
+    // Given the confirm with a location group and a settings group
+    const user = userEvent.setup()
+    renderDialog({ items: [bulkItem('rice'), bulkItem('beans')] })
+    await user.click(
+      screen.getByRole('switch', { name: 'Active at this location' }),
+    )
+    await user.click(screen.getByRole('switch', { name: 'Consumable' }))
+    await user.click(updateButton())
+    const confirm = await screen.findByRole('alertdialog')
+
+    try {
+      // When the app language is TW
+      await act(() => i18n.changeLanguage('tw'))
+
+      // Then the three headings use the TW text
+      for (const name of [
+        'Home的變更（只套用到此據點）',
+        '庫存設定的變更（套用到所有據點）',
+        '要變更的品項',
+      ]) {
+        expect(
+          await within(confirm).findByRole('heading', { name }),
+        ).toBeInTheDocument()
+      }
+      expect(within(confirm).queryByText(/這會變更/)).toBeNull()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('user who changes only Target sees no log note in the confirm', async () => {
@@ -1129,7 +1180,7 @@ describe('BulkEditDialog amounts', () => {
     // Something present first: the location group
     expect(
       within(confirm).getByRole('heading', {
-        name: 'At Home (only this location)',
+        name: 'Changes at Home (only this location)',
       }),
     ).toBeInTheDocument()
     expect(

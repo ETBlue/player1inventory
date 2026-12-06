@@ -377,7 +377,7 @@ test('user can mark 3 items not consumable, one of them hidden by a search', asy
   // Then the confirm names every picked item, Jam too
   const confirm = pantry.getBulkConfirmDialog()
   await expect(confirm).toHaveAccessibleName('Change 3 items?')
-  const names = confirm.getByRole('list', { name: 'Items' })
+  const names = confirm.getByRole('list', { name: 'Items to change' })
   // (in the order of the list, so compare them sorted)
   await expect(names.getByRole('listitem')).toHaveCount(3)
   expect(

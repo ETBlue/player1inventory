@@ -1009,15 +1009,17 @@ export function BulkEditDialog({
                 headings and lists. */}
               <AlertDialogDescription asChild>
                 <div className="overflow-y-auto min-h-0 space-y-3">
-                  <span className="block">
-                    {t('pantry.bulkEdit.confirm', { count: confirmCount })}
-                  </span>
+                  {/* No sentence before the groups (owner request
+                    2026-12-06): "This changes N items." said the title
+                    again. So the FIRST group heading has no line above it;
+                    every later one has a line. */}
                   {atLocationChanged.length > 0 && (
                     <div>
-                      {/* The confirm sentence comes first, so every group
-                        heading has a line above it */}
-                      <SectionHeading className="text-foreground">
-                        {t('common.headingAtLocation', {
+                      <SectionHeading
+                        lineAbove={false}
+                        className="text-foreground"
+                      >
+                        {t('pantry.bulkEdit.changesAtLocation', {
                           location: confirmLocationName,
                         })}
                       </SectionHeading>
@@ -1033,10 +1035,13 @@ export function BulkEditDialog({
                       )}
                     </div>
                   )}
-                  {catalogGroups.map((group) => (
+                  {catalogGroups.map((group, index) => (
                     <div key={group.headingKey}>
-                      <SectionHeading className="text-foreground">
-                        {t('common.headingEveryLocation', {
+                      <SectionHeading
+                        lineAbove={index > 0 || atLocationChanged.length > 0}
+                        className="text-foreground"
+                      >
+                        {t('pantry.bulkEdit.changesEveryLocation', {
                           heading: t(group.headingKey),
                         })}
                       </SectionHeading>
