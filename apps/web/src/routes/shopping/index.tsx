@@ -20,7 +20,9 @@ import { useAllActiveCarts, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useListScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useShoppingCartList } from '@/hooks/useShoppingCartList'
+import { useVendors } from '@/hooks/useVendors'
 import { parseShoppingListSearch } from '@/lib/shoppingListSort'
 import { cartIdFor, type Vendor } from '@/types'
 
@@ -50,11 +52,20 @@ function ShoppingIndex() {
   const { activeLocationId } = useActiveLocation()
 
   const { data: allCarts = [] } = useAllActiveCarts()
-  const { data: items = [] } = useItems()
+  const { data: items = [], isLoading: itemsLoading } = useItems()
+  const { isLoading: vendorsLoading } = useVendors()
   // The cards, in the list order (`hooks/useShoppingCartList.ts`). The cart
   // page's switcher reads the same entries, so the two orders cannot drift.
   const { entries, noVendorCount, noVendorInactiveCount, vendorCartCounts } =
     useShoppingCartList(sort, dir)
+  // Keeps the list where it was when a cart page's Back (or the browser
+  // Back) brings the person here again. The cards need the vendors and the
+  // items, so the restore waits for both. One key for every sort: a sort
+  // change replaces the URL in place and must not jump to another slot.
+  const scrollRef = useListScrollRestoration(
+    'shopping-list',
+    !itemsLoading && !vendorsLoading,
+  )
 
   // Local mode: fan-out one TanStack Query per cart (reads from Dexie)
   const cartItemResults = useQueries({
@@ -242,7 +253,11 @@ function ShoppingIndex() {
           </Button>
         </div>
       </Toolbar>
-      <div className="overflow-y-auto divide-y divide-accessory-default">
+      <div
+        ref={scrollRef}
+        data-testid="shopping-list-scroll"
+        className="overflow-y-auto divide-y divide-accessory-default"
+      >
         {stockedHalf.map((e) =>
           e.vendor ? renderVendorCard(e.vendor) : renderNoVendorCard(),
         )}

@@ -129,6 +129,7 @@ const SERVERS_BY_PROJECT: Record<ProjectName, (typeof LOCAL_WEB_SERVER)[]> = {
 // them when `E2E_NEON_FULL=1` (`pnpm test:e2e:all:neon`, owner answer P10-A).
 const CLOUD_SPECS = [
   '**/item-management.spec.ts',
+  '**/back-scroll-position.spec.ts',
   '**/settings/tags.spec.ts',
   '**/settings/vendors.spec.ts',
   '**/settings/recipes.spec.ts',
