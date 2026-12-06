@@ -743,10 +743,10 @@ const RELATION_BADGE_NAMES = {
   recipes: 'test recipe',
 } as const
 
-// The gear link in the item top bar, left of Save, on these three tabs only
-// (`items.detail.manage.*`, src/routes/items/$id.tsx). Each scan checks it is
-// on screen first: a scan of a page without it would pass and prove nothing
-// about it.
+// The gear link in the item top bar, right of Save (the last control), on
+// these three tabs only (`items.detail.manage.*`, src/routes/items/$id.tsx).
+// Each scan checks it is on screen first: a scan of a page without it would
+// pass and prove nothing about it.
 const MANAGE_LINK_NAMES = {
   tags: 'Manage tags',
   vendors: 'Manage vendors',

@@ -46,6 +46,8 @@ import { TagsPage } from '../pages/settings/TagsPage'
 // | 13-16| 320 and 390 px phones: the cart, Cooking and Shopping list top     |
 // |      | bars stay on one line, the gear is the LAST control (right of Done |
 // |      | or the sort button, and next in the Tab order)                     |
+// | 17,18| 320 and 390 px phones: the item Tags, Vendors and Recipes tabs:    |
+// |      | the gear is right of Save, on one line, next in the Tab order      |
 //
 // Test 5 is real coverage, not only a smoke run: with the old fixed link to
 // the Locations list put back, the sidebar Back on the list finds the
@@ -604,7 +606,8 @@ test.describe('the Shopping list gear', () => {
 
 // The gear is the LAST control of each top bar (owner request 2026-12-06):
 // after Cancel and Done on the cart and on Cooking, after the sort controls
-// on the Shopping list. Checked at the two phone widths.
+// on the Shopping list, after Save on the item Tags, Vendors and Recipes
+// tabs. Checked at the two phone widths.
 for (const width of [320, 390]) {
   test.describe(`the top bar gear, on a ${width} px phone`, () => {
     test.use({ viewport: { width, height: 640 } })
@@ -679,6 +682,35 @@ for (const width of [320, 390]) {
         shoppingGear(page),
         page.getByRole('button', { name: /^(Asc|Desc)$/ }),
       )
+    })
+
+    test(`user on a ${width} px phone sees the gear last, after Save, on the item Tags, Vendors and Recipes tabs`, async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Given Milk, which has the tag Dairy, the vendor Costco and is in the
+      // recipe Cereal
+      await seed(page, request, baseURL)
+      const item = new ItemPage(page)
+
+      for (const { tab, badge } of [
+        { tab: 'tags', badge: 'Dairy' },
+        { tab: 'vendors', badge: 'Costco' },
+        { tab: 'recipes', badge: 'Cereal' },
+      ] as const) {
+        // When the user opens the tab and presses its one badge, so Save
+        // turns on (a disabled Save cannot take the focus)
+        await page.goto(`/items/${ITEM}/${tab}`)
+        await page
+          .getByRole('button', { name: badge, exact: true, pressed: true })
+          .click()
+        const save = page.getByRole('button', { name: 'Save', exact: true })
+        await expect(save).toBeEnabled()
+
+        // Then the top bar stays on one line, with the gear after Save
+        await expectGearLast(page, item.getManageLink(tab), save)
+      }
     })
   })
 }

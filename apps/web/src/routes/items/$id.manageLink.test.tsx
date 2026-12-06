@@ -97,11 +97,18 @@ describe('Item page - the settings link', APP_TEST_TIMEOUT, () => {
       // Then the top bar has the link, with its name and its target
       const link = screen.getByRole('link', { name })
       expect(link).toHaveAttribute('href', href)
-      // And it sits in the top bar, before the Save button
-      const save = screen.getByRole('button', { name: /^save$/i })
+      // And it is the LAST control of the top bar, after Save (the
+      // settings button is always the right-most control, design guide
+      // patterns/list-toolbars)
+      const save = await screen.findByRole('button', { name: /^save$/i })
       expect(
-        link.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+        save.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
+      const toolbar = screen.getByRole('button', { name: /go back/i })
+        .parentElement as HTMLElement
+      expect(toolbar).toContainElement(save)
+      const controls = toolbar.querySelectorAll('a[href], button')
+      expect(controls[controls.length - 1]).toBe(link)
 
       // When the user presses it, with nothing unsaved
       await user.click(link)

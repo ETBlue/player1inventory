@@ -34,7 +34,7 @@ describe('LayoutInnerPages stories smoke tests', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
 
-  it('WithIconLinkAndSave renders the icon link before Save in the top bar', () => {
+  it('WithIconLinkAndSave renders the icon link after Save, last in the top bar', () => {
     render(<WithIconLinkAndSave />)
     const link = screen.getByRole('link', { name: 'Manage tags' })
     const save = screen.getByRole('button', { name: 'Save' })
@@ -43,10 +43,11 @@ describe('LayoutInnerPages stories smoke tests', () => {
       .parentElement as HTMLElement
     expect(toolbar).toContainElement(link)
     expect(toolbar).toContainElement(save)
-    // And the link comes first
+    // And the link comes after Save, as the last control of the row
     expect(
-      link.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+      save.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+    expect(toolbar.lastElementChild).toBe(link)
   })
 
   it('WithTabs renders the tab row under the toolbar, each tab named', () => {

@@ -99,9 +99,10 @@ export class ItemPage {
   }
 
   getManageLink(kind: ManageKind): Locator {
-    // The gear link in the item top bar, left of Save, on the Tags, Vendors
-    // and Recipes tabs only. aria-label "Manage tags" / "Manage vendors" /
-    // "Manage recipes" (`items.detail.manage.*`, src/routes/items/$id.tsx).
+    // The gear link in the item top bar, right of Save (the last control),
+    // on the Tags, Vendors and Recipes tabs only. aria-label "Manage tags" /
+    // "Manage vendors" / "Manage recipes" (`items.detail.manage.*`,
+    // src/routes/items/$id.tsx).
     // It opens the Settings list of that kind.
     return this.page.getByRole('link', {
       name: MANAGE_LINK_NAMES[kind],
