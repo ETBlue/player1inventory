@@ -421,6 +421,26 @@ describe('itemStock resolvers', () => {
     }
   })
 
+  it('itemStocks sends lastCheckedAt as an ISO string, and null for a row never checked', async () => {
+    // Given one row checked at a known time and one never checked
+    stockState.itemStocks = [
+      stock({ id: 'st-home', itemId: 'item-milk', locationId: 'loc-a', lastCheckedAt: new Date('2026-12-01T08:00:00.000Z') }),
+      stock({ id: 'st-new', itemId: 'item-new', locationId: 'loc-a', lastCheckedAt: null }),
+    ]
+
+    // When user-a reads loc-a
+    const res = await run(`query Q($l: ID!) { itemStocks(locationId: $l) { id lastCheckedAt } }`, { l: 'loc-a' })
+
+    // Then the time is the exact ISO string. Without the explicit
+    // toISOString() the String scalar sends the epoch milliseconds as text
+    // ("1764576000000"), with no error.
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.itemStocks).toEqual([
+      { id: 'st-home', lastCheckedAt: '2026-12-01T08:00:00.000Z' },
+      { id: 'st-new', lastCheckedAt: null },
+    ])
+  })
+
   it('allItemStocks returns the stored isActive of each row, not one made from the target', async () => {
     // Given three rows of user-a, each with a stored switch. Two of them do
     // NOT match the old rule "target 0 = inactive":

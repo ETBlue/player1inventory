@@ -41,6 +41,9 @@ export function toGraphQL(row: PrismaItemStock): ItemStock {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
+    // Same trap as `dueDate`: a Date left in this String field goes out as
+    // epoch milliseconds, with no error (MCP design 2026-12-06, 5.1).
+    lastCheckedAt: row.lastCheckedAt ? row.lastCheckedAt.toISOString() : null,
   } as unknown as ItemStock
 }
 

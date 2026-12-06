@@ -128,6 +128,12 @@ export interface ItemStock {
   // Expiration state: when the stock in THIS location expires.
   dueDate?: Date
 
+  // When a person or an event last stated this row's on-hand amount (MCP
+  // design 2026-12-06, M1). Missing = never checked. Optional like
+  // `isActive`: an old Dexie row, a backup or a test fixture may not have it.
+  // NOT a `StockFields` key (see there): it is not state a form edits.
+  lastCheckedAt?: Date
+
   // Metadata
   createdAt: Date
   updatedAt: Date
@@ -136,9 +142,16 @@ export interface ItemStock {
 // The per-location stock STATE fields of an ItemStock, without the join keys or
 // per-row metadata. Used by quantity/expiration helpers and forms that operate
 // on stock values regardless of which row they came from.
+//
+// `lastCheckedAt` is left out on purpose (MCP design 2026-12-06, 5.1).
+// `STOCK_FIELD_KEYS` (apps/web/src/lib/itemStock.ts) must list every key of
+// this type, and `updateItem` routes those keys to the stock row while
+// `pickStockFields` copies them in copy-on-add. In the list, a new row would
+// get ANOTHER location's check time. So it stays out, and `PantryItem` carries
+// it as its own member.
 export type StockFields = Omit<
   ItemStock,
-  'id' | 'itemId' | 'locationId' | 'createdAt' | 'updatedAt'
+  'id' | 'itemId' | 'locationId' | 'createdAt' | 'updatedAt' | 'lastCheckedAt'
 >
 
 // The global stock CONFIGURATION half — the eight fields that moved off
@@ -170,6 +183,10 @@ export type PantryItem = Item &
   StockFields & {
     stockId?: string
     locationId?: string
+    // The joined row's check time. `joinItemStock` spreads every stock row
+    // key onto the item, so the value arrives at run time; only the type is
+    // new. Not in `StockFields`: see there.
+    lastCheckedAt?: Date
   }
 
 export interface Tag {
