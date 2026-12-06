@@ -1,7 +1,7 @@
 # Design: shopping MCP and "last checked" stock status
 
 Date: 2026-12-06. Status: 🔲 Pending (design only; no code yet). Owner answers of 2026-12-06
-are in (brainstorming log, questions 14 to 19; section 13 below). Branch:
+are in (brainstorming log, questions 14 to 21; section 13 below). Branch:
 `feature/mcp-shopping`, from `develop` at `0efb5090`.
 Brainstorming log: [`2026-12-06-brainstorming-mcp-shopping.md`](2026-12-06-brainstorming-mcp-shopping.md).
 Plan: not written yet.
@@ -52,7 +52,7 @@ opening the app. The app records **when** each stock status was last confirmed, 
   details, the data mode card (sign in, sign out, switch mode) and, in cloud, the access
   tokens. **Preferences** holds theme and language.
 - **Cloud only, Account › Access tokens:** a compact list inside the Account panel; **New
-  token** (name, expiry, locations) opens a dialog; the plain token is shown once, with
+  token** (name, expiry, household) opens a dialog; the plain token is shown once, with
   **Copy**; **Revoke** on each row. A token reads only the household it was made in.
 - **Cloud only, for agents:** an MCP endpoint at `https://<server>/mcp` with four read-only
   tools: `list_locations`, `list_vendors`, `get_carts`, `get_shopping_needs` (and the vendor
@@ -114,7 +114,7 @@ them into code rules. `M` = this design.
 | M4 | **Backfill from logs.** Cloud migration and Dexie upgrade both set `lastCheckedAt` to the newest `InventoryLog.occurredAt` of the same (item, location). Rows with no log stay null |
 | M5 | **Household setting `stockFreshDays`**, integer, at least 1, default 1, at most 365. Cloud: a `Household` column. Local: `localStorage['stock-fresh-days']`, the pattern of `location-sort` (`hooks/useLocationSort.ts`, owner decision O54-B) |
 | M6 | **"Stale" rule.** `isStockStale(lastCheckedAt, days, now)` is true when `lastCheckedAt` is null, or `now - lastCheckedAt > days × 24 h`. One pure function in `@p1i/types`, used by the web label and by the MCP's `fresh` (negated). The MCP's `freshWithinHours` replaces `days × 24` |
-| M7 | **The MCP acts as the token's owner, in the token's household only** (owner answer 16). A token stores one `householdId`, set at creation to the household the person acts in, and an optional list of locations. The `Context` it builds has that `userId` and that household pinned. The existing helpers in `apps/server/src/lib/authz.ts` still decide what it may read: a location viewer sees what a viewer sees in the app. Leaving the household stops the token |
+| M7 | **The MCP acts as the token's owner, in the token's household only** (owner answer 16). A token stores one `householdId`, picked at creation (default: the household the person acts in; owner answer 21). It reads every location of that household where the person holds a role; there is no location limit (owner answer 20). The `Context` it builds has that `userId` and that household pinned. The existing helpers in `apps/server/src/lib/authz.ts` still decide what it may read: a location viewer sees what a viewer sees in the app. Leaving the household stops the token |
 | M8 | **The MCP is read-only by construction.** Tools run only GraphQL `query` operations through one function, `runQuery`, which refuses any other operation type. Section 10 lists the tests that prove no tool writes |
 | M9 | **Tokens are for the MCP only.** `/graphql` never accepts a token. So a token cannot call `createAccessToken`, `myAccessTokens` or `revokeAccessToken`, or any mutation |
 | M10 | **The default location** of a tool is the location with the caller's newest `LocationPreference.lastVisitedAt`, among the locations the TOKEN may read (its location list, and only where the person holds a role). Fallbacks in section 9.4 |
@@ -452,40 +452,23 @@ the status is fresh ("Last checked: today" / 「上次確認：今天」).
 // ONE person and reads ONE household (owner answer 16). Only the SHA-256 of
 // the token is stored.
 model AccessToken {
-  id           String    @id @default(cuid())
-  userId       String
-  householdId  String
-  // true = every location the person holds a role on in that household, at
-  // the time of each call. false = only the rows in `locations`. A flag, not
-  // "an empty list means all": when the listed locations are deleted, the
-  // list becomes empty and the token must read NOTHING, not everything.
-  allLocations Boolean
-  name         String
-  tokenHash  String    @unique   // hex SHA-256 of the whole token
-  lastFour   String              // shown in the list: "p1i_pat_…AbCd"
-  createdAt  DateTime  @default(now())
-  expiresAt  DateTime?           // null = never
-  lastUsedAt DateTime?
-  revokedAt  DateTime?
+  id          String    @id @default(cuid())
+  userId      String
+  // The ONE household this token reads (owner answers 16 and 21).
+  householdId String
+  name        String
+  tokenHash   String    @unique // hex SHA-256 of the whole token
+  lastFour    String            // shown in the list: "p1i_pat_…AbCd"
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime?         // null = never
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
 
-  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  household Household             @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  locations AccessTokenLocation[]
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([householdId])
-}
-
-// The locations one token may read, when `allLocations` is false.
-model AccessTokenLocation {
-  tokenId    String
-  locationId String
-
-  token    AccessToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
-  location Location    @relation(fields: [locationId], references: [id], onDelete: Cascade)
-
-  @@id([tokenId, locationId])
-  @@index([locationId])
 }
 ```
 
@@ -503,13 +486,11 @@ model AccessTokenLocation {
   household that holds only tokens is still "empty": when its only person joins another
   household, it is deleted, and its tokens go with it (cascade). That is right, because the
   token could not read anything there any more. Write this reason next to the function.
-  `householdFake` must model the two new models or throw on them (root `CLAUDE.md`).
+  `householdFake` must model the new model or throw on it (root `CLAUDE.md`).
 - **Leaving or being removed from the household:** the token stops working at once, because
   every call checks the membership (section 9.4). The row stays, so the person still sees it
   in the list, marked "No access to {household}" / 「已無法存取 {household}」, and can revoke
   it. Deleting the household deletes the token (cascade).
-- **A location the token lists is deleted:** its `AccessTokenLocation` row goes (cascade).
-  A token whose list becomes empty reads nothing (the `allLocations` flag, above).
 - **Deleted account (`User.deletedAt`):** the `User` row is kept, so the cascade never runs.
   So (a) token verification refuses a token whose user has `deletedAt` set, and (b) the
   Clerk webhook's `user.deleted` branch (`lib/clerkWebhook.ts`) sets `revokedAt` on that
@@ -533,14 +514,11 @@ type AccessToken {
   lastUsedAt: String
   revokedAt: String
   household: AccessTokenHousehold!
-  # null = all locations. Else the listed ones that still exist.
-  locations: [AccessTokenLocationRef!]
   # false when the person is no longer a member of `household`.
   hasAccess: Boolean!
 }
 
 type AccessTokenHousehold { id: ID! name: String! }
-type AccessTokenLocationRef { id: ID! name: String! }
 
 type CreatedAccessToken {
   token: AccessToken!
@@ -555,13 +533,13 @@ extend type Query {
 
 extend type Mutation {
   # Name: trimmed, 1 to 60 characters. At most 20 open tokens per person.
-  # The token reads the household the caller acts in now (`requireHousehold`).
-  # `locationIds` null = all locations; else 1 or more ids, each a location of
-  # that household where the caller holds a role (any role), else FORBIDDEN.
+  # The token reads `householdId`, which must be a household the caller is a
+  # member of (any household role), else FORBIDDEN. An unknown id gets the
+  # same FORBIDDEN.
   createAccessToken(
     name: String!
     expiry: AccessTokenExpiry!
-    locationIds: [ID!]
+    householdId: ID!
   ): CreatedAccessToken!
   # Only the caller's own token. Another person's id and an unknown id give the
   # same FORBIDDEN. Already revoked: returns it unchanged.
@@ -572,13 +550,15 @@ extend type Mutation {
 - `myAccessTokens` and `revokeAccessToken` call `requireAuth(ctx)` only. They need no
   household: a person with `NO_HOUSEHOLD` may still see and revoke their tokens, and the list
   shows the tokens of EVERY household the person made one in.
-- `createAccessToken` calls `requireHousehold(ctx)` (so the `x-household-id` check runs: a
-  stale tab cannot make a token for a household it no longer shows), then, for a location
-  list, `locationIdsWithRole(ctx, 'viewer', { householdId })` and refuses any id outside it.
-- **Why the household is not a picker** in the dialog: the web can list the locations only
-  of the household the person acts in now (`locations`, `householdLocations`). A token for
-  another household is made after switching to it (the `HouseholdSwitcher`). The dialog
-  says which household the token will read.
+- `createAccessToken` calls `requireHouseholdRole(ctx, householdId, 'member')`
+  (`lib/authz.ts`), which refuses a household the caller is not a member of with
+  `FORBIDDEN`. It does NOT call `requireHousehold`: the household is the argument, not the
+  one the person acts in, so a token for another household needs no switch. No location
+  check: a token reads whatever the person's location roles allow at each call.
+- **The household picker needs no new query.** `useMyHouseholds()`
+  (`hooks/useMyHouseholds.ts`) already returns every household of the person
+  (`myHouseholds: [HouseholdChoice!]!` with `id`, `name`, `role`, `isActive`).
+  `HouseholdSwitcher` uses it today. `isActive` gives the default pick.
 - **Ownership check:** `revokeAccessToken` reads the row and compares `row.userId` with
   `ctx.userId`. The root `CLAUDE.md` says "never write `row.userId === ctx.userId` as a
   check" — that rule is about household and location data, which other members may share.
@@ -636,8 +616,8 @@ the 224 px sidebar (`compact`) and the phone accordion.
 - **List**, one compact row per token, stacked text, no table (a table does not fit 224 px):
   - line 1: the name (bold, truncates) and a **Revoke** icon button
     (`aria-label="Revoke {name}"` / 「撤銷 {name}」);
-  - line 2, muted, `text-xs`: `p1i_pat_…AbCd` · the household name · "All locations" or
-    "2 locations" (the names in a `title` and a visually hidden span);
+  - line 2, muted, `text-xs`: `p1i_pat_…AbCd` · the household name (as stored, no
+    `capitalize`);
   - line 3, muted: "Expires 2027-03-06" or "Never expires" · "Last used 2 days ago" or
     "Never used".
   - A revoked or expired token shows "Revoked" / "Expired" instead of line 3 and no Revoke
@@ -648,11 +628,12 @@ the 224 px sidebar (`compact`) and the phone accordion.
   the sidebar width):
   - Name (required, 1 to 60).
   - Expires: select, 30 days, 90 days (default), 1 year, Never.
-  - Household: text, not a field: "Reads: {household}" with the note "To make a token for
-    another household, switch to it first." (section 9.2).
-  - Locations: radio "All my locations" (default) / "Only these:" with one checkbox per
-    location where the person holds a role (`useLocations()`, `myRole` not null).
-    "Only these" with no box picked turns **Create** off.
+  - Household: a select of the person's households (`useMyHouseholds()`), default the one
+    with `isActive`, names as stored. Label "Household" / 「家庭」, help line "The token
+    reads every location of this household where you have a role." / 「權杖可讀取這個家庭中
+    你有權限的所有地點。」 A person with one household sees the select too, with one choice,
+    so the dialog always says which household the token reads. While the list loads,
+    **Create** is off.
   - **Create**. A refusal shows `common.saveFailed`.
 - **After Create, a second dialog** (the same dialog, next step): "Copy your token now. You
   will not see it again." / 「請立即複製權杖，之後不會再顯示。」, the token in a read-only
@@ -699,7 +680,7 @@ requests, so a second Railway instance needs nothing (unlike the live event bus)
 4. Update `lastUsedAt` at most once per 10 minutes (compare first, like
    `VISIT_INTERVAL_MS`), so an agent's burst does not write a row per call. This is the only
    write on the MCP path and it is outside the tools.
-5. Pass `{ userId, tokenId, householdId, locationIds | 'all' }` as `authInfo` to the handler.
+5. Pass `{ userId, tokenId, householdId }` as `authInfo` to the handler.
 
 Why not the SDK's `requireBearerAuth`: it answers `401` for a token whose `expiresAt` is
 unset (its docs say so), and our "never" tokens have none. It is also built for OAuth (scopes,
@@ -723,12 +704,10 @@ const ctx: Context = {
 - **Why the pin is safe:** step 3 of the authentication already checked that the person is a
   member of `token.householdId`. The role helpers still check each location role on their
   own (decision H18), so a pinned household grants nothing by itself.
-- **The location limit is applied by the tool, after the resolvers.** Each tool computes
-  `allowed = token locations ∩ locations where myRole is not null` (from the `locations`
-  query). A `locationId` argument outside `allowed` gives the tool error "This token cannot
-  read that location." with the same text for "no role" and "not in the list". Lists
-  (`get_carts`, `get_shopping_needs`) read only `allowed` locations. `list_locations` lists
-  only `allowed`.
+- **Which locations.** Each tool computes `allowed` = the locations of the token's household
+  where `myRole` is not null (from the `locations` query). A `locationId` argument outside
+  `allowed` gives the tool error "This token cannot read that location." The resolvers
+  would refuse it too (`FORBIDDEN`); the tool checks first only to give a clearer message.
 - Every tool answer names the household and the location by id and name
   (`household: { id, name }`, `location: { id, name }`), so the agent can tell the person
   exactly what it read.
@@ -757,7 +736,7 @@ in `localStorage` (`hooks/useActiveLocation.tsx`). The nearest server fact is
 time the active location changes (at most once a minute). So, when a tool gets no
 `locationId`:
 
-1. the location with the newest `lastVisitedAt` among the token's `allowed` locations (from the
+1. the location with the newest `lastVisitedAt` among the `allowed` locations (from the
    `locations` query, which already returns `lastVisitedAt` and `myRole`; a row with
    `myRole: null` is never picked);
 2. else the first `allowed` location, in the order the `locations` answer gives (the
@@ -803,7 +782,6 @@ in the item's tracking unit with the unit names next to them.
 {
   "household": { "id": "ckh…", "name": "The Lin home" },
   "defaultLocationId": "ckl1",
-  "tokenLocations": "all",
   "locations": [
     { "id": "ckl1", "name": "My Home", "role": "organizer", "lastVisitedAt": "2026-12-06T08:10:00.000Z" },
     { "id": "ckl2", "name": "Office", "role": "viewer", "lastVisitedAt": null }
@@ -812,7 +790,7 @@ in the item's tracking unit with the unit names next to them.
 ```
 
 Source: the `locations` query (`myRole`, `lastVisitedAt`); only rows with a role
-(`myRole` not null) AND in the token's list. `tokenLocations` is `"all"` or the list of ids. `defaultLocationId` is the M10 answer.
+(`myRole` not null). `defaultLocationId` is the M10 answer.
 
 **`list_vendors`** — input `{}`.
 
@@ -975,8 +953,7 @@ Checked on 2026-12-06 (npm registry API and the GitHub repository):
 | Token: create returns a `p1i_pat_` token once; the row holds only the hash; revoke by another person → `FORBIDDEN`; revoked, expired and deleted-user tokens → `401` at `/mcp` | skip each check in `verifyAccessToken` |
 | Token household: a person in households A and B makes a token in A, then switches the app to B (`activeHouseholdId` = B); the token still reads A only. Fixture: the same item name and a location in BOTH households, so "read A" and "read the active one" give different answers | read the household from `requireHousehold` without the pin |
 | Token after leaving A → `401`; the list shows `hasAccess: false` | drop the membership check |
-| Token location limit: a token for location L1 asks for L2 (where the person IS organizer) → tool error; `list_locations` shows L1 only; after L1 is deleted, the token reads nothing (not everything) | treat an empty list as "all" |
-| `createAccessToken` with a location of another household, or one without a role → `FORBIDDEN` | remove the subset check |
+| `createAccessToken` for a household the caller is not a member of, or an unknown id → `FORBIDDEN`; for their OTHER household (not the active one) → works, and the row holds that `householdId` | remove `requireHouseholdRole`; use `requireHousehold` instead of the argument |
 | `/graphql` with a valid token as Bearer → `UNAUTHENTICATED` | — (negative control) |
 | `webhookRouteOrder.test.ts`: `/mcp` is above `clerkMiddleware` | move the line |
 | **Read-only, three ways:** (1) every document in `lib/mcp/documents.ts` parses to `operation: 'query'`; (2) `runQuery` throws on a `mutation` document; (3) each tool runs against a Prisma proxy whose write methods (`create*`, `update*`, `upsert`, `delete*`, `$executeRaw*`) throw, with a user whose household is already set up (else `ensureHousehold` may write on a first sign-in) | (1) add a mutation document; (2) remove the operation check; (3) add a write to a tool |
@@ -997,7 +974,7 @@ descending); the Stock tab line; `StockFreshnessCard` (member read-only in cloud
 account card, tokens, data mode); `Sidebar` (two buttons, each opens its view); the
 `/settings` accordion (three items); `AccessTokensCard` (create shows the token once and
 never again after closing; revoke confirm; revoked, expired and no-access rows; compact
-stories at 224 px). Every new component gets a `.stories.tsx` and a smoke test.
+stories at 224 px; the household select defaults to the `isActive` household). Every new component gets a `.stories.tsx` and a smoke test.
 
 **E2E.**
 
@@ -1044,7 +1021,7 @@ is live, and before the larger web work.
 | 1 (server) | 1a shared rules | move `getStockStatus` to `packages/types/src/quantity.ts` (the web file re-exports it); add `isStockStale` and `shoppingNeedOf`, with unit tests. No behaviour change |
 | 1 | 1b stock field | migration `lastCheckedAt` + backfill, `verify-migration.ts` checks, `StockWrite.lastCheckedAt` and every server writer of 5.2, `toGraphQL`, the import input field, `lastCheckedWriters.guard.test.ts` |
 | 1 | 1c check and setting | `markStockChecked`; `Household.stockFreshDays` column (its own migration), `setStockFreshDays`, the `Household` field; live guard entries |
-| 1 | 2a tokens | `AccessToken` + `AccessTokenLocation` models and migration, token GraphQL, webhook revoke, `householdFake` support, `emptyHouseholdWhere` comment |
+| 1 | 2a tokens | `AccessToken` model and migration, token GraphQL, webhook revoke, `householdFake` support, `emptyHouseholdWhere` comment |
 | 1 | 2b MCP | the three packages, `/mcp` route, `lib/mcpAuth.ts`, `lib/mcp/*` (`runQuery`, the four tools, rate limit, logging), `webhookRouteOrder.test.ts` line, `mcp-shopping-api.spec.ts`, root `CLAUDE.md` section *MCP (cloud)* |
 | 2 (web, as soon as release 1 is active) | 3a Account / Preferences split | section 9.3 *Files*, with no token UI yet; E2E button names |
 | 2 | 3b token UI + guide | `AccessTokensCard` and its dialogs; `docs/global/mcp/YYYY-MM-DD-mcp-client-setup-guide.md` (any MCP client: the URL, the `Authorization` header, a sample prompt) |
@@ -1074,7 +1051,7 @@ Order rules:
 | Risk | What reduces it |
 |---|---|
 | A token leaks (pasted in a chat, a repo, a screenshot) | Read-only tools; the `p1i_pat_` prefix for secret scanners; expiry choices; revoke; `lastUsedAt` shown so the person sees unknown use |
-| A token reads more than the person meant | the token is tied to one household and, optionally, to chosen locations; the list shows both |
+| A token reads more than the person meant | the token is tied to one household, picked in the dialog; the list shows it |
 | A future change adds a writing tool by mistake | `runQuery` refuses non-query documents; the three read-only tests in section 10 |
 | A resolver used by a tool starts writing inside a query (for example a "first sign-in" path) | the Prisma write-proxy test runs every tool |
 | A new stock writer forgets `lastCheckedAt` | `lastCheckedWriters.guard.test.ts` lists every `writeStock(` caller |
@@ -1086,15 +1063,22 @@ Order rules:
 
 ## 13. Open questions for the owner
 
-Answered on 2026-12-06 (brainstorming log, questions 14 to 19): the Account / Preferences
+Answered on 2026-12-06 (brainstorming log, questions 14 to 21): the Account / Preferences
 split (14), the token UI inside the panel (15), the token tied to one household (16), no
 need at "0 on hand, refill 0" (17), checkout and cooking count as a check (18), the release
-order and small PRs (19).
+order and small PRs (19), no location limit for now (20), a household picker in the dialog
+(21).
 
-| # | Question | Default if no answer |
-|---|---|---|
-| Q6 | **The location limit on a token.** Owner answer 16 says "as specific as possible". The design reads that as: a token may also be limited to chosen locations of its household (default: all the person's locations). Is that what you meant, or is the household enough? | Build the location limit (section 9.1, `AccessTokenLocation`) |
-| Q7 | **A token for another household.** The dialog makes a token only for the household the person is in now; for another one, they switch first (section 9.2). Is that fine, or do you want a household picker in the dialog? A picker needs a new query that lists another household's locations | Switch first, no picker |
+No open question remains.
+
+### Possible later work
+
+- **A location limit on a token** (owner answer 20: "we can add location limit if it's
+  necessary in the future"). Sketch: a join model `AccessTokenLocation(tokenId, locationId)`
+  with cascades from both sides, plus an `allLocations Boolean` flag on `AccessToken`. Use
+  the flag, not "an empty list means all": when every listed location is deleted, the list
+  becomes empty and the token must read nothing, not everything. The picker would then need
+  the locations of a household the person is not acting in, which no query gives today.
 
 ## 14. Known gaps
 

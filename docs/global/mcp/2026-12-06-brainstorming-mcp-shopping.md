@@ -36,6 +36,8 @@ suggestions.
 | 17 | Design Q1: 0 on hand with refill 0 and a target. Is it a shopping need? | "Their status should still be ok as the refill threshold is not triggered." Not a need; the app's rule as it is |
 | 18 | Design Q2: do checkout and cooking count as a check? | Yes |
 | 19 | Design Q5: move the token page into release 1? | "Moving to release 1 sounds good, as long as each feature PR merged to develop branch is not too large." The root `CLAUDE.md` two-release rule does not allow web and server in one release, so: release 1 server, release 2 the Account/Preferences split and the token UI, release 3 the stock web features; each PR under about 800 changed lines, tests not counted |
+| 20 | Design Q6: should a token also be limited to chosen locations of its household? | "Household is enough, at least for now. We can add location limit if it's necessary in the future." No location limit; a token reads every location of its household where the person has a role. The limit is a *Possible later work* note in the design |
+| 21 | Design Q7: switch household first, or a household picker in the New token dialog? | "Household picker is needed." The dialog picks from the person's households (`useMyHouseholds()`, no new query), default the active one. `createAccessToken` takes `householdId`; the server checks membership with `requireHouseholdRole(ctx, householdId, 'member')` and refuses another household with `FORBIDDEN` |
 
 ## Decisions
 
