@@ -16,6 +16,10 @@ interface SectionHeadingProps {
  * (the item Info tab, the bulk edit dialog). A heading that folds is a
  * left-aligned accordion trigger instead. See the design guide,
  * *Forms › Section headings*.
+ *
+ * The heading is NOT `uppercase`. It can hold a location name ("At My Garage
+ * (only this location)"), and a location name shows as stored. A caller that
+ * puts a tag type name in it wraps that name in a `capitalize` span.
  */
 export function SectionHeading({
   as: Heading = 'h3',
@@ -31,7 +35,7 @@ export function SectionHeading({
       )}
     >
       <div className="h-px bg-accessory-emphasized" />
-      <Heading id={id} className="text-sm font-medium uppercase">
+      <Heading id={id} className="text-sm font-medium">
         {children}
       </Heading>
       <div className="h-px bg-accessory-emphasized" />

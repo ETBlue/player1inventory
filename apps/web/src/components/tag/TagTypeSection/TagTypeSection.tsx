@@ -142,7 +142,8 @@ export function TagTypeBadges({
   return (
     <div>
       <SectionHeading as={headingLevel === 3 ? 'h3' : 'h2'} className="my-2">
-        {displayName(heading)}
+        {/* A tag type name shows in title case; the heading itself does not */}
+        <span className="capitalize">{displayName(heading)}</span>
         {heading.isNew && newMark}
       </SectionHeading>
 

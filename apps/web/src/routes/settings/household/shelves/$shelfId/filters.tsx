@@ -241,7 +241,8 @@ function ShelfFiltersTab() {
             return (
               <div key={tagType.id}>
                 <SectionHeading as="h2" className="my-2">
-                  {displayName(tagType)}
+                  {/* A tag type name shows in title case */}
+                  <span className="capitalize">{displayName(tagType)}</span>
                 </SectionHeading>
                 <div className="space-y-1">
                   {typeTags.map((tag) => {

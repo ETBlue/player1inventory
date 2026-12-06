@@ -25,8 +25,11 @@ describe('SectionHeading stories smoke tests', () => {
 
   it('WithNewMark shows the mark inside the heading', () => {
     render(<WithNewMark />)
-    expect(
-      screen.getByRole('heading', { level: 3, name: /^Category\s*\(new\)$/ }),
-    ).toBeInTheDocument()
+    const heading = screen.getByRole('heading', {
+      level: 3,
+      name: /^category\s*\(new\)$/,
+    })
+    expect(screen.getByText('category')).toHaveClass('capitalize')
+    expect(heading).not.toHaveClass('uppercase')
   })
 })

@@ -119,6 +119,25 @@ describe('Shelf Detail - Filters Tab item counts', () => {
     ).toBeInTheDocument()
   })
 
+  it('user sees the tag type name in title case in its heading', async () => {
+    // Given a tag type stored in lower case
+    const tagType = await createTagType({ name: 'category' })
+    await createTag({ name: 'Frozen', typeId: tagType.id })
+    const shelf = await makeFilterShelf()
+
+    // When the filters tab renders
+    renderFiltersTab(shelf.id)
+
+    // Then the name in the heading has `capitalize`; the heading itself does
+    // not upper-case its text
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: 'category',
+    })
+    expect(heading).not.toHaveClass('uppercase')
+    expect(within(heading).getByText('category')).toHaveClass('capitalize')
+  })
+
   it('user can see a zero count on a tag no item carries', async () => {
     // Given a tag with no items assigned
     const tagType = await createTagType({ name: 'Category' })

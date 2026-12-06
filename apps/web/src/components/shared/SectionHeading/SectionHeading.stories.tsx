@@ -30,14 +30,15 @@ export const AsH2: Story = {
 }
 
 // A heading with an extra mark after the name: a tag type a template will
-// create (`TagTypeSection` in the Add Item dialog).
+// create (`TagTypeSection` in the Add Item dialog). The tag type name is in a
+// `capitalize` span: the heading itself keeps text as written.
 export const WithNewMark: Story = {
   args: {
     className: 'my-2',
     children: (
       <>
-        Category
-        <span className="ml-1 normal-case text-foreground-muted">(new)</span>
+        <span className="capitalize">category</span>
+        <span className="ml-1 text-foreground-muted">(new)</span>
       </>
     ),
   },

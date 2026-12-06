@@ -39,4 +39,14 @@ describe('SectionHeading', () => {
     expect(heading).toHaveAttribute('id', 'consumable-heading')
     expect(heading.parentElement).toHaveClass('my-2')
   })
+
+  it('keeps the text as written: no uppercase', () => {
+    // A heading can hold a location name, which must show as stored
+    render(<SectionHeading>At my Garage (only this location)</SectionHeading>)
+    const heading = screen.getByRole('heading', {
+      name: 'At my Garage (only this location)',
+    })
+    expect(heading).toHaveClass('text-sm', 'font-medium')
+    expect(heading).not.toHaveClass('uppercase')
+  })
 })
