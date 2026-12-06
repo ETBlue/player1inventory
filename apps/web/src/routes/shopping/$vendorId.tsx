@@ -1,9 +1,17 @@
 import {
   createFileRoute,
+  Link,
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUpFromLine, Check, Loader2, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpFromLine,
+  Check,
+  Loader2,
+  Settings,
+  X,
+} from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -560,6 +568,27 @@ function VendorCart() {
                 nameClassName="normal-case"
               />
             </h1>
+            {/* The vendor's settings page: the same icon link as the Pantry
+                vendor view (owner request 2026-12-06). Beside the name, so
+                Cancel and Done keep their place at the end. The no-vendor
+                cart has no vendor, so no link. Every role sees it: the
+                settings page is read-only for a household member. */}
+            {cartVendorId !== null && (
+              <Link
+                to="/settings/household/vendors/$id"
+                params={{ id: cartVendorId }}
+                aria-label={t('pantry.detail.vendorSettings')}
+              >
+                <Button
+                  variant="neutral-ghost"
+                  size="icon"
+                  tabIndex={-1}
+                  aria-hidden={true}
+                >
+                  <Settings />
+                </Button>
+              </Link>
+            )}
             <span
               aria-live="polite"
               aria-atomic="true"
