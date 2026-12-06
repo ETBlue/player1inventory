@@ -77,6 +77,42 @@ describe('index.ts mounts the Clerk webhook route', () => {
 
 const SOURCE = ts.createSourceFile('index.ts', INDEX, ts.ScriptTarget.Latest, true)
 
+// ── MCP plan PR 2b, task 2b.7: the `/mcp` route ──
+//
+// Clerk reads `Authorization: Bearer …` as a session token. The MCP endpoint
+// takes a personal access token in that same header, so its route must be
+// mounted ABOVE `clerkMiddleware()`: there Clerk never sees the token. It
+// must also be outside `if (E2E_TEST_MODE)`, or production would have no
+// endpoint, and it must run `mcpAuth` before anything else that answers.
+
+const CLERK_MIDDLEWARE = 'app.use(clerkMiddleware())'
+
+describe('index.ts mounts the /mcp route', () => {
+  /** Every call that mounts `/mcp`, at any depth (`routeMounts` is below). */
+  const mcpMounts = () => routeMounts().filter((m) => m.path === '/mcp')
+
+  it('once, on app.all, with the JSON parser, mcpAuth and rateLimit in that order', () => {
+    const [mount, ...rest] = mcpMounts()
+    expect(rest).toEqual([])
+    expect(mount?.receiver).toBe('app')
+    expect(mount?.method).toBe('all')
+    const handler = mount?.handler ?? ''
+    expect(handler.startsWith("express.json({ limit: '100kb' }), mcpAuth, rateLimit, ")).toBe(true)
+  })
+
+  it('outside the E2E block', () => {
+    expect(mcpMounts().map((m) => m.insideE2eBlock)).toEqual([false])
+  })
+
+  it('above clerkMiddleware and above the app-wide JSON parser', () => {
+    expect(countOf(INDEX, CLERK_MIDDLEWARE)).toBe(1)
+    const mcp = INDEX.indexOf("app.all('/mcp'")
+    expect(mcp).toBeGreaterThanOrEqual(0)
+    expect(mcp).toBeLessThan(INDEX.indexOf(CLERK_MIDDLEWARE))
+    expect(mcp).toBeLessThan(INDEX.indexOf(JSON_PARSER))
+  })
+})
+
 /** The top-level `if (E2E_TEST_MODE) { … }` statements in `index.ts`. */
 function e2eBlocks(): ts.IfStatement[] {
   return SOURCE.statements

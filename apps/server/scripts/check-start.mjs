@@ -37,6 +37,12 @@
 // same port and path, with its sign-in handlers. It needs no Clerk call: a
 // socket without a `clientId` is refused before any token is checked.
 //
+// THE MCP ENDPOINT (MCP plan PR 2b). After the socket check, the script
+// POSTs to `/mcp` with no `Authorization` header. The server must answer 401
+// with `WWW-Authenticate: Bearer` (lib/mcpAuth.ts), before any database read.
+// That proves the bundle loads the MCP SDK packages (they stay external, in
+// node_modules) and mounts the route with its token check.
+//
 // The child is always stopped before this script exits.
 
 import { spawn } from 'node:child_process'
@@ -82,7 +88,7 @@ function finish(ok, reason) {
     rmSync(cwd, { recursive: true, force: true })
     if (ok) {
       console.log(
-        `start check: dist/index.js started, and refused a socket with no clientId with ${WS_REFUSED}, in ${Date.now() - started} ms`,
+        `start check: dist/index.js started, refused a socket with no clientId with ${WS_REFUSED}, and refused /mcp with no token with 401, in ${Date.now() - started} ms`,
       )
       process.exit(0)
     }
@@ -114,10 +120,28 @@ function probeWebSocket(port, path) {
     socket.send(JSON.stringify({ type: 'connection_init', payload: {} }))
   })
   socket.on('close', (code) => {
-    if (code === WS_REFUSED) finish(true)
+    if (code === WS_REFUSED) probeMcp(port)
     else finish(false, `the WebSocket at ${path} closed with ${code}, expected ${WS_REFUSED}`)
   })
   socket.on('error', (err) => finish(false, `WebSocket error at ${path}: ${err.message}`))
+}
+
+/** POST `/mcp` with no token; the server must answer 401, `WWW-Authenticate: Bearer`. */
+async function probeMcp(port) {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })
+    const challenge = res.headers.get('www-authenticate')
+    // `mcpAuth`'s own body (REFUSED_BODY), so a 401 from anything else fails.
+    const body = await res.text()
+    if (res.status === 401 && challenge === 'Bearer' && body.includes('error_description')) finish(true)
+    else finish(false, `/mcp with no token answered ${res.status} (WWW-Authenticate: ${challenge}), expected 401 (Bearer) from mcpAuth`)
+  } catch (err) {
+    finish(false, `/mcp request failed: ${err.message}`)
+  }
 }
 
 function onData(chunk) {
