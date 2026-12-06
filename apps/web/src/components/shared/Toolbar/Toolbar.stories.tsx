@@ -45,3 +45,11 @@ export const WithJustifyBetween: Story = {
     ),
   },
 }
+
+/** Row 2 of a list header: no background and no line (a sort row). */
+export const Row2: Story = {
+  args: {
+    variant: 'row2',
+    children: <span className="text-sm">Sort by</span>,
+  },
+}

@@ -38,8 +38,10 @@ describe('ItemListToolbar stories smoke tests', () => {
     const sort = await screen.findByRole('button', {
       name: /sort by criteria/i,
     })
-    const toolbar = sort.closest('.px-3') as HTMLElement
-    expect(toolbar).toHaveClass('bg-transparent', 'border-none')
+    const toolbar = sort.closest('[data-toolbar-row]') as HTMLElement
+    expect(toolbar).toHaveAttribute('data-toolbar-row', 'row2')
+    expect(toolbar).not.toHaveClass('bg-background-surface')
+    expect(toolbar).not.toHaveClass('border-b-2')
   })
 
   it('Default keeps the row 1 look', async () => {
@@ -47,9 +49,9 @@ describe('ItemListToolbar stories smoke tests', () => {
     const sort = await screen.findByRole('button', {
       name: /sort by criteria/i,
     })
-    const toolbar = sort.closest('.px-3') as HTMLElement
+    const toolbar = sort.closest('[data-toolbar-row]') as HTMLElement
+    expect(toolbar).toHaveAttribute('data-toolbar-row', 'row1')
     expect(toolbar).toHaveClass('bg-background-surface', 'border-b-2')
-    expect(toolbar).not.toHaveClass('bg-transparent')
   })
 
   // jsdom has no layout, so this pins the classes. The real check is the
