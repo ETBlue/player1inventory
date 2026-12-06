@@ -415,10 +415,16 @@ than trusting a number here — it said **four** when there were seven.
   the same item at ANOTHER location, newer than both; one for a row whose only log is
   elsewhere). `assertLastCheckedBackfill` checks the column's table, type, `NULL`-ability and
   no default; the three rows by id; every stock row of the fixture against
-  `max("occurredAt")` of its own item and location; and a new row reading `NULL`. **Written
-  by a subagent and NOT run yet** when written: no subagent may reach a database. The two
-  mutation checks for the run: drop `AND s."locationId" = l."locationId"` (the "other
-  location only" row must fail), and `MIN` instead of `MAX` (the "two logs" row must fail).
+  `max("occurredAt")` of its own item and location; and a new row reading `NULL`. The main
+  session ran the script on the test database on 2026-12-07, with the owner's consent (branch
+  tip `b67ae00f`): "Migration verified.", 365 lines `ok`, the 8 lines of
+  `add_item_stock_last_checked_at:` among them. Both mutations went red, then a clean run
+  left the test database fully migrated. Drop `AND s."locationId" = l."locationId"`: `FAIL:
+  a stock row whose only log is at ANOTHER location keeps NULL (read:
+  2026-05-01T00:00:00.000Z)`. Without the location key, which of the joined rows the
+  `UPDATE … FROM` takes is not fixed, so row (a) may pass and row (b) catches it. `MIN`
+  instead of `MAX`: `FAIL: a stock row with two logs at its location gets the NEWER
+  "occurredAt" … (read: 2026-02-01T00:00:00.000Z)`.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

@@ -131,7 +131,7 @@ copy.
 
 ### PR 1b — the `lastCheckedAt` field (`feature/mcp-1b-last-checked-field`)
 
-**Task 1b.1 — migration and Prisma field** ✅ done (code; the run is owed, see As built)
+**Task 1b.1 — migration and Prisma field** ✅ done
 
 | | |
 |---|---|
@@ -140,7 +140,7 @@ copy.
 | Run | `pnpm --filter server verify:migration` (read `apps/server/prisma/CLAUDE.md`, *Verifying a migration against real SQL*, first: it is destructive on the test database and needs the owner's consent in real time) |
 | Mutation | drop `AND s."locationId" = l."locationId"` from the `WHERE` → row (b) goes red; `MIN` instead of `MAX` → row (a) goes red |
 | Then | `pnpm --filter server e2e:db:migrate` |
-| As built | Migration `20261207000000_add_item_stock_last_checked_at`, in the `last` group of `scripts/migrationDeploys.ts` (17 entries). `assertLastCheckedBackfill` runs THIRD after the last deploy (after `assertItemStockIsActive`). Row (a) also has a log of the same item at ANOTHER location that is newer than both of its own logs, so a backfill without the location key fails on (a) too. Two more checks: every stock row of the fixture against `max("occurredAt")` of its own item and location, and a row inserted after the deploy reads `NULL`. **`verify:migration` was NOT run by the subagent** (it wipes the test database; owner consent needed). The main session runs it and the two mutations. `e2e:db:migrate` was run (local E2E database only) |
+| As built | Migration `20261207000000_add_item_stock_last_checked_at`, in the `last` group of `scripts/migrationDeploys.ts` (17 entries). `assertLastCheckedBackfill` runs THIRD after the last deploy (after `assertItemStockIsActive`). Row (a) also has a log of the same item at ANOTHER location that is newer than both of its own logs, so a backfill without the location key fails on (a) too. Two more checks: every stock row of the fixture against `max("occurredAt")` of its own item and location, and a row inserted after the deploy reads `NULL`. The subagent did not run `verify:migration` (it wipes the test database). The main session ran it on 2026-12-07 with the owner's consent: "Migration verified.", 365 lines `ok`. Mutation "no location key" went red on row (b) (`read: 2026-05-01T00:00:00.000Z`), not row (a): without the key, which joined row `UPDATE … FROM` takes is not fixed. Mutation `MIN` went red on row (a) (`read: 2026-02-01T00:00:00.000Z`). A last clean run left the test database migrated. `e2e:db:migrate` was run (local E2E database only) |
 
 **Task 1b.2 — the types and `toGraphQL`** ✅ done
 
