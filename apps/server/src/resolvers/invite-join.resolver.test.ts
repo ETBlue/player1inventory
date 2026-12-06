@@ -617,6 +617,31 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     ).toEqual([`${PAT}@${LOC_K}`, `${YUKI}@${LOC_Z}`])
   })
 
+  it('an access token does not keep it, and goes with it (MCP design 9.1)', async () => {
+    // Given PAT's own household holds only "Home" and one of PAT's access
+    // tokens. A token is a person's key, not household data, so the join
+    // must still delete the household, and the token goes with it (ON DELETE
+    // CASCADE): it could not read anything there any more.
+    //
+    // A NEGATIVE CONTROL: it pins the decision. It goes red only if someone
+    // adds `accessTokens: { none: {} }` to `emptyHouseholdWhere`.
+    await world.client.accessToken.create({
+      data: { userId: PAT, householdId: 'hh_p', name: 'Agent', tokenHash: 'hash-p', lastFour: 'AbCd' },
+    })
+    // And one of PAT's tokens for another household, which must stay
+    await world.client.accessToken.create({
+      data: { userId: PAT, householdId: 'hh_x', name: 'Other', tokenHash: 'hash-x', lastFour: 'EfGh' },
+    })
+
+    // When PAT joins hh_h
+    const res = await join(MAIN, PAT)
+
+    // Then the join succeeds and hh_p is deleted, with its token
+    expect(res.errors).toBeUndefined()
+    expect(householdIds()).not.toContain('hh_p')
+    expect(world.accessTokens.state.rows.map((t) => t.householdId)).toEqual(['hh_x'])
+  })
+
   it("another household's data does not keep it", async () => {
     // A control for the cases above: rows that belong to hh_x only.
     world.contents.rows.items.push({ householdId: 'hh_x' })

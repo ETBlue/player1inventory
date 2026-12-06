@@ -64,10 +64,14 @@
 >
 > **Every `Mutation` field must be in one of two lists** in
 > `apps/server/src/resolvers/live-publish.guard.test.ts`: `publishes` (with its kinds) or
-> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 88
-> fields, 81 in `publishes` and 7 in `publishesNothing` (measured 2026-12-07 on
-> `feature/mcp-1c-mark-checked-and-setting`; count with the two commands in the H6b
-> *Counts* table above). MCP plan PR 1c added two to `publishes`: `markStockChecked`
+> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 90
+> fields, 81 in `publishes` and 9 in `publishesNothing` (measured 2026-12-07 on
+> `feature/mcp-2a-access-tokens`; the guard test reads the schema and failed with
+> `expected 88 to be 90` until the two entries were added). MCP plan PR 2a added two to
+> `publishesNothing`: `createAccessToken` and `revokeAccessToken`, with the reason "a
+> person's own tokens; no other tab shows them". Before it: 88, 81 and 7 (measured
+> 2026-12-07 on `feature/mcp-1c-mark-checked-and-setting`; count with the two commands
+> in the H6b *Counts* table above). MCP plan PR 1c added two to `publishes`: `markStockChecked`
 > (`STOCK` at its location, only when it marked a row; tested in
 > `stock-live-publish.resolver.test.ts`) and `setStockFreshDays` (household-level
 > `CATALOG`, only when the value changed; tested in `household.resolver.test.ts`). Before

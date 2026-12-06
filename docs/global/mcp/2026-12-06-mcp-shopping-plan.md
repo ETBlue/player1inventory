@@ -263,30 +263,33 @@ files; it said 53, already stale at 56 on `develop`).
 
 ### PR 2a — access tokens (`feature/mcp-2a-access-tokens`)
 
-**Task 2a.1 — model and migration**
+**Task 2a.1 — model and migration** ✅ done
 
 | | |
 |---|---|
 | Files | `schema.prisma`: `model AccessToken` exactly as design 9.1 (with `householdId`, relations to `User` and `Household`, both `onDelete: Cascade`), plus the back-relations on `User` and `Household`; migration `<timestamp>_add_access_tokens` |
 | Test first | `verify-migration.ts`: the table, the unique index on `tokenHash`, both foreign keys cascade (delete a household → its tokens go) |
 | Then | `pnpm --filter server e2e:db:migrate` |
+| As built | Migration `20261209000000_add_access_tokens`, in the `last` group of `scripts/migrationDeploys.ts` (19 entries). Its SQL is the output of `prisma migrate diff` from the old schema; no database was touched to make it. `assertAccessTokens` runs last after the deploy: 10 columns, exactly two `CASCADE` foreign keys, the UNIQUE `AccessToken_tokenHash_key` and the two plain indexes, `23505` on a taken hash, `23503` for an unknown household and an unknown person, a new row's defaults, and both cascades. The main session ran it on 2026-12-07 with the owner's consent (branch tip `add99799`): "Migration verified.", 394 lines `ok`. Mutation `ON DELETE RESTRICT` on the household key went red (`read: householdId->Household RESTRICT, userId->User CASCADE`); mutation "unique index on `tokenHash` deleted" went red (`read: missing`). A clean run after them left the test database migrated. `e2e:db:migrate` applied it to the local E2E database (real Postgres). **The plan missed the purge guard:** `purge-coverage.test.ts` failed on the new schema model (3 tests) until `/e2e/cleanup` deleted `"AccessToken"` too (a 23rd delete and key `accessTokens`, in `e2eCleanupSql.ts`, `e2eCleanup.ts`, `e2e/helpers/cloudTeardown.ts`, `e2eCleanup.test.ts`) and `deleteHouseholdData` listed it in `kept` (a clear keeps the household, so a token stays valid). `cleanup-endpoint.spec.ts` asserts every count is at least 1, so it now seeds a token with the real `createAccessToken` (task 2a.4's commit) |
 
-**Task 2a.2 — `lib/accessTokens.ts` (pure parts)**
+**Task 2a.2 — `lib/accessTokens.ts` (pure parts)** ✅ done
 
 | | |
 |---|---|
 | Functions | `newPlainToken()` → `p1i_pat_` + `randomBytes(32).toString('base64url')`; `hashToken(plain)` → hex SHA-256; `lastFourOf(plain)`; `expiresAtFor(expiry, now)` (`DAYS_30`, `DAYS_90`, `YEAR_1`, `NEVER` → null); `looksLikeToken(header)` (the shape check of design 9.4 step 1) |
 | Test first | `lib/accessTokens.test.ts`: the prefix and length (51 characters); two calls differ; the hash of a known string equals a known hex; `YEAR_1` from `2026-12-06` is `2027-12-06`; `NEVER` → null; `looksLikeToken` refuses `Bearer abc`, a JWT, a token with a missing prefix |
 | Mutation | drop the prefix from `looksLikeToken` → the JWT case goes red |
+| As built | **The JWT case cannot catch the prefix mutation:** a JWT holds `.`, which is not base64url, so it is refused with or without the prefix. The mutation `^Bearer [A-Za-z0-9_-]{51}$` turned the "prefix missing" case red (`Bearer ` + 51 × `A`). A second mutation, hashing only the random part, turned the two hash tests red. `looksLikeToken` returns a boolean; PR 2b slices off `Bearer ` itself. `ACCESS_TOKEN_PREFIX` and `ACCESS_TOKEN_LENGTH` (51) are exported |
 
-**Task 2a.3 — a fake for the new model**
+**Task 2a.3 — a fake for the new model** ✅ done
 
 | | |
 |---|---|
 | Files | `apps/server/src/test/accessTokenFake.ts`, built the way `ownedRowFake` is: applies `where` key by key, throws `UnknownWhereKeyError` on a key it does not model, raises `P2002` on a taken `tokenHash`, returns COPIES. Plug it into `householdWorld` so the household cascade deletes tokens. `householdFake` must not throw on the new relation (root `CLAUDE.md`: a world that extends with a model puts rows in `world.contents`) |
 | Test first | `accessTokenFake.test.ts`: the P2002, the unknown-key throw, the copy |
+| As built | Built like `locationPreferenceFake` (the newest fake), not `ownedRowFake`. Methods: `create`, `findUnique` (`id` or `tokenHash`), `findMany` (`where`, `select`, `orderBy` on `createdAt`/`id`), `updateMany`. It also models both foreign keys (P2003), the NOT NULL columns, Date-only time columns, and refuses an unknown column (so a stored plain token would throw). `householdWorld` passes `users.readableRows()`, not `users.state.rows`: a member row implies a `User` row that the store does not hold (`rowForEveryMember`), and the first try failed with P2003 on `userId`. The world registers the store for rollback and models the `Household` cascade in `deleteHouseholds`; `householdFake` needed no change (the join's `where` never names tokens). Mutations, each red: the `tokenHash` P2002 check removed; `checkWhere` removed from `findMany` (2 tests); `select`-less reads return the stored row; the world's cascade line removed (2 tests); the store left out of the rollback list |
 
-**Task 2a.4 — the GraphQL fields**
+**Task 2a.4 — the GraphQL fields** ✅ done
 
 | | |
 |---|---|
@@ -295,27 +298,40 @@ files; it said 53, already stale at 56 on `develop`).
 | Test first | `accessToken.resolver.test.ts`: create in the person's OTHER household (not the active one) → works and stores that `householdId`; a household they are not in → `FORBIDDEN`; the stored row holds no plain token (no field contains `p1i_pat_`); the 21st open token → refused; revoke by another person → `FORBIDDEN`; revoke twice → same `revokedAt`; after leaving the household, `hasAccess: false` |
 | Live guard | `createAccessToken`, `revokeAccessToken` in `publishesNothing` with the reason "a person's own tokens; no other tab shows them" |
 | Mutation | use `requireHousehold(ctx)` instead of the argument → the other-household test goes red; drop `requireHouseholdRole` → the stranger test goes red |
+| As built | Both mutations went red (`expected 'hh_a' to be 'hh_b'`; `expected undefined to be 'FORBIDDEN'`). Six more, each red: `requireOwnAccessToken` without the `userId` compare; the revoke's `updateMany` without `revokedAt: null` (the second revoke moved the time by an hour); the limit `>` instead of `>=` (2 tests); expired tokens counted as open; `hasAccess` always `true` (2 tests); `myAccessTokens` calling `requireHousehold` (`ensureHousehold` was called for a person in no household). The name check is `BAD_USER_INPUT` with `reason: TOKEN_NAME` (the design names no reason) and counts characters, not UTF-16 units. "Open" is "not revoked and not expired", counted in JS after one read of the person's not-revoked rows, so the fake needs no `OR`; two creates at the same moment could both pass at 20 (a soft limit). The limits are `ACCESS_TOKEN_NAME_MAX` and `ACCESS_TOKENS_OPEN_MAX` in `@p1i/types`, for the form of PR 3b. A test spies on `console.*` and checks the plain token is never logged. Live guard: 90 fields, 81 / 9. A cloud spec, `access-tokens-api.spec.ts`, runs the three fields on real SQL (no spec reached them otherwise) |
 
-**Task 2a.5 — the webhook revokes a deleted person's tokens**
+**Task 2a.5 — the webhook revokes a deleted person's tokens** ✅ done
 
 | | |
 |---|---|
 | Files | `lib/clerkWebhook.ts`, the `user.deleted` branch: in the same transaction, `accessToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } })` |
 | Test first | `clerkWebhook.test.ts`: after `user.deleted`, both open tokens are revoked; an already revoked one keeps its old `revokedAt` |
 | Mutation | drop the `revokedAt: null` filter → the old value changes, red |
+| As built | Red as planned, in `clerkWebhook.test.ts` and on real SQL in `access-tokens-api.spec.ts` (`Expected: "…25.374Z", Received: "…25.382Z"`). The revoke runs after the `deletedAt` write and before the hand-over. A second test checks that a failed hand-over rolls the revoke back. **Trap:** that test cannot tell `tx.accessToken` from the global `prisma.accessToken`: `runInTransaction` restores every store, whatever client wrote it. The mutation "use `prisma` instead of `tx`" stayed green |
 
-**Task 2a.6 — `emptyHouseholdWhere` comment**
+**Task 2a.6 — `emptyHouseholdWhere` comment** ✅ done
 
 `lib/invite.ts`: add `AccessToken` to the comment of models left out on purpose, with the
 reason of design 9.1. Test: `invite.test.ts` — a household holding only a token is still
 "empty" (it would be deleted on a join). This is a negative control: it pins the decision;
 it does not go red on a mutation unless someone adds tokens to the `where`.
 
+As built: the test is in `invite-join.resolver.test.ts` ("an access token does not keep
+it, and goes with it"), next to the offer and preference cases, not in `invite.test.ts`
+(that file tests the pure helpers only, and the join needs the world). Adding
+`accessTokens: { none: {} }` to the `where` turned every join test red, because
+`householdFake` throws on the key it does not model.
+
 **Gate.** E2E: `cloud-user-row` (`cloud`), `household-switch` (`cloud`).
+As built: also `cleanup-endpoint` (`cloud`: it seeds a token now) and the new cloud-only
+`access-tokens-api.spec.ts` (no UI reaches the token fields yet).
 
 **Docs (2a):** root `CLAUDE.md` *Authorization*: one line next to `emptyHouseholdWhere`
 naming `AccessToken` as left out on purpose; `docs/global/permissions/2026-12-06-households-as-built.md`
 is not changed (tokens are not a households phase).
+As built: also `apps/server/prisma/CLAUDE.md` (19 entries, the new migration, "not run
+yet"); `docs/global/permissions/2026-12-06-live-updates-as-built.md` (90 / 81 / 9);
+`e2e/CLAUDE.md` (the cloud list is 58 of 62 files; the cleanup route has 23 keys).
 
 ---
 

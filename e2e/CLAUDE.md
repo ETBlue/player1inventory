@@ -409,7 +409,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (57 on 2026-12-07, after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (58 on 2026-12-07, after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 9 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason; 8 until 2026-12-05), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -610,7 +610,9 @@ specs below run against real Postgres.
 ## `cleanup-endpoint.spec.ts` — the behavioural guard on `/e2e/cleanup`
 
 `e2e/tests/cleanup-endpoint.spec.ts` (added 2026-09-25, one cloud test) seeds **one row of
-every model `/e2e/cleanup` deletes** — all 22 since households H7b task M.5 (the
+every model `/e2e/cleanup` deletes** — all 23 since MCP plan PR 2a (the access token is
+made with the real `createAccessToken` for the user's own household, and the count
+`accessTokens` must be at least 1), 22 since households H7b task M.5 (the
 preference row is written by a real `markLocationVisited` on the user's own location, and
 the count `locationPreferences` must be at least 1), 21 since households H6b task K.8 (the
 ownership offer is a real `offerOwnership` from the user, the owner, to a second member who
@@ -629,8 +631,10 @@ and asserts empty. It is cloud-only and has no browser: it is in the `cloud` pro
 `{ count }`; `index.ts` used to throw those away and answer `{ ok: true }`. It now answers
 `{ ok: true, deleted: { inventoryLogs, cartItems, carts, itemTags, itemVendors,
 recipeItems, itemStocks, items, tags, tagTypes, vendors, recipes, shelves,
-locationMembers, locations, householdInvites, householdActivities, ownershipOffers,
-householdMembers, households, users } }` — 21 keys since households H6b task K.1, 20 since
+locationMembers, locationPreferences, locations, householdInvites, householdActivities,
+ownershipOffers, accessTokens, householdMembers, households, users } }` — 23 keys since MCP
+plan PR 2a (`accessTokens`), 22 since households H7b task M.1 (`locationPreferences`; this
+list left it out until PR 2a), 21 keys since households H6b task K.1, 20 since
 households H6 task J.1, 19 since households H5b task G.6, 18 since households H3a task 3.10.
 Between K.1 and K.8 the spec reported `"ownershipOffers":0` and failed, because nothing
 seeded an offer; it was not run in that window.
@@ -922,7 +926,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 57 files today, of 61 spec files** (measured 2026-12-07 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 58 files today, of 62 spec files** (measured 2026-12-07 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 of 61 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;

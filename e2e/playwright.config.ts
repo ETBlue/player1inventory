@@ -210,6 +210,9 @@ const CLOUD_SPECS = [
   // markStockChecked and setStockFreshDays on real SQL, MCP plan PR 1c
   // (2026-12-07). Cloud only, no browser.
   '**/stock-checked-api.spec.ts',
+  // The personal access tokens on real SQL, MCP plan PR 2a (2026-12-07). Cloud
+  // only, no browser.
+  '**/access-tokens-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -325,6 +328,7 @@ export default defineConfig({
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',
         '**/stock-checked-api.spec.ts',
+        '**/access-tokens-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

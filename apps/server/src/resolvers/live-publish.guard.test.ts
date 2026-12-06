@@ -242,6 +242,9 @@ const publishesNothing: Record<string, string> = {
   // `User.locationSort`.
   setLocationSort:
     "only the caller's own sort choice changes; their other tabs see it on the next refetch",
+  // MCP plan PR 2a, task 2a.4 (design 9.2). A token belongs to one person.
+  createAccessToken: "a person's own tokens; no other tab shows them",
+  revokeAccessToken: "a person's own tokens; no other tab shows them",
 }
 
 type Lists = {

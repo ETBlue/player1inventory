@@ -2,7 +2,8 @@
 // (userFake), `Household`, `HouseholdMember`, `LocationMember`,
 // `HouseholdInvite`, `HouseholdActivity` and `OwnershipOffer` (householdFake), and `Location` and `ItemStock` (stockFake), joined into one
 // client with one `$transaction` (households H3a, task 3.5). Since households
-// H7b task M.1 also `LocationPreference` (locationPreferenceFake).
+// H7b task M.1 also `LocationPreference` (locationPreferenceFake), and since
+// MCP plan PR 2a also `AccessToken` (accessTokenFake).
 //
 // `householdFake` reads the CURRENT location rows from `stockFake`, so a
 // location created in a test (or by the code under test) is at once visible
@@ -30,6 +31,7 @@ import {
   type HouseholdContents,
   type HouseholdFakeOptions,
 } from './householdFake.js'
+import { createAccessTokenFake } from './accessTokenFake.js'
 import { createLocationPreferenceFake } from './locationPreferenceFake.js'
 import { createStockFake, runInTransaction, type RollbackStore } from './stockFake.js'
 import { createUserFake } from './userFake.js'
@@ -86,6 +88,14 @@ export function createHouseholdWorld() {
     householdMembers: () => households.state.householdMembers,
     rowForEveryMember: true,
   })
+  // A person's access tokens (MCP plan PR 2a, task 2a.3). Its two foreign
+  // keys read the CURRENT household and `User` rows, and its ON DELETE
+  // CASCADE from `Household` is modelled in `deleteHouseholds` below.
+  const accessTokens = createAccessTokenFake({
+    households: () => households.state.households,
+    // Stored rows and the ones a member row implies (`rowForEveryMember`).
+    users: () => users.readableRows(),
+  })
 
   let serial = false
   let queue: Promise<unknown> = Promise.resolve()
@@ -112,6 +122,9 @@ export function createHouseholdWorld() {
     // The location preferences (households H7b, task M.1). Their store is
     // registered with `$transaction` below, so they roll back with the rest.
     locationPreference: locationPreferences.client,
+    // The access tokens (MCP plan PR 2a). Their store is registered with
+    // `$transaction` below, so they roll back with the rest.
+    accessToken: accessTokens.client,
     location: {
       ...stock.client.location,
       delete: deleteLocation,
@@ -175,6 +188,8 @@ export function createHouseholdWorld() {
     stock.state.locations = stock.state.locations.filter((l) => !locationIds.has(l.id))
     stock.state.itemStocks = stock.state.itemStocks.filter((s) => !locationIds.has(s.locationId))
     locationPreferences.forgetLocations(locationIds)
+    // `AccessToken.householdId` is ON DELETE CASCADE (MCP plan PR 2a).
+    accessTokens.forgetHouseholds(gone)
     const c = contents.rows
     const cartIds = new Set(c.carts.filter((x) => locationIds.has(x.locationId)).map((x) => x.id))
     contents.rows = {
@@ -205,6 +220,7 @@ export function createHouseholdWorld() {
           stock.state as unknown as RollbackStore,
           contents as unknown as RollbackStore,
           locationPreferences.state as unknown as RollbackStore,
+          accessTokens.state as unknown as RollbackStore,
           ...extraStores,
         ],
         client,
@@ -248,6 +264,7 @@ export function createHouseholdWorld() {
     stock.reset([], [])
     households.reset()
     locationPreferences.reset()
+    accessTokens.reset()
     contents.rows = emptyContents()
     serialTransactions(false)
   }
@@ -295,6 +312,7 @@ export function createHouseholdWorld() {
     stock,
     households,
     locationPreferences,
+    accessTokens,
     /** See `WorldContents`. Write to `contents.rows`; `reset` empties it. */
     contents,
     client,

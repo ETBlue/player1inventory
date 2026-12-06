@@ -81,6 +81,8 @@ export const MIGRATION_DEPLOYS = [
     // seed step of its own: one NOT NULL column with DEFAULT 1. Its "an old
     // household reads 1" check uses the "Household" rows the earlier seed
     // steps already wrote (households H3a's backfill makes them).
+    // add_access_tokens (MCP plan PR 2a, task 2a.1) needs no seed step
+    // either: one new, empty table that names only "User" and "Household".
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -96,6 +98,7 @@ export const MIGRATION_DEPLOYS = [
       '20261130000000_add_catalog_names',
       '20261207000000_add_item_stock_last_checked_at',
       '20261208000000_add_household_stock_fresh_days',
+      '20261209000000_add_access_tokens',
     ],
   },
 ] as const

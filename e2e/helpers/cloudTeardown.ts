@@ -6,7 +6,8 @@ import { CLOUD_SERVER_URL, E2E_USER_ID } from '../constants'
  * the order of the `DELETE` statements in the SQL function `e2e_cleanup_rows`
  * (apps/server/src/lib/e2eCleanupSql.ts; until E2E speed plan task S.2 it was
  * a `$transaction` of `deleteMany` calls). The route returns one count per key
- * under `deleted`. 22 models (15 until households H3a task 3.10 added
+ * under `deleted`. 23 models (22 until MCP plan PR 2a added `accessTokens`,
+ * 15 until households H3a task 3.10 added
  * `locationMembers`, `householdMembers` and `households`, 18 until households
  * H5b task G.6 added `householdInvites`, 19 until households H6 task J.1
  * added `householdActivities`, 20 until households H6b task K.1 added
@@ -43,6 +44,7 @@ export const CLEANUP_MODEL_KEYS = [
   'householdInvites',
   'householdActivities',
   'ownershipOffers',
+  'accessTokens',
   'householdMembers',
   'households',
   'users',

@@ -157,6 +157,17 @@ export function alreadyMember(): GraphQLError {
  * removed at a join. `invite-join.resolver.test.ts` pins it ("location
  * preference rows do not keep it"). The household fake has no `preferences`
  * key in that filter, so a join that asked it would throw in every join test.
+ *
+ * The access tokens are left out too (`AccessToken`, MCP plan PR 2a, design
+ * docs/global/mcp/2026-12-06-mcp-shopping-design.md, section 9.1). A token
+ * now points at a household, but it is not household data: it is one
+ * person's key to read it. So a household that holds only tokens is still
+ * "empty". When its only person joins another household, it is deleted, and
+ * its tokens go with it (ON DELETE CASCADE). That is right, because the token
+ * could not read anything there any more. `invite-join.resolver.test.ts`
+ * pins it ("an access token does not keep it"). The household fake has no
+ * `accessTokens` key in this filter, so a join that asked it would throw in
+ * every join test.
  */
 export function emptyHouseholdWhere(
   userId: string,
