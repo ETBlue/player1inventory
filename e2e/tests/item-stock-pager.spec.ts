@@ -433,6 +433,8 @@ test.describe('items stock tab — location pager', () => {
       'aria-selected',
       'true',
     )
+    // And the form's heading names that location (owner request 2026-12-06)
+    await expect(stockTab.getStockHeading('My Home')).toBeVisible()
     // And the caption says it is the current location again
     await expect(stockTab.getActiveHint()).toHaveText('Current location')
   })

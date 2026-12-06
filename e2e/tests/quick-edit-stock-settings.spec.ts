@@ -291,6 +291,14 @@ test('user can change the package unit in the quick edit dialog and see it on th
   // When the user opens Stock settings, types "jar" and adds one packed
   await openSettingsOf(pantry, 'Jam')
   const dialog = pantry.getQuickUpdateDialog()
+  // The stock numbers name the location they apply to (owner request
+  // 2026-12-06)
+  await expect(
+    dialog.getByRole('heading', {
+      name: 'At My Home (only this location)',
+      exact: true,
+    }),
+  ).toBeVisible()
   await expect(pantry.getQuickUpdatePackageUnitInput()).toHaveValue('')
   await pantry.getQuickUpdatePackageUnitInput().fill('jar')
   // The new unit shows in the Packed label before saving
@@ -326,6 +334,13 @@ test('user can change the package unit in the quick edit dialog and see it on th
   // And after a new page load the Info tab shows "jar"
   await page.goto(`/items/${JAM}`)
   await expect(page.locator('#packageUnit')).toHaveValue('jar')
+  // And its heading says the setting applies to every location
+  await expect(
+    page.getByRole('heading', {
+      name: 'Stock Settings (applies to every location)',
+      exact: true,
+    }),
+  ).toBeVisible()
 })
 
 test('user can cancel the confirm and nothing is written', async ({
@@ -746,7 +761,8 @@ test('user can turn Consumable off for an item tracked in grams, and sees the co
   await expect(confirm).toBeVisible()
   await expect(
     confirm.getByRole('heading', {
-      name: 'Stock Settings',
+      // Since 2026-12-06 each group heading says its scope
+      name: 'Stock Settings (applies to every location)',
       level: 3,
       // `exact`: "Advanced Stock Settings" contains "Stock Settings"
       exact: true,
@@ -759,7 +775,10 @@ test('user can turn Consumable off for an item tracked in grams, and sees the co
     'Track in measurement',
   ])
   await expect(
-    confirm.getByRole('heading', { name: 'Advanced Stock Settings', level: 3 }),
+    confirm.getByRole('heading', {
+      name: 'Advanced Stock Settings (applies to every location)',
+      level: 3,
+    }),
   ).toBeVisible()
   await expect(confirm).toContainText('Now counting whole pack.')
   expect(await readTargetUnit(page, request, baseURL, FLOUR)).toBe(
@@ -823,7 +842,9 @@ test('user can stop tracking an item in ml in the Advanced section, and the numb
   await pantry.submitQuickUpdate()
   const confirm = pantry.getSettingsConfirmDialog()
   await expect(
-    confirm.getByRole('heading', { name: 'Advanced Stock Settings' }),
+    confirm.getByRole('heading', {
+      name: 'Advanced Stock Settings (applies to every location)',
+    }),
   ).toBeVisible()
   await expect(
     confirm.getByRole('listitem').filter({ hasText: 'Track in measurement' }),

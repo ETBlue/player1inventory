@@ -106,9 +106,15 @@ describe('NewItemDialog stories smoke tests', () => {
 
   it('Empty shows the three sections with the create defaults', async () => {
     render(<Empty />)
-    expect(await sectionHeading('Item info')).toBeInTheDocument()
-    expect(await sectionHeading('Stock Settings')).toBeInTheDocument()
-    expect(await sectionHeading('Tags')).toBeInTheDocument()
+    expect(
+      await sectionHeading('Item info (applies to every location)'),
+    ).toBeInTheDocument()
+    expect(
+      await sectionHeading('Stock Settings (applies to every location)'),
+    ).toBeInTheDocument()
+    expect(
+      await sectionHeading('Tags (applies to every location)'),
+    ).toBeInTheDocument()
     expect(screen.getByLabelText(/^amount per consume/i)).toHaveValue(1)
     expect(
       await screen.findByRole('button', { name: 'Preservation: None' }),

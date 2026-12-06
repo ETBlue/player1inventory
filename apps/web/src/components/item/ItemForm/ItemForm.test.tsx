@@ -154,6 +154,88 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
   })
 })
 
+// Owner request 2026-12-06 ("show scope in all headings"): every section
+// heading says which locations its fields apply to (design guide, *Forms ›
+// Section headings*).
+describe('ItemForm — the section headings say their scope', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user reads that both stock settings sections apply to every location', () => {
+    // Given the Info section of a consumable item
+    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
+
+    // Then both headings carry the scope
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Stock Settings (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('user reads the TW scope words in the headings', async () => {
+    // Given the app in Traditional Chinese
+    await i18n.changeLanguage('tw')
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info', 'stock']}
+        stockLocationName="廚房"
+      />,
+    )
+
+    // Then the headings use 據點
+    expect(
+      screen.getByRole('heading', { name: '庫存設定（套用到所有據點）' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: '進階庫存設定（套用到所有據點）' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: '在廚房（只套用到此據點）' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user reads the location name above the stock numbers', () => {
+    // Given the stock section for Cabin
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['stock']}
+        stockLocationName="Cabin"
+      />,
+    )
+
+    // Then the heading names Cabin, before the first number
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: 'At Cabin (only this location)',
+    })
+    expectDocumentOrder([
+      ['At Cabin', heading],
+      ['Packed', screen.getByLabelText(/^packed/i)],
+    ])
+  })
+
+  it('the stock section has no heading when no location name is given', () => {
+    // Given the stock section with no location name (a negative control: a
+    // caller that names no location gets no heading with an empty name)
+    render(<ItemForm onSubmit={vi.fn()} sections={['stock']} />)
+
+    // Then the first number shows, and no "At …" heading
+    expect(screen.getByLabelText(/^packed/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
+  })
+})
+
 describe('ItemForm — info fields (wikidataUrl, note)', () => {
   it('renders the wikidataUrl and note fields in the info section', () => {
     // Given an ItemForm rendering the info section

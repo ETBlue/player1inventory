@@ -456,14 +456,44 @@ describe('QuickUpdateDialog — the headings say the settings apply to every loc
   })
 })
 
+// Owner request 2026-12-06 ("show scope in all headings"): the stock numbers
+// had no heading. They are kept per location, so their heading names the
+// location the dialog edits (`settingsAccess.locationName`).
+describe('QuickUpdateDialog — the stock numbers say they apply to this location only', () => {
+  it('user reads "At {location} (only this location)" above the stock numbers', () => {
+    // Given the dialog for an item at Cabin
+    renderDialog(makeItem(), submitSpy(), {
+      ...EDITABLE_SETTINGS,
+      locationName: 'Cabin',
+    })
+
+    // Then a heading names Cabin and the scope
+    const heading = screen.getByRole('heading', {
+      level: 3,
+      name: 'At Cabin (only this location)',
+    })
+    // And it comes before the stock numbers and before the Stock settings
+    // heading
+    expectDocumentOrder([
+      ['At Cabin', heading],
+      ['Target', targetInput('bag')],
+      ['Stock settings', settingsToggle()],
+    ])
+  })
+})
+
 // Owner request 6 (2026-12-04): "instead of listing every field plainly,
 // write the content in field group with list like 'stock settings (...
 // unordered list of fields)' 'advanced stock settings (... ul of fields)'".
 // Design decision Q14.
 describe('QuickUpdateDialog — the confirm groups the changed fields (Q14)', () => {
-  // The group heading `name` in the confirm
+  // The group heading of section `name` in the confirm. Since 2026-12-06
+  // it says the scope, like the section headings
   const groupHeading = (name: string) =>
-    within(confirmDialog()).getByRole('heading', { name, level: 3 })
+    within(confirmDialog()).getByRole('heading', {
+      name: `${name} (applies to every location)`,
+      level: 3,
+    })
   // The listed fields of one group: the list right after its heading
   const groupFields = (name: string) => {
     const list = groupHeading(name).nextElementSibling
@@ -490,7 +520,7 @@ describe('QuickUpdateDialog — the confirm groups the changed fields (Q14)', ()
     // And no Advanced Stock Settings group, because nothing changed there
     expect(
       within(confirmDialog()).queryByRole('heading', {
-        name: 'Advanced Stock Settings',
+        name: /^Advanced Stock Settings/,
       }),
     ).not.toBeInTheDocument()
   })

@@ -922,6 +922,11 @@ export interface QuickUpdateSettingsAccess {
   // (`locationRolesStatus`). While not, a locked row says why instead of
   // "view only".
   locationRoles: LocationRolesStatus
+  // The name of the location whose stock the dialog edits (the item's
+  // `locationId`). The stock numbers' heading says "At {location} (only
+  // this location)" (owner request 2026-12-06). `''` while the location
+  // list is not read yet.
+  locationName: string
 }
 
 // The plan rewrites more than the item: recipe amounts, other locations'

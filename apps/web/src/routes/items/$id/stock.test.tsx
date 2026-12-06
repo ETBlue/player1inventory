@@ -750,6 +750,46 @@ describe('Item stock tab', () => {
     )
   })
 
+  it('user sees the stock heading name the location the pager shows', async () => {
+    const user = userEvent.setup()
+
+    // Given an item stocked at My Home (the active location) and at Cabin
+    const cabin = await createLocation('Cabin')
+    const item = await createItem({
+      name: 'Milk',
+      targetUnit: 'package',
+      targetQuantity: 4,
+      packedQuantity: 2,
+      consumeAmount: 1,
+      tagIds: [],
+    })
+    await addItemToLocation(item.id, cabin.id)
+
+    renderStockTab(item.id)
+
+    // Then the numbers are under "At My Home (only this location)"
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'At My Home (only this location)',
+      }),
+    ).toBeInTheDocument()
+
+    // When the user pages to Cabin
+    await user.click(screen.getByRole('button', { name: /next location/i }))
+
+    // Then the heading names Cabin, and no longer My Home
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'At Cabin (only this location)',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: /^At My Home/ }),
+    ).not.toBeInTheDocument()
+  })
+
   it('saving on another location page writes to that location, not the active one', async () => {
     const user = userEvent.setup()
 

@@ -885,6 +885,6 @@ describe('template tags the household does not have (F.10)', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).toBeNull()
     expect(screen.queryByRole('button', { name: /\(new\)/ })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Tags' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Tags/ })).toBeNull()
   })
 })
