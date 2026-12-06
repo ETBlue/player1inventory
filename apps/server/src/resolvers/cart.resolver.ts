@@ -464,10 +464,12 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
             // different cart may add to the same stock row at the same time.
             // The row this returns is the saved row, read under that row's
             // lock, so the total below includes every committed purchase.
+            // A purchase is a check (MCP design 2026-12-06, M1, owner
+            // answer 18): the person just put the amount on the shelf.
             const after = await writeStock(
               row.itemId,
               cartLocationId,
-              { packedQuantity: { increment: row.quantity } },
+              { packedQuantity: { increment: row.quantity }, lastCheckedAt: now },
               tx,
             )
 
