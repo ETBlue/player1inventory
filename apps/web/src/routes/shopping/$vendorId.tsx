@@ -537,10 +537,15 @@ function VendorCart() {
                 docs/global/navigation/2026-12-05-entity-switcher-design.md).
                 A pick REPLACES the history entry, so Back still goes to the
                 list. */}
+            {/* `w-0` with `flex-1`: the h1 takes the free space and the name
+                truncates. Without it the name's full width counts as the
+                row's smallest width, so on a 320 px phone the main column
+                grew past the screen and Done was cut off (measured
+                2026-12-06, with the settings link added). */}
             <h1
               aria-live="polite"
               aria-atomic="true"
-              className="flex-1 min-w-0"
+              className="flex-1 min-w-0 w-0"
             >
               <EntitySwitcher
                 kind="cart"
