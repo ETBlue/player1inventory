@@ -101,6 +101,23 @@ describe('Shopping index page', () => {
     ).toBeInTheDocument()
   })
 
+  it('user can open the vendor settings list from the Shopping top bar', async () => {
+    // Given a vendor with an item, so the app has data (no onboarding)
+    const vendor = await createVendor('Costco')
+    await stockItem('Milk', [vendor.id], DEFAULT_LOCATION_ID)
+
+    // When the shopping page opens
+    renderShoppingIndex()
+
+    // Then the top bar has a "Manage vendors" link to the vendor list
+    const link = await screen.findByRole(
+      'link',
+      { name: 'Manage vendors' },
+      { timeout: 5000 },
+    )
+    expect(link).toHaveAttribute('href', '/settings/household/vendors')
+  })
+
   it('user can see the shopping page title', async () => {
     // Given an empty database
     renderShoppingIndex()
