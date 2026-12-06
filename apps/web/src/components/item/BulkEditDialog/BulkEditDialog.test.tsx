@@ -1156,7 +1156,7 @@ describe('BulkEditDialog amounts', () => {
 
       // Then the three headings use the TW text
       for (const name of [
-        'Home的變更（只套用到此據點）',
+        '在Home的變更（只套用到此據點）',
         '庫存設定的變更（套用到所有據點）',
         '要變更的品項',
       ]) {
