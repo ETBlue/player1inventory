@@ -116,6 +116,43 @@ describe('Vendor cart page', () => {
     expect(await screen.findByText('Costco')).toBeInTheDocument()
   })
 
+  it('user can open the vendor settings page from the cart top bar', async () => {
+    // Given a vendor exists
+    const vendor = await createVendor('Costco')
+
+    // When user navigates to the vendor cart
+    renderVendorCart(vendor.id)
+
+    // Then the top bar has a "Vendor settings" link to that vendor's page
+    const link = await screen.findByRole(
+      'link',
+      { name: 'Vendor settings' },
+      APP_LOAD_WAIT,
+    )
+    expect(link).toHaveAttribute(
+      'href',
+      `/settings/household/vendors/${vendor.id}`,
+    )
+  })
+
+  it('user sees no vendor settings link on the no-vendor cart', async () => {
+    // Given a vendor exists, so the app has data and a real vendor cart
+    await createVendor('Costco')
+
+    // When user opens the no-vendor cart
+    renderVendorCart('no-vendor')
+
+    // Then the page shows (its heading is there)
+    const heading = await screen.findByRole(
+      'heading',
+      { level: 1 },
+      APP_LOAD_WAIT,
+    )
+    expect(heading).toHaveTextContent('No vendor')
+    // And there is no vendor settings link: this cart has no vendor
+    expect(screen.queryByRole('link', { name: 'Vendor settings' })).toBeNull()
+  })
+
   it('user with a screen reader finds the vendor name as the one page heading on a phone', async () => {
     // Given a vendor exists, on a phone (setup.ts mocks the mobile width).
     // The cart page is full-screen there (no bottom bar, since 2026-12-05),

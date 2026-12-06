@@ -1,5 +1,13 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Check, ChevronDown, ChevronLeft, Minus, Plus, X } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  Minus,
+  Plus,
+  Settings,
+  X,
+} from 'lucide-react'
 import React, { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -802,6 +810,23 @@ function CookingPage() {
             <span className="flex-1">
               {t('cooking.toolbar.servingCount', { count: totalServings })}
             </span>
+            {/* The recipe settings list: the same icon link as the Pantry
+                vendor and recipe views (owner request 2026-12-06). Before
+                Cancel and Done, so they keep their place at the end. Every
+                role sees it: the list is read-only for a household member. */}
+            <Link
+              to="/settings/household/recipes"
+              aria-label={t('settings.recipes.manage')}
+            >
+              <Button
+                variant="neutral-ghost"
+                size="icon"
+                tabIndex={-1}
+                aria-hidden={true}
+              >
+                <Settings />
+              </Button>
+            </Link>
             {/* No cook button for a location viewer (H5 decision O10) */}
             {canEditHere && anyChecked && (
               // On a phone the top bar actions are icons with a name (the top

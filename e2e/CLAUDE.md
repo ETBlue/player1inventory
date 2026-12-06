@@ -1816,7 +1816,16 @@ socket). 5 tests:
 | 4 | Back from the Vendors list (opened from the sidebar) skips the Tags list (same level) and lands on the item Tags tab |
 | 5, cloud only | the location page's **Back to locations** goes to the Locations list, then the sidebar Back goes to Pantry. The only real-SQL run of the location Back |
 
-**Every test starts on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
+**The cart and Cooking gear (owner request 2026-12-06)** added 5 tests to the same spec
+(11 in all). The fixture's Milk now has the vendor Costco and is in the recipe Cereal.
+
+| Test | What it proves |
+|---|---|
+| 7, desktop / 9, phone | the cart's **Vendor settings** gear opens `/settings/household/vendors/vendor-costco`; **Go back** there returns to the cart, not to the Vendors list (the page's fallback) |
+| 8, desktop / 10, phone | Cooking's **Manage recipes** gear opens `/settings/household/recipes`; the sidebar **Back** (desktop) or the list's **Go back** (phone) returns to Cooking, not to `/settings` (the list's fallback) |
+| 11, 320×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), the gear and Done are fully in the viewport, their tops within 4 px (one line), and the page does not scroll sideways |
+
+**Tests 1 to 4 start on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
 Back, so a Back that lands on `/` could be the fallback. Only the search string proves that
 Back read the page history. Every landing is read with `expect.poll` on the URL, so a wrong
 landing fails with its own path. The page object has `getManageLink` and `clickManageLink`

@@ -1,6 +1,7 @@
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   test,
 } from '@playwright/test'
@@ -36,12 +37,18 @@ import { TagsPage } from '../pages/settings/TagsPage'
 // | 6    | phone: `/settings` shows the bottom bar (Settings active) and no   |
 // |      | Back; General below it has Go back and no bar; Go back returns     |
 // |      | to `/settings` (owner request 2026-12-05)                          |
+// | 7, 9 | desktop / phone: the cart's gear opens the vendor page; Go back    |
+// |      | returns to the cart (owner request 2026-12-06)                     |
+// | 8, 10| desktop / phone: Cooking's gear opens the recipe list; the sidebar |
+// |      | Back (desktop) or Go back (phone) returns to Cooking               |
+// | 11   | 320 px phone: the cart and Cooking top bars stay on one line, with |
+// |      | the gear, Cancel and Done inside the screen                        |
 //
 // Test 5 is real coverage, not only a smoke run: with the old fixed link to
 // the Locations list put back, the sidebar Back on the list finds the
 // location page as its opener and goes back there (measured 2026-11-30).
 //
-// Every test starts on `/?q=milk`, not on `/`. `/` is also the fallback of
+// Tests 1 to 4 start on `/?q=milk`, not on `/`. `/` is also the fallback of
 // the item page's Back, so a Back that lands on `/` could be the fallback.
 // Only the search string proves Back read the page history.
 //
@@ -53,6 +60,7 @@ const ITEM = 'item-milk'
 const TAG_TYPE = 'tagtype-category'
 const TAG_DAIRY = 'tag-dairy'
 const VENDOR_COSTCO = 'vendor-costco'
+const RECIPE_CEREAL = 'recipe-cereal'
 
 const DESKTOP = { width: 1280, height: 800 }
 const PHONE = { width: 390, height: 844 }
@@ -62,11 +70,26 @@ const FIXTURE: Fixture = {
   vendors: [{ id: VENDOR_COSTCO, name: 'Costco' }],
   tagTypes: [{ id: TAG_TYPE, name: 'Category', color: 'blue' }],
   tags: [{ id: TAG_DAIRY, name: 'Dairy', typeId: TAG_TYPE }],
-  items: [{ id: ITEM, name: 'Milk', tagIds: [TAG_DAIRY] }],
+  items: [
+    {
+      id: ITEM,
+      name: 'Milk',
+      tagIds: [TAG_DAIRY],
+      vendorIds: [VENDOR_COSTCO],
+    },
+  ],
   stocks: [{ itemId: ITEM, location: HOME }],
   shelves: [],
-  recipes: [],
+  recipes: [
+    {
+      id: RECIPE_CEREAL,
+      name: 'Cereal',
+      items: [{ itemId: ITEM, defaultAmount: 1 }],
+    },
+  ],
 }
+
+const CART_PATH = `/shopping/${VENDOR_COSTCO}`
 
 const ITEM_TAGS_PATH = `/items/${ITEM}/tags`
 
@@ -383,5 +406,178 @@ test.describe('on a phone', () => {
     await expect.poll(() => pathOf(page)).toBe('/settings')
     await expect(h1).toHaveText(['Settings'])
     await expect(bottomBar).toBeVisible()
+  })
+})
+
+// The gear on the cart page and on Cooking (owner request 2026-12-06).
+// The cart page's gear opens the vendor's settings page (level 6); Cooking's
+// opens the recipe list (level 5). Back returns to the page it came from:
+// the cart is level 2 and Cooking level 1, both higher. Each Back target
+// differs from that page's own fallback (the Vendors list, the settings
+// menu), so landing on it proves Back read the page history.
+
+/** The cart page's gear (`shopping/$vendorId.tsx`, "Vendor settings"). */
+function cartGear(page: Page) {
+  return page.getByRole('link', { name: 'Vendor settings', exact: true })
+}
+
+/** Cooking's gear (`cooking.tsx`, `settings.recipes.manage`). */
+function cookingGear(page: Page) {
+  return page
+    .getByRole('main')
+    .getByRole('link', { name: 'Manage recipes', exact: true })
+}
+
+/** The top bar Done button of the cart and of Cooking (`common.done`). */
+function doneButton(page: Page) {
+  return page.getByRole('button', { name: 'Done', exact: true })
+}
+
+test.describe('the cart and Cooking gear, on a desktop', () => {
+  test.use({ viewport: DESKTOP })
+
+  test('user goes from a cart to its vendor settings and Back to the cart, on desktop', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Costco cart is open
+    await seed(page, request, baseURL)
+    await page.goto(CART_PATH)
+
+    // When the user presses the gear in the top bar
+    await cartGear(page).click()
+
+    // Then the Costco settings page shows
+    await expect
+      .poll(() => pathOf(page))
+      .toBe(`/settings/household/vendors/${VENDOR_COSTCO}`)
+
+    // When the user presses Go back there
+    await goBackButton(page).click()
+
+    // Then the cart shows again, not the Vendors list (the page's fallback)
+    await expect.poll(() => pathOf(page)).toBe(CART_PATH)
+    await expect(cartGear(page)).toBeVisible()
+  })
+
+  test('user goes from Cooking to the recipe list and Back to Cooking, on desktop', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Cooking is open
+    await seed(page, request, baseURL)
+    await page.goto('/cooking')
+    await expect(page.getByRole('checkbox', { name: 'Cereal' })).toBeVisible()
+
+    // When the user presses the gear in the top bar
+    await cookingGear(page).click()
+
+    // Then the recipe list shows
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/recipes')
+
+    // When the user presses the sidebar Back (the list has no Go back on a
+    // desktop)
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then Cooking shows again, not the settings menu (the list's fallback)
+    await expect.poll(() => pathOf(page)).toBe('/cooking')
+    await expect(cookingGear(page)).toBeVisible()
+  })
+})
+
+test.describe('the cart and Cooking gear, on a phone', () => {
+  test.use({ viewport: PHONE })
+
+  test('user goes from a cart to its vendor settings and Back to the cart, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Costco cart is open on a phone
+    await seed(page, request, baseURL)
+    await page.goto(CART_PATH)
+
+    // When the user presses the gear, then Go back on the vendor page
+    await cartGear(page).click()
+    await expect
+      .poll(() => pathOf(page))
+      .toBe(`/settings/household/vendors/${VENDOR_COSTCO}`)
+    await goBackButton(page).click()
+
+    // Then the cart shows again
+    await expect.poll(() => pathOf(page)).toBe(CART_PATH)
+    await expect(cartGear(page)).toBeVisible()
+  })
+
+  test('user goes from Cooking to the recipe list and Back to Cooking, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Cooking is open on a phone
+    await seed(page, request, baseURL)
+    await page.goto('/cooking')
+    await expect(page.getByRole('checkbox', { name: 'Cereal' })).toBeVisible()
+
+    // When the user presses the gear, then the list's own Go back
+    await cookingGear(page).click()
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/recipes')
+    await goBackButton(page).click()
+
+    // Then Cooking shows again
+    await expect.poll(() => pathOf(page)).toBe('/cooking')
+    await expect(cookingGear(page)).toBeVisible()
+  })
+})
+
+test.describe('the cart and Cooking gear, on a 320 px phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  /**
+   * The gear and Done are fully on screen, on one line (their tops within
+   * 4 px), and the page does not scroll sideways.
+   */
+  async function expectOneLineTopBar(page: Page, gear: Locator) {
+    await expect(gear).toBeInViewport({ ratio: 1 })
+    await expect(doneButton(page)).toBeInViewport({ ratio: 1 })
+    const gearBox = await gear.boundingBox()
+    const doneBox = await doneButton(page).boundingBox()
+    if (!gearBox || !doneBox) throw new Error('the gear or Done has no box')
+    expect(Math.abs(gearBox.y - doneBox.y)).toBeLessThanOrEqual(4)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320)
+  }
+
+  test('user on a 320 px phone sees the gear, Cancel and Done on one line, on the cart and on Cooking', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Costco cart with Milk in it, so Cancel and Done both show
+    await seed(page, request, baseURL)
+    await page.goto(CART_PATH)
+    await page.getByLabel('Add Milk').click()
+    await expect(page.getByLabel('Remove Milk')).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Cancel', exact: true }),
+    ).toBeVisible()
+
+    // Then the cart's top bar stays on one line, inside the screen
+    await expectOneLineTopBar(page, cartGear(page))
+
+    // Given Cooking with Cereal checked, so Cancel and Done both show
+    await page.goto('/cooking')
+    await page.getByRole('checkbox', { name: 'Cereal' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Cancel', exact: true }),
+    ).toBeVisible()
+
+    // Then Cooking's top bar stays on one line, inside the screen
+    await expectOneLineTopBar(page, cookingGear(page))
   })
 })
