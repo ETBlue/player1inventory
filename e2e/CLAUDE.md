@@ -1824,6 +1824,7 @@ socket). 5 tests:
 | 7, desktop / 9, phone | the cart's **Vendor settings** gear opens `/settings/household/vendors/vendor-costco`; **Go back** there returns to the cart, not to the Vendors list (the page's fallback) |
 | 8, desktop / 10, phone | Cooking's **Manage recipes** gear opens `/settings/household/recipes`; the sidebar **Back** (desktop) or the list's **Go back** (phone) returns to Cooking, not to `/settings` (the list's fallback) |
 | 11, 320×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), the gear and Done are fully in the viewport, their tops within 4 px (one line), and the page does not scroll sideways |
+| 320×640 and 390×640, item tabs (since 2026-12-06) | on Milk's Tags, Vendors and Recipes tabs, with one badge pressed so Save is on, the gear is right of Save, on the same line, next after Save in the Tab order, and the page does not scroll sideways. With the gear moved back before Save it fails: `Expected: >= 307, Received: 236` at 320 px |
 
 **Tests 1 to 4 start on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
 Back, so a Back that lands on `/` could be the fallback. Only the search string proves that

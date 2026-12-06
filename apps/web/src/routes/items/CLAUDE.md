@@ -9,8 +9,11 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   and icon and text from `lg` up (the top bar rule); it was a text button before.
 - **The settings link** (since 2026-11-30, design
   `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). On the Tags,
-  Vendors and Recipes tabs only, row 1 shows a gear icon LINK left of Save
-  (`neutral-ghost`, `size="icon"`, `Settings` from `lucide-react`). It opens the list page
+  Vendors and Recipes tabs only, row 1 shows a gear icon LINK right of Save, as the LAST
+  control of the row (since 2026-12-06, the design guide rule *The settings button is
+  always the right-most control*; it was left of Save before) (`neutral-ghost`,
+  `size="icon"`, `Settings` from `lucide-react`). In `toolbarEnd` the Save slot comes
+  first, then the gear. It opens the list page
   `/settings/household/tags`, `/vendors` or `/recipes`. Its accessible name is
   `items.detail.manage.tags` / `.vendors` / `.recipes` ("Manage tags", TW 管理標籤, …).
   Its `onClick` is the layout's `handleTabClick`, so a changed, unsaved selection shows the
