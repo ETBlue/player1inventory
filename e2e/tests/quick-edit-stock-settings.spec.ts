@@ -803,7 +803,10 @@ test('user can stop tracking an item in ml in the Advanced section, and the numb
   await openSettingsOf(pantry, 'Milk')
   const dialog = pantry.getQuickUpdateDialog()
   await expect(
-    dialog.getByRole('button', { name: 'Advanced Stock Settings' }),
+    dialog.getByRole('button', {
+      name: 'Advanced Stock Settings (applies to every location)',
+      exact: true,
+    }),
   ).toHaveAttribute('aria-expanded', 'true')
 
   // And the user turns Track in measurement off

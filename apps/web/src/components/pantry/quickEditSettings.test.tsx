@@ -110,7 +110,9 @@ const openQuickEdit = async (
   )
   const dialog = await screen.findByRole('dialog')
   await user.click(
-    within(dialog).getByRole('button', { name: 'Stock settings' }),
+    within(dialog).getByRole('button', {
+      name: 'Stock settings (applies to every location)',
+    }),
   )
   return dialog
 }

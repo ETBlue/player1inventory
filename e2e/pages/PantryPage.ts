@@ -120,7 +120,9 @@ export class PantryPage {
   async openQuickUpdateSettings() {
     // The "Stock settings" section of the quick edit dialog: a Radix
     // Accordion trigger (a button with aria-expanded), closed each time the
-    // dialog opens. Text `pantry.quickUpdate.settings.toggle`
+    // dialog opens. Text `pantry.quickUpdate.settings.toggle` inside
+    // `common.headingEveryLocation` ("Stock settings (applies to every
+    // location)", since 2026-12-06)
     // (src/components/item/QuickUpdateDialog/QuickUpdateDialog.tsx). Radix
     // unmounts the closed content, so the three fields exist only after this.
     const trigger = this.getQuickUpdateSettingsToggle()
@@ -149,7 +151,7 @@ export class PantryPage {
   getQuickUpdateSettingsToggle(): Locator {
     // See `openQuickUpdateSettings`.
     return this.getQuickUpdateDialog().getByRole('button', {
-      name: 'Stock settings',
+      name: 'Stock settings (applies to every location)',
       exact: true,
     })
   }

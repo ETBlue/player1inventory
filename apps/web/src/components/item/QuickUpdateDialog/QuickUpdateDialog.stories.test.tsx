@@ -365,7 +365,9 @@ describe('QuickUpdateDialog — stock settings stories', () => {
   it('Default shows the Stock settings section closed', () => {
     render(<Default />)
     expect(
-      screen.getByRole('button', { name: 'Stock settings' }),
+      screen.getByRole('button', {
+        name: 'Stock settings (applies to every location)',
+      }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByLabelText('Package Unit')).not.toBeInTheDocument()
   })
@@ -390,15 +392,12 @@ describe('QuickUpdateDialog — stock settings stories', () => {
     ).toBeInTheDocument()
   })
 
-  it('SettingsOpenOnPhone shows the household line and the Advanced section open', async () => {
+  it('SettingsOpenOnPhone shows the Advanced section open, its heading with the scope', async () => {
     await SettingsOpenOnPhone.run()
     expect(
-      await screen.findByText(
-        'These settings apply to every location in this household, not only this one.',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Advanced Stock Settings' }),
+      await screen.findByRole('button', {
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
     ).toHaveAttribute('aria-expanded', 'true')
   })
 

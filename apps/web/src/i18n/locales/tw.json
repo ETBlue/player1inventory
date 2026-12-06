@@ -5,6 +5,7 @@
     "positiveNumber": "必須大於 0。"
   },
   "common": {
+    "headingEveryLocation": "{{heading}}（套用到所有據點）",
     "locationViewOnly": "你只能檢視這個據點，不能修改。",
     "loadingData": "正在讀取資料…",
     "loading": "正在載入…",
@@ -277,8 +278,6 @@
       "submit": "更新",
       "settings": {
         "toggle": "庫存設定",
-        "sharedCloud": "這些設定會套用到這個家庭的所有據點，不只這個據點。",
-        "sharedLocal": "這些設定會套用到所有據點，不只這個據點。",
         "consumableOnInfoTab": "這個品項以計量單位追蹤。要改成非消耗品，請到品項的「基本資訊」分頁。",
         "activeRowNote": "已在快速編輯中設定。",
         "confirmTitle": "要變更所有據點的設定嗎？",
@@ -307,7 +306,6 @@
       "title_one": "編輯 {{count}} 個品項",
       "title_other": "編輯 {{count}} 個品項",
       "atLocation": "在{{location}}（只套用到此據點）",
-      "headingEveryLocation": "{{heading}}（套用到所有據點）",
       "memberNote": "只有家庭擁有者或管理者可以變更品項設定。",
       "unitsDiffer": "這些品項的計算單位不同。請只選以包裝計算的品項，或只選同一個計量單位的品項，才能變更這些數量。",
       "consumableFirst": "請先變更「可消耗」，再變更這些數量。",

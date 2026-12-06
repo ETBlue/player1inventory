@@ -65,7 +65,7 @@ In code, use the shared `UnsavedChangesDialog`
 
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
-| folds (opens and closes) | left-aligned, with a chevron | the quick edit dialog's **Stock settings** | `Accordion` and `AccordionTrigger` |
+| folds (opens and closes) | left-aligned, with a chevron | the quick edit dialog's **Stock settings (applies to every location)** | `Accordion` and `AccordionTrigger` |
 | does not fold | centered, `text-sm font-medium uppercase`, a line on the left and the right | the item Info tab's **Stock Settings**, the bulk edit dialog's three sections, the Add Item dialog | `SectionHeading` |
 
 - Never mix the two at one level of a form. A reader cannot tell which headings open.
@@ -77,5 +77,35 @@ import { SectionHeading } from '@/components/shared/SectionHeading'
 
 <SectionHeading as="h2" className="pt-2">
   {t('items.form.stockSettingsHeading')}
+</SectionHeading>
+```
+
+### Say which locations a section applies to
+
+**An item form section heading says which locations its fields apply to.** Some
+fields are kept per location (amounts, target, refill, Active here). Others are kept
+once for the item and apply at every location (Consumable, units, expiration). The
+reader must see which one before they change a field.
+
+| The section's fields apply to | The heading says | Key |
+|---|---|---|
+| every location | "Stock Settings (applies to every location)" / 「庫存設定（套用到所有據點）」 | `common.headingEveryLocation`, with the plain heading as `heading` |
+| one location | "At My Home (only this location)" / 「在My Home（只套用到此據點）」 | `pantry.bulkEdit.atLocation`, with the location name as `location` |
+
+- Put the scope in the heading. Do not add a separate description line under it:
+  that line says the same thing twice, and a screen reader reads both.
+- A folding heading follows the same rule. Its text is also the button's name.
+- Examples today:
+
+| Where | Headings |
+|---|---|
+| bulk edit dialog | "At `{location}` (only this location)", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| quick edit dialog | "Stock settings (applies to every location)", and inside it "Advanced Stock Settings (applies to every location)" |
+
+```tsx
+<SectionHeading>
+  {t('common.headingEveryLocation', {
+    heading: t('items.form.stockSettingsHeading'),
+  })}
 </SectionHeading>
 ```

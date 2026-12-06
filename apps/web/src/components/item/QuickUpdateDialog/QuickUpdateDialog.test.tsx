@@ -1169,7 +1169,9 @@ const settingsSubmitSpy = () =>
   >(async () => {})
 
 const settingsToggle = () =>
-  screen.getByRole('button', { name: 'Stock settings' })
+  screen.getByRole('button', {
+    name: 'Stock settings (applies to every location)',
+  })
 
 const openSettings = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(settingsToggle())

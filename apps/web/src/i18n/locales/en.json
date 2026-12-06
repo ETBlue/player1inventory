@@ -5,6 +5,7 @@
     "positiveNumber": "Must be greater than 0."
   },
   "common": {
+    "headingEveryLocation": "{{heading}} (applies to every location)",
     "locationViewOnly": "You can view this location, but not change it.",
     "loadingData": "Loading data…",
     "loading": "Loading…",
@@ -277,8 +278,6 @@
       "submit": "Update",
       "settings": {
         "toggle": "Stock settings",
-        "sharedCloud": "These settings apply to every location in this household, not only this one.",
-        "sharedLocal": "These settings apply to every location, not only this one.",
         "consumableOnInfoTab": "This item is tracked in a measurement unit. To make it not consumable, use the item's Info tab.",
         "activeRowNote": "Set in the quick edit.",
         "confirmTitle": "Change settings for all locations?",
@@ -307,7 +306,6 @@
       "title_one": "Edit {{count}} item",
       "title_other": "Edit {{count}} items",
       "atLocation": "At {{location}} (only this location)",
-      "headingEveryLocation": "{{heading}} (applies to every location)",
       "memberNote": "Only a household owner or manager can change item settings.",
       "unitsDiffer": "These items are tracked in different units. Pick items tracked in packages only, or in one measurement unit, to change these numbers.",
       "consumableFirst": "Change Consumable first. Then change the numbers.",

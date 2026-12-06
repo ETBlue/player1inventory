@@ -740,7 +740,7 @@ export function BulkEditDialog({
             {catalog && (
               <section className="space-y-4">
                 <SectionHeading>
-                  {t('pantry.bulkEdit.headingEveryLocation', {
+                  {t('common.headingEveryLocation', {
                     heading: t('items.form.stockSettingsHeading'),
                   })}
                 </SectionHeading>
@@ -804,7 +804,7 @@ export function BulkEditDialog({
             {catalog && (
               <section className="space-y-4">
                 <SectionHeading>
-                  {t('pantry.bulkEdit.headingEveryLocation', {
+                  {t('common.headingEveryLocation', {
                     heading: t('items.form.advancedStockSettingsHeading'),
                   })}
                 </SectionHeading>
@@ -1033,7 +1033,7 @@ export function BulkEditDialog({
                   {catalogGroups.map((group) => (
                     <div key={group.headingKey}>
                       <h3 className="font-medium text-foreground">
-                        {t('pantry.bulkEdit.headingEveryLocation', {
+                        {t('common.headingEveryLocation', {
                           heading: t(group.headingKey),
                         })}
                       </h3>
