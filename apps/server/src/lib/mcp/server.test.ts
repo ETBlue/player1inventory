@@ -4,6 +4,7 @@ import type { McpAuth } from '../mcpAuth.js'
 import { createMcpWebHandler } from './handler.js'
 import { errorResult, TOOL_NAMES } from './server.js'
 import { type QueryRunner, ToolError } from './shared.js'
+import { authInfoOf, rpcBody, rpcRequest } from '../../test/mcpRpc.js'
 
 // The MCP server of `/mcp` through the SDK's own handler, in process (MCP plan
 // PR 2b, tasks 2b.5 and 2b.7). The queries are answered by a stub runner, so
@@ -40,34 +41,12 @@ async function rpc(
   const handler = createMcpWebHandler({ queryRunner: () => stubRunner(options.fail) })
   const auth = options.auth === undefined ? AUTH : options.auth
   const response = await handler.fetch(
-    new Request('http://localhost/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params }),
-    }),
-    auth === null
-      ? {}
-      : { authInfo: { token: auth.tokenId, clientId: auth.tokenId, scopes: [], extra: { mcp: auth } } },
+    rpcRequest(nextId++, method, params),
+    auth === null ? {} : { authInfo: authInfoOf(auth) },
   )
   return { status: response.status, body: await rpcBody(response) }
 }
 
-/**
- * The JSON-RPC answer of a response. A 2025-era request (the protocol
- * version every client sends today) is served by the SDK's stateless
- * fallback, which answers as an SSE stream even with `responseMode: 'json'`
- * (that option shapes only 2026-07-28 traffic). So read `data:` lines too.
- */
-export async function rpcBody(response: Response) {
-  const text = await response.text()
-  if (!text) return undefined
-  if (!(response.headers.get('content-type') ?? '').includes('text/event-stream')) return JSON.parse(text)
-  const data = text
-    .split('\n')
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice('data:'.length).trim())
-  return JSON.parse(data[data.length - 1] ?? 'null')
-}
 
 const INIT = {
   protocolVersion: '2025-06-18',
@@ -160,13 +139,7 @@ describe('the MCP server', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const run = vi.fn()
     const handler = createMcpWebHandler({ queryRunner: () => run as unknown as QueryRunner })
-    const response = await handler.fetch(
-      new Request('http://localhost/mcp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_vendors', arguments: {} } }),
-      }),
-    )
+    const response = await handler.fetch(rpcRequest(1, 'tools/call', { name: 'list_vendors', arguments: {} }))
     expect(response.status).toBeGreaterThanOrEqual(400)
     expect(run).not.toHaveBeenCalled()
   })
