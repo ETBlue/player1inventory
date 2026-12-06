@@ -41,8 +41,11 @@ import { TagsPage } from '../pages/settings/TagsPage'
 // |      | returns to the cart (owner request 2026-12-06)                     |
 // | 8, 10| desktop / phone: Cooking's gear opens the recipe list; the sidebar |
 // |      | Back (desktop) or Go back (phone) returns to Cooking               |
-// | 11   | 320 px phone: the cart and Cooking top bars stay on one line, with |
-// |      | the gear, Cancel and Done inside the screen                        |
+// | 11,12| desktop / phone: the Shopping list's gear opens the vendor list;   |
+// |      | Back returns to `/shopping` with its sort                          |
+// | 13-16| 320 and 390 px phones: the cart, Cooking and Shopping list top     |
+// |      | bars stay on one line, the gear is the LAST control (right of Done |
+// |      | or the sort button, and next in the Tab order)                     |
 //
 // Test 5 is real coverage, not only a smoke run: with the old fixed link to
 // the Locations list put back, the sidebar Back on the list finds the
@@ -534,50 +537,148 @@ test.describe('the cart and Cooking gear, on a phone', () => {
   })
 })
 
-test.describe('the cart and Cooking gear, on a 320 px phone', () => {
-  test.use({ viewport: { width: 320, height: 640 } })
+/** The Shopping list's gear (`shopping/index.tsx`, `settings.vendors.manage`). */
+function shoppingGear(page: Page) {
+  return page
+    .getByRole('main')
+    .getByRole('link', { name: 'Manage vendors', exact: true })
+}
 
-  /**
-   * The gear and Done are fully on screen, on one line (their tops within
-   * 4 px), and the page does not scroll sideways.
-   */
-  async function expectOneLineTopBar(page: Page, gear: Locator) {
-    await expect(gear).toBeInViewport({ ratio: 1 })
-    await expect(doneButton(page)).toBeInViewport({ ratio: 1 })
-    const gearBox = await gear.boundingBox()
-    const doneBox = await doneButton(page).boundingBox()
-    if (!gearBox || !doneBox) throw new Error('the gear or Done has no box')
-    expect(Math.abs(gearBox.y - doneBox.y)).toBeLessThanOrEqual(4)
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320)
-  }
+/** The Shopping list sorted by name, ascending: not the fallback sort. */
+const SHOPPING_SORTED = '/shopping?sort=alpha&dir=asc'
 
-  test('user on a 320 px phone sees the gear, Cancel and Done on one line, on the cart and on Cooking', async ({
+test.describe('the Shopping list gear', () => {
+  test('user goes from the Shopping list to the vendor list and Back to Shopping, on desktop', async ({
     page,
     request,
     baseURL,
   }) => {
-    // Given the Costco cart with Milk in it, so Cancel and Done both show
+    // Given the Shopping list, sorted by name
+    await page.setViewportSize(DESKTOP)
     await seed(page, request, baseURL)
-    await page.goto(CART_PATH)
-    await page.getByLabel('Add Milk').click()
-    await expect(page.getByLabel('Remove Milk')).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: 'Cancel', exact: true }),
-    ).toBeVisible()
+    await page.goto(SHOPPING_SORTED)
 
-    // Then the cart's top bar stays on one line, inside the screen
-    await expectOneLineTopBar(page, cartGear(page))
+    // When the user presses the gear in the top bar
+    await shoppingGear(page).click()
 
-    // Given Cooking with Cereal checked, so Cancel and Done both show
-    await page.goto('/cooking')
-    await page.getByRole('checkbox', { name: 'Cereal' }).click()
-    await expect(
-      page.getByRole('button', { name: 'Cancel', exact: true }),
-    ).toBeVisible()
+    // Then the vendor list shows
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/vendors')
 
-    // Then Cooking's top bar stays on one line, inside the screen
-    await expectOneLineTopBar(page, cookingGear(page))
+    // When the user presses the sidebar Back
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then the Shopping list shows again, with its sort (the fallback would
+    // be the settings menu, or Shopping sorted by recent)
+    await expect.poll(() => pathOf(page)).toBe('/shopping')
+    await expect
+      .poll(() => new URL(page.url()).search)
+      .toBe('?sort=alpha&dir=asc')
+    await expect(shoppingGear(page)).toBeVisible()
+  })
+
+  test('user goes from the Shopping list to the vendor list and Back to Shopping, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Shopping list on a phone, sorted by name
+    await page.setViewportSize(PHONE)
+    await seed(page, request, baseURL)
+    await page.goto(SHOPPING_SORTED)
+
+    // When the user presses the gear, then the list's own Go back
+    await shoppingGear(page).click()
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/vendors')
+    await goBackButton(page).click()
+
+    // Then the Shopping list shows again, with its sort
+    await expect.poll(() => pathOf(page)).toBe('/shopping')
+    await expect
+      .poll(() => new URL(page.url()).search)
+      .toBe('?sort=alpha&dir=asc')
+    await expect(shoppingGear(page)).toBeVisible()
   })
 })
+
+// The gear is the LAST control of each top bar (owner request 2026-12-06):
+// after Cancel and Done on the cart and on Cooking, after the sort controls
+// on the Shopping list. Checked at the two phone widths.
+for (const width of [320, 390]) {
+  test.describe(`the top bar gear, on a ${width} px phone`, () => {
+    test.use({ viewport: { width, height: 640 } })
+
+    /**
+     * The gear and `before` (the control just before it) are fully on
+     * screen, on one line (their tops within 4 px). The gear is right of
+     * `before`, and Tab from `before` goes to the gear. The page does not
+     * scroll sideways.
+     */
+    async function expectGearLast(page: Page, gear: Locator, before: Locator) {
+      await expect(gear).toBeInViewport({ ratio: 1 })
+      await expect(before).toBeInViewport({ ratio: 1 })
+      const gearBox = await gear.boundingBox()
+      const beforeBox = await before.boundingBox()
+      if (!gearBox || !beforeBox) {
+        throw new Error('the gear or the control before it has no box')
+      }
+      expect(Math.abs(gearBox.y - beforeBox.y)).toBeLessThanOrEqual(4)
+      expect(gearBox.x).toBeGreaterThanOrEqual(
+        beforeBox.x + beforeBox.width - 1,
+      )
+      await before.focus()
+      await page.keyboard.press('Tab')
+      await expect(gear).toBeFocused()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width)
+    }
+
+    test(`user on a ${width} px phone sees the gear last, after Cancel and Done, on the cart and on Cooking`, async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Given the Costco cart with Milk in it, so Cancel and Done both show
+      await seed(page, request, baseURL)
+      await page.goto(CART_PATH)
+      await page.getByLabel('Add Milk').click()
+      await expect(page.getByLabel('Remove Milk')).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Cancel', exact: true }),
+      ).toBeVisible()
+
+      // Then the cart's top bar stays on one line, with the gear after Done
+      await expectGearLast(page, cartGear(page), doneButton(page))
+
+      // Given Cooking with Cereal checked, so Cancel and Done both show
+      await page.goto('/cooking')
+      await page.getByRole('checkbox', { name: 'Cereal' }).click()
+      await expect(
+        page.getByRole('button', { name: 'Cancel', exact: true }),
+      ).toBeVisible()
+
+      // Then Cooking's top bar stays on one line, with the gear after Done
+      await expectGearLast(page, cookingGear(page), doneButton(page))
+    })
+
+    test(`user on a ${width} px phone sees the gear last on the Shopping list`, async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Given the Shopping list
+      await seed(page, request, baseURL)
+      await page.goto('/shopping')
+
+      // Then its top bar stays on one line, with the gear after the sort
+      // direction button
+      await expectGearLast(
+        page,
+        shoppingGear(page),
+        page.getByRole('button', { name: /^(Asc|Desc)$/ }),
+      )
+    })
+  })
+}

@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { ArrowDown, ArrowUp, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
@@ -252,6 +252,25 @@ function ShoppingIndex() {
             {dir === 'asc' ? <ArrowUp /> : <ArrowDown />}
           </Button>
         </div>
+        <div className="flex-1" />
+        {/* The vendor settings list: the same icon-only link as the cart's
+            vendor settings link (owner request 2026-12-06). The LAST control
+            of the row. The page lists every vendor's cart, so it links to the
+            list, not one vendor. Every role sees it: the list is read-only for
+            a household member. */}
+        <Link
+          to="/settings/household/vendors"
+          aria-label={t('settings.vendors.manage')}
+        >
+          <Button
+            variant="neutral-ghost"
+            size="icon"
+            tabIndex={-1}
+            aria-hidden={true}
+          >
+            <Settings />
+          </Button>
+        </Link>
       </Toolbar>
       <div
         ref={scrollRef}
