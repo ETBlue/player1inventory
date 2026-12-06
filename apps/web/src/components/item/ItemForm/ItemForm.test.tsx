@@ -236,6 +236,58 @@ describe('ItemForm — the section headings say their scope', () => {
   })
 })
 
+// Owner request 2026-12-06: a section heading has a line above it only
+// when content comes before it in the form.
+describe('ItemForm — a line above a section heading only after content', () => {
+  it('user sees a line above both stock settings headings on the Info tab', () => {
+    // Given the Info section (the name and note fields come first)
+    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
+
+    // Then both headings are left-aligned with a line above them
+    for (const name of [
+      'Stock Settings (applies to every location)',
+      'Advanced Stock Settings (applies to every location)',
+    ]) {
+      expect(screen.getByRole('heading', { level: 2, name })).toHaveClass(
+        'text-left',
+        'border-t',
+      )
+    }
+  })
+
+  it('user sees no line above the location heading on the Stock tab', () => {
+    // Given the stock section alone: its heading is the first thing
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['stock']}
+        stockLocationName="Cabin"
+      />,
+    )
+
+    // Then the heading has no line above it
+    expect(
+      screen.getByRole('heading', { name: 'At Cabin (only this location)' }),
+    ).not.toHaveClass('border-t')
+  })
+
+  it('user sees a line above the location heading when the Info section comes first', () => {
+    // Given both sections in one form
+    render(
+      <ItemForm
+        onSubmit={vi.fn()}
+        sections={['info', 'stock']}
+        stockLocationName="Cabin"
+      />,
+    )
+
+    // Then the location heading follows content, so it has a line
+    expect(
+      screen.getByRole('heading', { name: 'At Cabin (only this location)' }),
+    ).toHaveClass('border-t')
+  })
+})
+
 describe('ItemForm — info fields (wikidataUrl, note)', () => {
   it('renders the wikidataUrl and note fields in the info section', () => {
     // Given an ItemForm rendering the info section

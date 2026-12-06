@@ -61,23 +61,48 @@ In code, use the shared `UnsavedChangesDialog`
 
 ## Section headings
 
-**A heading that folds is a left-aligned accordion trigger. A heading that does not fold is centered, with a line on each side.**
+**Every section heading in a form looks the same: left-aligned, `text-sm font-medium`,
+and a line above it when content comes before it.** A heading that folds also has a
+chevron. That is the only visible difference. (Owner request, 2026-12-06. Before, a
+heading that did not fold was centered with a line on its left and right, and the two
+kinds were not to be mixed at one level.)
 
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
-| folds (opens and closes) | left-aligned, with a chevron | the quick edit dialog's **Stock settings (applies to every location)** | `Accordion` and `AccordionTrigger` |
-| does not fold | centered, `text-sm font-medium uppercase`, a line on the left and the right | the item Info tab's **Stock Settings**, the bulk edit dialog's three sections, the Add Item dialog | `SectionHeading` |
+| does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** | `SectionHeading` |
+| folds (opens and closes) | the same, plus a chevron at the right end | the quick edit dialog's **Stock settings (applies to every location)** | `AccordionTrigger` with `className={cn('py-2', sectionHeadingClassName())}` |
 
-- Never mix the two at one level of a form. A reader cannot tell which headings open.
+- **The line above.** `SectionHeading` draws it by default (`border-t
+  border-accessory-emphasized pt-3`). The FIRST heading of a form or dialog has nothing
+  before it, so it passes `lineAbove={false}`. Where the first heading depends on what
+  shows, the caller passes the condition: the item Stock tab passes
+  `lineAbove={showInfo}`, the item Tags tab `lineAbove={index > 0}`, the shelf filters
+  page `lineAbove={showReadOnlyNote}`.
+- A folding heading gets the same classes from `sectionHeadingClassName({ lineAbove })`.
 - `SectionHeading` is an `h3` by default. Use `as="h2"` on a page whose title is the `h1`, and keep `h3` inside a dialog.
-- Pass the spacing with `className`: `pt-2` in item forms, `my-2` in lists of choices.
+- `className` goes on the heading: the space around it (`pb-2` before a grid, `mb-2` in
+  lists of choices), or `text-foreground` inside a muted confirm text.
+- The heading shows its text as written, with no `uppercase`. It can hold a location
+  name ("At my Garage (only this location)"), and a location name shows as stored. A
+  tag type name in a heading goes in its own `<span className="capitalize">`.
+- The same component is used outside item forms too: the tag type groups of the item
+  Tags tab (`TagTypeSection`) and the shelf filters page.
 
 ```tsx
-import { SectionHeading } from '@/components/shared/SectionHeading'
+import {
+  SectionHeading,
+  sectionHeadingClassName,
+} from '@/components/shared/SectionHeading'
 
-<SectionHeading as="h2" className="pt-2">
-  {t('items.form.stockSettingsHeading')}
+// The first heading of a dialog: no line above it
+<SectionHeading lineAbove={false}>
+  {t('common.headingAtLocation', { location })}
 </SectionHeading>
+
+// A folding heading with the same look
+<AccordionTrigger className={cn('py-2', sectionHeadingClassName())}>
+  {t('common.headingEveryLocation', { heading })}
+</AccordionTrigger>
 ```
 
 ### Say which locations a section applies to
@@ -106,11 +131,8 @@ reader must see which one before they change a field.
 | quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it "Advanced Stock Settings (applies to every location)" |
 | quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
 | bulk edit dialog | "At `{location}` (only this location)", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
-| bulk edit confirm | the same three headings |
+| bulk edit confirm | "Changes at `{location}` (only this location)" / 「在`{location}`的變更（只套用到此據點）」, "Changes for every location" / 「在所有據點的變更」 (one group for every setting that applies to every location), then "Items to change" / 「要變更的品項」 (owner text, 2026-12-06) |
 
-- The quick edit dialog's "At `{location}`" heading does not fold, but it is left-aligned
-  and the same size as the folding triggers under it, with no chevron. A centered
-  `SectionHeading` there would mix the two styles at one level.
 
 ```tsx
 <SectionHeading>

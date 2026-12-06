@@ -377,7 +377,7 @@ test('user can mark 3 items not consumable, one of them hidden by a search', asy
   // Then the confirm names every picked item, Jam too
   const confirm = pantry.getBulkConfirmDialog()
   await expect(confirm).toHaveAccessibleName('Change 3 items?')
-  const names = confirm.getByRole('list', { name: 'Items' })
+  const names = confirm.getByRole('list', { name: 'Items to change' })
   // (in the order of the list, so compare them sorted)
   await expect(names.getByRole('listitem')).toHaveCount(3)
   expect(
@@ -532,7 +532,7 @@ test('user sees Mixed and changes only Refill, and the other fields stay', async
 
   // Then the confirm lists Refill only, at My Home
   const confirm = pantry.getBulkConfirmDialog()
-  await expect(confirm).toContainText('At My Home')
+  await expect(confirm).toContainText('Changes at My Home (only this location)')
   await expect(confirm).toContainText('Refill threshold')
   await expect(confirm).not.toContainText('Target quantity')
   await pantry.applyBulkEdit()
@@ -1172,7 +1172,7 @@ test('user can set Packed for 3 items, and each changed item gets one stock coun
 
   // Then the confirm lists Packed at My Home, with the log note
   const confirm = pantry.getBulkConfirmDialog()
-  await expect(confirm).toContainText('At My Home')
+  await expect(confirm).toContainText('Changes at My Home (only this location)')
   await expect(confirm).toContainText('Packed')
   await expect(confirm).toContainText(
     'Each item whose amount changes gets a stock count entry in its log.',

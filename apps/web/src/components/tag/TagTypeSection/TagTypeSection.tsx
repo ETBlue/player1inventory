@@ -102,6 +102,11 @@ export interface TagTypeBadgesProps {
   heading: NamedRow & { color: TagColor; isNew?: boolean | undefined }
   /** 2 on the item Tags tab (the default); 3 in Add Item, under its title */
   headingLevel?: 2 | 3
+  /**
+   * A line above the heading (`SectionHeading`). `true` by default; the
+   * first tag type of a page passes `false`
+   */
+  lineAbove?: boolean | undefined
   rows: readonly TagBadgeRow[]
   /** The tags shown as selected */
   shownIds: readonly string[]
@@ -122,6 +127,7 @@ export interface TagTypeBadgesProps {
 export function TagTypeBadges({
   heading,
   headingLevel = 2,
+  lineAbove = true,
   rows,
   shownIds,
   onToggle,
@@ -141,8 +147,13 @@ export function TagTypeBadges({
 
   return (
     <div>
-      <SectionHeading as={headingLevel === 3 ? 'h3' : 'h2'} className="my-2">
-        {displayName(heading)}
+      <SectionHeading
+        as={headingLevel === 3 ? 'h3' : 'h2'}
+        lineAbove={lineAbove}
+        className="mb-2"
+      >
+        {/* A tag type name shows in title case; the heading itself does not */}
+        <span className="capitalize">{displayName(heading)}</span>
         {heading.isNew && newMark}
       </SectionHeading>
 

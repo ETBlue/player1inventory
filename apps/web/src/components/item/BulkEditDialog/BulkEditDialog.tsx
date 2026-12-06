@@ -656,7 +656,8 @@ export function BulkEditDialog({
 
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-6">
             <section className="space-y-3">
-              <SectionHeading>
+              {/* The first heading of the dialog: no line above it */}
+              <SectionHeading lineAbove={false}>
                 {t('common.headingAtLocation', {
                   location: access.locationName,
                 })}
@@ -1008,16 +1009,20 @@ export function BulkEditDialog({
                 headings and lists. */}
               <AlertDialogDescription asChild>
                 <div className="overflow-y-auto min-h-0 space-y-3">
-                  <span className="block">
-                    {t('pantry.bulkEdit.confirm', { count: confirmCount })}
-                  </span>
+                  {/* No sentence before the groups (owner request
+                    2026-12-06): "This changes N items." said the title
+                    again. So the FIRST group heading has no line above it;
+                    every later one has a line. */}
                   {atLocationChanged.length > 0 && (
                     <div>
-                      <h3 className="font-medium text-foreground">
-                        {t('common.headingAtLocation', {
+                      <SectionHeading
+                        lineAbove={false}
+                        className="text-foreground"
+                      >
+                        {t('pantry.bulkEdit.changesAtLocation', {
                           location: confirmLocationName,
                         })}
-                      </h3>
+                      </SectionHeading>
                       <ul className="list-disc pl-5">
                         {atLocationChanged.map(([field, key]) => (
                           <li key={field}>{t(key)}</li>
@@ -1030,20 +1035,27 @@ export function BulkEditDialog({
                       )}
                     </div>
                   )}
-                  {catalogGroups.map((group) => (
-                    <div key={group.headingKey}>
-                      <h3 className="font-medium text-foreground">
-                        {t('common.headingEveryLocation', {
-                          heading: t(group.headingKey),
-                        })}
-                      </h3>
+                  {/* ONE group for every setting that applies to every
+                    location (owner text, 2026-12-06: "Changes for every
+                    location" / 「在所有據點的變更」). The fields keep the
+                    form order: Stock Settings, then Advanced. */}
+                  {catalogGroups.length > 0 && (
+                    <div>
+                      <SectionHeading
+                        lineAbove={atLocationChanged.length > 0}
+                        className="text-foreground"
+                      >
+                        {t('pantry.bulkEdit.changesEveryLocation')}
+                      </SectionHeading>
                       <ul className="list-disc pl-5">
-                        {group.fieldKeys.map((key) => (
-                          <li key={key}>{t(key)}</li>
-                        ))}
+                        {catalogGroups.flatMap((group) =>
+                          group.fieldKeys.map((key) => (
+                            <li key={key}>{t(key)}</li>
+                          )),
+                        )}
                       </ul>
                     </div>
-                  ))}
+                  )}
                   {pending && pending.recipeUpdates.length > 0 && (
                     <span className="block">
                       {t('pantry.bulkEdit.recipeAmounts', {
@@ -1052,12 +1064,12 @@ export function BulkEditDialog({
                     </span>
                   )}
                   <div>
-                    <h3
+                    <SectionHeading
                       id={namesHeadingId}
-                      className="font-medium text-foreground"
+                      className="text-foreground"
                     >
                       {t('pantry.bulkEdit.itemsHeading')}
-                    </h3>
+                    </SectionHeading>
                     <ul
                       aria-labelledby={namesHeadingId}
                       className="list-disc pl-5"

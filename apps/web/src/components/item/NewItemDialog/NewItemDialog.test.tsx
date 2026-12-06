@@ -619,6 +619,19 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
         name: 'Tags (applies to every location)',
       }),
     ).toBeInTheDocument()
+    // The first heading has no line above it; the later two have one
+    // (owner request 2026-12-06)
+    expect(heading('Item info (applies to every location)')).not.toHaveClass(
+      'border-t',
+    )
+    expect(heading('Stock Settings (applies to every location)')).toHaveClass(
+      'text-left',
+      'border-t',
+    )
+    expect(heading('Tags (applies to every location)')).toHaveClass(
+      'text-left',
+      'border-t',
+    )
     // One menu per tag type, nothing chosen (design B14)
     await user.click(
       await screen.findByRole('button', { name: 'Storage: None' }),
