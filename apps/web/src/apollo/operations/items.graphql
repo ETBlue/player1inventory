@@ -140,6 +140,15 @@ query ItemCountByTag($tagId: String!) {
   itemCountByTag(tagId: $tagId)
 }
 
+# Every tag of the household that has an item, with its direct count, in one
+# request (Settings › Tags). A tag with no item is not in the list: read it as 0.
+query ItemCountsByTag {
+  itemCountsByTag {
+    tagId
+    count
+  }
+}
+
 query ItemCountByVendor($vendorId: String!) {
   itemCountByVendor(vendorId: $vendorId)
 }

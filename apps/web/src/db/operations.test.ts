@@ -59,7 +59,9 @@ import {
   getInventoryLogCountByItem,
   getItem,
   getItemCountByRecipe,
+  getItemCountByTag,
   getItemCountByVendor,
+  getItemCountsByTag,
   getItemLogs,
   getItemStock,
   getItemStocks,
@@ -1778,6 +1780,28 @@ describe('getItemCountByVendor', () => {
 
     // Then only the two assigned items are counted
     expect(count).toBe(2)
+  })
+})
+
+describe('getItemCountsByTag', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+  })
+
+  it('user sees the direct item count of every tag from one read', async () => {
+    // Given Milk and Eggs tagged dairy, Milk also tagged cold, Bread untagged
+    await createItem({ name: 'Milk', tagIds: ['dairy', 'cold'], vendorIds: [] })
+    await createItem({ name: 'Eggs', tagIds: ['dairy'], vendorIds: [] })
+    await createItem({ name: 'Bread', tagIds: [], vendorIds: [] })
+
+    // When every count is read
+    const counts = await getItemCountsByTag()
+
+    // Then each tag has the same count getItemCountByTag gives, and a tag
+    // with no item is not in the map
+    expect(Object.fromEntries(counts)).toEqual({ dairy: 2, cold: 1 })
+    expect(counts.get('dairy')).toBe(await getItemCountByTag('dairy'))
   })
 })
 

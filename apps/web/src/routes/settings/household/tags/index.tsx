@@ -53,7 +53,7 @@ import {
   useCreateTagType,
   useDeleteTag,
   useDeleteTagType,
-  useItemCountByTag,
+  useItemCountsByTag,
   useTags,
   useTagsWithDepth,
   useTagTypes,
@@ -100,12 +100,18 @@ function DraggableTagBadge({
   tag,
   tagType,
   depth,
+  itemCount,
   instructionsId,
   onDelete,
 }: {
   tag: Tag
   tagType: TagType
   depth: number
+  /**
+   * From the page's one `useItemCountsByTag` read. Passed to `TagBadge` as
+   * `count`, so the badge sends no `ItemCountByTag` of its own.
+   */
+  itemCount: number
   /** The id of the drag instructions of this tag type card. */
   instructionsId: string
   /** Left out for a read-only household member: no delete, and no drag. */
@@ -113,7 +119,6 @@ function DraggableTagBadge({
 }) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const { data: itemCount = 0 } = useItemCountByTag(tag.id)
 
   // TODO: Limit drag-and-drop to same-parent groups in a future iteration.
   // For now, drag-and-drop is disabled for child tags (depth >= 1) to avoid
@@ -212,6 +217,7 @@ function DraggableTagBadge({
           <TagBadge
             tag={tag}
             tagType={tagType}
+            count={itemCount}
             className={`z-10 rounded-tr-none rounded-br-none cursor-pointer`}
           />
         </Link>
@@ -225,6 +231,7 @@ function DraggableTagBadge({
           <TagBadge
             tag={tag}
             tagType={tagType}
+            count={itemCount}
             className={`z-10 rounded-tr-none rounded-br-none`}
             onClick={openTagPage}
           />
@@ -259,6 +266,7 @@ function DroppableTagTypeCard({
   tagType,
   sortedTypeTags,
   tagCount,
+  itemCounts,
   onEdit,
   onDelete,
   onAddTag,
@@ -267,6 +275,8 @@ function DroppableTagTypeCard({
   tagType: TagType
   sortedTypeTags: TagWithDepth[]
   tagCount: number
+  /** Every tag's direct item count; a tag not in the map has 0. */
+  itemCounts: ReadonlyMap<string, number>
   /**
    * The four handlers are left out together for a read-only household member
    * (households H5 task F.5): the card then shows no edit, delete or "New
@@ -350,6 +360,7 @@ function DroppableTagTypeCard({
                 tag={tag}
                 tagType={tagType}
                 depth={tag.depth}
+                itemCount={itemCounts.get(tag.id) ?? 0}
                 instructionsId={instructionsId}
                 onDelete={onDeleteTag ? () => onDeleteTag(tag.id) : undefined}
               />
@@ -380,6 +391,8 @@ export function TagSettings() {
   const { data: tagTypes = [] } = useTagTypes()
   const { data: tags = [], isLoading } = useTags()
   const { data: tagsWithDepth = [] } = useTagsWithDepth()
+  // One read for every badge on the page (was one ItemCountByTag per tag)
+  const { data: itemCounts } = useItemCountsByTag()
   // A household member sees the tags read-only (households H5 task F.5).
   const { canEditCatalog, roleKnown } = usePermissions()
   // Only once the role is known (`roleKnown`): while it loads, or when
@@ -568,6 +581,7 @@ export function TagSettings() {
                   tagType={tagType}
                   sortedTypeTags={sortedTypeTags}
                   tagCount={tagCount}
+                  itemCounts={itemCounts}
                   {...(canEditCatalog && {
                     onEdit: () => setEditTagType(tagType),
                     onDelete: async () => {
@@ -682,7 +696,11 @@ export function TagSettings() {
             const tag = tags.find((tag) => tag.id === activeTag.id)
             const tagType = tagTypes.find((tt) => tt.id === activeTag.typeId)
             return tag && tagType ? (
-              <TagBadge tag={tag} tagType={tagType} />
+              <TagBadge
+                tag={tag}
+                tagType={tagType}
+                count={itemCounts.get(tag.id) ?? 0}
+              />
             ) : null
           })()}
       </DragOverlay>
