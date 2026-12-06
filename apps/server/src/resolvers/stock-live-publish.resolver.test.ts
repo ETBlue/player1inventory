@@ -364,6 +364,7 @@ function code(res: { errors?: ReadonlyArray<{ extensions?: Record<string, unknow
 const UPSERT_STOCK = `mutation M($i: ID!, $l: ID!, $input: ItemStockInput!) { upsertItemStock(itemId: $i, locationId: $l, input: $input) { id } }`
 const ADD_TO_LOCATION = `mutation M($i: ID!, $l: ID!) { addItemToLocation(itemId: $i, locationId: $l) { id } }`
 const REMOVE_FROM_LOCATION = `mutation M($i: ID!, $l: ID!) { removeItemFromLocation(itemId: $i, locationId: $l) }`
+const MARK_CHECKED = `mutation M($l: ID!, $ids: [ID!]!) { markStockChecked(locationId: $l, itemIds: $ids) { id } }`
 const ADD_LOG = `mutation M($i: ID!, $l: ID!) { addInventoryLog(itemId: $i, delta: 1, quantity: 4, occurredAt: "2026-02-01T00:00:00.000Z", locationId: $l) { id } }`
 const CONSUME = `mutation M($input: ConsumeRecipesInput!) { consumeRecipes(input: $input) { allSucceeded } }`
 const UNIT_SWITCH = `mutation M($input: ApplyUnitSwitchInput!) { applyUnitSwitch(input: $input) { id } }`
@@ -449,6 +450,43 @@ describe('the one-row stock and log mutations', () => {
 
   it('another household\'s item, refused before the write, publishes nothing', async () => {
     const res = await run(UPSERT_STOCK, { i: 'item_theirs', l: LOC_HOME, input: { packedQuantity: 1 } }, ALICE)
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(events()).toEqual([])
+  })
+})
+
+// ─── markStockChecked (MCP plan PR 1c, task 1c.2) ────────────────────────────
+
+describe('markStockChecked', () => {
+  it('publishes STOCK once for its location, after the write, and no LOG', async () => {
+    // Milk is stocked at HOME and GARAGE: the event names HOME only.
+    const res = await run(MARK_CHECKED, { l: LOC_HOME, ids: ['item_milk'] }, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(events()).toEqual([change('STOCK', LOC_HOME, 'hh_home')])
+    expect(seen.every((e) => !e.inTransaction)).toBe(true)
+  })
+
+  it('carries the LOCATION\'s household, not the caller\'s', async () => {
+    const res = await run(MARK_CHECKED, { l: LOC_SECOND, ids: ['item_tea'] }, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(events()).toEqual([change('STOCK', LOC_SECOND, 'hh_second')])
+  })
+
+  it('publishes nothing when no row matched', async () => {
+    // Bread is an item of hh_home but has no stock row at HOME. The call
+    // succeeds and marks nothing, so nothing changed.
+    const res = await run(MARK_CHECKED, { l: LOC_HOME, ids: ['item_bread'] }, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.markStockChecked).toEqual([])
+    expect(events()).toEqual([])
+  })
+
+  it('a viewer refused by the role check publishes nothing', async () => {
+    const res = await run(MARK_CHECKED, { l: LOC_HOME, ids: ['item_milk'] }, VERA)
 
     expect(code(res)).toBe('FORBIDDEN')
     expect(events()).toEqual([])

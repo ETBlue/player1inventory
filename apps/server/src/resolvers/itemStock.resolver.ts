@@ -342,7 +342,11 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       }
       await requireLocationItems(ctx, locationId, itemIds)
       const where = { locationId, itemId: { in: [...itemIds] } }
-      await prisma.itemStock.updateMany({ where, data: { lastCheckedAt: new Date() } })
+      const { count } = await prisma.itemStock.updateMany({ where, data: { lastCheckedAt: new Date() } })
+      // After the write (task 1c.2). `STOCK` only: no log is written. Only
+      // when a row was marked: a write that changes nothing publishes
+      // nothing (root CLAUDE.md, *Live updates*).
+      if (count > 0) await publishChange(ctx, ['STOCK'], [{ locationId }])
       const rows = await prisma.itemStock.findMany({ where, orderBy: { itemId: 'asc' } })
       return (rows as unknown as PrismaItemStock[]).map(toGraphQL)
     },
