@@ -90,17 +90,27 @@ reader must see which one before they change a field.
 | The section's fields apply to | The heading says | Key |
 |---|---|---|
 | every location | "Stock Settings (applies to every location)" / 「庫存設定（套用到所有據點）」 | `common.headingEveryLocation`, with the plain heading as `heading` |
-| one location | "At My Home (only this location)" / 「在My Home（只套用到此據點）」 | `pantry.bulkEdit.atLocation`, with the location name as `location` |
+| one location | "At My Home (only this location)" / 「在My Home（只套用到此據點）」 | `common.headingAtLocation`, with the location name as `location` |
 
 - Put the scope in the heading. Do not add a separate description line under it:
   that line says the same thing twice, and a screen reader reads both.
 - A folding heading follows the same rule. Its text is also the button's name.
-- Examples today:
+- A confirm step that groups the changes under section names uses the same headings.
+- Where the rule is applied (every item form section heading, since 2026-12-06):
 
 | Where | Headings |
 |---|---|
+| item page › Info tab | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| item page › Stock tab | "At `{location}` (only this location)", with the location the pager shows |
+| Add Item dialog | "Item info (applies to every location)", "Stock Settings (applies to every location)", "Tags (applies to every location)" |
+| quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it "Advanced Stock Settings (applies to every location)" |
+| quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
 | bulk edit dialog | "At `{location}` (only this location)", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
-| quick edit dialog | "Stock settings (applies to every location)", and inside it "Advanced Stock Settings (applies to every location)" |
+| bulk edit confirm | the same three headings |
+
+- The quick edit dialog's "At `{location}`" heading does not fold, but it is left-aligned
+  and the same size as the folding triggers under it, with no chevron. A centered
+  `SectionHeading` there would mix the two styles at one level.
 
 ```tsx
 <SectionHeading>
