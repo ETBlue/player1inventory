@@ -39,6 +39,13 @@ describe('QuickUpdateDialog — rendering', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('shows the location scope above the stock numbers', () => {
+    render(<Default />)
+    expect(
+      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+    ).toBeInTheDocument()
+  })
+
   it('shows Update heading in the dialog title', () => {
     render(<Default />)
     expect(screen.getByRole('heading', { name: /Update/i })).toBeInTheDocument()
@@ -427,7 +434,9 @@ describe('QuickUpdateDialog — confirm stories', () => {
     )
     // The changed field under its group heading (owner request 6)
     expect(
-      within(confirm).getByRole('heading', { name: 'Stock Settings' }),
+      within(confirm).getByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
     expect(within(confirm).getByRole('listitem')).toHaveTextContent(
       'Package Unit',

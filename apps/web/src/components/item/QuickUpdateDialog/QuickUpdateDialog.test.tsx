@@ -1806,7 +1806,7 @@ describe('QuickUpdateDialog — confirm', () => {
     // The sentence, then the changed field under its group heading
     // (owner request 6, decision Q14)
     expect(confirmDialog()).toHaveAccessibleDescription(
-      `${CLOUD_TEXT} Stock Settings Package Unit`,
+      `${CLOUD_TEXT} Stock Settings (applies to every location) Package Unit`,
     )
     expect(onSubmit).not.toHaveBeenCalled()
   })
@@ -1824,7 +1824,7 @@ describe('QuickUpdateDialog — confirm', () => {
     // The sentence, then the changed field under its group heading
     // (owner request 6, decision Q14)
     expect(confirmDialog()).toHaveAccessibleDescription(
-      `${LOCAL_TEXT} Stock Settings Package Unit`,
+      `${LOCAL_TEXT} Stock Settings (applies to every location) Package Unit`,
     )
     expect(
       within(confirmDialog()).queryByText(CLOUD_TEXT),

@@ -657,7 +657,7 @@ export function BulkEditDialog({
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-6">
             <section className="space-y-3">
               <SectionHeading>
-                {t('pantry.bulkEdit.atLocation', {
+                {t('common.headingAtLocation', {
                   location: access.locationName,
                 })}
               </SectionHeading>
@@ -1014,7 +1014,7 @@ export function BulkEditDialog({
                   {atLocationChanged.length > 0 && (
                     <div>
                       <h3 className="font-medium text-foreground">
-                        {t('pantry.bulkEdit.atLocation', {
+                        {t('common.headingAtLocation', {
                           location: confirmLocationName,
                         })}
                       </h3>

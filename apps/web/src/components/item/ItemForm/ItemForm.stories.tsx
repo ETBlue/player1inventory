@@ -78,6 +78,8 @@ export const StockSection: Story = {
     initialValues: editValues,
     sections: ['stock'],
     onDirtyChange,
+    // The Stock tab passes the location its pager shows
+    stockLocationName: 'My Home',
   },
 }
 

@@ -174,6 +174,10 @@ describe('Item detail stock tab stories smoke tests', () => {
       'aria-selected',
       'false',
     )
+    // The stock heading names the viewed location (owner request 2026-12-06)
+    expect(
+      screen.getByRole('heading', { name: 'At Cabin (only this location)' }),
+    ).toBeInTheDocument()
   })
 
   it('NotStockedHere shows the empty state and the Add to location button', async () => {

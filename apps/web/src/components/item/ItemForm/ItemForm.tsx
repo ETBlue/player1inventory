@@ -180,6 +180,14 @@ interface ItemFormProps {
    * fill form task F.8).
    */
   templateSuggestions?: boolean
+  /**
+   * The name of the location whose stock the 'stock' section edits. When
+   * given, the section starts with the heading "At {location} (only this
+   * location)" (`common.headingAtLocation`): its fields are kept per
+   * location (owner request 2026-12-06, design guide *Forms › Section
+   * headings*). The item Stock tab passes the location its pager shows.
+   */
+  stockLocationName?: string
 }
 
 export function ItemForm({
@@ -195,6 +203,7 @@ export function ItemForm({
   submitSlot,
   onSaveControlChange,
   templateSuggestions = false,
+  stockLocationName,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
@@ -774,9 +783,12 @@ export function ItemForm({
           {/* Stock SETTINGS — global to the item. How it is packaged,
               measured, expires and is consumed does not vary by location, so
               it lives on the Info tab; the Stock tab holds only the
-              per-location numbers. */}
+              per-location numbers. The heading says so (owner request
+              2026-12-06), like the bulk edit and quick edit dialogs. */}
           <SectionHeading as="h2" className="pt-2">
-            {t('items.form.stockSettingsHeading')}
+            {t('common.headingEveryLocation', {
+              heading: t('items.form.stockSettingsHeading'),
+            })}
           </SectionHeading>
 
           <StockSettingsFields
@@ -830,7 +842,9 @@ export function ItemForm({
           {consumable && (
             <>
               <SectionHeading as="h2" className="pt-2">
-                {t('items.form.advancedStockSettingsHeading')}
+                {t('common.headingEveryLocation', {
+                  heading: t('items.form.advancedStockSettingsHeading'),
+                })}
               </SectionHeading>
 
               <MeasurementFields
@@ -876,6 +890,15 @@ export function ItemForm({
 
       {showStock && (
         <div className="space-y-2">
+          {/* Every field below is kept per location (`ItemStock`), so the
+              heading names the location (owner request 2026-12-06). */}
+          {stockLocationName !== undefined && (
+            <SectionHeading as="h2" className="pb-2">
+              {t('common.headingAtLocation', {
+                location: stockLocationName,
+              })}
+            </SectionHeading>
+          )}
           {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
               Expires on (date mode only) → progress bar → Target Quantity →
               Refill When Below → Active here. Active here is the last row,

@@ -803,6 +803,17 @@ export function QuickUpdateDialog({
           </DialogHeader>
 
           <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1">
+            {/* The stock numbers and Active here are kept per location, so
+              their heading names the location (owner request 2026-12-06).
+              Left-aligned and the same size as the Stock settings trigger
+              below it, so the dialog's headings look alike; it has no
+              chevron because it does not fold. An `h3`, like the
+              triggers (Radix's accordion header). */}
+            <h3 className="pb-2 text-sm font-medium">
+              {t('common.headingAtLocation', {
+                location: settingsAccess.locationName,
+              })}
+            </h3>
             <StockNumberGrid>
               {/* ONE grid for the whole body, the progress bar included. The
                 label column and the stepper column have to line up above AND
@@ -1377,7 +1388,11 @@ export function QuickUpdateDialog({
                           id={headingId}
                           className="font-medium text-foreground"
                         >
-                          {t(group.headingKey)}
+                          {/* The same scope words as the section headings
+                            (owner request 2026-12-06). */}
+                          {t('common.headingEveryLocation', {
+                            heading: t(group.headingKey),
+                          })}
                         </h3>
                         <ul className="list-disc pl-5">
                           {group.fieldKeys.map((fieldKey) => (
