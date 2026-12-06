@@ -87,8 +87,7 @@ kinds were not to be mixed at one level.)
     (tailwind-merge) would replace the rule's own classes.
 - The FIRST heading of a form or dialog has nothing
   before it, so it passes `lineAbove={false}`. Where the first heading depends on what
-  shows, the caller passes the condition: the item Stock tab passes
-  `lineAbove={showInfo}`, the item Tags tab `lineAbove={index > 0}`, the shelf filters
+  shows, the caller passes the condition: the item Tags tab `lineAbove={index > 0}`, the shelf filters
   page `lineAbove={showReadOnlyNote}`.
 - A folding heading gets the same classes from `sectionHeadingClassName({ lineAbove,
   spaceAbove: false })`. An `AccordionTrigger` is a flex item inside Radix's header, so
@@ -153,12 +152,16 @@ reader must see which one before they change a field.
   that line says the same thing twice, and a screen reader reads both.
 - A folding heading follows the same rule. Its text is also the button's name.
 - A confirm step that groups the changes under section names uses the same headings.
+- Do not add a scope heading when the control right above the form already names the
+  location. The item page's Stock tab has no "At `{location}`" heading: its location
+  pager, directly above the form, shows the location name, so the heading said it
+  twice (owner request 2026-12-06).
 - Where the rule is applied (every item form section heading, since 2026-12-06):
 
 | Where | Headings |
 |---|---|
 | item page › Info tab | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
-| item page › Stock tab | "At `{location}` (only this location)", with the location the pager shows |
+| item page › Stock tab | none: the location pager above the form names the location |
 | Add Item dialog | "Item info (applies to every location)", "Stock Settings (applies to every location)", "Tags (applies to every location)" |
 | quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it the plain (not folding) "Advanced Stock Settings (applies to every location)" |
 | quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
