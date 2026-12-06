@@ -824,7 +824,10 @@ test('user can stop tracking an item in ml in the Advanced section, and the numb
   await openSettingsOf(pantry, 'Milk')
   const dialog = pantry.getQuickUpdateDialog()
   await expect(pantry.getQuickUpdateAdvancedHeading()).toBeVisible()
-  await expect(dialog.locator('button[aria-expanded]')).toHaveCount(1)
+  // (by ROLE, not `button[aria-expanded]`: the expiration mode select is a
+  // `<button role="combobox" aria-expanded>`, and it is not a fold)
+  await expect(dialog.getByRole('button', { expanded: true })).toHaveCount(1)
+  await expect(dialog.getByRole('button', { expanded: false })).toHaveCount(0)
   await expect(
     dialog.getByRole('button', {
       name: 'Advanced Stock Settings (applies to every location)',
