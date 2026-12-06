@@ -2,6 +2,7 @@ import {
   DEFAULT_PACKAGE_UNIT,
   decimalPlaces,
   getCurrentQuantity,
+  getStockStatus,
   isStockActive,
   roundToStep,
 } from '@p1i/types'
@@ -14,10 +15,15 @@ import type { StockConfigFields, StockFields } from '@/types'
 // unchanged. `decimalPlaces` was never exported from this file, so it is only
 // imported (for `addItem`). The tests stay in this folder and run against the
 // shared code.
+//
+// `getStockStatus` moved there too, in MCP shopping PR 1a, because the server's
+// shopping need rule (`shoppingNeedOf`) is built on it. It is re-exported here
+// for the same reason, and imported because this file also calls it.
 export {
   consumeItem,
   getCurrentQuantity,
   getPackedTotal,
+  getStockStatus,
   roundToStep,
 } from '@p1i/types'
 
@@ -25,15 +31,6 @@ export {
 // per-location state (StockFields, on ItemStock) plus the global configuration
 // (StockConfigFields, on Item since v16). A joined PantryItem satisfies both.
 type Stock = StockFields & StockConfigFields
-
-export function getStockStatus(
-  quantity: number,
-  refillThreshold: number,
-): 'error' | 'warning' | 'ok' {
-  if (refillThreshold > 0 && quantity === refillThreshold) return 'warning'
-  if (quantity < refillThreshold) return 'error'
-  return 'ok'
-}
 
 export function getItemPackUnits(item: Stock): {
   packed: number

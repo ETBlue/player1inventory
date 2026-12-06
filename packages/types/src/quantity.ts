@@ -8,7 +8,10 @@
 // This package has no test runner. The tests for these functions live in
 // `apps/web/src/lib/quantityUtils.test.ts` and
 // `apps/web/src/lib/quantityUtils.integration.test.ts`, and they run against
-// this file through that re-export.
+// this file through that re-export. The rules added for the MCP shopping
+// feature (`getStockStatus`, moved here in its PR 1a, `isStockStale` and
+// `shoppingNeedOf`) also have tests in `apps/server/src/lib/` (stockStatus,
+// stockStale, shoppingNeed), which run in the server suite.
 //
 // (`buildCheckoutLogQuantities` also lived here, moved from
 // `apps/web/src/lib/checkoutQuantities.ts`. No production code called it after
@@ -48,6 +51,22 @@ export function getCurrentQuantity(item: Stock): number {
   }
   // Tracking in packages (or simple mode): packed + unpacked (both in packages)
   return item.packedQuantity + item.unpackedQuantity
+}
+
+// The app's stock status for an amount on hand and a refill level:
+// - `warning`: exactly at a refill level that is not 0;
+// - `error`: below the refill level;
+// - `ok`: anything else. So 0 on hand with refill 0 is `ok` (owner answer 17
+//   of the MCP shopping brainstorming).
+// Moved here unchanged from `apps/web/src/lib/quantityUtils.ts` (which
+// re-exports it) in MCP shopping PR 1a, so the server can use it.
+export function getStockStatus(
+  quantity: number,
+  refillThreshold: number,
+): 'error' | 'warning' | 'ok' {
+  if (refillThreshold > 0 && quantity === refillThreshold) return 'warning'
+  if (quantity < refillThreshold) return 'error'
+  return 'ok'
 }
 
 /**
