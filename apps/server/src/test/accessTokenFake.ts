@@ -33,6 +33,11 @@
 //     ANY other key throws, also on an empty store.
 //   - `findUnique` must name exactly ONE unique key, `id` or `tokenHash`, as
 //     a plain string.
+//   - `findUnique` takes ONE relation, `include: { user: { select: {
+//     deletedAt: true } } }` (MCP plan PR 2b: the `/mcp` token check reads
+//     the person's `deletedAt` in the same read). It reads the person from
+//     the `users` option, which must then be given. Any other `include`
+//     throws.
 //   - `orderBy` on `createdAt` and `id`, `asc` or `desc`, one object or a
 //     list, applied in order. Any other column throws.
 //   - `select` is APPLIED on the columns. A key that is not a column (a
@@ -48,7 +53,7 @@
 //     `User` row except `/e2e/cleanup`, which is SQL. Real SQL proves the
 //     cascade: `assertAccessTokens` in `scripts/verify-migration.ts`.
 //   - `findFirst`, `update`, `upsert`, `delete`, `deleteMany`, `count`,
-//     `take`, `include`, and nested writes. The methods are not on the
+//     `take`, any other `include`, and nested writes. The methods are not on the
 //     client, and the options throw. Add one on purpose, with a test.
 //   - `$transaction`. Pass `state` to `runInTransaction` from `stockFake.ts`.
 //     The world does that. `state` holds plain data and `Date`s only.
@@ -123,8 +128,11 @@ export class AccessTokenUnsupportedError extends Error {
 export interface AccessTokenFakeOptions {
   /** The household rows: the foreign key of `householdId`. Without it, not checked. */
   households?: () => readonly { id: string }[]
-  /** The `User` rows: the foreign key of `userId`. Without it, not checked. */
-  users?: () => readonly { id: string }[]
+  /**
+   * The `User` rows: the foreign key of `userId`, and the rows an
+   * `include: { user }` reads. Without it, not checked (and `include` throws).
+   */
+  users?: () => readonly { id: string; deletedAt?: Date | null }[]
   /** The time `createdAt` gets when the data has none. Default: `new Date()`. */
   now?: () => Date
 }
@@ -205,6 +213,14 @@ function sortRows(rows: AccessTokenRow[], orderBy: OrderBy): AccessTokenRow[] {
   })
 }
 
+/** The one `include` modelled: `{ user: { select: { deletedAt: true } } }`. */
+function checkUserInclude(include: unknown) {
+  const shape = JSON.stringify(include)
+  if (shape !== JSON.stringify({ user: { select: { deletedAt: true } } })) {
+    throw new AccessTokenUnsupportedError(`the include ${shape}`)
+  }
+}
+
 let nextId = 1
 
 export function createAccessTokenFake(options: AccessTokenFakeOptions = {}) {
@@ -254,8 +270,13 @@ export function createAccessTokenFake(options: AccessTokenFakeOptions = {}) {
       return applySelect(insert(args.data), args.select)
     },
 
-    findUnique: async (args: { where: Where; select?: Record<string, unknown> }) => {
-      refuseUnknownOptions('findUnique', args, ['where', 'select'])
+    findUnique: async (args: { where: Where; select?: Record<string, unknown>; include?: unknown }) => {
+      refuseUnknownOptions('findUnique', args, ['where', 'select', 'include'])
+      if (args.include !== undefined && args.select !== undefined) {
+        throw new Error('accessTokenFake: Prisma refuses select and include together.')
+      }
+      const withUser = args.include !== undefined
+      if (withUser) checkUserInclude(args.include)
       const keys = Object.keys(args.where ?? {}).filter((k) => args.where[k] !== undefined)
       if (keys.length !== 1) {
         throw new AccessTokenUnsupportedError(
@@ -267,7 +288,13 @@ export function createAccessTokenFake(options: AccessTokenFakeOptions = {}) {
       const value = args.where[key]
       if (typeof value !== 'string') throw new AccessTokenUnsupportedError(`findUnique with a non-string ${key}`)
       const row = state.rows.find((r) => r[key] === value)
-      return row ? applySelect(row, args.select) : null
+      if (!row) return null
+      if (!withUser) return applySelect(row, args.select)
+      if (!options.users) throw new AccessTokenUnsupportedError('include without the users option')
+      const person = options.users().find((u) => u.id === row.userId)
+      // The foreign key makes the person exist in Postgres.
+      if (!person) throw new AccessTokenForeignKeyError('userId', row.userId)
+      return { ...copy(row), user: { deletedAt: copy(person.deletedAt ?? null) } }
     },
 
     findMany: async (
