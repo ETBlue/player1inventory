@@ -30,6 +30,12 @@ suggestions.
 | 11 | How long does a personal access token work? Options: picked at creation; never expires; fixed 90 days | **Picked at creation** (30 days, 90 days, 1 year, never) |
 | 12 | Who makes the official MCP SDK? | Anthropic created MCP and `@modelcontextprotocol/sdk`. It is open source under the `modelcontextprotocol` GitHub organization. From memory: in late 2025 the project moved to the Linux Foundation's Agentic AI Foundation. **To check (owner, license, version) before the package is added.** |
 | 13 | Do the first 3 tools (`list_locations`, `get_carts`, `get_shopping_needs`) serve "what do I buy at this vendor"? | No, not well: no vendor list, no vendor filter, and items with no vendor are not marked. Owner: **add** `list_vendors`, a `vendorId` filter on `get_carts` and `get_shopping_needs`, vendor grouping in `get_shopping_needs`, and a `locationId` argument on every tool |
+| 14 | (Owner's own request, 2026-12-06, after the design) Where do token settings go? | "Can we split current 'preferences' into 'account' and 'preferences', and then put token management in 'account' along with account info?" Design: **Account** (account details, data mode, access tokens; local mode shows the data mode card only) and **Preferences** (theme, language) |
+| 15 | Design Q4: the token page as a new full-screen route, or inside the panel? | "Inside the panel. No new page." A compact list in the Account panel, and dialogs for create and the one-time token |
+| 16 | Design Q3: a person in two households. Should a token follow the active household, or be tied to one household? | "Token tied to household. Be as specific as possible." The token stores one household, chosen at creation (the active one), and stops when the person leaves it. Reading of "as specific as possible": also an optional location limit; to be confirmed (design Q6) |
+| 17 | Design Q1: 0 on hand with refill 0 and a target. Is it a shopping need? | "Their status should still be ok as the refill threshold is not triggered." Not a need; the app's rule as it is |
+| 18 | Design Q2: do checkout and cooking count as a check? | Yes |
+| 19 | Design Q5: move the token page into release 1? | "Moving to release 1 sounds good, as long as each feature PR merged to develop branch is not too large." The root `CLAUDE.md` two-release rule does not allow web and server in one release, so: release 1 server, release 2 the Account/Preferences split and the token UI, release 3 the stock web features; each PR under about 800 changed lines, tests not counted |
 
 ## Decisions
 

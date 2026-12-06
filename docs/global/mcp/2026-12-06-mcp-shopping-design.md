@@ -1,6 +1,7 @@
 # Design: shopping MCP and "last checked" stock status
 
-Date: 2026-12-06. Status: 🔲 Pending (design only; no code yet). Branch:
+Date: 2026-12-06. Status: 🔲 Pending (design only; no code yet). Owner answers of 2026-12-06
+are in (brainstorming log, questions 14 to 19; section 13 below). Branch:
 `feature/mcp-shopping`, from `develop` at `0efb5090`.
 Brainstorming log: [`2026-12-06-brainstorming-mcp-shopping.md`](2026-12-06-brainstorming-mcp-shopping.md).
 Plan: not written yet.
@@ -47,9 +48,13 @@ opening the app. The app records **when** each stock status was last confirmed, 
 - **Sort menu:** a new **Last checked** sort (oldest first; never checked first).
 - **Settings › Household › General:** "Stock status stays fresh for [1] days" (owner and
   manager can change it).
-- **Cloud only, account settings:** an **Access tokens** page: create a token (name, expiry),
-  copy it once, see last use, revoke.
-- **Cloud only, for agents:** an MCP endpoint at `https://<server>/mcp` with five read-only
+- **Settings:** the old 👤 "Preferences" entry splits in two. **Account** holds the account
+  details, the data mode card (sign in, sign out, switch mode) and, in cloud, the access
+  tokens. **Preferences** holds theme and language.
+- **Cloud only, Account › Access tokens:** a compact list inside the Account panel; **New
+  token** (name, expiry, locations) opens a dialog; the plain token is shown once, with
+  **Copy**; **Revoke** on each row. A token reads only the household it was made in.
+- **Cloud only, for agents:** an MCP endpoint at `https://<server>/mcp` with four read-only
   tools: `list_locations`, `list_vendors`, `get_carts`, `get_shopping_needs` (and the vendor
   filter and grouping inside the last two).
 
@@ -70,8 +75,8 @@ opening the app. The app records **when** each stock status was last confirmed, 
 
 | Where | Before | After |
 |---|---|---|
-| Settings › Preferences (👤) | account card, theme, language, data mode | plus an **Access tokens** link and page (release 2) |
-| An MCP client | cannot reach the app | `/mcp` with five read-only tools (release 1; a token is needed) |
+| Settings › 👤 entry (desktop sidebar, mobile `/settings` accordion) | one entry, "Preferences": account card, theme, language, data mode | two entries: **Account** (account card, data mode, access tokens) and **Preferences** (theme, language) (release 2) |
+| An MCP client | cannot reach the app | `/mcp` with four read-only tools (release 1; a token is needed) |
 
 #### Server and data (developer)
 
@@ -109,12 +114,13 @@ them into code rules. `M` = this design.
 | M4 | **Backfill from logs.** Cloud migration and Dexie upgrade both set `lastCheckedAt` to the newest `InventoryLog.occurredAt` of the same (item, location). Rows with no log stay null |
 | M5 | **Household setting `stockFreshDays`**, integer, at least 1, default 1, at most 365. Cloud: a `Household` column. Local: `localStorage['stock-fresh-days']`, the pattern of `location-sort` (`hooks/useLocationSort.ts`, owner decision O54-B) |
 | M6 | **"Stale" rule.** `isStockStale(lastCheckedAt, days, now)` is true when `lastCheckedAt` is null, or `now - lastCheckedAt > days × 24 h`. One pure function in `@p1i/types`, used by the web label and by the MCP's `fresh` (negated). The MCP's `freshWithinHours` replaces `days × 24` |
-| M7 | **The MCP acts as the token's owner.** A token gives a `Context` with that `userId` and nothing else. The existing helpers in `apps/server/src/lib/authz.ts` decide what it may read. A location viewer sees what a viewer sees in the app |
+| M7 | **The MCP acts as the token's owner, in the token's household only** (owner answer 16). A token stores one `householdId`, set at creation to the household the person acts in, and an optional list of locations. The `Context` it builds has that `userId` and that household pinned. The existing helpers in `apps/server/src/lib/authz.ts` still decide what it may read: a location viewer sees what a viewer sees in the app. Leaving the household stops the token |
 | M8 | **The MCP is read-only by construction.** Tools run only GraphQL `query` operations through one function, `runQuery`, which refuses any other operation type. Section 10 lists the tests that prove no tool writes |
 | M9 | **Tokens are for the MCP only.** `/graphql` never accepts a token. So a token cannot call `createAccessToken`, `myAccessTokens` or `revokeAccessToken`, or any mutation |
-| M10 | **The default location** of a tool is the location with the caller's newest `LocationPreference.lastVisitedAt`, among the locations they hold a role on in the household they act in. Fallbacks in section 9.4 |
-| M11 | **Shopping need rule** reuses the app's stock status: an active item whose `getStockStatus(getCurrentQuantity(row), refillThreshold)` is `error` or `warning`. See open question Q1 for "0 on hand, refill 0" |
-| M12 | **Server first.** Release 1: server PRs 1 and 2. Release 2: web PRs 3 to 5. Section 11 |
+| M10 | **The default location** of a tool is the location with the caller's newest `LocationPreference.lastVisitedAt`, among the locations the TOKEN may read (its location list, and only where the person holds a role). Fallbacks in section 9.4 |
+| M11 | **Shopping need rule** reuses the app's stock status: an active item whose `getStockStatus(getCurrentQuantity(row), refillThreshold)` is `error` or `warning`. "0 on hand, refill 0" is NOT a need: the refill level is not reached (owner answer 17) |
+| M12 | **Server first, three releases, small PRs** (owner answer 19). Release 1: the server. Release 2: the Account/Preferences split and the token UI. Release 3: the web check flows and display. Section 11 |
+| M13 | **Account and Preferences** (owner answer 14). The 👤 entry splits into two entries. Section 9.3 |
 
 ---
 
@@ -163,7 +169,7 @@ Found with `grep -rn "writeStock(\|itemStock\.\(upsert\|update\|updateMany\|crea
 | `bulkUpdateItems`, amount write (`writesAmounts(input.stock)`) | `resolvers/itemBulk.resolver.ts` | `tx.itemStock.updateMany({ where, data: stockData })` | **Yes**: add `lastCheckedAt: now` to `stockData` when `amountWrite` |
 | `bulkUpdateItems`, no amounts (target, refill, active only) | same | same `updateMany` | No |
 | `bulkUpdateItems` conversions (Consumable off) | same, through `writeStockConversions` | `writeStock` | No (a conversion) |
-| `checkout` | `resolvers/cart.resolver.ts` | `writeStock(…, { packedQuantity: { increment } }, tx)` | **Yes** (see open question Q2) |
+| `checkout` | `resolvers/cart.resolver.ts` | `writeStock(…, { packedQuantity: { increment } }, tx)` | **Yes** (owner answer 18) |
 | `consumeRecipes` | `resolvers/recipe.resolver.ts` | `writeStock(…, { packedQuantity, unpackedQuantity }, tx)` | **Yes** |
 | `applyUnitSwitch` | `resolvers/itemStock.resolver.ts` via `requireStockConversions` / `writeStockConversions` (`lib/stockConversions.ts`) | `writeStock` | No (a conversion) |
 | `applyShelfFilterPicks` with `stockConversions` | `resolvers/shelf.resolver.ts`, same lib | `writeStock` | No (a conversion) |
@@ -443,11 +449,18 @@ the status is fresh ("Last checked: today" / 「上次確認：今天」).
 
 ```prisma
 // A personal access token for the MCP endpoint (design 2026-12-06). Belongs to
-// ONE person, not to a household. Only the SHA-256 of the token is stored.
+// ONE person and reads ONE household (owner answer 16). Only the SHA-256 of
+// the token is stored.
 model AccessToken {
-  id         String    @id @default(cuid())
-  userId     String
-  name       String
+  id           String    @id @default(cuid())
+  userId       String
+  householdId  String
+  // true = every location the person holds a role on in that household, at
+  // the time of each call. false = only the rows in `locations`. A flag, not
+  // "an empty list means all": when the listed locations are deleted, the
+  // list becomes empty and the token must read NOTHING, not everything.
+  allLocations Boolean
+  name         String
   tokenHash  String    @unique   // hex SHA-256 of the whole token
   lastFour   String              // shown in the list: "p1i_pat_…AbCd"
   createdAt  DateTime  @default(now())
@@ -455,9 +468,24 @@ model AccessToken {
   lastUsedAt DateTime?
   revokedAt  DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household Household             @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  locations AccessTokenLocation[]
 
   @@index([userId])
+  @@index([householdId])
+}
+
+// The locations one token may read, when `allLocations` is false.
+model AccessTokenLocation {
+  tokenId    String
+  locationId String
+
+  token    AccessToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  location Location    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([tokenId, locationId])
+  @@index([locationId])
 }
 ```
 
@@ -470,9 +498,18 @@ model AccessToken {
   time, so the server can find the row with one indexed lookup (`tokenHash @unique`). bcrypt
   would need the row id inside the token and a slow compare on every agent request. And
   `node:crypto` is built in; bcrypt is a new package.
-- **`emptyHouseholdWhere`:** not listed. The model belongs to a user, not to a household or
-  a location, so it never makes a household "hold data". Say so in a comment next to the
-  function, like the other models left out on purpose.
+- **`emptyHouseholdWhere`** (`lib/invite.ts`): NOT listed, on purpose, like
+  `HouseholdActivity`. A token now points at a household, but it is not household data. A
+  household that holds only tokens is still "empty": when its only person joins another
+  household, it is deleted, and its tokens go with it (cascade). That is right, because the
+  token could not read anything there any more. Write this reason next to the function.
+  `householdFake` must model the two new models or throw on them (root `CLAUDE.md`).
+- **Leaving or being removed from the household:** the token stops working at once, because
+  every call checks the membership (section 9.4). The row stays, so the person still sees it
+  in the list, marked "No access to {household}" / 「已無法存取 {household}」, and can revoke
+  it. Deleting the household deletes the token (cascade).
+- **A location the token lists is deleted:** its `AccessTokenLocation` row goes (cascade).
+  A token whose list becomes empty reads nothing (the `allLocations` flag, above).
 - **Deleted account (`User.deletedAt`):** the `User` row is kept, so the cascade never runs.
   So (a) token verification refuses a token whose user has `deletedAt` set, and (b) the
   Clerk webhook's `user.deleted` branch (`lib/clerkWebhook.ts`) sets `revokedAt` on that
@@ -495,7 +532,15 @@ type AccessToken {
   expiresAt: String
   lastUsedAt: String
   revokedAt: String
+  household: AccessTokenHousehold!
+  # null = all locations. Else the listed ones that still exist.
+  locations: [AccessTokenLocationRef!]
+  # false when the person is no longer a member of `household`.
+  hasAccess: Boolean!
 }
+
+type AccessTokenHousehold { id: ID! name: String! }
+type AccessTokenLocationRef { id: ID! name: String! }
 
 type CreatedAccessToken {
   token: AccessToken!
@@ -510,15 +555,30 @@ extend type Query {
 
 extend type Mutation {
   # Name: trimmed, 1 to 60 characters. At most 20 open tokens per person.
-  createAccessToken(name: String!, expiry: AccessTokenExpiry!): CreatedAccessToken!
+  # The token reads the household the caller acts in now (`requireHousehold`).
+  # `locationIds` null = all locations; else 1 or more ids, each a location of
+  # that household where the caller holds a role (any role), else FORBIDDEN.
+  createAccessToken(
+    name: String!
+    expiry: AccessTokenExpiry!
+    locationIds: [ID!]
+  ): CreatedAccessToken!
   # Only the caller's own token. Another person's id and an unknown id give the
   # same FORBIDDEN. Already revoked: returns it unchanged.
   revokeAccessToken(id: ID!): AccessToken!
 }
 ```
 
-- All three call `requireAuth(ctx)` only. They need no household: a person with
-  `NO_HOUSEHOLD` may still see and revoke their tokens.
+- `myAccessTokens` and `revokeAccessToken` call `requireAuth(ctx)` only. They need no
+  household: a person with `NO_HOUSEHOLD` may still see and revoke their tokens, and the list
+  shows the tokens of EVERY household the person made one in.
+- `createAccessToken` calls `requireHousehold(ctx)` (so the `x-household-id` check runs: a
+  stale tab cannot make a token for a household it no longer shows), then, for a location
+  list, `locationIdsWithRole(ctx, 'viewer', { householdId })` and refuses any id outside it.
+- **Why the household is not a picker** in the dialog: the web can list the locations only
+  of the household the person acts in now (`locations`, `householdLocations`). A token for
+  another household is made after switching to it (the `HouseholdSwitcher`). The dialog
+  says which household the token will read.
 - **Ownership check:** `revokeAccessToken` reads the row and compares `row.userId` with
   `ctx.userId`. The root `CLAUDE.md` says "never write `row.userId === ctx.userId` as a
   check" — that rule is about household and location data, which other members may share.
@@ -530,30 +590,80 @@ extend type Mutation {
 - They are on `/graphql`, which never accepts a token (M9). A test sends a valid token as
   `Authorization: Bearer` to `/graphql` and gets `UNAUTHENTICATED`.
 
-### 9.3 Settings › Account: Access tokens page
+### 9.3 Settings: split "Preferences" into Account and Preferences (owner answers 14, 15)
 
-There is no account settings **route** today. The account lives in `UserSettingsPanel`
-(`components/settings/UserSettingsPanel/`): the `AccountCard`, then Theme, Language and Data
-mode. It shows in the desktop 👤 `UserSidebar` (224 px wide) and in the mobile `/settings`
-accordion. A token list with a create dialog does not fit 224 px, so:
+**Today.** One 👤 entry. Its label is `UserLabel` (the Clerk name in real cloud mode, else
+`settings.user.title` = "Preferences" / 「偏好設定」). It shows `UserSettingsPanel`
+(`components/settings/UserSettingsPanel/`): the account card (cloud only), `ThemeCard`,
+`LanguageCard`, `DataModeCard`. Two places show it: the desktop `UserSidebar` (224 px,
+`components/global/Sidebar/UserSidebar.tsx`, opened from `Sidebar.tsx` with
+`userOpen` state) and the mobile `/settings` accordion (`routes/settings/index.tsx`, item
+`value="user"`).
 
-- `UserSettingsPanel` gets one `SettingsNavCard` link, **Access tokens** (TW 「存取權杖」),
-  in cloud mode only (real Clerk and E2E), under the account card.
-- A new full-screen route `/settings/access-tokens` (`routes/settings/access-tokens.tsx`),
-  cloud only (local mode: `<Navigate to="/settings">`), full-screen on every width like the
-  detail pages. Add it to `isFullscreenPage` in `lib/layoutRules.ts`.
-- The page: a short note on what a token can do ("An access token lets an AI agent read
-  your carts and stock, as you. It cannot change anything."), a link to the setup guide,
-  **Create token**, and the list (name, `p1i_pat_…AbCd`, created, expires, last used,
-  **Revoke** with a confirm).
-- **Create token** dialog: name field and an expiry select (30 days, 90 days, 1 year, never;
-  default 90 days). After create: the plain token in a read-only field with **Copy**
-  (`lib/copyText.ts`), and "Copy it now. You will not see it again." The token lives only in
-  component state; it is never put in the Apollo cache (the mutation uses `fetchPolicy:
-  'no-cache'`), because the Apollo cache is saved to IndexedDB
-  (`Player1InventoryCloudCache`).
+**After.** Two entries, in both places.
 
-This is open question Q4 (route vs a card inside the panel).
+| Entry | Label | Holds, cloud | Holds, local |
+|---|---|---|---|
+| **Account** | `AccountLabel`: the Clerk name in real cloud mode; "Account" / 「帳號」 (`settings.account.title`) in E2E cloud mode, in local mode, and when the name is empty | account details card, **Access tokens** card, `DataModeCard` | `DataModeCard` only (it says "Local mode" and offers sign-in to cloud) |
+| **Preferences** | "Preferences" / 「偏好設定」 (`settings.user.title`, unchanged) | `ThemeCard`, `LanguageCard` | the same |
+
+**Where the data mode card goes: Account, in both modes.** The card is about who you are
+signed in as: it holds sign-in, sign-out and the switch between local and cloud. In local
+mode it is the only thing Account holds, so local mode still reaches it, and the Account
+entry is where a local user goes to "get an account". Preferences stays about how the app
+looks. So Account shows in local mode too; it never disappears.
+
+**Files.**
+
+| File | Change |
+|---|---|
+| `components/settings/UserSettingsPanel/` | split into `AccountPanel/` (account card, `AccessTokensCard`, `DataModeCard`) and `PreferencesPanel/` (theme, language). Both keep the `compact` prop. `UserLabel` becomes `AccountLabel` (moves to `AccountPanel`). The `useUserSource` split (no `useUser()` without a `ClerkProvider`) moves with it |
+| `components/settings/AccessTokensCard/` (new) | the token list and the two dialogs below |
+| `components/global/Sidebar/Sidebar.tsx` | the bottom block gets two buttons, 👤 Account and ⚙ Preferences (lucide `Settings2`, or `SlidersHorizontal`; the plan picks one not used elsewhere). State `userOpen: boolean` becomes `userView: 'account' \| 'preferences' \| null`. Any pathname change still closes it |
+| `components/global/Sidebar/UserSidebar.tsx` | takes `view`; heading = `AccountLabel` or "Preferences"; renders `AccountPanel compact` or `PreferencesPanel compact` |
+| `routes/settings/index.tsx` | the accordion has three items: household, `account`, `preferences`; `defaultValue={['household', 'account', 'preferences']}` (all open, as today) |
+| `i18n/locales/en.json`, `tw.json` | new `settings.account.title` ("Account" / 「帳號」); new `settings.account.tokens.*` (below). `settings.user.title` stays "Preferences". The account card's keys `settings.user.account.*` move to `settings.account.details.*` |
+| `components/CLAUDE.md`, `routes/settings/CLAUDE.md` | the 👤 text, the panel, the two views |
+| tests and stories | `UserSettingsPanel.*` split into `AccountPanel.*` and `PreferencesPanel.*`; `UserSidebar.*`, `Sidebar.test.tsx`, `Sidebar.cloud.test.tsx`, `routes/settings/index*.test.tsx`, `index.stories.tsx` |
+| E2E | `e2e/tests/a11y.spec.ts` (two places press the "Preferences" button), `e2e/tests/settings-global-pages.spec.ts`, `e2e/pages/SettingsPage.ts`: update the button names and scan both views |
+
+**Access tokens card, inside the Account panel** (owner answer 15: no new page). It must fit
+the 224 px sidebar (`compact`) and the phone accordion.
+
+- Title "Access tokens" / 「存取權杖」. One line: "Let an AI agent read your carts and
+  stock. It cannot change anything." / 「讓 AI 助理讀取購物車和庫存，但不能修改任何資料。」
+  and a link "How to connect" / 「如何連線」 to the setup guide.
+- **List**, one compact row per token, stacked text, no table (a table does not fit 224 px):
+  - line 1: the name (bold, truncates) and a **Revoke** icon button
+    (`aria-label="Revoke {name}"` / 「撤銷 {name}」);
+  - line 2, muted, `text-xs`: `p1i_pat_…AbCd` · the household name · "All locations" or
+    "2 locations" (the names in a `title` and a visually hidden span);
+  - line 3, muted: "Expires 2027-03-06" or "Never expires" · "Last used 2 days ago" or
+    "Never used".
+  - A revoked or expired token shows "Revoked" / "Expired" instead of line 3 and no Revoke
+    button; a token with `hasAccess: false` shows "No access to {household}". At most the 5
+    newest show, then "Show all ({n})".
+  - Empty: "No tokens yet." / 「尚無權杖」.
+- **New token** button (full width in compact) opens a dialog (dialogs are not limited by
+  the sidebar width):
+  - Name (required, 1 to 60).
+  - Expires: select, 30 days, 90 days (default), 1 year, Never.
+  - Household: text, not a field: "Reads: {household}" with the note "To make a token for
+    another household, switch to it first." (section 9.2).
+  - Locations: radio "All my locations" (default) / "Only these:" with one checkbox per
+    location where the person holds a role (`useLocations()`, `myRole` not null).
+    "Only these" with no box picked turns **Create** off.
+  - **Create**. A refusal shows `common.saveFailed`.
+- **After Create, a second dialog** (the same dialog, next step): "Copy your token now. You
+  will not see it again." / 「請立即複製權杖，之後不會再顯示。」, the token in a read-only
+  `<input>` (select-all on focus), **Copy** (`lib/copyText.ts`; "Copied" in a polite live
+  region), and **Done**. The token lives only in component state: the mutation uses
+  `fetchPolicy: 'no-cache'`, because the Apollo cache is saved to IndexedDB
+  (`Player1InventoryCloudCache`). Closing the dialog drops it.
+- **Revoke** asks first (`AlertDialog`): "Revoke {name}? An agent using it stops working
+  at once." Focus returns to the card heading afterwards (the button is gone).
+- A household `member` can make a token: the token gives no more than the person's own
+  roles.
 
 ### 9.4 The `/mcp` endpoint
 
@@ -572,7 +682,7 @@ token is not one. Above it, Clerk never sees our token (and never logs or tries 
 **Transport.** Streamable HTTP, stateless: `createMcpHandler(factory)` from
 `@modelcontextprotocol/server`, wrapped once with `toNodeHandler` from
 `@modelcontextprotocol/node`, called as `node(req, res, req.body)`. The factory runs once per
-HTTP request and builds a fresh `McpServer` with the five tools. Nothing is kept between
+HTTP request and builds a fresh `McpServer` with the four tools. Nothing is kept between
 requests, so a second Railway instance needs nothing (unlike the live event bus). `GET /mcp`
 (the server-to-client stream) is not needed: no tool sends notifications. `responseMode:
 'json'`.
@@ -584,11 +694,12 @@ requests, so a second Railway instance needs nothing (unlike the live event bus)
    `WWW-Authenticate: Bearer`. No database read.
 2. `sha256(token)` → `accessToken.findUnique({ where: { tokenHash }, include: { user: { select: { deletedAt: true } } } })`.
 3. Refuse (`401`, the same body for every case, so a token cannot be probed) when: no row,
-   `revokedAt` set, `expiresAt <= now`, or `user.deletedAt` set.
+   `revokedAt` set, `expiresAt <= now`, `user.deletedAt` set, or the person has no
+   `HouseholdMember` row for `token.householdId` any more (one read, `include`d in step 2).
 4. Update `lastUsedAt` at most once per 10 minutes (compare first, like
    `VISIT_INTERVAL_MS`), so an agent's burst does not write a row per call. This is the only
    write on the MCP path and it is outside the tools.
-5. Pass `{ userId, tokenId }` as `authInfo` to the handler.
+5. Pass `{ userId, tokenId, householdId, locationIds | 'all' }` as `authInfo` to the handler.
 
 Why not the SDK's `requireBearerAuth`: it answers `401` for a token whose `expiresAt` is
 unset (its docs say so), and our "never" tokens have none. It is also built for OAuth (scopes,
@@ -597,15 +708,30 @@ resource metadata), which we do not use.
 **From token to `Context`.** Each tool builds:
 
 ```ts
-const ctx: Context = { userId, language: 'en', requestCache: {} }
+const ctx: Context = {
+  userId,
+  language: 'en',
+  // Pins the household: `requireHousehold` reads this cache first, so it never
+  // looks at `User.activeHouseholdId`. A pinned household holds for a query
+  // (root CLAUDE.md, role caches), and the MCP runs only queries.
+  requestCache: { householdId: Promise.resolve(token.householdId) },
+}
 ```
 
 - No `clientId`: the MCP never publishes, so it needs none.
-- No `shownHouseholdId`: `requireHousehold(ctx)` then compares nothing and never throws
-  `HOUSEHOLD_CHANGED`. It picks `User.activeHouseholdId` while the person is still a member
-  there, else the oldest membership (decision T14). So the agent acts in the household the
-  person last chose in the app. Every tool answer names that household (`household: { id,
-  name }`), so the agent can say which one it read. See open question Q3.
+- No `shownHouseholdId`: nothing to compare; the household is pinned above.
+- **Why the pin is safe:** step 3 of the authentication already checked that the person is a
+  member of `token.householdId`. The role helpers still check each location role on their
+  own (decision H18), so a pinned household grants nothing by itself.
+- **The location limit is applied by the tool, after the resolvers.** Each tool computes
+  `allowed = token locations ∩ locations where myRole is not null` (from the `locations`
+  query). A `locationId` argument outside `allowed` gives the tool error "This token cannot
+  read that location." with the same text for "no role" and "not in the list". Lists
+  (`get_carts`, `get_shopping_needs`) read only `allowed` locations. `list_locations` lists
+  only `allowed`.
+- Every tool answer names the household and the location by id and name
+  (`household: { id, name }`, `location: { id, name }`), so the agent can tell the person
+  exactly what it read.
 - A new `requestCache` per tool call, as `createGraphQLContext` does per request.
 - `ensureUserOrLog` is not called: the token check already proved the `User` row exists.
 
@@ -631,14 +757,14 @@ in `localStorage` (`hooks/useActiveLocation.tsx`). The nearest server fact is
 time the active location changes (at most once a minute). So, when a tool gets no
 `locationId`:
 
-1. the location with the newest `lastVisitedAt` among the caller's locations (from the
+1. the location with the newest `lastVisitedAt` among the token's `allowed` locations (from the
    `locations` query, which already returns `lastVisitedAt` and `myRole`; a row with
    `myRole: null` is never picked);
-2. else the first location with a role, in the order the `locations` answer gives (the
+2. else the first `allowed` location, in the order the `locations` answer gives (the
    caller's own order, decision T76). Cloud has no "default location" flag any more
    (`schema.prisma`: "No `isDefault` … since the drop_user_scope migration"), so it cannot
    be a fallback;
-3. else a tool error "You have no location in this household."
+3. else a tool error "This token can read no location in {household}."
 
 The answer always names the location it used (`location: { id, name }`), so the agent can
 tell the person.
@@ -666,7 +792,7 @@ code. A test checks that a logged line never contains `p1i_pat_`.
 
 ### 9.5 Tools
 
-All five are read-only. Names follow the MCP habit (snake case). Every answer is JSON text
+All four are read-only. Names follow the MCP habit (snake case). Every answer is JSON text
 in `content[0].text` and the same object in `structuredContent`. Names are given as both
 maps (`{ en?, tw? }`), so the agent can match "Costco" or 「好市多」. Amounts are numbers
 in the item's tracking unit with the unit names next to them.
@@ -677,6 +803,7 @@ in the item's tracking unit with the unit names next to them.
 {
   "household": { "id": "ckh…", "name": "The Lin home" },
   "defaultLocationId": "ckl1",
+  "tokenLocations": "all",
   "locations": [
     { "id": "ckl1", "name": "My Home", "role": "organizer", "lastVisitedAt": "2026-12-06T08:10:00.000Z" },
     { "id": "ckl2", "name": "Office", "role": "viewer", "lastVisitedAt": null }
@@ -685,7 +812,7 @@ in the item's tracking unit with the unit names next to them.
 ```
 
 Source: the `locations` query (`myRole`, `lastVisitedAt`); only rows with a role
-(`myRole` not null). `defaultLocationId` is the M10 answer.
+(`myRole` not null) AND in the token's list. `tokenLocations` is `"all"` or the list of ids. `defaultLocationId` is the M10 answer.
 
 **`list_vendors`** — input `{}`.
 
@@ -846,6 +973,10 @@ Checked on 2026-12-06 (npm registry API and the GitHub repository):
 | `toGraphQL` sends an ISO string for `lastCheckedAt` | remove the `toISOString()` (it then sends epoch ms) |
 | Import keeps the payload's `lastCheckedAt`; a payload without it gives null | spread it into `quantities` |
 | Token: create returns a `p1i_pat_` token once; the row holds only the hash; revoke by another person → `FORBIDDEN`; revoked, expired and deleted-user tokens → `401` at `/mcp` | skip each check in `verifyAccessToken` |
+| Token household: a person in households A and B makes a token in A, then switches the app to B (`activeHouseholdId` = B); the token still reads A only. Fixture: the same item name and a location in BOTH households, so "read A" and "read the active one" give different answers | read the household from `requireHousehold` without the pin |
+| Token after leaving A → `401`; the list shows `hasAccess: false` | drop the membership check |
+| Token location limit: a token for location L1 asks for L2 (where the person IS organizer) → tool error; `list_locations` shows L1 only; after L1 is deleted, the token reads nothing (not everything) | treat an empty list as "all" |
+| `createAccessToken` with a location of another household, or one without a role → `FORBIDDEN` | remove the subset check |
 | `/graphql` with a valid token as Bearer → `UNAUTHENTICATED` | — (negative control) |
 | `webhookRouteOrder.test.ts`: `/mcp` is above `clerkMiddleware` | move the line |
 | **Read-only, three ways:** (1) every document in `lib/mcp/documents.ts` parses to `operation: 'query'`; (2) `runQuery` throws on a `mutation` document; (3) each tool runs against a Prisma proxy whose write methods (`create*`, `update*`, `upsert`, `delete*`, `$executeRaw*`) throw, with a user whose household is already set up (else `ensureHousehold` may write on a first sign-in) | (1) add a mutation document; (2) remove the operation check; (3) add a write to a tool |
@@ -862,14 +993,17 @@ and "No" of 5.2, with the old-value fixture); `QuickUpdateDialog` button text an
 `markChecked` call; `SelectModeBar` story and test; `ItemCard` stories `StaleChecked`,
 `NotChecked`, `FreshNoLabel`; `sortItems` with `checked` (null first ascending, last
 descending); the Stock tab line; `StockFreshnessCard` (member read-only in cloud);
-the access tokens page (create shows the token once, revoke confirm). Every new component
-gets a `.stories.tsx` and a smoke test.
+`AccountPanel` / `PreferencesPanel` (local: Account shows only the data mode card; cloud:
+account card, tokens, data mode); `Sidebar` (two buttons, each opens its view); the
+`/settings` accordion (three items); `AccessTokensCard` (create shows the token once and
+never again after closing; revoke confirm; revoked, expired and no-access rows; compact
+stories at 224 px). Every new component gets a `.stories.tsx` and a smoke test.
 
 **E2E.**
 
 - New `e2e/tests/mcp-shopping-api.spec.ts`, **cloud list**: create a token with `makeGql`
   (`createAccessToken`), then POST `/mcp` with Playwright's `request` fixture:
-  `initialize`, `tools/list` (five tools), each tool once; a viewer's token sees only their
+  `initialize`, `tools/list` (four tools), each tool once; a viewer's token sees only their
   location; a revoked token gets `401`; the `vendorId` groups on seeded data. It runs
   against real SQL, which no unit test does (root `CLAUDE.md`, *No unit test runs the
   resolvers against real SQL*). Add it to `CLOUD_SPECS`, and to `e2e/neonSpecs.ts` if the
@@ -880,40 +1014,58 @@ gets a `.stories.tsx` and a smoke test.
   (`expect.poll`).
 - Touched spec files to run by path: `quick-edit-stock-settings`, `bulk-edit-items`,
   `item-stock-pager`, `item-stock-input`, `shopping`, `cooking`, `settings/…` (General page),
-  `live-pantry` (the `STOCK` event of `markStockChecked`), and `a11y.spec.ts` (new page:
-  `/settings/access-tokens` in light and dark — it is cloud only, so its scan goes in the
-  cloud spec through `e2e/helpers/axe.ts`, since `a11y.spec.ts` does not run in cloud).
+  `live-pantry` (the `STOCK` event of `markStockChecked`), `settings-global-pages`, and
+  `a11y.spec.ts` (the Account and Preferences views, light and dark; local mode). The cloud
+  Account view with tokens and the two token dialogs are scanned in a cloud spec through
+  `e2e/helpers/axe.ts` and `checkDialogA11y`, since `a11y.spec.ts` does not run in cloud.
 
 ---
 
 ## 11. PR split and release order
 
-The brief's split works with the code. One check: `pnpm codegen` builds the server types
-from the schema AND the web documents, and fails when a web document uses a field the
-schema lacks. Server PRs add fields that no web document uses yet, which is valid. Web PRs
-come after and only select fields that exist. So no PR needs a server and a web change in
-one commit.
+`pnpm codegen` builds the server types from the schema AND the web documents, and fails when
+a web document uses a field the schema lacks. Server PRs add fields that no web document
+uses yet, which is valid. Web PRs come later and select only fields that exist. So no PR
+needs a server and a web change in one commit.
 
-| PR | Contents | Release |
+**Size target** (owner answer 19): each PR under about **800 changed lines, tests,
+stories and docs not counted**. If a PR grows past it while being built, split it at a task
+boundary and say so in the PR.
+
+**Why three releases.** The owner asked to move the token page into release 1. The root
+`CLAUDE.md` does not allow that: when the web needs a server change first, the server is
+released first and must be active on Railway before the web that calls it is released. The
+token page calls `createAccessToken`, so it cannot ship in the same release as that
+mutation. The nearest order is: the token UI in its own release, **right after** release 1
+is live, and before the larger web work.
+
+| Release | PR | Contents |
 |---|---|---|
-| 1 server: stock field | migration (`lastCheckedAt` + backfill, `Household.stockFreshDays`), `verify-migration.ts` checks, `StockWrite.lastCheckedAt` and every server writer of 5.2, `toGraphQL`, `markStockChecked`, `setStockFreshDays`, `Household.stockFreshDays`, import input field, `getStockStatus` / `shoppingNeedOf` / `isStockStale` moved to `@p1i/types`, the writers guard test, live guard entries | 1 |
-| 2 server: tokens + MCP | `AccessToken` model and migration, token GraphQL, webhook revoke, `/mcp` route, `lib/mcpAuth.ts`, `lib/mcp/*` (tools, `runQuery`, rate limit), the three new packages, `mcp-shopping-api.spec.ts`, root `CLAUDE.md` section *MCP (cloud)* | 1 |
-| 3 web: check flows + Dexie | Dexie v24 and every local writer, `markStockChecked` local + hook, quick edit button, Select mode button, export/import field and `fillLastCheckedFromLogs`, GraphQL documents select `lastCheckedAt` | 2 |
-| 4 web: display | item card label, Stock tab line, sort, `useStockFreshDays` and `StockFreshnessCard`, `stock-last-checked.spec.ts` | 2 |
-| 5 web: tokens page + guide | `/settings/access-tokens`, the `UserSettingsPanel` link, `docs/global/mcp/YYYY-MM-DD-mcp-client-setup-guide.md` (Claude Desktop / Claude Code / any MCP client: URL, header, a sample prompt) | 2 |
+| 1 (server) | 1a shared rules | move `getStockStatus` to `packages/types/src/quantity.ts` (the web file re-exports it); add `isStockStale` and `shoppingNeedOf`, with unit tests. No behaviour change |
+| 1 | 1b stock field | migration `lastCheckedAt` + backfill, `verify-migration.ts` checks, `StockWrite.lastCheckedAt` and every server writer of 5.2, `toGraphQL`, the import input field, `lastCheckedWriters.guard.test.ts` |
+| 1 | 1c check and setting | `markStockChecked`; `Household.stockFreshDays` column (its own migration), `setStockFreshDays`, the `Household` field; live guard entries |
+| 1 | 2a tokens | `AccessToken` + `AccessTokenLocation` models and migration, token GraphQL, webhook revoke, `householdFake` support, `emptyHouseholdWhere` comment |
+| 1 | 2b MCP | the three packages, `/mcp` route, `lib/mcpAuth.ts`, `lib/mcp/*` (`runQuery`, the four tools, rate limit, logging), `webhookRouteOrder.test.ts` line, `mcp-shopping-api.spec.ts`, root `CLAUDE.md` section *MCP (cloud)* |
+| 2 (web, as soon as release 1 is active) | 3a Account / Preferences split | section 9.3 *Files*, with no token UI yet; E2E button names |
+| 2 | 3b token UI + guide | `AccessTokensCard` and its dialogs; `docs/global/mcp/YYYY-MM-DD-mcp-client-setup-guide.md` (any MCP client: the URL, the `Authorization` header, a sample prompt) |
+| 3 (web) | 4a data | Dexie v24 and every local writer, export/import field and `fillLastCheckedFromLogs`, GraphQL documents select `lastCheckedAt`, the cloud and local `markStockChecked` hook |
+| 3 | 4b check flows | quick edit "Stock status checked", Select mode "Mark as checked" |
+| 3 | 4c display | item card label, Stock tab line, "Last checked" sort, `stock-last-checked.spec.ts` |
+| 3 | 4d setting | `useStockFreshDays` (cloud + local) and `StockFreshnessCard` |
 
 Order rules:
 
-- Release 1 must be active on Railway before release 2 merges to `main` (two-release rule of
-  the root `CLAUDE.md`). Check that Railway started the deploy.
-- Between the releases, the deployed (old) web bundle already causes `lastCheckedAt` writes
-  through `upsertItemStock`, `checkout` and the rest, so the data is fresh when the display
-  ships.
-- Between the releases, nobody can create a token in the UI (PR 5 is in release 2). To try
-  the MCP early, the owner can call `createAccessToken` from the GraphQL endpoint with a
-  signed-in session; the guide says how. Or move PR 5 into release 1 as a third PR; it only
-  needs PR 2's schema. See Q5.
-- Local mode gets everything in release 2 (Dexie v24).
+- Release 1 must be active on Railway before release 2 merges to `main`. Check that Railway
+  started the deploy (release #403 did not).
+- Releases 2 and 3 are both web only. Release 3 may be merged to `develop` while release 2
+  waits, but 4a needs 1b and 4d needs 1c on the server, which release 1 already gives.
+- Inside a release the PRs merge to `develop` in the order of the table: 1b needs 1a's rules
+  only for the MCP (2b), so 1a and 1b may also swap.
+- Between releases 1 and 3, the deployed (old) web bundle already causes `lastCheckedAt`
+  writes through `upsertItemStock`, `checkout` and the rest, so the data is fresh when the
+  display ships.
+- Local mode gets the stock features in release 3 (Dexie v24). The Account/Preferences
+  split reaches local mode in release 2.
 
 ---
 
@@ -922,6 +1074,7 @@ Order rules:
 | Risk | What reduces it |
 |---|---|
 | A token leaks (pasted in a chat, a repo, a screenshot) | Read-only tools; the `p1i_pat_` prefix for secret scanners; expiry choices; revoke; `lastUsedAt` shown so the person sees unknown use |
+| A token reads more than the person meant | the token is tied to one household and, optionally, to chosen locations; the list shows both |
 | A future change adds a writing tool by mistake | `runQuery` refuses non-query documents; the three read-only tests in section 10 |
 | A resolver used by a tool starts writing inside a query (for example a "first sign-in" path) | the Prisma write-proxy test runs every tool |
 | A new stock writer forgets `lastCheckedAt` | `lastCheckedWriters.guard.test.ts` lists every `writeStock(` caller |
@@ -933,13 +1086,15 @@ Order rules:
 
 ## 13. Open questions for the owner
 
+Answered on 2026-12-06 (brainstorming log, questions 14 to 19): the Account / Preferences
+split (14), the token UI inside the panel (15), the token tied to one household (16), no
+need at "0 on hand, refill 0" (17), checkout and cooking count as a check (18), the release
+order and small PRs (19).
+
 | # | Question | Default if no answer |
 |---|---|---|
-| Q1 | **Out of stock with refill 0.** The app's rule (`getStockStatus`) shows an active item with 0 on hand and refill 0 as "ok", not empty. The brief asks for "out of stock OR at/below refill". Should `get_shopping_needs` also list "0 on hand, target > 0, refill 0"? | Yes, as `status: "out_of_stock"`, so the agent sees it; the app's colours do not change |
-| Q2 | **Does a checkout or a cook count as a check?** They add or remove an amount from a number that may be old. The log says "every quantity change" counts, and the backfill uses all logs, so the design says yes | Yes |
-| Q3 | **A person in two households.** The token follows the household the person last chose in the app (decision T14). Should a token instead be tied to one household at creation? | Follow the active household; every answer names it |
-| Q4 | **Where the token page goes.** There is no account settings route; the account is the `UserSettingsPanel` (224 px on desktop). Design: a link there to a new full-screen `/settings/access-tokens` | That route |
-| Q5 | **Token page timing.** In release 2, the husband cannot create a token from the UI until the web ships. Move PR 5 into release 1? | Keep it in release 2 |
+| Q6 | **The location limit on a token.** Owner answer 16 says "as specific as possible". The design reads that as: a token may also be limited to chosen locations of its household (default: all the person's locations). Is that what you meant, or is the household enough? | Build the location limit (section 9.1, `AccessTokenLocation`) |
+| Q7 | **A token for another household.** The dialog makes a token only for the household the person is in now; for another one, they switch first (section 9.2). Is that fine, or do you want a household picker in the dialog? A picker needs a new query that lists another household's locations | Switch first, no picker |
 
 ## 14. Known gaps
 
@@ -951,3 +1106,5 @@ Order rules:
 | G4 | Rate limit and the auth failure limit are per process |
 | G5 | No OAuth for MCP (rejected in the brainstorming log); a client that supports only OAuth cannot connect |
 | G6 | `markStockChecked` uses `updateMany`, which also moves `updatedAt`. `ensureStockAtLocation` picks its source row by `updatedAt`, so a check can change which location a copy-on-add copies its target from. Harmless (it was the most recently touched row anyway), but recorded |
+| G7 | Data mode moves from "Preferences" to "Account". People used to the old place must look under Account |
+| G8 | A token keeps working for its household while the person is a member, even if they lose a location ROLE there later: it then simply reads less (the role helpers decide). It does not stop |
