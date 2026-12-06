@@ -397,3 +397,76 @@ describe('householdWorld holds the location preference store (households H7b, ta
     expect(world.locationPreferences.state.rows).toEqual([])
   })
 })
+
+describe('householdWorld holds the access token store (MCP plan PR 2a, task 2a.3)', () => {
+  /** Two households; u1 has a token in each, u2 one in hh-2. */
+  async function tokenWorld() {
+    const world = createHouseholdWorld()
+    world.seedHouseholds({
+      households: [household('hh-1', 'u1'), household('hh-2', 'u2')],
+      householdMembers: [
+        { householdId: 'hh-1', userId: 'u1', role: 'owner', joinedAt: T },
+        { householdId: 'hh-2', userId: 'u2', role: 'owner', joinedAt: T },
+        { householdId: 'hh-2', userId: 'u1', role: 'member', joinedAt: T },
+      ],
+    })
+    for (const [id, userId, householdId] of [
+      ['tok-1', 'u1', 'hh-1'],
+      ['tok-2', 'u1', 'hh-2'],
+      ['tok-3', 'u2', 'hh-2'],
+    ] as const) {
+      await world.client.accessToken.create({
+        data: { id, userId, householdId, name: id, tokenHash: `hash-${id}`, lastFour: 'AbCd' },
+      })
+    }
+    return world
+  }
+
+  function tokenIds(world: Awaited<ReturnType<typeof tokenWorld>>): string[] {
+    return world.accessTokens.state.rows.map((r) => r.id).sort()
+  }
+
+  it('deleting a household deletes its tokens, and no others', async () => {
+    const world = await tokenWorld()
+    await world.client.household.deleteMany({ where: { id: { in: ['hh-2'] } } })
+    expect(tokenIds(world)).toEqual(['tok-1'])
+  })
+
+  it('a token for a household or a person the world does not hold raises P2003', async () => {
+    const world = await tokenWorld()
+    const data = { userId: 'u1', householdId: 'hh-gone', name: 'x', tokenHash: 'h-x', lastFour: 'AbCd' }
+    await expect(world.client.accessToken.create({ data })).rejects.toMatchObject({ code: 'P2003' })
+    await expect(
+      world.client.accessToken.create({ data: { ...data, householdId: 'hh-1', userId: 'nobody' } }),
+    ).rejects.toMatchObject({ code: 'P2003' })
+  })
+
+  it('its rows roll back with a transaction, and the tx client has the model', async () => {
+    const world = await tokenWorld()
+    const T2 = new Date('2026-12-01T00:00:00.000Z')
+    await expect(
+      world.client.$transaction(async (tx: typeof world.client) => {
+        await tx.accessToken.updateMany({ where: { userId: 'u1' }, data: { revokedAt: T2 } })
+        throw new Error('boom')
+      }),
+    ).rejects.toThrow('boom')
+    expect(world.accessTokens.state.rows.map((r) => r.revokedAt)).toEqual([null, null, null])
+  })
+
+  it('a join that deletes an empty household takes its tokens (the where does not ask for them)', async () => {
+    // The household fake has no `accessTokens` key in its where, so a
+    // household that holds only tokens still matches "empty" (design 9.1).
+    const world = await tokenWorld()
+    const res = await world.client.household.deleteMany({
+      where: { id: { in: ['hh-1'] }, members: { every: { userId: 'u1' } }, items: { none: {} } },
+    })
+    expect(res).toEqual({ count: 1 })
+    expect(tokenIds(world)).toEqual(['tok-2', 'tok-3'])
+  })
+
+  it('reset empties the store', async () => {
+    const world = await tokenWorld()
+    world.reset()
+    expect(world.accessTokens.state.rows).toEqual([])
+  })
+})
