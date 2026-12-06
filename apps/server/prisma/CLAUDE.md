@@ -443,6 +443,20 @@ than trusting a number here — it said **four** when there were seven.
   verified.", 372 lines `ok`, the 7 lines of `add_household_stock_fresh_days:` among them.
   The mutation `DEFAULT 1` → `DEFAULT 2` went red with `FAIL: "Household"."stockFreshDays"
   defaults to 1 (read: 2)`; a clean run after it left the test database fully migrated.
+  **Nineteen** entries since MCP plan PR 2a, task 2a.1 (2026-12-07,
+  `20261209000000_add_access_tokens`, in the `last` group too: one new, empty table,
+  `"AccessToken"`, that names only `"User"` and `"Household"`, no seed step). So the
+  fourth `migrate deploy` now applies eleven migrations. Its SQL is the output of
+  `prisma migrate diff --from-schema-datamodel <the schema before> --to-schema-datamodel
+  prisma/schema.prisma --script`. No P2022 trap: the table is new, and no Prisma read of
+  `User` or `Household` before the last deploy names a relation. `assertAccessTokens` runs
+  last after the deploy and checks the 10 columns, exactly two `CASCADE` foreign keys
+  (`householdId`, `userId`), the UNIQUE `"AccessToken_tokenHash_key"` and the two plain
+  indexes, the `23505` and two `23503` refusals, a new row's defaults, and both cascades
+  (a household delete and a `User` delete each take only their own tokens). **Not run yet**
+  (2026-12-07): no subagent may reach the test database; the main session runs it with
+  the owner's consent. `pnpm --filter server e2e:db:migrate` applied the migration to the
+  local E2E database (real Postgres), and `access-tokens-api.spec.ts` ran on it.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
@@ -464,7 +478,7 @@ than trusting a number here — it said **four** when there were seven.
   old server could write between the two deploys (`seedBetweenDeploys`).
   **Count the array rather than trusting this line.** It said **four** until 2026-10-08:
   ```bash
-  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 18 since add_household_stock_fresh_days (17 since add_item_stock_last_checked_at, 16 since add_catalog_names, 15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
+  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 19 since add_access_tokens (18 since add_household_stock_fresh_days, 17 since add_item_stock_last_checked_at, 16 since add_catalog_names, 15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
   ```
   (The command was `grep -c "^  '2026" apps/server/scripts/verify-migration.ts` until G.1. It
   prints 0 now.)

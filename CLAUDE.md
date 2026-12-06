@@ -188,7 +188,8 @@ then reads the caller's role through `tx`.
 that `where` matches, so a household holding only data of an unnamed model would be
 deleted. `householdFake` throws on a key it does not model; a test that `extend`s the world
 with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
-`OwnershipOffer` and `LocationPreference` are left out on purpose.)
+`OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
+An access token is one person's key, not household data: MCP plan PR 2a.)
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
