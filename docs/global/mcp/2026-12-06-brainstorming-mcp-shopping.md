@@ -51,7 +51,8 @@ suggestions.
 - New household setting: how many days a stock status stays fresh (default 1).
 - The app shows the last check time on the Stock tab, as a label on stale item cards, and
   as a sort option. Local mode gets all of this too; only the MCP is cloud-only.
-- Five tools: `list_locations`, `list_vendors`, `get_carts`, `get_shopping_needs`, and the
-  vendor filter and grouping described in the design.
-- Server first: release 1 is the server (stock field, setting, tokens, MCP); release 2 is
-  the web.
+- Four tools: `list_locations`, `list_vendors`, `get_carts`, `get_shopping_needs`. The
+  vendor filter and grouping are arguments of the last two (see the design).
+- Three releases, server first (answer 19): release 1 is the server (stock field, setting,
+  tokens, MCP); release 2 is the Account / Preferences split and the token UI; release 3 is
+  the web check flows and display. See the design for the PR list.
