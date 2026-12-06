@@ -57,7 +57,7 @@ import { E2E_CLEANUP_INSTALL_SQL } from '../lib/e2eCleanupSql.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-// The whole SQL the E2E server installs: `e2e_cleanup_rows` (the 22 deletes),
+// The whole SQL the E2E server installs: `e2e_cleanup_rows` (the 23 deletes),
 // `e2e_cleanup` and `e2e_cleanup_all` (since task S.3; they choose the users
 // and households and call the first). Read together, so a DELETE added to
 // either entry function is seen and counted too.
@@ -232,7 +232,7 @@ const DATA_MODELS = Object.keys(MODEL_PATHS).sort()
 
 // ─── The SQL path: `/e2e/cleanup` (E2E speed plan, task S.2) ────────────────
 //
-// Since task S.2 the route's 22 deletes are `DELETE FROM` statements in one
+// Since task S.2 the route's deletes (22, 23 since MCP plan PR 2a) are `DELETE FROM` statements in one
 // PL/pgSQL function, `E2E_CLEANUP_FUNCTION_SQL` (lib/e2eCleanupSql.ts). The
 // same three checks apply to its text: every schema model is deleted, and
 // every `WHERE` is the one allowed SQL form for its model.
@@ -266,7 +266,7 @@ function sqlFilterFor(path: readonly string[]): string {
 }
 
 /**
- * `/e2e/cleanup`'s eight filters that are not the scope. Each is allowed on
+ * `/e2e/cleanup`'s nine filters that are not the scope. Each is allowed on
  * its one model only. `user_ids` is the function's list of users.
  *
  * - `locationMember` and `householdMember`: every role row in the owned
@@ -290,6 +290,11 @@ function sqlFilterFor(path: readonly string[]): string {
  *   of the owned households, and every offer TO a listed user anywhere else.
  *   `fromUserId` has no foreign key, so an offer the user MADE elsewhere
  *   stays.
+ * - `accessToken` (MCP plan PR 2a, task 2a.1): every token of the owned
+ *   households, and every token of a listed user in any other household.
+ *   Both foreign keys are ON DELETE CASCADE, so the `Household` and `User`
+ *   deletes would remove them anyway; the function deletes them first so
+ *   the count shows them.
  * - `household`: the owned households themselves, by their `id`.
  * - `user`: the User rows. Their key is `id`, because the row IS the user.
  */
@@ -299,6 +304,7 @@ const SQL_CLEANUP_EXCEPTIONS: Readonly<Record<string, string>> = {
   householdInvite: `${SQL_OWNED_SCOPE} OR "createdById" = ANY(user_ids)`,
   householdActivity: SQL_OWNED_SCOPE,
   ownershipOffer: `${SQL_OWNED_SCOPE} OR "toUserId" = ANY(user_ids)`,
+  accessToken: `${SQL_OWNED_SCOPE} OR "userId" = ANY(user_ids)`,
   householdMember: `"userId" = ANY(user_ids) OR ${SQL_OWNED_SCOPE}`,
   household: '"id" = ANY(owned)',
   user: '"id" = ANY(user_ids)',
@@ -348,7 +354,7 @@ function badSqlFilters(deletes: SqlDelete[]): string[] {
     .map(({ model, where }) => `${model}: ${where}`)
 }
 
-/** Every model `/e2e/cleanup` deletes: all 22 schema models, nothing kept. */
+/** Every model `/e2e/cleanup` deletes: all 23 schema models, nothing kept. */
 const CLEANUP_MODELS = [...DATA_MODELS, ...Object.keys(SQL_CLEANUP_EXCEPTIONS)].sort()
 
 interface PurgePath extends FilterRules {
@@ -394,7 +400,12 @@ const PURGE_PATHS: readonly PurgePath[] = [
     // location when `tx.location.deleteMany` runs. A person's sort order is
     // not household data, and the rows of the household's members on OTHER
     // households' locations must stay.
+    //
+    // `accessToken` (MCP plan PR 2a) is kept: a token is a person's own key
+    // to the household, not household data. A clear keeps the household and
+    // its members, so the token still works afterwards.
     kept: [
+      'accessToken',
       'household',
       'householdActivity',
       'householdInvite',
@@ -422,6 +433,7 @@ describe('purge coverage against prisma/schema.prisma', () => {
     // making the checks below pass for any source.
     expect(SCHEMA_MODELS).toEqual(
       [
+        'accessToken',
         'cart',
         'cartItem',
         'household',
@@ -656,8 +668,8 @@ describe('e2eCleanup SQL filter form (E2E speed plan, task S.2)', () => {
 
     // Then each is in the shape the parser reads, so none is missed. A DELETE
     // with no WHERE, or on an unquoted table, makes the two counts differ.
-    expect(deletes).toHaveLength(22)
-    expect(sqlDeleteCount(E2E_CLEANUP_FUNCTION_SQL)).toBe(22)
+    expect(deletes).toHaveLength(23)
+    expect(sqlDeleteCount(E2E_CLEANUP_FUNCTION_SQL)).toBe(23)
 
     // And they are the expected models, each once
     expect(deletes.map((d) => d.model).sort()).toEqual(CLEANUP_MODELS)

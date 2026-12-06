@@ -433,6 +433,9 @@ model User {
   // This person's own order and last visit, one row per location (households
   // H7b, decision T75). Deleted with this row (Cascade).
   locationPreferences  LocationPreference[]
+  // This person's personal access tokens for the MCP endpoint (MCP design
+  // 2026-12-06, section 9.1). Deleted with this row (Cascade).
+  accessTokens         AccessToken[]
 
   // Serves the ON DELETE SET NULL on activeHouseholdId, which Postgres runs
   // as a lookup by that column when a household is deleted.
@@ -454,23 +457,23 @@ enum LocationRole {
 // A group of people who share a catalog and locations. Households H3a. See
 // docs/global/permissions/2026-10-04-households-design.md.
 model Household {
-  id          String    @id @default(cuid())
-  name        String
+  id             String    @id @default(cuid())
+  name           String
   // Mirrors the HouseholdMember row with role owner, and is written in the same
   // transaction as that row (decision H15). The member row is the source of
   // truth for rights. Null after the owner's account is deleted, until someone
   // accepts the hand-over (H6).
-  ownerId     String?
-  owner       User?     @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  ownerGoneAt DateTime?
+  ownerId        String?
+  owner          User?     @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerGoneAt    DateTime?
   // How many days a stock status stays fresh: a stock row not checked for
   // longer shows a label (MCP design 2026-12-06, M5 and section 7). 1 to 365,
   // checked by `setStockFreshDays`. Every writer still writes it itself: the
   // Prisma fakes apply no default (prisma/CLAUDE.md, the "NOT NULL with a
   // constant default" section).
-  stockFreshDays Int    @default(1)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  stockFreshDays Int       @default(1)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   members         HouseholdMember[]
   locations       Location[]
@@ -491,6 +494,9 @@ model Household {
   // Open offers to take over this household (H6b). Deleted with the
   // household (Cascade).
   ownershipOffers OwnershipOffer[]
+  // The access tokens that read this household (MCP design 2026-12-06,
+  // section 9.1). Deleted with the household (Cascade).
+  accessTokens    AccessToken[]
 
   // Finds "the households this person owns", and serves the ON DELETE SET
   // NULL above, which Postgres runs as a lookup by ownerId.
@@ -731,4 +737,41 @@ model LocationPreference {
   // Serves the ON DELETE CASCADE from `Location`. The primary key starts
   // with `userId`, so it already serves the one from `User`.
   @@index([locationId])
+}
+
+// A personal access token for the MCP endpoint (MCP design 2026-12-06,
+// section 9.1). Belongs to ONE person and reads ONE household (owner answers
+// 16 and 21). Only the SHA-256 of the token is stored: the plain token is
+// returned once, by `createAccessToken`, and never written anywhere.
+//
+// Foreign keys, both Cascade:
+//   - `userId` to `User`: `/e2e/cleanup` deletes `User` rows. Production
+//     never deletes a `User` row (H2 sets `deletedAt`), so the Clerk webhook
+//     revokes a deleted person's tokens instead (`lib/clerkWebhook.ts`).
+//   - `householdId` to `Household`: a deleted household takes its tokens.
+//
+// NOT in `emptyHouseholdWhere` (lib/invite.ts): a token is not household
+// data, so a household that holds only tokens is still "empty" at a join,
+// and its tokens go with it.
+model AccessToken {
+  id          String    @id @default(cuid())
+  userId      String
+  // The ONE household this token reads (owner answers 16 and 21).
+  householdId String
+  name        String
+  tokenHash   String    @unique // hex SHA-256 of the whole token
+  lastFour    String // shown in the list: "p1i_pat_…AbCd"
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime? // null = never
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  // Lists one person's tokens (`myAccessTokens`), and serves the ON DELETE
+  // CASCADE from `User`.
+  @@index([userId])
+  // Serves the ON DELETE CASCADE from `Household`.
+  @@index([householdId])
 }
