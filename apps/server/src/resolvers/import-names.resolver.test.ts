@@ -173,8 +173,8 @@ function seed() {
   world.stock.reset([{ id: 'loc-1', householdId: 'hh-1', name: 'Kitchen', order: 0 }], [])
   world.seedHouseholds({
     households: [
-      { id: 'hh-1', name: 'Home', ownerId: 'owner', ownerGoneAt: null, createdAt: T, updatedAt: T },
-      { id: 'hh-2', name: 'Other', ownerId: 'stranger', ownerGoneAt: null, createdAt: T, updatedAt: T },
+      { id: 'hh-1', name: 'Home', ownerId: 'owner', ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T },
+      { id: 'hh-2', name: 'Other', ownerId: 'stranger', ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T },
     ],
     householdMembers: [
       { householdId: 'hh-1', userId: 'owner', role: 'owner', joinedAt: T },

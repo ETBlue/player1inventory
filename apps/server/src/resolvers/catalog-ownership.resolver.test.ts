@@ -52,8 +52,8 @@ vi.mock('../lib/prisma.js', async () => {
   const T = new Date('2026-11-01T00:00:00.000Z')
   const households = createHouseholdFake({
     households: [
-      { id: 'hh_me', name: 'Mine', ownerId: 'user_me', ownerGoneAt: null, createdAt: T, updatedAt: T },
-      { id: 'hh_a', name: 'Theirs', ownerId: 'user_a', ownerGoneAt: null, createdAt: T, updatedAt: T },
+      { id: 'hh_me', name: 'Mine', ownerId: 'user_me', ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T },
+      { id: 'hh_a', name: 'Theirs', ownerId: 'user_a', ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T },
     ],
     householdMembers: [
       { householdId: 'hh_me', userId: 'user_me', role: 'owner', joinedAt: T },

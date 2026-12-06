@@ -43,6 +43,11 @@
 //   - Defaults: `Household.id` (generated when not given), `ownerId` and
 //     `ownerGoneAt` null, `createdAt`, `joinedAt`, and `Household.updatedAt`
 //     (`@updatedAt`, also moved on every update).
+//   - NO default for `Household.stockFreshDays` (MCP plan PR 1c). The real
+//     column is `NOT NULL DEFAULT 1`, but a household created without it has
+//     no key here, so a writer that forgets to write it is visible: the
+//     `Household.stockFreshDays: Int!` field then fails to resolve.
+//     `householdRow` (householdRows.ts) seeds it as 1.
 //   - Rows are returned as COPIES, as with a real database.
 //
 // ── HouseholdInvite (H5b) ──
@@ -189,9 +194,10 @@
 //
 // ── WHAT IT DOES NOT MODEL ──
 //
-//   - `select` on `Household`, `HouseholdMember` and `LocationMember`.
-//     Accepted and IGNORED: whole rows come back. (It IS applied on
-//     `HouseholdInvite`, see above.)
+//   - `select` on `HouseholdMember` and `LocationMember`. Accepted and
+//     IGNORED: whole rows come back. (It IS applied on `HouseholdInvite`,
+//     see above, and on `Household` since MCP plan PR 1c: a `select` that
+//     leaves out `stockFreshDays` must not still answer it.)
 //   - `include`, `orderBy`, `take`, `skip`. All throw as unknown options, so
 //     no test can rest on something this file never applied. `distinct`
 //     throws too, except on `locationMember.findMany` (below).
@@ -553,6 +559,28 @@ const ACTIVITY_COLUMNS = [
   'details',
   'createdAt',
 ] as const
+
+// The columns of `Household` a `select` may name (MCP plan PR 1c). A
+// relation key (`members`, ...) throws: only the columns are modelled.
+const HOUSEHOLD_COLUMNS = [
+  'id',
+  'name',
+  'ownerId',
+  'ownerGoneAt',
+  'stockFreshDays',
+  'createdAt',
+  'updatedAt',
+] as const
+
+// A row used only to check a `select` before a write.
+const placeholderHousehold = Object.fromEntries(
+  HOUSEHOLD_COLUMNS.map((c) => [c, null]),
+) as unknown as HouseholdRow
+
+/** A `Household` row as Prisma returns it for `select`. See `selectColumns`. */
+function selectHousehold(row: HouseholdRow, select: Where | undefined): HouseholdRow {
+  return selectColumns('Household', HOUSEHOLD_COLUMNS, row, select) as HouseholdRow
+}
 
 const OFFER_COLUMNS = [
   'id',
@@ -1342,36 +1370,44 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
 
   const READ = ['where', 'select']
 
+  // `select` is APPLIED on `Household` since MCP plan PR 1c (`selectHousehold`
+  // above), so a resolver that forgets to select `stockFreshDays` gets
+  // `undefined` here, as it would from Prisma. The rows are typed as whole
+  // rows, like the reads with no `select`.
   const household = {
     findUnique: async (args: { where: Where; select?: Where }) => {
       refuseUnknownOptions('Household', 'findUnique', args, READ)
       checkHouseholdWhere(args.where)
       requireUnique('Household', 'findUnique', args.where, 'id')
       const row = state.households.find((h) => householdMatches(h, args.where))
-      return row ? copy(row) : null
+      return (row ? selectHousehold(row, args.select) : null)
     },
     findFirst: async (args: { where?: Where; select?: Where } = {}) => {
       refuseUnknownOptions('Household', 'findFirst', args, READ)
       checkHouseholdWhere(args.where)
       const row = state.households.find((h) => householdMatches(h, args.where ?? {}))
-      return row ? copy(row) : null
+      return (row ? selectHousehold(row, args.select) : null)
     },
     findMany: async (args: { where?: Where; select?: Where } = {}) => {
       refuseUnknownOptions('Household', 'findMany', args, READ)
       checkHouseholdWhere(args.where)
-      return state.households.filter((h) => householdMatches(h, args.where ?? {})).map(copy)
+      return state.households
+        .filter((h) => householdMatches(h, args.where ?? {}))
+        .map((h) => selectHousehold(h, args.select))
     },
     create: async (args: { data: Data; select?: Where }) => {
       refuseUnknownOptions('Household', 'create', args, ['data', 'select'])
-      return copy(insertHousehold(args.data))
+      selectHousehold(placeholderHousehold, args.select)
+      return selectHousehold(insertHousehold(args.data), args.select)
     },
     update: async (args: { where: Where; data: Data; select?: Where }) => {
       refuseUnknownOptions('Household', 'update', args, ['where', 'data', 'select'])
       checkHouseholdWhere(args.where)
       requireUnique('Household', 'update', args.where, 'id')
+      selectHousehold(placeholderHousehold, args.select)
       const row = state.households.find((h) => householdMatches(h, args.where))
       if (!row) throw new OwnedRowNotFoundError('Household', args.where)
-      return copy(updateHouseholdRow(row, args.data))
+      return selectHousehold(updateHouseholdRow(row, args.data), args.select)
     },
     // Households H5b, task G.4 (`lockHouseholds` in lib/household.ts): one
     // `UPDATE` per household, and a count instead of P2025 when no row
@@ -1582,7 +1618,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
         )
       }
       const row = state.householdInvites.find((i) => inviteMatches(i, args.where))
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return (row ? selectInvite(row, args.select) : null) as any
     },
     findMany: async (args: { where?: Where; select?: Where } = {}) => {
@@ -1590,14 +1625,12 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       checkInviteWhere(args.where)
       return state.householdInvites
         .filter((i) => inviteMatches(i, args.where ?? {}))
-        // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
         .map((i) => selectInvite(i, args.select)) as any[]
     },
     create: async (args: { data: Data; select?: Where }) => {
       refuseUnknownOptions('HouseholdInvite', 'create', args, ['data', 'select'])
       // The select is checked BEFORE the insert, so a bad one writes nothing.
       if (args.select !== undefined) selectInvite(placeholderInvite, args.select)
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return selectInvite(insertInvite(args.data), args.select) as any
     },
     updateMany: async (args: { where?: Where; data: Data }) => {
@@ -1648,7 +1681,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
         )
       }
       const row = state.householdActivities.find((a) => a.id === args.where.id)
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return (row ? selectColumns('HouseholdActivity', ACTIVITY_COLUMNS, row, args.select) : null) as any
     },
     findFirst: async (
@@ -1656,7 +1688,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
     ) => {
       refuseUnknownOptions('HouseholdActivity', 'findFirst', args, activityRead)
       const row = readActivities(args)[0]
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return (row ? selectColumns('HouseholdActivity', ACTIVITY_COLUMNS, row, args.select) : null) as any
     },
     findMany: async (
@@ -1668,7 +1699,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       }
       return readActivities(args).map((row) =>
         selectColumns('HouseholdActivity', ACTIVITY_COLUMNS, row, args.select),
-        // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       ) as any[]
     },
     create: async (args: { data: Data; select?: Where }) => {
@@ -1676,7 +1706,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       if (args.select !== undefined) {
         selectColumns('HouseholdActivity', ACTIVITY_COLUMNS, placeholderActivity, args.select)
       }
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return selectColumns('HouseholdActivity', ACTIVITY_COLUMNS, insertActivity(args.data), args.select) as any
     },
     deleteMany: async (args: { where?: Where } = {}) => {
@@ -1699,7 +1728,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       checkOfferWhere(args.where)
       requireOfferId('findUnique', args.where)
       const row = state.ownershipOffers.find((o) => o.id === args.where.id)
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return (row ? offerSelect(row, args.select) : null) as any
     },
     findFirst: async (args: { where?: Where; select?: Where } = {}) => {
@@ -1707,7 +1735,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       checkOfferWhere(args.where)
       if (args.select !== undefined) offerSelect(placeholderOffer, args.select)
       const row = state.ownershipOffers.find((o) => offerMatches(o, args.where ?? {}))
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return (row ? offerSelect(row, args.select) : null) as any
     },
     findMany: async (args: { where?: Where; select?: Where } = {}) => {
@@ -1716,14 +1743,12 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       if (args.select !== undefined) offerSelect(placeholderOffer, args.select)
       return state.ownershipOffers
         .filter((o) => offerMatches(o, args.where ?? {}))
-        // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
         .map((o) => offerSelect(o, args.select)) as any[]
     },
     create: async (args: { data: Data; select?: Where }) => {
       refuseUnknownOptions('OwnershipOffer', 'create', args, ['data', 'select'])
       // The select is checked BEFORE the insert, so a bad one writes nothing.
       if (args.select !== undefined) offerSelect(placeholderOffer, args.select)
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return offerSelect(insertOffer(args.data), args.select) as any
     },
     update: async (args: { where: Where; data: Data; select?: Where }) => {
@@ -1733,7 +1758,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       if (args.select !== undefined) offerSelect(placeholderOffer, args.select)
       const row = state.ownershipOffers.find((o) => o.id === args.where.id)
       if (!row) throw new OwnedRowNotFoundError('OwnershipOffer', args.where)
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return offerSelect(updateOfferRow(row, args.data), args.select) as any
     },
     updateMany: async (args: { where?: Where; data: Data }) => {
@@ -1754,7 +1778,6 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       const row = state.ownershipOffers.find((o) => o.id === args.where.id)
       if (!row) throw new OwnedRowNotFoundError('OwnershipOffer', args.where)
       state.ownershipOffers = state.ownershipOffers.filter((o) => o !== row)
-      // biome-ignore lint/suspicious/noExplicitAny: the shape depends on `select`, as in Prisma
       return offerSelect(row, args.select) as any
     },
     deleteMany: async (args: { where?: Where } = {}) => {

@@ -45,8 +45,10 @@
 //  17. 20261207000000_add_item_stock_last_checked_at   (MCP plan PR 1b, task 1b.1) —
 //      the nullable "ItemStock"."lastCheckedAt" and ONE backfill UPDATE from the
 //      newest "InventoryLog"."occurredAt" of the same item at the same location
-// Seventeen migrations, then. This count and the list in migrationDeploys.ts must agree.
-// (It said "Sixteen" until MCP plan PR 1b.)
+//  18. 20261208000000_add_household_stock_fresh_days   (MCP plan PR 1c, task 1c.3) —
+//      a NOT NULL "Household"."stockFreshDays" with DEFAULT 1
+// Eighteen migrations, then. This count and the list in migrationDeploys.ts must agree.
+// (It said "Seventeen" until MCP plan PR 1c, and "Sixteen" until MCP plan PR 1b.)
 // (It said "Thirteen" until catalog names PR 2, after 14 and 15 had been
 // added without changing it. It said "Ten" until H7b task M.1, after H6 and H6b had added two more
 // without changing it. It said "Eight" until H3b task B.3, and "Nine" until H5b task G.1, while
@@ -547,7 +549,13 @@ async function assertHouseholdsBackfill(): Promise<void> {
   )
 
   // ── Step 3: one household per user, named after them, owned by them ──
-  const households = await prisma.household.findMany({ include: { members: true } })
+  // An explicit `select` on every "Household" read that runs before the
+  // LAST deploy, for the same reason as the "User" reads above: a read with
+  // no `select` asks for "stockFreshDays", which
+  // add_household_stock_fresh_days adds (MCP plan PR 1c).
+  const households = await prisma.household.findMany({
+    select: { id: true, name: true, ownerId: true, members: true },
+  })
   assert(
     households.length === allUserIds.length,
     `one Household per "User" row: ${allUserIds.length} (read: ${households.length})`,
@@ -1364,8 +1372,9 @@ const SHELF_MIX_FILTER = {
 
 async function seedBetweenDeploys(): Promise<void> {
   console.log('Seeding what the old server writes between the two deploys, and one row of each kind the cleanup handles...')
-  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' } })
-  const householdB = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-b' } })
+  // `select`: this runs before the last deploy (see assertHouseholdsBackfill).
+  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' }, select: { id: true } })
+  const householdB = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-b' }, select: { id: true } })
   const locationA = (await legacyLocations()).find((l) => l.userId === 'user-a' && l.isDefault)
   if (!locationA) throw new Error("FAIL: user-a's default location is missing before drop_user_scope")
   const cartA = (await legacyCarts()).find((c) => c.userId === 'user-a')
@@ -1495,7 +1504,10 @@ async function assertDropUserScope(): Promise<void> {
   console.log('drop_user_scope — step 2, the re-run of the backfill:')
 
   // ── 2. The re-run (seedBetweenDeploys says what each user stands for) ──
-  const households = await prisma.household.findMany({ include: { members: true } })
+  // `select`: this runs before the last deploy (see assertHouseholdsBackfill).
+  const households = await prisma.household.findMany({
+    select: { id: true, name: true, ownerId: true, members: true },
+  })
   const householdOf = (userId: string) => households.filter((h) => h.ownerId === userId)
   for (const [userId, name] of [
     [LATE_USER, "Late's Household"],
@@ -2149,6 +2161,7 @@ const ITEM_CONSUMABLE_MIGRATION = '20261125000000_add_item_consumable'
 const ITEM_STOCK_IS_ACTIVE_MIGRATION = '20261126000000_add_item_stock_is_active'
 const CATALOG_NAMES_MIGRATION = '20261130000000_add_catalog_names'
 const LAST_CHECKED_MIGRATION = '20261207000000_add_item_stock_last_checked_at'
+const HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION = '20261208000000_add_household_stock_fresh_days'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2256,7 +2269,8 @@ let cartItemsBeforeSharedCarts = new Map<string, CartItemSnapshot>()
 
 async function seedSharedCartDuplicates(): Promise<void> {
   console.log('Seeding duplicate cart rows for shared_carts...')
-  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' } })
+  // `select`: this runs before the last deploy (see assertHouseholdsBackfill).
+  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' }, select: { id: true } })
   await prisma.$executeRaw`
     INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt")
     VALUES (${SC_LOCATION}, 'Shared carts', 9, ${householdA.id}, NOW(), NOW())
@@ -4087,12 +4101,110 @@ async function assertLastCheckedBackfill(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" IN (${LC_LOC}, ${LC_LOC_OTHER})`
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// 20261208000000 — "Household"."stockFreshDays"
+// ══════════════════════════════════════════════════════════════════════
+//
+// MCP plan PR 1c, task 1c.3 (design 2026-12-06, M5 and section 7). Written
+// on 2026-12-07 and NOT run yet when it was written: no subagent may reach a
+// database. The main session runs it with the owner's consent.
+//
+// One NOT NULL integer with DEFAULT 1 and no backfill: Postgres fills every
+// existing row with the default while it adds the column. So the checks are:
+//
+//   1. the column is on "Household", a NOT NULL integer with DEFAULT 1
+//   2. every "Household" row written BEFORE the migration reads 1. The ids
+//      are read before the last deploy, in `householdIdsBeforeStockFreshDays`
+//   3. a row inserted without the column reads 1, an explicit NULL is
+//      refused (23502), and 7 is stored as 7, so check 2 cannot pass by the
+//      column being unwritable
+//
+// A mutation that proves check 1 and check 2 can fail: write `DEFAULT 2`
+// instead of `DEFAULT 1` in the migration. Check 1 must then fail with
+// `defaults to 1 (read: 2)`, and check 2 with `not 1: <id>=2, ...`.
+
+// Read in the pre-deploy phase. Raw SQL: the Prisma client knows
+// "stockFreshDays", which is not there yet.
+async function householdIdsBeforeStockFreshDays(): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Household"`
+  return rows.map((r) => r.id)
+}
+
+async function assertHouseholdStockFreshDays(idsBefore: readonly string[]): Promise<void> {
+  console.log('add_household_stock_fresh_days:')
+
+  // ── 1. NOT NULL integer, DEFAULT 1 ──
+  const meta = await columnMetaOf('Household', 'stockFreshDays')
+  const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+    SELECT column_default::text AS column_default FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name::text = 'Household' AND column_name::text = 'stockFreshDays'
+  `
+  const columnDefault = defaults[0]?.column_default ?? null
+  assert(
+    meta?.dataType === 'integer' && meta.isNullable === 'NO',
+    `"Household"."stockFreshDays" is a NOT NULL integer (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+  )
+  assert(columnDefault === '1', `"Household"."stockFreshDays" defaults to 1 (read: ${columnDefault ?? 'no default'})`)
+
+  // ── 2. Every household written before the migration reads 1 ──
+  // Some of them may have been deleted by later checks, so read the ones left.
+  const before = await prisma.$queryRaw<{ id: string; stockFreshDays: number | null }[]>`
+    SELECT "id", "stockFreshDays" FROM "Household" WHERE "id" = ANY(${[...idsBefore]})
+  `
+  assert(
+    before.length > 0,
+    `at least one "Household" row written before the migration is still there to check (read: ${before.length} of ${idsBefore.length})`,
+  )
+  const notOne = before.filter((r) => r.stockFreshDays !== 1).map((r) => `${r.id}=${String(r.stockFreshDays)}`)
+  assert(
+    notOne.length === 0,
+    `every "Household" row written before the migration reads stockFreshDays = 1 (${before.length} rows; not 1: ${notOne.join(', ') || 'none'})`,
+  )
+
+  // ── 3. Writes after the migration ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt")
+    VALUES ('hh-fresh-default','Fresh default',NOW(),NOW())
+  `
+  const omitted = await prisma.$queryRaw<{ stockFreshDays: number | null }[]>`
+    SELECT "stockFreshDays" FROM "Household" WHERE "id" = 'hh-fresh-default'
+  `
+  assert(
+    omitted[0]?.stockFreshDays === 1,
+    `a "Household" inserted without "stockFreshDays" reads 1 (read: ${String(omitted[0]?.stockFreshDays)})`,
+  )
+  const nullCode = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "Household" ("id","name","stockFreshDays","createdAt","updatedAt")
+      VALUES ('hh-fresh-null','Fresh null',NULL,NOW(),NOW())
+    `,
+  )
+  assert(nullCode === '23502', `an explicit NULL "stockFreshDays" is refused with 23502 (read: ${nullCode ?? 'no error'})`)
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","stockFreshDays","createdAt","updatedAt")
+    VALUES ('hh-fresh-seven','Fresh seven',7,NOW(),NOW())
+  `
+  const stored = await prisma.household.findUnique({
+    where: { id: 'hh-fresh-seven' },
+    select: { stockFreshDays: true },
+  })
+  assert(
+    stored?.stockFreshDays === 7,
+    `a "Household" written with stockFreshDays = 7 reads 7 (read: ${String(stored?.stockFreshDays)})`,
+  )
+
+  // Clean up, so no later block counts these rows (the households checks
+  // count one household per "User" row).
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" LIKE 'hh-fresh-%'`
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
   restoreIfParked()
 
   let itemIdsBeforeLastDeploy: string[] = []
+  let householdIdsBeforeLastDeploy: string[] = []
 
   // `prisma migrate reset` applies EVERY committed migration — including the
   // one under test. Seeding after that would run the backfill against an
@@ -4184,6 +4296,10 @@ async function main(): Promise<void> {
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
+
+    // The "Household" rows that exist before add_household_stock_fresh_days,
+    // so its check can prove each of them reads 1 after the deploy.
+    householdIdsBeforeLastDeploy = await householdIdsBeforeStockFreshDays()
   } finally {
     restoreIfParked()
     parked = false
@@ -4235,6 +4351,9 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${CATALOG_NAMES_MIGRATION}...`)
   await assertCatalogNames()
+
+  console.log(`Asserting, after ${HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION}...`)
+  await assertHouseholdStockFreshDays(householdIdsBeforeLastDeploy)
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

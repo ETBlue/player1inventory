@@ -4,7 +4,7 @@ import { createHouseholdWorld } from './householdWorld.js'
 const T = new Date('2026-11-01T00:00:00.000Z')
 
 function household(id: string, ownerId: string) {
-  return { id, name: `${id} name`, ownerId, ownerGoneAt: null, createdAt: T, updatedAt: T }
+  return { id, name: `${id} name`, ownerId, ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T }
 }
 
 // The world's own contract: what it adds on top of the three fakes it joins.

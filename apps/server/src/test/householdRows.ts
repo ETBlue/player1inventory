@@ -16,9 +16,12 @@ import type { HouseholdMemberRow, HouseholdRow, LocationMemberRow } from './hous
 
 const T = new Date('2026-11-01T00:00:00.000Z')
 
-/** A `Household` row whose owner is `ownerId`. */
+/**
+ * A `Household` row whose owner is `ownerId`. `stockFreshDays` is 1, the
+ * column default (MCP plan PR 1c): `householdFake` applies no default for it.
+ */
 export function householdRow(id: string, ownerId: string): HouseholdRow {
-  return { id, name: `${id} name`, ownerId, ownerGoneAt: null, createdAt: T, updatedAt: T }
+  return { id, name: `${id} name`, ownerId, ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T }
 }
 
 /** A `HouseholdMember` row. */

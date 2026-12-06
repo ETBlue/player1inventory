@@ -93,7 +93,7 @@ describe('ensureHousehold — a new user', () => {
           id: 'hh-et',
           name: "ET's Household",
           ownerId: 'user-et',
-          ownerGoneAt: null,
+          ownerGoneAt: null, stockFreshDays: 1,
           createdAt: EARLIER,
           updatedAt: EARLIER,
         },
@@ -161,7 +161,7 @@ describe('ensureHousehold — a user who is set up but in no household', () => {
     // implies one, as the foreign key does in Postgres)
     world.seedHouseholds({
       households: [
-        { id: 'hh-1', name: 'One', ownerId: 'user-a', ownerGoneAt: null, createdAt: EARLIER, updatedAt: EARLIER },
+        { id: 'hh-1', name: 'One', ownerId: 'user-a', ownerGoneAt: null, stockFreshDays: 1, createdAt: EARLIER, updatedAt: EARLIER },
       ],
       householdMembers: [
         { householdId: 'hh-1', userId: 'user-a', role: 'owner', joinedAt: EARLIER },
@@ -213,7 +213,7 @@ describe('ensureHousehold — which household, for a person in several (decision
   const JOINED_4 = new Date('2026-11-04T07:00:00.000Z')
 
   function household(id: string, ownerId: string) {
-    return { id, name: id, ownerId, ownerGoneAt: null, createdAt: EARLIER, updatedAt: EARLIER }
+    return { id, name: id, ownerId, ownerGoneAt: null, stockFreshDays: 1, createdAt: EARLIER, updatedAt: EARLIER }
   }
 
   function seedHouseholdsOfPAndQ() {
@@ -457,7 +457,7 @@ describe('lockHouseholds (households H5b, task G.4)', () => {
       id,
       name: id,
       ownerId: null,
-      ownerGoneAt: null,
+      ownerGoneAt: null, stockFreshDays: 1,
       createdAt: T,
       updatedAt: T,
     })
@@ -496,7 +496,7 @@ describe('lockHouseholdOrForbid (households H5c task H.1)', () => {
     id,
     name: id,
     ownerId: null,
-    ownerGoneAt: null,
+    ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T,
     updatedAt: T,
   })
