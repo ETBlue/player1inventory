@@ -869,6 +869,100 @@ describe('isActive in the stock imports', () => {
   }
 })
 
+// ─── lastCheckedAt (MCP plan PR 1b, task 1b.6; design 5.5) ───────────────────
+//
+// A newer backup carries `lastCheckedAt` as an ISO string. The resolver must
+// turn it into a `Date`: left in the `...quantities` spread, the raw string
+// would reach Prisma (the fake refuses a string for this column). An OLDER
+// backup has no value, and the import writes `null`. The web fills the value
+// from the file's logs before it sends (task 4a.4); the server cannot, because
+// logs and stocks arrive in separate mutations.
+
+describe('lastCheckedAt in the stock imports', () => {
+  const CHECKED = '2026-11-01T00:00:00.000Z'
+  const OLD_CHECK = new Date('2026-01-01T00:00:00.000Z')
+
+  function storedWithOldCheck() {
+    mockPrisma.$stockFake.reset(mockPrisma.$stockFake.state.locations, [
+      {
+        id: 'stock_checked',
+        itemId: ITEM_A,
+        locationId: LOC_OTHER,
+        targetQuantity: 3,
+        refillThreshold: 1,
+        packedQuantity: 1,
+        unpackedQuantity: 0,
+        dueDate: null,
+        isActive: true,
+        // An OLD value, not null: with null, "replaced by null" and "left
+        // alone" would look the same.
+        lastCheckedAt: OLD_CHECK,
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    ])
+  }
+
+  for (const [label, query] of [
+    ['bulkCreateItemStocks', BULK_CREATE],
+    ['bulkUpsertItemStocks', BULK_UPSERT],
+  ] as const) {
+    it(`${label} stores the file's lastCheckedAt as a Date`, async () => {
+      const result = await exec(query, [input('stock_checked', ITEM_A, LOC_OTHER, { lastCheckedAt: CHECKED })])
+
+      expect(result.errors).toBeUndefined()
+      const value = storedRow('stock_checked')?.lastCheckedAt
+      expect(value).toBeInstanceOf(Date)
+      expect(value).toEqual(new Date(CHECKED))
+    })
+
+    it(`${label} stores null for a file row without lastCheckedAt`, async () => {
+      const result = await exec(query, [input('stock_checked', ITEM_A, LOC_OTHER)])
+
+      expect(result.errors).toBeUndefined()
+      const row = storedRow('stock_checked')
+      expect(Object.keys(row ?? {})).toContain('lastCheckedAt')
+      expect(row?.lastCheckedAt).toBeNull()
+    })
+  }
+
+  it("bulkUpsertItemStocks replaces a stored row's old time with the file's time", async () => {
+    storedWithOldCheck()
+
+    const result = await exec(BULK_UPSERT, [input('stock_checked', ITEM_A, LOC_OTHER, { lastCheckedAt: CHECKED })])
+
+    expect(result.errors).toBeUndefined()
+    expect(storedRow('stock_checked')?.lastCheckedAt).toEqual(new Date(CHECKED))
+  })
+
+  it("bulkUpsertItemStocks over a stored row, from an older file without the field, sets null", async () => {
+    // Given a stored row checked long ago
+    storedWithOldCheck()
+
+    // When an older backup without the field replaces it
+    const result = await exec(BULK_UPSERT, [input('stock_checked', ITEM_A, LOC_OTHER)])
+
+    // Then the row takes the file's (missing) value: a replace is a replace
+    expect(result.errors).toBeUndefined()
+    expect(storedRow('stock_checked')?.lastCheckedAt).toBeNull()
+  })
+
+  it('the import answers lastCheckedAt as an ISO string', async () => {
+    const result = await server.executeOperation(
+      {
+        query: `mutation ($itemStocks: [ItemStockImportInput!]!) { bulkCreateItemStocks(itemStocks: $itemStocks) { id lastCheckedAt } }`,
+        variables: { itemStocks: [input('stock_checked', ITEM_A, LOC_OTHER, { lastCheckedAt: CHECKED })] },
+      },
+      { contextValue: CONTEXT },
+    )
+    if (result.body.kind !== 'single') throw new Error('expected a single result')
+    expect(result.body.singleResult.errors).toBeUndefined()
+    expect(result.body.singleResult.data?.bulkCreateItemStocks).toEqual([
+      { id: 'stock_checked', lastCheckedAt: CHECKED },
+    ])
+  })
+})
+
 // ─── The input shape itself ──────────────────────────────────────────────────
 
 describe('ItemStockImportInput is not ItemStockInput', () => {
