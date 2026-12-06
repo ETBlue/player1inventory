@@ -36,7 +36,7 @@ pnpm design:build      # Build design guide to apps/design/dist/
 pnpm design:preview    # Preview built design guide locally
 pnpm spec:build        # Build the living spec sites from the test reports on disk (spec-dist/, spec-dist-dev/)
 pnpm spec:publish      # Run all tests, build, and upload both spec sites to Cloudflare Pages
-pnpm test:spec         # Test the spec site scripts in scripts/spec/ (node --test)
+pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
 ```
 
 ## Tech Stack
@@ -344,6 +344,8 @@ subagent's report is what the main session repeats to the user, and what later
 becomes the PR description — so a report missing its traps or its known gaps loses
 them for good. The brief should also ask, explicitly, what the plan got wrong: an
 agent that silently works around a bad instruction leaves the next one to hit it.
+A brief for a UI change also asks for before and after screenshots, saved in the
+scratchpad, with full paths in the report (see *Screenshots go IN the PR description*).
 
 ### Third-Party Libraries
 
@@ -458,7 +460,7 @@ pnpm test                                        # BOTH suites — web + server,
 | root `pnpm lint` | `apps/web/src` and `e2e/` | `(cd apps/web && pnpm lint)` skips `e2e/` |
 | root `pnpm check` | lint, format and import order in `apps/web/src` and `e2e/` | the web-only form skips `e2e/`; `pnpm lint` does not check format |
 | root `pnpm build` | `pnpm codegen`; web `tsc -b` plus `tsc -p tsconfig.test.json` (every test and story file); server `prisma generate`, `tsc` for `src` and `scripts/`, the esbuild bundle and the start check (`scripts/check-start.mjs`); `pnpm typecheck:e2e`. It mirrors the Cloudflare production build | `(cd apps/web && pnpm build)` skips codegen, the server and `e2e/` |
-| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec`). `.husky/pre-push` runs it too | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
+| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`). `.husky/pre-push` runs it too | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
 
 **Rules:**
 - If any command fails → stop and fix all errors before proceeding to the next step
@@ -1097,6 +1099,22 @@ them all in the heading, for example `### App UI (household owner, manager)`.
   put it in the "after" cell too, and say why it was worth it.
 - "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
   nothing. *Positioning* says which has happened.
+
+**Screenshots go IN the PR description** (owner rule, 2026-12-07). A PR that changes what
+a person sees puts its before and after screenshots in *Before and after*, next to the row
+they show. A small table with `Before | After` columns is easiest to read.
+
+- **Which:** phone width (390 px) at least. EN and TW when text changed. Dark mode when
+  colours changed. Desktop when the layout changed there.
+- **Who:** the agent that builds the change saves them in its scratchpad and names the full
+  paths in its report. Whoever opens the PR uploads them and pastes the printed lines:
+  `scripts/pr-screenshots.sh <branch name with / as -> <file>...`
+- **How it works:** GitHub has no API to attach an image to a PR body. The script commits
+  the images to the orphan branch `pr-screenshots` (images only, never merged) and prints
+  one Markdown image line per file, pinned to the commit sha. `.husky/pre-push` skips its
+  checks for a push of only that branch.
+- **Only test or demo data.** The repo is public, and the branch keeps every image
+  forever, even after the PR closes.
 
 **The four lists of *Implementation* are split by problem type.** Under *Problems and
 solutions*, *Bugs found and fixed*, *Traps discovered and avoided* and *Known gaps*, give
