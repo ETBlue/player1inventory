@@ -73,6 +73,10 @@ export const MIGRATION_DEPLOYS = [
     // its own either. Its sort, fill and guard read the six catalog tables,
     // and seedCatalogNames in verify-migration.ts writes the rows they need
     // before this deploy.
+    // add_item_stock_last_checked_at (MCP plan PR 1b, task 1b.1) has no seed
+    // step of its own either. Its one backfill UPDATE reads "InventoryLog",
+    // and seedLastCheckedBackfill in verify-migration.ts writes the stock
+    // rows and logs it needs before this deploy.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -86,6 +90,7 @@ export const MIGRATION_DEPLOYS = [
       '20261125000000_add_item_consumable',
       '20261126000000_add_item_stock_is_active',
       '20261130000000_add_catalog_names',
+      '20261207000000_add_item_stock_last_checked_at',
     ],
   },
 ] as const
