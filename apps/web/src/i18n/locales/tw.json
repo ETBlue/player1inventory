@@ -317,6 +317,11 @@
       "resetField": "重設{{field}}",
       "targetField": "目標數量",
       "refillField": "補貨門檻",
+      "packedField": "未開封",
+      "unpackedField": "已開封",
+      "amountField": "數量",
+      "unpackedHidden": "只有在所有品項都可消耗、且使用同一個計算單位時，才能變更已開封數量。",
+      "logNote": "數量有變更的品項，會在紀錄中各新增一筆盤點紀錄。",
       "readsFailed": "無法載入這些品項的食譜或庫存，因此無法儲存。請重新載入頁面再試一次。",
       "nothingChanged": "變更一個欄位後才能更新這些品項。",
       "confirmTitle_one": "變更 {{count}} 個品項？",
@@ -671,6 +676,13 @@
       "all": "全部",
       "consumable": "消耗品",
       "notConsumable": "非消耗品"
+    },
+    "unit": {
+      "label": "單位",
+      "active": "單位：{{unit}}",
+      "all": "全部",
+      "packages": "包裝",
+      "measurement": "計量單位"
     }
   },
   "filterStatus": {
@@ -1353,5 +1365,34 @@
   },
   "itemCountBar": {
     "more": "+{{count}}"
+  },
+  "entitySwitcher": {
+    "shelf": {
+      "hint": "切換到其他貨架",
+      "search": "搜尋貨架",
+      "list": "貨架"
+    },
+    "vendor": {
+      "hint": "切換到其他供應商",
+      "search": "搜尋供應商",
+      "list": "供應商"
+    },
+    "recipe": {
+      "hint": "切換到其他食譜",
+      "search": "搜尋食譜",
+      "list": "食譜"
+    },
+    "tag": {
+      "hint": "切換到其他標籤",
+      "search": "搜尋標籤",
+      "list": "標籤"
+    },
+    "cart": {
+      "hint": "切換到其他購物車",
+      "search": "搜尋購物車",
+      "list": "購物車"
+    },
+    "empty": "沒有符合的項目",
+    "current": "（目前）"
   }
 }

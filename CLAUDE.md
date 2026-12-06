@@ -402,7 +402,7 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 >
 > **The two cart item imports follow decision P3 of the H3b plan** (`docs/global/permissions/2026-11-14-households-plan-h3b.md`). Rows of one `(cartId, itemId)` pair are summed first. Every write is ONE `upsert` on `cartId_itemId`, never a write by the payload's id, so no path raises `P2002`. `bulkCreateCartItems` (`skip` and `clear`) skips a pair whose ids include one already in the cloud, and otherwise ADDS (`increment`). `bulkUpsertCartItems` (`replace`) SETS the pair's amount. Neither moves a row: a payload that names an existing id under another pair writes that pair and leaves the stored row where it is. A new row takes the lowest unused id of its pair. Since H3b task B.8 the web sends EVERY cart item to `bulkUpsertCartItems` on `replace`, so a new id whose pair already has a row SETS it (before B.8 it went to `bulkCreateCartItems` and ADDED). On `skip` the web drops a whole pair when any of its ids is already in the cloud, the same rule the server applies (`partitionPayload` in `apps/web/src/lib/importData.ts`). Local mode follows the same rules (`importLocalCartItems`, and Dexie versions 19 and 20; see `apps/web/src/db/CLAUDE.md`).
 >
-> **The catalog (task 3.7).** Every catalog resolver starts with `requireCatalogRole(ctx, role)` (`lib/authz.ts`), which returns the caller's household id: reads ask for `member`, writes for `manager` (design, *Household roles*). The one exception is marking a recipe as cooked (`updateRecipeLastCookedAt`, and the `lastCookedAt` write in `consumeRecipes`), which needs only `member`, because it is a cooking right. Every id a write ATTACHES — an item's `tagIds` / `vendorIds`, a recipe's item ids, a shelf's `itemIds` and `filterConfig` ids, a tag's `typeId` / `parentId`, `applyShelfFilterPicks`' picks — goes through `requireCatalogIds(ctx, householdId, model, ids)` (issue #273): another household's id is `FORBIDDEN`, an id no row holds is `BAD_USER_INPUT`, except on the shelf arrays (`{ missing: 'allow' }`), which are not foreign keys and may name a deleted item. The three `itemCountBy*` queries filter the junction row by `item: { householdId }`. Tested with three people in `apps/server/src/resolvers/catalog-household.resolver.test.ts`.
+> **The catalog (task 3.7).** Every catalog resolver starts with `requireCatalogRole(ctx, role)` (`lib/authz.ts`), which returns the caller's household id: reads ask for `member`, writes for `manager` (design, *Household roles*). The one exception is marking a recipe as cooked (`updateRecipeLastCookedAt`, and the `lastCookedAt` write in `consumeRecipes`), which needs only `member`, because it is a cooking right. Every id a write ATTACHES — an item's `tagIds` / `vendorIds`, a recipe's item ids, a shelf's `itemIds` and `filterConfig` ids, a tag's `typeId` / `parentId`, `applyShelfFilterPicks`' picks — goes through `requireCatalogIds(ctx, householdId, model, ids)` (issue #273): another household's id is `FORBIDDEN`, an id no row holds is `BAD_USER_INPUT`, except on the shelf arrays (`{ missing: 'allow' }`), which are not foreign keys and may name a deleted item. The three `itemCountBy*` queries filter the junction row by `item: { householdId }`. So does `itemCountsByTag` (every tag's count in one `groupBy`, since 2026-12-05; it also filters by `tag: { householdId }`, and leaves out a tag with no item; design `docs/features/tags/2026-12-05-item-counts-by-tag-design.md`). Tested with three people in `apps/server/src/resolvers/catalog-household.resolver.test.ts`.
 >
 > **One thing it does NOT share with `requireLocationRole`: a free id is distinguishable from a stranger's id.** `requireLocationRole` refuses "not found" and "not yours" with the same error on purpose. `requireOwnRowOrUnclaimed` cannot: an import has to create new rows, so an unclaimed id must return `'unclaimed'` and let the write proceed. What protects the ids: an id made by the server (`cuid()`) or by local mode (`crypto.randomUUID()`) cannot be guessed, and the refusal names neither the model nor the owner. That is NOT true for `Cart.id`, which is derived from a location id and a vendor id, nor for an id a hand-edited file chooses. For carts the protection is the location check that runs before the cart table is read (since H4 task E.1). Do not copy `requireLocationRole`'s stated reason onto this helper — the first version of its comment and of the design doc both did, and both were wrong.
 >
@@ -772,6 +772,29 @@ subagent's report is what the main session repeats to the user, and what later
 becomes the PR description — so a report missing its traps or its known gaps loses
 them for good. The brief should also ask, explicitly, what the plan got wrong: an
 agent that silently works around a bad instruction leaves the next one to hit it.
+
+### Third-Party Libraries
+
+**Do not add a third-party library unless it is really necessary** (owner rule,
+2026-12-05). Every new package is more code to download, more updates to follow, and one
+more way to do a thing the app already does.
+
+Before you add a package to any `package.json`:
+
+1. **Look for what the repo already has.** Check `apps/web/src/components/ui/`,
+   `components/shared/`, `lib/` and `hooks/`, and the packages already in `package.json`.
+2. **Prefer a small change to existing code** over a new package that does the same job.
+3. **Add a package only when** writing it yourself would be large or risky (for example
+   focus and position handling of a floating panel, a date library, a parser), and nothing
+   in the repo does it.
+4. **Say why in the PR.** Name the package and its version, what it does that the repo
+   cannot, and what you checked first. A subagent must not add a package without saying
+   so in its report; the main session asks the owner when in doubt.
+
+Example: the entity switcher (2026-12-05) first added `cmdk` for its search list. The repo
+already had `components/shared/SuggestionList`, a tested combobox with the same keyboard
+and IME handling, so `cmdk` was removed. `@radix-ui/react-popover` stayed: nothing in the
+repo gave a floating panel that holds a text field.
 
 ### Documentation Updates
 

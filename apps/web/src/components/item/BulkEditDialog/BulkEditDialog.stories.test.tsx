@@ -10,6 +10,8 @@ const {
   ConsumableOffWithConversions,
   MemberView,
   Confirm,
+  NotConsumable,
+  AmountConfirm,
 } = composeStories(stories)
 
 describe('BulkEditDialog stories', () => {
@@ -21,6 +23,12 @@ describe('BulkEditDialog stories', () => {
     expect(
       screen.getByRole('spinbutton', { name: /target quantity/i }),
     ).toHaveValue(2)
+    expect(
+      screen.getByRole('spinbutton', { name: 'Packed (bag)' }),
+    ).toHaveValue(1)
+    expect(
+      screen.getByRole('spinbutton', { name: 'Unpacked (bag)' }),
+    ).toHaveValue(0)
   })
 
   it('AllMixed shows Mixed', async () => {
@@ -36,6 +44,11 @@ describe('BulkEditDialog stories', () => {
     expect(
       screen.getAllByText(/these items are tracked in different units/i),
     ).toHaveLength(2)
+    // Packed stays on; Unpacked is hidden, with the reason
+    expect(screen.getByRole('spinbutton', { name: /^packed/i })).toBeEnabled()
+    expect(
+      screen.getByText(/unpacked can be changed only when/i),
+    ).toBeInTheDocument()
   })
 
   it('ConsumableOffWithConversions opens the converted amounts step', async () => {
@@ -63,5 +76,24 @@ describe('BulkEditDialog stories', () => {
     const confirm = await screen.findByRole('alertdialog')
     expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
     expect(within(confirm).getByText('and 2 more')).toBeInTheDocument()
+  })
+
+  it('NotConsumable shows one Amount field', async () => {
+    await NotConsumable.run()
+    expect(
+      screen.getByRole('spinbutton', { name: 'Amount (bag)' }),
+    ).toHaveAttribute('placeholder', 'Mixed')
+    expect(
+      screen.queryByRole('spinbutton', { name: /^unpacked/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('AmountConfirm lists Packed and the log note', async () => {
+    await AmountConfirm.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('Packed')).toBeInTheDocument()
+    expect(
+      within(confirm).getByText(/gets a stock count entry in its log/i),
+    ).toBeInTheDocument()
   })
 })

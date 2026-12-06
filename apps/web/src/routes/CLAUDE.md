@@ -257,6 +257,17 @@ Both take `inGroupIds` from `inScopeItems` — the page's **pre-search**, locati
 
   **Ten tests in `routes/index.test.tsx` pin this** — two per view, plus the shelf filter case, plus one `unsorted` search case per view. The three older ones were renamed to *"user sees the empty-group state…"*: their fixtures build a group with NO items, where the pre-search count is already 0, so they pass against the broken guard as well as the fixed one. The other seven build a group that HAS items; each fails when its own view's guard is reverted, and the four `unsorted` ones also fail when their view's `isUnsorted` branch is dropped.
 
+### The entity switcher in the title (since 2026-12-05)
+
+Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`; design guide *Patterns › Entity Switcher*. The title of a Pantry shelf, vendor or recipe view (`/?groupBy=…&id=…`) and of a cart (`/shopping/$vendorId`) is an `EntitySwitcher` (`components/CLAUDE.md`), inside the page `<h1>`.
+
+| Page | Rows, in the order of | A pick |
+|---|---|---|
+| a Pantry shelf, vendor or recipe view | the Pantry group list at the ACTIVE location (`usePantry…Groups().entries`), with the unsorted pseudo-group where that list shows it | `navigate({ to: '/', search: { groupBy, id }, replace: true })`. `routes/index.tsx` keys each detail view by its id, so Select mode, its picks and open dialogs start clean; search and filters are URL params and are dropped |
+| a cart | the Shopping list Back goes to, in its sort (`useShoppingCartList` with `shoppingListSortForBack`; with no such list, most recent first), with "No vendor" where the list shows it | `navigate({ to: '/shopping/$vendorId', params, replace: true })`. `VendorCartRoute` keys `VendorCart` by the vendor id |
+
+A switch REPLACES the history entry. The tracker then replaces the last entry (rule R6 on `/`, R4 on a cart), so the cart's Back (`backTarget`) and the browser's Back still go to the list. The Pantry views' **Go back** is a fixed link anyway. A location viewer or a household member may switch: it is navigation.
+
 ### Item List Filter Pipeline
 
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:
@@ -270,9 +281,12 @@ const searchedItems = items.filter((item) => rowNameIncludes(item, search))
 // Branch B: all URL-param filters, no search
 const tagFiltered = filterItems(items, filterState)
 const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-const filteredItems = filterItemsByConsumable(
-  filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
-  consumableFilter, // since consumable items PR 2: 'all' keeps every item
+const filteredItems = filterItemsByTrackingUnit(
+  filterItemsByConsumable(
+    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
+    consumableFilter, // since consumable items PR 2: 'all' keeps every item
+  ),
+  trackingUnitFilter, // since 2026-12-06: { kind: 'all' } keeps every item
 )
 
 // Converge at sort — `search.trim()` guards whitespace-only input. The name
@@ -304,8 +318,9 @@ shows its shown name (decision D4: no hint).
 - `activeTagIds` — badge renders bold `x` variant instead of tint `x-tint` variant; defaults to tint when not provided
 
 **`ItemFilters` dropdown behavior:**
-- Render order: Consumable dropdown → vendor dropdown → recipe dropdown → tag type dropdowns → Edit link
-- The Consumable dropdown (`ConsumableFilterDropdown`, All / Consumable / Not consumable) shows on every list that shows `ItemFilters`: pantry, shelf page, cart page, the four settings item lists. It is a URL filter like the others (`f_consumable`), and a choice other than All counts as an active filter. Each page applies `filterItemsByConsumable` LAST in Branch B; `ItemListToolbar`'s "Showing N of M" count does the same
+- Render order: Consumable dropdown → Unit dropdown → vendor dropdown → recipe dropdown → tag type dropdowns → Edit link
+- The Consumable dropdown (`ConsumableFilterDropdown`, All / Consumable / Not consumable) shows on every list that shows `ItemFilters`: pantry, shelf page, cart page, the four settings item lists. It is a URL filter like the others (`f_consumable`), and a choice other than All counts as an active filter. Each page applies `filterItemsByConsumable` in Branch B, after the recipe filter; `ItemListToolbar`'s "Showing N of M" count does the same
+- The Unit dropdown (`TrackingUnitFilterDropdown`, since 2026-12-06; design `docs/features/items/2026-12-06-tracking-unit-filter-design.md`) shows on the same lists. All / Packages / one choice per measurement unit in use. URL param `f_unit`: `package`, or the unit's whole name map, lower case, as `en:g|tw:克` (`trackingUnitParam` in `lib/trackingUnitFilter.ts`), so a language change keeps its meaning. Each page applies `filterItemsByTrackingUnit` LAST in Branch B, after the Consumable filter, and so does the "Showing N of M" count. A choice other than All is an active filter (the settings item lists' empty note checks `trackingUnitFilter.kind !== 'all'`). Its goal: Consumable + one unit, then Select all shown, makes Bulk edit show Unpacked (`unpackedAllowed`)
 - Tag badges inside tag type dropdowns: unselected tags render with `${color}-tint` variant (light), selected tags render with `${color}` variant (solid)
 - Vendor and recipe dropdowns include a "Manage X" link at the bottom (always visible, with Pencil icon): "Manage vendors" (`settings.vendors.manage`) → `/settings/household/vendors` and "Manage recipes" (`settings.recipes.manage`) → `/settings/household/recipes`
 

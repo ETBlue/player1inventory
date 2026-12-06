@@ -1055,13 +1055,34 @@ async function scanBulkEdit(page: import('@playwright/test').Page) {
   await injectAxe(page)
   await checkA11y(page, undefined, AXE_OPTIONS)
 
-  // 2. The dialog, with Target and Refill Mixed
+  // 2. The dialog, with Target and Refill Mixed, and the Packed and
+  // Unpacked rows on top (bulk edit polish PR C; Unpacked is Mixed: 0 and 0.5)
   await pantry.getBulkEditButton().click()
   const dialog = pantry.getBulkEditDialog()
   await expect(
     dialog.getByRole('spinbutton', { name: /^Target quantity/ }),
   ).toHaveAccessibleDescription(/Mixed/)
+  await expect(
+    dialog.getByRole('spinbutton', { name: /^Packed/ }),
+  ).toBeVisible()
+  await expect(
+    dialog.getByRole('spinbutton', { name: /^Unpacked/ }),
+  ).toHaveAccessibleDescription(/Mixed/)
   await checkDialogA11y(page, '[role="dialog"]')
+
+  // 2b. Packed changed, Update: the confirm with the log note. Cancel goes
+  // back to the dialog; the Consumable change below drops the typed Packed.
+  await dialog.getByRole('spinbutton', { name: /^Packed/ }).fill('3')
+  await pantry.submitBulkEdit()
+  await expect(pantry.getBulkConfirmDialog()).toContainText(
+    'stock count entry in its log',
+  )
+  await checkDialogA11y(page, '[role="alertdialog"]')
+  await pantry
+    .getBulkConfirmDialog()
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click()
+  await expect(pantry.getBulkConfirmDialog()).toHaveCount(0)
 
   // 3. Consumable off, Update: the converted amounts step
   await dialog.getByRole('switch', { name: 'Consumable' }).click()

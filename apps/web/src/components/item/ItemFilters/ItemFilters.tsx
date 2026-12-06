@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ConsumableFilterDropdown } from '@/components/item/ConsumableFilterDropdown'
+import { TrackingUnitFilterDropdown } from '@/components/item/TrackingUnitFilterDropdown'
 import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
 import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { sortRowsByName } from '@/lib/catalogNameRows'
 import { type ConsumableFilter, calculateTagCount } from '@/lib/filterUtils'
+import type { TrackingUnitFilter } from '@/lib/trackingUnitFilter'
 import { cn } from '@/lib/utils'
 import type { Item, Recipe, Tag, TagType, Vendor } from '@/types'
 
@@ -85,6 +87,12 @@ interface ItemFiltersRenderProps {
     value: ConsumableFilter
     onChange: (value: ConsumableFilter) => void
   }
+  // The Unit filter (Packages, or one measurement unit). Left out with the
+  // Consumable filter, for the same reason.
+  trackingUnit?: {
+    value: TrackingUnitFilter
+    onChange: (value: TrackingUnitFilter) => void
+  }
 }
 
 function ItemFiltersRenderer({
@@ -107,6 +115,7 @@ function ItemFiltersRenderer({
   clearVendorIds,
   clearRecipeIds,
   consumable,
+  trackingUnit,
 }: ItemFiltersRenderProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -125,7 +134,8 @@ function ItemFiltersRenderer({
     tagTypesWithTags.length === 0 &&
     !showVendors &&
     !showRecipes &&
-    !consumable
+    !consumable &&
+    !trackingUnit
   )
     return null
 
@@ -158,6 +168,14 @@ function ItemFiltersRenderer({
         <ConsumableFilterDropdown
           value={consumable.value}
           onChange={consumable.onChange}
+          items={items}
+        />
+      )}
+
+      {trackingUnit && (
+        <TrackingUnitFilterDropdown
+          value={trackingUnit.value}
+          onChange={trackingUnit.onChange}
           items={items}
         />
       )}
@@ -249,6 +267,8 @@ function ItemFiltersDb({
     clearRecipeIds,
     consumableFilter,
     setConsumableFilter,
+    trackingUnitFilter,
+    setTrackingUnitFilter,
   } = useUrlSearchAndFilters()
 
   return (
@@ -272,6 +292,10 @@ function ItemFiltersDb({
       clearVendorIds={clearVendorIds}
       clearRecipeIds={clearRecipeIds}
       consumable={{ value: consumableFilter, onChange: setConsumableFilter }}
+      trackingUnit={{
+        value: trackingUnitFilter,
+        onChange: setTrackingUnitFilter,
+      }}
     />
   )
 }

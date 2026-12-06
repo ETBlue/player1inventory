@@ -16,28 +16,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { getCartItems } from '@/db/operations'
 import { useAllCartItemsQuery } from '@/generated/graphql'
-import {
-  useAllActiveCarts,
-  useItems,
-  useLastPurchasedByVendor,
-  useVendorCartCounts,
-  useVendors,
-} from '@/hooks'
+import { useAllActiveCarts, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useDataMode } from '@/hooks/useDataMode'
-import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
-import { compareRowsByName } from '@/lib/catalogNameRows'
-import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
+import { useDisplayName } from '@/hooks/useDisplayName'
+import { useShoppingCartList } from '@/hooks/useShoppingCartList'
+import { parseShoppingListSearch } from '@/lib/shoppingListSort'
 import { cartIdFor, type Vendor } from '@/types'
 
 export const Route = createFileRoute('/shopping/')({
   component: ShoppingIndexRoute,
-  validateSearch: (s: Record<string, unknown>) => ({
-    sort: ['alpha', 'count'].includes(s.sort as string)
-      ? (s.sort as 'alpha' | 'count')
-      : 'recent',
-    dir: s.dir === 'asc' ? 'asc' : 'desc',
-  }),
+  validateSearch: parseShoppingListSearch,
 })
 
 // Households H5 task F.7: with no location, the page is not rendered at all
@@ -53,7 +42,6 @@ function ShoppingIndexRoute() {
 function ShoppingIndex() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const language = useAppLanguage()
   const navigate = useNavigate()
   const { sort, dir } = Route.useSearch()
 
@@ -62,10 +50,11 @@ function ShoppingIndex() {
   const { activeLocationId } = useActiveLocation()
 
   const { data: allCarts = [] } = useAllActiveCarts()
-  const { data: vendors = [] } = useVendors()
   const { data: items = [] } = useItems()
-  const vendorCartCounts = useVendorCartCounts()
-  const { data: lastPurchasedByVendor } = useLastPurchasedByVendor()
+  // The cards, in the list order (`hooks/useShoppingCartList.ts`). The cart
+  // page's switcher reads the same entries, so the two orders cannot drift.
+  const { entries, noVendorCount, noVendorInactiveCount, vendorCartCounts } =
+    useShoppingCartList(sort, dir)
 
   // Local mode: fan-out one TanStack Query per cart (reads from Dexie)
   const cartItemResults = useQueries({
@@ -136,55 +125,8 @@ function ShoppingIndex() {
     }
   }
 
-  // No-vendor card mirrors useVendorCartCounts()'s location-scoping, which has
-  // no mode branch since PR 3b — a cloud cart is per location now, so the count
-  // matches what the card opens onto in both modes.
-  const noVendorItems = items.filter((i) => !(i.vendorIds ?? []).length)
-  const noVendorScopedItems = noVendorItems.filter(isStockedHere)
-  const noVendorCount = noVendorScopedItems.length
-  const noVendorInactiveCount =
-    noVendorScopedItems.filter(isInactiveHere).length
-  // The no-vendor bucket's zero is ambiguous: it means either nothing is
-  // unfiled anywhere (genuinely empty — stay hidden) or unfiled items exist but
-  // are stocked in other locations (render, below the divider).
-  const hasNoVendorItemsAnywhere = noVendorItems.length > 0
-  const noVendorSinks = hasNoVendorItemsAnywhere && noVendorCount === 0
-
-  const sortedVendors = [...vendors].sort((a, b) => {
-    let cmp = 0
-    if (sort === 'alpha') {
-      cmp = compareRowsByName(a, b, language)
-    } else if (sort === 'count') {
-      cmp =
-        (vendorCartCounts.get(b.id)?.count ?? 0) -
-        (vendorCartCounts.get(a.id)?.count ?? 0)
-    } else {
-      const aTime = lastPurchasedByVendor?.get(a.id)?.getTime() ?? 0
-      const bTime = lastPurchasedByVendor?.get(b.id)?.getTime() ?? 0
-      cmp = bTime - aTime
-    }
-    return dir === 'asc' ? -cmp : cmp
-  })
-
-  // A vendor is "stocked here" when at least one of its items has stock in the
-  // active location. `useVendorCartCounts()` already computes that count
-  // location-scoped, and a vendor with nothing stocked here has no map entry at
-  // all — hence the `?? 0`.
-  //
-  // BOTH MODES since PR 3b. Cloud used to skip the partition entirely
-  // (`!isCloud && ...`), because a cloud `Cart` had no `locationId` and
-  // `useVendorCartCounts()` kept a global tally there — partitioning would have
-  // split on a number that was not location-scoped. PR 3a added the column and
-  // PR 3b re-keyed `Cart.id`, so that count is location-scoped in cloud too.
-  //
-  // Partitioning with two filters rather than a sort key: filter preserves
-  // relative order, so the user's chosen sort survives within each half instead
-  // of being overridden by a stocked-ness primary key.
-  const isUnstockedHere = (vendorId: string) =>
-    (vendorCartCounts.get(vendorId)?.count ?? 0) === 0
-  const stockedVendors = sortedVendors.filter((v) => !isUnstockedHere(v.id))
-  const unstockedVendors = sortedVendors.filter((v) => isUnstockedHere(v.id))
-  const unstockedGroupCount = unstockedVendors.length + (noVendorSinks ? 1 : 0)
+  const stockedHalf = entries.filter((e) => e.stockedHere)
+  const unstockedHalf = entries.filter((e) => !e.stockedHere)
 
   const renderVendorCard = (vendor: Vendor) => {
     const availableCount = vendorCartCounts.get(vendor.id)?.count ?? 0
@@ -301,15 +243,17 @@ function ShoppingIndex() {
         </div>
       </Toolbar>
       <div className="overflow-y-auto divide-y divide-accessory-default">
-        {stockedVendors.map(renderVendorCard)}
-        {hasNoVendorItemsAnywhere && !noVendorSinks && renderNoVendorCard()}
-        {unstockedGroupCount > 0 && (
+        {stockedHalf.map((e) =>
+          e.vendor ? renderVendorCard(e.vendor) : renderNoVendorCard(),
+        )}
+        {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedGroupCount })}
+            {t('common.notStockedHere', { count: unstockedHalf.length })}
           </ListSectionDivider>
         )}
-        {unstockedVendors.map(renderVendorCard)}
-        {noVendorSinks && renderNoVendorCard()}
+        {unstockedHalf.map((e) =>
+          e.vendor ? renderVendorCard(e.vendor) : renderNoVendorCard(),
+        )}
       </div>
     </div>
   )

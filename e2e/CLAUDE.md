@@ -1796,6 +1796,12 @@ this branch because the badges became focusable). The last task of PR B fixed th
 old layout all 4 Tags tab scans in `local` failed on `target-size`; with the fix they and
 the 2 `pwa` scans pass.
 
+**The same defect shows in the tag switcher** (since 2026-12-06): its tag rows are colored
+pills. `entity-switcher.spec.ts`'s light scan passes `KNOWN_TAG_PILL_CONTRAST` to
+`checkDialogA11y` (its new third argument: more selectors to leave out of `color-contrast`
+only). Without it the light scan fails on all 4 pills; the dark scan leaves nothing out and
+passes.
+
 ### `settings-link-back.spec.ts` — the item settings link and the one Back rule (2026-11-30)
 
 Added by task B.9 of `docs/global/navigation/2026-11-30-settings-link-back-levels-plan.md`.
@@ -2685,3 +2691,55 @@ button. `innerText` skips `display: none` and counts a plain text node, so it fa
 | Cancel's text as a plain text node (`SelectModeBar`) | 9: `Expected: ""`, `Received: "Cancel"` |
 | Done's text as a plain text node (`cooking.tsx`) | the cooking test: `Expected: ""`, `Received: "Done"` |
 
+**Bulk edit polish PR C (2026-12-05): Packed and its log rows.** Test 13, in `local` AND
+`cloud`: Jam (2 packs), Rice (2 packs, 0.5 opened) and Tea (3 packs) at My Home. Packed has
+"Mixed" in its description; it is set to 3; the confirm lists Packed with the log note.
+Read back from the backend (`stockCountLogs`: `itemLogs` in cloud, the `inventoryLogs` store
+in local): all three rows hold 3 packs, Rice keeps 0.5 opened, Jam and Rice each get ONE new
+`stockCount` row (+1; Rice's quantity is 3.5), Tea gets none. Jam's Log tab shows the row
+first.
+
+**Trap: the cloud seed writes a stock count row of its own.** `seedCloudFixture` writes each
+stock row through `upsertItemStock`, and that write logs any change of the amount (Jam's
+first log is +2). The local seed writes none. So the test reads each item's rows BEFORE the
+edit and compares with them; a plain "exactly one row" passed in `local` and failed in
+`cloud`.
+
+`a11y.spec.ts`: `scanBulkEdit` checks the Packed and Unpacked rows (Unpacked Mixed: 0 and
+0.5) in the dialog scan, and scans the confirm with the log note (step 2b, then Cancel).
+
+Measured 2026-12-05, the PR C files by path: `local` (`bulk-edit-items`, `item-logs`,
+`a11y`) 105 passed, 3 skipped, in 5.4 min (load average 118 at the start); `cloud`
+(`bulk-edit-items`, `item-logs`, `bulk-update-items-api`) 20 passed, 7 skipped, in 58 s.
+
+| Mutation | Red test, failure |
+|---|---|
+| the local batch never calls `db.inventoryLogs.add` for an amount write | 13 (`local`): `toEqual`, expected Jam's `{ delta: 1, quantity: 3 }`, received `[]` |
+| `bulkInput` never sends `packedQuantity` | 13 (`local`): the save is refused ("Nothing to change."), the confirm stays open: `toHaveCount(0)` at `applyBulkEdit` |
+
+
+### `entity-switcher.spec.ts` — the entity name in the top bar (2026-12-05)
+
+Added by task E.8 of `docs/global/navigation/2026-12-05-entity-switcher-plan.md`. Runs in
+`local` and `cloud` (in `CLOUD_SPECS`; not in `NEON_SPECS`: no lock, race or socket). Seeds
+through `helpers/fixture.ts`: two vendors, two tag types, three tags, two shelves whose
+`order` is not the name order. 8 tests; first run (2026-12-05): `local` 8 passed in 42.0 s,
+`cloud` 8 passed in 50.9 s.
+
+| Test | What it proves |
+|---|---|
+| 1 | Pantry shelf list → Zeta → switch to Mid; the list shows Zeta, Mid, Unsorted; the browser's Back opens `/?groupBy=shelf`, not Zeta |
+| 2 | `/shopping?sort=alpha&dir=desc` → Costco → switch to Aldi; **Go back** opens the list with `sort=alpha` (the fallback is `recent`) |
+| 3 | Dairy's Items tab → switch to Fridge: Fridge's Items tab; grouped by tag type; the browser's Back opens the Tags list |
+| 4 | a changed name on Dairy's Info tab: the switch opens "Unsaved changes"; Discard opens Fridge with its own name |
+| 5 | the search box has the focus, keeps the matching rows in list order, and ArrowDown + Enter picks. Since the switcher uses `SuggestionList` (owner decision 2026-12-05), no row is highlighted after typing, so the test presses ArrowDown twice to reach the second row |
+| 6, 7 | axe, light and dark: the tag page with the list closed (`checkA11y`), then the open list alone (`checkDialogA11y('[role="dialog"]')`) |
+| 8 | a 320 px phone: the open list is inside the screen and the page does not scroll sideways |
+
+**The switcher's button is inside the page `<h1>`**, so the spec finds it with
+`getByRole('heading', { level: 1 }).getByRole('button', { name, exact: true })`.
+
+Proved by mutation in `local`, each run as `entity-switcher.spec.ts:<line>`, restored from a
+copy: no `replace` on the shelf switch (test 1), the tag switch drops the tab (test 3), the
+switch ignores unsaved changes (test 4), the search does not filter (test 5), the popover
+`w-96` (test 8): each red.

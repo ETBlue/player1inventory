@@ -63,11 +63,13 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | switcher, view toggle, Add | sort … search, Select |
-| shelf, vendor, recipe view | switcher, Back, title, settings link | sort … search, Select |
-| shopping cart | switcher, Back, vendor name, count, Cancel, Done | sort … search |
-| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar | sort … search |
-| Cooking | switcher, serving count, Cancel, Done | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Pantry list (`/`) | location switcher, view toggle, Add | sort … search, Select |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), settings link | sort … search, Select |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done | sort … search |
+| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar; its title is an [entity switcher](/patterns/entity-switcher/) | sort … search |
+| Cooking | location switcher, serving count, Cancel, Done | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+
+**The title of an entity page is an entity switcher.** On a shelf, vendor or recipe view and on a cart, the name in row 1 opens the other entities of the same kind, in the order of the list. See [Entity Switcher](/patterns/entity-switcher/).
 
 ### In code
 
@@ -117,6 +119,23 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
   row2={<ItemListToolbar variant="row2" … />}
 />
 ```
+
+---
+
+## The filter row
+
+**Each filter is one small menu button in the filter row. A button with a choice made shows the choice, so the row can be read without opening a menu.**
+
+| Filter | Choices | One or many | Button with a choice |
+|---|---|---|---|
+| Consumable | All, Consumable, Not consumable | one (radio items) | the choice: "Not consumable" |
+| Unit | All, Packages, then a **Measurement** group with one choice per unit in use (g, ml, kg…) | one (radio items) | "Unit: g", "Unit: Packages" |
+| Vendors, Recipes, each tag type | the rows of that list | many (checkbox items) | the name, with a count |
+
+- Every choice shows how many items it keeps, in brackets.
+- The Unit filter lists only the measurement units that the list's items use, by their name in the app language. Two units with the same shown name add their other names in brackets: "克 (g)".
+- A choice other than All is an active filter: the button is `neutral`, "Showing x of y" shows, and **Clear filter** removes it.
+- Why the Unit filter exists: Bulk edit shows **Unpacked** only when every picked item is consumable and tracked in one unit. **Consumable** plus one unit, then **Select all shown**, gives such a selection.
 
 ---
 

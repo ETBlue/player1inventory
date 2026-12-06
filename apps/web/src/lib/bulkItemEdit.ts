@@ -15,6 +15,12 @@
 // | `stockConversionsFromPlans` | B14 | the conversion rows to send, with the typed numbers |
 // | `bulkInput` | B9, Q4 | the save's input, with only the changed keys |
 // | `bulkCanEditCatalog` | B21, B22 | show the two catalog sections? |
+// | `unpackedAllowed` | BP18 | may Unpacked show? |
+// | `packedMustBeWhole` | BP19 | does Packed take whole numbers only? |
+// | `packedUnitLabel` | BP18 | the unit after the Packed label |
+//
+// The amounts (Packed, Unpacked) come from bulk edit polish
+// (docs/features/items/2026-12-05-bulk-edit-polish-design.md, BP17 to BP20).
 
 import type {
   BulkItemSettings,
@@ -67,6 +73,9 @@ export interface BulkItem extends UnitRow {
   expirationThreshold?: number | undefined
   targetQuantity: number
   refillThreshold: number
+  /** The row's amounts at the active location (BP17) */
+  packedQuantity: number
+  unpackedQuantity: number
   isActive?: boolean | undefined
   dueDate?: Date | undefined
 }
@@ -75,6 +84,8 @@ export interface BulkItem extends UnitRow {
 export interface BulkFieldValues {
   targetQuantity: number
   refillThreshold: number
+  packedQuantity: number
+  unpackedQuantity: number
   isActive: boolean
   consumable: boolean
   consumeAmount: number
@@ -96,6 +107,8 @@ export function bulkFieldValues(item: BulkItem): BulkFieldValues {
   return {
     targetQuantity: item.targetQuantity,
     refillThreshold: item.refillThreshold,
+    packedQuantity: item.packedQuantity,
+    unpackedQuantity: item.unpackedQuantity,
     isActive: isStockActive(item),
     consumable: isConsumable(item),
     consumeAmount: item.consumeAmount,
@@ -191,6 +204,47 @@ export function numberUnitLabel(
     return { kind: 'unit', unit: first }
   }
   return inPackages ? { kind: 'packs' } : { kind: 'none' }
+}
+
+/**
+ * May Unpacked show (BP18)? Only when every picked item is consumable AND
+ * tracked in one unit (`sameTrackingUnit`): Unpacked is in the tracking unit,
+ * so one number for "g" and "ml" items would be wrong, and a non-consumable
+ * item holds no opened stock. Otherwise the dialog hides it and says why.
+ */
+export function unpackedAllowed(items: readonly BulkItem[]): boolean {
+  return (
+    items.every((item) => isConsumable(item)) && numbersEnabled(items, false)
+  )
+}
+
+/**
+ * Packed takes whole numbers only when any picked item is not consumable
+ * (BP19): such an item counts whole pieces. The dialog turns Packed off
+ * while Consumable changes, so the next Consumable value does not count.
+ */
+export function packedMustBeWhole(
+  items: readonly Pick<BulkItem, 'consumable'>[],
+): boolean {
+  return items.some((item) => !isConsumable(item))
+}
+
+/**
+ * The unit after the Packed label (BP18): the package unit name every picked
+ * item shows in this language, else "packs". A package is a package whatever
+ * the item is tracked in, so a "g" item counts here too.
+ */
+export function packedUnitLabel(
+  items: readonly BulkItem[],
+  language: Language,
+): { kind: 'unit'; unit: string } | { kind: 'packs' } {
+  const shown = items.map((item) =>
+    displayName(rowUnitNames(item, 'packageUnit'), language),
+  )
+  const first = shown[0] ?? ''
+  return first !== '' && shown.every((name) => name === first)
+    ? { kind: 'unit', unit: first }
+    : { kind: 'packs' }
 }
 
 /**
@@ -399,6 +453,8 @@ export function mergeRecipeUpdates(
 export interface BulkChanges {
   targetQuantity?: number
   refillThreshold?: number
+  packedQuantity?: number
+  unpackedQuantity?: number
   isActive?: boolean
   consumable?: boolean
   consumeAmount?: number
@@ -439,7 +495,7 @@ export function bulkInput({
 }): BulkUpdateItemsBatchInput {
   const input: BulkUpdateItemsBatchInput = { itemIds: [...itemIds] }
   // B12 (review M1): while Consumable changes, Target, Refill and Amount per
-  // Consume are locked. A number typed before the change is dropped here
+  // Consume are locked, and so are Packed and Unpacked (BP19). A number typed before the change is dropped here
   // too, because the server refuses a conversion and `stock` that both set
   // Target, and `perItem` with `settings.consumeAmount`.
   const numbersLocked = changes.consumable !== undefined
@@ -450,6 +506,14 @@ export function bulkInput({
   }
   if (!numbersLocked && changes.refillThreshold !== undefined) {
     stock.refillThreshold = changes.refillThreshold
+  }
+  // The amounts: the server refuses them with any stock conversion (its
+  // check 9), and a conversion comes only with a Consumable change.
+  if (!numbersLocked && changes.packedQuantity !== undefined) {
+    stock.packedQuantity = changes.packedQuantity
+  }
+  if (!numbersLocked && changes.unpackedQuantity !== undefined) {
+    stock.unpackedQuantity = changes.unpackedQuantity
   }
   if (changes.isActive !== undefined) stock.isActive = changes.isActive
   if (Object.keys(stock).length > 0) {

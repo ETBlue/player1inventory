@@ -42,6 +42,7 @@ import {
 } from '@/lib/filterUtils'
 import { isInactive } from '@/lib/quantityUtils'
 import { sortItems } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import { getStoredGroupBy, setPantryView } from '@/lib/viewPreference'
 import type { PantryItem, Recipe, Vendor } from '@/types'
 
@@ -91,6 +92,7 @@ export function PantryListView() {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     toggleVendorId,
     toggleRecipeId,
   } = useUrlSearchAndFilters()
@@ -136,9 +138,12 @@ export function PantryListView() {
 
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-  const filteredItems = filterItemsByConsumable(
-    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
-    consumableFilter,
+  const filteredItems = filterItemsByTrackingUnit(
+    filterItemsByConsumable(
+      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
+      consumableFilter,
+    ),
+    trackingUnitFilter,
   )
 
   const {

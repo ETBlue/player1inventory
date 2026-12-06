@@ -60,9 +60,8 @@ import {
   useUpdateTag,
   useUpdateTagType,
 } from '@/hooks/useTags'
-import { sortRowsByName } from '@/lib/catalogNameRows'
+import { tagListGroups } from '@/lib/entityListOrder'
 import { showSaveError } from '@/lib/saveError'
-import { sortTagsByName } from '@/lib/tagSortUtils'
 import { type Tag, TagColor, type TagType } from '@/types/index'
 
 type TagWithDepth = Tag & { depth: number }
@@ -558,38 +557,29 @@ export function TagSettings() {
           {/* Also on an empty page: a member has no New Tag Type button, so
               the note is the only thing that says why */}
           {showReadOnlyNote && <ReadOnlyNote />}
-          {sortRowsByName(tagTypes, language).map((tagType) => {
-            const typeTags = tags.filter((tag) => tag.typeId === tagType.id)
-            // Use depth-annotated tags for rendering, preserving depth-first order
-            // (parent before children). Top-level tags are sorted by name; child tags
-            // follow their parent in depth-first traversal.
-            const typeTagsWithDepth = tagsWithDepth.filter(
-              (tag) => tag.typeId === tagType.id,
-            )
-            const sortedTypeTags =
-              typeTagsWithDepth.length > 0
-                ? typeTagsWithDepth
-                : sortTagsByName(typeTags, language).map((tag) => ({
-                    ...tag,
-                    depth: 0,
-                  }))
-            return (
-              <DroppableTagTypeCard
-                key={tagType.id}
-                tagType={tagType}
-                sortedTypeTags={sortedTypeTags}
-                tagCount={typeTags.length}
-                {...(canEditCatalog && {
-                  onEdit: () => setEditTagType(tagType),
-                  onDelete: async () => {
-                    await deleteTagType.mutateAsync(tagType.id)
-                  },
-                  onAddTag: () => setAddTagDialog(tagType.id),
-                  onDeleteTag: handleDeleteTag,
-                })}
-              />
-            )
-          })}
+          {/* The types by name, each with its tags depth-first
+              (`tagListGroups`, lib/entityListOrder.ts). The tag page's
+              switcher lists the same groups in the same order. */}
+          {tagListGroups(tagTypes, tags, language).map(
+            ({ tagType, tags: sortedTypeTags, tagCount }) => {
+              return (
+                <DroppableTagTypeCard
+                  key={tagType.id}
+                  tagType={tagType}
+                  sortedTypeTags={sortedTypeTags}
+                  tagCount={tagCount}
+                  {...(canEditCatalog && {
+                    onEdit: () => setEditTagType(tagType),
+                    onDelete: async () => {
+                      await deleteTagType.mutateAsync(tagType.id)
+                    },
+                    onAddTag: () => setAddTagDialog(tagType.id),
+                    onDeleteTag: handleDeleteTag,
+                  })}
+                />
+              )
+            },
+          )}
         </div>
       </div>
       {/* New Tag Type Dialog */}

@@ -187,6 +187,9 @@ const CLOUD_SPECS = [
   // A settings link on item tabs, and one Back rule, task B.9 (2026-11-30).
   // Runs in local too; its location page test is cloud only.
   '**/settings-link-back.spec.ts',
+  // The entity name in the top bar as a switcher, task E.8 (2026-12-05).
+  // Runs in local too.
+  '**/entity-switcher.spec.ts',
   // Stock settings in the quick edit dialog, task Q.9 (2026-11-30). Runs in
   // local too; its member and grams tests are cloud only.
   '**/quick-edit-stock-settings.spec.ts',
@@ -201,6 +204,8 @@ const CLOUD_SPECS = [
   // Bulk edit items from the pantry, PR B task B.9 (2026-12-05). Runs in local
   // too; its household member test is cloud only.
   '**/bulk-edit-items.spec.ts',
+  // Every tag count in one query, PR 1 (server, 2026-12-05). Cloud only, no browser.
+  '**/item-counts-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -314,6 +319,7 @@ export default defineConfig({
         '**/catalog-names-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
+        '**/item-counts-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

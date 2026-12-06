@@ -66,7 +66,7 @@ export function LayoutInnerPages({
             <span className="hidden lg:inline">{t('common.goBack')}</span>
           </Button>
           {icon}
-          <h1 className="text-base font-regular truncate flex-1 capitalize">
+          <h1 className="text-base font-regular truncate flex-1 min-w-0 capitalize">
             {title}
           </h1>
           {toolbarEnd}

@@ -36,7 +36,8 @@ const meta: Meta<typeof BulkEditDialog> = {
 export default meta
 type Story = StoryObj<typeof BulkEditDialog>
 
-// Every picked item holds the same values: each field shows the value.
+// Every picked item holds the same values: each field shows the value,
+// Packed and Unpacked included (bulk edit polish BP18).
 export const AllSame: Story = {
   args: { items: [bulkItem('rice'), bulkItem('salt'), bulkItem('flour')] },
 }
@@ -66,6 +67,7 @@ export const AllMixed: Story = {
 }
 
 // One item in g, one in ml: the three numbers are off, with the note (B10).
+// Packed stays on; Unpacked is hidden, with the reason (BP18).
 export const DifferentUnits: Story = {
   args: {
     items: [
@@ -127,6 +129,35 @@ export const Confirm: Story = {
       await screen.findByRole('switch', { name: 'Active here' }),
     )
     await userEvent.click(screen.getByRole('switch', { name: 'Consumable' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  },
+}
+
+// No item is consumable: one "Amount" field, in whole pieces (BP18, BP19).
+export const NotConsumable: Story = {
+  args: {
+    items: [
+      bulkItem('hammer', { consumable: false, packedQuantity: 1 }),
+      bulkItem('saw', { consumable: false, packedQuantity: 2 }),
+    ],
+  },
+}
+
+// Packed set to 0 for three items: the confirm lists Packed and says each
+// changed item gets a stock count entry in its log (BP19).
+export const AmountConfirm: Story = {
+  args: {
+    items: [
+      bulkItem('beans', { packedQuantity: 1 }),
+      bulkItem('corn', { packedQuantity: 2 }),
+      bulkItem('peas', { packedQuantity: 5 }),
+    ],
+  },
+  play: async () => {
+    await userEvent.type(
+      await screen.findByRole('spinbutton', { name: 'Packed (bag)' }),
+      '0',
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Update' }))
   },
 }

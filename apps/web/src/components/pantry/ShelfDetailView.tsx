@@ -14,6 +14,7 @@ import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -39,6 +40,7 @@ import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
+import { usePantryShelfGroups } from '@/hooks/usePantryGroups'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
@@ -52,6 +54,7 @@ import { useTags, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
+import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
 import {
   filterItems,
   filterItemsByConsumable,
@@ -74,6 +77,7 @@ import {
   matchesFilterConfig,
 } from '@/lib/shelfUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
+import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import { consumableRuleOf, isConsumable, type PantryItem } from '@/types'
 
 interface ShelfDetailViewProps {
@@ -83,6 +87,8 @@ interface ShelfDetailViewProps {
 export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  // The rows of the title's switcher: the Pantry shelf list, in its order
+  const { entries: switcherEntries } = usePantryShelfGroups()
   const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
@@ -132,6 +138,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
   } = useUrlSearchAndFilters()
 
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
@@ -223,9 +230,12 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     if (!isUnsorted) return sortedInShelfItems
     const tagFiltered = filterItems(sortedInShelfItems, filterState, tags)
     const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-    return filterItemsByConsumable(
-      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
-      consumableFilter,
+    return filterItemsByTrackingUnit(
+      filterItemsByConsumable(
+        filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes),
+        consumableFilter,
+      ),
+      trackingUnitFilter,
     )
   }, [
     isUnsorted,
@@ -235,6 +245,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     selectedVendorIds,
     selectedRecipeIds,
     consumableFilter,
+    trackingUnitFilter,
     recipes,
     tags,
   ])
@@ -635,8 +646,30 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
               <ArrowLeft />
               <span className="hidden lg:inline">{t('common.goBack')}</span>
             </Button>
-            <h1 className="flex-1 min-w-0 text-base font-regular truncate capitalize">
-              {shelfName}
+            {/* The page h1 holds the entity switcher: the shelf name opens
+                the other shelfs, in the order of the Pantry shelf list
+                (design docs/global/navigation/2026-12-05-entity-switcher-design.md).
+                A pick REPLACES the history entry, so Go back still opens the
+                list. */}
+            <h1 className="flex-1 min-w-0 text-base font-regular">
+              <EntitySwitcher
+                kind="shelf"
+                currentId={shelfId}
+                currentLabel={shelfName}
+                groups={pantrySwitcherGroups(
+                  switcherEntries,
+                  displayName,
+                  t('pantry.group.noShelf'),
+                )}
+                onSelect={(id) =>
+                  navigate({
+                    to: '/',
+                    search: { groupBy: 'shelf', id },
+                    replace: true,
+                  })
+                }
+                nameClassName="capitalize"
+              />
             </h1>
             {!isUnsorted && (
               <Link

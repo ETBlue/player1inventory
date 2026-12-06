@@ -42,6 +42,23 @@
 // - The listbox, not each row, prevents `mousedown`, so a press anywhere in
 //   the list (its scrollbar too) keeps the focus on the input, and the
 //   input's blur does not close the list before a click lands.
+//
+// A third user since 2026-12-05: the entity switcher in the top bar
+// (`EntitySwitcher`, design
+// `docs/global/navigation/2026-12-05-entity-switcher-design.md`). It puts the
+// search box and the list in a popover, so it uses four OPTIONAL options the
+// first two users leave out, and nothing changes for them:
+//
+// | Option              | What it does                                          |
+// |---------------------|-------------------------------------------------------|
+// | `alwaysOpen`        | the list shows whenever it has rows: no open state,   |
+// |                     | and Escape and the blur are left to the popover       |
+// | `initialActiveIndex`| the row highlighted when a new list comes (default    |
+// |                     | -1, none): the switcher starts on the current entry   |
+// | `groupLabel`        | rows in a row with the same label are a `role=group`  |
+// |                     | with a visible heading (the tag types)                |
+// | `listClassName`     | classes merged onto the listbox (no border in a       |
+// |                     | popover, a taller list)                               |
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -66,6 +83,13 @@ export interface SuggestionListProps<T> {
   activeIndex: number
   onPick: (row: T) => void
   onHover: (index: number) => void
+  /**
+   * The group of a row. Rows next to each other with the same label are
+   * one `role="group"`, named by a visible heading. Left out: one flat list.
+   */
+  groupLabel?: ((row: T) => string | undefined) | undefined
+  /** Classes merged onto the listbox */
+  className?: string | undefined
 }
 
 /**
@@ -81,7 +105,44 @@ export function SuggestionList<T>({
   activeIndex,
   onPick,
   onHover,
+  groupLabel,
+  className,
 }: SuggestionListProps<T>) {
+  const renderOption = (row: T, index: number) => {
+    const active = index === activeIndex
+    return (
+      // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+      // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+      <div
+        key={rowKey(row)}
+        id={`${id}-opt-${index}`}
+        role="option"
+        aria-selected={active}
+        className={cn(
+          'px-3 py-1 text-sm cursor-pointer',
+          active && 'bg-background-elevated',
+        )}
+        onMouseEnter={() => onHover(index)}
+        onClick={() => onPick(row)}
+      >
+        {renderRow(row)}
+      </div>
+    )
+  }
+
+  // Rows next to each other with the same group label, in list order. The
+  // option ids keep the FLAT index, so `aria-activedescendant` and the keys
+  // work the same with and without groups.
+  const groups: { label: string | undefined; start: number; rows: T[] }[] = []
+  if (groupLabel) {
+    rows.forEach((row, index) => {
+      const label = groupLabel(row)
+      const last = groups[groups.length - 1]
+      if (last && last.label === label) last.rows.push(row)
+      else groups.push({ label, start: index, rows: [row] })
+    })
+  }
+
   return (
     <div
       id={id}
@@ -93,29 +154,34 @@ export function SuggestionList<T>({
         'mt-1 max-h-48 overflow-y-auto',
         'rounded-sm border border-accessory bg-background-surface',
         'divide-y divide-accessory-default',
+        className,
       )}
     >
-      {rows.map((row, index) => {
-        const active = index === activeIndex
-        return (
-          // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
-          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
-          <div
-            key={rowKey(row)}
-            id={`${id}-opt-${index}`}
-            role="option"
-            aria-selected={active}
-            className={cn(
-              'px-3 py-1 text-sm cursor-pointer',
-              active && 'bg-background-elevated',
-            )}
-            onMouseEnter={() => onHover(index)}
-            onClick={() => onPick(row)}
-          >
-            {renderRow(row)}
-          </div>
-        )
-      })}
+      {groupLabel
+        ? groups.map((group, g) =>
+            group.label === undefined ? (
+              group.rows.map((row, i) => renderOption(row, group.start + i))
+            ) : (
+              // A listbox group (WAI-ARIA): a <fieldset> is a form group and
+              // is not allowed inside a listbox
+              // biome-ignore lint/a11y/useSemanticElements: see the line above
+              <div
+                key={`${group.label}-${group.start}`}
+                role="group"
+                aria-labelledby={`${id}-group-${g}`}
+              >
+                <div
+                  id={`${id}-group-${g}`}
+                  role="presentation"
+                  className="px-3 pt-2 pb-1 text-xs font-medium text-foreground-muted"
+                >
+                  {group.label}
+                </div>
+                {group.rows.map((row, i) => renderOption(row, group.start + i))}
+              </div>
+            ),
+          )
+        : rows.map((row, index) => renderOption(row, index))}
     </div>
   )
 }
@@ -136,6 +202,18 @@ export interface UseSuggestionComboboxOptions<T> {
   onPick: (row: T) => void
   /** The caller's own key handler, for the keys the list does not use */
   onKeyDown?: KeyboardEventHandler<HTMLInputElement> | undefined
+  /**
+   * The list shows whenever it has rows (a search box in a popover). There
+   * is no open state: Escape and the blur are left to the popover. Default
+   * `false`: the list opens on `open()` and closes on a pick, Escape or blur
+   */
+  alwaysOpen?: boolean | undefined
+  /** The row highlighted when a new list comes. Default -1: none */
+  initialActiveIndex?: number | undefined
+  /** See `SuggestionListProps.groupLabel` */
+  groupLabel?: ((row: T) => string | undefined) | undefined
+  /** Classes merged onto the listbox */
+  listClassName?: string | undefined
 }
 
 export interface SuggestionCombobox {
@@ -156,16 +234,21 @@ export function useSuggestionCombobox<T>({
   renderRow,
   onPick,
   onKeyDown,
+  alwaysOpen = false,
+  initialActiveIndex = -1,
+  groupLabel,
+  listClassName,
 }: UseSuggestionComboboxOptions<T>): SuggestionCombobox {
   const listboxId = useId()
   const [open, setOpen] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(-1)
-  const shown = enabled && open && rows.length > 0
+  const [activeIndex, setActiveIndex] = useState(initialActiveIndex)
+  const shown = enabled && (alwaysOpen || open) && rows.length > 0
 
-  // A new text gives a new list: no row is highlighted yet.
+  // A new text gives a new list: no row is highlighted yet (or the caller's
+  // starting row, with `initialActiveIndex`).
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every new list
   useEffect(() => {
-    setActiveIndex(-1)
+    setActiveIndex(initialActiveIndex)
   }, [rows])
 
   // Keep the highlighted row in view in a long list.
@@ -179,7 +262,7 @@ export function useSuggestionCombobox<T>({
   // Escape closes only the list, also inside a Radix dialog: see the header.
   // `window` capture runs before the dialog's `document` capture listener.
   useEffect(() => {
-    if (!shown) return
+    if (!shown || alwaysOpen) return
     const onEscape = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
       const target = e.target
@@ -195,7 +278,7 @@ export function useSuggestionCombobox<T>({
     window.addEventListener('keydown', onEscape, { capture: true })
     return () =>
       window.removeEventListener('keydown', onEscape, { capture: true })
-  }, [shown, listboxId])
+  }, [shown, alwaysOpen, listboxId])
 
   // Is a pointer (mouse button, finger) down right now? Read by the blur.
   const pointerDown = useRef(false)
@@ -286,7 +369,8 @@ export function useSuggestionCombobox<T>({
           ...(shown ? { 'aria-controls': listboxId } : {}),
           ...(activeId ? { 'aria-activedescendant': activeId } : {}),
           onKeyDown: handleKeyDown,
-          onBlur: handleBlur,
+          // With `alwaysOpen` the popover owns closing: no blur handler
+          ...(alwaysOpen ? {} : { onBlur: handleBlur }),
         }
       : onKeyDown
         ? { onKeyDown }
@@ -301,6 +385,8 @@ export function useSuggestionCombobox<T>({
         activeIndex={activeIndex}
         onPick={pick}
         onHover={setActiveIndex}
+        groupLabel={groupLabel}
+        className={listClassName}
       />
     ) : null,
   }

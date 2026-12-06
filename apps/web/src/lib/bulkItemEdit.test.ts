@@ -7,9 +7,12 @@ import {
   mergeRecipeUpdates,
   numbersEnabled,
   numberUnitLabel,
+  packedMustBeWhole,
+  packedUnitLabel,
   plansForConsumableOff,
   plansForConsumeAmount,
   stockConversionsFromPlans,
+  unpackedAllowed,
   wholeNumbersOnly,
 } from './bulkItemEdit'
 import { planItemSettingsChange } from './itemSettingsChange'
@@ -26,6 +29,8 @@ function item(id: string, extra: Partial<BulkItem> = {}): BulkItem {
     packageUnitNames: { en: 'bag' },
     targetQuantity: 2,
     refillThreshold: 1,
+    packedQuantity: 1,
+    unpackedQuantity: 0,
     isActive: true,
     consumable: true,
     expirationMode: 'disabled',
@@ -491,5 +496,125 @@ describe('stockConversionsFromPlans (B14)', () => {
         },
       },
     ])
+  })
+})
+
+describe('the amounts (bulk edit polish BP17 to BP19)', () => {
+  it('Packed and Unpacked show Mixed when the rows differ', () => {
+    // Given two items with 1 and 3 packs, and 0 and 0.5 opened
+    const items = [
+      item('a', { packedQuantity: 1, unpackedQuantity: 0 }),
+      item('b', { packedQuantity: 3, unpackedQuantity: 0.5 }),
+    ]
+    expect(bulkFieldState(items, 'packedQuantity')).toEqual({ kind: 'mixed' })
+    expect(bulkFieldState(items, 'unpackedQuantity')).toEqual({
+      kind: 'mixed',
+    })
+  })
+
+  it('Packed and Unpacked show the common value when the rows agree', () => {
+    const items = [
+      item('a', { packedQuantity: 2, unpackedQuantity: 0.5 }),
+      item('b', { packedQuantity: 2, unpackedQuantity: 0.5 }),
+    ]
+    expect(bulkFieldState(items, 'packedQuantity')).toEqual({
+      kind: 'same',
+      value: 2,
+    })
+    expect(bulkFieldState(items, 'unpackedQuantity')).toEqual({
+      kind: 'same',
+      value: 0.5,
+    })
+  })
+
+  it('bulkInput sends only the changed amount, in stock', () => {
+    expect(
+      bulkInput({
+        itemIds: ['a', 'b'],
+        changes: { packedQuantity: 2 },
+        locationId: 'home',
+      }),
+    ).toStrictEqual({
+      itemIds: ['a', 'b'],
+      locationId: 'home',
+      stock: { packedQuantity: 2 },
+    })
+    expect(
+      bulkInput({
+        itemIds: ['a'],
+        changes: { unpackedQuantity: 0 },
+        locationId: 'home',
+      }),
+    ).toStrictEqual({
+      itemIds: ['a'],
+      locationId: 'home',
+      stock: { unpackedQuantity: 0 },
+    })
+  })
+
+  it('a Consumable change drops the amounts too (BP19)', () => {
+    expect(
+      bulkInput({
+        itemIds: ['a'],
+        changes: { consumable: false, packedQuantity: 2, unpackedQuantity: 0 },
+        locationId: 'home',
+      }),
+    ).toStrictEqual({ itemIds: ['a'], settings: { consumable: false } })
+  })
+
+  it('unpackedAllowed is false when one item is not consumable', () => {
+    expect(unpackedAllowed([item('a'), item('b', { consumable: false })])).toBe(
+      false,
+    )
+  })
+
+  it('unpackedAllowed is false for "g" and "ml"', () => {
+    expect(
+      unpackedAllowed([
+        grams('a'),
+        grams('b', { measurementUnitNames: { en: 'ml' } }),
+      ]),
+    ).toBe(false)
+  })
+
+  it('unpackedAllowed is true for "bag" and "bottle", both in packages', () => {
+    expect(
+      unpackedAllowed([
+        item('a', { packageUnitNames: { en: 'bag' } }),
+        item('b', { packageUnitNames: { en: 'bottle' } }),
+      ]),
+    ).toBe(true)
+  })
+
+  it('packedMustBeWhole is true when any item is not consumable', () => {
+    expect(
+      packedMustBeWhole([item('a'), item('b', { consumable: false })]),
+    ).toBe(true)
+    expect(packedMustBeWhole([item('a'), item('b')])).toBe(false)
+  })
+
+  it('packedUnitLabel: the shared package unit, else "packs"', () => {
+    // A g item still counts packages in Packed, so its PACKAGE unit counts
+    expect(
+      packedUnitLabel(
+        [
+          grams('a', { packageUnitNames: { en: 'bag' } }),
+          item('b', { packageUnitNames: { en: 'bag' } }),
+        ],
+        'en',
+      ),
+    ).toEqual({ kind: 'unit', unit: 'bag' })
+    expect(
+      packedUnitLabel(
+        [
+          item('a', { packageUnitNames: { en: 'bag' } }),
+          item('b', { packageUnitNames: { en: 'box' } }),
+        ],
+        'en',
+      ),
+    ).toEqual({ kind: 'packs' })
+    expect(
+      packedUnitLabel([item('a', { packageUnitNames: {} })], 'en'),
+    ).toEqual({ kind: 'packs' })
   })
 })

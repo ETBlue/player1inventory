@@ -317,6 +317,11 @@
       "resetField": "Reset {{field}}",
       "targetField": "Target quantity",
       "refillField": "Refill threshold",
+      "packedField": "Packed",
+      "unpackedField": "Unpacked",
+      "amountField": "Amount",
+      "unpackedHidden": "Unpacked can be changed only when every item is consumable and tracked in one unit.",
+      "logNote": "Each item whose amount changes gets a stock count entry in its log.",
       "readsFailed": "Could not load the recipes or the stock of these items, so they cannot be saved. Reload the page to try again.",
       "nothingChanged": "Change a field to update the items.",
       "confirmTitle_one": "Change {{count}} item?",
@@ -671,6 +676,13 @@
       "all": "All",
       "consumable": "Consumable",
       "notConsumable": "Not consumable"
+    },
+    "unit": {
+      "label": "Unit",
+      "active": "Unit: {{unit}}",
+      "all": "All",
+      "packages": "Packages",
+      "measurement": "Measurement"
     }
   },
   "filterStatus": {
@@ -1353,5 +1365,34 @@
   },
   "itemCountBar": {
     "more": "+{{count}}"
+  },
+  "entitySwitcher": {
+    "shelf": {
+      "hint": "Switch to another shelf",
+      "search": "Search shelves",
+      "list": "Shelves"
+    },
+    "vendor": {
+      "hint": "Switch to another vendor",
+      "search": "Search vendors",
+      "list": "Vendors"
+    },
+    "recipe": {
+      "hint": "Switch to another recipe",
+      "search": "Search recipes",
+      "list": "Recipes"
+    },
+    "tag": {
+      "hint": "Switch to another tag",
+      "search": "Search tags",
+      "list": "Tags"
+    },
+    "cart": {
+      "hint": "Switch to another cart",
+      "search": "Search carts",
+      "list": "Carts"
+    },
+    "empty": "No match",
+    "current": "(current)"
   }
 }
