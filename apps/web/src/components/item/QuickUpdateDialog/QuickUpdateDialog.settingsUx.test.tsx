@@ -506,8 +506,19 @@ describe('QuickUpdateDialog — the section headings look alike', () => {
         'text-sm',
         'font-medium',
         'border-t',
-        'border-accessory-emphasized',
+        'border-dashed',
+        'border-accessory-default',
+        // The small gap between the line and the text, the same as a
+        // plain heading
+        'pt-1',
       )
+      expect(toggle).not.toHaveClass('pt-3')
+      // The trigger is a flex item, so its margin would add to the gap
+      // above: the space goes on the Accordion root instead
+      expect(toggle).not.toHaveClass('mt-6')
+      expect(
+        toggle.closest('[data-orientation]:not([data-state])'),
+      ).toHaveClass('mt-6')
     }
   })
 

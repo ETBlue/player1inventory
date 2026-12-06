@@ -6,7 +6,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { cn } from '@/lib/utils'
-import { SectionHeading, sectionHeadingClassName } from '.'
+import { SECTION_SPACE_ABOVE, SectionHeading, sectionHeadingClassName } from '.'
 
 const meta = {
   title: 'Components/Shared/SectionHeading',
@@ -71,9 +71,19 @@ export const FormWithBothKinds: Story = {
         At my Garage (only this location)
       </SectionHeading>
       <p className="text-sm">Packed, Unpacked, Target, Refill…</p>
-      <Accordion type="single" collapsible defaultValue="settings">
+      <Accordion
+        type="single"
+        collapsible
+        defaultValue="settings"
+        className={SECTION_SPACE_ABOVE}
+      >
         <AccordionItem value="settings" className="border-b-0">
-          <AccordionTrigger className={cn('py-2', sectionHeadingClassName())}>
+          <AccordionTrigger
+            className={cn(
+              'pb-2',
+              sectionHeadingClassName({ spaceAbove: false }),
+            )}
+          >
             Stock settings (applies to every location)
           </AccordionTrigger>
           <AccordionContent className="space-y-4 pt-2">

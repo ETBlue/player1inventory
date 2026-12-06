@@ -17,6 +17,7 @@ import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
+  SECTION_SPACE_ABOVE,
   SectionHeading,
   sectionHeadingClassName,
 } from '@/components/shared/SectionHeading'
@@ -1162,10 +1163,19 @@ export function QuickUpdateDialog({
               each time the dialog opens: no `defaultValue`, and Radix
               unmounts closed content, so their field ids do not exist until
               it is opened. */}
-            <Accordion type="single" collapsible className="mt-4">
+            {/* The space above the folding heading goes on the Accordion,
+              not on the trigger (`SECTION_SPACE_ABOVE`). */}
+            <Accordion
+              type="single"
+              collapsible
+              className={SECTION_SPACE_ABOVE}
+            >
               <AccordionItem value="settings" className="border-b-0">
                 <AccordionTrigger
-                  className={cn('py-2', sectionHeadingClassName())}
+                  className={cn(
+                    'pb-2',
+                    sectionHeadingClassName({ spaceAbove: false }),
+                  )}
                 >
                   {/* The heading says the scope (owner request 2026-12-06):
                     the settings apply to every location. Same key as the
@@ -1260,10 +1270,14 @@ export function QuickUpdateDialog({
                       type="single"
                       collapsible
                       defaultValue="advanced"
+                      className={SECTION_SPACE_ABOVE}
                     >
                       <AccordionItem value="advanced" className="border-b-0">
                         <AccordionTrigger
-                          className={cn('py-2', sectionHeadingClassName())}
+                          className={cn(
+                            'pb-2',
+                            sectionHeadingClassName({ spaceAbove: false }),
+                          )}
                         >
                           {t('common.headingEveryLocation', {
                             heading: t(

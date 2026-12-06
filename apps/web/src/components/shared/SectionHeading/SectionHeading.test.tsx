@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { SectionHeading, sectionHeadingClassName } from '.'
+import { SECTION_SPACE_ABOVE, SectionHeading, sectionHeadingClassName } from '.'
 
 describe('SectionHeading', () => {
   it('is an h3 by default', () => {
@@ -31,8 +31,28 @@ describe('SectionHeading', () => {
     render(<SectionHeading>Stock settings</SectionHeading>)
     expect(screen.getByRole('heading', { name: 'Stock settings' })).toHaveClass(
       'border-t',
-      'border-accessory-emphasized',
+      'border-accessory-default',
     )
+  })
+
+  // Owner request 2026-12-06: the line is close to the heading text, far
+  // from the content above it, and less emphasized (dashed)
+  it('has a dashed line close to its text, with space above the line', () => {
+    render(<SectionHeading>Stock settings</SectionHeading>)
+    const heading = screen.getByRole('heading', { name: 'Stock settings' })
+    expect(heading).toHaveClass('border-dashed')
+    // The gap between the line and the text is the small one
+    expect(heading).toHaveClass('pt-1')
+    expect(heading).not.toHaveClass('pt-3')
+    // The space between the content above and the line
+    expect(heading).toHaveClass(SECTION_SPACE_ABOVE)
+  })
+
+  it('has no space above it when it has no line (the first heading)', () => {
+    render(<SectionHeading lineAbove={false}>Stock settings</SectionHeading>)
+    const heading = screen.getByRole('heading', { name: 'Stock settings' })
+    expect(heading).not.toHaveClass(SECTION_SPACE_ABOVE)
+    expect(heading).not.toHaveClass('pt-1')
   })
 
   it('has no line above it with lineAbove={false} (the first heading)', () => {
@@ -55,7 +75,11 @@ describe('SectionHeading', () => {
 
   it('sectionHeadingClassName gives a folding heading the same look', () => {
     expect(sectionHeadingClassName()).toBe(
-      'text-left text-sm font-medium border-t border-accessory-emphasized pt-3',
+      'text-left text-sm font-medium mt-6 border-t border-dashed border-accessory-default pt-1',
+    )
+    // An accordion trigger: the space goes on the Accordion, not on it
+    expect(sectionHeadingClassName({ spaceAbove: false })).toBe(
+      'text-left text-sm font-medium border-t border-dashed border-accessory-default pt-1',
     )
     expect(sectionHeadingClassName({ lineAbove: false })).toBe(
       'text-left text-sm font-medium',
