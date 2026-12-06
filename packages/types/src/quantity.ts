@@ -69,6 +69,22 @@ export function getStockStatus(
   return 'ok'
 }
 
+const DAY_MS = 86_400_000
+
+// True when a stock amount needs a new check (MCP shopping design, rule M6):
+// nobody checked it yet (`lastCheckedAt` is null or missing), or the last check
+// is MORE than `days × 24 h` before `now`. Exactly `days × 24 h` old is still
+// fresh. `days` may be a fraction: the MCP passes `freshWithinHours / 24`.
+// The web label uses it as is; the MCP's `fresh` field is its negation.
+export function isStockStale(
+  lastCheckedAt: Date | null | undefined,
+  days: number,
+  now: Date,
+): boolean {
+  if (lastCheckedAt == null) return true
+  return now.getTime() - lastCheckedAt.getTime() > days * DAY_MS
+}
+
 /**
  * Returns the total quantity in package units, regardless of targetUnit.
  * For dual-unit items, unpacked measurement quantity is converted to fractional packs.
