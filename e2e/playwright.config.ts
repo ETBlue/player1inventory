@@ -207,6 +207,9 @@ const CLOUD_SPECS = [
   '**/bulk-edit-items.spec.ts',
   // Every tag count in one query, PR 1 (server, 2026-12-05). Cloud only, no browser.
   '**/item-counts-api.spec.ts',
+  // markStockChecked and setStockFreshDays on real SQL, MCP plan PR 1c
+  // (2026-12-07). Cloud only, no browser.
+  '**/stock-checked-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -321,6 +324,7 @@ export default defineConfig({
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',
+        '**/stock-checked-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },
