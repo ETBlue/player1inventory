@@ -94,16 +94,17 @@ Check the selection with `--list`. `local` for every listed file; `cloud` for th
 No behaviour change. It moves one rule and adds two, so PR 1b, PR 2b and the web share one
 copy.
 
-**Task 1a.1 — move `getStockStatus` to `@p1i/types`**
+**Task 1a.1 — move `getStockStatus` to `@p1i/types`** ✅ done
 
 | | |
 |---|---|
 | Files | `packages/types/src/quantity.ts` (add `getStockStatus(quantity, refillThreshold)`, the exact body of today's web function); `apps/web/src/lib/quantityUtils.ts` (delete the body, `export { getStockStatus } from '@p1i/types'`) |
 | Test first | `apps/server/src/lib/stockStatus.test.ts`: the six cases of the rule — `quantity < refill` → `error`; `quantity === refill > 0` → `warning`; `refill 0, quantity 0` → `ok` (owner answer 17); `quantity > refill` → `ok`; fractions (`0.5 < 1`). It fails first because the import from `@p1i/types` does not exist |
 | Mutation | change `<` to `<=` in the moved body → the `warning` case goes red |
+| As built | The `<` → `<=` mutation does NOT turn the `warning` case red: the `warning` line runs before the `<` line. It turns the `refill 0, quantity 0` → `ok` case red (`Received: "error"`). A second mutation, deleting the `warning` line, turns the `warning` and fraction cases red, and 2 web tests in `quantityUtils.test.ts` too (so they really test the moved code). The test file has six cases: the five above plus `0 on hand, refill 1` → `error`; the fraction case also checks `1.5 at 1.5` → `warning` |
 | Also | the existing web tests of `getStockStatus` (`apps/web/src/lib/quantityUtils.test.ts`) still pass unchanged — they now test the re-export |
 
-**Task 1a.2 — `isStockStale(lastCheckedAt, days, now)`**
+**Task 1a.2 — `isStockStale(lastCheckedAt, days, now)`** ✅ done
 
 | | |
 |---|---|
@@ -112,7 +113,7 @@ copy.
 | Test first | `apps/server/src/lib/stockStale.test.ts`: null → stale; exactly `days × 24 h` old → NOT stale; 1 ms more → stale; `days = 0.5` (12 h) |
 | Mutation | `>` → `>=` (the "exactly" case goes red); drop the null branch (the null case throws or goes red) |
 
-**Task 1a.3 — `shoppingNeedOf(row)`**
+**Task 1a.3 — `shoppingNeedOf(row)`** ✅ done
 
 | | |
 |---|---|
@@ -120,6 +121,7 @@ copy.
 | Rule (design M11, owner answer 17) | takes `StockFields & StockConfigFields` (the shape `getCurrentQuantity` takes). Returns `null` when `isStockActive(row)` is false, else `'below_refill'` for `getStockStatus` `error`, `'at_refill'` for `warning`, else `null` |
 | Test first | `apps/server/src/lib/shoppingNeed.test.ts`: inactive with 0 on hand → `null`; active below refill → `below_refill`; at refill → `at_refill`; 0 on hand, refill 0, target 3 → `null`; a measurement-tracked item (`targetUnit: 'measurement'`, `amountPerPackage: 500`, packed 1, unpacked 0, refill 600) → `below_refill` (proves it uses `getCurrentQuantity`, not `packed + unpacked`) |
 | Mutation | use `packed + unpacked` instead of `getCurrentQuantity` → the measurement case goes red; drop the `isStockActive` check → the inactive case goes red |
+| As built | The measurement fixture above (refill 600) cannot catch the `packed + unpacked` mutation: that sum is 1, also below 600, so it also gives `below_refill`. The test adds a second check on the same item with refill 1: 500 g is above 1 g (`null`), but the plain sum 1 is at refill (`at_refill`). That line goes red under the mutation. `isStockStale` takes `lastCheckedAt: Date \| null \| undefined`; a caller that holds an ISO string must convert it first |
 
 **Gate.** E2E: none (no behaviour change).
 

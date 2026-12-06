@@ -8,7 +8,10 @@
 // This package has no test runner. The tests for these functions live in
 // `apps/web/src/lib/quantityUtils.test.ts` and
 // `apps/web/src/lib/quantityUtils.integration.test.ts`, and they run against
-// this file through that re-export.
+// this file through that re-export. The rules added for the MCP shopping
+// feature (`getStockStatus`, moved here in its PR 1a, `isStockStale` and
+// `shoppingNeedOf`) also have tests in `apps/server/src/lib/` (stockStatus,
+// stockStale, shoppingNeed), which run in the server suite.
 //
 // (`buildCheckoutLogQuantities` also lived here, moved from
 // `apps/web/src/lib/checkoutQuantities.ts`. No production code called it after
@@ -17,7 +20,10 @@
 //
 // Nothing here may import from `apps/web` or `apps/server`.
 
-import type { StockConfigFields, StockFields } from './index'
+// `isStockActive` is a value import from `./index`, which also re-exports this
+// file. The cycle is safe: `shoppingNeedOf` reads it only when it is called,
+// never while the modules load.
+import { isStockActive, type StockConfigFields, type StockFields } from './index'
 
 // Quantity helpers operate on the whole joined stock shape: the per-location
 // state (StockFields, on ItemStock) plus the global configuration
@@ -48,6 +54,55 @@ export function getCurrentQuantity(item: Stock): number {
   }
   // Tracking in packages (or simple mode): packed + unpacked (both in packages)
   return item.packedQuantity + item.unpackedQuantity
+}
+
+// The app's stock status for an amount on hand and a refill level:
+// - `warning`: exactly at a refill level that is not 0;
+// - `error`: below the refill level;
+// - `ok`: anything else. So 0 on hand with refill 0 is `ok` (owner answer 17
+//   of the MCP shopping brainstorming).
+// Moved here unchanged from `apps/web/src/lib/quantityUtils.ts` (which
+// re-exports it) in MCP shopping PR 1a, so the server can use it.
+export function getStockStatus(
+  quantity: number,
+  refillThreshold: number,
+): 'error' | 'warning' | 'ok' {
+  if (refillThreshold > 0 && quantity === refillThreshold) return 'warning'
+  if (quantity < refillThreshold) return 'error'
+  return 'ok'
+}
+
+const DAY_MS = 86_400_000
+
+// True when a stock amount needs a new check (MCP shopping design, rule M6):
+// nobody checked it yet (`lastCheckedAt` is null or missing), or the last check
+// is MORE than `days × 24 h` before `now`. Exactly `days × 24 h` old is still
+// fresh. `days` may be a fraction: the MCP passes `freshWithinHours / 24`.
+// The web label uses it as is; the MCP's `fresh` field is its negation.
+export function isStockStale(
+  lastCheckedAt: Date | null | undefined,
+  days: number,
+  now: Date,
+): boolean {
+  if (lastCheckedAt == null) return true
+  return now.getTime() - lastCheckedAt.getTime() > days * DAY_MS
+}
+
+export type ShoppingNeed = 'below_refill' | 'at_refill'
+
+// Is this stock row something to buy? (MCP shopping design, rule M11.) Only an
+// item active here can be a need. Then the app's stock status of the current
+// amount decides: `error` is `below_refill`, `warning` is `at_refill`, `ok` is
+// no need (`null`). So 0 on hand with refill 0 is no need: the refill level is
+// not reached (owner answer 17). The amount goes through `getCurrentQuantity`,
+// so an item tracked in measurement compares grams (or ml) with its refill
+// level, not packs.
+export function shoppingNeedOf(row: Stock): ShoppingNeed | null {
+  if (!isStockActive(row)) return null
+  const status = getStockStatus(getCurrentQuantity(row), row.refillThreshold)
+  if (status === 'error') return 'below_refill'
+  if (status === 'warning') return 'at_refill'
+  return null
 }
 
 /**
