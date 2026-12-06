@@ -14,16 +14,54 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 vi.mock('./prisma.js', async () => {
   const { createHouseholdWorld } = await import('../test/householdWorld.js')
   const world = createHouseholdWorld()
-  return { prisma: { ...world.client, $userFake: world.users } }
+  return { prisma: { ...world.client, $userFake: world.users, $world: world } }
 })
 
 import { prisma } from './prisma.js'
 import type { UserFake, UserRow } from '../test/userFake.js'
+import type { HouseholdWorld } from '../test/householdWorld.js'
+import type { AccessTokenRow } from '../test/accessTokenFake.js'
 import type { ClerkEvent } from './clerkWebhook.js'
 import { clerkWebhookHandler, handleClerkEvent } from './clerkWebhook.js'
 import type { ClerkUserJSON } from './userRow.js'
 
 const userFake = (prisma as unknown as { $userFake: UserFake }).$userFake
+const world = (prisma as unknown as { $world: HouseholdWorld }).$world
+
+const TOKEN_TIME = new Date('2026-02-01T00:00:00.000Z')
+
+/** One household, for the tokens' foreign key. No member row. */
+function seedTokenHousehold() {
+  world.reset()
+  world.seedHouseholds({
+    households: [
+      {
+        id: 'hh_1',
+        name: 'One',
+        ownerId: null,
+        ownerGoneAt: null,
+        stockFreshDays: 1,
+        createdAt: TOKEN_TIME,
+        updatedAt: TOKEN_TIME,
+      },
+    ],
+  })
+}
+
+function tokenRow(id: string, userId: string, revokedAt: Date | null): AccessTokenRow {
+  return {
+    id,
+    userId,
+    householdId: 'hh_1',
+    name: id,
+    tokenHash: `hash-${id}`,
+    lastFour: 'AbCd',
+    createdAt: TOKEN_TIME,
+    expiresAt: null,
+    lastUsedAt: null,
+    revokedAt,
+  }
+}
 
 function clerkUser(id: string, extra: Partial<ClerkUserJSON> = {}): ClerkUserJSON {
   return {
@@ -155,6 +193,55 @@ describe('handleClerkEvent', () => {
     const row = userFake.state.rows[0]
     expect(row).toMatchObject({ id: 'user_gone', displayName: 'Deleted user', email: null })
     expect(row?.deletedAt).toBeInstanceOf(Date)
+  })
+
+  it("user.deleted revokes the person's open tokens and keeps an old revokedAt (MCP plan PR 2a)", async () => {
+    // Given user_1 has two open tokens and one revoked long ago, and user_2
+    // has an open token. No household membership: the hand-over finds none.
+    seedTokenHousehold()
+    userFake.reset([storedRow('user_1'), storedRow('user_2')])
+    world.accessTokens.reset([
+      tokenRow('tok-open-1', 'user_1', null),
+      tokenRow('tok-open-2', 'user_1', null),
+      tokenRow('tok-old', 'user_1', TOKEN_TIME),
+      tokenRow('tok-other', 'user_2', null),
+    ])
+
+    // When user.deleted arrives for user_1
+    await handleClerkEvent({ type: 'user.deleted', data: { id: 'user_1' } })
+
+    // Then both open tokens are revoked at the time of deletedAt, the old one
+    // keeps its first revokedAt, and user_2's stays open
+    const deletedAt = userFake.state.rows.find((r) => r.id === 'user_1')?.deletedAt
+    expect(deletedAt).toBeInstanceOf(Date)
+    const byId = Object.fromEntries(world.accessTokens.state.rows.map((r) => [r.id, r.revokedAt]))
+    expect(byId).toEqual({
+      'tok-open-1': deletedAt,
+      'tok-open-2': deletedAt,
+      'tok-old': TOKEN_TIME,
+      'tok-other': null,
+    })
+  })
+
+  it('user.deleted rolls the token revoke back with the rest when the transaction fails', async () => {
+    // Given user_1 has an open token
+    seedTokenHousehold()
+    userFake.reset([storedRow('user_1')])
+    world.accessTokens.reset([tokenRow('tok-open', 'user_1', null)])
+    // And the hand-over, which runs after the token revoke, fails
+    const spy = vi
+      .spyOn(world.client.householdMember, 'findMany')
+      .mockRejectedValue(new Error('boom'))
+
+    // When user.deleted arrives, it throws
+    await expect(handleClerkEvent({ type: 'user.deleted', data: { id: 'user_1' } })).rejects.toThrow(
+      'boom',
+    )
+    spy.mockRestore()
+
+    // Then nothing was written: the token is open and the person not deleted
+    expect(world.accessTokens.state.rows[0]?.revokedAt).toBeNull()
+    expect(userFake.state.rows[0]?.deletedAt).toBeNull()
   })
 
   it('user.deleted with no id writes nothing and does not throw', async () => {
