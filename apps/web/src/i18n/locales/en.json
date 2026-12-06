@@ -327,7 +327,7 @@
       "recipeAmounts_other": "The amounts in {{count}} recipes change too.",
       "itemsHeading": "Items to change",
       "changesAtLocation": "Changes at {{location}} (only this location)",
-      "changesEveryLocation": "Changes to {{heading}} (applies to every location)",
+      "changesEveryLocation": "Changes for every location",
       "andMore_one": "and {{count}} more",
       "andMore_other": "and {{count}} more",
       "conversionsTitle": "Converted amounts",

@@ -1035,23 +1035,27 @@ export function BulkEditDialog({
                       )}
                     </div>
                   )}
-                  {catalogGroups.map((group, index) => (
-                    <div key={group.headingKey}>
+                  {/* ONE group for every setting that applies to every
+                    location (owner text, 2026-12-06: "Changes for every
+                    location" / 「在所有據點的變更」). The fields keep the
+                    form order: Stock Settings, then Advanced. */}
+                  {catalogGroups.length > 0 && (
+                    <div>
                       <SectionHeading
-                        lineAbove={index > 0 || atLocationChanged.length > 0}
+                        lineAbove={atLocationChanged.length > 0}
                         className="text-foreground"
                       >
-                        {t('pantry.bulkEdit.changesEveryLocation', {
-                          heading: t(group.headingKey),
-                        })}
+                        {t('pantry.bulkEdit.changesEveryLocation')}
                       </SectionHeading>
                       <ul className="list-disc pl-5">
-                        {group.fieldKeys.map((key) => (
-                          <li key={key}>{t(key)}</li>
-                        ))}
+                        {catalogGroups.flatMap((group) =>
+                          group.fieldKeys.map((key) => (
+                            <li key={key}>{t(key)}</li>
+                          )),
+                        )}
                       </ul>
                     </div>
-                  ))}
+                  )}
                   {pending && pending.recipeUpdates.length > 0 && (
                     <span className="block">
                       {t('pantry.bulkEdit.recipeAmounts', {

@@ -510,7 +510,7 @@ describe('BulkEditDialog', () => {
     })
     expect(within(confirm).queryByText('Only at Home.')).toBeNull()
     const stockSettings = within(confirm).getByRole('heading', {
-      name: 'Changes to Stock Settings (applies to every location)',
+      name: 'Changes for every location',
     })
     expect(within(confirm).queryByText('In every location.')).toBeNull()
     const itemsHeading = within(confirm).getByRole('heading', {
@@ -831,6 +831,46 @@ describe('BulkEditDialog', () => {
       )
     })
 
+    it('user sees settings from both form sections under ONE "Changes for every location" heading', async () => {
+      const user = userEvent.setup()
+      renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
+      // An Advanced Stock Settings field (the expiration mode) and a Stock
+      // Settings field (Amount per Consume) both change
+      await intoDaysMode(user)
+      await user.type(
+        screen.getByRole('spinbutton', { name: /expires in/i }),
+        '7',
+      )
+      const consume = screen.getByLabelText(/^amount per consume/i)
+      await user.clear(consume)
+      await user.type(consume, '2')
+      await user.click(updateButton())
+
+      const confirm = await screen.findByRole('alertdialog')
+      // One heading, no per-section heading (owner text, 2026-12-06)
+      const heading = within(confirm).getByRole('heading', {
+        name: 'Changes for every location',
+      })
+      expect(
+        within(confirm).getAllByRole('heading', {
+          name: 'Changes for every location',
+        }),
+      ).toHaveLength(1)
+      expect(
+        within(confirm).queryByRole('heading', { name: /Stock Settings/ }),
+      ).toBeNull()
+      // Its list holds the fields of both sections, Stock Settings first
+      const list = heading.nextElementSibling as HTMLElement
+      const fields = within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+      expect(fields).toEqual([
+        'Amount per Consume',
+        'Calculate Expiration based on',
+        'Expires in',
+      ])
+    })
+
     it('an invalid Warning in keeps Update off', async () => {
       const user = userEvent.setup()
       renderDialog({ items: [bulkItem('rice'), bulkItem('salt')] })
@@ -1127,7 +1167,7 @@ describe('BulkEditDialog amounts', () => {
     const confirm = await screen.findByRole('alertdialog')
     // The Stock Settings group is the first thing: no line above it
     const first = within(confirm).getByRole('heading', {
-      name: 'Changes to Stock Settings (applies to every location)',
+      name: 'Changes for every location',
     })
     expect(first).not.toHaveClass('border-t')
     expect(
@@ -1157,7 +1197,7 @@ describe('BulkEditDialog amounts', () => {
       // Then the three headings use the TW text
       for (const name of [
         '在Home的變更（只套用到此據點）',
-        '庫存設定的變更（套用到所有據點）',
+        '在所有據點的變更',
         '要變更的品項',
       ]) {
         expect(

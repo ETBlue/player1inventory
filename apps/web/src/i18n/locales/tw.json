@@ -327,7 +327,7 @@
       "recipeAmounts_other": "{{count}} 個食譜裡的數量也會變更。",
       "itemsHeading": "要變更的品項",
       "changesAtLocation": "在{{location}}的變更（只套用到此據點）",
-      "changesEveryLocation": "{{heading}}的變更（套用到所有據點）",
+      "changesEveryLocation": "在所有據點的變更",
       "andMore_one": "還有 {{count}} 個",
       "andMore_other": "還有 {{count}} 個",
       "conversionsTitle": "換算後的數量",
