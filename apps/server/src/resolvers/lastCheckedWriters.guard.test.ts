@@ -35,7 +35,8 @@ import { describe, expect, it } from 'vitest'
 // out. The per-writer tests check that (task 1b.4): `itemStock.resolver.test.ts`,
 // `item-bulk.resolver.test.ts`, `cart-checkout.resolver.test.ts`,
 // `recipe-consume.resolver.test.ts`, `applyUnitSwitch.resolver.test.ts`,
-// `lib/itemStockWrite.test.ts` and `import-itemStock.resolver.test.ts`.
+// `lib/itemStockWrite.test.ts` and `import-itemStock.resolver.test.ts`, and
+// since PR 1c `itemStock-markChecked.resolver.test.ts`.
 // It reads only `resolvers/*.resolver.ts`, `lib/stockConversions.ts` and
 // `lib/itemStockWrite.ts`. A stock write in another `lib/` file is not seen.
 
@@ -45,6 +46,8 @@ const setsTheCheck: Record<string, string> = {
     'a manual save: now, when the input carries packedQuantity or unpackedQuantity (M2)',
   'resolvers/itemBulk.resolver.ts › bulkUpdateItems #2':
     'the bulk AMOUNT write: now, on every picked row at the location',
+  'resolvers/itemStock.resolver.ts › markStockChecked #1':
+    'a check with no number: now, and nothing else (MCP plan PR 1c, design 6.1)',
   'resolvers/cart.resolver.ts › checkout #1': 'a purchase: now (owner answer 18)',
   'resolvers/recipe.resolver.ts › consumeRecipes #1': 'a cook: now',
   'resolvers/import.resolver.ts › bulkCreateItemStocks #1': "an import: the payload's value, or null (design 5.5)",

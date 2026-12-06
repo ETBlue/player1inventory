@@ -80,6 +80,9 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   consumeRecipes: { kinds: ['STOCK', 'LOG', 'CATALOG'] },
   bulkCreateItemStocks: { kinds: ['STOCK'] },
   bulkUpsertItemStocks: { kinds: ['STOCK'] },
+  // MCP plan PR 1c, task 1c.2. Only when at least one row was marked. No
+  // LOG: a check writes no inventory log.
+  markStockChecked: { kinds: ['STOCK'] },
   bulkCreateInventoryLogs: { kinds: ['LOG'] },
   bulkUpsertInventoryLogs: { kinds: ['LOG'] },
 

@@ -56,6 +56,13 @@ extend type Mutation {
   # recipes still hold OLD-unit numbers — mixed units, silently, with nothing
   # surfaced to the user.
   applyUnitSwitch(input: ApplyUnitSwitchInput!): Item!
+  # Records "the stock status of these items at this location was checked
+  # now", without changing any number (design 2026-12-06 MCP shopping, M1,
+  # section 6.1). Location role `participant`. Every id must be an item of
+  # the location's household. An item with no stock row at the location is
+  # skipped, not created. Returns the rows it marked. 1 to 200 ids
+  # (MAX_BULK_ITEMS), else BAD_USER_INPUT with reason BULK_LIMIT.
+  markStockChecked(locationId: ID!, itemIds: [ID!]!): [ItemStock!]!
 }
 
 # One stocked location whose tracked quantities the switch moves. `quantities`

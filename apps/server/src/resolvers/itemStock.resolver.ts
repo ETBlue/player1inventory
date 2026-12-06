@@ -1,5 +1,7 @@
+import { GraphQLError } from 'graphql'
 import { STOCK_COUNT_LOG_KEY, stockCountChange } from '@p1i/types'
 import { requireAuth } from '../context.js'
+import { BULK_LIMIT, MAX_BULK_ITEMS } from '../lib/bulkLimits.js'
 import {
   householdOfLocation,
   locationIdsWithRole,
@@ -315,6 +317,34 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       if (deleted.cartItems > 0) kinds.push('CART')
       await publishChange(ctx, kinds, [{ locationId }])
       return true
+    },
+
+    // "The stock status of these items at this location was checked now"
+    // (MCP design 2026-12-06, M1 and 6.1; plan PR 1c, task 1c.1). It writes
+    // `lastCheckedAt` and nothing else: no number moves, so no inventory log
+    // is written (a check is not a stock movement).
+    //
+    // Every check runs before the write, so a refusal writes nothing:
+    //   1. `participant` at the location (a viewer may not state amounts);
+    //   2. 1 to `MAX_BULK_ITEMS` ids (BAD_USER_INPUT, `BULK_LIMIT`);
+    //   3. every id is an item of the location's household. Another
+    //      household's item is FORBIDDEN, an unknown id BAD_USER_INPUT.
+    // An item with no stock row here is skipped, not created: the `where`
+    // matches only existing rows. `locationId` in the `where` keeps the same
+    // item's rows at other locations as they are.
+    markStockChecked: async (_, { locationId, itemIds }, ctx) => {
+      requireAuth(ctx)
+      await requireLocationRole(ctx, locationId, 'participant')
+      if (itemIds.length === 0 || itemIds.length > MAX_BULK_ITEMS) {
+        throw new GraphQLError(`Pick 1 to ${MAX_BULK_ITEMS} items.`, {
+          extensions: { code: 'BAD_USER_INPUT', reason: BULK_LIMIT },
+        })
+      }
+      await requireLocationItems(ctx, locationId, itemIds)
+      const where = { locationId, itemId: { in: [...itemIds] } }
+      await prisma.itemStock.updateMany({ where, data: { lastCheckedAt: new Date() } })
+      const rows = await prisma.itemStock.findMany({ where, orderBy: { itemId: 'asc' } })
+      return (rows as unknown as PrismaItemStock[]).map(toGraphQL)
     },
 
     // One unit switch, all-or-nothing. The cloud counterpart of local's
