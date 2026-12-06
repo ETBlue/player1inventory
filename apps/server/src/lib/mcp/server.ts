@@ -1,0 +1,185 @@
+import { type CallToolResult, McpServer } from '@modelcontextprotocol/server'
+import * as z from 'zod/v4'
+import type { McpAuth } from '../mcpAuth.js'
+import { errorCode } from '../mcpAuth.js'
+import { mcpContext } from './context.js'
+import { runQuery } from './runQuery.js'
+import { type QueryRunner, ToolError } from './shared.js'
+import { getCarts } from './tools/getCarts.js'
+import {
+  FRESH_WITHIN_HOURS_MAX,
+  FRESH_WITHIN_HOURS_MIN,
+  getShoppingNeeds,
+} from './tools/getShoppingNeeds.js'
+import { listLocations } from './tools/listLocations.js'
+import { listVendors } from './tools/listVendors.js'
+
+// The MCP server of one HTTP request (MCP plan PR 2b, tasks 2b.5 and 2b.7;
+// design docs/global/mcp/2026-12-06-mcp-shopping-design.md, sections 9.4 and
+// 9.5). `createMcpHandler` (lib/mcp/handler.ts) calls `buildMcpServer` once
+// per request, with the caller `lib/mcpAuth.ts` checked. Nothing is kept
+// between requests.
+//
+// ── ERRORS ──
+//
+// - A `ToolError` (a refusal the tool gives on purpose) → its message.
+// - A GraphQL error with code `FORBIDDEN`, `NO_HOUSEHOLD` or
+//   `BAD_USER_INPUT` → a short English message.
+// - Anything else → "Internal error". It is logged by its name and code
+//   only: a Prisma message can hold the database host.
+// Every error answer is `isError: true`, so the agent sees it as the tool's
+// answer, not as a broken connection.
+//
+// ── LOGGING ──
+//
+// One line per tool call: tool name, token id, person id, duration, result
+// (`ok` or a code). Never the token, never the `Authorization` header, never
+// a tool's answer (it holds item names).
+
+export const SERVER_INFO = { name: 'player1inventory', version: '1.0.0' } as const
+
+/** The four tools, by name. All read-only. */
+export const TOOL_NAMES = ['list_locations', 'list_vendors', 'get_carts', 'get_shopping_needs'] as const
+export type ToolName = (typeof TOOL_NAMES)[number]
+
+const KNOWN_CODES: Record<string, string> = {
+  FORBIDDEN: 'This token is not allowed to read that.',
+  NO_HOUSEHOLD: 'This token has no household to read.',
+  BAD_USER_INPUT: 'The input was refused.',
+}
+
+/** The `extensions.code` of a GraphQL error, read by shape (no `instanceof`). */
+function graphqlCode(err: unknown): string | undefined {
+  const code = (err as { extensions?: { code?: unknown } } | null)?.extensions?.code
+  return typeof code === 'string' ? code : undefined
+}
+
+/** The tool answer for a value: JSON text and the same object as `structuredContent`. */
+export function okResult(value: object): CallToolResult {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(value) }],
+    structuredContent: value as Record<string, unknown>,
+  }
+}
+
+/** The tool answer for an error, and the code to log. */
+export function errorResult(err: unknown): { result: CallToolResult; code: string } {
+  if (err instanceof ToolError) {
+    return { result: { isError: true, content: [{ type: 'text', text: err.message }] }, code: 'TOOL_ERROR' }
+  }
+  const code = graphqlCode(err)
+  if (code !== undefined && KNOWN_CODES[code]) {
+    return { result: { isError: true, content: [{ type: 'text', text: KNOWN_CODES[code] }] }, code }
+  }
+  return {
+    result: { isError: true, content: [{ type: 'text', text: 'Internal error' }] },
+    code: `INTERNAL ${errorCode(err)}`,
+  }
+}
+
+/** What `buildMcpServer` needs. Tests swap the query runner and the clock. */
+export interface McpServerDeps {
+  /** Builds the query runner of one tool call. Default: `runQuery` with `mcpContext`. */
+  queryRunner?: (auth: McpAuth) => QueryRunner
+  now?: () => Date
+}
+
+function defaultRunner(auth: McpAuth): QueryRunner {
+  // A new context, so a new request cache, per tool call.
+  const ctx = mcpContext(auth)
+  return (document, variables) => runQuery(ctx, document, variables)
+}
+
+/** Run one tool call: answer, error mapping and the one log line. */
+async function callTool(
+  name: ToolName,
+  auth: McpAuth,
+  deps: McpServerDeps,
+  run: (query: QueryRunner) => Promise<object>,
+): Promise<CallToolResult> {
+  const started = Date.now()
+  let result: CallToolResult
+  let code = 'ok'
+  try {
+    result = okResult(await run((deps.queryRunner ?? defaultRunner)(auth)))
+  } catch (err) {
+    ;({ result, code } = errorResult(err))
+  }
+  console.log(
+    `mcp tool=${name} token=${auth.tokenId} user=${auth.userId} ms=${Date.now() - started} result=${code}`,
+  )
+  return result
+}
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+
+const LOCATION_ID = z
+  .string()
+  .min(1)
+  .describe('A location id from list_locations. Default: the location the person used last.')
+const VENDOR_ID = z.string().min(1).describe('A vendor id from list_vendors.')
+
+/** A new MCP server with the four tools, for the caller `auth`. */
+export function buildMcpServer(auth: McpAuth, deps: McpServerDeps = {}): McpServer {
+  const server = new McpServer(SERVER_INFO)
+  const now = deps.now ?? (() => new Date())
+
+  server.registerTool(
+    'list_locations',
+    {
+      title: 'List locations',
+      description:
+        'The locations of the household this token reads (a home, an office, ...), with your role on each, and the default location.',
+      inputSchema: z.object({}),
+      annotations: READ_ONLY,
+    },
+    () => callTool('list_locations', auth, deps, (query) => listLocations(query)),
+  )
+
+  server.registerTool(
+    'list_vendors',
+    {
+      title: 'List vendors',
+      description: 'The shops of the household, with their names in English and in Chinese (Taiwan).',
+      inputSchema: z.object({}),
+      annotations: READ_ONLY,
+    },
+    () => callTool('list_vendors', auth, deps, (query) => listVendors(query)),
+  )
+
+  server.registerTool(
+    'get_carts',
+    {
+      title: 'Get carts',
+      description:
+        'What is in the shopping carts at one location, one cart per vendor ("vendor": null is the cart with no vendor). Amounts are in packages.',
+      inputSchema: z.object({ locationId: LOCATION_ID.optional(), vendorId: VENDOR_ID.optional() }),
+      annotations: READ_ONLY,
+    },
+    (input) => callTool('get_carts', auth, deps, (query) => getCarts(query, input)),
+  )
+
+  server.registerTool(
+    'get_shopping_needs',
+    {
+      title: 'Get shopping needs',
+      description:
+        'The items that are low or empty at one location, by the app stock rules. "fresh" says whether the amount was checked within freshWithinHours. With vendorId: three groups (in this cart, low and sold here, low with no vendor set).',
+      inputSchema: z.object({
+        locationId: LOCATION_ID.optional(),
+        vendorId: VENDOR_ID.optional(),
+        freshWithinHours: z
+          .number()
+          .int()
+          .min(FRESH_WITHIN_HOURS_MIN)
+          .max(FRESH_WITHIN_HOURS_MAX)
+          .optional()
+          .describe('How old a stock check may be and still count as fresh. Default: the household setting.'),
+      }),
+      annotations: READ_ONLY,
+    },
+    (input) => callTool('get_shopping_needs', auth, deps, (query) => getShoppingNeeds(query, input, now())),
+  )
+
+  return server
+}
