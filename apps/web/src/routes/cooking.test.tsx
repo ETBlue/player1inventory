@@ -102,6 +102,20 @@ describe('Use (Cooking) Page', () => {
     })
   })
 
+  it('user can open the recipe settings list from the Cooking top bar', async () => {
+    // Given a recipe exists
+    await createRecipe({ name: 'Pasta Dinner' })
+
+    // When user opens Cooking
+    renderPage()
+    await screen.findByText('Pasta Dinner')
+
+    // Then the top bar has a "Manage recipes" link to the recipe list
+    expect(
+      screen.getByRole('link', { name: 'Manage recipes' }),
+    ).toHaveAttribute('href', '/settings/household/recipes')
+  })
+
   it('Done and Cancel buttons are disabled when no recipes are checked', async () => {
     // Given a recipe exists
     await createRecipe({ name: 'Pasta' })
