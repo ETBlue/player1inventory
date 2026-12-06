@@ -77,7 +77,7 @@ Plan: `docs/global/permissions/2026-11-20-households-plan-h6.md`, Task J.6. Hook
 | loading | the spinner |
 | any other error, or no data | `loadError` and **Retry** (`refetch`) |
 | rows | `ActivityList`, then **Load more** while `hasMore`, off while `isLoadingMore`. A failed page shows `loadMoreError` (role `status`) and the rows stay; **Load more** tries again |
-| no rows | `empty`: "Nothing has happened here yet." |
+| no rows | `empty`: "Nothing has happened in this household yet." |
 
 - After "Load more", focus moves to the first new row, because the button may be gone (end of the log). An empty page moves focus to the page heading.
 - The sidebar and the mobile accordion list the page only for `canReadActivity`. The server is the real check.
