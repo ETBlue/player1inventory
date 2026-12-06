@@ -4,20 +4,31 @@
 # check, so running the suites there is pure waste — and since root `pnpm test`
 # now covers web + server, that waste is ~50s per branch cleanup.
 #
-# Fail-safe: skip ONLY when refs were read and every one was a deletion. If
-# stdin is empty (hook invoked by hand, or a git that sends nothing), fall
-# through and run the checks.
+# The branch `pr-screenshots` holds only PR screenshots (images, never code;
+# see scripts/pr-screenshots.sh). The checks test nothing there, so a push
+# whose every update goes to `refs/heads/pr-screenshots` skips them too.
+# We look at the REMOTE ref: `git push origin HEAD:pr-screenshots` sends the
+# local ref as `HEAD`. Deletions may be mixed in. One update to any other
+# branch runs the checks.
+#
+# Fail-safe: skip ONLY when refs were read and every one was a deletion or an
+# update of `pr-screenshots`. If stdin is empty (hook invoked by hand, or a
+# git that sends nothing), fall through and run the checks.
 saw_ref=0
-has_updates=0
-while read -r _local_ref local_sha _remote_ref _remote_sha; do
+has_code_updates=0
+while read -r _local_ref local_sha remote_ref _remote_sha; do
   saw_ref=1
   case "$local_sha" in
-    *[!0]*) has_updates=1 ;;
+    *[!0]*)
+      if [ "$remote_ref" != "refs/heads/pr-screenshots" ]; then
+        has_code_updates=1
+      fi
+      ;;
   esac
 done
 
-if [ "$saw_ref" -eq 1 ] && [ "$has_updates" -eq 0 ]; then
-  echo "pre-push: only ref deletions — nothing to verify, skipping checks"
+if [ "$saw_ref" -eq 1 ] && [ "$has_code_updates" -eq 0 ]; then
+  echo "pre-push: only ref deletions or pr-screenshots images — nothing to verify, skipping checks"
   exit 0
 fi
 
