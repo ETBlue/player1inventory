@@ -131,7 +131,7 @@ copy.
 
 ### PR 1b — the `lastCheckedAt` field (`feature/mcp-1b-last-checked-field`)
 
-**Task 1b.1 — migration and Prisma field**
+**Task 1b.1 — migration and Prisma field** ✅ done (code; the run is owed, see As built)
 
 | | |
 |---|---|
@@ -140,8 +140,9 @@ copy.
 | Run | `pnpm --filter server verify:migration` (read `apps/server/prisma/CLAUDE.md`, *Verifying a migration against real SQL*, first: it is destructive on the test database and needs the owner's consent in real time) |
 | Mutation | drop `AND s."locationId" = l."locationId"` from the `WHERE` → row (b) goes red; `MIN` instead of `MAX` → row (a) goes red |
 | Then | `pnpm --filter server e2e:db:migrate` |
+| As built | Migration `20261207000000_add_item_stock_last_checked_at`, in the `last` group of `scripts/migrationDeploys.ts` (17 entries). `assertLastCheckedBackfill` runs THIRD after the last deploy (after `assertItemStockIsActive`). Row (a) also has a log of the same item at ANOTHER location that is newer than both of its own logs, so a backfill without the location key fails on (a) too. Two more checks: every stock row of the fixture against `max("occurredAt")` of its own item and location, and a row inserted after the deploy reads `NULL`. **`verify:migration` was NOT run by the subagent** (it wipes the test database; owner consent needed). The main session runs it and the two mutations. `e2e:db:migrate` was run (local E2E database only) |
 
-**Task 1b.2 — the types and `toGraphQL`**
+**Task 1b.2 — the types and `toGraphQL`** ✅ done
 
 | | |
 |---|---|
@@ -150,8 +151,9 @@ copy.
 | **Trap (Date → epoch)** | without the explicit `toISOString()`, graphql-js 16's String serializer calls `valueOf()` on the `Date` and sends the epoch milliseconds as text, with no error |
 | Test first | in `apps/server/src/resolvers/itemStock.resolver.test.ts`: `itemStocks` on a `stockFake` row with `lastCheckedAt: new Date('2026-12-01T08:00:00.000Z')` answers exactly `'2026-12-01T08:00:00.000Z'`; a row with `null` answers `null`. Add `lastCheckedAt?: Date \| null` to `FakeStock` in `apps/server/src/test/stockFake.ts` and to the fake's allowed data keys (the fake applies no default: a writer that forgets the key leaves it absent) |
 | Mutation | remove the `toISOString()` line → the test sees `"1764576000000"` and goes red |
+| As built | The epoch text for `2026-12-01T08:00:00.000Z` is `"1796112000000"`, not `"1764576000000"` (that is 2025-12-01T08:00Z). The mutation went red with `"1796112000000"`. `stockFake` also refuses a `lastCheckedAt` that is not a `Date` or `null` (needed by task 1b.6) |
 
-**Task 1b.3 — `StockWrite.lastCheckedAt` in `writeStock`**
+**Task 1b.3 — `StockWrite.lastCheckedAt` in `writeStock`** ✅ done
 
 | | |
 |---|---|
@@ -159,7 +161,7 @@ copy.
 | Test first | `apps/server/src/lib/itemStockWrite.test.ts`: a create with `lastCheckedAt` stores it; a create without stores `null` (not absent); an update without the key leaves an OLD value (`2026-01-01`) untouched |
 | Mutation | drop the `create` line → "stores null" goes red (the fake leaves the key absent) |
 
-**Task 1b.4 — the writers that set the check**
+**Task 1b.4 — the writers that set the check** ✅ done
 
 One test per writer, in its existing test file. **Every "left alone" test uses a fixture
 with an OLD `lastCheckedAt` (for example `2026-01-01`), never `null`.** With `null`, "left
@@ -174,7 +176,15 @@ alone" and "written as null" look the same, so the test proves nothing.
 | `applyUnitSwitch`, `applyShelfFilterPicks` conversions | `lib/stockConversions.ts` `writeStockConversions` | no change | `itemStock.resolver.test.ts` (unit switch) with an OLD value: stays | pass `lastCheckedAt: now` in `writeStockConversions` → red |
 | copy-on-add | `ensureStockAtLocation` | no change (creates with `null`) | `itemStockWrite.test.ts`: a copied row opens with `null` even when the source row has a value | copy `source.lastCheckedAt` → red |
 
-**Task 1b.5 — the writers guard**
+As built (1b.4):
+
+- **copy-on-add needed a change.** "No change (creates with `null`)" is true in Postgres, but the fakes apply no default: the copied row had NO `lastCheckedAt` key and the test failed with `expected undefined to be null`. `ensureStockAtLocation` now writes `lastCheckedAt: null` explicitly, like `isActive: true`. The mutation `source?.lastCheckedAt ?? null` went red.
+- The unit switch test is in `applyUnitSwitch.resolver.test.ts` (where the `applyUnitSwitch` tests live), not `itemStock.resolver.test.ts`.
+- The checkout tests are in `cart-checkout.resolver.test.ts`.
+- `consumeRecipes` uses server time (`new Date()`, like `lastCookedAt`), not the input's `occurredAt`.
+- `bulkUpdateItems`: the amount write spreads `{ ...stockData, lastCheckedAt: new Date() }` into its `updateMany`; `stockData` itself is unchanged.
+
+**Task 1b.5 — the writers guard** ✅ done
 
 | | |
 |---|---|
@@ -182,8 +192,9 @@ alone" and "written as null" look the same, so the test proves nothing.
 | What | reads `resolvers/*.resolver.ts`, `lib/stockConversions.ts` and `lib/itemStockWrite.ts` as text, finds every `writeStock(` call and every `itemStock.updateMany(` / `itemStock.create(` / `itemStock.upsert(`, and compares the list of (file, enclosing function) with two hand-kept lists: `setsTheCheck` and `doesNotSetTheCheck` (each entry with a one-line reason). An unlisted call fails with its file and line. Its header says what it cannot see: whether a listed call really passes the key (the per-writer tests of 1b.4 check that) |
 | Test first | the guard itself: with the lists empty it fails naming each call (that is the red run) |
 | Mutation | add a dummy `writeStock(` call to a resolver → red, naming it |
+| As built | A write is named `<file> › <function> #<n>` (the n-th write in that function), not (file, function): `bulkUpdateItems` has two `updateMany` calls, one sets the check and one does not. It also matches `itemStock.update(` and `itemStock.createMany(`. 10 writes found: 7 in `setsTheCheck` (including `writeStock`'s own upsert and the two imports, which write the payload's value), 3 in `doesNotSetTheCheck`. A control test fails if 5 or fewer writes are found. The dummy `writeStock(` in `shelf.resolver.ts` went red as `resolvers/shelf.resolver.ts › dummyStockWriter #1` |
 
-**Task 1b.6 — imports carry the field**
+**Task 1b.6 — imports carry the field** ✅ done
 
 | | |
 |---|---|
@@ -191,6 +202,7 @@ alone" and "written as null" look the same, so the test proves nothing.
 | **Trap (`...quantities`)** | both writers destructure `{ id, itemId, locationId, createdAt, updatedAt, dueDate, isActive, ...quantities }` and spread `quantities` into Prisma. Add `lastCheckedAt` to the destructuring and write `lastCheckedAt: lastCheckedAt ? new Date(lastCheckedAt) : null` yourself. Left in `quantities`, the raw string reaches Prisma |
 | Test first | `import-itemStock.resolver.test.ts`: a payload with `'2026-11-01T00:00:00.000Z'` stores a `Date` equal to it; a payload without the key stores `null`; the same for the upsert path over an existing row with an OLD value (an older backup without the field sets `null`; the web fills it before sending, task 4a.4) |
 | Mutation | remove the key from the destructuring → the stored value is a string (the `stockFake` must compare with `instanceof Date`; add that check to the fake if it does not refuse a string for a date column) |
+| As built | The fake check was added in task 1b.2. The mutation (key out of the destructuring, and the two explicit lines removed) made all 7 new tests red, with `ItemStock.lastCheckedAt must be a Date or null; got string "2026-11-01T00:00:00.000Z"` |
 
 **Gate.** Then E2E by path: `item-stock-input`, `item-stock-pager`, `quick-edit-stock-settings`,
 `bulk-edit-items`, `bulk-update-items-api`, `shopping`, `cooking`, `settings/import-export-cloud`
