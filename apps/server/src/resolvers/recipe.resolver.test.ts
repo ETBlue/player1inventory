@@ -141,7 +141,7 @@ function seedWorld(
     id,
     name: `${id} name`,
     ownerId,
-    ownerGoneAt: null,
+    ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T,
     updatedAt: T,
   })

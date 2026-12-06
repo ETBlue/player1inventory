@@ -215,7 +215,7 @@ exception); the header comment of `lib/itemStockWrite.ts`; `docs/INDEX.md` row s
 
 ### PR 1c — "Mark as checked" and the setting (`feature/mcp-1c-mark-checked-and-setting`)
 
-**Task 1c.1 — `markStockChecked`**
+**Task 1c.1 — `markStockChecked`** ✅ done
 
 | | |
 |---|---|
@@ -223,16 +223,18 @@ exception); the header comment of `lib/itemStockWrite.ts`; `docs/INDEX.md` row s
 | Order of checks | `requireAuth`; `requireLocationRole(ctx, locationId, 'participant')`; count 1 to `MAX_BULK_ITEMS` (`BAD_USER_INPUT`, `reason: BULK_LIMIT`); `requireLocationItems(ctx, locationId, itemIds)`; then ONE `updateMany` with `where: { locationId, itemId: { in } }`, then `findMany` with the same `where` |
 | Test first | new `apps/server/src/resolvers/itemStock-markChecked.resolver.test.ts`, with `stockFake` + `householdFake` (a `householdWorld`): viewer → `FORBIDDEN` and no write; another household's item → `FORBIDDEN` and no write (assert the rows' values are unchanged); 0 and 201 ids → `BAD_USER_INPUT`; an item not stocked here → skipped, not created; fixture with the SAME item at another location holding an OLD value → keeps it |
 | Mutation | drop `requireLocationRole` → viewer test red; drop `locationId` from the `where` → the other-location row changes, red |
+| As built | Both mutations went red (viewer: `expected undefined to be 'FORBIDDEN'`; no `locationId`: 4 tests red, the GARAGE row read `2026-12-…` instead of `2026-01-01`). Two more went red: the `updateMany` moved above `requireLocationItems` (the other-household test), and the limit off by one (`> MAX_BULK_ITEMS + 1`: the 201 ids test). `BULK_LIMIT` moved to `lib/bulkLimits.ts` too, not only `MAX_BULK_ITEMS`. The test file needs no `stockFake` + `householdFake` pair: `householdWorld` holds both, plus `ownedRowFake` for `Item`. **The plan missed the PR 1b guard:** `lastCheckedWriters.guard.test.ts` failed on the new `updateMany` until `itemStock.resolver.ts › markStockChecked #1` was added to `setsTheCheck`. The `findMany` answers in `itemId` order. The live-guard entry went into this task's commit, so each commit stays green. A cloud E2E spec, `stock-checked-api.spec.ts`, runs it on real SQL (no spec reached it otherwise); with `locationId` dropped from the `where` it went red (`Expected length: 1, Received length: 2`) |
 
-**Task 1c.2 — its live event**
+**Task 1c.2 — its live event** ✅ done
 
 | | |
 |---|---|
 | Files | `itemStock.resolver.ts`: after the write, `if (count > 0) await publishChange(ctx, ['STOCK'], [{ locationId }])`. `live-publish.guard.test.ts`: `markStockChecked: { kinds: ['STOCK'] }` in `publishes` |
 | Test first | `stock-live-publish.resolver.test.ts`: one `STOCK` event for the location after a mark; none when no row matched |
 | Mutation | remove the publish → red; remove `count > 0` → the "none" test red |
+| As built | Red first with no publish (`expected [] to deeply equal [ { kind: 'STOCK', … } ]`). `count >= 0` instead of `count > 0`: "publishes nothing when no row matched" went red. Two more tests: the event carries the LOCATION's household (`LOC_SECOND` → `hh_second`), and a refused viewer publishes nothing |
 
-**Task 1c.3 — `Household.stockFreshDays` and `setStockFreshDays`**
+**Task 1c.3 — `Household.stockFreshDays` and `setStockFreshDays`** ✅ done
 
 | | |
 |---|---|
@@ -241,11 +243,21 @@ exception); the header comment of `lib/itemStockWrite.ts`; `docs/INDEX.md` row s
 | Test first | `household.resolver.test.ts`: member → `FORBIDDEN`; manager → saved; 0, 366, 1.5 → `BAD_USER_INPUT`; same value → no write and no event; `household` answers the value. `live-publish.guard.test.ts`: `setStockFreshDays: { kinds: ['CATALOG'] }` |
 | Mutation | role `'member'` → the member test goes red; drop the integer check → 1.5 goes red |
 | Then | `verify-migration.ts`: the column exists, existing households read `1`. `pnpm --filter server e2e:db:migrate` |
+| As built | Migration `20261208000000_add_household_stock_fresh_days`, in the `last` group of `scripts/migrationDeploys.ts` (18 entries); its SQL matches `prisma migrate diff` from the old schema. **"Drop the integer check → 1.5 goes red" cannot work:** `days: Int!` refuses `1.5` with `BAD_USER_INPUT` before any resolver runs, so the resolver has no integer check (it would be dead code) and the 1.5 test passed before the resolver existed. The range check carries `reason: STOCK_FRESH_DAYS_RANGE`; the range and default are `STOCK_FRESH_DAYS_MIN/MAX/DEFAULT` in `@p1i/types` (for PR 4d). Mutations, each red: role `'member'` (2 member tests); `>=` on the max (the 365 test); the same-value branch removed (`update` was called once); `stockFreshDays` dropped from the `household` query's `select` (2 tests); the explicit write in `createHouseholdFor` removed (first sign-in). **The plan missed four things.** (1) `householdFake` IGNORED `select` on `Household`, so "the `household` query selects it" could not be tested; it now applies `select` (relation keys throw), with 4 tests of its own. (2) `householdAnswer` was already called by SIX resolvers (`household`, `renameHousehold`, `setActiveHousehold`, `createHousehold`, `joinHousehold`, `acceptOwnershipOffer`), and all of them answer `Household!`; it now requires `stockFreshDays`, so each selects it. (3) `createHouseholdFor` (first sign-in, `createHousehold`) must write `stockFreshDays: 1` itself, as the fake applies no default. (4) 16 test files build `Household` rows by hand; `tsc` named them, and each got `stockFreshDays: 1`. "Same value → no write" cannot be read from `updatedAt`: `lockHouseholdOrForbid` writes `updatedAt`. The test spies on `household.update`. In `verify-migration.ts`, four `Household` reads that run BEFORE the last deploy got a `select` (the P2022 trap of `apps/server/prisma/CLAUDE.md`). The subagent did not run `verify:migration` (it wipes the test database). The main session ran it on 2026-12-07 with the owner's consent: "Migration verified.", 372 lines `ok`; the mutation `DEFAULT 2` went red (`defaults to 1 (read: 2)`); a clean run after it left the test database migrated. `e2e:db:migrate` was run (local E2E database only) |
 
 **Gate.** E2E by path: `live-pantry` (`cloud`), `settings-global-pages` (`local`, `cloud`).
+As built: also `item-stock-input` (`local`, `cloud`), `household-invites`, `household-ownership`,
+`household-switch` (`cloud`: their resolvers now select `stockFreshDays`), and the new
+cloud-only `stock-checked-api.spec.ts` (neither mutation has a UI, so no other spec reaches
+them on real SQL).
 
 **Docs (1c):** root `CLAUDE.md` *Live updates* needs no line (the guard list is the record).
 `apps/web/src/routes/settings/CLAUDE.md` is NOT touched yet (no UI).
+As built: three docs did change. `apps/server/prisma/CLAUDE.md` (18 entries, the new
+migration under the constant-default case and the four pre-deploy `Household` reads);
+`docs/global/permissions/2026-12-06-live-updates-as-built.md` (the guard count moved from
+86 / 79 / 7 to 88 / 81 / 7, and the two kinds rows); `e2e/CLAUDE.md` (the cloud list is 57
+files; it said 53, already stale at 56 on `develop`).
 
 ---
 

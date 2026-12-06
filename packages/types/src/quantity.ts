@@ -88,6 +88,13 @@ export function isStockStale(
   return now.getTime() - lastCheckedAt.getTime() > days * DAY_MS
 }
 
+// The household setting "stock status stays fresh for N days" (MCP shopping
+// design, rule M5): a whole number from 1 to 365, 1 by default. The server's
+// `setStockFreshDays` refuses any other value; the cloud column defaults to 1.
+export const STOCK_FRESH_DAYS_MIN = 1
+export const STOCK_FRESH_DAYS_MAX = 365
+export const STOCK_FRESH_DAYS_DEFAULT = 1
+
 export type ShoppingNeed = 'below_refill' | 'at_refill'
 
 // Is this stock row something to buy? (MCP shopping design, rule M11.) Only an

@@ -77,6 +77,10 @@ export const MIGRATION_DEPLOYS = [
     // step of its own either. Its one backfill UPDATE reads "InventoryLog",
     // and seedLastCheckedBackfill in verify-migration.ts writes the stock
     // rows and logs it needs before this deploy.
+    // add_household_stock_fresh_days (MCP plan PR 1c, task 1c.3) needs no
+    // seed step of its own: one NOT NULL column with DEFAULT 1. Its "an old
+    // household reads 1" check uses the "Household" rows the earlier seed
+    // steps already wrote (households H3a's backfill makes them).
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -91,6 +95,7 @@ export const MIGRATION_DEPLOYS = [
       '20261126000000_add_item_stock_is_active',
       '20261130000000_add_catalog_names',
       '20261207000000_add_item_stock_last_checked_at',
+      '20261208000000_add_household_stock_fresh_days',
     ],
   },
 ] as const

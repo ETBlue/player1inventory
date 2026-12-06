@@ -126,15 +126,20 @@ async function myOfferAfterLock(
 
 /**
  * A `Household` answer. `hasOwner` and `pendingTransfer` are filled by the
- * field resolvers below, so a resolver returns only these three. The cast
+ * field resolvers below, so a resolver returns only these four. The cast
  * says so: the generated type lists every field of the GraphQL type.
+ *
+ * `stockFreshDays` is required here (MCP plan PR 1c), so every resolver that
+ * answers a `Household` must select the column. `Household.stockFreshDays`
+ * is `Int!`: an answer without it fails the whole field.
  */
 export function householdAnswer(row: {
   id: string
   name: string
   role: Household['role']
+  stockFreshDays: number
 }): Household {
-  return { id: row.id, name: row.name, role: row.role } as Household
+  return { id: row.id, name: row.name, role: row.role, stockFreshDays: row.stockFreshDays } as Household
 }
 
 export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Household'> = {
@@ -281,7 +286,7 @@ export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
         const saved = await tx.household.update({
           where: { id: householdId },
           data: { ownerId: callerId, ownerGoneAt: null },
-          select: { id: true, name: true },
+          select: { id: true, name: true, stockFreshDays: true },
         })
         // Every offer of the household goes: the first accept wins.
         await tx.ownershipOffer.deleteMany({ where: { householdId } })
@@ -295,7 +300,7 @@ export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
         return saved
       })
       await publishHouseholdChange(ctx, ['LOCATION'], householdId)
-      return householdAnswer({ id: household.id, name: household.name, role: 'owner' })
+      return householdAnswer({ ...household, role: 'owner' })
     },
 
     // Only the offer's person. Deletes it. When it was the last hand-over

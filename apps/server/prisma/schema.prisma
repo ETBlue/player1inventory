@@ -463,6 +463,12 @@ model Household {
   ownerId     String?
   owner       User?     @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   ownerGoneAt DateTime?
+  // How many days a stock status stays fresh: a stock row not checked for
+  // longer shows a label (MCP design 2026-12-06, M5 and section 7). 1 to 365,
+  // checked by `setStockFreshDays`. Every writer still writes it itself: the
+  // Prisma fakes apply no default (prisma/CLAUDE.md, the "NOT NULL with a
+  // constant default" section).
+  stockFreshDays Int    @default(1)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

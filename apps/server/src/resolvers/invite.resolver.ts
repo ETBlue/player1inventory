@@ -417,12 +417,12 @@ export const inviteResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
 
         const household = await tx.household.findUnique({
           where: { id: householdId },
-          select: { id: true, name: true },
+          select: { id: true, name: true, stockFreshDays: true },
         })
         // Unreachable: the household lock above found this row, and the
         // `deleteMany` cannot match it (it is not in `otherIds`).
         if (!household) throw new Error('joinHousehold: the joined household is gone')
-        return { id: household.id, name: household.name, role: row.householdRole }
+        return { ...household, role: row.householdRole }
         // See `HOUSEHOLD_MOVE_TIMEOUT_MS`: an E2E join once took 5064 ms
         // against the 5 s default.
       }, { timeout: HOUSEHOLD_MOVE_TIMEOUT_MS }))

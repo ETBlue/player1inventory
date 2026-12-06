@@ -80,6 +80,9 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   consumeRecipes: { kinds: ['STOCK', 'LOG', 'CATALOG'] },
   bulkCreateItemStocks: { kinds: ['STOCK'] },
   bulkUpsertItemStocks: { kinds: ['STOCK'] },
+  // MCP plan PR 1c, task 1c.2. Only when at least one row was marked. No
+  // LOG: a check writes no inventory log.
+  markStockChecked: { kinds: ['STOCK'] },
   bulkCreateInventoryLogs: { kinds: ['LOG'] },
   bulkUpsertInventoryLogs: { kinds: ['LOG'] },
 
@@ -122,6 +125,9 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   deleteVendor: { kinds: ['CATALOG', 'CART'] },
   // The household name is in every member's sidebar.
   renameHousehold: { kinds: ['CATALOG'] },
+  // MCP plan PR 1c, task 1c.3. The setting is on `GetHousehold`, which the
+  // web refetches for CATALOG. Nothing when the value did not change.
+  setStockFreshDays: { kinds: ['CATALOG'] },
   // Households H5b, decision T19: household-level `LOCATION`, which makes
   // every open tab of the household refetch everything, the invite list too.
   // `revokeInvite` publishes only when it revoked something.
