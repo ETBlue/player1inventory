@@ -284,6 +284,10 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
               {
                 packedQuantity: next.packedQuantity,
                 unpackedQuantity: next.unpackedQuantity,
+                // A cook states the amount left: a check (MCP design
+                // 2026-12-06, M1). Server time, like `lastCookedAt` below,
+                // not the input's `occurredAt`.
+                lastCheckedAt: new Date(),
               },
               tx,
             )

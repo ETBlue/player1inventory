@@ -384,6 +384,26 @@ describe('consumeRecipes computes the new stock on the server', () => {
     expect(lastCookedAt('recipe_home')).toBeInstanceOf(Date)
   })
 
+  it('user cooking marks the used stock as checked now, and not the same item elsewhere', async () => {
+    // Given every row was last checked at an OLD time (not null: with null,
+    // "left alone" and "written as null" would look the same)
+    const old = new Date('2026-01-01T00:00:00.000Z')
+    for (const s of world.stock.state.itemStocks) s.lastCheckedAt = old
+    const before = Date.now()
+
+    // When ALICE uses 1 milk at home (MCP design 2026-12-06, M1: a cook
+    // states the amount left)
+    const res = await cook([{ itemId: 'item_milk', delta: -1 }], ALICE)
+
+    // Then the home milk row is checked now, at server time (like
+    // `lastCookedAt`), not at the input's `occurredAt`
+    expect(res.errors).toBeUndefined()
+    expect(stockAt('item_milk')?.lastCheckedAt?.getTime() ?? 0).toBeGreaterThanOrEqual(before)
+    // And milk at the Garage, and bread at home (not used), keep the old time
+    expect(stockAt('item_milk', LOC_GARAGE)?.lastCheckedAt).toEqual(old)
+    expect(stockAt('item_bread')?.lastCheckedAt).toEqual(old)
+  })
+
   it('two cooks of the same item one after the other, from the same screen, both count', async () => {
     // Given ALICE and BOB both see 3 packs of milk, and each uses 1. Before
     // B.6 each screen sent "2 left", and the second write replaced the first.
