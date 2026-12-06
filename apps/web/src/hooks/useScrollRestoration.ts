@@ -17,6 +17,9 @@ import { type RefObject, useCallback, useEffect, useRef } from 'react'
  *   useEffect(() => { if (!isLoading) restoreScroll() }, [isLoading, restoreScroll])
  *   return <div ref={scrollRef} className="overflow-y-auto">...</div>
  */
+// How long a restore keeps trying while the list is still too short.
+const RESTORE_RETRY_MS = 2000
+
 export function useScrollRestoration(
   key: string,
   scrollRef: RefObject<HTMLElement | null>,
@@ -46,30 +49,76 @@ export function useScrollRestoration(
   // scrollTop may be clamped (container not yet full height). Saving that clamped
   // value would overwrite the correct target. Using max(scrollBeforeCommit, pendingTarget)
   // as a floor preserves the correct value in all cases.
-  // The ref is cleared by the rAF so real navigation (after DOM settles) uses
-  // the actual pre-commit scroll position.
+  // The ref is cleared when the restore's frame loop ends, so real navigation
+  // (after the DOM settles) uses the actual scroll position.
   const pendingRestoreTargetRef = useRef<number | null>(null)
 
+  // The frame loop of a restore in progress, so an unmount can stop it.
+  const restoreFrameRef = useRef<number | null>(null)
+
   // Restore scroll to the saved position for this key.
-  // Retries once via requestAnimationFrame in case the initial scrollTo was
-  // clamped because tag badges or the filter panel had not yet increased the
-  // container height. The rAF fires after the browser lays out the new content.
+  //
+  // The first scrollTo can be clamped: the rows that make the list tall
+  // enough may not be in the DOM yet (tag badges, the filter panel, a cloud
+  // answer that lands after the first paint, the "No vendor" card). So the
+  // hook tries again on each animation frame while the container is still
+  // short of the target, for at most RESTORE_RETRY_MS. It stops when the
+  // target is reached, or when the position is no longer the one the last
+  // try left (the person scrolled). The first frame always tries again, as
+  // it did before the loop existed.
   const restoreScroll = useCallback(() => {
     try {
       const saved = sessionStorage.getItem(storageKey)
-      if (saved !== null) {
-        const y = Number(saved)
-        if (!Number.isNaN(y)) {
-          pendingRestoreTargetRef.current = y
-          scrollRef.current?.scrollTo({ top: y, behavior: 'instant' })
-          requestAnimationFrame(() => {
-            scrollRef.current?.scrollTo({ top: y, behavior: 'instant' })
-            pendingRestoreTargetRef.current = null
-          })
+      if (saved === null) return
+      const y = Number(saved)
+      if (Number.isNaN(y)) return
+      pendingRestoreTargetRef.current = y
+      scrollRef.current?.scrollTo({ top: y, behavior: 'instant' })
+      if (restoreFrameRef.current !== null)
+        cancelAnimationFrame(restoreFrameRef.current)
+      const started = Date.now()
+      let first = true
+      let left = scrollRef.current?.scrollTop ?? 0
+      const step = () => {
+        restoreFrameRef.current = null
+        const el = scrollRef.current
+        const keepTrying =
+          !!el && (first || (el.scrollTop === left && el.scrollTop < y - 1))
+        first = false
+        if (el && keepTrying) {
+          el.scrollTo({ top: y, behavior: 'instant' })
+          left = el.scrollTop
+        }
+        if (
+          el &&
+          keepTrying &&
+          el.scrollTop < y - 1 &&
+          Date.now() - started < RESTORE_RETRY_MS
+        ) {
+          restoreFrameRef.current = requestAnimationFrame(step)
+        } else {
+          pendingRestoreTargetRef.current = null
         }
       }
+      restoreFrameRef.current = requestAnimationFrame(step)
     } catch {}
   }, [storageKey, scrollRef])
+
+  // Record the position on every scroll event. A list that does not render
+  // again between the last scroll and the navigation (the Pantry group
+  // lists, the Shopping list) would otherwise save the value read in its
+  // last render, which is older than the scroll. The listener is put on
+  // again after each render, because the container can mount late (after a
+  // loading spinner).
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => {
+      scrollBeforeCommitRef.current = el.scrollTop
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  })
 
   // Save scroll position when component unmounts or when the key changes.
   // Uses max(scrollBeforeCommit, pendingTarget) to handle two scenarios:
@@ -80,6 +129,10 @@ export function useScrollRestoration(
   //      that completes the restoration hasn't fired yet when StrictMode cleanup runs).
   useEffect(() => {
     return () => {
+      if (restoreFrameRef.current !== null) {
+        cancelAnimationFrame(restoreFrameRef.current)
+        restoreFrameRef.current = null
+      }
       try {
         const pending = pendingRestoreTargetRef.current
         const y = Math.max(
@@ -92,4 +145,41 @@ export function useScrollRestoration(
   }, [storageKey])
 
   return { restoreScroll }
+}
+
+/**
+ * A list page's scroll container that keeps its position when the page is
+ * left and opened again (an in-app Back, the browser Back, the phone back
+ * gesture, or a tab in the bottom bar). Attach the returned ref to the
+ * `overflow-y-auto` element. `ready` is true once the rows are rendered, so
+ * the restore runs after them, not before.
+ *
+ * `key` should name the list, not the full URL, when the URL changes in place
+ * (a sort that replaces the search): a new key would save the old slot and
+ * then restore the new one.
+ */
+export function useListScrollRestoration(key: string, ready: boolean) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const { restoreScroll } = useScrollRestoration(key, scrollRef)
+
+  // A scroll by the person before `ready` (the rows already shown while a
+  // second read is still loading) wins: restoring then would pull the list
+  // away from where they just put it.
+  const readyRef = useRef(ready)
+  readyRef.current = ready
+  const scrolledBeforeReadyRef = useRef(false)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => {
+      if (!readyRef.current) scrolledBeforeReadyRef.current = true
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  })
+
+  useEffect(() => {
+    if (ready && !scrolledBeforeReadyRef.current) restoreScroll()
+  }, [ready, restoreScroll])
+  return scrollRef
 }
