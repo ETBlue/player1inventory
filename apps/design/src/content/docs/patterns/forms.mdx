@@ -62,7 +62,7 @@ In code, use the shared `UnsavedChangesDialog`
 ## Section headings
 
 **Every section heading in a form looks the same: left-aligned, `text-sm font-medium`,
-and a line above it when content comes before it.** A heading that folds also has a
+and a light dashed line above it when content comes before it.** A heading that folds also has a
 chevron. That is the only visible difference. (Owner request, 2026-12-06. Before, a
 heading that did not fold was centered with a line on its left and right, and the two
 kinds were not to be mixed at one level.)
@@ -70,15 +70,32 @@ kinds were not to be mixed at one level.)
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
 | does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** | `SectionHeading` |
-| folds (opens and closes) | the same, plus a chevron at the right end | the quick edit dialog's **Stock settings (applies to every location)** | `AccordionTrigger` with `className={cn('py-2', sectionHeadingClassName())}` |
+| folds (opens and closes) | the same, plus a chevron at the right end | the quick edit dialog's **Stock settings (applies to every location)** | `AccordionTrigger` with `className={cn('pb-2', sectionHeadingClassName({ spaceAbove: false }))}`, inside an `Accordion` with `className={SECTION_SPACE_ABOVE}` |
 
-- **The line above.** `SectionHeading` draws it by default (`border-t
-  border-accessory-emphasized pt-3`). The FIRST heading of a form or dialog has nothing
+- **The line above.** `SectionHeading` draws it by default: `mt-6 border-t
+  border-dashed border-accessory-default pt-1` (owner request 2026-12-06; until then
+  `border-t border-accessory-emphasized pt-3`, a solid line 12px above the text).
+  - The line is the heading's top border. `pt-1` is a small gap (4px) between the line
+    and the text, so the line belongs to the heading below it.
+  - `mt-6` (`SECTION_SPACE_ABOVE`) is the space between the content above and the line.
+    In a parent with `space-y-*` it collapses with the parent's gap, so the space is at
+    least 24px, never the two added up.
+  - The line is dashed and uses `accessory-default`, one step lighter than
+    `accessory-emphasized`. It is decoration: the heading text names the section, so
+    WCAG asks no contrast for the line.
+  - Do not pass `pt-*` or `mt-*` in `className` for a heading with a line: `cn`
+    (tailwind-merge) would replace the rule's own classes.
+- The FIRST heading of a form or dialog has nothing
   before it, so it passes `lineAbove={false}`. Where the first heading depends on what
   shows, the caller passes the condition: the item Stock tab passes
   `lineAbove={showInfo}`, the item Tags tab `lineAbove={index > 0}`, the shelf filters
   page `lineAbove={showReadOnlyNote}`.
-- A folding heading gets the same classes from `sectionHeadingClassName({ lineAbove })`.
+- A folding heading gets the same classes from `sectionHeadingClassName({ lineAbove,
+  spaceAbove: false })`. An `AccordionTrigger` is a flex item inside Radix's header, so
+  a margin on it would ADD to the gap above (16px + 24px = 40px, measured). So the
+  space goes on the `Accordion` around it (`className={SECTION_SPACE_ABOVE}`), where it
+  collapses like a plain heading's margin. Its `pb-2` replaces the trigger's own `py-4`
+  at the bottom.
 - `SectionHeading` is an `h3` by default. Use `as="h2"` on a page whose title is the `h1`, and keep `h3` inside a dialog.
 - `className` goes on the heading: the space around it (`pb-2` before a grid, `mb-2` in
   lists of choices), or `text-foreground` inside a muted confirm text.
@@ -90,6 +107,7 @@ kinds were not to be mixed at one level.)
 
 ```tsx
 import {
+  SECTION_SPACE_ABOVE,
   SectionHeading,
   sectionHeadingClassName,
 } from '@/components/shared/SectionHeading'
@@ -99,10 +117,17 @@ import {
   {t('common.headingAtLocation', { location })}
 </SectionHeading>
 
-// A folding heading with the same look
-<AccordionTrigger className={cn('py-2', sectionHeadingClassName())}>
-  {t('common.headingEveryLocation', { heading })}
-</AccordionTrigger>
+// A folding heading with the same look. The space above goes on the Accordion.
+<Accordion type="single" collapsible className={SECTION_SPACE_ABOVE}>
+  <AccordionItem value="settings" className="border-b-0">
+    <AccordionTrigger
+      className={cn('pb-2', sectionHeadingClassName({ spaceAbove: false }))}
+    >
+      {t('common.headingEveryLocation', { heading })}
+    </AccordionTrigger>
+    …
+  </AccordionItem>
+</Accordion>
 ```
 
 ### Say which locations a section applies to
