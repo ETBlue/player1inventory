@@ -760,6 +760,48 @@ describe("checkout writes the CART's location", () => {
   })
 })
 
+// ─── lastCheckedAt (MCP design 2026-12-06, M1, owner answer 18) ──────────────
+
+describe('checkout marks the bought stock as checked', () => {
+  // An OLD time, never null: with null, "left alone" and "written as null"
+  // would look the same.
+  const OLD_CHECK = new Date('2026-01-01T00:00:00.000Z')
+
+  it('user checking out marks each bought row as checked now, and not the same item elsewhere', async () => {
+    // Given every row was last checked long ago
+    for (const s of world.stock.state.itemStocks) s.lastCheckedAt = OLD_CHECK
+    const before = Date.now()
+
+    // When the home cart is checked out (milk and bread)
+    const res = await checkout(HOME_INPUT, ALICE)
+
+    // Then both home rows are checked now
+    expect(res.errors).toBeUndefined()
+    for (const item of ['item_milk', 'item_bread']) {
+      expect(stockAt(item, LOC_HOME)?.lastCheckedAt?.getTime() ?? 0).toBeGreaterThanOrEqual(before)
+    }
+    // And milk at the Garage keeps its old time
+    expect(stockAt('item_milk', LOC_GARAGE)?.lastCheckedAt).toEqual(OLD_CHECK)
+  })
+
+  it('an item bought at a location it was not stocked at gets a new row checked now; its other row keeps the old time', async () => {
+    // Given eggs are stocked ONLY at home, checked long ago
+    world.stock.state.itemStocks.push(
+      makeStock({ id: 'st_eggs_home', itemId: 'item_eggs', locationId: LOC_HOME, packedQuantity: 40, lastCheckedAt: OLD_CHECK }),
+    )
+    const before = Date.now()
+
+    // When the Garage's cart buys 4 eggs
+    const res = await checkout([{ cartItemId: 'ci_bob_eggs_garage', quantity: 4 }], ALICE, GARAGE_CART)
+
+    // Then the new Garage row is checked now (copy-on-add opened it with
+    // null; the purchase set it), and the home row keeps its old time
+    expect(res.errors).toBeUndefined()
+    expect(stockAt('item_eggs', LOC_GARAGE)?.lastCheckedAt?.getTime() ?? 0).toBeGreaterThanOrEqual(before)
+    expect(stockAt('item_eggs', LOC_HOME)?.lastCheckedAt).toEqual(OLD_CHECK)
+  })
+})
+
 // ─── The old `{ itemId, quantity }` input is refused ─────────────────────────
 //
 // For the households release only, the server also took `{ itemId, quantity }`

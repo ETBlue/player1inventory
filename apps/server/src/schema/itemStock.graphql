@@ -16,6 +16,9 @@ type ItemStock {
   # Independent of the target since 2026-11-26: target 0 with `true` means
   # "active, no target". Read it through `isStockActive` (@p1i/types).
   isActive: Boolean!
+  # When a person or an event last stated this row's on-hand amount, as an
+  # ISO time. Null = never checked. Design 2026-12-06 MCP shopping, M1.
+  lastCheckedAt: String
   createdAt: String!
   updatedAt: String!
 }

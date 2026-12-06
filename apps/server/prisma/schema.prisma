@@ -354,6 +354,14 @@ model ItemStock {
   // column defaults. Read the rule through `isStockActive` in `@p1i/types`.
   // Design: docs/features/items/2026-11-26-item-stock-active-design.md.
   isActive         Boolean   @default(true)
+  // When a person or an event last stated this row's on-hand amount: a
+  // manual save with a quantity, a bulk amount write, a checkout, a cook, or
+  // "Mark as checked" (design 2026-12-06 MCP shopping, M1). Null = never
+  // checked. NOT set by a unit switch or by copy-on-add. Every writer that
+  // sets it passes the value itself (`StockWrite.lastCheckedAt`,
+  // lib/itemStockWrite.ts). The migration filled old rows from the newest
+  // inventory log of the same item at the same location.
+  lastCheckedAt    DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

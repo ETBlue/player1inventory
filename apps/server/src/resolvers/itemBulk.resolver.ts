@@ -504,7 +504,10 @@ export const itemBulkResolvers: Resolvers = {
             } else {
               await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" IN (${Prisma.join(stockItemIds)}) AND "locationId" = ${stockLocationId} ORDER BY "itemId" COLLATE "C" FOR UPDATE`
               const before = new Map((await tx.itemStock.findMany({ where })).map((row) => [row.itemId, row]))
-              await tx.itemStock.updateMany({ where, data: stockData })
+              // An amount write is a check of every picked row here, even a
+              // row whose number does not change (MCP design 2026-12-06, M1
+              // and M2). The write without amounts above is not.
+              await tx.itemStock.updateMany({ where, data: { ...stockData, lastCheckedAt: new Date() } })
               const after = await tx.itemStock.findMany({ where })
               const sizes = new Map(
                 (

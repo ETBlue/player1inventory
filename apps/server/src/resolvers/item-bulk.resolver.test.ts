@@ -798,6 +798,50 @@ describe('bulkUpdateItems: the amount write and its logs (bulk edit polish)', ()
     ])
   })
 
+  // ── lastCheckedAt (MCP design 2026-12-06, M1; plan task 1b.4) ──
+  // Every row starts from an OLD time, never null: with null, "left alone"
+  // and "written as null" would look the same.
+  const OLD_CHECK = new Date('2026-01-01T00:00:00.000Z')
+  function givenOldChecks() {
+    for (const s of world.stock.state.itemStocks) s.lastCheckedAt = OLD_CHECK
+  }
+
+  it('user setting amounts marks every picked row here as checked, and not the same items elsewhere', async () => {
+    // Given every row was last checked long ago
+    givenPacked()
+    givenOldChecks()
+    const before = Date.now()
+
+    // When the owner sets packed 2 for BAG and BOTTLE at Home (BOTTLE
+    // already holds 2: the same number still counts)
+    const result = await run({ itemIds: [BAG, BOTTLE], locationId: HOME, stock: { packedQuantity: 2 } })
+
+    // Then both Home rows are checked now
+    expectPassedChecks(result)
+    for (const id of [BAG, BOTTLE]) {
+      expect(stockRow(id, HOME).lastCheckedAt?.getTime() ?? 0).toBeGreaterThanOrEqual(before)
+    }
+    // And the same items at the Office keep the old time, as does an item
+    // that was not picked
+    expect(stockRow(BAG, OFFICE).lastCheckedAt).toEqual(OLD_CHECK)
+    expect(stockRow(BOTTLE, OFFICE).lastCheckedAt).toEqual(OLD_CHECK)
+    expect(stockRow(CUP, HOME).lastCheckedAt).toEqual(OLD_CHECK)
+  })
+
+  it('a bulk edit of only the target leaves the last check time alone', async () => {
+    // Given every row was last checked long ago
+    givenOldChecks()
+
+    // When the owner sets only a target at Home
+    const result = await run({ itemIds: [BAG, BOTTLE], locationId: HOME, stock: { targetQuantity: 4 } })
+
+    // Then the target is written, and the check time is not
+    expectPassedChecks(result)
+    expect(stockRow(BAG, HOME).targetQuantity).toBe(4)
+    expect(stockRow(BAG, HOME).lastCheckedAt).toEqual(OLD_CHECK)
+    expect(stockRow(BOTTLE, HOME).lastCheckedAt).toEqual(OLD_CHECK)
+  })
+
   it('each log row names the caller, the location and the stock count key', async () => {
     givenPacked()
 

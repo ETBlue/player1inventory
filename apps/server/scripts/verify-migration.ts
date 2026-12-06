@@ -42,7 +42,11 @@
 //  16. 20261130000000_add_catalog_names                (catalog names PR 2, task S.2) —
 //      "names" on the six catalog models and two unit maps on "Item", JSONB
 //      NOT NULL DEFAULT '{}', the sort and template fill UPDATEs, and a guard
-// Sixteen migrations, then. This count and the list in migrationDeploys.ts must agree.
+//  17. 20261207000000_add_item_stock_last_checked_at   (MCP plan PR 1b, task 1b.1) —
+//      the nullable "ItemStock"."lastCheckedAt" and ONE backfill UPDATE from the
+//      newest "InventoryLog"."occurredAt" of the same item at the same location
+// Seventeen migrations, then. This count and the list in migrationDeploys.ts must agree.
+// (It said "Sixteen" until MCP plan PR 1b.)
 // (It said "Thirteen" until catalog names PR 2, after 14 and 15 had been
 // added without changing it. It said "Ten" until H7b task M.1, after H6 and H6b had added two more
 // without changing it. It said "Eight" until H3b task B.3, and "Nine" until H5b task G.1, while
@@ -2144,6 +2148,7 @@ const LOCATION_PREFERENCES_MIGRATION = '20261122000000_add_location_preferences'
 const ITEM_CONSUMABLE_MIGRATION = '20261125000000_add_item_consumable'
 const ITEM_STOCK_IS_ACTIVE_MIGRATION = '20261126000000_add_item_stock_is_active'
 const CATALOG_NAMES_MIGRATION = '20261130000000_add_catalog_names'
+const LAST_CHECKED_MIGRATION = '20261207000000_add_item_stock_last_checked_at'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -3910,6 +3915,178 @@ async function assertCatalogNames(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "Shelf" WHERE "id" LIKE 'cn-%'`
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// 20261207000000 — "ItemStock"."lastCheckedAt" (MCP plan PR 1b, task 1b.1)
+// ══════════════════════════════════════════════════════════════════════
+//
+// Design: docs/global/mcp/2026-12-06-mcp-shopping-design.md, section 5.3.
+// Written on 2026-12-07 and NOT run yet when it was written: no subagent may
+// reach a database. The main session runs it with the owner's consent.
+//
+// One nullable column, then ONE backfill UPDATE: each stock row gets the
+// newest "occurredAt" of the logs of the SAME item at the SAME location. So
+// the checks are:
+//
+//   1. the column is on "ItemStock" and NOT on "Item"; it is a nullable
+//      "timestamp without time zone" with no default
+//   2. the rows seeded BEFORE the deploy, read back by id:
+//      (a) lc-stock-two-logs has two logs at its own location: the NEWER
+//          one wins. It also has a log at ANOTHER location that is newer
+//          still, so a backfill that ignores the location gives a third,
+//          wrong value
+//      (b) lc-stock-other-only has its only log at ANOTHER location: NULL
+//          (the location trap of the root CLAUDE.md)
+//      (c) lc-stock-no-log has no log: NULL
+//   3. every "ItemStock" row of the fixture follows the rule, not only the
+//      three seeded ones
+//   4. a row inserted after the deploy without the column reads NULL
+//
+// Mutation checks for the main session's run (plan, task 1b.1):
+//   - drop `AND s."locationId" = l."locationId"` from the WHERE: check 2 (b)
+//     fails (it reads the other location's time), and so does (a)
+//   - `MIN` instead of `MAX`: check 2 (a) fails (it reads the older time)
+//
+// Every row this block writes has an id starting with "lc-" or "item-lc-",
+// and the block deletes them all at the end.
+const LC_LOC = 'lc-loc'
+const LC_LOC_OTHER = 'lc-loc-other'
+const LC_STOCK_TWO_LOGS = 'lc-stock-two-logs'
+const LC_STOCK_OTHER_ONLY = 'lc-stock-other-only'
+const LC_STOCK_NO_LOG = 'lc-stock-no-log'
+// The newer of lc-stock-two-logs' two logs at lc-loc. The older one is
+// 2026-02-01; the log of the same item at lc-loc-other is 2026-06-01, newer
+// than both. The same times are SQL literals in seedLastCheckedBackfill.
+const LC_TWO_LOGS_NEWEST = new Date('2026-03-04T05:06:07.123Z')
+
+// Runs in the pre-deploy phase. Raw SQL: the Prisma client knows
+// "lastCheckedAt", which is not there yet.
+async function seedLastCheckedBackfill(): Promise<void> {
+  console.log('Seeding stock rows and logs for the add_item_stock_last_checked_at backfill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  await prisma.$executeRaw`
+    INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt") VALUES
+      (${LC_LOC}, 'LC location', 40, ${household.id}, NOW(), NOW()),
+      (${LC_LOC_OTHER}, 'LC other location', 41, ${household.id}, NOW(), NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      ('item-lc-a', 'LC two logs', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      ('item-lc-b', 'LC other only', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      ('item-lc-c', 'LC no log', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      ('item-lc-new', 'LC new', 'package', 1, 'disabled', ${household.id}, NOW(), NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "ItemStock" ("id","itemId","locationId","createdAt","updatedAt") VALUES
+      (${LC_STOCK_TWO_LOGS}, 'item-lc-a', ${LC_LOC}, NOW(), NOW()),
+      (${LC_STOCK_OTHER_ONLY}, 'item-lc-b', ${LC_LOC}, NOW(), NOW()),
+      (${LC_STOCK_NO_LOG}, 'item-lc-c', ${LC_LOC}, NOW(), NOW())
+  `
+  // The times are SQL literals, not `Date` parameters, so the session's time
+  // zone cannot shift them. The NEWER log is inserted first, so a backfill
+  // that took the first or the last row by insertion order is not right by
+  // luck. "InventoryLog"."userId" has no foreign key.
+  await prisma.$executeRaw`
+    INSERT INTO "InventoryLog" ("id","itemId","delta","quantity","occurredAt","userId","locationId") VALUES
+      ('lc-log-a-new', 'item-lc-a', 1, 2, '2026-03-04 05:06:07.123', 'user-a', ${LC_LOC}),
+      ('lc-log-a-old', 'item-lc-a', 1, 1, '2026-02-01 00:00:00', 'user-a', ${LC_LOC}),
+      ('lc-log-a-elsewhere', 'item-lc-a', 1, 9, '2026-06-01 00:00:00', 'user-a', ${LC_LOC_OTHER}),
+      ('lc-log-b-elsewhere', 'item-lc-b', 1, 1, '2026-05-01 00:00:00', 'user-a', ${LC_LOC_OTHER})
+  `
+}
+
+// Runs right after the last deploy, after assertItemStockIsActive and before
+// every later block, so no later write has added a log or a stock row yet.
+// It only reads until its own clean-up.
+async function assertLastCheckedBackfill(): Promise<void> {
+  console.log('add_item_stock_last_checked_at:')
+
+  // ── 1. On the right table, nullable, no default ──
+  assert(
+    (await columnNamesOf('ItemStock')).has('lastCheckedAt'),
+    '"ItemStock"."lastCheckedAt" exists',
+  )
+  assert(
+    !(await columnNamesOf('Item')).has('lastCheckedAt'),
+    '"lastCheckedAt" is NOT on "Item" — it is per-location state, not global item configuration',
+  )
+  const meta = await columnMetaOf('ItemStock', 'lastCheckedAt')
+  assert(
+    meta?.dataType === 'timestamp without time zone' && meta.isNullable === 'YES',
+    `"ItemStock"."lastCheckedAt" is a nullable timestamp (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+  )
+  const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+    SELECT column_default::text AS column_default FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name::text = 'ItemStock' AND column_name::text = 'lastCheckedAt'
+  `
+  assert(
+    (defaults[0]?.column_default ?? null) === null,
+    `"ItemStock"."lastCheckedAt" has no default (read: ${defaults[0]?.column_default ?? 'none'})`,
+  )
+
+  // ── 2. The three seeded rows, read back by id ──
+  const rows = await prisma.$queryRaw<{ id: string; lastCheckedAt: Date | null }[]>`
+    SELECT "id", "lastCheckedAt" FROM "ItemStock"
+    WHERE "id" IN (${LC_STOCK_TWO_LOGS}, ${LC_STOCK_OTHER_ONLY}, ${LC_STOCK_NO_LOG})
+  `
+  const at = (id: string) => {
+    const row = rows.find((r) => r.id === id)
+    return row === undefined ? undefined : row.lastCheckedAt
+  }
+  const show = (value: Date | null | undefined) =>
+    value === undefined ? 'row missing' : value === null ? 'NULL' : value.toISOString()
+  assert(
+    at(LC_STOCK_TWO_LOGS)?.getTime() === LC_TWO_LOGS_NEWEST.getTime(),
+    `a stock row with two logs at its location gets the NEWER "occurredAt", ${LC_TWO_LOGS_NEWEST.toISOString()}, not the older one and not the other location's (read: ${show(at(LC_STOCK_TWO_LOGS))})`,
+  )
+  assert(
+    at(LC_STOCK_OTHER_ONLY) === null,
+    `a stock row whose only log is at ANOTHER location keeps NULL (read: ${show(at(LC_STOCK_OTHER_ONLY))})`,
+  )
+  assert(
+    at(LC_STOCK_NO_LOG) === null,
+    `a stock row with no log keeps NULL (read: ${show(at(LC_STOCK_NO_LOG))})`,
+  )
+
+  // ── 3. Every stock row of the fixture follows the rule ──
+  // IS DISTINCT FROM treats NULL = NULL as equal, so a row with no log at its
+  // location passes only when it reads NULL.
+  const wrong = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT s."id" FROM "ItemStock" s
+    WHERE s."lastCheckedAt" IS DISTINCT FROM (
+      SELECT max(l."occurredAt") FROM "InventoryLog" l
+      WHERE l."itemId" = s."itemId" AND l."locationId" = s."locationId"
+    )
+  `
+  const total = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "ItemStock"`
+  assert(
+    wrong.length === 0,
+    `every one of the ${total[0]?.n ?? '?'} stock rows reads the newest log time of its own item and location, or NULL (wrong: ${wrong.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── 4. A row written after the deploy, without the column ──
+  await prisma.$executeRaw`
+    INSERT INTO "ItemStock" ("id","itemId","locationId","createdAt","updatedAt")
+    VALUES ('lc-stock-new', 'item-lc-new', ${LC_LOC}, NOW(), NOW())
+  `
+  const omitted = await prisma.$queryRaw<{ lastCheckedAt: Date | null }[]>`
+    SELECT "lastCheckedAt" FROM "ItemStock" WHERE "id" = 'lc-stock-new'
+  `
+  assert(
+    omitted.length === 1 && omitted[0]?.lastCheckedAt === null,
+    `a stock row inserted without "lastCheckedAt" reads NULL (read: ${show(omitted[0]?.lastCheckedAt)})`,
+  )
+
+  // Clean up, so no later block counts these rows. Logs and stock rows also
+  // go with their location (ON DELETE CASCADE); deleted by id anyway.
+  await prisma.$executeRaw`DELETE FROM "InventoryLog" WHERE "id" LIKE 'lc-log-%'`
+  await prisma.$executeRaw`DELETE FROM "ItemStock" WHERE "id" LIKE 'lc-stock-%'`
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-lc-%'`
+  await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" IN (${LC_LOC}, ${LC_LOC_OTHER})`
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -3998,6 +4175,12 @@ async function main(): Promise<void> {
     // by assertItemConsumable.
     await seedCatalogNames()
 
+    // Stock rows and logs with known times, which
+    // add_item_stock_last_checked_at's backfill reads (MCP plan PR 1b, task
+    // 1b.1). Raw SQL only: see the function. Before itemIdsBeforeConsumable,
+    // so its items are also checked by assertItemConsumable.
+    await seedLastCheckedBackfill()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
@@ -4022,6 +4205,13 @@ async function main(): Promise<void> {
   // disturb the block above.
   console.log(`Asserting the backfill of ${ITEM_STOCK_IS_ACTIVE_MIGRATION}...`)
   await assertItemStockIsActive()
+
+  // THIRD after the deploy: its "every stock row follows the rule" check
+  // must run before any later block writes a log or a stock row. The two
+  // blocks above add no log, and assertItemStockIsActive deletes its own
+  // rows, so they do not disturb it.
+  console.log(`Asserting the backfill of ${LAST_CHECKED_MIGRATION}...`)
+  await assertLastCheckedBackfill()
 
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
