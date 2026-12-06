@@ -53,10 +53,8 @@ describe('ItemForm stories smoke tests', () => {
       screen.getByRole('spinbutton', { name: /target quantity/i }),
     ).toBeInTheDocument()
     expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
-    // The heading says the numbers apply to this location only
-    expect(
-      screen.getByRole('heading', { name: 'At My Home (only this location)' }),
-    ).toBeInTheDocument()
+    // No "At …" heading: on the Stock tab the pager above names the location
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
   })
 
   it('StockSectionDateMode shows the "Expires on" row with its stored date', () => {

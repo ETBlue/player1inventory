@@ -77,16 +77,12 @@ export class StockPagerPage {
     return this.page.locator('#packedQuantity')
   }
 
-  getStockHeading(location: string): Locator {
-    // The stock section's h2: common.headingAtLocation, "At {location}
-    // (only this location)", with the name of the location the pager shows
-    // (src/components/item/ItemForm/ItemForm.tsx, `stockLocationName`,
-    // passed by stock.tsx StockFormPanel; since 2026-12-06)
-    return this.page.getByRole('heading', {
-      level: 2,
-      name: `At ${location} (only this location)`,
-      exact: true,
-    })
+  getAtLocationHeadings(): Locator {
+    // Any "At {location} (only this location)" heading (common.headingAtLocation).
+    // The Stock tab must have none: the pager above the form names the
+    // location (owner request 2026-12-06; the heading was removed from
+    // src/components/item/ItemForm/ItemForm.tsx)
+    return this.page.getByRole('heading', { name: /^At / })
   }
 
   getNotStockedEmptyState(): Locator {

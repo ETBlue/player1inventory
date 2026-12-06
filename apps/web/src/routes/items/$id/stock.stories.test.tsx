@@ -174,10 +174,9 @@ describe('Item detail stock tab stories smoke tests', () => {
       'aria-selected',
       'false',
     )
-    // The stock heading names the viewed location (owner request 2026-12-06)
-    expect(
-      screen.getByRole('heading', { name: 'At Cabin (only this location)' }),
-    ).toBeInTheDocument()
+    // The pager names the location; the form has no "At …" heading (owner
+    // request 2026-12-06)
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
   })
 
   it('NotStockedHere shows the empty state and the Add to location button', async () => {

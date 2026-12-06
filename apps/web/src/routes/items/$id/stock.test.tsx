@@ -750,7 +750,9 @@ describe('Item stock tab', () => {
     )
   })
 
-  it('user sees the stock heading name the location the pager shows', async () => {
+  // Owner request 2026-12-06: the pager above the form names the location,
+  // so the form has no "At {location} (only this location)" heading.
+  it('user sees the location named by the pager, with no location heading in the form', async () => {
     const user = userEvent.setup()
 
     // Given an item stocked at My Home (the active location) and at Cabin
@@ -767,27 +769,27 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
 
-    // Then the numbers are under "At My Home (only this location)"
-    expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: 'At My Home (only this location)',
-      }),
-    ).toBeInTheDocument()
+    // Then the form shows, the pager marks My Home, and no "At …" heading
+    // names it again
+    expect(await screen.findByLabelText(/^packed/i)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
 
     // When the user pages to Cabin
     await user.click(screen.getByRole('button', { name: /next location/i }))
 
-    // Then the heading names Cabin, and no longer My Home
-    expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: 'At Cabin (only this location)',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('heading', { name: /^At My Home/ }),
-    ).not.toBeInTheDocument()
+    // Then the pager marks Cabin, and still no "At …" heading
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Cabin' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    )
+    expect(screen.getByLabelText(/^packed/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
   })
 
   it('saving on another location page writes to that location, not the active one', async () => {

@@ -180,14 +180,6 @@ interface ItemFormProps {
    * fill form task F.8).
    */
   templateSuggestions?: boolean
-  /**
-   * The name of the location whose stock the 'stock' section edits. When
-   * given, the section starts with the heading "At {location} (only this
-   * location)" (`common.headingAtLocation`): its fields are kept per
-   * location (owner request 2026-12-06, design guide *Forms › Section
-   * headings*). The item Stock tab passes the location its pager shows.
-   */
-  stockLocationName?: string
 }
 
 export function ItemForm({
@@ -203,7 +195,6 @@ export function ItemForm({
   submitSlot,
   onSaveControlChange,
   templateSuggestions = false,
-  stockLocationName,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const { unit: unitName, defaultPackageUnit } = useUnitName()
@@ -890,16 +881,9 @@ export function ItemForm({
 
       {showStock && (
         <div className="space-y-2">
-          {/* Every field below is kept per location (`ItemStock`), so the
-              heading names the location (owner request 2026-12-06). */}
-          {stockLocationName !== undefined && (
-            // A line above only when the Info section comes before it
-            <SectionHeading as="h2" lineAbove={showInfo} className="pb-2">
-              {t('common.headingAtLocation', {
-                location: stockLocationName,
-              })}
-            </SectionHeading>
-          )}
+          {/* No "At {location}" heading here (owner request 2026-12-06): on
+              the Stock tab the location pager right above the form already
+              names the location, so the heading said it twice. */}
           {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
               Expires on (date mode only) → progress bar → Target Quantity →
               Refill When Below → Active here. Active here is the last row,

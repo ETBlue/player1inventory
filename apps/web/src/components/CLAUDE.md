@@ -105,7 +105,7 @@ Reusable across multiple features and pages.
 
 | Place | `lineAbove={false}` on |
 |---|---|
-| `ItemForm` (`h2`) | the Stock tab's "At {location}" heading, when the Info section is not in the same form (`lineAbove={showInfo}`). Stock Settings and Advanced Stock Settings follow the name fields: a line |
+| `ItemForm` (`h2`) | none. Stock Settings and Advanced Stock Settings follow the name fields: a line. The stock section has no heading (owner request 2026-12-06: the Stock tab's location pager names the location, so its "At {location}" heading, added by #521, was removed) |
 | `NewItemDialog` (`h3`) | Item info |
 | `BulkEditDialog` (`h3`) | "At {location}". In its confirm, the first group heading ("Changes at {location}", or "Changes for every location" when no location field changed): the confirm has no sentence above the groups since 2026-12-06 |
 | `QuickUpdateDialog` (`h3`) | "At {location}" over the stock numbers (a `SectionHeading` since 2026-12-06, a plain `h3` before). "Advanced Stock Settings" inside the open "Stock settings" fold has a line. Its confirm's group headings all have a line |
