@@ -453,9 +453,12 @@ than trusting a number here — it said **four** when there were seven.
   last after the deploy and checks the 10 columns, exactly two `CASCADE` foreign keys
   (`householdId`, `userId`), the UNIQUE `"AccessToken_tokenHash_key"` and the two plain
   indexes, the `23505` and two `23503` refusals, a new row's defaults, and both cascades
-  (a household delete and a `User` delete each take only their own tokens). **Not run yet**
-  (2026-12-07): no subagent may reach the test database; the main session runs it with
-  the owner's consent. `pnpm --filter server e2e:db:migrate` applied the migration to the
+  (a household delete and a `User` delete each take only their own tokens). The main
+  session ran it on 2026-12-07 with the owner's consent (branch tip `add99799`): "Migration
+  verified.", 394 lines `ok`. Mutation `ON DELETE RESTRICT` on the household key went red
+  (`read: householdId->Household RESTRICT, userId->User CASCADE`); mutation "unique index on
+  `tokenHash` deleted" went red (`read: missing`). A clean run after them left the test
+  database migrated. `pnpm --filter server e2e:db:migrate` applied the migration to the
   local E2E database (real Postgres), and `access-tokens-api.spec.ts` ran on it.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
