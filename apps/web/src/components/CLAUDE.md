@@ -11,7 +11,7 @@ src/components/
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTreeLines, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
   vendor/         — vendor-specific: NewVendorDialog, VendorCard, VendorInfoForm
   recipe/         — recipe-specific: CookingControlBar, NewRecipeDialog, RecipeCard, RecipeInfoForm
-  settings/       — settings-specific: ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, PreferencesPanel, SettingsNavCard, ThemeCard
+  settings/       — settings-specific: AccessTokensCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, PreferencesPanel, SettingsNavCard, ThemeCard
   shelf/          — shelf-specific: ShelfList, AddShelfDialog, ClearRecipeFiltersDialog
   shopping/       — shopping-specific: VendorCartCard, CartAmountDialog
   location/       — location-specific: LocationList, LocationNameField (the name on the location page, since 2026-12-07), LocationSortSelect (the **Sort by** control, households H7b), LocationPeopleList, LocationDangerZone, AddLocationPersonDialog, NoLocationsEmptyState, NoLocationsGate (LocationSwitcher is in shared/)
@@ -84,8 +84,20 @@ the **Nevermind** Cancel of the Cooking and cart confirm dialogs.
 
 **The two user panels** are shared by `UserSidebar` and the mobile `/settings` accordion, so the two places cannot drift. Both take `compact` (the 224 px sidebar). Until MCP plan PR 3a they were one panel, `UserSettingsPanel`, under one 👤 "Preferences" entry.
 
-- **`AccountPanel`** (`src/components/settings/AccountPanel/`): the account details card, titled "Account details" / 「帳號資料」 (real cloud: name, email, last sign-in, account created, via `formatDate`; E2E cloud: the test user id; local: none), then `DataModeCard`. So in local mode it holds only `DataModeCard`: that is where a local user signs in to cloud (MCP design 9.3). It also exports `AccountLabel`. Clerk's `useUser()` is called only inside its `…WithUser` children, which render only in real cloud mode — `useUser()` throws without a `ClerkProvider`, and local mode and E2E cloud mode have none (plan P8, the same split as `DataModeCard`; the `useUserSource` helper decides).
+- **`AccountPanel`** (`src/components/settings/AccountPanel/`): the account details card, titled "Account details" / 「帳號資料」 (real cloud: name, email, last sign-in, account created, via `formatDate`; E2E cloud: the test user id; local: none), then, in cloud only, the **Access tokens** card (`ConnectedAccessTokensCard`, below; MCP plan PR 3b), then `DataModeCard`. So in local mode it holds only `DataModeCard`: that is where a local user signs in to cloud (MCP design 9.3). It also exports `AccountLabel`. Clerk's `useUser()` is called only inside its `…WithUser` children, which render only in real cloud mode — `useUser()` throws without a `ClerkProvider`, and local mode and E2E cloud mode have none (plan P8, the same split as `DataModeCard`; the `useUserSource` helper decides).
 - **`PreferencesPanel`** (`src/components/settings/PreferencesPanel/`): `ThemeCard`, then `LanguageCard`. The same in both modes. No data mode card.
+
+**`AccessTokensCard`** (`src/components/settings/AccessTokensCard/`, MCP plan PR 3b, design `docs/global/mcp/2026-12-06-mcp-shopping-design.md` 9.3) — personal access tokens for the read-only `/mcp` endpoint. Cloud only. `AccessTokensCard` takes its data as props (`tokens`, `isError`, `households`, `onCreate`, `onRevoke`, `compact`, `now`); `ConnectedAccessTokensCard` wires the hooks of `hooks/useAccessTokens.ts` and `useMyHouseholds()`, and is what `AccountPanel` renders.
+
+| Part | What |
+|---|---|
+| heading | an `h3` "Access tokens" / 「存取權杖」 with `tabIndex={-1}`: focus goes there after a revoke (the row's button is gone) |
+| intro | one line and a **How to connect** link to the public guide (`MCP_GUIDE_URL` in `lib/mcpEndpoint.ts`: `https://design.player1inventory.etblue.tw/guides/mcp/`, source `apps/design/src/content/docs/guides/mcp.mdx`) |
+| rows | stacked text, no table (224 px): the name and a Revoke icon button (`DeleteButton`, "Revoke {name}", a confirm); `p1i_pat_…AbCd` (`maskedToken`) · the household name as stored (no `capitalize`); "Expires {date}" or "Never expires" · "Last used {relative}" or "Never used". `tokenState`: revoked and expired rows say so, have a muted name and no Revoke; a `hasAccess: false` row says "No access to {household}" and keeps Revoke. The 5 newest (`TOKENS_SHOWN_FIRST`), then "Show all ({n})" |
+| New token | off at 20 open tokens (`ACCESS_TOKENS_OPEN_MAX` from `@p1i/types`), with `limitReached` named in `aria-describedby`. Full width in `compact` |
+| `NewAccessTokenDialog` | mounted only while open. The form: Name (max `ACCESS_TOKEN_NAME_MAX`), Expires (90 days first), Household (a select, starts on the `isActive` household, off while the list loads; help line). A refusal: `showSaveError`, the form stays. Then the one-time step: the warning, **Your token** (read-only, select on focus), Copy (`copyText` from the field, an `<output>` says Copied or how to copy by hand), **Server URL** (`mcpEndpointUrl()`, so the public guide never names the server host) and Done. The plain token lives only in this component's state |
+
+Tests `AccessTokensCard.test.tsx` (15), stories `Empty`, `SeveralTokens`, `RevokedAndExpired`, `NoAccess`, `ManyTokens`, `Compact`, and `NewAccessTokenDialog.stories.tsx` (`NewTokenDialog`, `HouseholdsLoading`, `TokenShownOnce`). A story that shows the Account panel in cloud needs `accessTokenStoryMocks` (`src/test/accessTokenMocks.ts`) in its `MockedProvider`. E2E: `e2e/tests/account-tokens.spec.ts` (cloud).
 
 The mobile `Navigation` bar does **not** mirror this: it still has a Settings tab to `/settings`.
 

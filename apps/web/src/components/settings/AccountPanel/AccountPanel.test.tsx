@@ -76,6 +76,30 @@ describe('AccountPanel', () => {
     // And theme and language are not here: they are in Preferences
     expect(screen.queryByText('Theme')).not.toBeInTheDocument()
     expect(screen.queryByText('Language')).not.toBeInTheDocument()
+
+    // And no access tokens: local mode has no server (MCP plan PR 3b)
+    expect(screen.queryByText('Access tokens')).not.toBeInTheDocument()
+  })
+
+  it('user in cloud mode sees the access tokens card between the account card and the data mode card', () => {
+    // Given cloud mode
+    localStorage.setItem('data-mode', 'cloud')
+
+    // When the panel renders
+    render(<AccountPanel />)
+
+    // Then the three cards come in this order
+    const details = screen.getByText('Account details')
+    const tokens = screen.getByRole('heading', { name: 'Access tokens' })
+    const dataMode = screen.getByText('Cloud Mode')
+    expect(
+      details.compareDocumentPosition(tokens) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      tokens.compareDocumentPosition(dataMode) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('user in cloud mode sees their name, email and both dates, then the data mode card', () => {

@@ -1,6 +1,7 @@
 import { useUser } from '@clerk/react'
 import { UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ConnectedAccessTokensCard } from '@/components/settings/AccessTokensCard'
 import { DataModeCard } from '@/components/settings/DataModeCard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useDataMode } from '@/hooks/useDataMode'
@@ -140,8 +141,8 @@ interface AccountPanelProps {
 }
 
 /**
- * The 👤 Account content: account details (cloud only), then the data mode
- * card. In local mode only the data mode card shows: it is where a local user
+ * The 👤 Account content: account details and the access tokens card (cloud
+ * only, MCP plan PR 3b), then the data mode card. In local mode only the data mode card shows: it is where a local user
  * signs in to cloud (MCP design 9.3). Theme and language are in
  * `PreferencesPanel`. Shared by the desktop sidebar's Account view and the
  * mobile `/settings` accordion, so the two cannot drift apart.
@@ -153,6 +154,7 @@ export function AccountPanel({ compact = false }: AccountPanelProps) {
     <div className="space-y-px">
       {source === 'clerk' && <AccountCardWithUser compact={compact} />}
       {source === 'e2e' && <AccountCardE2E compact={compact} />}
+      {source !== 'local' && <ConnectedAccessTokensCard compact={compact} />}
       <DataModeCard compact={compact} />
     </div>
   )

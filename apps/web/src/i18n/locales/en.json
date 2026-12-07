@@ -829,6 +829,46 @@
         "lastSignIn": "Last sign-in",
         "createdAt": "Account created",
         "testUserId": "Test user ID"
+      },
+      "tokens": {
+        "title": "Access tokens",
+        "description": "Let an AI agent read your carts and stock. It cannot change anything.",
+        "howToConnect": "How to connect",
+        "empty": "No tokens yet.",
+        "loadError": "Could not load your tokens.",
+        "newToken": "New token",
+        "revoke": "Revoke {{name}}",
+        "revokeTitle": "Revoke {{name}}?",
+        "revokeDescription": "An agent using it stops working at once.",
+        "revokeConfirm": "Revoke",
+        "revoked": "Revoked",
+        "expired": "Expired",
+        "noAccess": "No access to {{household}}",
+        "expires": "Expires {{date}}",
+        "neverExpires": "Never expires",
+        "lastUsed": "Last used {{when}}",
+        "neverUsed": "Never used",
+        "showAll": "Show all ({{count}})",
+        "dialog": {
+          "title": "New access token",
+          "expiry": "Expires",
+          "expiryOptions": {
+            "DAYS_30": "30 days",
+            "DAYS_90": "90 days",
+            "YEAR_1": "1 year",
+            "NEVER": "Never"
+          },
+          "household": "Household",
+          "householdHelp": "The token reads every location of this household where you have a role.",
+          "create": "Create",
+          "copyNow": "Copy your token now. You will not see it again.",
+          "tokenLabel": "Your token",
+          "copy": "Copy",
+          "copied": "Copied",
+          "copyFailed": "Could not copy. Select the token and copy it by hand.",
+          "serverUrl": "Server URL"
+        },
+        "limitReached": "You have {{count}} open tokens, the most allowed. Revoke one to make a new one."
       }
     },
     "user": {

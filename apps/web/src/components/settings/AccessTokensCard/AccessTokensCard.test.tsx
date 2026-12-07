@@ -1,0 +1,331 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AccessToken } from '@/hooks/useAccessTokens'
+import type { HouseholdChoice } from '@/hooks/useMyHouseholds'
+import { AccessTokensCard, type AccessTokensCardProps } from '.'
+
+// MCP plan PR 3b, task 3b.2. The card takes its data as props; the hooks
+// are tested in `hooks/useAccessTokens.cloud.test.tsx`.
+
+const NOW = new Date('2026-12-07T12:00:00.000Z')
+// A made-up token. Never a real one.
+const PLAIN = 'p1i_pat_demoDEMOdemoDEMOdemoDEMOdemoDEMOdemoWxYz'
+
+// The ACTIVE household is the SECOND in the list, so a dialog that took the
+// first one would send the wrong id.
+const HOUSEHOLDS: HouseholdChoice[] = [
+  {
+    __typename: 'HouseholdChoice',
+    id: 'hh-chen',
+    name: 'Chen flat',
+    role: 'member',
+    isActive: false,
+  },
+  {
+    __typename: 'HouseholdChoice',
+    id: 'hh-lin',
+    name: 'the Lin home',
+    role: 'owner',
+    isActive: true,
+  },
+]
+
+function token(id: string, overrides: Partial<AccessToken> = {}): AccessToken {
+  return {
+    __typename: 'AccessToken',
+    id,
+    name: `Token ${id}`,
+    lastFour: 'AbCd',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    expiresAt: '2027-03-06T00:00:00.000Z',
+    lastUsedAt: null,
+    revokedAt: null,
+    household: {
+      __typename: 'AccessTokenHousehold',
+      id: 'hh-lin',
+      name: 'the Lin home',
+    },
+    hasAccess: true,
+    ...overrides,
+  }
+}
+
+function renderCard(props: Partial<AccessTokensCardProps> = {}) {
+  const onCreate = vi.fn(async (input: { name: string }) => ({
+    __typename: 'CreatedAccessToken' as const,
+    plainToken: PLAIN,
+    token: token('tok-new', { name: input.name }),
+  }))
+  const onRevoke = vi.fn(async () => {})
+  render(
+    <AccessTokensCard
+      tokens={[token('tok-1')]}
+      households={HOUSEHOLDS}
+      onCreate={onCreate}
+      onRevoke={onRevoke}
+      now={NOW}
+      {...props}
+    />,
+  )
+  return { onCreate, onRevoke }
+}
+
+async function openDialogAndName(name: string) {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'New token' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByLabelText('Name'), name)
+  return { user, dialog }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('AccessTokensCard', () => {
+  it('user sees each token with its last four characters, household and expiry', () => {
+    renderCard()
+
+    expect(screen.getByText('Token tok-1')).toBeInTheDocument()
+    expect(screen.getByText('p1i_pat_…AbCd')).toBeInTheDocument()
+    expect(screen.getByText(/Expires Mar 6, 2027/)).toHaveTextContent(
+      'Expires Mar 6, 2027 · Never used',
+    )
+    // The household name as stored: no `capitalize` anywhere above it
+    const household = screen.getByText(/the Lin home/)
+    expect(household.closest('.capitalize')).toBeNull()
+  })
+
+  it('user sees an empty card when there is no token', () => {
+    renderCard({ tokens: [] })
+    expect(screen.getByText('No tokens yet.')).toBeInTheDocument()
+  })
+
+  it('user sees "No access" on a token of a household they left, and can still revoke it', () => {
+    renderCard({ tokens: [token('tok-gone', { hasAccess: false })] })
+
+    expect(screen.getByText('No access to the Lin home')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Revoke Token tok-gone' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees revoked and expired tokens with no Revoke button', () => {
+    renderCard({
+      tokens: [
+        token('tok-r', { revokedAt: '2026-12-02T00:00:00.000Z' }),
+        token('tok-e', { expiresAt: '2026-12-06T00:00:00.000Z' }),
+        token('tok-open'),
+      ],
+    })
+
+    expect(screen.getByText('Revoked')).toBeInTheDocument()
+    expect(screen.getByText('Expired')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Revoke Token tok-r' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Revoke Token tok-e' }),
+    ).toBeNull()
+    // A control: the open token keeps its button
+    expect(
+      screen.getByRole('button', { name: 'Revoke Token tok-open' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees the 5 newest tokens, then Show all', async () => {
+    const user = userEvent.setup()
+    const tokens = Array.from({ length: 7 }, (_, i) => token(`t${i + 1}`))
+    renderCard({ tokens })
+
+    expect(screen.getByText('Token t5')).toBeInTheDocument()
+    expect(screen.queryByText('Token t6')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Show all (7)' }))
+
+    expect(screen.getByText('Token t7')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull()
+  })
+
+  it('user with 20 open tokens cannot start a new one, and is told why', () => {
+    const tokens = Array.from({ length: 20 }, (_, i) => token(`t${i}`))
+    renderCard({ tokens })
+
+    const button = screen.getByRole('button', { name: 'New token' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(
+      'You have 20 open tokens, the most allowed. Revoke one to make a new one.',
+    )
+  })
+
+  it('a revoked token does not count toward the limit', () => {
+    const tokens = Array.from({ length: 20 }, (_, i) =>
+      token(`t${i}`, i === 0 ? { revokedAt: '2026-12-02T00:00:00.000Z' } : {}),
+    )
+    renderCard({ tokens })
+    expect(screen.getByRole('button', { name: 'New token' })).toBeEnabled()
+  })
+})
+
+describe('the new token dialog', () => {
+  it('user creates a token for the household they act in by default', async () => {
+    // Given the active household is the second one in the list
+    const { onCreate } = renderCard()
+
+    // When the person names the token and presses Create
+    const { user, dialog } = await openDialogAndName('  Claude  ')
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Household' }),
+    ).toHaveTextContent('the Lin home')
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    // Then the token reads the active household, for 90 days, with the
+    // trimmed name
+    expect(onCreate).toHaveBeenCalledWith({
+      name: 'Claude',
+      expiry: 'DAYS_90',
+      householdId: 'hh-lin',
+    })
+  })
+
+  it('user can pick another household and another expiry', async () => {
+    const { onCreate } = renderCard()
+    const { user, dialog } = await openDialogAndName('Agent')
+
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Household' }),
+    )
+    await user.click(await screen.findByRole('option', { name: 'Chen flat' }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'Expires' }))
+    await user.click(await screen.findByRole('option', { name: 'Never' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    expect(onCreate).toHaveBeenCalledWith({
+      name: 'Agent',
+      expiry: 'NEVER',
+      householdId: 'hh-chen',
+    })
+  })
+
+  it('keeps Create off while the name is empty or the households load', async () => {
+    const user = userEvent.setup()
+    renderCard({ households: undefined })
+    await user.click(screen.getByRole('button', { name: 'New token' }))
+    const dialog = await screen.findByRole('dialog')
+    const create = within(dialog).getByRole('button', { name: 'Create' })
+
+    expect(create).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Name'), 'Claude')
+    // Still off: no household to read yet
+    expect(create).toBeDisabled()
+  })
+
+  it('user sees the token once; after Done it is gone, also when the dialog opens again', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    // The token shows once, with the warning and the server URL
+    const field = await within(dialog).findByLabelText('Your token')
+    expect(field).toHaveValue(PLAIN)
+    expect(
+      within(dialog).getByText(
+        'Copy your token now. You will not see it again.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Server URL')).toHaveValue(
+      'http://localhost:4000/mcp',
+    )
+
+    // When the person presses Done
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // Then the token is nowhere on the page
+    expect(document.body.innerHTML).not.toContain(PLAIN)
+
+    // And opening the dialog again shows the empty form, not the token
+    await user.click(screen.getByRole('button', { name: 'New token' }))
+    const again = await screen.findByRole('dialog')
+    expect(within(again).getByLabelText('Name')).toHaveValue('')
+    expect(within(again).queryByLabelText('Your token')).toBeNull()
+    expect(document.body.innerHTML).not.toContain(PLAIN)
+  })
+
+  it('user can copy the token, and hears that it was copied', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    // After `userEvent.setup()`, which puts its own clipboard stub in place
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    await within(dialog).findByLabelText('Your token')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Copy' }))
+
+    expect(writeText).toHaveBeenCalledWith(PLAIN)
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Copied')
+  })
+
+  it('stays on the form when the server refuses the create', async () => {
+    const onCreate = vi.fn(async () => {
+      throw new Error('refused')
+    })
+    renderCard({ onCreate })
+    const { user, dialog } = await openDialogAndName('Claude')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Create' }),
+      ).toBeEnabled(),
+    )
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Claude')
+    expect(within(dialog).queryByLabelText('Your token')).toBeNull()
+  })
+})
+
+describe('revoke', () => {
+  it('user is asked first, then the token is revoked and focus moves to the card heading', async () => {
+    const user = userEvent.setup()
+    const { onRevoke } = renderCard()
+
+    // When the person presses Revoke
+    await user.click(screen.getByRole('button', { name: 'Revoke Token tok-1' }))
+
+    // Then a confirm asks first, and nothing is revoked yet
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('Revoke Token tok-1?')).toBeInTheDocument()
+    expect(
+      within(confirm).getByText('An agent using it stops working at once.'),
+    ).toBeInTheDocument()
+    expect(onRevoke).not.toHaveBeenCalled()
+
+    // When they confirm
+    await user.click(within(confirm).getByRole('button', { name: 'Revoke' }))
+
+    // Then the token is revoked and focus is on the heading
+    expect(onRevoke).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'tok-1' }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Access tokens' }),
+      ).toHaveFocus(),
+    )
+  })
+
+  it('Cancel revokes nothing', async () => {
+    const user = userEvent.setup()
+    const { onRevoke } = renderCard()
+    await user.click(screen.getByRole('button', { name: 'Revoke Token tok-1' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(onRevoke).not.toHaveBeenCalled()
+  })
+})
