@@ -39,7 +39,7 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   unsaved-changes dialog and the unit-switch dialog are unchanged. A read-only form (`readOnly`)
   renders no Save, in the slot or in the form. While the slot is `null` (the first render,
   before the top bar's ref is set) there is no Save. Tags, Vendors and Recipes are not
-  `ItemForm`s: they render `TopBarSaveButton` (`components/item/TopBarSaveButton/`) into the
+  `ItemForm`s: they render `TopBarSaveButton` (`components/shared/TopBarSaveButton/`; `components/item/` until 2026-12-07) into the
   same slot, a `type="button"` with `onClick` (see *Saving Tags, Vendors and Recipes* below).
   Log renders nothing into the slot, and `contents` keeps an empty slot from adding a flex
   gap. On a
