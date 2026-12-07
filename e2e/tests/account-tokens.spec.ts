@@ -14,7 +14,7 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves |
 //   |------|----------------|
-//   | 1    | a token made in the UI works on `/mcp`; the dialog shows it once, with the server URL; after Done it is not on the page; a revoke in the UI turns `/mcp` into `401` and the row says "Revoked" |
+//   | 1    | a token made in the UI works on `/mcp`; the dialog shows it once, with the server URL and the Claude Code command; after Done it is not on the page; a revoke in the UI turns `/mcp` into `401` and the row says "Revoked" |
 //   | 2, 3 | axe (WCAG AA) on the card, the new token dialog, the one-time token step and the revoke confirm, in light and dark |
 //   | 4    | the card in the phone `/settings` accordion (390 px), dark, scanned |
 //
@@ -77,6 +77,11 @@ test('user can make a token in Account, use it on /mcp, and revoke it', async ({
   await expect(field).toHaveValue(/^p1i_pat_[A-Za-z0-9_-]{43}$/)
   const plainToken = await field.inputValue()
   await expect(dialog.getByLabel('Server URL')).toHaveValue(MCP_URL)
+  // And the one-line Claude Code command, with that URL and that token
+  await expect(dialog.getByLabel('Claude Code command')).toHaveValue(
+    `claude mcp add --transport http p1i ${MCP_URL} ` +
+      `--header "Authorization: Bearer ${plainToken}"`,
+  )
 
   // And the token works on /mcp: the four tools
   const listed = await mcpCall(request, plainToken, 'tools/list')

@@ -22,3 +22,20 @@ export function mcpEndpointUrl(
 ): string {
   return graphqlUrl.replace(/\/graphql\/?$/, '/mcp')
 }
+
+/**
+ * The one-line Claude Code command that adds this server, as in the public
+ * guide (`apps/design/src/content/docs/guides/mcp.mdx`, "Claude Code"). One
+ * line, with no `\` line break, so it pastes in any shell. The new token
+ * dialog shows it with its own Copy button.
+ *
+ * Quoting: the token goes inside double quotes. A token is `p1i_pat_` plus
+ * 43 base64url characters (`A-Z a-z 0-9 _ -`, see
+ * `apps/server/src/lib/accessTokens.ts`), so it never holds `"`, `$`, `` ` ``,
+ * `\` or `!`, which a shell reads inside double quotes. The URL is not quoted.
+ * It comes from `mcpEndpointUrl()`, the app's own build setting, an
+ * `http(s)://host[:port]/mcp` URL with no space, `&`, `;` or quote.
+ */
+export function claudeCodeCommand(serverUrl: string, token: string): string {
+  return `claude mcp add --transport http p1i ${serverUrl} --header "Authorization: Bearer ${token}"`
+}

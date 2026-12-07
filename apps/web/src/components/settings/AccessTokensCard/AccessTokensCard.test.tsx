@@ -11,6 +11,11 @@ import { AccessTokensCard, type AccessTokensCardProps } from '.'
 const NOW = new Date('2026-12-07T12:00:00.000Z')
 // A made-up token. Never a real one.
 const PLAIN = 'p1i_pat_demoDEMOdemoDEMOdemoDEMOdemoDEMOdemoWxYz'
+// The command the dialog shows, written out by hand (not built with
+// `claudeCodeCommand`), so a broken helper fails these tests.
+const COMMAND =
+  'claude mcp add --transport http p1i http://localhost:4000/mcp ' +
+  `--header "Authorization: Bearer ${PLAIN}"`
 
 // The ACTIVE household is the SECOND in the list, so a dialog that took the
 // first one would send the wrong id.
@@ -268,7 +273,76 @@ describe('the new token dialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Copy' }))
 
     expect(writeText).toHaveBeenCalledWith(PLAIN)
-    expect(within(dialog).getByRole('status')).toHaveTextContent('Copied')
+    // Two status lines: the token's says Copied, the command's says nothing
+    const [tokenStatus, commandStatus] = within(dialog).getAllByRole('status')
+    expect(tokenStatus).toHaveTextContent(/^Copied$/)
+    expect(commandStatus).toBeEmptyDOMElement()
+  })
+
+  it('user sees the Claude Code command with the server URL and the token', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    // The command field holds the whole one-line command
+    const field = await within(dialog).findByLabelText('Claude Code command')
+    expect(field).toHaveValue(COMMAND)
+    expect(field).toHaveAccessibleDescription(
+      'Paste it in a terminal to add this server to Claude Code.',
+    )
+  })
+
+  it('user can copy the command, and hears that the command was copied', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    // After `userEvent.setup()`, which puts its own clipboard stub in place
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    await within(dialog).findByLabelText('Claude Code command')
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Copy command' }),
+    )
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith(COMMAND)
+    const [tokenStatus, commandStatus] = within(dialog).getAllByRole('status')
+    expect(commandStatus).toHaveTextContent('Command copied')
+    expect(tokenStatus).toBeEmptyDOMElement()
+
+    // When the token is copied after it, only the token's line speaks
+    await user.click(within(dialog).getByRole('button', { name: 'Copy' }))
+    expect(tokenStatus).toHaveTextContent(/^Copied$/)
+    expect(commandStatus).toBeEmptyDOMElement()
+  })
+
+  it('user is told to copy the command by hand when copying fails, and the command is selected', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    // No Clipboard API and no execCommand: both ways fail
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    const field = (await within(dialog).findByLabelText(
+      'Claude Code command',
+    )) as HTMLTextAreaElement
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Copy command' }),
+    )
+
+    expect(within(dialog).getAllByRole('status')[1]).toHaveTextContent(
+      'Could not copy. Select the command and copy it by hand.',
+    )
+    expect(field).toHaveFocus()
+    expect(field.selectionStart).toBe(0)
+    expect(field.selectionEnd).toBe(COMMAND.length)
   })
 
   it('stays on the form when the server refuses the create', async () => {
