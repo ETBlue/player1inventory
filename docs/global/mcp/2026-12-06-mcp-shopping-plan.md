@@ -337,22 +337,24 @@ yet"); `docs/global/permissions/2026-12-06-live-updates-as-built.md` (90 / 81 / 
 
 ### PR 2b — the MCP endpoint (`feature/mcp-2b-mcp-endpoint`)
 
-**Task 2b.1 — the packages**
+**Task 2b.1 — the packages** ✅ done
 
 | | |
 |---|---|
 | Files | `apps/server/package.json`: `@modelcontextprotocol/server` `2.4.0`, `@modelcontextprotocol/node` `2.1.2`, `zod` `^4.2.0` (exact versions for the two MCP packages, design section 12) |
 | Check | `pnpm install`; then the root `pnpm build` — it runs the esbuild bundle and `scripts/check-start.mjs`. The new packages are ESM; if the bundle or the start check fails, stop and report. The PR text names the packages, versions and design 9.6 (library rule 4) |
+| As built | All three versions exist (checked 2026-12-07 with `pnpm view`); the two MCP packages are from 2026-10-23, `zod` resolves to 4.3.6 (2026-01-22). Installed with `--config.minimum-release-age=20160`, so the transitive `hono` 4.13.20 and `@hono/node-server` 2.1.11 are at least two weeks old too (a plain install would take `hono` 4.13.23, 11 days old). `pnpm add` wrote `zod: ^4.3.6`; it was set back to `^4.2.0` by hand. The packages stay external in the esbuild bundle (every `package.json` dependency is external), and the start check passed. Since task 2b.7 the start check also POSTs `/mcp` with no token, so it proves the bundle LOADS the SDK (a bundle that only builds proves nothing, because external packages load at run time) |
 
-**Task 2b.2 — `runQuery`**
+**Task 2b.2 — `runQuery`** ✅ done
 
 | | |
 |---|---|
 | Files | `apps/server/src/lib/mcp/runQuery.ts`: parse/accept a `DocumentNode`, refuse with an `Error('runQuery: only query operations')` when any operation is not `query`; `execute({ schema, document, variableValues, contextValue: ctx })` with the schema from `createExecutableSchema()` (built once at module scope); throw the first `GraphQLError` as is |
 | Test first | `lib/mcp/runQuery.test.ts`: a `mutation` document → throws before any resolver runs (use a schema stub whose mutation resolver records a call: zero calls); a `query` → returns `data` |
 | Mutation | remove the operation check → red |
+| As built | Red as planned (3 tests: the mutation, the query + mutation, the subscription document). `runQuery` also VALIDATES the document (`execute` alone does not). **Trap:** under Vitest `import { execute } from 'graphql'` is the ESM build, the schema from `@graphql-tools/schema` is the CommonJS build, and graphql-js refuses it ("from another module or realm"). `execute` and `validate` come through `createRequire`; in production Node loads the CommonJS build either way. The schema is built on the first call, not at module scope (`index.ts` builds its own copy) |
 
-**Task 2b.3 — the token check (`lib/mcpAuth.ts`)**
+**Task 2b.3 — the token check (`lib/mcpAuth.ts`)** ✅ done
 
 | | |
 |---|---|
@@ -360,16 +362,18 @@ yet"); `docs/global/permissions/2026-12-06-live-updates-as-built.md` (90 / 81 / 
 | **Trap (`requireBearerAuth`)** | do NOT use the SDK's `requireBearerAuth`: it answers `401 invalid_token` when the verified `AuthInfo` has no `expiresAt`, so every "never expires" token would be refused. Write the middleware yourself and pass `authInfo` to the handler |
 | Test first | `lib/mcpAuth.test.ts` with `accessTokenFake`, `userFake`, `householdFake`: missing header, wrong shape, unknown hash, revoked, expired (`expiresAt` = now), deleted user, not a member any more → each `401` with the same body; a NEVER token (`expiresAt: null`) → accepted; `lastUsedAt` written on the first call, not on a second call 1 minute later, again after 11 minutes |
 | Mutation | skip each check in turn → its case goes red; compare `expiresAt < now` instead of `<=` → the "= now" case goes red |
+| As built | All red: revoked, expired, `<` for `<=`, deleted user, membership, unknown, shape, `lastUsedAt` always written, and "log the header" (the log test). The membership check is `requireHouseholdRole(…, 'member')`, not a new `householdMember` query (root `CLAUDE.md`: no new membership query). **The plan missed the fake:** `accessTokenFake` refused `include`; it now models exactly `include: { user: { select: { deletedAt: true } } }`, read at call time (2 new fake tests). `lastUsedAt` is written with `updateMany({ where: { id } })`, so the fake needed no `update`. The process-wide failed-check limit (task 2b.7) lives in `lib/mcp/rateLimit.ts` and `mcpAuth` asks it first; it came in this commit because `mcpAuth` imports it. The `req.auth.token` field of the SDK's `AuthInfo` holds the token ID, never the secret |
 
-**Task 2b.4 — the context pin**
+**Task 2b.4 — the context pin** ✅ done
 
 | | |
 |---|---|
 | Files | `lib/mcp/context.ts`: `mcpContext({ userId, householdId })` returns `{ userId, language: 'en', requestCache: { householdId: Promise.resolve(householdId) } }` |
 | Test first | `lib/mcp/context.test.ts`, with a `householdWorld` where the person is in households A and B and `activeHouseholdId` = B: `runQuery(ctx(A), locations)` lists A's locations only. **Fixture:** both households hold a location with the SAME name, so "reads A" and "reads the active one" give different ids |
 | Mutation | build the context without the pin → it reads B, red |
+| As built | Red as planned (`expected [ { id: 'loc_b_home' } ] to deeply equal [ { id: 'loc_a_home' } ]`), and red on real SQL in `mcp-shopping-api.spec.ts` test 3. The test has a control: with no pin the person reads B. `lib/mcp/documents.ts` came in this commit (the test runs `LOCATIONS`) |
 
-**Task 2b.5 — the four tools (`lib/mcp/tools/*.ts`, `lib/mcp/documents.ts`)**
+**Task 2b.5 — the four tools (`lib/mcp/tools/*.ts`, `lib/mcp/documents.ts`)** ✅ done
 
 Each tool: `zod/v4` input schema, one or more `runQuery` calls with documents from
 `documents.ts`, a pure shaping function (tested on its own), and the answer as JSON text plus
@@ -386,15 +390,31 @@ Each tool: `zod/v4` input schema, one or more `runQuery` calls with documents fr
 Errors: `FORBIDDEN`, `NO_HOUSEHOLD`, `BAD_USER_INPUT` → `isError: true` with a short message;
 anything else → "Internal error", logged by code only.
 
-**Task 2b.6 — the read-only proof**
+As built: the tools live in `lib/mcp/tools/`, the shared rules in `lib/mcp/shared.ts`, the
+tool registration, error answers and the log line in `lib/mcp/server.ts`, and the handler in
+`lib/mcp/handler.ts` (task 2b.7's file, here because `server.test.ts` calls the tools
+through it). Every planned mutation went red: role filter dropped (2 tests), carts by
+`startsWith` (2; the fixture has `loc_1` and `loc_10` and a vendor `v:colon`), "packed +
+unpacked" for a gram item (1), vendor rule dropped (1). Five more, each red: `isBeingBought`
+dropped, `inCart` over every location, an own status rule instead of `shoppingNeedOf`, the
+default freshness ignoring `stockFreshDays`, the default location ignoring visits; and in
+`server.ts`: the raw error message instead of "Internal error", `readOnlyHint: false`, the
+answer logged, the factory without the caller check. Decisions the plan left open: an unknown
+`vendorId` is a tool error; a cart row of an item not stocked here is in `inThisCart` with
+`onHand: 0`; `freshWithinHours` is a whole number. The tests of the protocol (`server.test.ts`)
+found that **every 2025-era request is answered as SSE**, even with `responseMode: 'json'`
+(that option shapes only 2026-07-28 traffic); `src/test/mcpRpc.ts` reads both shapes.
+
+**Task 2b.6 — the read-only proof** ✅ done
 
 | | |
 |---|---|
 | Test first | `lib/mcp/readOnly.test.ts`: (1) every document exported by `documents.ts` parses to `operation: 'query'`; (2) each of the four tools runs once against a Prisma proxy whose write methods (`create`, `createMany`, `update`, `updateMany`, `upsert`, `delete`, `deleteMany`, `$executeRaw`, `$executeRawUnsafe`) throw |
 | **Trap (`ensureHousehold`)** | the fixture person must already have `householdSetupAt` set and a membership. Otherwise `requireHousehold` → `ensureHousehold` runs a first sign-in and WRITES (creates a household), and the proxy throws for a reason that has nothing to do with the tools. (With the pin of 2b.4 `ensureHousehold` is not even reached, but the fixture must not depend on that) |
 | Mutation | add a `mutation` document to `documents.ts` → (1) red; add a `prisma.itemStock.update` call to a tool → (2) red |
+| As built | Both red, plus a third: a `locationPreference.updateMany` in `list_locations` → its case red. The tools run through the SDK handler (`createMcpWebHandler().fetch`), not as plain functions, so the test covers the real path. The proxy also throws on `createManyAndReturn`, `updateManyAndReturn` and `$transaction`. **Trap (fakes apply no default):** the stock row needs `isActive: true` by hand, or `ItemStock.isActive` (non-null) fails the query and the tool answers "Internal error" for a reason that is not a write |
 
-**Task 2b.7 — the route, rate limit and logging**
+**Task 2b.7 — the route, rate limit and logging** ✅ done
 
 | | |
 |---|---|
@@ -402,8 +422,9 @@ anything else → "Internal error", logged by code only.
 | Test first | `webhookRouteOrder.test.ts`: `/mcp` is registered before `clerkMiddleware` and outside `if (E2E_TEST_MODE)`; `lib/mcp/rateLimit.test.ts`: the 61st call in a minute → `429`, the next minute → ok; a logging test: a refused and an accepted call log no line containing `p1i_pat_` (spy on `console.log` / `console.error`) |
 | Also | a `/graphql` request with a valid token as `Authorization: Bearer` → `UNAUTHENTICATED` (negative control; name it as one) |
 | Mutation | move the route below `clerkMiddleware` → the order test goes red; log `req.headers.authorization` → the log test goes red |
+| As built | Red: route below `clerkMiddleware`; `mcpAuth` dropped from the route; the log of the header (in `mcpAuth.test.ts`, task 2b.3); per-token limit + 1; a window that never ends; failed checks never blocking (2 tests). `rateLimit` answers `401` when no caller is on the request (a closed door if the route ever loses `mcpAuth`). The start check (`scripts/check-start.mjs`) now POSTs `/mcp` with no token and needs `mcpAuth`'s own `401` body; with `mcpAuth` dropped from the route it failed. The `/graphql` negative control is in `graphqlContext.test.ts` (no user, `requireAuth` throws `UNAUTHENTICATED`). **It cannot be shown on the E2E server:** that server mounts no `clerkMiddleware`, so a request without `x-e2e-user-id` fails at context creation, not with `UNAUTHENTICATED`; the spec checks "reads nothing" instead. The log line of a tool call is `mcp tool=<name> token=<id> user=<id> ms=<n> result=<ok or code>` |
 
-**Task 2b.8 — cloud E2E: `e2e/tests/mcp-shopping-api.spec.ts`**
+**Task 2b.8 — cloud E2E: `e2e/tests/mcp-shopping-api.spec.ts`** ✅ done
 
 | | |
 |---|---|
@@ -411,14 +432,20 @@ anything else → "Internal error", logged by code only.
 | Setup | `cleanupCloudData` in `beforeEach` with every user (root `CLAUDE.md`); seed through `makeGql` (items, a vendor, a cart row); create a token with `makeGql(request, user)` → `createAccessToken` |
 | Tests | `initialize`; `tools/list` → four tools; each tool once on seeded data; a second person who is a location `viewer` (`addHouseholdMember` BEFORE any request) sees only their location; a person in two households: the token made in A keeps reading A after the person switches to B (`setActiveHousehold` through `makeGql`); a revoked token → `401`; the `vendorId` groups |
 | Run | `pnpm test:e2e e2e/tests/mcp-shopping-api.spec.ts --project=cloud` (and `--list` first) |
+| As built | 4 tests (the vendor groups are inside test 1). Also in `local`'s `testIgnore`. The person in two households is made with `createInvite` + `joinHousehold` (`addHouseholdMember` refuses a person who already has a household); PAT's own household is seeded with an item first, or the join deletes it. Mutation: the context without the pin → test 3 red on real SQL. CLOUD_SPECS is 59 of 63 files |
 
 **Gate.** E2E: `mcp-shopping-api` (`cloud`), `cleanup-endpoint` (`cloud`, the route order).
+As built: both green (see the PR text for the numbers). No migration in this PR.
 
 **Docs (2b):** root `CLAUDE.md`: a new section *MCP (cloud)* (the route above
 `clerkMiddleware`, tokens never on `/graphql`, `runQuery` only runs queries, the household pin,
 the rate limit is per process — next to the live bus warning); `e2e/CLAUDE.md` if the spec
 needs a new hazard note; the `CLOUD_SPECS` count in any doc that quotes it (count, do not
 quote).
+As built: the root `CLAUDE.md` section is short and links the new
+`2026-12-07-mcp-endpoint-as-built.md`; `e2e/CLAUDE.md` got the count (59 of 63) and a hazard
+note (SSE answers; the process-wide failed-check limit). The live guard counts did not change:
+this PR adds no `Mutation` field.
 
 ---
 
