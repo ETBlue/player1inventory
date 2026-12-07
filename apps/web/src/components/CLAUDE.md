@@ -314,7 +314,7 @@ open dialog or menu closes first, and text in the search field is cleared first;
 | List | Row 1 | Row 2 |
 |---|---|---|
 | `PantryListView` | `LocationSwitcher` (`lg:hidden`), `ViewToggle`, a spacer, Add | `ItemListToolbar variant="row2"` with Select at its end |
-| `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView` | `LocationSwitcher` (`lg:hidden`), Back, the `h1` title (an `EntitySwitcher` since 2026-12-05), the settings link | the same |
+| `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView` | `LocationSwitcher` (`lg:hidden`), Back, the `h1` title (an `EntitySwitcher` since 2026-12-05; `flex-1 min-w-0 w-0` in `VendorDetailView` and `RecipeDetailView` since 2026-12-07, issue #544, so a long name truncates and does not push the settings link off a phone screen; E2E `vendors-group.spec.ts` and `recipes-group.spec.ts`, the 390 px tests), the settings link | the same |
 
 The 1px line is part of the header, outside the scroll area (on the three views it was inside
 the scroll area until bulk edit polish, so it scrolled away).

@@ -229,3 +229,39 @@ test('user sees vendor card with item count', async ({
   // Vendor names use normal-case (not capitalize), rendered as-stored
   await expect(page.getByRole('button', { name: /Costco/ })).toBeVisible()
 })
+
+// Issue #544: the vendor page's <h1> had no `w-0`, so a long name widened the
+// top bar and pushed the "Vendor settings" link off a phone screen (the page
+// also scrolled sideways). With `flex-1 min-w-0 w-0` the name truncates.
+test.describe('a long vendor name on a 390 px phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('user sees the whole top bar on a phone when the vendor name is long', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given: a vendor with a very long name
+    const longName =
+      'Extra long organic wholegrain sourdough bread from the farmers market'
+    await seedFixture(page, request, baseURL, {
+      ...FIXTURE_CARD,
+      vendors: [{ id: COSTCO_CARD, name: longName }],
+    })
+
+    // When: the user opens that vendor's page in the Pantry
+    await page.goto(`/?groupBy=vendor&id=${COSTCO_CARD}`)
+
+    // Then: the name is shown, and the settings link, the last control of
+    // the top bar, is fully on screen; the page does not scroll sideways
+    await expect(
+      page.getByRole('heading', { level: 1, name: longName }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: 'Vendor settings' }),
+    ).toBeInViewport({ ratio: 1 })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390)
+  })
+})
