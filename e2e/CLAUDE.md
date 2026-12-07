@@ -29,17 +29,32 @@ tests in `live-cart.spec.ts` and `live-pantry.spec.ts` fail as if the code were 
 vite server down mid-flight. That reads as a mass code regression; it is an environment
 collision. It happened on 2026-08-27 between two worktrees.
 
-**Before running E2E,** check the ports are free *and stay* free:
+**Start every E2E run through the heavy-run lock** (since 2026-12-07; root `CLAUDE.md`,
+*Verification Gate*):
+
+```bash
+pnpm gate:e2e e2e/tests/shopping.spec.ts --project=local   # = scripts/heavy.sh pnpm test:e2e …
+pnpm gate:e2e:all                                          # the release gate
+pnpm gate:status                                           # who holds the lock, or "free"
+```
+
+The lock is one directory for the whole machine (`~/.cache/p1i/heavy.lock`). A second
+run waits until the first one ends, and prints one line every 30 s naming the holder
+(command, worktree, minutes). This replaces waiting by hand for a quiet window on the
+four ports.
+
+The lock only helps when every run uses it. A run started outside the lock (an old
+session, a person at the terminal) can still collide. If you see ports in use while
+you hold the lock, check who owns them:
 
 ```bash
 for p in 5175 5174 5176 4001; do lsof -nP -iTCP:$p -sTCP:LISTEN; done
 # identify the owner with: ps -o command -p <pid>
 ```
 
-The process path names which worktree owns it. Wait for a **sustained** quiet window
-(~90s of consecutive free checks), not the first free instant, or you race the other
-session's next launch. **Never kill the other session's server.** A run showing
-`ERR_CONNECTION_REFUSED` is void — re-run it alone before believing any failure.
+The process path names which worktree owns it. **Never kill the other session's
+server.** A run showing `ERR_CONNECTION_REFUSED` is void — re-run it alone before
+believing any failure.
 
 ## A filtered run starts only the servers that project needs
 

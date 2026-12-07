@@ -37,6 +37,10 @@ pnpm design:preview    # Preview built design guide locally
 pnpm spec:build        # Build the living spec sites from the test reports on disk (spec-dist/, spec-dist-dev/)
 pnpm spec:publish      # Run all tests, build, and upload both spec sites to Cloudflare Pages
 pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
+pnpm gate:test         # Heavy runs through the machine-wide lock (scripts/heavy.sh):
+pnpm gate:build        #   gate:test, gate:build, gate:storybook, gate:typecheck,
+pnpm gate:e2e <args>   #   gate:e2e, gate:e2e:all, gate:e2e:all:neon
+pnpm gate:status       # Who holds the heavy-run lock, or "free"
 ```
 
 ## Tech Stack
@@ -346,6 +350,8 @@ them for good. The brief should also ask, explicitly, what the plan got wrong: a
 agent that silently works around a bad instruction leaves the next one to hit it.
 A brief for a UI change also asks for before and after screenshots, saved in the
 scratchpad, with full paths in the report (see *Screenshots go IN the PR description*).
+The brief must also say: run heavy commands (full test suite, build, Storybook build,
+type-check, E2E) only through the lock (`pnpm gate:*`, see *Verification Gate*).
 
 ### Third-Party Libraries
 
@@ -447,20 +453,51 @@ This applies even when the fix seems obvious. The test serves as a regression gu
 After each implementation phase (each numbered step in an implementation plan), run the full quality gate. **Each command must be run with an explicit path** — do not rely on `cd` persisting between Bash tool calls:
 
 ```bash
-pnpm lint                                  # ROOT, not apps/web: web src + e2e/ (see below)
-pnpm build 2>&1 | tee /tmp/p1i-build.log   # FULL build from repo root: codegen + web (tsc -b && vite) + server (tsc + esbuild bundle + start check) + e2e/ type-check
-(cd apps/web && pnpm build-storybook)
-pnpm check                                 # ROOT, not apps/web: web src + e2e/ (see below)
+pnpm lint                                       # ROOT, not apps/web: web src + e2e/ (see below)
+pnpm gate:build 2>&1 | tee /tmp/p1i-build.log   # FULL build from repo root, under the lock: codegen + web (tsc -b && vite) + server (tsc + esbuild bundle + start check) + e2e/ type-check
+pnpm gate:storybook                             # pnpm --filter web build-storybook, under the lock
+pnpm check                                      # ROOT, not apps/web: web src + e2e/ (see below)
 grep 'TS6385' /tmp/p1i-build.log && echo "FAIL: deprecated imports found" || echo "OK: no deprecated imports"
-pnpm test                                        # BOTH suites — web + server, run from the repo root
+pnpm gate:test                                  # BOTH suites — web + server, from the repo root, under the lock
 ```
+
+**Heavy runs take one lock for the whole machine** (owner rule, 2026-12-07). Often 3 or 4
+agents run in their own worktrees at once. When they all ran the gate together, the load
+average reached 60 to 200 and tests in untouched files failed at random.
+
+| Kind | Commands | Lock |
+|---|---|---|
+| Light | one test file (`pnpm --filter web exec vitest run <file>`), a mutation check, lint or check of a few files, `pnpm lint`, `pnpm check` | none: run it freely |
+| Heavy | the full `pnpm test` / `test:web` / `test:server`, `pnpm build`, `build-storybook`, `pnpm typecheck`, every `pnpm test:e2e*` | `scripts/heavy.sh <command>` or `pnpm gate:*` |
+
+- **Never run a heavy command outside the lock.** Use `pnpm gate:test`, `gate:build`,
+  `gate:storybook`, `gate:typecheck`, `gate:e2e <args>`, `gate:e2e:all`,
+  `gate:e2e:all:neon`, or `scripts/heavy.sh <any command>`.
+- The script waits until no other heavy run holds the lock, runs the command and passes
+  its exit code through. It frees the lock when the command ends, fails, or is stopped
+  with Ctrl-C or `kill`.
+- While it waits, it prints one line every 30 s: who holds the lock (pid, command,
+  worktree, minutes). It gives up after 90 min with exit code `75`
+  (`P1I_HEAVY_TIMEOUT_MIN` changes it). A Bash tool call may time out first: run a long
+  gate in the background.
+- `pnpm gate:status` (`scripts/heavy.sh --status`) prints who holds the lock, or `free`.
+- The lock is the directory `~/.cache/p1i/heavy.lock`, shared by every worktree and
+  session of this user. A lock whose process is gone is taken over, with a message.
+  **Never delete the lock of a live run by hand.**
+- **The pre-push hook takes the same lock**, so a `git push` may wait for another
+  worktree's run.
+- Inside a heavy run, a nested `scripts/heavy.sh` runs at once (`P1I_HEAVY_LOCK_HELD=1`),
+  so `pnpm gate:e2e:all` cannot wait for itself.
+- Both Vitest configs read an optional worker cap, `P1I_VITEST_MAX_WORKERS` (`4` or
+  `50%`). `scripts/heavy.sh` does not set it: on 2026-12-07 a 50% cap was slower in two
+  pairs of runs (810 s against 453 s, 509 s against 188 s). Without it Vitest uses all cores but one.
 
 | Command | What it covers | The wrong form |
 |---|---|---|
 | root `pnpm lint` | `apps/web/src` and `e2e/` | `(cd apps/web && pnpm lint)` skips `e2e/` |
 | root `pnpm check` | lint, format and import order in `apps/web/src` and `e2e/` | the web-only form skips `e2e/`; `pnpm lint` does not check format |
 | root `pnpm build` | `pnpm codegen`; web `tsc -b` plus `tsc -p tsconfig.test.json` (every test and story file); server `prisma generate`, `tsc` for `src` and `scripts/`, the esbuild bundle and the start check (`scripts/check-start.mjs`); `pnpm typecheck:e2e`. It mirrors the Cloudflare production build | `(cd apps/web && pnpm build)` skips codegen, the server and `e2e/` |
-| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`). `.husky/pre-push` runs it too | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
+| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`, which include `scripts/heavy.sh` and the hook; about 40 s, mostly waiting). `.husky/pre-push` runs it too, under the lock | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
 
 **Rules:**
 - If any command fails → stop and fix all errors before proceeding to the next step
@@ -523,6 +560,10 @@ pnpm test                                        # BOTH suites — web + server,
 - **A PR into `develop` does not run the whole suite.** Its final phase runs the spec files
   of the areas it touched, by path, plus `a11y.spec.ts` when it changed UI: `local`, and
   `cloud` for files in the cloud list.
+- **E2E is a heavy run: start it through the lock** (`pnpm gate:e2e <paths> --project=local`,
+  `pnpm gate:e2e:all`). Only one E2E run can happen per machine: the four ports and the
+  cloud test databases are shared by all worktrees (`e2e/CLAUDE.md`). The lock replaces
+  checking the ports by hand.
 - **Do not run the bare `pnpm test:e2e` as a gate.** It runs all projects at once, starves
   the machine and reports failures nobody caused. Run one project per invocation.
   `--workers=N` does nothing (`workers: 1`, `fullyParallel: false`).
@@ -752,7 +793,7 @@ cp apps/server/.env    .worktrees/<name>/apps/server/.env
   Prefer `git ls-files`; otherwise exclude `.worktrees/`, `node_modules`, `storybook-static`
   and `.git`. After a bulk edit, check `git status` in each worktree and `git diff -U0`.
 - **Only one E2E suite can run per machine** — the ports are shared across all worktrees.
-  See `e2e/CLAUDE.md`.
+  Start E2E with `pnpm gate:e2e` so it waits for the heavy-run lock. See `e2e/CLAUDE.md`.
 - `.worktrees/` must be in `.gitignore`. Cleanup: `git worktree remove .worktrees/<feature-xxx>`.
 - Git worktrees are not supported in GitHub Desktop.
 
