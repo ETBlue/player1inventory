@@ -56,6 +56,21 @@ export const AsOwner: Story = {
   args: { invites, isOwner: true },
 }
 
+/**
+ * The owner on a 390px phone (issue #542): the invite text, then Copy link
+ * and Revoke in a second row under it, so the text keeps the full width.
+ */
+export const AsOwnerOnPhone: Story = {
+  args: { invites, isOwner: true },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 390 }}>
+        <Story />
+      </div>
+    ),
+  ],
+}
+
 /** A manager: no Revoke on a manager invite (O15-A). */
 export const AsManager: Story = {
   args: { invites, isOwner: false },
