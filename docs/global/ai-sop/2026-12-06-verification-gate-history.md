@@ -787,3 +787,41 @@ A narrowed run is the final phase of a PR into `develop` (since 2026-12-05). Onl
 
 **Applies to:** all implementation workflows and any session where code changes are made, regardless of whether a formal plan exists.
 
+
+### Heavy-run lock (2026-12-07)
+
+Owner request, 2026-12-07. Often 3 or 4 agents ran the full gate at once, each in its own
+worktree, plus the pre-push hook. The load average reached 60 to 200, and tests in
+untouched files failed at random. Since then every heavy run goes through
+`scripts/heavy.sh` (or `pnpm gate:*`), which takes one lock for the whole machine.
+Tests: `scripts/heavy.test.mjs` and `scripts/pre-push.test.mjs` (run by `pnpm test:spec`).
+
+**Where the lock lives: `~/.cache/p1i/heavy.lock`.** `$TMPDIR` was the other choice. On
+macOS it is per user (`getconf DARWIN_USER_TEMP_DIR` and `$TMPDIR` were the same
+`/var/folders/…/T/` on 2026-12-07). But a tool can set `TMPDIR` for its own children (a
+sandbox, a test runner). Two processes would then use two locks without knowing it.
+`$HOME` does not change.
+
+**How it works.** `mkdir` of the lock directory is atomic (macOS has no `flock`). The
+`owner` file holds `pid`, `cmd`, `dir` and `start`. A lock is stale when its pid is not
+alive, or is alive but is not a `heavy.sh` process (a reused pid). A second, short
+directory (`heavy.lock.takeover`) makes sure only one waiter removes a stale lock. The
+command runs in the foreground, so Ctrl-C reaches it. A `kill` of `heavy.sh` alone takes
+effect when the command ends: the lock is held while the work really runs.
+
+**Vitest worker cap: measured, not set by default.** Both Vitest configs read
+`P1I_VITEST_MAX_WORKERS`. Full web suite (`pnpm --filter web exec vitest run`, 543 files,
+6,246 tests), 10 cores, other agents running:
+
+| Workers | Load average at start → end | Duration | Result |
+|---|---|---|---|
+| Vitest default (all cores but one = 9) | 37 → 35 | 453.5 s | 543 files passed |
+| `50%` (5) | 34 → 54 (63 at one point) | 810.3 s | 6 files failed, all `Test timed out in 5000ms` |
+| Vitest default, second pair (quieter machine) | 12 → 16 | 187.6 s | 543 files passed |
+| `50%`, second pair | 16 → 31 | 509.3 s | 543 files passed |
+
+In both pairs the load rose during the 50% run (other agents), so neither is a clean
+comparison. But the default was faster both times, nothing showed that 50% helps, and
+with the lock only one suite runs at a time. So `heavy.sh` does not set the cap. A person
+can still set it by hand. Proof that the configs read the variable: the server suite took
+20.9 s with `P1I_VITEST_MAX_WORKERS=1` and 5.6 s without it.
