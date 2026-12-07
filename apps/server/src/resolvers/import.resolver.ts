@@ -1597,6 +1597,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       //
       // `userId` ("added by") is in `create` only, as in `addToCart`. An
       // import that adds to another member's row does not take it over.
+      //
+      // The times (2026-12-07): a backup holds no cart-row times
+      // (`CartItemInput` has none), so a new row gets `addedAt` = now; an
+      // add to a stored row keeps its `addedAt`. `updatedAt` = now on both.
+      const now = new Date()
       const taken = new Set(ownIds)
       const results: CartItem[] = []
       const touched: ChangedLocation[] = []
@@ -1607,8 +1612,16 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const id = takeNewCartItemId(group, taken)
           const written = await prisma.cartItem.upsert({
             where: { cartId_itemId: { cartId, itemId } },
-            create: { ...(id === undefined ? {} : { id }), cartId, itemId, quantity, userId },
-            update: { quantity: { increment: quantity } },
+            create: {
+              ...(id === undefined ? {} : { id }),
+              cartId,
+              itemId,
+              quantity,
+              userId,
+              addedAt: now,
+              updatedAt: now,
+            },
+            update: { quantity: { increment: quantity }, updatedAt: now },
           })
           results.push(written as unknown as CartItem)
           touched.push(parents.locationOf(cartId))
@@ -2128,8 +2141,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // and a future edit that drops the guard must still not be able to
       // reassign a row.
       //
+      // The times (2026-12-07): `update` also writes `updatedAt`, never
+      // `addedAt`. A backup holds no times, so a new row gets now for both.
+      //
       // One `upsert` on the pair, for the same reason as in
       // `bulkCreateCartItems`: no P2002 from a concurrent add, no lost write.
+      const now = new Date()
       const taken = new Set(ownIds)
       const results: CartItem[] = []
       const touched: ChangedLocation[] = []
@@ -2141,8 +2158,16 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const id = takeNewCartItemId(group, taken)
           const written = await prisma.cartItem.upsert({
             where: { cartId_itemId: { cartId, itemId } },
-            create: { ...(id === undefined ? {} : { id }), cartId, itemId, quantity, userId },
-            update: { quantity },
+            create: {
+              ...(id === undefined ? {} : { id }),
+              cartId,
+              itemId,
+              quantity,
+              userId,
+              addedAt: now,
+              updatedAt: now,
+            },
+            update: { quantity, updatedAt: now },
           })
           results.push(written as unknown as CartItem)
           touched.push(parents.locationOf(cartId))

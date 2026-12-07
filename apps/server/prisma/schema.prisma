@@ -224,14 +224,23 @@ model Cart {
 }
 
 model CartItem {
-  id       String @id @default(cuid())
-  cartId   String
-  itemId   String
-  quantity Float
+  id        String    @id @default(cuid())
+  cartId    String
+  itemId    String
+  quantity  Float
   // Who added the row ("added by"). Since households H3b it is never a scope:
   // no cart read or write filters by it. It is written only when a row is
   // created, and it is kept when another person's add is merged into the row.
-  userId   String
+  userId    String
+  // When the row was made. Written by the server on create only, like
+  // `userId`: a merge-add into the row keeps it. NULL means "unknown": the
+  // row is older than the cart_item_times migration (2026-12-07), which
+  // added the column with no default and no backfill on purpose.
+  addedAt   DateTime?
+  // When the row last changed: create, a merge-add, an amount change, an
+  // import. Written by the server itself on every write (not `@updatedAt`,
+  // so the test fakes see the same writes). NULL means "unknown", as above.
+  updatedAt DateTime?
 
   cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
   item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)

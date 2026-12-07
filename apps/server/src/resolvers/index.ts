@@ -69,6 +69,8 @@ const resolversObject: Resolvers = {
   Recipe: recipeResolvers.Recipe,
   InventoryLog: inventoryLogResolvers.InventoryLog,
   Cart: cartResolvers.Cart,
+  // `addedBy`, `addedAt`, `updatedAt` (2026-12-07, for the MCP `get_carts`).
+  CartItem: cartResolvers.CartItem,
   Location: locationResolvers.Location,
   // `hasOwner` and `pendingTransfer` (households H6b task K.3).
   Household: ownershipResolvers.Household,

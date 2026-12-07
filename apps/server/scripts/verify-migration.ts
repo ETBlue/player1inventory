@@ -1203,10 +1203,10 @@ async function assertLocationMigrationsBeforeDrop(): Promise<void> {
     "user-k's and user-l's no-vendor carts are DIFFERENT rows — one shared row for both is exactly the bug being fixed",
   )
 
-  const ciK1 = await prisma.cartItem.findUnique({ where: { id: 'ci-k1' } })
-  const ciL1 = await prisma.cartItem.findUnique({ where: { id: 'ci-l1' } })
-  const ciL2 = await prisma.cartItem.findUnique({ where: { id: 'ci-l2' } })
-  const ciM1 = await prisma.cartItem.findUnique({ where: { id: 'ci-m1' } })
+  const ciK1 = await prisma.cartItem.findUnique({ where: { id: 'ci-k1' }, select: { cartId: true } })
+  const ciL1 = await prisma.cartItem.findUnique({ where: { id: 'ci-l1' }, select: { cartId: true } })
+  const ciL2 = await prisma.cartItem.findUnique({ where: { id: 'ci-l2' }, select: { cartId: true } })
+  const ciM1 = await prisma.cartItem.findUnique({ where: { id: 'ci-m1' }, select: { cartId: true } })
   assert(ciK1?.cartId === cartK?.id, "user-k's cart item points at user-k's cart")
   assert(
     ciL1?.cartId === cartL?.id && ciL2?.cartId === cartL?.id,
@@ -1270,7 +1270,7 @@ async function assertLocationMigrationsBeforeDrop(): Promise<void> {
   // the length of phase B, and an orphan created there is what a wrong
   // statement order produces.
   const allCartIds = new Set(carts.map((c) => c.id))
-  const allCartItems = await prisma.cartItem.findMany()
+  const allCartItems = await prisma.cartItem.findMany({ select: { id: true, cartId: true } })
   const orphans = allCartItems.filter((ci) => !allCartIds.has(ci.cartId))
   assert(
     orphans.length === 0,
@@ -1711,7 +1711,7 @@ async function assertDropUserScope(): Promise<void> {
       stocks.some((s) => s.itemId === 'item-a1' && s.locationId === myHomeA.id),
     "ItemStock: stock-cross (item-b1, user-b's item, at user-a's 'My Home') is deleted; item-a1 at that location is kept",
   )
-  const cartItems = (await prisma.cartItem.findMany()).map((c) => c.id).sort()
+  const cartItems = (await prisma.cartItem.findMany({ select: { id: true } })).map((c) => c.id).sort()
   assert(
     JSON.stringify(cartItems) === JSON.stringify(['ci-own']),
     `CartItem: only ci-own is left. ci-cross is deleted, and so are ci-k1, ci-l1, ci-l2 and ci-m1 from the PR 3b fixture, which put user-a's and user-b's items in other people's carts (read: ${cartItems.join(', ')})`,
@@ -2166,6 +2166,7 @@ const CATALOG_NAMES_MIGRATION = '20261130000000_add_catalog_names'
 const LAST_CHECKED_MIGRATION = '20261207000000_add_item_stock_last_checked_at'
 const HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION = '20261208000000_add_household_stock_fresh_days'
 const ACCESS_TOKENS_MIGRATION = '20261209000000_add_access_tokens'
+const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2311,7 +2312,11 @@ async function seedSharedCartDuplicates(): Promise<void> {
   }
 
   // `prisma.cartItem` is safe here: "CartItem" loses no column in shared_carts.
-  const all = await prisma.cartItem.findMany()
+  // The `select` is needed since cart_item_times: this runs BEFORE the last
+  // deploy, and the final client would ask for "addedAt" (P2022).
+  const all = await prisma.cartItem.findMany({
+    select: { id: true, cartId: true, itemId: true, quantity: true, userId: true },
+  })
   cartItemsBeforeSharedCarts = new Map(all.map((r) => [r.id, { ...r }]))
   assert(
     all.filter((r) => r.cartId === SC_CART_DUP && r.itemId === 'item-sc-1').length === 2 &&
@@ -2322,7 +2327,16 @@ async function seedSharedCartDuplicates(): Promise<void> {
 
 async function assertSharedCarts(): Promise<void> {
   console.log('shared_carts — the merge:')
-  const after = new Map((await prisma.cartItem.findMany()).map((r) => [r.id, r]))
+  // The same five columns as the snapshot. Since cart_item_times a whole row
+  // also holds "addedAt" and "updatedAt", and the JSON compare below would
+  // call every row changed.
+  const after = new Map(
+    (
+      await prisma.cartItem.findMany({
+        select: { id: true, cartId: true, itemId: true, quantity: true, userId: true },
+      })
+    ).map((r) => [r.id, r]),
+  )
 
   // ── The pair ──
   const dupA = after.get('sc-dup-a')
@@ -4232,6 +4246,53 @@ async function assertHouseholdStockFreshDays(idsBefore: readonly string[]): Prom
 //   - delete the `CREATE UNIQUE INDEX "AccessToken_tokenHash_key"` line.
 //     Check 3 must fail with `(read: missing)`, and check 4 with
 //     `refused with 23505 (read: no error)`.
+/**
+ * cart_item_times (MCP "added by" PR, 2026-12-07): two nullable timestamps
+ * on "CartItem", with NO default and NO backfill. Every row written before
+ * the deploy must read NULL ("unknown"), not the migration time.
+ */
+async function assertCartItemTimes(): Promise<void> {
+  console.log('cart_item_times:')
+  const cartItemColumns = await columnNamesOf('CartItem')
+  const cartColumns = await columnNamesOf('Cart')
+  for (const column of ['addedAt', 'updatedAt']) {
+    assert(cartItemColumns.has(column), `"CartItem"."${column}" exists`)
+    assert(!cartColumns.has(column), `"${column}" is NOT on "Cart": it is the time of one cart row`)
+    const meta = await columnMetaOf('CartItem', column)
+    assert(
+      meta?.dataType === 'timestamp without time zone' && meta.isNullable === 'YES',
+      `"CartItem"."${column}" is a nullable timestamp (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = 'CartItem' AND column_name::text = ${column}
+    `
+    assert(
+      (defaults[0]?.column_default ?? null) === null,
+      `"CartItem"."${column}" has no default (read: ${defaults[0]?.column_default ?? 'none'})`,
+    )
+  }
+  // The rows written before the deploy (seedSharedCartDuplicates and the
+  // older blocks) must still be there, and must read NULL in both columns:
+  // "unknown", not the migration time.
+  const before = [...cartItemsBeforeSharedCarts.keys()]
+  const kept = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM "CartItem" WHERE "id" = ANY(${before})
+  `
+  assert(
+    (kept[0]?.n ?? 0) > 0,
+    `some cart rows from before the deploy are still there to check (read: ${kept[0]?.n ?? 0})`,
+  )
+  const stamped = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "CartItem"
+    WHERE "id" = ANY(${before}) AND ("addedAt" IS NOT NULL OR "updatedAt" IS NOT NULL)
+  `
+  assert(
+    stamped.length === 0,
+    `every cart row from before the deploy reads NULL in both columns (read: ${stamped.map((r) => r.id).join(', ') || 'none'})`,
+  )
+}
+
 async function assertAccessTokens(): Promise<void> {
   console.log('add_access_tokens — the shape:')
 
@@ -4532,6 +4593,11 @@ async function main(): Promise<void> {
   // rows, so they do not disturb it.
   console.log(`Asserting the backfill of ${LAST_CHECKED_MIGRATION}...`)
   await assertLastCheckedBackfill()
+
+  // FOURTH after the deploy, before assertSharedCarts merges or writes any
+  // cart row: every row from before the deploy is still there to read.
+  console.log(`Asserting, after ${CART_ITEM_TIMES_MIGRATION}...`)
+  await assertCartItemTimes()
 
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()

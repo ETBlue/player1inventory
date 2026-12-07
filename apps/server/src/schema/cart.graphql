@@ -16,6 +16,38 @@ type CartItem {
   cartId: ID!
   itemId: ID!
   quantity: Int!
+  """
+  The person who added the row ("added by", `CartItem.userId`). A later add
+  by another person merges into the row and does not change it. Null when
+  the person's `User` row is gone. Anyone who may read the cart may see the
+  name: everyone with a role on the location is in the household, whose
+  member list already shows names. Added 2026-12-07 for the MCP `get_carts`
+  tool; the web does not select it yet.
+  """
+  addedBy: CartItemAdder
+  """
+  When the row was made, ISO 8601. Null for a row older than 2026-12-07
+  (the cart_item_times migration): the time is unknown.
+  """
+  addedAt: String
+  """
+  When the row last changed (made, added to, amount changed, imported), ISO
+  8601. Null for a row not written since 2026-12-07: the time is unknown.
+  """
+  updatedAt: String
+}
+
+"""
+The person who added a cart row. No e-mail address, on purpose: the name is
+`User.displayName` only, as in `LocationPerson` and `HouseholdPerson`.
+"""
+type CartItemAdder {
+  userId: ID!
+  displayName: String!
+  "True when the account is deleted (`User.deletedAt` is set). The name is the stored one (owner decision O35-A)."
+  deleted: Boolean!
+  "True only when the caller added the row."
+  isMe: Boolean!
 }
 
 """
