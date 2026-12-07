@@ -13,15 +13,21 @@
 #
 # Fail-safe: skip ONLY when refs were read and every one was a deletion or an
 # update of `pr-screenshots`. If stdin is empty (hook invoked by hand, or a
-# git that sends nothing), fall through and run the checks.
+# git that sends nothing), fall through and run the FULL checks.
 saw_ref=0
 has_code_updates=0
+to_main=0
+pushed_shas=""
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   saw_ref=1
   case "$local_sha" in
     *[!0]*)
       if [ "$remote_ref" != "refs/heads/pr-screenshots" ]; then
         has_code_updates=1
+        pushed_shas="$pushed_shas $local_sha"
+        if [ "$remote_ref" = "refs/heads/main" ]; then
+          to_main=1
+        fi
       fi
       ;;
   esac
@@ -32,9 +38,33 @@ if [ "$saw_ref" -eq 1 ] && [ "$has_code_updates" -eq 0 ]; then
   exit 0
 fi
 
-# The checks are heavy runs, so they take the machine-wide lock
-# (scripts/heavy.sh, root CLAUDE.md -> Verification Gate). A push may wait
-# while another worktree runs its tests. Inside a heavy run that already holds
-# the lock (P1I_HEAVY_LOCK_HELD=1) they run at once. The script is found from
-# this file's own path ($0 is .husky/pre-push), not from the current folder.
-exec "$(dirname "$0")/../scripts/heavy.sh" sh -c 'pnpm typecheck && pnpm lint && pnpm test'
+# The checks are picked by WHICH files changed (scripts/gate.mjs, root
+# CLAUDE.md -> Verification Gate). `--pre-push` keeps the hook close to the old
+# one: the full tier runs typecheck, lint and test, never the builds.
+# gate.mjs runs every heavy step through scripts/heavy.sh (the machine-wide
+# lock), so a push may wait while another worktree runs its tests.
+#
+# Which files: the branch against its merge base with origin/develop, plus
+# uncommitted edits. That is only right when the pushed commit IS the checked
+# out HEAD (the checks run on the working tree). Otherwise, or with no stdin,
+# or for a push to main, the full checks run.
+#
+# The script is found from this file's own path ($0 is .husky/pre-push), not
+# from the current folder.
+cd "$(dirname "$0")/.." || exit 1
+gate="scripts/gate.mjs"
+
+if [ "$saw_ref" -eq 0 ]; then
+  exec node "$gate" --pre-push --full
+fi
+if [ "$to_main" -eq 1 ]; then
+  exec node "$gate" --pre-push --base origin/main
+fi
+head_sha=$(git rev-parse HEAD 2>/dev/null || echo none)
+for sha in $pushed_shas; do
+  if [ "$sha" != "$head_sha" ]; then
+    echo "pre-push: the pushed commit $sha is not the checked-out HEAD; running the full checks"
+    exec node "$gate" --pre-push --full
+  fi
+done
+exec node "$gate" --pre-push --base origin/develop

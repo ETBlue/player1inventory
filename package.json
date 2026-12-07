@@ -37,6 +37,7 @@
     "spec:build": "node scripts/spec/build.mjs",
     "spec:publish": "bash scripts/spec/publish.sh",
     "test:spec": "node --test \"scripts/spec/*.test.mjs\" \"scripts/*.test.mjs\"",
+    "gate": "node scripts/gate.mjs",
     "gate:test": "scripts/heavy.sh pnpm test",
     "gate:build": "scripts/heavy.sh pnpm build",
     "gate:storybook": "scripts/heavy.sh pnpm storybook:build",

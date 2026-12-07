@@ -37,6 +37,7 @@ pnpm design:preview    # Preview built design guide locally
 pnpm spec:build        # Build the living spec sites from the test reports on disk (spec-dist/, spec-dist-dev/)
 pnpm spec:publish      # Run all tests, build, and upload both spec sites to Cloudflare Pages
 pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
+pnpm gate              # THE gate: checks picked by the changed files (--plan, --full, --base)
 pnpm gate:test         # Heavy runs through the machine-wide lock (scripts/heavy.sh):
 pnpm gate:build        #   gate:test, gate:build, gate:storybook, gate:typecheck,
 pnpm gate:e2e <args>   #   gate:e2e, gate:e2e:all, gate:e2e:all:neon
@@ -372,6 +373,7 @@ A brief for a UI change also asks for before and after screenshots, saved in the
 scratchpad, with full paths in the report (see *Screenshots go IN the PR description*).
 The brief must also say: run heavy commands (full test suite, build, Storybook build,
 type-check, E2E) only through the lock (`pnpm gate:*`, see *Verification Gate*).
+Briefs tell the agent to finish with `pnpm gate` (not a hand-written list of commands).
 
 ### Third-Party Libraries
 
@@ -470,7 +472,42 @@ This applies even when the fix seems obvious. The test serves as a regression gu
 > server `scripts/` pass, the esbuild bundle), Biome history, test counts over time, E2E
 > timings and the phantom-failure incidents.
 
-After each implementation phase (each numbered step in an implementation plan), run the full quality gate. **Each command must be run with an explicit path** — do not rely on `cd` persisting between Bash tool calls:
+After each implementation phase (each numbered step in an implementation plan), run
+**`pnpm gate`** from the repo root (owner rule, 2026-12-07). It picks the checks by WHICH
+files changed, never by the size of the PR, prints the plan, then runs it. It stops at
+the first failed step and names it. Every heavy step goes through the lock (below).
+
+```bash
+pnpm gate                     # files changed against origin/develop: decide, print the plan, run it
+pnpm gate --plan              # print the plan only
+pnpm gate --full              # the full gate, whatever changed
+pnpm gate --base origin/main  # a release PR: ALWAYS the full gate + pnpm test:e2e:all
+```
+
+| What changed | Checks (`pnpm lint` and `pnpm check` always run) |
+|---|---|
+| Only docs (`*.md`, `docs/**`) | nothing more. `apps/design/**`: `pnpm design:build` |
+| Web files only | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the 3 tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed |
+| Server files only | server tests, server build (type-check, esbuild bundle, start check) |
+| `e2e/**` only | `pnpm typecheck:e2e` |
+| `scripts/**` only | `pnpm test:spec` |
+| Anything shared, or a path no rule knows | the FULL gate (the block below) |
+
+- **Shared means:** `packages/**`, the GraphQL schema and documents, `apps/server/prisma/**`,
+  any `package.json`, `pnpm-lock.yaml`, `apps/web/src/test/**`, `apps/web/src/i18n/**`,
+  generated files, and every config (`tsconfig*.json`, `vite`/`vitest` configs, Biome,
+  `codegen.ts`, `.husky/**`, `.storybook/**`). The list is the `RULES` table at the top of
+  `scripts/gate.mjs`. Edit it there. Mixed changes run the union of their tiers.
+- Changed files = the branch commits (`<base>...HEAD`) + uncommitted edits + untracked
+  files. A rename counts both paths.
+- **E2E is still yours to run.** The script prints a list of spec files (the changed ones,
+  those whose name shares a word with a changed file, and `a11y.spec.ts` when UI changed).
+  It is a hint. Run the spec files you touched with `pnpm gate:e2e <files> --project=local`
+  (and `cloud`), as described under *E2E in the gate*.
+- **A PR into `main` always runs the full gate and `pnpm gate:e2e:all`.**
+- The pre-push hook runs the same script with `--pre-push` (see below).
+
+The full gate, what `pnpm gate` runs for the full tier. **Each command must be run with an explicit path** — do not rely on `cd` persisting between Bash tool calls:
 
 ```bash
 pnpm lint                                       # ROOT, not apps/web: web src + e2e/ (see below)
@@ -504,8 +541,12 @@ average reached 60 to 200 and tests in untouched files failed at random.
 - The lock is the directory `~/.cache/p1i/heavy.lock`, shared by every worktree and
   session of this user. A lock whose process is gone is taken over, with a message.
   **Never delete the lock of a live run by hand.**
-- **The pre-push hook takes the same lock**, so a `git push` may wait for another
-  worktree's run.
+- **The pre-push hook runs `scripts/gate.mjs --pre-push`** and so takes the same lock: a
+  `git push` may wait for another worktree's run. When the pushed commit is the checked-out
+  `HEAD`, it uses the tier of the files changed against `origin/develop`. A push to `main`,
+  a push of another commit, or an empty stdin runs the full checks. In the hook the full
+  tier is `lint`, `check`, `typecheck`, `test` (not the builds), and Storybook, the design
+  guide build and `test:e2e:all` are left out with a note: run `pnpm gate` before you push.
 - Inside a heavy run, a nested `scripts/heavy.sh` runs at once (`P1I_HEAVY_LOCK_HELD=1`),
   so `pnpm gate:e2e:all` cannot wait for itself.
 - Both Vitest configs read an optional worker cap, `P1I_VITEST_MAX_WORKERS` (`4` or
@@ -517,7 +558,7 @@ average reached 60 to 200 and tests in untouched files failed at random.
 | root `pnpm lint` | `apps/web/src` and `e2e/` | `(cd apps/web && pnpm lint)` skips `e2e/` |
 | root `pnpm check` | lint, format and import order in `apps/web/src` and `e2e/` | the web-only form skips `e2e/`; `pnpm lint` does not check format |
 | root `pnpm build` | `pnpm codegen`; web `tsc -b` plus `tsc -p tsconfig.test.json` (every test and story file); server `prisma generate`, `tsc` for `src` and `scripts/`, the esbuild bundle and the start check (`scripts/check-start.mjs`); `pnpm typecheck:e2e`. It mirrors the Cloudflare production build | `(cd apps/web && pnpm build)` skips codegen, the server and `e2e/` |
-| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`, which include `scripts/heavy.sh` and the hook; about 40 s, mostly waiting). `.husky/pre-push` runs it too, under the lock | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
+| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`, which include `scripts/heavy.sh` and the hook; about 40 s, mostly waiting). `.husky/pre-push` runs it too for the full tier, under the lock | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
 
 **Rules:**
 - If any command fails → stop and fix all errors before proceeding to the next step
