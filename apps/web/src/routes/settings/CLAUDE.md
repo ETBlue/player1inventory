@@ -114,7 +114,7 @@ top bar*). Before, a full-width Save sat under the form and went back after a sa
 
 | Rule | Detail |
 |---|---|
-| Where | each layout (`{tags,vendors,recipes}/$id.tsx`, `shelves/$shelfId.tsx`) renders an empty slot, `<div ref={setSaveSlot} className="contents" />`, in `toolbarEnd`, BEFORE the tab links (after the shelf type badge). The tab links stay at the right edge, so they do not move when the person switches tab. The Info tab portals `TopBarSaveButton` into it; the other tabs leave it empty |
+| Where | each layout (`{tags,vendors,recipes}/$id.tsx`, `shelves/$shelfId.tsx`) renders an empty slot, `<div ref={setSaveSlot} className="contents" />`, in `toolbarEnd` (after the shelf type badge). It is the last control of row 1; the tabs are in row 2 since 2026-12-07 (below), so they do not move when the person switches tab. The Info tab portals `TopBarSaveButton` into it; the other tabs leave it empty |
 | The slot | `saveSlot` / `setSaveSlot` on `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the same pair as `useItemLayout`) |
 | The forms | `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` take `saveSlot?`. With it, Save is portalled to the top bar and the form has no Save of its own. Without it (the Add Tag dialog, tests, stories), the old full-width Save stays |
 | Enter | `TopBarSaveButton` gets the form's id (`form`, from `useId()`), so it is `type="submit"` for the form. Each form has more than one text field (the **Other languages** fold), and a browser submits on Enter only when the form has a submit button; a portalled button counts only through the `form` attribute. user-event does NOT see such a button (it looks only inside the `<form>`), so Enter is checked in E2E, not in Vitest |
@@ -127,6 +127,24 @@ Tests: `tags/$id.test.tsx`, `vendors/$id.test.tsx`, `recipes/$id.test.tsx`,
 save whose list is not read again for vendor and shelf; a type change for tag), the
 `InTopBar` stories of the three forms. E2E: `e2e/tests/settings/{tags,vendors,recipes,shelves}.spec.ts`
 (Save, then Enter, page stays).
+
+### The tabs in row 2 (since 2026-12-07)
+
+The tag, vendor, recipe and shelf pages show their tabs in row 2, under the top bar, the
+same as the item page (owner request 2026-12-07; design guide, *Patterns › Detail Page
+Top Bar*). Until then the tabs were small icon links at the right end of row 1, after Save.
+
+| Rule | Detail |
+|---|---|
+| Row 1 | Back, the `EntitySwitcher` title, the shelf type badge (shelves only), the Info tab's Save slot (`toolbarEnd`) |
+| Row 2 | `DetailTabs` (`components/shared/DetailTabs`) as `LayoutInnerPages`' `tabs`: Info · Items (tag, vendor, recipe, selection shelf), Info · Filters (filter shelf), Info only (system shelf) |
+| Names | the `<nav>` is `settings.{tags,vendors,recipes,shelves}.tabsLabel` ("Tag sections", TW 標籤分頁, …). Each tab's accessible name is its visible text, `settings.*.tabs.info` / `.items` / `.filters` ("Info", "Items", "Filters"; TW 基本資訊, 品項, 篩選條件). Until 2026-12-07 these keys held `aria-label`s such as "Tag info tab". Find a tab with `within(nav).getByRole('link', { name: 'Items' })`: a bare "Items" link can also match elsewhere |
+| The shelf badge | stays in row 1: it says what the shelf is, like the title, and row 2 holds only tabs |
+| Leave guard | each tab's `onClick` is `guard.onTabClick` (`useDetailLeaveGuard`), as before |
+
+Tests: `settings/household/detailTabsRow2.test.tsx` (the 4 pages, both shelf types: the
+row, its order, Info open, not in row 1, Save in row 1, the badge in row 1),
+`settingsTexts.tw.test.tsx` (TW names), `DetailTabs.stories.test.tsx`.
 
 ### The entity switcher in the title of a detail page (since 2026-12-05)
 

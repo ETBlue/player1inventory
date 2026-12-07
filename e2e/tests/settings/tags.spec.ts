@@ -669,7 +669,8 @@ test.describe('tag item count after tag assignment', () => {
     await page.waitForURL(/\/settings\/household\/tags\/[^/]/)
 
     // SPA-navigate to Items tab by clicking the tab link
-    // Tab link: to="/settings/household/tags/$id/items" (src/routes/settings/household/tags/$id.tsx:122-130)
+    // Tab link in row 2 (`DetailTab`, to="/settings/household/tags/$id/items",
+    // src/routes/settings/household/tags/$id.tsx)
     await page
       .locator(`a[href$="/settings/household/tags/${tagId}/items"]`)
       .click()

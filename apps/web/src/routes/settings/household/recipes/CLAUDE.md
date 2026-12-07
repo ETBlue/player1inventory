@@ -16,7 +16,7 @@ Recipe CRUD at `/settings/household/recipes`. Recipes group items with per-item 
 
 **Routes**:
 - `src/routes/settings/household/recipes/index.tsx` — recipe list with item counts. Its New button opens `NewRecipeDialog`, which goes to the detail page after save
-- `src/routes/settings/household/recipes/$id.tsx` — tabbed layout (Info + Items)
+- `src/routes/settings/household/recipes/$id.tsx` — tabbed layout (Info + Items; tabs in row 2 since 2026-12-07; see `routes/settings/CLAUDE.md`, *The tabs in row 2*)
 - `src/routes/settings/household/recipes/$id/index.tsx` — Info tab: edit recipe name (Save in the top bar since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*) + delete recipe
 - `src/routes/settings/household/recipes/$id/items.tsx` — Items tab: assign/unassign items with default amount control
 

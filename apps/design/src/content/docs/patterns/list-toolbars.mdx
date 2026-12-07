@@ -7,6 +7,8 @@ description: The two toolbar rows above every item list, the Select mode bar, an
 
 The shopping cart page is the model. The Pantry list, the shelf, vendor and recipe views, the Settings item tabs and Cooking follow it. The onboarding pickers follow the same line rules.
 
+A detail page with tabs (an item, or a tag, vendor, recipe or shelf in Settings) has its own two rows: row 1 for the page and its actions, row 2 for the tabs. See [Detail Page Top Bar](/patterns/detail-page-top-bar/).
+
 ---
 
 ## The two rows
@@ -66,7 +68,7 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 | Pantry list (`/`) | location switcher, view toggle, Add | sort … search, Select |
 | shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), settings link | sort … search, Select |
 | shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, settings link (not on the "No vendor" cart) | sort … search |
-| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar; its title is an [entity switcher](/patterns/entity-switcher/) | sort … search |
+| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort … search |
 | Cooking | location switcher, serving count, Cancel, Done, settings link (to the recipe list) | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
