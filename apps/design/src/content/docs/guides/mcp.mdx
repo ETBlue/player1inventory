@@ -105,8 +105,8 @@ A working token gives an answer with four tools. A wrong, revoked or expired tok
 |---|---|---|
 | `list_locations` | none | the household, its locations where you have a role, your role there, and which location the agent uses when you name none |
 | `list_vendors` | none | every vendor, with its names in English and Traditional Chinese |
-| `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts |
-| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand and in the cart, which vendors sell them, and whether the amount was checked recently |
+| `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts in packages and, when the item has one, the size of one package (for example 500 ml) |
+| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand, how much is in the carts and in which vendor's cart, which vendors sell them, and whether the amount was checked recently |
 
 When you do not name a location, the agent uses the location you opened last in the app. Every answer names the household and the location it read, so the agent can tell you.
 
