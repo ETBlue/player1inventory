@@ -378,12 +378,22 @@ export function formatPlan(decision, { base, fileCount, maxReasons = 30 }) {
   return out.join('\n')
 }
 
+// `pnpm -s gate` exports npm_config_reporter=silent to its children. A nested
+// `pnpm -r test` (inside `pnpm test`) then hides ALL Vitest output, failures
+// included (seen 2026-12-07). The gate must show what failed, so drop it.
+function stepEnv() {
+  const env = { ...process.env }
+  if (env.npm_config_reporter === 'silent') delete env.npm_config_reporter
+  return env
+}
+
 // Run one step. Resolves with the exit code.
 function runStep(step) {
   const [cmd, args] = step.heavy ? [HEAVY, step.cmd] : [step.cmd[0], step.cmd.slice(1)]
   return new Promise((resolve) => {
     const child = spawn(cmd, args, {
       cwd: ROOT,
+      env: stepEnv(),
       stdio: step.failOn ? ['inherit', 'pipe', 'pipe'] : 'inherit',
     })
     let seen = false

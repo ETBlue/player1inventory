@@ -320,6 +320,7 @@ describe('gate: the command line', () => {
       `#!/bin/sh
 lock=no; [ -f "$P1I_HEAVY_LOCK_DIR/owner" ] && lock=yes
 echo "RAN $* lock=$lock held=$P1I_HEAVY_LOCK_HELD"
+[ -n "$npm_config_reporter" ] && echo "REPORTER=$npm_config_reporter"
 [ -n "$FAKE_PNPM_OUTPUT" ] && [ "$*" = "$FAKE_PNPM_OUTPUT_FOR" ] && echo "$FAKE_PNPM_OUTPUT"
 [ -n "$FAKE_PNPM_FAIL" ] && [ "$*" = "$FAKE_PNPM_FAIL" ] && exit 3
 exit 0
@@ -385,6 +386,15 @@ exit 0
     assert.equal(r.status, 1)
     assert.match(r.stderr, /FAILED at step 3\/5 "build"/)
     assert.equal(r.ran.some((l) => l.startsWith('RAN storybook:build')), false)
+  })
+
+  it('drops the silent pnpm reporter, so `pnpm -s gate` still shows test output', () => {
+    const r = gate([], ['docs/a.md'], { npm_config_reporter: 'silent' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.ran.length, 2, r.stdout)
+    assert.doesNotMatch(r.stdout, /REPORTER=silent/)
+    const r2 = gate([], ['docs/a.md'], { npm_config_reporter: 'ndjson' })
+    assert.match(r2.stdout, /REPORTER=ndjson/, 'another reporter is kept')
   })
 
   it('--full runs the full gate for a docs change', () => {

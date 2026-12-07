@@ -882,3 +882,9 @@ In the hook the full tier is `lint`, `check`, `typecheck`, `test`, as before (pl
 `check`, which is light). Storybook, the design guide build and `test:e2e:all` are never
 run by the hook; it prints a note instead. A stale local `origin/develop` makes the merge
 base older, so the tier can only get heavier, never lighter.
+
+**Trap: `pnpm -s gate` hid every Vitest line.** `pnpm -s` exports
+`npm_config_reporter=silent` to its children. The nested `pnpm -r test` inside `pnpm test`
+then printed nothing from Vitest: the first real run on 2026-12-07 showed only the
+`scripts/` TAP output for step 5, though the exit code was still right. `gate.mjs` now
+drops that variable for its steps (test: "drops the silent pnpm reporter").
