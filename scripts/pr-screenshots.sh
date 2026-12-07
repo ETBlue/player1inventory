@@ -96,6 +96,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Git in the temporary worktree. A git hook exports GIT_DIR (and others);
+# with GIT_DIR set, `git -C "$tmp"` would still act on GIT_DIR, so the
+# commit and push would land on the caller's branch. Drop them here.
+tmpgit() {
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX \
+    -u GIT_COMMON_DIR git -C "$tmp" "$@"
+}
+
 # `ls-remote --exit-code` exits 2 when the branch is missing. Any other
 # failure (no network, no access) stops here, so a network error never
 # starts a second orphan branch.
@@ -123,19 +131,19 @@ mkdir -p "$tmp/$folder"
 for f in "${files[@]}"; do
   cp "$f" "$tmp/$folder/"
 done
-git -C "$tmp" add -- "$folder"
+tmpgit add -- "$folder"
 
-if git -C "$tmp" diff --cached --quiet; then
+if tmpgit diff --cached --quiet; then
   echo "pr-screenshots: these files are already on $BRANCH, nothing new to commit" >&2
 else
-  git -C "$tmp" commit --quiet -m "chore(screenshots): $folder
+  tmpgit commit --quiet -m "chore(screenshots): $folder
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 fi
-sha="$(git -C "$tmp" rev-parse HEAD)"
+sha="$(tmpgit rev-parse HEAD)"
 
 # No force: if someone else pushed in between, this fails and you run it again.
-git -C "$tmp" push --quiet "$REMOTE" "HEAD:refs/heads/$BRANCH"
+tmpgit push --quiet "$REMOTE" "HEAD:refs/heads/$BRANCH"
 
 for f in "${files[@]}"; do
   name="$(basename "$f")"

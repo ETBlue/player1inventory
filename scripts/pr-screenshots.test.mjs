@@ -20,8 +20,17 @@ import { fileURLToPath } from 'node:url'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'pr-screenshots.sh')
 
+// Drop every inherited GIT_* variable. `pnpm test` also runs inside the
+// pre-push hook, and git exports GIT_DIR (and others) to its hooks. With
+// GIT_DIR set, `git init --bare` and `git -C <temp repo> …` act on the REAL
+// repo: on 2026-12-07 this test set `core.bare = true` in the real
+// `.git/config` that way.
+const inherited = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+)
+
 const GIT_ENV = {
-  ...process.env,
+  ...inherited,
   GIT_AUTHOR_NAME: 'Test',
   GIT_AUTHOR_EMAIL: 'test@example.com',
   GIT_COMMITTER_NAME: 'Test',
@@ -161,6 +170,20 @@ describe('scripts/pr-screenshots.sh upload', () => {
       'fix-a',
       'fix-b',
     ])
+  })
+
+  it('commits in the temporary worktree even when GIT_DIR is set (as in a git hook)', () => {
+    const before = callerState()
+    const r = spawnSync('bash', [SCRIPT, 'fix-a', 'shots/before-en-390.png'], {
+      cwd: work,
+      encoding: 'utf8',
+      env: { ...GIT_ENV, GIT_DIR: join(work, '.git') },
+    })
+    assert.equal(r.status, 0, r.stderr)
+    const sha = git(origin, 'rev-parse', 'refs/heads/pr-screenshots')
+    assert.equal(git(origin, 'ls-tree', '--name-only', sha), 'README.md\nfix-a')
+    // The caller's branch did not get the screenshot commit.
+    assert.deepEqual(callerState(), before)
   })
 
   it('removes its temporary worktree', () => {
