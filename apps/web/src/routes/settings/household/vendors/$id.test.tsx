@@ -90,7 +90,10 @@ describe('Vendor Detail - Info Tab', () => {
 
     // Then the Save button is disabled when form is clean
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
     })
   })
 
@@ -128,46 +131,49 @@ describe('Vendor Detail - Info Tab', () => {
     })
   })
 
-  it('user can navigate back after saving vendor name', async () => {
+  // Issue #540: Save is in the top bar (design guide, *Save in the top
+  // bar*), and the page stays after it. Before, Save was at the end of the
+  // form and went back to the list.
+  it('user can save the vendor with Save in the top bar and stays on the page', async () => {
     const user = userEvent.setup()
 
-    // Given a vendor
+    // Given a vendor, opened from the vendors list
     const vendor = await createVendor('Test Vendor')
-
-    // And navigation history exists (user came from vendors list page)
-    // Note: Include only the previous page, the current page will be added by useAppNavigation
     sessionStorage.setItem(
       'app-navigation-history',
       JSON.stringify(['/settings/household/vendors']),
     )
-
     renderInfoTab(vendor.id)
+    const nameInput = await screen.findByLabelText(/^name$/i)
 
-    await waitFor(() => {
-      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
-    })
+    // Then the one Save is in the top bar (row 1), and off
+    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton.closest('[data-toolbar-row="row1"]')).not.toBeNull()
+    expect(saveButton).toBeDisabled()
 
-    // When user changes vendor name
-    const nameInput = screen.getByLabelText(/^name$/i)
+    // When the user changes the name and presses Save
     await user.clear(nameInput)
     await user.type(nameInput, 'Updated Vendor')
-
-    // And saves the form
-    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton).toBeEnabled()
     await user.click(saveButton)
 
-    // Then navigates back to previous page (vendors list)
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: /vendors/i }),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByRole('button', { name: /new vendor/i }),
-      ).toBeInTheDocument()
+    // Then the vendor is saved, the page stays, and Save is off again
+    await waitFor(async () => {
+      expect((await db.vendors.get(vendor.id))?.name).toBe('Updated Vendor')
     })
+    await waitFor(() => {
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
+    })
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Updated Vendor')
+    expect(
+      screen.queryByRole('button', { name: /new vendor/i }),
+    ).not.toBeInTheDocument()
   })
 
-  describe('cloud mode — mutate must call onSuccess for navigation to occur', () => {
+  describe('cloud mode — a save whose vendor list is not read again', () => {
     afterEach(() => {
       vi.restoreAllMocks()
     })
@@ -210,36 +216,34 @@ describe('Vendor Detail - Info Tab', () => {
       expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
     })
 
-    it('user is navigated back after saving when mutateAsync resolves (fixed cloud mode)', async () => {
-      // Given: mutateAsync resolves (fixed cloud mode behaviour)
+    it('user sees Save off after a save, before the vendor list is read again', async () => {
+      // Given: mutateAsync resolves but writes nothing, so the vendor list
+      // (and the form's `vendor` prop) still holds the old name. Before
+      // issue #540 the form compared with that prop, which nobody saw
+      // because Save went back.
       vi.spyOn(useVendorsModule, 'useUpdateVendor').mockReturnValue({
         mutate: vi.fn(async (_args: UpdateVendorArgs) => {}),
         mutateAsync: vi.fn(async (_args: UpdateVendorArgs) => undefined),
         isPending: false,
       })
-
       const vendor = await createVendor('Test Vendor')
-      sessionStorage.setItem(
-        'app-navigation-history',
-        JSON.stringify(['/settings/household/vendors']),
-      )
-
       renderInfoTab(vendor.id)
       const user = userEvent.setup()
+      const nameInput = await screen.findByLabelText(/^name$/i)
 
-      await waitFor(() =>
-        expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument(),
-      )
-      await user.clear(screen.getByLabelText(/^name$/i))
-      await user.type(screen.getByLabelText(/^name$/i), 'New Name')
+      // When the user changes the name and presses Save
+      await user.clear(nameInput)
+      await user.type(nameInput, 'New Name')
       await user.click(screen.getByRole('button', { name: /save/i }))
 
-      // Then navigates back to the vendors list once onSuccess fires
+      // Then the page stays with the new name, and Save is off
       await waitFor(() => {
-        expect(
-          screen.getByRole('heading', { name: /vendors/i }),
-        ).toBeInTheDocument()
+        const save = screen.getByRole('button', { name: /save/i })
+        // Off, and not only because the save is still running
+        expect(save.querySelector('.animate-spin')).toBeNull()
+        expect(save).toBeDisabled()
       })
+      expect(screen.getByLabelText(/^name$/i)).toHaveValue('New Name')
     })
   })
 

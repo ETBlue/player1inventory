@@ -26,7 +26,8 @@ function VendorInfoTab() {
   const { data: vendors = [] } = useVendors()
   const vendor = vendors.find((v) => v.id === id)
   const updateVendor = useUpdateVendor()
-  const { registerDirtyState, registerSaveControl } = useVendorLayout()
+  const { registerDirtyState, registerSaveControl, saveSlot } =
+    useVendorLayout()
   const { goBack } = useAppNavigation()
   const deleteVendor = useDeleteVendor()
   const { data: affectedItemCount = 0 } = useItemCountByVendor(id)
@@ -84,9 +85,11 @@ function VendorInfoTab() {
                 },
               )
           }
-          // Only the form's own Save goes back. The unsaved-changes dialog's
-          // Save goes where the user pressed (design 2026-11-25).
-          onSaved={goBack}
+          // Save is in the top bar, and the page stays after it (design
+          // guide, *Save in the top bar*; issue #540). Before, Save was at
+          // the end of the form and went back. The unsaved-changes dialog's
+          // Save still goes where the user pressed (design 2026-11-25).
+          saveSlot={saveSlot}
           onSaveControlChange={registerSaveControl}
           isPending={updateVendor.isPending}
           onDirtyChange={registerDirtyState}

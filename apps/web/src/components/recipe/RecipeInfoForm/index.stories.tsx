@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { type ReactNode, useState } from 'react'
+import { Toolbar } from '@/components/shared/Toolbar'
 import type { Recipe } from '@/types'
 import { RecipeInfoForm } from '.'
 
@@ -18,6 +20,27 @@ const meta: Meta<typeof RecipeInfoForm> = {
     onDirtyChange: () => {},
   },
 }
+// A stand-in for the detail page's top bar (`routes/settings/household/
+// recipes/$id.tsx`): a title and the slot the form portals its Save into.
+function WithTopBar({
+  title,
+  children,
+}: {
+  title: string
+  children: (slot: HTMLElement | null) => ReactNode
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <div>
+      <Toolbar>
+        <h1 className="min-w-0 flex-1 truncate">{title}</h1>
+        <div ref={setSlot} className="contents" />
+      </Toolbar>
+      <div className="p-4">{children(slot)}</div>
+    </div>
+  )
+}
+
 export default meta
 type Story = StoryObj<typeof RecipeInfoForm>
 
@@ -56,4 +79,18 @@ export const ReadOnly: Story = {
     recipe: { ...baseRecipe, name: 'Pancakes' },
     readOnly: true,
   },
+}
+
+/**
+ * On the detail page (issue #540): Save is in the top bar, an icon with the
+ * name "Save" on a phone, and the form has no Save of its own. Change the
+ * name to turn it on.
+ */
+export const InTopBar: Story = {
+  args: { recipe: baseRecipe },
+  render: (args) => (
+    <WithTopBar title="Pasta Dinner">
+      {(slot) => <RecipeInfoForm {...args} saveSlot={slot} />}
+    </WithTopBar>
+  ),
 }

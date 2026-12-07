@@ -195,7 +195,7 @@ test('user lands on /shelves after deleting a shelf from its settings page', asy
 
   // When: wait for the ShelfInfoTab form to render and the form state to initialize
   // (useEffect in ShelfInfoTab sets name from shelf data; isDirty becomes false once initialized)
-  // ShelfInfoTab wraps content in a <form> with a "Save" button (src/routes/settings/household/shelves/$shelfId/index.tsx:185)
+  // ShelfInfoTab's Save is in the top bar (TopBarSaveButton, issue #540)
   await expect(page.getByRole('button', { name: 'Save' })).toBeVisible()
 
   // Then: the name input carries the shelf's own name. This is the one
@@ -261,4 +261,58 @@ test('user sees "No shelves yet" when there are no shelves and no items', async 
   ).toBeVisible()
   // And: no "Unsorted" row with nothing in it
   await expect(page.getByText('Unsorted', { exact: true })).toHaveCount(0)
+})
+
+// Issue #540: the shelf Info tab has its Save in the top bar, Enter in the
+// name field saves too, and the page stays after a save.
+test('user can rename a shelf with Save in the top bar and with Enter', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given: a selection shelf, on its Info tab
+  await seedFixture(page, request, baseURL, FIXTURE)
+  await page.goto(`/settings/household/shelves/${SHELF_ID}/`)
+  const name = page.getByRole('textbox', { name: 'Shelf name' })
+  await expect(name).toHaveValue('My Test Shelf')
+  const save = page.getByRole('button', { name: 'Save' })
+  // Save is off and not spinning: the save is done, nothing is unsaved
+  const expectSaveDone = async () => {
+    await expect(save.locator('.animate-spin')).toHaveCount(0)
+    await expect(save).toBeDisabled()
+  }
+  await expectSaveDone()
+
+  // When: the user renames it and presses the top bar Save
+  await name.fill('Snack Shelf')
+  await expect(save).toBeEnabled()
+  await save.click()
+
+  // Then: the name is stored, the page stays, and Save is off again
+  await expect
+    .poll(
+      async () =>
+        (await readShelves(page, request, baseURL)).find(
+          (shelf) => shelf.id === SHELF_ID,
+        )?.name,
+    )
+    .toBe('Snack Shelf')
+  await expectSaveDone()
+  expect(new URL(page.url()).pathname).toContain(SHELF_ID)
+
+  // When: the user renames it again and presses Enter in the name field
+  await name.fill('Snack Shelf Qx')
+  await expect(save).toBeEnabled()
+  await name.press('Enter')
+
+  // Then: Enter saved too
+  await expect
+    .poll(
+      async () =>
+        (await readShelves(page, request, baseURL)).find(
+          (shelf) => shelf.id === SHELF_ID,
+        )?.name,
+    )
+    .toBe('Snack Shelf Qx')
+  await expectSaveDone()
 })

@@ -25,7 +25,8 @@ function RecipeInfoTab() {
   const { data: recipes = [] } = useRecipes()
   const recipe = recipes.find((r) => r.id === id)
   const updateRecipe = useUpdateRecipe()
-  const { registerDirtyState, registerSaveControl } = useRecipeLayout()
+  const { registerDirtyState, registerSaveControl, saveSlot } =
+    useRecipeLayout()
   const { goBack } = useAppNavigation()
   const deleteRecipe = useDeleteRecipe()
   // A household member sees this page read only (households H5 task F.5)
@@ -80,9 +81,11 @@ function RecipeInfoTab() {
                 },
               )
           }
-          // Only the form's own Save goes back. The unsaved-changes dialog's
-          // Save goes where the user pressed (design 2026-11-25).
-          onSaved={goBack}
+          // Save is in the top bar, and the page stays after it (design
+          // guide, *Save in the top bar*; issue #540). Before, Save was at
+          // the end of the form and went back. The unsaved-changes dialog's
+          // Save still goes where the user pressed (design 2026-11-25).
+          saveSlot={saveSlot}
           onSaveControlChange={registerSaveControl}
           isPending={updateRecipe.isPending}
           onDirtyChange={registerDirtyState}

@@ -29,7 +29,7 @@ function VendorDetailLayoutInner() {
   const router = useRouter()
   const { data: vendors = [] } = useVendors()
   const vendor = vendors.find((v) => v.id === id)
-  const { isDirty, saveControl } = useVendorLayout()
+  const { isDirty, saveControl, setSaveSlot } = useVendorLayout()
   const { goBack } = useAppNavigation('/settings/household/vendors')
 
   const guard = useDetailLeaveGuard({ isDirty, goBack })
@@ -67,33 +67,42 @@ function VendorDetailLayoutInner() {
         icon={<Store className="h-4 w-4 text-foreground-muted" />}
         onBack={guard.back}
         toolbarEnd={
-          <div className="flex items-center -my-2">
-            <Link
-              to="/settings/household/vendors/$id"
-              params={{ id }}
-              activeOptions={{ exact: true }}
-              aria-label={t('settings.vendors.tabs.info')}
-              className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
-              activeProps={{ className: 'border-foreground-muted' }}
-              onClick={(e) =>
-                guard.onTabClick(e, `/settings/household/vendors/${id}`)
-              }
-            >
-              <Info className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/settings/household/vendors/$id/items"
-              params={{ id }}
-              aria-label={t('settings.vendors.tabs.items')}
-              className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
-              activeProps={{ className: 'border-foreground-muted' }}
-              onClick={(e) =>
-                guard.onTabClick(e, `/settings/household/vendors/${id}/items`)
-              }
-            >
-              <ListTodo className="h-4 w-4" />
-            </Link>
-          </div>
+          <>
+            {/* The Info tab's Save (design guide, *Patterns › Forms*,
+                *Save in the top bar*; issue #540). The Info form portals
+                it into this element; the other tabs leave it empty.
+                Before the tab links, so the tabs do not move when the
+                person switches tab. `contents`, so an empty slot adds no
+                flex gap. */}
+            <div ref={setSaveSlot} className="contents" />
+            <div className="flex items-center -my-2">
+              <Link
+                to="/settings/household/vendors/$id"
+                params={{ id }}
+                activeOptions={{ exact: true }}
+                aria-label={t('settings.vendors.tabs.info')}
+                className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
+                activeProps={{ className: 'border-foreground-muted' }}
+                onClick={(e) =>
+                  guard.onTabClick(e, `/settings/household/vendors/${id}`)
+                }
+              >
+                <Info className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/settings/household/vendors/$id/items"
+                params={{ id }}
+                aria-label={t('settings.vendors.tabs.items')}
+                className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
+                activeProps={{ className: 'border-foreground-muted' }}
+                onClick={(e) =>
+                  guard.onTabClick(e, `/settings/household/vendors/${id}/items`)
+                }
+              >
+                <ListTodo className="h-4 w-4" />
+              </Link>
+            </div>
+          </>
         }
       >
         <Outlet key={router.state.location.pathname} />

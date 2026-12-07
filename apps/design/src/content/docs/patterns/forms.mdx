@@ -69,7 +69,7 @@ renamed a location in a dialog.)
 |---|---|
 | Where | row 1, after the title. The title is `flex-1` and truncates, so Save stays at the right edge |
 | Not in row 1 | list controls such as Sort by. They go in row 2: [Sort by in the second row](/patterns/list-toolbars/#sort-by-in-the-second-row) |
-| Order | Save is the last action of row 1. A settings button comes after it: [The settings button is always the right-most control](/patterns/list-toolbars/#the-settings-button-is-always-the-right-most-control) |
+| Order | Save is the last action of row 1. A settings button comes after it: [The settings button is always the right-most control](/patterns/list-toolbars/#the-settings-button-is-always-the-right-most-control). Tab links in row 1 (the settings detail pages: Info, Items, Filters) also come after it, so the tabs keep their place when the person switches to a tab with no Save |
 | Look | the filled primary button, a `Check` icon. On a phone the icon only, named "Save"; from `lg` up the icon and the text ([Top bar actions on a phone](/components/button/#top-bar-actions-on-a-phone)) |
 | Off (disabled) | the rule of [When Save can be pressed](#when-save-can-be-pressed): nothing changed, a field has an error, or a save runs (then it spins). "Nothing changed" compares what would be SAVED: a name is trimmed first, so typing a space after it is no change |
 | Enter | Enter in a field saves, the same as Save |
@@ -83,16 +83,21 @@ renamed a location in a dialog.)
 | Item › Info and Stock (`ItemForm`) | the item | stays |
 | Item › Tags, Vendors and Recipes | the pressed badges | stays |
 | Settings › Locations › a location | the location name (organizer only; every location in local mode) | stays |
+| Settings › Tags, Vendors, Recipes, Shelves › Info tab | the name (a tag also its type and parent) | stays |
 
-The settings Info pages of a tag, vendor, recipe and shelf still have their Save at
-the bottom of the form, and that Save goes back. They have not moved to this
-pattern yet.
+The settings Info pages of a tag, vendor, recipe and shelf moved to this pattern on
+2026-12-07 (issue #540). Until then their Save sat at the bottom of the form and
+went back after a save.
 
 In code: `TopBarSaveButton` (`apps/web/src/components/shared/TopBarSaveButton`).
 Without `saveSlot` it renders where it is, in a top bar the page draws itself (the
 location page). With `saveSlot` it renders into that element with a portal, for a
-top bar that belongs to a layout (the item page's tabs). `ItemForm` renders its own
-copy into the slot, as `type="submit"` with the `form` attribute. Leave with
+top bar that belongs to a layout (the item page's tabs, the settings Info tabs). With
+`form` (the form's id) it is `type="submit"` for that form, so Enter in any field
+saves too: a browser submits on Enter only when the form has a submit button, and a
+button portalled out of the form counts only through the `form` attribute. The
+settings Info forms need it, because the name fold gives them more than one text
+field. `ItemForm` renders its own copy into the slot, the same way. Leave with
 `useDetailLeaveGuard` and `UnsavedChangesDialog`; give the dialog the same save
 through a `SaveControl` (`{ canSave, save }`).
 

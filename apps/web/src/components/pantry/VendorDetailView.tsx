@@ -346,8 +346,10 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
                 the other vendors, in the order of the Pantry vendor list
                 (design docs/global/navigation/2026-12-05-entity-switcher-design.md).
                 A pick REPLACES the history entry, so Go back still opens the
-                list. */}
-            <h1 className="flex-1 min-w-0 text-base font-regular">
+                list. `w-0`: the name takes only the free space and
+                truncates, so a long name cannot push the buttons after it
+                off a phone screen (issue #544). */}
+            <h1 className="flex-1 min-w-0 w-0 text-base font-regular">
               <EntitySwitcher
                 kind="vendor"
                 currentId={vendorId}

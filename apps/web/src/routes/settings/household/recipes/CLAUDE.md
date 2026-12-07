@@ -17,12 +17,12 @@ Recipe CRUD at `/settings/household/recipes`. Recipes group items with per-item 
 **Routes**:
 - `src/routes/settings/household/recipes/index.tsx` — recipe list with item counts. Its New button opens `NewRecipeDialog`, which goes to the detail page after save
 - `src/routes/settings/household/recipes/$id.tsx` — tabbed layout (Info + Items)
-- `src/routes/settings/household/recipes/$id/index.tsx` — Info tab: edit recipe name + delete recipe
+- `src/routes/settings/household/recipes/$id/index.tsx` — Info tab: edit recipe name (Save in the top bar since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*) + delete recipe
 - `src/routes/settings/household/recipes/$id/items.tsx` — Items tab: assign/unassign items with default amount control
 
 **Components**:
 - `src/components/recipe/RecipeCard/index.tsx` — displays one recipe with item count; recipe name links to detail page
-- `src/components/recipe/RecipeInfoForm/index.tsx` — presentational form (name input + save button) used by new recipe page and Info tab
+- `src/components/recipe/RecipeInfoForm/index.tsx` — presentational form (name input + Save) used by the Info tab. With `saveSlot` (the Info tab) its Save goes to the top bar; without it the full-width Save stays at the end of the form
 
 **Item assignment UI** (`$id/items.tsx`): Searchable checklist of all items showing current recipe assignments. Saves immediately on checkbox click (no staged state). Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and attaches it to the recipe with `defaultAmount = item.consumeAmount`. Each assigned item has a `defaultAmount` stepper (step = `item.consumeAmount`; 0 = optional ingredient). **The rows wait for the recipe** (`useRecipe`, since 2026-12-01): the recipe decides which rows are assigned, so rows drawn before it showed every item unchecked, then moved the assigned ones into their own group. Pinned by `$id/items.recipeLoad.test.tsx`, which holds `getRecipe` open.
 
@@ -38,7 +38,7 @@ This tab is a **global** assignment surface: rows carry `showStock={false}`, ord
 
 **Navigation:**
 
-Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the recipe list. After successful save or delete, it goes Back by the same rule (fallback `/`).
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the recipe list. After a save the page stays (since 2026-12-07, issue #540; before, Save went Back). After a delete it goes Back by the same rule (fallback `/`).
 
 ### What a household member sees (cloud, households H5 task F.5)
 

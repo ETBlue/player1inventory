@@ -53,8 +53,17 @@ describe('Shelf Settings - Info Tab', () => {
 
     // Then the Save button is disabled when form is clean (no changes made)
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
     })
+    // And it is the one Save, in the top bar (row 1; issue #540)
+    expect(
+      screen
+        .getByRole('button', { name: /save/i })
+        .closest('[data-toolbar-row="row1"]'),
+    ).not.toBeNull()
   })
 
   it('save button is disabled when name is empty', async () => {
@@ -256,7 +265,7 @@ describe('Shelf Settings - Info Tab', () => {
     })
   })
 
-  describe('navigation happens only after mutation succeeds', () => {
+  describe('a save whose shelf is not read again', () => {
     afterEach(() => {
       vi.restoreAllMocks()
     })
@@ -297,10 +306,12 @@ describe('Shelf Settings - Info Tab', () => {
       expect(screen.getByLabelText('Shelf name')).toBeInTheDocument()
     })
 
-    it('user is navigated back after saving when mutation resolves', async () => {
-      // Given: mutation resolves (the fix: goBack is called in onSuccess)
+    // Issue #540: the page stays after Save. Here the mutation writes
+    // nothing, so the shelf still holds the old name, as in cloud for a
+    // moment after the save resolves.
+    it('user stays on the page after saving, and sees Save off', async () => {
+      // Given: the mutation resolves at once
       vi.spyOn(useShelvesModule, 'useUpdateShelfMutation').mockReturnValue({
-        // Simulate the mutation succeeding at once
         mutateAsync: vi.fn(async () => {}),
         isPending: false,
       } as unknown as ReturnType<
@@ -328,10 +339,14 @@ describe('Shelf Settings - Info Tab', () => {
       await user.type(screen.getByLabelText('Shelf name'), 'Freezer')
       await user.click(screen.getByRole('button', { name: /save/i }))
 
-      // Then navigation DOES happen — the form is gone, shelves list is visible
+      // Then the form stays, with the new name, and Save is off
       await waitFor(() => {
-        expect(screen.queryByLabelText('Shelf name')).not.toBeInTheDocument()
+        const save = screen.getByRole('button', { name: /save/i })
+        // Off, and not only because the save is still running
+        expect(save.querySelector('.animate-spin')).toBeNull()
+        expect(save).toBeDisabled()
       })
+      expect(screen.getByLabelText('Shelf name')).toHaveValue('Freezer')
     })
   })
 

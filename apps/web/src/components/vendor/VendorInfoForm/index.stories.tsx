@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { type ReactNode, useState } from 'react'
 import { screen, userEvent } from 'storybook/test'
+import { Toolbar } from '@/components/shared/Toolbar'
 import type { Vendor } from '@/types'
 import { VendorInfoForm } from '.'
 
@@ -16,6 +18,27 @@ const meta: Meta<typeof VendorInfoForm> = {
   title: 'Components/Vendor/VendorInfoForm',
   component: VendorInfoForm,
 }
+// A stand-in for the detail page's top bar (`routes/settings/household/
+// vendors/$id.tsx`): a title and the slot the form portals its Save into.
+function WithTopBar({
+  title,
+  children,
+}: {
+  title: string
+  children: (slot: HTMLElement | null) => ReactNode
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <div>
+      <Toolbar>
+        <h1 className="min-w-0 flex-1 truncate">{title}</h1>
+        <div ref={setSlot} className="contents" />
+      </Toolbar>
+      <div className="p-4">{children(slot)}</div>
+    </div>
+  )
+}
+
 export default meta
 type Story = StoryObj<typeof VendorInfoForm>
 
@@ -89,4 +112,18 @@ export const AfterTemplatePick: Story = {
   play: async () => {
     await pickTemplate('cos', 'Costco · 好市多')
   },
+}
+
+/**
+ * On the detail page (issue #540): Save is in the top bar, an icon with the
+ * name "Save" on a phone, and the form has no Save of its own. Change the
+ * name to turn it on.
+ */
+export const InTopBar: Story = {
+  args: { vendor: defaultVendor, onSave: () => {} },
+  render: (args) => (
+    <WithTopBar title="Costco">
+      {(slot) => <VendorInfoForm {...args} saveSlot={slot} />}
+    </WithTopBar>
+  ),
 }

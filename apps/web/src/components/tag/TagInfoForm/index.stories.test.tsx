@@ -12,6 +12,7 @@ const {
   TypeReadonly,
   AfterTemplatePick,
   ReadOnly,
+  InTopBar,
 } = composeStories(stories)
 
 describe('TagInfoForm stories smoke tests', () => {
@@ -58,5 +59,13 @@ describe('TagInfoForm stories smoke tests', () => {
       'Frozen',
     )
     expect(screen.getByText('Was: Cold')).toBeInTheDocument()
+  })
+
+  it('InTopBar renders the one Save in the top bar, off until a change', async () => {
+    render(<InTopBar />)
+    const save = await screen.findByRole('button', { name: 'Save' })
+    expect(save.closest('[data-toolbar-row="row1"]')).not.toBeNull()
+    expect(save).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: /save/i })).toHaveLength(1)
   })
 })
