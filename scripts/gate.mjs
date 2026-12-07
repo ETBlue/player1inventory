@@ -166,6 +166,7 @@ function wordsOf(text) {
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
+    .filter((w) => !STOP_WORDS.has(w))
     .map((w) => w.replace(/s$/, ''))
     .filter((w) => w.length >= 4 && !STOP_WORDS.has(w))
 }
@@ -189,7 +190,10 @@ export function e2eSpecsFor(files, areaSet, specFiles) {
     const name = spec.replace(/^e2e\/tests\//, '').replace(/\.spec\.ts$/, '')
     if (wordsOf(name).some((w) => words.has(w))) out.add(spec)
   }
-  if (areaSet.has('web-ui') || areaSet.has('full')) out.add('e2e/tests/a11y.spec.ts')
+  // UI changed: a component, page or style, or a shared web file (for example
+  // the translations, which change the text on every page).
+  const ui = areaSet.has('web-ui') || files.some((f) => f.startsWith('apps/web/') && classify(f).areas.includes('full'))
+  if (ui) out.add('e2e/tests/a11y.spec.ts')
   return [...out].sort()
 }
 

@@ -119,6 +119,20 @@ describe('gate: decide()', () => {
     assert.deepEqual(d.e2eSpecs, ['e2e/tests/a11y.spec.ts', 'e2e/tests/cooking.spec.ts'])
   })
 
+  it('E2E hint: a11y.spec.ts for a shared web file, not for a root config', () => {
+    const specFiles = ['e2e/tests/a11y.spec.ts']
+    assert.deepEqual(decide(['apps/web/src/i18n/locales/tw.json'], { specFiles }).e2eSpecs, [
+      'e2e/tests/a11y.spec.ts',
+    ])
+    assert.deepEqual(decide(['package.json'], { specFiles }).e2eSpecs, [])
+  })
+
+  it('E2E hint: common folder words do not match spec names', () => {
+    const specFiles = ['e2e/tests/hooks-types.spec.ts', 'e2e/tests/cooking.spec.ts']
+    const d = decide(['apps/web/src/hooks/types/useCooking.ts'], { specFiles })
+    assert.deepEqual(d.e2eSpecs, ['e2e/tests/cooking.spec.ts'])
+  })
+
   it('a web file the design guide imports: adds the design guide build', () => {
     const d = decide(['apps/web/src/components/ui/button.tsx'])
     assert.ok(cmds(d).includes('pnpm design:build'))
