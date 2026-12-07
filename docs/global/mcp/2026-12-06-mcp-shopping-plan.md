@@ -464,6 +464,15 @@ this PR adds no `Mutation` field.
 
 Only then start release 2.
 
+**Status (2026-12-07):** release 1 is deployed (release PR #543, merge `fbf50a6f`).
+
+| Step | Result |
+|---|---|
+| 1. Release gate | `pnpm gate --base origin/main` on `c082a830`: all 7 steps passed. E2E: local 326, cloud 368, cloud-neon 48, pwa 93 passed, no failure |
+| 2. Railway | the GitHub deployment of `fbf50a6f` reports `success` (Cloudflare too). The three migrations were applied by hand to the database in `apps/server/.env` BEFORE the release (owner OK, 2026-12-07), so if that is the production database, the build log says "No pending migrations". The build log was not read |
+| 3. Smoke test | NOT done yet. It needs a signed-in session: the owner (or the household manager) does it |
+| 4. Fast-forward | done: `develop` = `main` = `fbf50a6f` |
+
 ---
 
 ## Release 2 — web: Account / Preferences and the token UI
