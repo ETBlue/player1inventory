@@ -49,3 +49,27 @@ describe('LocationSortSelect', () => {
     ])
   })
 })
+
+// Issue #539: the same look as the item lists' Sort by (ItemListToolbar).
+describe('LocationSortSelect look', () => {
+  it('user sees a ghost button, and the text "Sort by" only from lg up', () => {
+    // Given the control
+    render(
+      <LocationSortSelect
+        value="name"
+        options={LOCAL_LOCATION_SORTS}
+        onChange={vi.fn()}
+      />,
+    )
+
+    // Then the trigger is the item lists' ghost button, named "Sort by"
+    const trigger = screen.getByRole('combobox', { name: 'Sort by' })
+    expect(trigger).toHaveTextContent('Name')
+    expect(trigger).toHaveClass('border-transparent', 'px-0', 'font-normal')
+    expect(trigger).not.toHaveClass('border-accessory-default')
+
+    // And the visible text "Sort by" is hidden below lg (jsdom has no media
+    // queries, so the classes are checked; the E2E test checks the widths)
+    expect(screen.getByText('Sort by')).toHaveClass('hidden', 'lg:inline')
+  })
+})
