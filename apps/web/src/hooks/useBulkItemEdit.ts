@@ -26,8 +26,6 @@ export interface BulkEditAccess {
   // "Only a household owner or manager can change item settings." The role
   // is known, and it is not owner or manager (B21).
   showMemberNote: boolean
-  // Who shares the catalog settings: the household (cloud) or this device.
-  scope: 'household' | 'device'
   // The active location: the "At {location}" fields write only there.
   locationId: string
   locationName: string
@@ -162,7 +160,6 @@ export function useBulkItemEdit(
   const access: BulkEditAccess = {
     canEditCatalog: bulkCanEditCatalog({ roleKnown, canEditCatalog }),
     showMemberNote: roleKnown && !canEditCatalog,
-    scope: isCloud ? 'household' : 'device',
     locationId: activeLocationId,
     locationName: activeLocationName,
     recipes,
