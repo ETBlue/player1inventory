@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../../constants'
 import { cleanupCloudData } from '../../helpers/cloudTeardown'
 import { splitInlineStock } from '../../helpers/locationSeed'
+import { expectSaveDone } from '../../helpers/saveDone'
 import { ItemPage } from '../../pages/ItemPage'
 import { PantryPage } from '../../pages/PantryPage'
 import { VendorsPage } from '../../pages/settings/VendorsPage'
@@ -378,12 +379,8 @@ test('user can rename a vendor with Save in the top bar and with Enter', async (
   const name = page.getByLabel('Name', { exact: true })
   await expect(name).toHaveValue('Costco')
   const save = page.getByRole('button', { name: 'Save' })
-  // Save is off and not spinning: the save is done, nothing is unsaved
-  const expectSaveDone = async () => {
-    await expect(save.locator('.animate-spin')).toHaveCount(0)
-    await expect(save).toBeDisabled()
-  }
-  await expectSaveDone()
+  // Save is off and not spinning, in one check (helpers/saveDone.ts)
+  await expectSaveDone(page)
 
   // When: the user renames it and presses the top bar Save
   await name.fill('Costco Qx')
@@ -391,14 +388,14 @@ test('user can rename a vendor with Save in the top bar and with Enter', async (
   await save.click()
 
   // Then: the page stays, and Save is off again
-  await expectSaveDone()
+  await expectSaveDone(page)
   expect(new URL(page.url()).pathname).toContain(vendorId)
 
   // When: the user renames it again and presses Enter in the name field
   await name.fill('Costco Qy')
   await expect(save).toBeEnabled()
   await name.press('Enter')
-  await expectSaveDone()
+  await expectSaveDone(page)
 
   // Then: a fresh load shows the last name
   await page.goto(`/settings/household/vendors/${vendorId}`)

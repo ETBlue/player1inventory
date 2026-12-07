@@ -33,12 +33,16 @@ async function seedRecipe(
         req.onerror = () => reject(req.error)
       })
 
+      // Resolve on the transaction's `complete`, not the request's
+      // `success`: the write is committed only then (root CLAUDE.md, *E2E
+      // Test Format*)
       const put = (storeName: string, record: object) =>
         new Promise<void>((resolve, reject) => {
           const tx = db.transaction(storeName, 'readwrite')
-          const req = tx.objectStore(storeName).put(record)
-          req.onsuccess = () => resolve()
-          req.onerror = () => reject(req.error)
+          tx.objectStore(storeName).put(record)
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+          tx.onabort = () => reject(tx.error)
         })
 
       // Seed items first (recipe references them)
@@ -93,7 +97,7 @@ async function seedItem(page: Page, name: string): Promise<string> {
       })
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction('items', 'readwrite')
-        const req = tx.objectStore('items').put({
+        tx.objectStore('items').put({
           id: itemId,
           name,
           tagIds: [],
@@ -107,8 +111,10 @@ async function seedItem(page: Page, name: string): Promise<string> {
           createdAt: new Date(now),
           updatedAt: new Date(now),
         })
-        req.onsuccess = () => resolve()
-        req.onerror = () => reject(req.error)
+        // Committed only on `complete` (root CLAUDE.md, *E2E Test Format*)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error)
       })
     },
     { itemId, name, now },
