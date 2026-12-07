@@ -1202,8 +1202,8 @@ Proved by mutation on 2026-11-18, each in `cloud`, restored from a copy:
   use `checkA11y` with nothing excluded, and they pass.
 
 **`location-people.spec.ts` joined on 2026-11-19 (households H5c task H.8).** Cloud only,
-with up to two browsers, in `local`'s `testIgnore` (local mode has no people page; the URL
-redirects there). It is the first real-SQL run of `locationPeople`, `setLocationRole`,
+with up to two browsers, in `local`'s `testIgnore` (local mode has no people; since
+2026-12-07 its location page shows the name only, before that the URL redirected). It is the first real-SQL run of `locationPeople`, `setLocationRole`,
 `removeLocationRole` and `leaveLocation`, and of their household-level `LOCATION` event.
 Page object: `e2e/pages/LocationPeoplePage.ts`. 9 tests, **9 passed in 3.8 min** (load
 average 2.7 at the start). Tests 1 to 4 carry `test.setTimeout` (90 s, 60 s, 60 s, 60 s):

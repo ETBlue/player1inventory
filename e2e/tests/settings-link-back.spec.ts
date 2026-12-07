@@ -287,9 +287,10 @@ test.describe('on a desktop', () => {
     request,
     baseURL,
   }) => {
-    // In local mode the location page redirects to the list
-    // (routes/settings/household/locations/$id.tsx), so there is no page.
-    test.skip(baseURL !== CLOUD_WEB_URL, 'the location page is cloud only')
+    // Cloud only: the test opens "Home", the cloud name of the first
+    // location. (Until 2026-12-07 local mode had no location page; it has
+    // one now, with the name only.)
+    test.skip(baseURL !== CLOUD_WEB_URL, 'uses the cloud location "Home"')
 
     // Given the user opened Settings from a searched Pantry, then Locations,
     // then the page of Home

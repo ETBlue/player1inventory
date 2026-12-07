@@ -118,17 +118,77 @@ test('user can rename a location', async ({ page, baseURL }) => {
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(page.getByText('Office')).toBeVisible()
 
-  // When the user renames it to "Studio"
-  // Rename button aria-label: settings.locations.renameLabel = "Rename {{name}}"
-  await page.getByRole('button', { name: 'Rename Office' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Name', { exact: true }).fill('Studio')
-  // Submit: common.save = "Save"
-  await dialog.getByRole('button', { name: /^save$/i }).click()
+  // When the user opens the page of Office and renames it to "Studio".
+  // Since 2026-12-07 the name is edited on the location page, with Save in
+  // its top bar (routes/settings/household/locations/$id.tsx). The name on
+  // the list is a link, "Open {{name}}" (settings.locations.open).
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Open Office', exact: true })
+    .click()
+  await page.waitForURL('**/settings/household/locations/*')
+  const main = page.getByRole('main')
+  // The name field: LocationNameField, label common.nameLabel = "Name"
+  const field = main.getByRole('textbox', { name: 'Name', exact: true })
+  await expect(field).toHaveValue('Office')
+  // Save: TopBarSaveButton, aria-label common.save = "Save". Off until a change
+  const save = main.getByRole('button', { name: 'Save', exact: true })
+  await expect(save).toBeDisabled()
+  await field.fill('  Studio  ')
+  await save.click()
 
-  // Then "Studio" is shown and "Office" is gone
-  await expect(page.getByText('Studio')).toBeVisible()
-  await expect(page.getByText('Office')).not.toBeVisible()
+  // Then the heading shows "Studio" and Save is off again
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Studio')
+  await expect(save).toBeDisabled()
+
+  // And on the list "Studio" is shown and "Office" is gone (a reload reads
+  // the stored name, not the page's own state)
+  await page.goto('/settings/household/locations')
+  await expect(main.getByText('Studio', { exact: true })).toBeVisible()
+  await expect(main.getByText('Office', { exact: true })).toHaveCount(0)
+})
+
+test('user sees no rename button on the locations list, and Sort by in the second row', async ({
+  page,
+  baseURL,
+}) => {
+  // Given the locations page, with the starting location
+  await page.goto('/settings/household/locations')
+  const main = page.getByRole('main')
+  await expect(
+    main.getByText(homeLocationName(baseURL), { exact: true }),
+  ).toBeVisible()
+
+  // Then the row has no rename button (since 2026-12-07)
+  await expect(
+    main.getByRole('link', {
+      name: `Open ${homeLocationName(baseURL)}`,
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(main.getByRole('button', { name: /^Rename/ })).toHaveCount(0)
+
+  // And Sort by is in row 2, under the row that holds the title
+  // (ListHeaderRows; the Toolbar carries data-toolbar-row)
+  await expect(
+    main.locator('[data-toolbar-row="row2"]').getByRole('combobox', {
+      name: 'Sort by',
+    }),
+  ).toBeVisible()
+  await expect(
+    main
+      .locator('[data-toolbar-row="row1"]')
+      .getByRole('heading', { level: 1, name: 'Locations' }),
+  ).toBeVisible()
+  const title = await main
+    .getByRole('heading', { level: 1, name: 'Locations' })
+    .boundingBox()
+  const sort = await main
+    .getByRole('combobox', { name: 'Sort by' })
+    .boundingBox()
+  expect(title).not.toBeNull()
+  expect(sort).not.toBeNull()
+  if (title && sort) expect(sort.y).toBeGreaterThan(title.y + title.height)
 })
 
 test('user can delete a non-default location', async ({ page, baseURL }) => {
