@@ -34,12 +34,13 @@ A token reads **one household**: the one you choose when you make it. It reads e
 6. Choose the household it reads.
 7. Press **Create**.
 
-The dialog now shows two things:
+The dialog now shows three things:
 
 | Field | What it is |
 |---|---|
 | **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** Press **Copy** and keep it somewhere safe, such as a password manager |
 | **Server URL** | the address the agent connects to. It ends in `/mcp` |
+| **Claude Code command** | the command of section 2 with your server URL and token in it. Press **Copy command** to copy it |
 
 Then press **Done**. After that the app shows only the last four characters of the token.
 
@@ -64,6 +65,8 @@ Run this in a terminal:
 claude mcp add --transport http p1i <SERVER_URL> \
   --header "Authorization: Bearer <TOKEN>"
 ```
+
+The new token dialog also shows this command with your server URL and token already in it. Press **Copy command** and paste it in a terminal.
 
 `p1i` is the name Claude Code uses for this server; you can choose another. Then start Claude Code and ask, for example:
 

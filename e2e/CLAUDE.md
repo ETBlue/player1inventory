@@ -2021,7 +2021,7 @@ Proved by mutation, each run alone in `local` and in `cloud`, restored from a co
 
 Cloud only (in `CLOUD_SPECS` and `local`'s `testIgnore`; not in `NEON_SPECS`: one write at a
 time). 4 tests: a token made in the UI answers `tools/list` on `/mcp` (`mcpCall`,
-`e2e/helpers/mcpClient.ts`), the dialog's **Server URL** is `MCP_URL`, the token is not on
+`e2e/helpers/mcpClient.ts`), the dialog's **Server URL** is `MCP_URL` and its **Claude Code command** holds that URL and the token (since 2026-12-07), the token is not on
 the page after Done, and a revoke in the UI makes `/mcp` answer `401`; axe of the card, the
 form, the one-time token step and the revoke confirm, light and dark; the phone accordion
 (390 px, dark). The token is read from the page and used only inside the test; never print
