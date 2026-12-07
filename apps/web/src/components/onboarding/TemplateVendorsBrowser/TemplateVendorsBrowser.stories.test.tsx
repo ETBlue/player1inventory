@@ -130,4 +130,23 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
       if (isLine(el)) expect(isLine(children[i + 1])).toBe(false)
     })
   })
+
+  it('user can clear the search with the Clear filter button of the status row', async () => {
+    // Given a search that filters the list
+    const user = userEvent.setup()
+    render(<AllVendors />)
+    const search = screen.getByPlaceholderText('Search vendors...')
+    await user.type(search, 'a')
+
+    // When the user looks at the status row
+    const clear = screen.getByRole('button', { name: 'Clear filter' })
+
+    // Then Clear filter is the same button as the shared FilterStatus row
+    // (a neutral ghost Button, size xs), not a plain <button>
+    expect(clear).toHaveClass('h-6', 'text-xs', 'border-transparent')
+
+    // And pressing it clears the search
+    await user.click(clear)
+    expect(search).toHaveValue('')
+  })
 })

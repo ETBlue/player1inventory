@@ -293,21 +293,23 @@ export function TemplateItemsBrowser({
 
       {/* Filter status (conditional) */}
       {isFiltered && (
-        <div className="flex items-center justify-between gap-2 px-3 py-1">
+        <div className="flex items-center justify-between gap-2 h-6 py-1 pl-3">
           <span className="text-xs text-foreground-muted">
             {t('onboarding.itemsBrowser.showing', {
               count: visibleItems.length,
               total: templateItems.length,
             })}
           </span>
-          <button
+          {/* The same button as the shared FilterStatus row */}
+          <Button
             type="button"
+            variant="neutral-ghost"
+            size="xs"
             onClick={handleClearFilters}
-            className="flex items-center gap-1 text-xs text-foreground-muted hover:text-foreground transition-colors"
           >
-            <X className="h-3 w-3" />
+            <X />
             {t('onboarding.itemsBrowser.clearFilter')}
-          </button>
+          </Button>
         </div>
       )}
 
