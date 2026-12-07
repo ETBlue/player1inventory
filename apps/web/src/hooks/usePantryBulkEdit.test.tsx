@@ -12,6 +12,7 @@ import { db } from '@/db'
 import { createItem } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 // Esc ends Select mode (bulk edit polish, decisions BP11 and BP12; owner
@@ -82,13 +83,18 @@ async function startSelectMode() {
   await makeItem('Bread')
   const user = userEvent.setup()
   renderPantry()
-  await user.click(await screen.findByRole('button', { name: 'Select' }))
+  // The first wait after a full-app render: on a loaded machine the first
+  // render of a worker took 1145 to 1440 ms, more than the 1000 ms default
+  // (issue #544; see `test/appLoad.ts`)
+  await user.click(
+    await screen.findByRole('button', { name: 'Select' }, APP_LOAD_WAIT),
+  )
   await user.click(screen.getByText('Milk'))
   expect(selectBar()).not.toBeNull()
   return user
 }
 
-describe('Esc in Select mode', () => {
+describe('Esc in Select mode', APP_TEST_TIMEOUT, () => {
   it('user leaves Select mode with Esc, and the focus goes to the Select toggle', async () => {
     // Given Select mode, with the focus on a card checkbox
     const user = await startSelectMode()

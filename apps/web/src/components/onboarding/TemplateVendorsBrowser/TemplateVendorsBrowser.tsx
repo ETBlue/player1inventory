@@ -97,9 +97,11 @@ export function TemplateVendorsBrowser({
 
         <span className="flex-1" />
 
+        {/* Clear drops the picks, like a top bar Cancel, so it has the
+            same red ghost style (design guide › Button › Top bar Cancel) */}
         <Button
           type="button"
-          variant="neutral-outline"
+          variant="destructive-ghost"
           size="icon"
           className="lg:w-auto lg:px-3"
           icon={<X />}
@@ -150,21 +152,23 @@ export function TemplateVendorsBrowser({
       {isFiltered && (
         <>
           <SubrowLine />
-          <div className="flex items-center justify-between gap-2 px-3 py-1">
+          <div className="flex items-center justify-between gap-2 h-6 py-1 pl-3">
             <span className="text-xs text-foreground-muted">
               {t('onboarding.vendorsBrowser.showing', {
                 count: visibleVendors.length,
                 total: templateVendors.length,
               })}
             </span>
-            <button
+            {/* The same button as the shared FilterStatus row */}
+            <Button
               type="button"
+              variant="neutral-ghost"
+              size="xs"
               onClick={handleClearFilter}
-              className="flex items-center gap-1 text-xs text-foreground-muted hover:text-foreground transition-colors"
             >
-              <X className="h-3 w-3" />
+              <X />
               {t('onboarding.vendorsBrowser.clearFilter')}
-            </button>
+            </Button>
           </div>
         </>
       )}

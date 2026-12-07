@@ -475,6 +475,27 @@ describe('itemStock resolvers', () => {
     expect(res.data?.upsertItemStock).toEqual({ targetQuantity: 4, packedQuantity: 1 })
   })
 
+  it('upsertItemStock runs in a transaction with a longer timeout than the 5 s default', async () => {
+    // Given a spy on the transaction, so the options it gets can be read.
+    // The fake ignores them; only real Postgres times out.
+    const spy = vi.spyOn(prisma, '$transaction')
+    try {
+      // When user-a saves an amount
+      const res = await run(
+        `mutation M($i: ID!, $l: ID!, $in: ItemStockInput!) { upsertItemStock(itemId: $i, locationId: $l, input: $in) { packedQuantity } }`,
+        { i: 'item-milk', l: 'loc-a', in: { packedQuantity: 5 } },
+      )
+      expect(res.errors).toBeUndefined()
+
+      // Then the save's one transaction asked for STOCK_SAVE_TIMEOUT_MS
+      // (a Neon save took 5684 ms against the 5 s default, release #494)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy.mock.calls[0]?.[1]).toEqual({ timeout: 15_000 })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('user can upsert a stock that already exists, merging fields', async () => {
     const res = await run(
       `mutation M($i: ID!, $l: ID!, $in: ItemStockInput!) { upsertItemStock(itemId: $i, locationId: $l, input: $in) { targetQuantity refillThreshold packedQuantity } }`,

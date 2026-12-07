@@ -139,6 +139,22 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
         'Clear',
       )
     })
+
+    it('user sees Clear in the red ghost style of a top bar Cancel', () => {
+      // Given picks in the list
+      render(<WithSelections />)
+
+      // When the user looks at the top bar
+      const clear = screen.getByRole('button', { name: 'Clear' })
+
+      // Then Clear is destructive-ghost, like every top bar Cancel
+      // (design guide › Button › Top bar Cancel), not neutral-outline
+      expect(clear).toHaveClass(
+        'border-transparent',
+        'text-importance-destructive-foreground',
+      )
+      expect(clear).not.toHaveClass('border-importance-neutral-background')
+    })
   })
 
   // A11y keyboard sweep: the Filters and Search toggles showed on or off by

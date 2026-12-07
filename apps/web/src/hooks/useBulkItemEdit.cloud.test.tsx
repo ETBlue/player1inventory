@@ -88,7 +88,6 @@ describe('useBulkItemEdit — cloud mode', () => {
     // The active location, with its name, for "At {location}"
     expect(result.current.access.locationId).toBe(LOC_B)
     expect(result.current.access.locationName).toBe('Cloud Garage')
-    expect(result.current.access.scope).toBe('household')
   })
 
   // Review M3 of tasks B.5 and B.6: a cached `AllItemStocks` may be old. The

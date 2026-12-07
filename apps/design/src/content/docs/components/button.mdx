@@ -92,6 +92,7 @@ Red says "you lose what you picked". That is true in every top bar with a Cancel
 | shopping cart | the items in the cart (after a confirm) | **Done** (`Check`) |
 | cooking | the recipes and amounts picked (after a confirm) | **Done** (`Check`) |
 | the Select mode bar | the items picked | **Edit** (`Pencil`) |
+| onboarding › template items and template vendors | the picks (the button is named **Clear**) | none in the top bar |
 
 ```tsx
 <Button
@@ -106,7 +107,7 @@ Red says "you lose what you picked". That is true in every top bar with a Cancel
 </Button>
 ```
 
-This is for top bars only. A Cancel in a dialog footer closes the dialog and keeps the edits, so it stays `neutral-outline` (see [Forms](/patterns/forms/)). The onboarding **Clear** button is not a Cancel: it clears the picks and leaves no mode.
+This is for top bars only. A Cancel in a dialog footer closes the dialog and keeps the edits, so it stays `neutral-outline` (see [Forms](/patterns/forms/)). The onboarding **Clear** button leaves no mode, but it drops the picks like a Cancel, so it has the same style (since 2026-12-07, issue #544).
 
 ## Usage
 

@@ -381,7 +381,10 @@ describe('OwnershipOfferBanner', () => {
     const notice = await screen.findByRole('status')
     expect(banner()).toContainElement(notice)
     expect(notice).toHaveTextContent('You are now the owner of Beach house.')
-    expect(notice).toHaveFocus()
+    // The notice takes the focus in an effect, which React may run in a
+    // later task than the commit that showed the notice. `findByRole` can
+    // answer between the two, so wait for the focus (issue #544).
+    await waitFor(() => expect(notice).toHaveFocus())
     expect(banner()).not.toHaveTextContent(/is gone/)
     expect(writes).toEqual(['accept:offer-handover'])
 
@@ -459,7 +462,10 @@ describe('OwnershipOfferBanner', () => {
     const notice = await screen.findByRole('status')
     expect(banner()).toContainElement(notice)
     expect(notice).toHaveTextContent('This offer is no longer open.')
-    expect(notice).toHaveFocus()
+    // The notice takes the focus in an effect, which React may run in a
+    // later task than the commit that showed the notice. `findByRole` can
+    // answer between the two, so wait for the focus (issue #544).
+    await waitFor(() => expect(notice).toHaveFocus())
     expect(offerReads).toBeGreaterThan(readsBefore)
     expect(
       within(banner()).queryByRole('button', { name: button }),

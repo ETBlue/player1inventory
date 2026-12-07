@@ -32,6 +32,22 @@ import type { Item, ItemStock, Resolvers } from '../generated/graphql.js'
 import type { Prisma, ItemStock as PrismaItemStock } from '@prisma/client'
 import type { ChangeKind } from '../lib/liveEvents.js'
 
+/**
+ * The `timeout` of `upsertItemStock`'s transaction.
+ *
+ * Prisma's interactive transaction times out after 5 s by default. A stock
+ * save makes 5 queries (the row lock, the old row, the upsert, the item read,
+ * the log row), each a round trip to the database. Under heavy load on the
+ * Neon test branch one save took 5684 ms and failed with "The timeout for this
+ * transaction was 5000 ms" (release #494, test plan). The count does not grow
+ * with the data, so this uses the 15 s of the other fixed-size transactions
+ * (`HOUSEHOLD_MOVE_TIMEOUT_MS`, `lib/household.ts`), not the 30 s of
+ * `checkout` and `consumeRecipes`, whose count grows with the cart or the
+ * recipe. Hitting it is safe: Prisma rolls the stock write and its log row
+ * back together, and the person can save again.
+ */
+export const STOCK_SAVE_TIMEOUT_MS = 15_000
+
 // Map a Prisma ItemStock row to the GraphQL shape. GraphQL schema types
 // createdAt/updatedAt as String! and dueDate as String — Date objects must be
 // explicitly ISO-stringified here rather than left for the default String
@@ -192,6 +208,7 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
           }
           return { saved, logged }
         },
+        { timeout: STOCK_SAVE_TIMEOUT_MS },
       )
       // After the commit (households H3c-2 task D.2). `writeStock` always
       // writes a row, so `STOCK` is always sent. `LOG` only when a row was

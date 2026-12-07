@@ -70,7 +70,6 @@ export function editableAccess(
   return {
     canEditCatalog: true,
     showMemberNote: false,
-    scope: 'device',
     locationId: HOME,
     locationName: 'Home',
     recipes: [],
@@ -105,7 +104,6 @@ export function memberAccess(
   return editableAccess({
     canEditCatalog: false,
     showMemberNote: true,
-    scope: 'household',
     ...extra,
   })
 }
