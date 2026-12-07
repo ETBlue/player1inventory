@@ -72,6 +72,7 @@ export const LIVE_BATCH_MS = 300
  * | `HouseholdActivity`    | the household log (households H6)          | LOCATION, CATALOG, STOCK, CART |
  * | `MyOwnershipOffers`    | the caller's offers, with each `householdName` (households H6b) | LOCATION, CATALOG |
  * | `MyHouseholds`         | every household of the caller, its `name` and the caller's `role` (households H7) | LOCATION, CATALOG |
+ * | `MyAccessTokens`       | the caller's own access tokens, each with its household `name` and `hasAccess` (MCP plan PR 3b) | LOCATION, CATALOG |
  *
  * Every `LOCATION` row above is covered by `'all'` anyway. A role change
  * (households H5b, H5c) must publish `LOCATION`, so `myRole` and
@@ -134,6 +135,14 @@ export const LIVE_BATCH_MS = 300
  * `LOCATION`, which is `'all'`. `setActiveHousehold` publishes nothing; it
  * changes no name and no role.
  *
+ * `MyAccessTokens` (the Account panel's access tokens card, MCP plan PR 3b)
+ * is in `CATALOG` for the same reason as `MyHouseholds`: each row shows its
+ * household NAME, and `renameHousehold` publishes `CATALOG` only. The two
+ * token writes publish nothing (a person's own tokens; no other tab of
+ * another person shows them), so the person's OTHER tabs see a new or revoked
+ * token only on their next read. `hasAccess` turns `false` when the person
+ * leaves or is removed; those writes publish `LOCATION`, which is `'all'`.
+ *
  * `LocationPeople` (the location people page, households H5c task H.4) needs
  * no entry either: `setLocationRole`, `removeLocationRole` and
  * `leaveLocation` publish household-level `LOCATION` (decision T36). So do
@@ -177,6 +186,7 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'HouseholdActivity',
     'MyOwnershipOffers',
     'MyHouseholds',
+    'MyAccessTokens',
   ],
 }
 

@@ -1,0 +1,50 @@
+# Personal access tokens for the MCP endpoint (MCP plan PR 3b, task 3b.1;
+# server in `apps/server/src/schema/accessToken.graphql`, PR 2a). Cloud only.
+#
+# A token belongs to ONE person and reads ONE household. The person sees and
+# revokes only their own tokens, in every household they made one in.
+
+fragment AccessTokenFields on AccessToken {
+  id
+  name
+  lastFour
+  createdAt
+  expiresAt
+  lastUsedAt
+  revokedAt
+  household {
+    id
+    name
+  }
+  hasAccess
+}
+
+# The caller's own tokens, newest first. Revoked ones too.
+query MyAccessTokens {
+  myAccessTokens {
+    ...AccessTokenFields
+  }
+}
+
+# `plainToken` is the whole token. The server returns it ONCE, here. The hook
+# sends this with `fetchPolicy: 'no-cache'`, so it never reaches the Apollo
+# cache, which is saved to IndexedDB (`useAccessTokens.ts`).
+mutation CreateAccessToken(
+  $name: String!
+  $expiry: AccessTokenExpiry!
+  $householdId: ID!
+) {
+  createAccessToken(name: $name, expiry: $expiry, householdId: $householdId) {
+    plainToken
+    token {
+      ...AccessTokenFields
+    }
+  }
+}
+
+# Only the caller's own token. Already revoked: returned unchanged.
+mutation RevokeAccessToken($id: ID!) {
+  revokeAccessToken(id: $id) {
+    ...AccessTokenFields
+  }
+}

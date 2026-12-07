@@ -472,6 +472,24 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The access tokens card (MCP plan PR 3b) is in the Account panel in
+    // cloud mode, so a cloud test that renders the panel, the user sidebar
+    // or the mobile /settings accordion reaches these. No tokens, and writes
+    // that answer nothing. The card's own tests use these stubs too, or
+    // their own; the hooks' tests use real Apollo.
+    useMyAccessTokensQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useCreateAccessTokenMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
+    useRevokeAccessTokenMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
   }
 })
 

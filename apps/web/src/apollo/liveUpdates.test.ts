@@ -216,6 +216,8 @@ describe('QUERIES_BY_KIND', () => {
         'MyOwnershipOffers',
         // Households H7 task L.3: the household list shows names
         'MyHouseholds',
+        // MCP plan PR 3b: each token names its household
+        'MyAccessTokens',
         'ItemCountByRecipe',
         'ItemCountByTag',
         'ItemCountsByTag',
