@@ -198,3 +198,27 @@ describe('LocationList links to the people page (households H5c task H.6)', () =
     expect(screen.queryAllByRole('link')).toEqual([])
   })
 })
+
+// Issue #541: a row without Delete (the local default, or a cloud member's
+// row) must keep the Delete button's space, or its card is shorter. jsdom
+// has no layout, so the test compares the size classes. The E2E test
+// `settings/locations.spec.ts` measures the real heights.
+describe('LocationList card height', () => {
+  it('user sees the default location card as tall as the others: its spacer has the Delete button size', () => {
+    // Given a list with the default location and one other
+    render(<MultipleLocations />)
+
+    // When the rows render
+    const spacer = screen.getByTestId('location-delete-spacer')
+    const deleteButton = screen.getByRole('button', { name: /delete office/i })
+
+    // Then the spacer has the same height and width classes as Delete
+    const sizeClasses = (el: Element) =>
+      el.className
+        .split(/\s+/)
+        .filter((c) => /^[hw]-\d+$/.test(c))
+        .sort()
+    expect(sizeClasses(deleteButton)).toEqual(['h-8', 'w-8'])
+    expect(sizeClasses(spacer)).toEqual(sizeClasses(deleteButton))
+  })
+})

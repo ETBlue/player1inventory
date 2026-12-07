@@ -176,9 +176,16 @@ function LocationRow({
         </CardTitle>
 
         {/* Delete — hidden for the default location, and without the
-            household role to delete */}
+            household role to delete. The spacer has the size of the icon
+            button (`size="icon"`, h-8 w-8), so a row without Delete is as
+            tall and as wide as a row with it (issue #541). Until 2026-12-07
+            it was `w-9` with no height: the card was 25.5 px tall, not 40. */}
         {isDefault || !canManage ? (
-          <span aria-hidden="true" className="w-9" />
+          <span
+            aria-hidden="true"
+            data-testid="location-delete-spacer"
+            className="h-8 w-8"
+          />
         ) : (
           <DeleteButton
             trigger={<Trash2 className="h-4 w-4" />}

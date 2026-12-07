@@ -191,6 +191,52 @@ test('user sees no rename button on the locations list, and Sort by in the secon
   if (title && sort) expect(sort.y).toBeGreaterThan(title.y + title.height)
 })
 
+// Issues #539 and #541 (2026-12-07). Sort by looks like the item lists' Sort
+// by: on a phone only the current sort shows, the text "Sort by" from `lg` up.
+// Every card is as tall as a card with a Delete button. In local mode the
+// default "My Home" has no Delete, so its card was 25.5 px, not 40 px. In
+// cloud every row of the owner has Delete, so the height check there is a
+// negative control: it cannot fail.
+test('user sees every location card at the same height, and Sort by without its text on a phone', async ({
+  page,
+  baseURL,
+}) => {
+  // Given a phone-width screen and a second location
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/settings/household/locations')
+  const main = page.getByRole('main')
+  await expect(
+    main.getByText(homeLocationName(baseURL), { exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Add location' }).click()
+  await page
+    .getByRole('dialog')
+    .getByLabel('Name', { exact: true })
+    .fill('Office')
+  await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
+  await expect(main.getByText('Office', { exact: true })).toBeVisible()
+
+  // Then every card has the same height
+  const heights = await main
+    .locator('li')
+    .evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height))
+  expect(heights).toHaveLength(2)
+  expect(heights[1]).toBeGreaterThan(30)
+  expect(new Set(heights).size).toBe(1)
+
+  // And Sort by shows the current sort, but not the text "Sort by"
+  await expect(main.getByRole('combobox', { name: 'Sort by' })).toHaveText(
+    'Custom',
+  )
+  await expect(main.getByText('Sort by', { exact: true })).toBeHidden()
+
+  // When the screen is desktop width
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  // Then the text "Sort by" shows next to the control
+  await expect(main.getByText('Sort by', { exact: true })).toBeVisible()
+})
+
 test('user can delete a non-default location', async ({ page, baseURL }) => {
   await page.goto('/settings/household/locations')
   await expect(
