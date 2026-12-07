@@ -142,7 +142,10 @@ function LocationRow({
               aria-label={t('settings.locations.open', {
                 name: location.name,
               })}
-              className="font-medium truncate underline underline-offset-4"
+              // `underline-offset-2`, not 4: `truncate` clips the link to
+              // its line box (17.5 px), and a 4 px offset drew the line
+              // outside it, so no underline showed (measured 2026-12-07).
+              className="font-medium truncate underline underline-offset-2"
             >
               {location.name}
             </Link>
