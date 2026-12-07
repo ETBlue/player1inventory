@@ -157,7 +157,9 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
       locationId: home,
     })
   ).vendorCart.id
+  const addedAfter = Date.now()
   await gql(ADD_TO_CART, { cartId: cart, itemId: tea, quantity: 3 })
+  const addedBefore = Date.now()
   const { plainToken } = await makeToken(gql, household.id)
 
   // When an agent starts a session
@@ -205,7 +207,13 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
   const carts = await callTool<{
     carts: {
       vendor: { id: string } | null
-      items: { itemId: string; quantity: number }[]
+      items: {
+        itemId: string
+        quantity: number
+        addedBy: { id: string; name: string; deleted: boolean } | null
+        addedAt: string | null
+        updatedAt: string | null
+      }[]
     }[]
   }>(request, plainToken, 'get_carts')
   expect(carts.carts).toEqual([
@@ -214,6 +222,17 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
       items: [expect.objectContaining({ itemId: tea, quantity: 3 })],
     }),
   ])
+  // Who added the line and when (2026-12-07): the owner, during this test.
+  // Read on real SQL through the new CartItem columns and field resolvers.
+  const teaLine = carts.carts[0]?.items[0]
+  expect(teaLine?.addedBy).toEqual(
+    expect.objectContaining({ id: OWNER, deleted: false }),
+  )
+  const addedAt = Date.parse(teaLine?.addedAt ?? '')
+  // A second of slack each way for clock rounding between the two processes.
+  expect(addedAt).toBeGreaterThanOrEqual(addedAfter - 1000)
+  expect(addedAt).toBeLessThanOrEqual(addedBefore + 1000)
+  expect(teaLine?.updatedAt).toBe(teaLine?.addedAt)
 
   const needs = await callTool<{ needs: NeedLine[] }>(
     request,
@@ -239,7 +258,13 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
   ])
   // `carts` names the cart that holds inCart (added 2026-12-07)
   expect(groups.inThisCart[0]?.carts).toEqual([
-    { vendor: expect.objectContaining({ id: costco }), quantity: 3 },
+    {
+      vendor: expect.objectContaining({ id: costco }),
+      quantity: 3,
+      addedBy: expect.objectContaining({ id: OWNER, deleted: false }),
+      addedAt: teaLine?.addedAt,
+      updatedAt: teaLine?.addedAt,
+    },
   ])
   expect(groups.lowSoldHereNotInCart.map((n) => n.itemId)).toEqual([milk])
   expect(groups.lowNoVendorSet.map((n) => n.itemId)).toEqual([eggs])
