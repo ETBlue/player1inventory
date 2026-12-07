@@ -190,7 +190,7 @@ describe('Tag Detail - Info Tab', () => {
       name: 'Category',
       color: TagColor.blue,
     })
-    const other = await createTagType({ name: 'Origin', color: TagColor.red })
+    const other = await createTagType({ name: 'Origin', color: TagColor.green })
     const tag = await createTag({ name: 'Test Tag', typeId: category.id })
     renderInfoTab(tag.id)
     await screen.findByLabelText(/^name$/i)
