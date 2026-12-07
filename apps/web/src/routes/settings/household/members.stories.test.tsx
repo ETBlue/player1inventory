@@ -108,8 +108,9 @@ describe('Members page stories smoke tests', () => {
       name: 'Cancel the offer to mia',
     })
     expect(cancel.closest('li')).toHaveTextContent('Waiting for mia to accept')
+    // No row has a Transfer button (it is in the role menu since #542)
     expect(
-      screen.queryByRole('button', { name: /^Transfer ownership to / }),
+      screen.queryByRole('button', { name: /^Transfer ownership/ }),
     ).toBeNull()
   })
 

@@ -760,7 +760,7 @@
         "locationsLoadError": "Could not load the locations. Try again.",
         "noLocations": "This household has no locations yet.",
         "transfer": "Transfer ownership",
-        "transferLabel": "Transfer ownership to {{name}}",
+        "transferOption": "Transfer ownership…",
         "transferConfirm": "Offer {{household}} to {{name}}? You become a manager when they accept.",
         "waiting": "Waiting for {{name}} to accept",
         "cancelOffer": "Cancel",
