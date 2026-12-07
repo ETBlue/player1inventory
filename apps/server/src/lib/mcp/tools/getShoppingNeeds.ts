@@ -10,7 +10,9 @@ import {
 import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
+  type CartRowOrigin,
   type CartsQueryResult,
+  cartRowOrigin,
   type HouseholdRow,
   type ItemQueryRow,
   type LocationRow,
@@ -45,7 +47,9 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   location where the item is being bought (`quantity > 0`), `vendor: null`
 //   for the "No vendor" cart. The sum of `carts[].quantity` is `inCart`. An
 //   empty array when in no cart. Order: vendor carts by English vendor name,
-//   then vendor id; the "No vendor" cart last. Added 2026-12-07: with
+//   then vendor id; the "No vendor" cart last. Each entry also says who put
+//   the item in that cart and when (`addedBy`, `addedAt`, `updatedAt`, as
+//   in `get_carts`; added 2026-12-07 later the same day). Added 2026-12-07: with
 //   `vendorId`, an item in `lowSoldHereNotInCart` can have `inCart > 0`
 //   (it is in ANOTHER vendor's cart), and `carts` says which.
 // - `packageSize` = one package in the measurement unit, or `null`
@@ -82,8 +86,12 @@ export interface StockQueryRow {
   lastCheckedAt: string | null
 }
 
-/** One cart at this location that holds some of the item. */
-export interface CartShare {
+/**
+ * One cart at this location that holds some of the item, with who put it
+ * there and when (`addedBy`, `addedAt`, `updatedAt`, the same as a
+ * `get_carts` line).
+ */
+export interface CartShare extends CartRowOrigin {
   vendor: VendorRef | null
   quantity: number
 }
@@ -185,12 +193,16 @@ export function shapeShoppingNeeds(
       const vendorId = row.cart.vendorId
       const share = byVendor.get(vendorId ?? '')
       if (share) {
+        // Two rows of one item in one cart cannot be stored
+        // (`@@unique([cartId, itemId])`). If they ever arrive, the amounts
+        // add up and the first row's "added by" and times stay.
         share.quantity += row.quantity
         continue
       }
       byVendor.set(vendorId ?? '', {
         vendor: vendorId === null ? null : (vendors.get(vendorId) ?? { id: vendorId, names: {} }),
         quantity: row.quantity,
+        ...cartRowOrigin(row),
       })
     }
     return [...byVendor.values()].sort(byVendorNameNoVendorLast)

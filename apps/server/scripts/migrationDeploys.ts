@@ -83,6 +83,9 @@ export const MIGRATION_DEPLOYS = [
     // steps already wrote (households H3a's backfill makes them).
     // add_access_tokens (MCP plan PR 2a, task 2a.1) needs no seed step
     // either: one new, empty table that names only "User" and "Household".
+    // cart_item_times (MCP "added by", 2026-12-07) needs no seed step: two
+    // nullable columns on "CartItem", no default, no backfill. Its check
+    // reads the cart rows seedSharedCartDuplicates already wrote.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -99,6 +102,7 @@ export const MIGRATION_DEPLOYS = [
       '20261207000000_add_item_stock_last_checked_at',
       '20261208000000_add_household_stock_fresh_days',
       '20261209000000_add_access_tokens',
+      '20261210000000_cart_item_times',
     ],
   },
 ] as const

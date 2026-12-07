@@ -51,10 +51,20 @@ function data(): CartsData {
         { id: 'loc_10:v:colon' },
       ],
       allCartItems: [
-        { id: 'c1', cartId: 'loc_1:v:colon', itemId: 'milk', quantity: 2 },
+        {
+          id: 'c1',
+          cartId: 'loc_1:v:colon',
+          itemId: 'milk',
+          quantity: 2,
+          addedAt: '2026-12-07T09:00:00.000Z',
+          updatedAt: '2026-12-07T09:30:00.000Z',
+          addedBy: { userId: 'user_mia', displayName: 'Mia', deleted: false },
+        },
         // Pinned at 0: not being bought.
         { id: 'c2', cartId: 'loc_1:v:colon', itemId: 'eggs', quantity: 0 },
         // Only a pinned row: the whole cart is left out.
+        // c4 is older than the times (2026-12-07): no times, and its
+        // "added by" account row is gone.
         { id: 'c3', cartId: 'loc_1:v2', itemId: 'rice', quantity: 0 },
         { id: 'c4', cartId: 'loc_1:no-vendor', itemId: 'rice', quantity: 1 },
         // Another location's cart.
@@ -72,14 +82,70 @@ describe('get_carts', () => {
       carts: [
         {
           vendor: { id: 'v:colon', names: { en: 'Costco', tw: '好市多' } },
-          items: [{ itemId: 'milk', names: { en: 'Milk' }, quantity: 2, unit: { en: 'bottle' }, packageSize: null }],
+          items: [
+            {
+              itemId: 'milk',
+              names: { en: 'Milk' },
+              quantity: 2,
+              unit: { en: 'bottle' },
+              packageSize: null,
+              addedBy: { id: 'user_mia', name: 'Mia', deleted: false },
+              addedAt: '2026-12-07T09:00:00.000Z',
+              updatedAt: '2026-12-07T09:30:00.000Z',
+            },
+          ],
         },
         {
           vendor: null,
-          items: [{ itemId: 'rice', names: { en: 'Rice' }, quantity: 1, unit: { en: 'bag' }, packageSize: null }],
+          items: [
+            {
+              itemId: 'rice',
+              names: { en: 'Rice' },
+              quantity: 1,
+              unit: { en: 'bag' },
+              packageSize: null,
+              addedBy: null,
+              addedAt: null,
+              updatedAt: null,
+            },
+          ],
         },
       ],
     })
+  })
+
+  it('says who added each line and when, for two people and a deleted account', () => {
+    // Given two lines in one cart, by two people; Leo's account is deleted
+    const d = data()
+    d.carts.allCartItems = [
+      {
+        id: 'c1',
+        cartId: 'loc_1:no-vendor',
+        itemId: 'milk',
+        quantity: 1,
+        addedAt: '2026-12-05T08:00:00.000Z',
+        updatedAt: '2026-12-06T08:00:00.000Z',
+        addedBy: { userId: 'user_mia', displayName: 'Mia', deleted: false },
+      },
+      {
+        id: 'c2',
+        cartId: 'loc_1:no-vendor',
+        itemId: 'eggs',
+        quantity: 2,
+        addedAt: '2026-12-07T08:00:00.000Z',
+        updatedAt: '2026-12-07T08:00:00.000Z',
+        addedBy: { userId: 'user_leo', displayName: 'Leo', deleted: true },
+      },
+    ]
+
+    // When the agent reads the carts
+    const lines = shapeCarts(d, { locationId: 'loc_1' }).carts[0]?.items ?? []
+
+    // Then each line carries its own person and times
+    expect(lines.map((l) => [l.itemId, l.addedBy, l.addedAt, l.updatedAt])).toEqual([
+      ['milk', { id: 'user_mia', name: 'Mia', deleted: false }, '2026-12-05T08:00:00.000Z', '2026-12-06T08:00:00.000Z'],
+      ['eggs', { id: 'user_leo', name: 'Leo', deleted: true }, '2026-12-07T08:00:00.000Z', '2026-12-07T08:00:00.000Z'],
+    ])
   })
 
   it('reads the other location only when asked, never mixed in', () => {

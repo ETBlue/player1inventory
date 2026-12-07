@@ -56,6 +56,10 @@
 //   - every NOT NULL column is required on create: `Cart.id` and
 //     `Cart.locationId`; `CartItem.cartId`, `itemId`, `userId` and `quantity`.
 //     `CartItem.id` is generated when absent (`@default(cuid())`).
+//   - `addedAt` and `updatedAt` (cart_item_times, 2026-12-07): nullable, no
+//     default, no `@updatedAt`. The fake never sets them on its own, so a
+//     resolver that forgets to write one leaves `null` (create) or the old
+//     value (update), and a test sees it. Only a `Date` or `null` is taken.
 //   - reads return COPIES. A resolver that changes a returned object does
 //     not change the store, the same as with Prisma.
 //
@@ -109,6 +113,14 @@ export interface CartItemRow {
   quantity: number
   /** "Added by". Never a scope (H3b rule 13). */
   userId: string
+  /**
+   * When the row was made, and when it last changed (cart_item_times,
+   * 2026-12-07). Nullable with no default and no `@updatedAt`: a write that
+   * does not name them leaves `null` on create and the old value on update,
+   * as Postgres does. A fixture may leave them out; the fake stores `null`.
+   */
+  addedAt?: Date | null
+  updatedAt?: Date | null
 }
 
 export interface CartFakeState {
@@ -173,7 +185,27 @@ const CART_ITEM_WHERE: WhereSpec = {
 }
 
 const CART_COLUMNS = ['id', 'locationId', 'lastPurchasedAt']
-const CART_ITEM_UPDATE_COLUMNS = ['cartId', 'itemId', 'quantity', 'userId']
+const CART_ITEM_UPDATE_COLUMNS = ['cartId', 'itemId', 'quantity', 'userId', 'addedAt', 'updatedAt']
+const CART_ITEM_TIME_COLUMNS = ['addedAt', 'updatedAt']
+
+/** A time column takes a `Date` or `null`, as Prisma does; anything else throws. */
+function checkTime(column: string, value: unknown): void {
+  if (value === undefined || value === null || value instanceof Date) return
+  throw new UnsupportedOptionError('CartItem', `${column} (a Date or null)`, JSON.stringify(value))
+}
+
+/**
+ * Fixture rows may leave the two time columns out. Fill them with `null` IN
+ * PLACE (tests keep references to their rows), as Postgres reads a row
+ * written before cart_item_times.
+ */
+function withTimeColumns(rows: CartItemRow[]): CartItemRow[] {
+  for (const row of rows) {
+    if (row.addedAt === undefined) row.addedAt = null
+    if (row.updatedAt === undefined) row.updatedAt = null
+  }
+  return [...rows]
+}
 
 function refuseUnknownOptions(model: string, method: string, args: object, allowed: string[]) {
   for (const key of Object.keys(args)) {
@@ -194,7 +226,7 @@ function cartMatches(row: CartRow, where: Where): boolean {
 export function createCartFake(initial: Partial<CartFakeState> = {}) {
   const state: CartFakeState = {
     carts: [...(initial.carts ?? [])],
-    cartItems: [...(initial.cartItems ?? [])],
+    cartItems: withTimeColumns(initial.cartItems ?? []),
   }
   let seq = 0
 
@@ -393,12 +425,16 @@ export function createCartFake(initial: Partial<CartFakeState> = {}) {
     if (typeof data.quantity !== 'number') {
       throw new MissingColumnError('CartItem', id, 'quantity')
     }
+    for (const column of CART_ITEM_TIME_COLUMNS) checkTime(column, data[column])
     const row: CartItemRow = {
       id,
       cartId: data.cartId as string,
       itemId: data.itemId as string,
       quantity: data.quantity,
       userId: data.userId as string,
+      // No default: a create that does not name them stores NULL.
+      addedAt: (data.addedAt as Date | null | undefined) ?? null,
+      updatedAt: (data.updatedAt as Date | null | undefined) ?? null,
     }
     if (!state.carts.some((c) => c.id === row.cartId)) throw new CartForeignKeyError(row.cartId)
     return row
@@ -439,6 +475,11 @@ export function createCartFake(initial: Partial<CartFakeState> = {}) {
           }
           next.quantity = row.quantity + ops.increment
         }
+        continue
+      }
+      if (CART_ITEM_TIME_COLUMNS.includes(key)) {
+        checkTime(key, value)
+        ;(next as unknown as Record<string, unknown>)[key] = value
         continue
       }
       if (typeof value !== 'string') throw new UnsupportedNumberWriteError(key, value)
@@ -557,7 +598,7 @@ export function createCartFake(initial: Partial<CartFakeState> = {}) {
   /** Replace both stores. The arrays are copied; the rows are not. */
   function reset(next: Partial<CartFakeState> = {}) {
     state.carts = [...(next.carts ?? [])]
-    state.cartItems = [...(next.cartItems ?? [])]
+    state.cartItems = withTimeColumns(next.cartItems ?? [])
     seq = 0
   }
 

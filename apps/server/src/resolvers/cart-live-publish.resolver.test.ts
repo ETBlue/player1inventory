@@ -149,8 +149,10 @@ function cartRow(id: string, locationId: string): CartRow {
   return { id, locationId, lastPurchasedAt: null }
 }
 
+// The two times are null, as for a row written before cart_item_times. A row
+// the test expects to be untouched must still read null after the call.
 function row(id: string, cartId: string, itemId: string, quantity: number, userId: string): CartItemRow {
-  return { id, cartId, itemId, quantity, userId }
+  return { id, cartId, itemId, quantity, userId, addedAt: null, updatedAt: null }
 }
 
 function seed() {

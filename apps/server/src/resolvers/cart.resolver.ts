@@ -15,6 +15,7 @@ import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { publishChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
 import type { Cart, CartItem, Resolvers } from '../generated/graphql.js'
+import { accountNameOf } from '../lib/accountNameBatch.js'
 
 /**
  * Read the location out of a cart id, then check the caller may use it.
@@ -174,7 +175,7 @@ function matchCheckoutInput(
  * one cart, so "rows I added" and "rows in this cart" give different answers.
  * The fake THROWS on a `userId` where key.
  */
-export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
+export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'CartItem'> = {
   Query: {
     // `locationId` is REQUIRED since PR 3b Task 4. There is no default-location
     // fallback any more: the web client sends the active location, and an
@@ -306,10 +307,14 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       // The amount is taken as sent, as before task B.4: no check for zero or
       // a negative number. Adding 0 to a new item makes a pinned row
       // (`quantity` 0); adding to a pinned row makes it a row being bought.
+      //
+      // The times (2026-12-07): `addedAt` is in `create` only, like `userId`,
+      // so a merge-add keeps the first add's time. `updatedAt` is in both.
+      const now = new Date()
       const written = await prisma.cartItem.upsert({
         where: { cartId_itemId: { cartId, itemId } },
-        create: { cartId, itemId, quantity, userId },
-        update: { quantity: { increment: quantity } },
+        create: { cartId, itemId, quantity, userId, addedAt: now, updatedAt: now },
+        update: { quantity: { increment: quantity }, updatedAt: now },
       })
       // After the write (households H3c-1, task C.4). See `publishChange`.
       await publishChange(ctx, ['CART'], [{ locationId }])
@@ -324,9 +329,10 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       const existing = await findCartItemForWrite(ctx, id, 'participant')
       // The same answer for an unknown id and for a stranger's row.
       if (!existing) throw new GraphQLError('CartItem not found', { extensions: { code: 'NOT_FOUND' } })
+      // `updatedAt` only. `addedAt` and `userId` ("added by") stay.
       const updated = await prisma.cartItem.update({
         where: { id },
-        data: { quantity },
+        data: { quantity, updatedAt: new Date() },
       })
       await publishChange(ctx, ['CART'], [{ locationId: parseCartId(existing.cartId).locationId }])
       return updated as unknown as CartItem
@@ -631,4 +637,38 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       return d instanceof Date ? d.toISOString() : d
     },
   },
+
+  // The cart resolvers return the raw Prisma row, so the parent here holds
+  // `userId`, `addedAt` and `updatedAt` even though the GraphQL type has no
+  // `userId`. The times are Dates; they go out as ISO 8601, for the same
+  // reason as `Cart.lastPurchasedAt` above.
+  CartItem: {
+    addedAt: (row) => isoOrNull((row as unknown as CartItemRowTimes).addedAt),
+    updatedAt: (row) => isoOrNull((row as unknown as CartItemRowTimes).updatedAt),
+    // One `User` read per request for all rows (`accountNameOf`). Null when
+    // the person has no `User` row (only after /e2e/cleanup deleted it). A
+    // deleted account keeps its stored name, with `deleted: true` (O35-A).
+    addedBy: async (row, _, ctx) => {
+      const userId = (row as unknown as { userId?: string | null }).userId
+      if (!userId) return null
+      const account = await accountNameOf(ctx, userId)
+      if (!account) return null
+      return {
+        userId,
+        displayName: account.displayName,
+        deleted: account.deleted,
+        isMe: userId === ctx.userId,
+      }
+    },
+  },
+}
+
+interface CartItemRowTimes {
+  addedAt?: Date | string | null
+  updatedAt?: Date | string | null
+}
+
+function isoOrNull(value: Date | string | null | undefined): string | null {
+  if (value == null) return null
+  return value instanceof Date ? value.toISOString() : value
 }
