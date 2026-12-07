@@ -1,3 +1,4 @@
+import { useUser } from '@clerk/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -11,8 +12,9 @@ import { ActiveLocationProvider } from '@/hooks/useActiveLocation'
 import { mockScreen } from '@/test/viewport'
 import { Sidebar } from './Sidebar'
 
-// The main sidebar's 🏠 link in CLOUD mode (households H3a, task 3.13). Local
-// mode is covered by `Sidebar.test.tsx`, which still expects "My data".
+// The main sidebar's 🏠 link and 👤 Account button in CLOUD mode (households
+// H3a, task 3.13; MCP plan task 3a.2). Local mode is covered by
+// `Sidebar.test.tsx`, which still expects "My data" and "Account".
 //
 // Every generated Apollo hook is an inert stub (this factory REPLACES the one
 // in `src/test/setup.ts`). `useGetHouseholdQuery` answers with a household
@@ -83,6 +85,8 @@ describe('Sidebar — cloud mode', () => {
   afterEach(() => {
     localStorage.removeItem('data-mode')
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    vi.mocked(useUser).mockReset()
   })
 
   it('user sees the household name on the pinned household link, as stored', async () => {
@@ -102,6 +106,36 @@ describe('Sidebar — cloud mode', () => {
 
     // And the name is not capitalized, and truncates instead of wrapping
     const label = within(link).getByText('the lin home')
+    expect(label.closest('.capitalize')).toBeNull()
+    expect(label).toHaveClass('truncate')
+  })
+
+  it('user sees their Clerk name on the Account button, as stored', async () => {
+    // Given real cloud mode (no E2E user), signed in as a person whose name
+    // starts in lower case
+    vi.stubEnv('VITE_E2E_TEST_USER_ID', '')
+    vi.mocked(useUser).mockReturnValue({
+      user: { id: 'user_lin', fullName: 'lin mei' },
+      isLoaded: true,
+      isSignedIn: true,
+    } as unknown as ReturnType<typeof useUser>)
+    renderSidebar('/')
+
+    // Then the 👤 Account button carries the name, and the ⚙ Preferences
+    // button keeps its own label
+    const nav = await screen.findByRole('navigation', {
+      name: 'Sidebar navigation',
+    })
+    const button = within(nav).getByRole('button', { name: 'lin mei' })
+    expect(
+      within(nav).getByRole('button', { name: 'Preferences' }),
+    ).toBeInTheDocument()
+    expect(
+      within(nav).queryByRole('button', { name: 'Account' }),
+    ).not.toBeInTheDocument()
+
+    // And the name is not capitalized, and truncates instead of wrapping
+    const label = within(button).getByText('lin mei')
     expect(label.closest('.capitalize')).toBeNull()
     expect(label).toHaveClass('truncate')
   })

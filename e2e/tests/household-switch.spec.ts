@@ -620,7 +620,7 @@ test.describe('household switch', () => {
     ).toEqual([LOCAL_ITEM_NAME])
 
     // When PAT switches to cloud and asks for a copy that skips conflicts
-    await new SettingsPage(page).openUserSidebar()
+    await new SettingsPage(page).openAccountSidebar()
     const alert = page.getByRole('alertdialog')
     await page.getByRole('button', { name: 'Switch...' }).click()
     await alert.getByRole('button', { name: /switch to cloud/i }).click()

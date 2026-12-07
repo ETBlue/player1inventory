@@ -39,24 +39,39 @@ export class SettingsPage {
   }
 
   /**
-   * Open the 👤 user view of the desktop sidebar: Theme, Language and Data
-   * mode (src/components/global/Sidebar/UserSidebar.tsx). These cards are on
-   * no page of their own any more. Desktop viewport only: the sidebar is
-   * `hidden lg:flex`.
+   * Open the 👤 Account view of the desktop sidebar: the account details card
+   * (cloud) and the Data mode card
+   * (src/components/global/Sidebar/UserSidebar.tsx, MCP plan task 3a.2).
+   * Desktop viewport only: the sidebar is `hidden lg:flex`.
    *
-   * The button label is t('settings.user.title') = "Preferences" in local
-   * mode and in E2E cloud mode, where there is no Clerk user name
-   * (src/components/settings/UserSettingsPanel/UserSettingsPanel.tsx).
+   * The button label is `AccountLabel`: t('settings.account.title') =
+   * "Account" in local mode and in E2E cloud mode, where there is no Clerk
+   * user name (src/components/settings/AccountPanel/AccountPanel.tsx).
    */
-  async openUserSidebar(): Promise<Locator> {
+  async openAccountSidebar(): Promise<Locator> {
+    return this.openUserView('Account')
+  }
+
+  /**
+   * Open the ⚙ Preferences view of the desktop sidebar: Theme and Language
+   * (src/components/settings/PreferencesPanel/PreferencesPanel.tsx). The
+   * button label is t('settings.user.title') = "Preferences".
+   */
+  async openPreferencesSidebar(): Promise<Locator> {
+    return this.openUserView('Preferences')
+  }
+
+  private async openUserView(
+    name: 'Account' | 'Preferences',
+  ): Promise<Locator> {
     await this.page.goto('/')
     // The name is translated (navigation.sidebarLabel). A test that switches
     // the language keeps this locator, so it matches both names.
     const sidebar = this.page.getByRole('navigation', {
       name: /^(Sidebar navigation|側邊導覽列)$/,
     })
-    await sidebar.getByRole('button', { name: 'Preferences' }).click()
-    // The user view replaces the main view, and its Back button takes focus.
+    await sidebar.getByRole('button', { name, exact: true }).click()
+    // The view replaces the main view, and its Back button takes focus.
     await sidebar.getByRole('button', { name: 'Back' }).waitFor()
     return sidebar
   }
@@ -91,7 +106,7 @@ export class SettingsPage {
    *     `AlertDialogPrimitive.Content` -> role="alertdialog".
    *
    * Before H1, `/settings` rendered both cards on one page. Now `ImportCard`
-   * lives on `/settings/household` and `DataModeCard` in the 👤 sidebar view,
+   * lives on `/settings/household` and `DataModeCard` in the 👤 Account view,
    * which that page never shows (it shows the household view). The role is
    * kept anyway, so the locator stays safe if the two cards meet again:
    * `ConflictDialog` is the only role="dialog" on the page.

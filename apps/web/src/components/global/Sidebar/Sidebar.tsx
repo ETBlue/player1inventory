@@ -3,20 +3,27 @@ import {
   CookingPot,
   Home,
   type LucideIcon,
+  Settings2,
   ShoppingCart,
   User,
   Warehouse,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
+import { AccountLabel } from '@/components/settings/AccountPanel'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
-import { UserLabel } from '@/components/settings/UserSettingsPanel'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { isFullscreenPage, isHouseholdSettingsPage } from '@/lib/layoutRules'
 import { cn } from '@/lib/utils'
 import { HouseholdSidebar } from './HouseholdSidebar'
-import { UserSidebar } from './UserSidebar'
+import { UserSidebar, type UserView } from './UserSidebar'
 
 // The three location-aware destinations. The settings entries are *not* here:
 // they are global, so they render in their own block pinned to the bottom of
@@ -28,8 +35,9 @@ const navRoutes = [
 ] as const
 
 // 🏠 The household's name in cloud mode, "My data" in local mode
-// (`HouseholdLabel`, households H3a task 3.13). The 👤 user entry below it is
-// a button, not a link: the user view has no route.
+// (`HouseholdLabel`, households H3a task 3.13). The 👤 Account and
+// ⚙ Preferences entries below it are buttons, not links: the user views have
+// no route (MCP plan task 3a.2).
 const householdRoute = {
   to: '/settings/household',
   labelKey: 'settings.household.title',
@@ -48,12 +56,12 @@ export function Sidebar() {
   const desktop = useIsDesktop()
   const pathname = location.pathname
 
-  // The user view has no route, so its open state lives here. A reload
+  // The user views have no route, so which one is open lives here. A reload
   // closes it, and opening it does not navigate.
-  const [userOpen, setUserOpen] = useState(false)
-  // After Back, focus returns to the 👤 button, which was unmounted while the
-  // user view was open.
-  const [focusUserButton, setFocusUserButton] = useState(false)
+  const [userView, setUserView] = useState<UserView | null>(null)
+  // After Back, focus returns to the button that opened the view. That
+  // button was unmounted while the view was open, so remember which one.
+  const [focusButton, setFocusButton] = useState<UserView | null>(null)
 
   // Any pathname change closes the user view. So when the URL becomes a
   // household settings page, the household view shows, and coming back to a
@@ -64,8 +72,8 @@ export function Sidebar() {
   const [openedOn, setOpenedOn] = useState(pathname)
   if (openedOn !== pathname) {
     setOpenedOn(pathname)
-    setUserOpen(false)
-    setFocusUserButton(false)
+    setUserView(null)
+    setFocusButton(null)
   }
 
   if (isFullscreenPage(pathname, { desktop, search: location.search })) {
@@ -78,24 +86,25 @@ export function Sidebar() {
       className="hidden lg:flex flex-col w-56 min-h-[100cqh] bg-background-surface border-r border-accessory-default"
     >
       {/* The URL decides the household view: on `/settings/household` and its
-          list pages it replaces the main one. Otherwise the 👤 button decides
-          between the user view and the main view. */}
+          list pages it replaces the main one. Otherwise the 👤 Account and
+          ⚙ Preferences buttons decide between their view and the main view. */}
       {isHouseholdSettingsPage(pathname) ? (
         <HouseholdSidebar />
-      ) : userOpen ? (
+      ) : userView ? (
         <UserSidebar
+          view={userView}
           onBack={() => {
-            setUserOpen(false)
-            setFocusUserButton(true)
+            setFocusButton(userView)
+            setUserView(null)
           }}
         />
       ) : (
         <MainSidebar
           pathname={pathname}
-          focusUserButton={focusUserButton}
-          onOpenUser={() => {
-            setUserOpen(true)
-            setFocusUserButton(false)
+          focusButton={focusButton}
+          onOpenView={(view) => {
+            setUserView(view)
+            setFocusButton(null)
           }}
         />
       )}
@@ -105,19 +114,43 @@ export function Sidebar() {
 
 function MainSidebar({
   pathname,
-  focusUserButton,
-  onOpenUser,
+  focusButton,
+  onOpenView,
 }: {
   pathname: string
-  focusUserButton: boolean
-  onOpenUser: () => void
+  focusButton: UserView | null
+  onOpenView: (view: UserView) => void
 }) {
   const { t } = useTranslation()
-  const userButtonRef = useRef<HTMLButtonElement>(null)
+  const accountButtonRef = useRef<HTMLButtonElement>(null)
+  const preferencesButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (focusUserButton) userButtonRef.current?.focus()
-  }, [focusUserButton])
+    if (focusButton === 'account') accountButtonRef.current?.focus()
+    if (focusButton === 'preferences') preferencesButtonRef.current?.focus()
+  }, [focusButton])
+
+  // The 👤 and ⚙ buttons. `aria-expanded` is always false while a button is
+  // visible: its view replaces the main view, so the button is gone while the
+  // view is open. It still tells a screen reader that the button opens
+  // something instead of going to a page.
+  const renderViewButton = (
+    view: UserView,
+    ref: RefObject<HTMLButtonElement | null>,
+    Icon: LucideIcon,
+    label: ReactNode,
+  ) => (
+    <button
+      ref={ref}
+      type="button"
+      aria-expanded={false}
+      onClick={() => onOpenView(view)}
+      className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-left text-foreground-muted hover:bg-background-elevated hover:text-foreground cursor-pointer"
+    >
+      <Icon className="h-5 w-5 shrink-0" />
+      <span className="min-w-0 truncate">{label}</span>
+    </button>
+  )
 
   // Shared by both blocks so the pinned entry keeps exactly the styling, icon
   // and active-state logic of the links above it.
@@ -170,22 +203,14 @@ function MainSidebar({
           with min-h-[100cqh]. */}
       <div className="mt-auto flex flex-col gap-1 px-2 pb-2">
         {renderLink(householdRoute, <HouseholdLabel />)}
-        {/* `aria-expanded` is always false while this button is visible: the
-            user view replaces the main view, so the button is gone while the
-            view is open. It still tells a screen reader that the button opens
-            something instead of going to a page. */}
-        <button
-          ref={userButtonRef}
-          type="button"
-          aria-expanded={false}
-          onClick={onOpenUser}
-          className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-left text-foreground-muted hover:bg-background-elevated hover:text-foreground cursor-pointer"
-        >
-          <User className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 truncate">
-            <UserLabel />
-          </span>
-        </button>
+        {/* 👤 The user's name in real cloud mode, else "Account". */}
+        {renderViewButton('account', accountButtonRef, User, <AccountLabel />)}
+        {renderViewButton(
+          'preferences',
+          preferencesButtonRef,
+          Settings2,
+          t('settings.user.title'),
+        )}
       </div>
     </>
   )

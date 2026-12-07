@@ -277,9 +277,10 @@ test('user can switch from offline to cloud mode and clear & import their local 
   // string in both — from matching the wrong one. Only one of the three
   // alertdialogs is open at a time.
   //
-  // `DataModeCard` lives in the 👤 view of the desktop sidebar since H1. The
-  // old `/settings` page now redirects to `/settings/household`, which has no
-  // data mode card. `openUserSidebar` opens the view on the pantry (`/`), so
+  // `DataModeCard` lives in the 👤 Account view of the desktop sidebar (since
+  // H1; Account since MCP plan PR 3a). The old `/settings` page now redirects
+  // to `/settings/household`, which has no
+  // data mode card. `openAccountSidebar` opens the view on the pantry (`/`), so
   // the reload `doEnableSwitch` triggers lands on the pantry, and the
   // auto-import runs there.
   //
@@ -291,7 +292,7 @@ test('user can switch from offline to cloud mode and clear & import their local 
   // `/` — but before H1 this spec reloaded onto `/settings`, where no pantry
   // query is active, so it could not see it. See
   // docs/global/bugs/2026-10-31-bug-cloud-copy-aborted-on-pantry.md.
-  await new SettingsPage(page).openUserSidebar()
+  await new SettingsPage(page).openAccountSidebar()
   const dialog = page.getByRole('alertdialog')
 
   // t('settings.dataMode.local.enableButton') = "Switch..."
@@ -466,7 +467,7 @@ test('user switching from cloud to offline with a copy gets their current locati
   await expect(switcher).toContainText('Garage')
 
   // When they switch to offline mode and copy their cloud data
-  await new SettingsPage(page).openUserSidebar()
+  await new SettingsPage(page).openAccountSidebar()
   await page.getByRole('button', { name: 'Switch...' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(

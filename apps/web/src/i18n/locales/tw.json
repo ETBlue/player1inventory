@@ -820,16 +820,19 @@
         "typeName": "請輸入 {{name}} 以確認"
       }
     },
-    "user": {
-      "title": "偏好設定",
-      "account": {
-        "title": "帳號",
+    "account": {
+      "title": "帳號",
+      "details": {
+        "title": "帳號資料",
         "name": "名稱",
         "email": "電子郵件",
         "lastSignIn": "上次登入",
         "createdAt": "帳號建立日期",
         "testUserId": "測試使用者 ID"
       }
+    },
+    "user": {
+      "title": "偏好設定"
     },
     "theme": {
       "label": "佈景",

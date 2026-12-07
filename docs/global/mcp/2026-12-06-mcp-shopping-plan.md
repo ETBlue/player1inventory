@@ -479,7 +479,17 @@ Only then start release 2.
 
 ### PR 3a — split "Preferences" (`feature/mcp-3a-account-preferences`)
 
-**Task 3a.1 — the two panels**
+**Status (2026-12-07):** built on the branch `feature/mcp-3a-account-preferences`, not merged
+yet. Tasks 3a.1 to 3a.4 are done. Differences from the text below: the account card's title
+changed from "Account" to "Account details" / 「帳號資料」 (`settings.account.details.title`),
+so it no longer repeats the panel's label; the ⚙ icon is `Settings2` (`SlidersHorizontal` is
+already the General card's icon); `Sidebar.cloud.test.tsx` had no `capitalize` test for the
+👤 button to move (its test is about the 🏠 link), so a new one was added for the Account
+button; `SettingsPage.openUserSidebar` became `openAccountSidebar` and
+`openPreferencesSidebar`, which also changed `catalog-names.spec.ts` and
+`household-switch.spec.ts`.
+
+**Task 3a.1 — the two panels** ✅ done
 
 | | |
 |---|---|
@@ -487,7 +497,7 @@ Only then start release 2.
 | Test first | `AccountPanel.test.tsx`: local → only the data mode card; cloud E2E → account card + data mode; `PreferencesPanel.test.tsx`: theme and language only, no data mode. Stories with a smoke test each (`.stories.test.tsx`) |
 | Mutation | render `DataModeCard` in `PreferencesPanel` → its "no data mode" test red |
 
-**Task 3a.2 — the sidebar**
+**Task 3a.2 — the sidebar** ✅ done
 
 | | |
 |---|---|
@@ -495,14 +505,14 @@ Only then start release 2.
 | Test first | `Sidebar.test.tsx` / `Sidebar.cloud.test.tsx`: each button opens its own view; Back returns focus to the button that opened it; the Account label is the Clerk name in real cloud mode (existing `capitalize` test of `Sidebar.cloud.test.tsx` moves to the Account button) |
 | Mutation | open the Account view from both buttons → red |
 
-**Task 3a.3 — the mobile accordion**
+**Task 3a.3 — the mobile accordion** ✅ done
 
 `routes/settings/index.tsx`: items `household`, `account`, `preferences`, all open by default.
 Test (`routes/settings/index.test.tsx`): three triggers, all open; the account trigger shows
 `AccountLabel`. Mutation: drop `preferences` from `defaultValue` → red. Update
 `index.stories.tsx`.
 
-**Task 3a.4 — E2E names**
+**Task 3a.4 — E2E names** ✅ done
 
 `e2e/pages/SettingsPage.ts`, `e2e/tests/a11y.spec.ts` (two places press "Preferences"; scan
 both the Account and the Preferences view, light and dark), `e2e/tests/settings-global-pages.spec.ts`.

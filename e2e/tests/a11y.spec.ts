@@ -301,17 +301,38 @@ test('user can view household config page without accessibility violations', asy
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
 
-// The 👤 user view of the desktop sidebar (UserSidebar.tsx). It has no route,
-// so it is opened by pressing the button.
-test('user can view the open user sidebar without accessibility violations', async ({
+// The 👤 Account view of the desktop sidebar (UserSidebar.tsx). It has no
+// route, so it is opened by pressing the button.
+test('user can view the open account sidebar without accessibility violations', async ({
   page,
 }) => {
-  // Given the pantry page with the 👤 "Preferences" view of the sidebar open
+  // Given the pantry page with the 👤 "Account" view of the sidebar open
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' })
+  await sidebar.getByRole('button', { name: 'Account', exact: true }).click()
+  // The view shows Back and the data mode card, the only card Account holds
+  // in local mode
+  await expect(sidebar.getByRole('button', { name: 'Back' })).toBeVisible()
+  await expect(sidebar.getByText('Offline Mode', { exact: true })).toBeVisible()
+
+  // When axe scans the page for accessibility violations
+  await injectAxe(page)
+
+  // Then there should be no violations
+  await checkA11y(page, undefined, AXE_OPTIONS)
+})
+
+// The ⚙ Preferences view of the desktop sidebar (UserSidebar.tsx)
+test('user can view the open preferences sidebar without accessibility violations', async ({
+  page,
+}) => {
+  // Given the pantry page with the ⚙ "Preferences" view of the sidebar open
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' })
   await sidebar.getByRole('button', { name: 'Preferences' }).click()
-  // The user view shows Back and the shared panel's cards
+  // The view shows Back and the theme and language cards
   await expect(sidebar.getByRole('button', { name: 'Back' })).toBeVisible()
   await expect(sidebar.getByText('Theme', { exact: true })).toBeVisible()
 
@@ -1509,11 +1530,36 @@ test.describe('dark mode a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  // The 👤 user view of the desktop sidebar in dark mode
-  test('user can view the open user sidebar without accessibility violations in dark mode', async ({
+  // The 👤 Account view of the desktop sidebar in dark mode
+  test('user can view the open account sidebar without accessibility violations in dark mode', async ({
     page,
   }) => {
-    // Given the pantry page with the 👤 view open and dark mode enabled
+    // Given the pantry page with the 👤 Account view open and dark mode
+    // enabled
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    const sidebar = page.getByRole('navigation', {
+      name: 'Sidebar navigation',
+    })
+    await sidebar.getByRole('button', { name: 'Account', exact: true }).click()
+    await expect(sidebar.getByRole('button', { name: 'Back' })).toBeVisible()
+    await expect(
+      sidebar.getByText('Offline Mode', { exact: true }),
+    ).toBeVisible()
+
+    // When axe scans the page for accessibility violations
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // The ⚙ Preferences view of the desktop sidebar in dark mode
+  test('user can view the open preferences sidebar without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given the pantry page with the ⚙ Preferences view open and dark mode
+    // enabled
     await page.goto('/')
     await page.waitForLoadState('networkidle')
     const sidebar = page.getByRole('navigation', {
@@ -2153,14 +2199,19 @@ test.describe('mobile viewport a11y', () => {
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
     // On mobile `/settings` is the accordion (it redirects only on desktop).
-    // Both items start open (owner request, 2026-12-04): 🏠 "My data" lists
-    // its links, 👤 "Preferences" shows the theme, language and data mode
+    // All three items start open (owner request, 2026-12-04): 🏠 "My data"
+    // lists its links, 👤 "Account" shows the data mode card, ⚙ "Preferences"
+    // shows the theme and language
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('button', { name: 'My data' })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
     await expect(page.getByRole('link', { name: /Locations/ })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Account', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText('Offline Mode', { exact: true })).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Preferences' }),
     ).toHaveAttribute('aria-expanded', 'true')
@@ -2180,19 +2231,23 @@ test.describe('mobile viewport a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
-  test('user can view the settings page with both sections closed without accessibility violations on mobile', async ({
+  test('user can view the settings page with all sections closed without accessibility violations on mobile', async ({
     page,
   }) => {
-    // Given the settings accordion on a mobile viewport. Both items start
-    // open (the scan above covers that), so the user closes them both
+    // Given the settings accordion on a mobile viewport. All three items
+    // start open (the scan above covers that), so the user closes them all
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
     const myData = page.getByRole('button', { name: 'My data' })
+    const account = page.getByRole('button', { name: 'Account', exact: true })
     const preferences = page.getByRole('button', { name: 'Preferences' })
     await myData.click()
+    await account.click()
     await preferences.click()
     await expect(myData).toHaveAttribute('aria-expanded', 'false')
+    await expect(account).toHaveAttribute('aria-expanded', 'false')
     await expect(preferences).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByText('Offline Mode', { exact: true })).toHaveCount(0)
     await expect(page.getByText('Theme', { exact: true })).toHaveCount(0)
 
     // When axe scans the page for accessibility violations

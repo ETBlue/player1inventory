@@ -109,7 +109,7 @@ function cardHeading(page: Page, name: string) {
   })
 }
 
-/** Open the 👤 view of the sidebar and choose a language in its select. */
+/** Choose a language in the select of the ⚙ Preferences view of the sidebar. */
 async function chooseLanguage(
   page: Page,
   sidebar: Locator,
@@ -166,7 +166,7 @@ test('user sees catalog names in the app language', async ({
     localStorage.setItem('i18n-language', 'en')
   })
   await seedFixture(page, request, baseURL)
-  const sidebar = await new SettingsPage(page).openUserSidebar()
+  const sidebar = await new SettingsPage(page).openPreferencesSidebar()
   await expect(cardHeading(page, 'Milk')).toBeVisible()
 
   // When the user switches the app to Taiwanese Mandarin
@@ -216,7 +216,7 @@ test('user sees a name with one language in both apps', async ({
     localStorage.setItem('i18n-language', 'en')
   })
   await seedFixture(page, request, baseURL)
-  const sidebar = await new SettingsPage(page).openUserSidebar()
+  const sidebar = await new SettingsPage(page).openPreferencesSidebar()
 
   // Then both show their one name
   await expect(cardHeading(page, '豆漿')).toBeVisible()
@@ -509,7 +509,7 @@ test('user can type a name in the other language', async ({
 
   // And after the user switches the app to Taiwanese Mandarin, the pantry
   // card shows 豆腐
-  const sidebar = await new SettingsPage(page).openUserSidebar()
+  const sidebar = await new SettingsPage(page).openPreferencesSidebar()
   await expect(cardHeading(page, 'Tofu')).toBeVisible()
   await chooseLanguage(page, sidebar, 'Language', 'Taiwanese Mandarin')
   await expect(cardHeading(page, '豆腐')).toBeVisible()

@@ -1123,7 +1123,7 @@ brand-new visitor:
 | Part | Where | What it does |
 |---|---|---|
 | `getE2ETestUserId()` | `apps/web/src/lib/e2eUser.ts` | the key's value when the build-time flag is set and the key is not empty; else the build-time id; `undefined` with no flag |
-| readers | `main.tsx` (once, then passed to `createApolloClientForE2E` and `LiveUpdatesRunner`), the Account card in `UserSettingsPanel` | the HTTP header, the socket and the screen use one id |
+| readers | `main.tsx` (once, then passed to `createApolloClientForE2E` and `LiveUpdatesRunner`), the account details card in `AccountPanel` | the HTTP header, the socket and the screen use one id |
 | production guard | `getE2ETestUserId` returns before it reads `localStorage` when the flag is empty | pinned by `e2eUser.test.ts`; a production build has no `"e2e-user-id"` string at all (grep `apps/web/dist/assets/*.js`, measured 2026-11-17: 0 files; the same build with the flag set: 1 file) |
 
 **Grep the production bundle for the QUOTED key, `"e2e-user-id"`, quotes included.**
@@ -2285,8 +2285,8 @@ file at all. The old note also gave the button as "clear and import"; it reads
 
 **"Clear & import" is the same visible string in two different dialogs.** Since households H1
 they open from different places — `ConflictDialog` from `ImportCard` on `/settings/household`,
-`DataModeCard` from `UserSettingsPanel` (the desktop user sidebar, or the mobile `/settings`
-accordion) — but on desktop both can be on screen at once.
+`DataModeCard` from `AccountPanel` (the desktop sidebar's Account view, or the mobile
+`/settings` accordion) — but on desktop both can be on screen at once.
 Scope by role, not by text alone: `ConflictDialog` is a Radix `Dialog` (`role="dialog"`),
 `DataModeCard`'s three dialogs are Radix `AlertDialog`s (`role="alertdialog"`, string
 `settings.dataMode.enableStrategyDialog.clearAndImport`).

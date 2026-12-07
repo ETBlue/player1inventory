@@ -1,26 +1,34 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  UserLabel,
-  UserSettingsPanel,
-} from '@/components/settings/UserSettingsPanel'
+import { AccountLabel, AccountPanel } from '@/components/settings/AccountPanel'
+import { PreferencesPanel } from '@/components/settings/PreferencesPanel'
 import { Button } from '@/components/ui/button'
 
+/** Which user view is open: 👤 Account or ⚙ Preferences. */
+export type UserView = 'account' | 'preferences'
+
 /**
- * The user view of the desktop sidebar. `Sidebar` renders it, inside its own
- * `<nav>`, after the 👤 button is pressed. It has no route: the open state is
- * `useState` in `Sidebar`, so a reload closes it, and opening it does not
- * change the URL.
+ * A user view of the desktop sidebar. `Sidebar` renders it, inside its own
+ * `<nav>`, after the 👤 Account or ⚙ Preferences button is pressed. It has no
+ * route: which view is open is `useState` in `Sidebar`, so a reload closes
+ * it, and opening it does not change the URL.
  *
  * Top to bottom: one row with the Back icon and the heading (the same label
- * as the 👤 button), then the panel the mobile `/settings` accordion also shows.
+ * as the button that opened it), then the panel the mobile `/settings`
+ * accordion also shows.
  */
-export function UserSidebar({ onBack }: { onBack: () => void }) {
+export function UserSidebar({
+  view,
+  onBack,
+}: {
+  view: UserView
+  onBack: () => void
+}) {
   const { t } = useTranslation()
   const backRef = useRef<HTMLButtonElement>(null)
 
-  // The 👤 button the user pressed is gone once this view replaces the main
+  // The button the user pressed is gone once this view replaces the main
   // one, so move focus to Back. Otherwise keyboard focus falls to <body>.
   useEffect(() => {
     backRef.current?.focus()
@@ -43,11 +51,15 @@ export function UserSidebar({ onBack }: { onBack: () => void }) {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h2 className="min-w-0 flex-1 py-1 break-words">
-          <UserLabel />
+          {view === 'account' ? <AccountLabel /> : t('settings.user.title')}
         </h2>
       </div>
       <div className="pb-2">
-        <UserSettingsPanel compact />
+        {view === 'account' ? (
+          <AccountPanel compact />
+        ) : (
+          <PreferencesPanel compact />
+        )}
       </div>
     </>
   )

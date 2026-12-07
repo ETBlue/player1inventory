@@ -1,15 +1,15 @@
 import { MockedProvider } from '@apollo/client/testing/react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { UserSettingsPanel } from '.'
+import { AccountPanel } from '.'
 
 // The panel reads `data-mode` from localStorage, so each story sets it in
 // `beforeEach`. In cloud mode it calls Clerk's `useUser()`; Storybook aliases
 // `@clerk/react` to `.storybook/mocks/clerk.tsx`, whose user has a name, an
 // email and both dates. DataModeCard's cloud section calls `useApolloClient()`,
 // hence the MockedProvider.
-const meta: Meta<typeof UserSettingsPanel> = {
-  title: 'Components/Settings/UserSettingsPanel',
-  component: UserSettingsPanel,
+const meta: Meta<typeof AccountPanel> = {
+  title: 'Components/Settings/AccountPanel',
+  component: AccountPanel,
   decorators: [
     (Story) => (
       <MockedProvider mocks={[]}>
@@ -23,9 +23,9 @@ const meta: Meta<typeof UserSettingsPanel> = {
 }
 
 export default meta
-type Story = StoryObj<typeof UserSettingsPanel>
+type Story = StoryObj<typeof AccountPanel>
 
-// Local mode: theme, language and data mode, no account details
+// Local mode: only the data mode card, where a local user signs in to cloud
 export const LocalMode: Story = {
   beforeEach() {
     localStorage.setItem('data-mode', 'local')
@@ -33,7 +33,7 @@ export const LocalMode: Story = {
   },
 }
 
-// Cloud mode: the account card comes first
+// Cloud mode: the account details card, then the data mode card
 export const CloudMode: Story = {
   beforeEach() {
     localStorage.setItem('data-mode', 'cloud')
