@@ -1,7 +1,9 @@
 // Run with: pnpm test:spec
 //
-// Tests of .husky/pre-push: its skip rules, and that its checks run under
-// the heavy-run lock (scripts/heavy.sh). Each test feeds the hook the lines
+// Tests of .husky/pre-push: its skip rules, which base it hands to
+// scripts/gate.mjs, and that the heavy checks run under the heavy-run lock
+// (scripts/heavy.sh). P1I_GATE_FILES gives gate.mjs a fixed list of changed
+// files, so the tier does not depend on the state of this branch. Each test feeds the hook the lines
 // git would send on stdin and puts a fake `pnpm` first on PATH. The fake
 // prints "RAN CHECKS <args> lock=<yes|no> held=<P1I_HEAVY_LOCK_HELD>" and
 // exits 0 (or 1 for the sub-command named in FAKE_PNPM_FAIL), so nothing real
@@ -53,11 +55,13 @@ function hookEnv(lockDir, extra = {}) {
   const env = {}
   for (const [key, value] of Object.entries(process.env)) {
     if (key.startsWith('GIT_') || key.startsWith('P1I_HEAVY_')) continue
+    if (key === 'P1I_GATE_FILES') continue
     env[key] = value
   }
   return {
     ...env,
-    PATH: `${fakeBin}:/usr/bin:/bin`,
+    // node runs scripts/gate.mjs; git reads HEAD.
+    PATH: `${fakeBin}:${dirname(process.execPath)}:/usr/bin:/bin`,
     P1I_HEAVY_LOCK_DIR: lockDir,
     P1I_HEAVY_POLL_SEC: '1',
     // A broken lock must fail a test, not hang it for the 90 min default.
@@ -89,8 +93,30 @@ function runHook(stdin) {
   return result.stdout
 }
 
+function runHookWith(stdin, extra) {
+  const result = runHookRaw(stdin, extra)
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout
+}
+
 const ranChecks = (out) => out.includes('RAN CHECKS')
+// The first argument of each fake pnpm call, in order.
+const ranArgs = (out) =>
+  out
+    .split('\n')
+    .filter((l) => l.startsWith('RAN CHECKS'))
+    .map((l) => l.split(' ')[2])
 const PUSH = `refs/heads/feature/x ${SHA} refs/heads/feature/x ${SHA2}\n`
+
+// This checkout's HEAD. The hook diffs against origin/develop only when the
+// pushed commit is HEAD.
+function headSha() {
+  const env = hookEnv(newLockDir())
+  const r = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', env })
+  assert.equal(r.status, 0, r.stderr)
+  return r.stdout.trim()
+}
+const headPush = () => `refs/heads/feature/x ${headSha()} refs/heads/feature/x ${SHA2}\n`
 
 describe('.husky/pre-push', () => {
   it('skips the checks for a push of only pr-screenshots', () => {
@@ -133,31 +159,74 @@ describe('.husky/pre-push', () => {
     assert.equal(ranChecks(out), true, out)
   })
 
-  it('runs all three checks for a normal branch, in order', () => {
+  it('runs the full checks, in order, when the pushed commit is not HEAD', () => {
+    // SHA is not this checkout's HEAD, so the hook cannot know the files.
     const out = runHook(PUSH)
-    const ran = out.split('\n').filter((l) => l.startsWith('RAN CHECKS'))
-    assert.deepEqual(
-      ran.map((l) => l.split(' ')[2]),
-      ['typecheck', 'lint', 'test'],
-    )
+    assert.match(out, /not the checked-out HEAD; running the full checks/)
+    assert.match(out, /tier: full/)
+    assert.deepEqual(ranArgs(out), ['lint', 'check', 'typecheck', 'test'])
   })
 
-  it('runs every check while holding the heavy-run lock, then frees it', () => {
+  it('runs the full checks when stdin is empty, without the builds', () => {
+    const out = runHook('')
+    assert.match(out, /--full was given/)
+    assert.deepEqual(ranArgs(out), ['lint', 'check', 'typecheck', 'test'])
+  })
+
+  it('a push of HEAD with only docs runs only Biome', () => {
+    const out = runHookWith(headPush(), { P1I_GATE_FILES: 'docs/a.md' })
+    assert.match(out, /base origin\/develop, 1 changed file/)
+    assert.match(out, /tier: docs/)
+    assert.deepEqual(ranArgs(out), ['lint', 'check'])
+  })
+
+  it('a push of HEAD with server files runs the server tier', () => {
+    const out = runHookWith(headPush(), {
+      P1I_GATE_FILES: 'apps/server/src/lib/x.ts',
+    })
+    assert.match(out, /tier: server/)
+    assert.deepEqual(ranArgs(out), ['lint', 'check', '--filter', '--filter'])
+    assert.match(out, /RAN CHECKS --filter server test lock=yes held=1/)
+    assert.match(out, /RAN CHECKS --filter server build lock=yes held=1/)
+  })
+
+  it('a push of HEAD with a shared file runs the full checks', () => {
+    const out = runHookWith(headPush(), { P1I_GATE_FILES: 'pnpm-lock.yaml' })
+    assert.match(out, /tier: full/)
+    assert.deepEqual(ranArgs(out), ['lint', 'check', 'typecheck', 'test'])
+  })
+
+  it('a push to main runs the full checks and reminds about e2e:all', () => {
+    const out = runHookWith(`refs/heads/x ${headSha()} refs/heads/main ${SHA2}\n`, {
+      P1I_GATE_FILES: 'docs/a.md',
+    })
+    assert.match(out, /base origin\/main/)
+    assert.match(out, /tier: full \+ e2e:all/)
+    assert.match(out, /pnpm gate:e2e:all/)
+    assert.deepEqual(ranArgs(out), ['lint', 'check', 'typecheck', 'test'])
+  })
+
+  it('runs the heavy checks while holding the lock, the light ones without, then frees it', () => {
     const { stdout, status, lockDir } = runHookRaw(PUSH)
     assert.equal(status, 0)
     const ran = stdout.split('\n').filter((l) => l.startsWith('RAN CHECKS'))
-    assert.equal(ran.length, 3, stdout)
-    for (const line of ran) assert.match(line, /lock=yes held=1$/)
+    assert.deepEqual(ran, [
+      'RAN CHECKS lint lock=no held=',
+      'RAN CHECKS check lock=no held=',
+      'RAN CHECKS typecheck lock=yes held=1',
+      'RAN CHECKS test lock=yes held=1',
+    ])
     assert.equal(existsSync(lockDir), false, 'the lock is freed after the hook')
   })
 
   it('a failing check fails the push, stops the rest, and frees the lock', () => {
-    const { stdout, status, lockDir } = runHookRaw(PUSH, {
+    const { stdout, stderr, status, lockDir } = runHookRaw(PUSH, {
       FAKE_PNPM_FAIL: 'typecheck',
     })
     assert.notEqual(status, 0)
     assert.match(stdout, /RAN CHECKS typecheck/)
-    assert.doesNotMatch(stdout, /RAN CHECKS lint/)
+    assert.doesNotMatch(stdout, /RAN CHECKS test/)
+    assert.match(stderr, /FAILED at step 3\/4 "typecheck"/)
     assert.equal(existsSync(lockDir), false)
   })
 
@@ -179,9 +248,10 @@ describe('.husky/pre-push', () => {
       encoding: 'utf8',
       env: hookEnv(lockDir, { P1I_HEAVY_TIMEOUT_SEC: '1' }),
     })
-    // Then it gives up with 75 and runs no check
+    // Then it gives up with 75 and runs no heavy check (lint and check are
+    // light: they ran before the wait)
     assert.equal(result.status, 75, result.stderr)
-    assert.equal(ranChecks(result.stdout), false)
+    assert.deepEqual(ranArgs(result.stdout), ['lint', 'check'])
     assert.match(result.stderr, /waiting for the lock/)
     await holderDone
   })
