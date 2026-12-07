@@ -2,8 +2,6 @@ import { useUser } from '@clerk/react'
 import { UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DataModeCard } from '@/components/settings/DataModeCard'
-import { LanguageCard } from '@/components/settings/LanguageCard'
-import { ThemeCard } from '@/components/settings/ThemeCard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useLanguage } from '@/hooks/useLanguage'
@@ -28,26 +26,26 @@ function useUserSource(): UserSource {
   return import.meta.env.VITE_E2E_TEST_USER_ID ? 'e2e' : 'clerk'
 }
 
-// ─── The 👤 label ────────────────────────────────────────────────────────────
+// ─── The 👤 Account label ────────────────────────────────────────────────────
 
-function UserLabelWithUser() {
+function AccountLabelWithUser() {
   const { t } = useTranslation()
   const { user } = useUser()
   // An account may have no name. Fall back to the local-mode label.
-  return <>{user?.fullName?.trim() || t('settings.user.title')}</>
+  return <>{user?.fullName?.trim() || t('settings.account.title')}</>
 }
 
 /**
- * The label of the 👤 entry: the user's name in real cloud mode, and
- * "Preferences" in local mode, in E2E cloud mode, and when the name is empty.
- * Used by the desktop sidebar button, the user sidebar heading and the mobile
+ * The label of the 👤 Account entry: the user's name in real cloud mode, and
+ * "Account" in local mode, in E2E cloud mode, and when the name is empty.
+ * Used by the desktop sidebar button, the Account view heading and the mobile
  * accordion trigger, so all three always say the same thing.
  */
-export function UserLabel() {
+export function AccountLabel() {
   const { t } = useTranslation()
   const source = useUserSource()
-  if (source === 'clerk') return <UserLabelWithUser />
-  return <>{t('settings.user.title')}</>
+  if (source === 'clerk') return <AccountLabelWithUser />
+  return <>{t('settings.account.title')}</>
 }
 
 // ─── Account details ─────────────────────────────────────────────────────────
@@ -66,7 +64,7 @@ function AccountCard({
     <Card className="space-y-2 px-4">
       <CardHeader className="flex items-center gap-4">
         <UserRound className="h-5 w-5 text-foreground-muted shrink-0" />
-        <CardTitle>{t('settings.user.account.title')}</CardTitle>
+        <CardTitle>{t('settings.account.details.title')}</CardTitle>
       </CardHeader>
       {/* Each pair stacks label over value, so a long email or a TW date
           wraps inside the 224px sidebar instead of overflowing it. */}
@@ -96,17 +94,17 @@ function AccountCardWithUser({ compact }: { compact: boolean }) {
     <AccountCard
       compact={compact}
       rows={[
-        { labelKey: 'settings.user.account.name', value: user?.fullName },
+        { labelKey: 'settings.account.details.name', value: user?.fullName },
         {
-          labelKey: 'settings.user.account.email',
+          labelKey: 'settings.account.details.email',
           value: user?.primaryEmailAddress?.emailAddress,
         },
         {
-          labelKey: 'settings.user.account.lastSignIn',
+          labelKey: 'settings.account.details.lastSignIn',
           value: date(user?.lastSignInAt),
         },
         {
-          labelKey: 'settings.user.account.createdAt',
+          labelKey: 'settings.account.details.createdAt',
           value: date(user?.createdAt),
         },
       ]}
@@ -121,7 +119,7 @@ function AccountCardE2E({ compact }: { compact: boolean }) {
       compact={compact}
       rows={[
         {
-          labelKey: 'settings.user.account.testUserId',
+          labelKey: 'settings.account.details.testUserId',
           // The id this context really sends, so a two-browser spec sees
           // each person's own id (households H5 task F.8).
           value: getE2ETestUserId(),
@@ -133,28 +131,28 @@ function AccountCardE2E({ compact }: { compact: boolean }) {
 
 // ─── The panel ───────────────────────────────────────────────────────────────
 
-interface UserSettingsPanelProps {
+interface AccountPanelProps {
   /**
    * Fit the 224px desktop sidebar: the cards drop their left indent, and the
-   * theme buttons get smaller. The mobile accordion leaves it off.
+   * data mode buttons stack in one column. The mobile accordion leaves it off.
    */
   compact?: boolean
 }
 
 /**
- * The 👤 content: account details (cloud only), then theme, language and data
- * mode. Shared by the desktop user sidebar and the mobile `/settings`
- * accordion, so the two cannot drift apart.
+ * The 👤 Account content: account details (cloud only), then the data mode
+ * card. In local mode only the data mode card shows: it is where a local user
+ * signs in to cloud (MCP design 9.3). Theme and language are in
+ * `PreferencesPanel`. Shared by the desktop sidebar's Account view and the
+ * mobile `/settings` accordion, so the two cannot drift apart.
  */
-export function UserSettingsPanel({ compact = false }: UserSettingsPanelProps) {
+export function AccountPanel({ compact = false }: AccountPanelProps) {
   const source = useUserSource()
 
   return (
     <div className="space-y-px">
       {source === 'clerk' && <AccountCardWithUser compact={compact} />}
       {source === 'e2e' && <AccountCardE2E compact={compact} />}
-      <ThemeCard compact={compact} />
-      <LanguageCard compact={compact} />
       <DataModeCard compact={compact} />
     </div>
   )

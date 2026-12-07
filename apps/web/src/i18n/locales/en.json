@@ -820,16 +820,19 @@
         "typeName": "Type {{name}} to confirm"
       }
     },
-    "user": {
-      "title": "Preferences",
-      "account": {
-        "title": "Account",
+    "account": {
+      "title": "Account",
+      "details": {
+        "title": "Account details",
         "name": "Name",
         "email": "Email",
         "lastSignIn": "Last sign-in",
         "createdAt": "Account created",
         "testUserId": "Test user ID"
       }
+    },
+    "user": {
+      "title": "Preferences"
     },
     "theme": {
       "label": "Theme",

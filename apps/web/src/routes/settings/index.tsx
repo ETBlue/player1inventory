@@ -4,6 +4,7 @@ import {
   History,
   Home,
   MapPin,
+  Settings2,
   ShelvingUnit,
   SlidersHorizontal,
   Store,
@@ -13,12 +14,10 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
+import { AccountLabel, AccountPanel } from '@/components/settings/AccountPanel'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
+import { PreferencesPanel } from '@/components/settings/PreferencesPanel'
 import { SettingsNavCard } from '@/components/settings/SettingsNavCard'
-import {
-  UserLabel,
-  UserSettingsPanel,
-} from '@/components/settings/UserSettingsPanel'
 import { Toolbar } from '@/components/shared/Toolbar'
 import {
   Accordion,
@@ -36,7 +35,8 @@ export const Route = createFileRoute('/settings/')({
 
 // On desktop the household sidebar holds the settings menu, so /settings
 // goes straight to the household config page. On mobile there is no
-// sidebar, so /settings is a two-item accordion instead.
+// sidebar, so /settings is a three-item accordion instead: My data, Account,
+// Preferences (MCP plan task 3a.3).
 function Settings() {
   const isDesktop = useIsDesktop()
   if (isDesktop) return <Navigate to="/settings/household" replace />
@@ -60,11 +60,14 @@ function SettingsAccordion() {
       </Toolbar>
 
       <div className="overflow-y-auto [container-type:size]">
-        {/* Both items start open (owner request, 2026-12-04), so every
-            link and preference shows without a tap. The user can still
-            close each one. Nothing saves that choice: a new visit starts
-            open again. */}
-        <Accordion type="multiple" defaultValue={['household', 'user']}>
+        {/* All three items start open (owner request, 2026-12-04), so
+            every link and preference shows without a tap. The user can
+            still close each one. Nothing saves that choice: a new visit
+            starts open again. */}
+        <Accordion
+          type="multiple"
+          defaultValue={['household', 'account', 'preferences']}
+        >
           <AccordionItem value="household">
             <AccordionTrigger className="px-4">
               <span className="flex items-center gap-4">
@@ -140,19 +143,31 @@ function SettingsAccordion() {
             </AccordionContent>
           </AccordionItem>
 
-          <AccordionItem value="user">
+          <AccordionItem value="account">
             <AccordionTrigger className="px-4">
               <span className="flex items-center gap-4">
                 <User className="h-5 w-5 text-foreground-muted shrink-0" />
-                {/* The user's name in cloud mode, "Preferences" in local
-                    mode. The desktop 👤 button uses the same component. */}
-                <UserLabel />
+                {/* The user's name in real cloud mode, "Account" otherwise.
+                    The desktop 👤 button uses the same component. */}
+                <AccountLabel />
               </span>
             </AccordionTrigger>
-            {/* The same panel as the desktop user sidebar, so the two cannot
+            {/* The same panels as the desktop user views, so the two cannot
                 drift apart. Full width here, so not compact. */}
             <AccordionContent className="p-0">
-              <UserSettingsPanel />
+              <AccountPanel />
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="preferences">
+            <AccordionTrigger className="px-4">
+              <span className="flex items-center gap-4">
+                <Settings2 className="h-5 w-5 text-foreground-muted shrink-0" />
+                {t('settings.user.title')}
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="p-0">
+              <PreferencesPanel />
             </AccordionContent>
           </AccordionItem>
         </Accordion>

@@ -20,12 +20,17 @@ describe('Settings index stories smoke tests', () => {
       await screen.findByRole('button', { name: /My data/ }),
     ).toHaveAttribute('aria-expanded', 'true')
     // Scoped to <main>: the story mounts the full route tree, so the desktop
-    // sidebar's 👤 button (same name) is in the DOM too. jsdom loads no CSS.
-    expect(
-      within(screen.getByRole('main')).getByRole('button', {
-        name: /Preferences/,
-      }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    // sidebar's 👤 and ⚙ buttons (same names) are in the DOM too. jsdom
+    // loads no CSS.
+    const main = within(screen.getByRole('main'))
+    expect(main.getByRole('button', { name: /^Account$/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(main.getByRole('button', { name: /Preferences/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
   })
 
   it('Desktop renders the household config page', async () => {
