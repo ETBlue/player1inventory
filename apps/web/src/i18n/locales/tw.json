@@ -829,6 +829,46 @@
         "lastSignIn": "上次登入",
         "createdAt": "帳號建立日期",
         "testUserId": "測試使用者 ID"
+      },
+      "tokens": {
+        "title": "存取權杖",
+        "description": "讓 AI 助理讀取購物車和庫存，但不能修改任何資料。",
+        "howToConnect": "如何連線",
+        "empty": "尚無權杖",
+        "loadError": "無法載入權杖。",
+        "newToken": "新增權杖",
+        "revoke": "撤銷 {{name}}",
+        "revokeTitle": "要撤銷 {{name}} 嗎？",
+        "revokeDescription": "使用這個權杖的 AI 助理會立即無法連線。",
+        "revokeConfirm": "撤銷",
+        "revoked": "已撤銷",
+        "expired": "已過期",
+        "noAccess": "已無法存取 {{household}}",
+        "expires": "{{date}} 到期",
+        "neverExpires": "永不過期",
+        "lastUsed": "上次使用：{{when}}",
+        "neverUsed": "從未使用",
+        "showAll": "顯示全部（{{count}}）",
+        "dialog": {
+          "title": "新增存取權杖",
+          "expiry": "有效期限",
+          "expiryOptions": {
+            "DAYS_30": "30 天",
+            "DAYS_90": "90 天",
+            "YEAR_1": "1 年",
+            "NEVER": "永不過期"
+          },
+          "household": "家庭",
+          "householdHelp": "權杖可讀取這個家庭中你有權限的所有據點。",
+          "create": "建立",
+          "copyNow": "請立即複製權杖，之後不會再顯示。",
+          "tokenLabel": "你的權杖",
+          "copy": "複製",
+          "copied": "已複製",
+          "copyFailed": "無法複製，請選取權杖後手動複製。",
+          "serverUrl": "伺服器網址"
+        },
+        "limitReached": "你已有 {{count}} 個可用的權杖，已達上限。請先撤銷一個，才能新增。"
       }
     },
     "user": {

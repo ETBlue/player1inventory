@@ -1,0 +1,280 @@
+import { ACCESS_TOKEN_NAME_MAX } from '@p1i/types'
+import { Copy } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogMain,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import type { AccessTokenExpiry } from '@/generated/graphql'
+import type {
+  CreateAccessTokenInput,
+  CreatedAccessToken,
+} from '@/hooks/useAccessTokens'
+import type { HouseholdChoice } from '@/hooks/useMyHouseholds'
+import { copyText } from '@/lib/copyText'
+import { mcpEndpointUrl } from '@/lib/mcpEndpoint'
+import { showSaveError } from '@/lib/saveError'
+
+const EXPIRY_CHOICES: AccessTokenExpiry[] = [
+  'DAYS_30',
+  'DAYS_90',
+  'YEAR_1',
+  'NEVER',
+]
+
+export interface NewAccessTokenDialogProps {
+  /**
+   * Mount the dialog only while it is open. The plain token lives only in
+   * this component's state, so closing (Done, Escape, outside click)
+   * unmounts it and the token is gone for good.
+   */
+  onClose: () => void
+  /** Every household of the person, names as stored. `undefined` while loading. */
+  households: HouseholdChoice[] | undefined
+  /**
+   * Make the token. Rejects on a refusal: the dialog shows
+   * `common.saveFailed` and stays on the form.
+   */
+  onCreate: (input: CreateAccessTokenInput) => Promise<CreatedAccessToken>
+}
+
+/**
+ * Make a personal access token (MCP design 9.3).
+ *
+ * Step 1, the form: name (1 to 60), expiry (90 days first), and the ONE
+ * household the token reads. The household select always shows, with one
+ * choice too, so the person always sees which household it reads. It starts
+ * on the household the person acts in (`isActive`).
+ *
+ * Step 2, the token, shown ONCE: a read-only field, **Copy** (`copyText`)
+ * with a polite status line, the server URL an agent connects to, and
+ * **Done**. Never log the token.
+ */
+export function NewAccessTokenDialog({
+  onClose,
+  households,
+  onCreate,
+}: NewAccessTokenDialogProps) {
+  const { t } = useTranslation()
+  const [name, setName] = useState('')
+  const [expiry, setExpiry] = useState<AccessTokenExpiry>('DAYS_90')
+  const [pickedHouseholdId, setPickedHouseholdId] = useState<string | null>(
+    null,
+  )
+  const [busy, setBusy] = useState(false)
+  const [plainToken, setPlainToken] = useState<string | null>(null)
+  const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null)
+  const tokenRef = useRef<HTMLInputElement>(null)
+  const nameId = useId()
+  const expiryId = useId()
+  const householdId = useId()
+  const householdHelpId = useId()
+  const tokenId = useId()
+  const urlId = useId()
+
+  // The person's pick, else the household they act in. The list may arrive
+  // after the dialog opens, so this is read at render, not stored once.
+  const chosenHouseholdId =
+    pickedHouseholdId ??
+    households?.find((h) => h.isActive)?.id ??
+    households?.[0]?.id ??
+    null
+
+  const trimmed = name.trim()
+  const canCreate = !busy && trimmed !== '' && chosenHouseholdId !== null
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!canCreate || chosenHouseholdId === null) return
+    setBusy(true)
+    try {
+      const created = await onCreate({
+        name: trimmed,
+        expiry,
+        householdId: chosenHouseholdId,
+      })
+      setPlainToken(created.plainToken)
+    } catch (err) {
+      showSaveError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleCopy() {
+    if (!plainToken) return
+    // Copy from the visible field: the dialog keeps focus inside itself
+    // (see `copyText`).
+    const ok = await copyText(plainToken, { from: tokenRef.current })
+    if (!ok) tokenRef.current?.select()
+    setCopyState(ok ? 'copied' : 'failed')
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        aria-describedby={plainToken ? undefined : householdHelpId}
+      >
+        <DialogHeader>
+          <DialogTitle>{t('settings.account.tokens.dialog.title')}</DialogTitle>
+          {plainToken && (
+            <DialogDescription>
+              {t('settings.account.tokens.dialog.copyNow')}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        {plainToken ? (
+          <>
+            <DialogMain>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor={tokenId}>
+                    {t('settings.account.tokens.dialog.tokenLabel')}
+                  </Label>
+                  <Input
+                    id={tokenId}
+                    ref={tokenRef}
+                    readOnly
+                    value={plainToken}
+                    className="font-mono text-xs"
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                  {/* An `<output>` has the role `status`, so it is announced. */}
+                  <output className="block min-h-5 text-sm">
+                    {copyState === 'copied' &&
+                      t('settings.account.tokens.dialog.copied')}
+                    {copyState === 'failed' &&
+                      t('settings.account.tokens.dialog.copyFailed')}
+                  </output>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={urlId}>
+                    {t('settings.account.tokens.dialog.serverUrl')}
+                  </Label>
+                  <Input
+                    id={urlId}
+                    readOnly
+                    value={mcpEndpointUrl()}
+                    className="font-mono text-xs"
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </div>
+              </div>
+            </DialogMain>
+            <DialogFooter>
+              <Button type="button" variant="neutral-outline" onClick={onClose}>
+                {t('common.done')}
+              </Button>
+              <Button type="button" onClick={handleCopy}>
+                <Copy />
+                {t('settings.account.tokens.dialog.copy')}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <DialogMain>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor={nameId}>{t('common.nameLabel')}</Label>
+                  <Input
+                    id={nameId}
+                    value={name}
+                    required
+                    maxLength={ACCESS_TOKEN_NAME_MAX}
+                    autoComplete="off"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label id={expiryId}>
+                    {t('settings.account.tokens.dialog.expiry')}
+                  </Label>
+                  <Select
+                    value={expiry}
+                    onValueChange={(v) => setExpiry(v as AccessTokenExpiry)}
+                  >
+                    <SelectTrigger aria-labelledby={expiryId}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EXPIRY_CHOICES.map((choice) => (
+                        <SelectItem key={choice} value={choice}>
+                          {t(
+                            `settings.account.tokens.dialog.expiryOptions.${choice}`,
+                          )}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label id={householdId}>
+                    {t('settings.account.tokens.dialog.household')}
+                  </Label>
+                  {/* Household names as stored: no `capitalize` (root
+                      CLAUDE.md, Name Display Convention). */}
+                  <Select
+                    value={chosenHouseholdId ?? ''}
+                    onValueChange={setPickedHouseholdId}
+                    disabled={households === undefined}
+                  >
+                    <SelectTrigger
+                      aria-labelledby={householdId}
+                      aria-describedby={householdHelpId}
+                    >
+                      <SelectValue
+                        placeholder={
+                          households === undefined
+                            ? t('common.loading')
+                            : undefined
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(households ?? []).map((household) => (
+                        <SelectItem key={household.id} value={household.id}>
+                          {household.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p
+                    id={householdHelpId}
+                    className="text-sm text-foreground-muted"
+                  >
+                    {t('settings.account.tokens.dialog.householdHelp')}
+                  </p>
+                </div>
+              </div>
+            </DialogMain>
+            <DialogFooter>
+              <Button type="button" variant="neutral-outline" onClick={onClose}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" disabled={!canCreate} isLoading={busy}>
+                {t('settings.account.tokens.dialog.create')}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
