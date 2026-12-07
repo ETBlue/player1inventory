@@ -49,6 +49,12 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Guides',
+          items: [
+            { label: 'Connect an AI agent (MCP)', slug: 'guides/mcp' },
+          ],
+        },
+        {
           label: 'Accessibility',
           items: [
             { label: 'Overview', slug: 'accessibility/overview' },
