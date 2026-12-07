@@ -10,6 +10,7 @@ import { cleanupCloudData } from '../../helpers/cloudTeardown'
 import type { Fixture } from '../../helpers/fixture'
 import { seedLocalFixture } from '../../helpers/localSeed'
 import { readRows } from '../../helpers/locationSeed'
+import { expectSaveDone } from '../../helpers/saveDone'
 import { makeGql } from '../../utils/cloud'
 
 // Deleting a shelf from its own settings page, and the navigation that follows.
@@ -276,12 +277,8 @@ test('user can rename a shelf with Save in the top bar and with Enter', async ({
   const name = page.getByRole('textbox', { name: 'Shelf name' })
   await expect(name).toHaveValue('My Test Shelf')
   const save = page.getByRole('button', { name: 'Save' })
-  // Save is off and not spinning: the save is done, nothing is unsaved
-  const expectSaveDone = async () => {
-    await expect(save.locator('.animate-spin')).toHaveCount(0)
-    await expect(save).toBeDisabled()
-  }
-  await expectSaveDone()
+  // Save is off and not spinning, in one check (helpers/saveDone.ts)
+  await expectSaveDone(page)
 
   // When: the user renames it and presses the top bar Save
   await name.fill('Snack Shelf')
@@ -297,7 +294,7 @@ test('user can rename a shelf with Save in the top bar and with Enter', async ({
         )?.name,
     )
     .toBe('Snack Shelf')
-  await expectSaveDone()
+  await expectSaveDone(page)
   expect(new URL(page.url()).pathname).toContain(SHELF_ID)
 
   // When: the user renames it again and presses Enter in the name field
@@ -314,5 +311,5 @@ test('user can rename a shelf with Save in the top bar and with Enter', async ({
         )?.name,
     )
     .toBe('Snack Shelf Qx')
-  await expectSaveDone()
+  await expectSaveDone(page)
 })

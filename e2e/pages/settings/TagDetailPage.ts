@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { expectSaveDone } from '../../helpers/saveDone'
 import { withSteps } from '../step'
 
 export class TagDetailPage {
@@ -38,14 +39,9 @@ export class TagDetailPage {
     return this.page.getByRole('button', { name: 'Save' })
   }
 
-  /**
-   * Save is off and not spinning: the save is done and nothing is unsaved.
-   * The spinner check matters: a running save turns Save off too.
-   */
+  /** Save is off and not spinning, in one check (`helpers/saveDone.ts`). */
   async expectSaveDone() {
-    const save = this.saveButton()
-    await expect(save.locator('.animate-spin')).toHaveCount(0)
-    await expect(save).toBeDisabled()
+    await expectSaveDone(this.page)
   }
 
   getItemCheckbox(name: string): Locator {
