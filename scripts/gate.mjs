@@ -297,20 +297,22 @@ export function decide(files, options = {}) {
 // Everything below talks to git, the file system and the terminal.
 // ---------------------------------------------------------------------------
 
-function git(args) {
-  const r = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' })
+function git(args, root = ROOT, env = process.env) {
+  const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', env })
   return r.status === 0 ? r.stdout : null
 }
 
 const lines = (text) => (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
 
 // The changed files, or null when the base cannot be found.
-export function changedFiles(base) {
-  if (process.env.P1I_GATE_FILES !== undefined) return lines(process.env.P1I_GATE_FILES)
-  if (git(['rev-parse', '--verify', '--quiet', `${base}^{commit}`]) === null) return null
-  const committed = git(['diff', '--name-only', '--no-renames', `${base}...HEAD`])
-  const uncommitted = git(['diff', '--name-only', '--no-renames', 'HEAD'])
-  const untracked = git(['ls-files', '--others', '--exclude-standard'])
+// `root` and `env` are for the tests (a throwaway repo).
+export function changedFiles(base, root = ROOT, env = process.env) {
+  if (env.P1I_GATE_FILES !== undefined) return lines(env.P1I_GATE_FILES)
+  const run = (args) => git(args, root, env)
+  if (run(['rev-parse', '--verify', '--quiet', `${base}^{commit}`]) === null) return null
+  const committed = run(['diff', '--name-only', '--no-renames', `${base}...HEAD`])
+  const uncommitted = run(['diff', '--name-only', '--no-renames', 'HEAD'])
+  const untracked = run(['ls-files', '--others', '--exclude-standard'])
   if (committed === null || uncommitted === null || untracked === null) return null
   return [...new Set([...lines(committed), ...lines(uncommitted), ...lines(untracked)])].sort()
 }
