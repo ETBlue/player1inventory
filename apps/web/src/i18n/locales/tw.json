@@ -734,6 +734,7 @@
         "copied": "已複製連結",
         "copyFailed": "無法複製，請自行選取連結並複製。",
         "linkNote": "任何拿到這個連結的人都可以加入一次，期限到 {{date}}。",
+        "currentMembers": "目前的成員",
         "openInvites": "尚未使用的邀請",
         "noInvites": "目前沒有尚未使用的邀請。",
         "createdBy": "由 {{name}} 建立",

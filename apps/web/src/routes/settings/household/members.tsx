@@ -9,6 +9,10 @@ import { InviteList } from '@/components/household/InviteList'
 import { inviteLink } from '@/components/household/inviteLink'
 import { MemberList, type MemberRow } from '@/components/household/MemberList'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import {
+  SectionHeading,
+  sectionHeadingClassName,
+} from '@/components/shared/SectionHeading'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import type { HouseholdRole } from '@/generated/graphql'
@@ -35,6 +39,7 @@ import {
 } from '@/hooks/useOwnershipOffers'
 import { usePermissions } from '@/hooks/usePermissions'
 import { copyText } from '@/lib/copyText'
+import { cn } from '@/lib/utils'
 
 // The Members page (households H5b, task G.9). Cloud only.
 //
@@ -109,6 +114,8 @@ export function MembersPage() {
   // away with the refetch. Focus moves to a heading that stays.
   const titleRef = useRef<HTMLHeadingElement>(null)
   const invitesHeadingRef = useRef<HTMLHeadingElement>(null)
+  const membersHeadingId = useId()
+  const invitesHeadingId = useId()
 
   const { setRole } = useSetHouseholdRole()
   const { remove } = useRemoveMember()
@@ -235,68 +242,89 @@ export function MembersPage() {
       </Toolbar>
 
       <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">
-        {members.isLoading ? (
-          <LoadingSpinner />
-        ) : members.isError ? (
-          <output className="block px-4 py-2">
-            {t('settings.household.members.loadError')}
-          </output>
-        ) : (
-          <section className="space-y-px">
-            {household.data && (
-              <OwnershipNotes
-                householdId={household.data.id}
-                hasOwner={household.data.hasOwner}
-                onAccepted={() => titleRef.current?.focus()}
+        {/* Each section starts with the form section heading look (owner
+            request 2026-12-07; design guide *Forms › Section headings*).
+            The first heading has no line: nothing comes before it. */}
+        <section className="space-y-px" aria-labelledby={membersHeadingId}>
+          <SectionHeading
+            as="h2"
+            id={membersHeadingId}
+            lineAbove={false}
+            className="px-4 pt-4 pb-2"
+          >
+            {t('settings.household.members.currentMembers')}
+          </SectionHeading>
+          {members.isLoading ? (
+            <LoadingSpinner />
+          ) : members.isError ? (
+            <output className="block px-4 py-2">
+              {t('settings.household.members.loadError')}
+            </output>
+          ) : (
+            <>
+              {household.data && (
+                <OwnershipNotes
+                  householdId={household.data.id}
+                  hasOwner={household.data.hasOwner}
+                  onAccepted={() => titleRef.current?.focus()}
+                />
+              )}
+              <MemberList
+                members={rows}
+                callerRole={callerRole}
+                onSetRole={handleSetRole}
+                onRemove={handleRemove}
+                onLeave={handleLeave}
+                leaving={leaving}
+                removingUserIds={removingIds}
+                // "No location roles" and its link, for an owner or manager
+                // only: they are the ones who can give the role (households
+                // H5c, task H.6, owner decision O28-A).
+                showLocationRoleMarks={canManageMembers}
+                householdName={household.data?.name}
+                // Transfer ownership is for the owner only; the server asks
+                // the owner role too.
+                {...(canTransferOwnership
+                  ? {
+                      onTransfer: handleTransfer,
+                      onCancelTransfer: handleCancelTransfer,
+                    }
+                  : {})}
+                pendingTransfer={
+                  pending
+                    ? { toUserId: pending.toUserId, toName: pending.toName }
+                    : null
+                }
+                transferBusy={offering || cancelling}
+                lastPerson={lastPerson}
+                // Owner decision O48: the list may be the cache restored from
+                // IndexedDB, and `lastPerson` read from a stale list could hide
+                // the warning while the server deletes the household. So Leave
+                // waits for the server's answer. Offline it stays off; a leave
+                // could not be sent then anyway.
+                leaveDisabled={!members.isFromServer}
               />
-            )}
-            <MemberList
-              members={rows}
-              callerRole={callerRole}
-              onSetRole={handleSetRole}
-              onRemove={handleRemove}
-              onLeave={handleLeave}
-              leaving={leaving}
-              removingUserIds={removingIds}
-              // "No location roles" and its link, for an owner or manager
-              // only: they are the ones who can give the role (households
-              // H5c, task H.6, owner decision O28-A).
-              showLocationRoleMarks={canManageMembers}
-              householdName={household.data?.name}
-              // Transfer ownership is for the owner only; the server asks
-              // the owner role too.
-              {...(canTransferOwnership
-                ? {
-                    onTransfer: handleTransfer,
-                    onCancelTransfer: handleCancelTransfer,
-                  }
-                : {})}
-              pendingTransfer={
-                pending
-                  ? { toUserId: pending.toUserId, toName: pending.toName }
-                  : null
-              }
-              transferBusy={offering || cancelling}
-              lastPerson={lastPerson}
-              // Owner decision O48: the list may be the cache restored from
-              // IndexedDB, and `lastPerson` read from a stale list could hide
-              // the warning while the server deletes the household. So Leave
-              // waits for the server's answer. Offline it stays off; a leave
-              // could not be sent then anyway.
-              leaveDisabled={!members.isFromServer}
-            />
-            {ownerAlone && (
-              <Note text={t('settings.household.members.alone')} />
-            )}
-          </section>
-        )}
+              {ownerAlone && (
+                <Note text={t('settings.household.members.alone')} />
+              )}
+            </>
+          )}
+        </section>
 
         {canManageMembers && (
-          <section className="space-y-px">
+          <section className="space-y-px" aria-labelledby={invitesHeadingId}>
+            {/* Not `SectionHeading`: focus moves here after a Revoke, so
+                the heading needs a ref, which that component does not take.
+                Same classes through `sectionHeadingClassName`. No `pt-*` or
+                `mt-*` here: they would replace the line's own. */}
             <h2
               ref={invitesHeadingRef}
+              id={invitesHeadingId}
               tabIndex={-1}
-              className="px-4 py-2 text-sm font-medium text-foreground-muted outline-none"
+              className={cn(
+                sectionHeadingClassName(),
+                'px-4 pb-2 outline-none',
+              )}
             >
               {t('settings.household.members.openInvites')}
             </h2>

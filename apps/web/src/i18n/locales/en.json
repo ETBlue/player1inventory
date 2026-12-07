@@ -734,6 +734,7 @@
         "copied": "Link copied",
         "copyFailed": "Could not copy. Select the link and copy it yourself.",
         "linkNote": "Anyone with this link can join once, until {{date}}.",
+        "currentMembers": "Current members",
         "openInvites": "Open invites",
         "noInvites": "No open invites.",
         "createdBy": "Created by {{name}}",
