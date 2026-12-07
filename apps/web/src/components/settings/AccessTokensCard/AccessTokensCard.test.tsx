@@ -270,12 +270,12 @@ describe('the new token dialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
     await within(dialog).findByLabelText('Your token')
 
-    await user.click(within(dialog).getByRole('button', { name: 'Copy' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Copy token' }))
 
     expect(writeText).toHaveBeenCalledWith(PLAIN)
-    // Two status lines: the token's says Copied, the command's says nothing
+    // Two status lines: the token's says Token copied, the command's says nothing
     const [tokenStatus, commandStatus] = within(dialog).getAllByRole('status')
-    expect(tokenStatus).toHaveTextContent(/^Copied$/)
+    expect(tokenStatus).toHaveTextContent(/^Token copied\.$/)
     expect(commandStatus).toBeEmptyDOMElement()
   })
 
@@ -311,12 +311,12 @@ describe('the new token dialog', () => {
     expect(writeText).toHaveBeenCalledTimes(1)
     expect(writeText).toHaveBeenCalledWith(COMMAND)
     const [tokenStatus, commandStatus] = within(dialog).getAllByRole('status')
-    expect(commandStatus).toHaveTextContent('Command copied')
+    expect(commandStatus).toHaveTextContent(/^Command copied\.$/)
     expect(tokenStatus).toBeEmptyDOMElement()
 
     // When the token is copied after it, only the token's line speaks
-    await user.click(within(dialog).getByRole('button', { name: 'Copy' }))
-    expect(tokenStatus).toHaveTextContent(/^Copied$/)
+    await user.click(within(dialog).getByRole('button', { name: 'Copy token' }))
+    expect(tokenStatus).toHaveTextContent(/^Token copied\.$/)
     expect(commandStatus).toBeEmptyDOMElement()
   })
 

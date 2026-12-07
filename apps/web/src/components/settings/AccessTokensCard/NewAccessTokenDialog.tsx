@@ -62,7 +62,7 @@ export interface NewAccessTokenDialogProps {
  * choice too, so the person always sees which household it reads. It starts
  * on the household the person acts in (`isActive`).
  *
- * Step 2, the token, shown ONCE: a read-only field, **Copy** (`copyText`)
+ * Step 2, the token, shown ONCE: a read-only field, **Copy token** (`copyText`)
  * with a polite status line, the server URL an agent connects to, the
  * Claude Code command that adds the server (`claudeCodeCommand`) with its
  * own **Copy command** and status line, and **Done**. Only the status line

@@ -863,14 +863,14 @@
           "create": "建立",
           "copyNow": "請立即複製權杖，之後不會再顯示。",
           "tokenLabel": "你的權杖",
-          "copy": "複製",
-          "copied": "已複製",
+          "copy": "複製權杖",
+          "copied": "已複製權杖。",
           "copyFailed": "無法複製，請選取權杖後手動複製。",
           "serverUrl": "伺服器網址",
           "commandLabel": "Claude Code 指令",
           "commandHelp": "在終端機貼上這行指令，就能把這個伺服器加入 Claude Code。",
           "copyCommand": "複製指令",
-          "commandCopied": "已複製指令",
+          "commandCopied": "已複製指令。",
           "commandCopyFailed": "無法複製，請選取指令後手動複製。"
         },
         "limitReached": "你已有 {{count}} 個可用的權杖，已達上限。請先撤銷一個，才能新增。"

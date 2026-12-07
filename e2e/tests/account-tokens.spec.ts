@@ -82,6 +82,13 @@ test('user can make a token in Account, use it on /mcp, and revoke it', async ({
     `claude mcp add --transport http p1i ${MCP_URL} ` +
       `--header "Authorization: Bearer ${plainToken}"`,
   )
+  // And each copy button names what it copies
+  await expect(
+    dialog.getByRole('button', { name: 'Copy token', exact: true }),
+  ).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: 'Copy command', exact: true }),
+  ).toBeVisible()
 
   // And the token works on /mcp: the four tools
   const listed = await mcpCall(request, plainToken, 'tools/list')

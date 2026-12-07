@@ -863,14 +863,14 @@
           "create": "Create",
           "copyNow": "Copy your token now. You will not see it again.",
           "tokenLabel": "Your token",
-          "copy": "Copy",
-          "copied": "Copied",
+          "copy": "Copy token",
+          "copied": "Token copied.",
           "copyFailed": "Could not copy. Select the token and copy it by hand.",
           "serverUrl": "Server URL",
           "commandLabel": "Claude Code command",
           "commandHelp": "Paste it in a terminal to add this server to Claude Code.",
           "copyCommand": "Copy command",
-          "commandCopied": "Command copied",
+          "commandCopied": "Command copied.",
           "commandCopyFailed": "Could not copy. Select the command and copy it by hand."
         },
         "limitReached": "You have {{count}} open tokens, the most allowed. Revoke one to make a new one."
