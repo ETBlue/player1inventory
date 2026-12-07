@@ -6,7 +6,7 @@
  * local network), and a browser may refuse it. Then the old way: select the
  * text in a field and call `document.execCommand('copy')`.
  *
- * `from`: a field that already shows `text`. The fallback focuses it,
+ * `from`: a field (an input or a text area) that already shows `text`. The fallback focuses it,
  * selects it and copies from it. Pass it inside a modal dialog: the dialog
  * keeps focus inside itself (Radix `FocusScope`), so a text area added to
  * `document.body` may never get focus, and `execCommand` can then answer
@@ -25,7 +25,7 @@
  */
 export async function copyText(
   text: string,
-  options: { from?: HTMLInputElement | null } = {},
+  options: { from?: HTMLInputElement | HTMLTextAreaElement | null } = {},
 ): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -50,7 +50,7 @@ function execCopy(): boolean {
   }
 }
 
-function copyFromField(field: HTMLInputElement): boolean {
+function copyFromField(field: HTMLInputElement | HTMLTextAreaElement): boolean {
   field.focus()
   field.select()
   return execCopy()
