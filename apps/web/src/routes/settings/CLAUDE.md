@@ -41,7 +41,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 
 | Household role | Sees |
 |---|---|
-| owner | every person; on every other row the role control (`member` ↔ `manager`), Remove and **Transfer ownership**; **Invite someone** (member or manager); every open invite with Copy link and Revoke; `ownerCannotLeave` on their own row instead of Leave |
+| owner | every person; on every other row the role menu (`member` ↔ `manager`, and **Transfer ownership…** as its last option since issue #542) and Remove; **Invite someone** (member or manager); every open invite with Copy link and Revoke; `ownerCannotLeave` on their own row instead of Leave |
 | manager | every person; Remove on `member` rows; Leave on their own row; Invite (member only, O3-A); the `member` invites, Copy link and Revoke |
 | member | every person and role, no e-mail; Leave on their own row; no invites (O13-A) |
 
@@ -57,7 +57,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 
   | Who | Sees |
   |---|---|
-  | owner (`canTransferOwnership`) | **Transfer ownership** on every other row. It asks first: "Offer {household} to {name}? You become a manager when they accept." After it, that row says "Waiting for {name} to accept" with **Cancel**, and no row offers a transfer (one offer at a time; `GetHousehold.pendingTransfer`). A Cancel that answers `false` (the person answered first) shows the toast `ownership.gone`. A refused write shows `members.error`. Focus moves to the page heading after either |
+  | owner (`canTransferOwnership`) | **Transfer ownership…** in the role menu of every other row (a button in row 2 until issue #542). It asks first: "Offer {household} to {name}? You become a manager when they accept." After it, that row says "Waiting for {name} to accept" with **Cancel**, and no row offers a transfer (one offer at a time; `GetHousehold.pendingTransfer`). A Cancel that answers `false` (the person answered first) shows the toast `ownership.gone`. A refused write shows `members.error`. Focus moves to the page heading after either |
   | everyone, when `GetHousehold.hasOwner` is `false` | "This household has no owner." above the list |
   | a person with an open offer for THIS household | **Become the owner** above the list, described by the text above it: the "no owner" note for a hand-over, `ownership.banner.transfer` for a transfer. `MyOwnershipOffers` holds offers of every household, so the page filters by `householdId`. A dismissed offer ("Not now") counts, also after a decline that left nobody else (owner decision O42-A). Toasts: `ownership.accepted`, `ownership.gone` (`isOfferGoneError`), `ownership.failed`; none for an `OfflineWriteError` |
   | the last live person | the Leave confirm says `lastLeaveWarning`: leaving deletes the household and everything in it (owner decision O37-A). "Last" is "only me in `householdMembers`", which lists live accounts only, the same rule as the server's `leaveHousehold` |

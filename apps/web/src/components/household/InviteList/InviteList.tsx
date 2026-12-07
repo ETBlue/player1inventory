@@ -60,8 +60,16 @@ export function InviteList({
         const canRevoke = isOwner || invite.householdRole === 'member'
         return (
           <li key={invite.id}>
-            <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-              <div className="min-w-0 flex-1 space-y-1">
+            {/* Two rows below `lg` (owner request 2026-12-07, issue #542):
+                the invite text, then Copy link and Revoke under it. Until
+                then the buttons were a right column, and on a phone the text
+                beside them wrapped every two or three words. From `lg` up
+                the two rows sit side by side, as in MemberList. */}
+            <Card className="flex flex-col gap-2 py-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4">
+              <div
+                data-invite-row="text"
+                className="min-w-0 space-y-1 lg:flex-1"
+              >
                 <CardTitle>
                   {t(`roles.household.${invite.householdRole}`)}
                 </CardTitle>
@@ -85,38 +93,43 @@ export function InviteList({
                   })}
                 </CardMetadata>
               </div>
-              <Button
-                type="button"
-                variant="neutral-outline"
-                onClick={async () => {
-                  const ok = await onCopy(invite)
-                  setManualId(ok ? null : invite.id)
-                }}
+              <div
+                data-invite-row="actions"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2"
               >
-                <Copy />
-                {t('settings.household.members.copyLink')}
-              </Button>
-              {canRevoke && (
-                <DeleteButton
-                  trigger={
-                    <>
-                      <Link2Off />
-                      {t('settings.household.members.revoke')}
-                    </>
-                  }
-                  dialogTitle={t('settings.household.members.revoke')}
-                  dialogDescription={t(
-                    'settings.household.members.revokeConfirm',
-                  )}
-                  confirmLabel={t('settings.household.members.revoke')}
-                  onDelete={() => onRevoke(invite)}
-                />
-              )}
+                <Button
+                  type="button"
+                  variant="neutral-outline"
+                  onClick={async () => {
+                    const ok = await onCopy(invite)
+                    setManualId(ok ? null : invite.id)
+                  }}
+                >
+                  <Copy />
+                  {t('settings.household.members.copyLink')}
+                </Button>
+                {canRevoke && (
+                  <DeleteButton
+                    trigger={
+                      <>
+                        <Link2Off />
+                        {t('settings.household.members.revoke')}
+                      </>
+                    }
+                    dialogTitle={t('settings.household.members.revoke')}
+                    dialogDescription={t(
+                      'settings.household.members.revokeConfirm',
+                    )}
+                    confirmLabel={t('settings.household.members.revoke')}
+                    onDelete={() => onRevoke(invite)}
+                  />
+                )}
+              </div>
               {manualId === invite.id && (
                 <Input
                   readOnly
                   autoFocus
-                  className="basis-full"
+                  className="lg:basis-full"
                   aria-label={t('settings.household.members.linkLabel')}
                   value={inviteLink(invite.token)}
                   onFocus={(e) => e.currentTarget.select()}

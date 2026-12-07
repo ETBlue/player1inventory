@@ -491,7 +491,7 @@ test.describe('household ownership', () => {
     })
     const members = new MembersPage(ownerPage)
     await expect(members.waitingNote(MIA_NAME)).toBeVisible()
-    await expect(members.transferButton(MIA_NAME)).toHaveCount(0)
+    await members.expectTransferOffered(MIA_NAME, false)
 
     // When MIA declines from the banner
     const miaPage = await openAs(browser, MIA)
@@ -511,10 +511,10 @@ test.describe('household ownership', () => {
       [MIA]: 'manager',
     })
     // And the owner's tab offers Transfer again, with no waiting row
-    await expect(members.transferButton(MIA_NAME)).toBeVisible({
+    await expect(members.waitingNote(MIA_NAME)).toHaveCount(0, {
       timeout: 15_000,
     })
-    await expect(members.waitingNote(MIA_NAME)).toHaveCount(0)
+    await members.expectTransferOffered(MIA_NAME, true)
     await stillSameDocument(ownerPage)
     // And MIA's banner is gone too
     await expect(banner.region()).toHaveCount(0)
@@ -840,7 +840,7 @@ test.describe('household ownership', () => {
     const ownerPage = await openAs(browser, OWNER, theme)
     const members = new MembersPage(ownerPage)
     await members.navigateTo()
-    await expect(members.transferButton(MIA_NAME)).toBeVisible()
+    await expect(members.roleMenu(MIA_NAME)).toBeVisible()
     await expectTheme(ownerPage, dark)
     await members.openTransfer(MIA_NAME)
     await scan(ownerPage, '[role="alertdialog"]')

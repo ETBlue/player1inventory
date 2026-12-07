@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { HouseholdRole } from '@/generated/graphql'
@@ -237,51 +243,72 @@ describe('MemberList', () => {
       return found as HTMLElement
     }
 
-    it('the owner sees Transfer ownership on every other row, named for each person', () => {
+    /** Open the role menu of `name` and return its options. */
+    async function openRoleMenu(
+      user: ReturnType<typeof userEvent.setup>,
+      name: string,
+    ) {
+      await user.click(
+        screen.getByRole('combobox', { name: `Household role of ${name}` }),
+      )
+      return within(screen.getByRole('listbox'))
+    }
+
+    it('user sees Transfer ownership as the last option of each role menu (issue #542)', async () => {
+      // Given the owner's list with two other people
       renderList()
+      const user = userEvent.setup()
       for (const name of ['Max', 'mia lin']) {
-        const button = within(rowOf(name)).getByRole('button', {
-          name: `Transfer ownership to ${name}`,
-        })
-        // The visible word stays in the name (WCAG 2.5.3)
-        expect(button).toHaveTextContent('Transfer ownership')
+        // When they open that person's role menu
+        const menu = await openRoleMenu(user, name)
+        // Then it offers Member, Manager, then Transfer ownership…
+        expect(menu.getAllByRole('option').map((o) => o.textContent)).toEqual([
+          'Member',
+          'Manager',
+          'Transfer ownership…',
+        ])
+        await user.keyboard('{Escape}')
       }
+      // And no row has a Transfer button any more
       expect(
-        within(rowOf('Olive')).queryByRole('button', {
-          name: /Transfer ownership/,
-        }),
+        screen.queryByRole('button', { name: /Transfer ownership/ }),
       ).toBeNull()
+      // And the owner's own row has no role menu at all
+      expect(within(rowOf('Olive')).queryByRole('combobox')).toBeNull()
     })
 
-    it('the Transfer and Cancel buttons are named with their visible words, in both languages', () => {
+    it('the Cancel button of an offer is named with its visible word, in both languages', () => {
       // WCAG 2.5.3 Label in Name: a person using voice control says what
       // they see, so the accessible name must contain the visible word.
       // jsdom renders English only, so the tw texts are checked here.
       for (const lng of ['en', 'tw']) {
         const t = i18n.getFixedT(lng)
         const k = 'settings.household.members'
-        expect(t(`${k}.transferLabel`, { name: 'Mia' })).toContain(
-          t(`${k}.transfer`),
-        )
         expect(t(`${k}.cancelOfferLabel`, { name: 'Mia' })).toContain(
           t(`${k}.cancelOffer`),
         )
       }
     })
 
-    it('Transfer ownership asks first, and sends only after the confirm', async () => {
-      const { onTransfer } = renderList()
+    it('user can pick Transfer ownership in the role menu; it asks first, and sends only after the confirm', async () => {
+      const onSetRole = vi.fn()
+      const { onTransfer } = renderList({ onSetRole })
       const user = userEvent.setup()
 
+      // When the owner picks Transfer ownership… in mia's role menu
+      const menu = await openRoleMenu(user, 'mia lin')
       await user.click(
-        screen.getByRole('button', { name: 'Transfer ownership to mia lin' }),
+        menu.getByRole('option', { name: 'Transfer ownership…' }),
       )
       expect(onTransfer).not.toHaveBeenCalled()
 
-      // The dialog is labelled and says what happens
-      const dialog = screen.getByRole('alertdialog', {
+      // Then the confirm opens (one task later), labelled, and says what
+      // happens
+      const dialog = await screen.findByRole('alertdialog', {
         name: 'Transfer ownership',
       })
+      // And the role did not change
+      expect(onSetRole).not.toHaveBeenCalled()
       expect(dialog).toHaveTextContent(
         'Offer The Lin home to mia lin? You become a manager when they accept.',
       )
@@ -296,15 +323,41 @@ describe('MemberList', () => {
     it('Cancel in the confirm sends nothing', async () => {
       const { onTransfer } = renderList()
       const user = userEvent.setup()
+      const menu = await openRoleMenu(user, 'Max')
       await user.click(
-        screen.getByRole('button', { name: 'Transfer ownership to Max' }),
+        menu.getByRole('option', { name: 'Transfer ownership…' }),
       )
       await user.click(
-        within(screen.getByRole('alertdialog')).getByRole('button', {
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
           name: 'Cancel',
         }),
       )
       expect(onTransfer).not.toHaveBeenCalled()
+      // And the focus goes back to the role menu it came from
+      await waitFor(() =>
+        expect(
+          screen.getByRole('combobox', { name: 'Household role of Max' }),
+        ).toHaveFocus(),
+      )
+    })
+
+    it('user can open the transfer confirm with the keyboard only', async () => {
+      // Given the owner's list
+      renderList()
+      const user = userEvent.setup()
+      // When they focus Max's role menu, open it with Enter, go down to
+      // Transfer ownership… and press Enter
+      screen.getByRole('combobox', { name: 'Household role of Max' }).focus()
+      await user.keyboard('{Enter}')
+      await screen.findByRole('listbox')
+      await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+      // Then the confirm is open, with the focus in it
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Transfer ownership',
+      })
+      await waitFor(() =>
+        expect(dialog).toContainElement(document.activeElement as HTMLElement),
+      )
     })
 
     it('with a pending offer, that row says who it waits for and has Cancel; no row offers a transfer', async () => {
@@ -318,11 +371,14 @@ describe('MemberList', () => {
       const cancel = within(max).getByRole('button', {
         name: 'Cancel the offer to Max',
       })
-      // One pending offer at a time: no Transfer anywhere
-      expect(
-        screen.queryByRole('button', { name: /^Transfer ownership/ }),
-      ).toBeNull()
       expect(rowOf('mia lin')).not.toHaveTextContent('Waiting for')
+      // One pending offer at a time: no role menu offers a transfer
+      for (const name of ['Max', 'mia lin']) {
+        const menu = await openRoleMenu(user, name)
+        expect(menu.getAllByRole('option')).toHaveLength(2)
+        expect(menu.queryByRole('option', { name: /Transfer/ })).toBeNull()
+        await user.keyboard('{Escape}')
+      }
 
       await user.click(cancel)
       expect(onCancelTransfer).toHaveBeenCalledOnce()
@@ -340,11 +396,14 @@ describe('MemberList', () => {
       expect(onCancelTransfer).toHaveBeenCalledOnce()
     })
 
-    it('while an offer or a cancel runs, the buttons are off', () => {
+    it('while an offer or a cancel runs, the Transfer option and Cancel are off', async () => {
       renderList({ transferBusy: true })
+      const user = userEvent.setup()
+      const menu = await openRoleMenu(user, 'Max')
       expect(
-        screen.getByRole('button', { name: 'Transfer ownership to Max' }),
-      ).toBeDisabled()
+        menu.getByRole('option', { name: 'Transfer ownership…' }),
+      ).toHaveAttribute('aria-disabled', 'true')
+      await user.keyboard('{Escape}')
       cleanup()
       renderList({
         transferBusy: true,
@@ -377,9 +436,9 @@ describe('MemberList', () => {
         />,
       )
       expect(screen.getByText('Max')).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: /Transfer ownership/ }),
-      ).toBeNull()
+      // A manager has no role menu, so nowhere to pick Transfer
+      expect(screen.queryByRole('combobox')).toBeNull()
+      expect(screen.queryByText(/Transfer ownership/)).toBeNull()
       expect(screen.queryByText(/cannot leave/)).toBeNull()
     })
   })
@@ -538,27 +597,25 @@ describe('MemberList', () => {
       expect(title.className).toMatch(/(^| )min-w-0( |$)/)
     })
 
-    it('the role control is in row 1; the buttons and marks are in row 2', () => {
+    it('user sees Remove at the right end of row 1, after the role menu; the marks stay in row 2 (issue #542)', () => {
       renderRows()
-      // Mona: role control, Transfer, Remove, "No location roles"
+      // Mona: role menu, Remove, "No location roles"
       const mona = rowsOf('Mona')
+      const role = within(mona.main).getByRole('combobox', {
+        name: 'Household role of Mona',
+      })
+      const remove = within(mona.main).getByRole('button', {
+        name: 'Remove Mona',
+      })
+      // Remove is the last control of row 1, after the role menu
       expect(
-        within(mona.main).getByRole('combobox', {
-          name: 'Household role of Mona',
-        }),
-      ).toBeInTheDocument()
-      expect(
-        within(mona.details).getByRole('button', {
-          name: 'Transfer ownership to Mona',
-        }),
-      ).toBeInTheDocument()
-      expect(
-        within(mona.details).getByRole('button', { name: 'Remove Mona' }),
-      ).toBeInTheDocument()
+        role.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(mona.main.lastElementChild).toBe(remove)
+      expect(within(mona.details).queryByRole('button')).toBeNull()
       expect(
         within(mona.details).getByText('No location roles'),
       ).toBeInTheDocument()
-      expect(within(mona.main).queryByRole('button')).toBeNull()
     })
 
     it('the "waiting" line of an open offer is in row 2', () => {

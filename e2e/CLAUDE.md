@@ -1296,7 +1296,7 @@ locations or stock. So the J.8 mutations widened the scope to this spec's users 
 up to two browsers, in `local`'s `testIgnore`. The first real-SQL run of `offerOwnership`,
 `acceptOwnershipOffer`, `declineOwnershipOffer`, the hand-over in `handleClerkEvent` (through
 `POST /e2e/users/:id/deleted`), and the O37-A delete in `leaveHousehold`. Page objects:
-`e2e/pages/MembersPage.ts` (the transfer methods are new) and `e2e/pages/OwnershipBanner.ts`
+`e2e/pages/MembersPage.ts` (the transfer methods are new; since issue #542 `openTransfer` picks "Transfer ownership…" in the row's role menu, and `expectTransferOffered(name, offered)` opens the menu, checks the option and closes it) and `e2e/pages/OwnershipBanner.ts`
 (new). 9 tests:
 
 | Test | What it proves |

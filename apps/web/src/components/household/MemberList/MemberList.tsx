@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { Crown, LogOut, UserMinus } from 'lucide-react'
-import { useState } from 'react'
+import { LogOut, UserMinus } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import {
@@ -19,6 +19,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -169,6 +170,18 @@ export function MemberList({
   leaveDisabled = false,
 }: MemberListProps) {
   const { t } = useTranslation()
+  // The person picked with "Transfer ownership…" in a role menu: the confirm
+  // is open for them. One dialog for the list, outside the menus.
+  // `open` is apart from `person` so the text keeps the name while the
+  // dialog fades out.
+  const [transfer, setTransfer] = useState<{
+    person: MemberRow | null
+    open: boolean
+  }>({ person: null, open: false })
+  // The role menu the confirm was opened from. The confirm gives the focus
+  // back to it when it closes: the menu's option is gone by then, so Radix
+  // alone would leave the focus on the page body.
+  const transferReturnFocus = useRef<HTMLElement | null>(null)
   const pendingRowShown =
     !!pendingTransfer &&
     members.some((p) => p.userId === pendingTransfer.toUserId)
@@ -181,241 +194,298 @@ export function MemberList({
       />
     )
   return (
-    <ul className="flex flex-col gap-px">
-      {members.map((person) => {
-        const { canSetRole, canRemove, canLeave, canTransfer } = memberActions(
-          callerRole,
-          person,
-        )
-        const waitsForThisPerson =
-          !!pendingTransfer && pendingTransfer.toUserId === person.userId
-        return (
-          <li key={person.userId}>
-            {/* Two rows below `lg`, the same in every language (owner
-                request 2026-12-07). Row 1: the name and the role. Row 2:
-                the notes and the buttons, under row 1. Until then the card
+    <>
+      <ul className="flex flex-col gap-px">
+        {members.map((person) => {
+          const { canSetRole, canRemove, canLeave, canTransfer } =
+            memberActions(callerRole, person)
+          const waitsForThisPerson =
+            !!pendingTransfer && pendingTransfer.toUserId === person.userId
+          return (
+            <li key={person.userId}>
+              {/* Two rows below `lg`, the same in every language (owner
+                request 2026-12-07). Row 1: the name, the role and Remove.
+                Row 2: the notes, Leave and the waiting offer, under row 1. Until then the card
                 was ONE wrapping flex line and the name had `flex-1` (basis
                 0), so whatever fit beside it stayed there: the short TW note
                 "擁有者不能離開。…" fit, the longer EN note did not, and the
                 name was squeezed into a narrow column ("Mo / na"). From
                 `lg` up the two rows sit side by side. */}
-            <Card className="flex flex-col gap-2 py-2 lg:flex-row lg:items-center lg:gap-4">
-              <div
-                data-member-row="main"
-                className="flex min-w-0 items-center gap-4 lg:flex-1"
-              >
-                <CardTitle className="min-w-0 flex-1 break-words">
-                  {person.displayName}
-                  {person.isMe && (
-                    <span className="ml-1 font-normal text-foreground-muted">
-                      {t('settings.household.members.you')}
+              <Card className="flex flex-col gap-2 py-2 lg:flex-row lg:items-center lg:gap-4">
+                <div
+                  data-member-row="main"
+                  className="flex min-w-0 items-center gap-4 lg:flex-1"
+                >
+                  <CardTitle className="min-w-0 flex-1 break-words">
+                    {person.displayName}
+                    {person.isMe && (
+                      <span className="ml-1 font-normal text-foreground-muted">
+                        {t('settings.household.members.you')}
+                      </span>
+                    )}
+                  </CardTitle>
+                  {canSetRole ? (
+                    <RoleMenu
+                      person={person}
+                      // The transfer option follows the same rules the old
+                      // Transfer button did: `canTransfer`, a handler, and no
+                      // open offer (one at a time).
+                      offerTransfer={
+                        canTransfer && !!onTransfer && !pendingTransfer
+                      }
+                      transferBusy={transferBusy}
+                      onSetRole={onSetRole}
+                      onTransfer={(trigger) => {
+                        transferReturnFocus.current = trigger
+                        setTransfer({ person, open: true })
+                      }}
+                    />
+                  ) : (
+                    <span className="shrink-0 text-sm text-foreground-muted">
+                      {t(`roles.household.${person.role}`)}
                     </span>
                   )}
-                </CardTitle>
-                {canSetRole ? (
-                  <Select
-                    value={person.role}
-                    onValueChange={(next) => {
-                      if (next !== person.role)
-                        onSetRole(person, next as HouseholdRole)
-                    }}
-                  >
-                    <SelectTrigger
-                      className="w-36"
-                      aria-label={t('settings.household.members.roleLabel', {
-                        name: person.displayName,
-                      })}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="member">
-                        {t('roles.household.member')}
-                      </SelectItem>
-                      <SelectItem value="manager">
-                        {t('roles.household.manager')}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <span className="shrink-0 text-sm text-foreground-muted">
-                    {t(`roles.household.${person.role}`)}
-                  </span>
-                )}
-              </div>
-              {/* Row 2. Empty (a member looking at another row) hides it,
+                  {/* Remove sits at the right end of row 1, after the role
+                    (owner request 2026-12-07, issue #542). */}
+                  {canRemove && removingUserIds?.has(person.userId) && (
+                    <output className="shrink-0 text-sm text-foreground-muted">
+                      {t('settings.household.members.removing')}
+                    </output>
+                  )}
+                  {canRemove && !removingUserIds?.has(person.userId) && (
+                    <DeleteButton
+                      trigger={<UserMinus />}
+                      buttonSize="icon"
+                      buttonAriaLabel={t(
+                        'settings.household.members.removeLabel',
+                        {
+                          name: person.displayName,
+                        },
+                      )}
+                      dialogTitle={t('settings.household.members.remove')}
+                      dialogDescription={
+                        // A manager could see the token of every open `member`
+                        // invite. Their own open invites are revoked with the
+                        // removal (owner decision O20), but they may have copied
+                        // one made by someone else. A member sees no tokens, so
+                        // the extra sentence is for a manager only.
+                        person.role === 'manager'
+                          ? `${t('settings.household.members.removeConfirm', {
+                              name: person.displayName,
+                            })} ${t('settings.household.members.removeConfirmManager')}`
+                          : t('settings.household.members.removeConfirm', {
+                              name: person.displayName,
+                            })
+                      }
+                      confirmLabel={t('settings.household.members.remove')}
+                      onDelete={() => onRemove(person)}
+                    />
+                  )}
+                </div>
+                {/* Row 2. Empty (a member looking at another row) hides it,
                   so the card keeps one row and no gap. */}
-              <div
-                data-member-row="details"
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
-              >
-                {showLocationRoleMarks && person.hasLocationRole === false && (
-                  <span className="flex items-center gap-2 text-sm">
-                    <span className="text-foreground-muted">
-                      {t('settings.household.members.noLocationRoles')}
-                    </span>
-                    {/* The role is given on a location's page, with Add
+                <div
+                  data-member-row="details"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
+                >
+                  {showLocationRoleMarks &&
+                    person.hasLocationRole === false && (
+                      <span className="flex items-center gap-2 text-sm">
+                        <span className="text-foreground-muted">
+                          {t('settings.household.members.noLocationRoles')}
+                        </span>
+                        {/* The role is given on a location's page, with Add
                       person (O28-A). The list is one click from there. */}
-                    <Link
-                      to="/settings/household/locations"
-                      className="underline underline-offset-4"
-                    >
-                      {t('settings.household.members.giveLocationRole')}
-                    </Link>
-                  </span>
-                )}
-                {person.isMe && person.role === 'owner' && (
-                  // Why the owner's row has no Leave (households H6b task K.7).
-                  <span className="text-sm text-foreground-muted">
-                    {t('settings.household.members.ownerCannotLeave')}
-                  </span>
-                )}
-                {waitsForThisPerson && waiting(pendingTransfer)}
-                {canTransfer && onTransfer && !pendingTransfer && (
-                  <TransferButton
-                    name={person.displayName}
-                    householdName={householdName ?? ''}
-                    disabled={transferBusy}
-                    onConfirm={() => onTransfer(person)}
-                  />
-                )}
-                {canRemove && removingUserIds?.has(person.userId) && (
-                  <output className="text-sm text-foreground-muted">
-                    {t('settings.household.members.removing')}
-                  </output>
-                )}
-                {canRemove && !removingUserIds?.has(person.userId) && (
-                  <DeleteButton
-                    trigger={<UserMinus />}
-                    buttonSize="icon"
-                    buttonAriaLabel={t(
-                      'settings.household.members.removeLabel',
-                      {
-                        name: person.displayName,
-                      },
+                        <Link
+                          to="/settings/household/locations"
+                          className="underline underline-offset-4"
+                        >
+                          {t('settings.household.members.giveLocationRole')}
+                        </Link>
+                      </span>
                     )}
-                    dialogTitle={t('settings.household.members.remove')}
-                    dialogDescription={
-                      // A manager could see the token of every open `member`
-                      // invite. Their own open invites are revoked with the
-                      // removal (owner decision O20), but they may have copied
-                      // one made by someone else. A member sees no tokens, so
-                      // the extra sentence is for a manager only.
-                      person.role === 'manager'
-                        ? `${t('settings.household.members.removeConfirm', {
-                            name: person.displayName,
-                          })} ${t('settings.household.members.removeConfirmManager')}`
-                        : t('settings.household.members.removeConfirm', {
-                            name: person.displayName,
-                          })
-                    }
-                    confirmLabel={t('settings.household.members.remove')}
-                    onDelete={() => onRemove(person)}
-                  />
-                )}
-                {canLeave && leaving && (
-                  <output className="text-sm text-foreground-muted">
-                    {t('settings.household.members.leaving')}
-                  </output>
-                )}
-                {canLeave && !leaving && (
-                  <DeleteButton
-                    trigger={
-                      <>
-                        <LogOut />
-                        {t('settings.household.members.leave')}
-                      </>
-                    }
-                    buttonVariant="destructive-outline"
-                    dialogTitle={t('settings.household.members.leave')}
-                    dialogDescription={t(
-                      lastPerson
-                        ? 'settings.household.members.lastLeaveWarning'
-                        : 'settings.household.members.leaveConfirm',
-                    )}
-                    confirmLabel={t('settings.household.members.leave')}
-                    disabled={leaveDisabled}
-                    onDelete={onLeave}
-                  />
-                )}
-              </div>
+                  {person.isMe && person.role === 'owner' && (
+                    // Why the owner's row has no Leave (households H6b task K.7).
+                    <span className="text-sm text-foreground-muted">
+                      {t('settings.household.members.ownerCannotLeave')}
+                    </span>
+                  )}
+                  {waitsForThisPerson && waiting(pendingTransfer)}
+                  {canLeave && leaving && (
+                    <output className="text-sm text-foreground-muted">
+                      {t('settings.household.members.leaving')}
+                    </output>
+                  )}
+                  {canLeave && !leaving && (
+                    <DeleteButton
+                      trigger={
+                        <>
+                          <LogOut />
+                          {t('settings.household.members.leave')}
+                        </>
+                      }
+                      buttonVariant="destructive-outline"
+                      dialogTitle={t('settings.household.members.leave')}
+                      dialogDescription={t(
+                        lastPerson
+                          ? 'settings.household.members.lastLeaveWarning'
+                          : 'settings.household.members.leaveConfirm',
+                      )}
+                      confirmLabel={t('settings.household.members.leave')}
+                      disabled={leaveDisabled}
+                      onDelete={onLeave}
+                    />
+                  )}
+                </div>
+              </Card>
+            </li>
+          )
+        })}
+        {pendingTransfer && !pendingRowShown && (
+          // The offer is for a person this list does not show (the list was
+          // read before they joined, or after they left). The owner must still
+          // be able to take it back.
+          <li>
+            <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+              {waiting(pendingTransfer)}
             </Card>
           </li>
-        )
-      })}
-      {pendingTransfer && !pendingRowShown && (
-        // The offer is for a person this list does not show (the list was
-        // read before they joined, or after they left). The owner must still
-        // be able to take it back.
-        <li>
-          <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-            {waiting(pendingTransfer)}
-          </Card>
-        </li>
-      )}
-    </ul>
+        )}
+      </ul>
+      <TransferDialog
+        person={transfer.person}
+        open={transfer.open}
+        householdName={householdName ?? ''}
+        onClose={() => setTransfer((prev) => ({ ...prev, open: false }))}
+        onCloseAutoFocus={(event) => {
+          const trigger = transferReturnFocus.current
+          if (trigger?.isConnected) {
+            event.preventDefault()
+            trigger.focus()
+          }
+        }}
+        onConfirm={(person) => onTransfer?.(person) ?? Promise.resolve()}
+      />
+    </>
   )
 }
 
 /**
- * "Transfer ownership" with its confirm. The button's name says which person
- * it is for ("Transfer ownership to Mia"); the visible word stays in it
- * (WCAG 2.5.3). Not a `DeleteButton`: nothing is deleted, so the confirm is
- * not red.
+ * The role picker of one row, for the owner: Member, Manager and, when
+ * `offerTransfer`, "Transfer ownership…" below a line (owner request
+ * 2026-12-07, issue #542). Until then Transfer was its own button in row 2.
+ * Picking Transfer does not change the role: the value stays `person.role`
+ * (the `Select` is controlled) and `onTransfer` opens the confirm.
  */
-function TransferButton({
-  name,
-  householdName,
-  disabled,
-  onConfirm,
+function RoleMenu({
+  person,
+  offerTransfer,
+  transferBusy,
+  onSetRole,
+  onTransfer,
 }: {
-  name: string
-  householdName: string
-  disabled: boolean
-  onConfirm: () => Promise<void>
+  person: MemberRow
+  offerTransfer: boolean
+  transferBusy: boolean
+  onSetRole: (person: MemberRow, role: HouseholdRole) => void
+  onTransfer: (trigger: HTMLElement | null) => void
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   return (
-    <>
-      <Button
-        type="button"
-        variant="neutral-outline"
-        size="sm"
-        aria-label={t('settings.household.members.transferLabel', { name })}
-        disabled={disabled}
-        onClick={() => setOpen(true)}
+    <Select
+      value={person.role}
+      onValueChange={(next) => {
+        if (next === TRANSFER) {
+          // Open the confirm one task later. The Select picks an option on
+          // `keydown` of Enter; opened at once, the confirm focuses its
+          // Cancel button, and the `keypress` of the same Enter then presses
+          // Cancel, so a keyboard user never saw the confirm.
+          setTimeout(() => onTransfer(triggerRef.current), 0)
+        } else if (next !== person.role)
+          onSetRole(person, next as HouseholdRole)
+      }}
+    >
+      <SelectTrigger
+        ref={triggerRef}
+        className="w-36 shrink-0"
+        aria-label={t('settings.household.members.roleLabel', {
+          name: person.displayName,
+        })}
       >
-        <Crown />
-        {t('settings.household.members.transfer')}
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('settings.household.members.transfer')}
-            </AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogDescription>
-            {t('settings.household.members.transferConfirm', {
-              household: householdName,
-              name,
-            })}
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                // The page catches its own errors (see `onTransfer`).
-                void onConfirm()
-              }}
-            >
-              {t('settings.household.members.transfer')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="member">{t('roles.household.member')}</SelectItem>
+        <SelectItem value="manager">{t('roles.household.manager')}</SelectItem>
+        {offerTransfer && (
+          <>
+            <SelectSeparator />
+            <SelectItem value={TRANSFER} disabled={transferBusy}>
+              {t('settings.household.members.transferOption')}
+            </SelectItem>
+          </>
+        )}
+      </SelectContent>
+    </Select>
+  )
+}
+
+/** The `Select` value of "Transfer ownership…". Not a `HouseholdRole`. */
+const TRANSFER = 'transfer-ownership'
+
+/**
+ * The confirm of "Transfer ownership…" (picked in a row's role menu). Not a `DeleteButton`: nothing is deleted, so the
+ * confirm is not red.
+ */
+function TransferDialog({
+  person,
+  open,
+  householdName,
+  onClose,
+  onCloseAutoFocus,
+  onConfirm,
+}: {
+  person: MemberRow | null
+  open: boolean
+  householdName: string
+  onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
+  onConfirm: (person: MemberRow) => Promise<void>
+}) {
+  const { t } = useTranslation()
+  return (
+    <AlertDialog
+      open={open && person !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('settings.household.members.transfer')}
+          </AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogDescription>
+          {t('settings.household.members.transferConfirm', {
+            household: householdName,
+            name: person?.displayName ?? '',
+          })}
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              // The page catches its own errors (see `onTransfer`).
+              if (person) void onConfirm(person)
+            }}
+          >
+            {t('settings.household.members.transfer')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

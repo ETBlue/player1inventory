@@ -148,24 +148,49 @@ export class MembersPage {
   // ── Ownership (households H6b task K.7) ─────────────────────────────────
 
   /**
-   * The row's "Transfer ownership" button. Its accessible name says who it
-   * is for: "Transfer ownership to {name}" (`transferLabel`, MemberList).
-   * Shown to the owner only, and only while no offer is open.
+   * The row's household role menu, "Household role of {name}" (`roleLabel`,
+   * `RoleMenu` in MemberList). Shown to the owner on every row but their own.
    */
-  transferButton(name: string): Locator {
-    return this.main().getByRole('button', {
-      name: `Transfer ownership to ${name}`,
-      exact: true,
+  roleMenu(name: string): Locator {
+    return this.main().getByRole('combobox', {
+      name: `Household role of ${name}`,
     })
   }
 
   /**
-   * Open the transfer confirm of `name`. It is an `AlertDialog` titled
-   * "Transfer ownership" (`TransferButton` in MemberList), not a
-   * `DeleteButton`.
+   * The "Transfer ownership…" option of an OPEN role menu (`transferOption`,
+   * MemberList; issue #542 moved it from a row button into the menu). The
+   * owner sees it only while no offer is open. The listbox is in a portal,
+   * so it is searched on the whole page.
+   */
+  transferOption(): Locator {
+    return this.page
+      .getByRole('listbox')
+      .getByRole('option', { name: 'Transfer ownership…', exact: true })
+  }
+
+  /**
+   * Open the role menu of `name`, check whether it offers "Transfer
+   * ownership…", and close it again with Escape. The menu's two role options
+   * are checked first, so an absence is not read off a menu still opening.
+   */
+  async expectTransferOffered(name: string, offered: boolean) {
+    await this.roleMenu(name).click()
+    const listbox = this.page.getByRole('listbox')
+    await expect(listbox.getByRole('option', { name: 'Member' })).toBeVisible()
+    await expect(this.transferOption()).toHaveCount(offered ? 1 : 0)
+    await this.page.keyboard.press('Escape')
+    await expect(listbox).toHaveCount(0)
+  }
+
+  /**
+   * Open the transfer confirm of `name`: "Transfer ownership…" in the row's
+   * role menu. It is an `AlertDialog` titled "Transfer ownership"
+   * (`TransferDialog` in MemberList), not a `DeleteButton`.
    */
   async openTransfer(name: string) {
-    await this.transferButton(name).click()
+    await this.roleMenu(name).click()
+    await this.transferOption().click()
     await expect(this.confirmDialog()).toBeVisible()
   }
 
@@ -177,7 +202,7 @@ export class MembersPage {
     await expect(this.confirmDialog()).toHaveCount(0)
   }
 
-  /** Transfer the household to `name`: the row's button, then the confirm. */
+  /** Transfer the household to `name`: the role menu option, then the confirm. */
   async transferTo(name: string) {
     await this.openTransfer(name)
     await this.confirmTransfer()

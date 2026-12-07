@@ -54,9 +54,10 @@ export const AsOwner: Story = {
 }
 
 /**
- * The owner on a 390px phone (owner request 2026-12-07). Every row has two
- * rows: the name and the role, then the note and the buttons. Switch the
- * toolbar language to TW: the layout must stay the same.
+ * The owner on a 390px phone (owner request 2026-12-07). Row 1: the name,
+ * the role menu and Remove (issue #542). Row 2: the notes. Open a role menu
+ * to see "Transfer ownership…" under the two roles. Switch the toolbar
+ * language to TW: the layout must stay the same.
  */
 export const AsOwnerOnPhone: Story = {
   args: { members: people('u-olive'), callerRole: 'owner' },

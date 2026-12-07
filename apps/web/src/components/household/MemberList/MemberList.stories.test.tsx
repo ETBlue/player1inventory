@@ -16,16 +16,18 @@ const {
 } = composeStories(stories)
 
 describe('MemberList stories smoke tests', () => {
-  it('AsOwner shows the role control on the other rows', () => {
+  it('AsOwner shows the role menu, with Transfer ownership in it, and Remove', async () => {
     render(<AsOwner />)
-    expect(
-      screen.getByRole('combobox', { name: 'Household role of mia' }),
-    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Remove Mona' }),
     ).toBeInTheDocument()
+    await userEvent
+      .setup()
+      .click(screen.getByRole('combobox', { name: 'Household role of mia' }))
     expect(
-      screen.getByRole('button', { name: 'Transfer ownership to mia' }),
+      within(screen.getByRole('listbox')).getByRole('option', {
+        name: 'Transfer ownership…',
+      }),
     ).toBeInTheDocument()
   })
 
@@ -77,15 +79,21 @@ describe('MemberList stories smoke tests', () => {
     expect(screen.getAllByText('No location roles')).toHaveLength(1)
   })
 
-  it('AsOwnerWaitingForAccept shows the waiting row and no Transfer', () => {
+  it('AsOwnerWaitingForAccept shows the waiting row and no Transfer', async () => {
     render(<AsOwnerWaitingForAccept />)
     const mona = screen.getByText('Mona').closest('li') as HTMLElement
     expect(mona).toHaveTextContent('Waiting for Mona to accept')
     expect(
       within(mona).getByRole('button', { name: 'Cancel the offer to Mona' }),
     ).toBeInTheDocument()
+    // No role menu offers a transfer while one is open
+    await userEvent
+      .setup()
+      .click(screen.getByRole('combobox', { name: 'Household role of mia' }))
     expect(
-      screen.queryByRole('button', { name: /^Transfer ownership/ }),
+      within(screen.getByRole('listbox')).queryByRole('option', {
+        name: /Transfer/,
+      }),
     ).toBeNull()
   })
 
