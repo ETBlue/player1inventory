@@ -8,6 +8,7 @@ import {
   requireLocationItems,
   requireLocationRole,
 } from '../lib/authz.js'
+import { BULK_LIMIT, MAX_BULK_ITEMS } from '../lib/bulkLimits.js'
 import { unitNamesForWrite } from '../lib/catalogNames.js'
 import { nonConsumableItemIds } from '../lib/consumable.js'
 import { prisma } from '../lib/prisma.js'
@@ -38,15 +39,15 @@ import { buildItemUpdateData, toExpirationMode, toGraphQL } from './item.resolve
 // refused call writes nothing even if a rollback were broken. The numbers in
 // the comments below are the design's check numbers.
 
-/** At most this many items in one call (check 2). */
-export const MAX_BULK_ITEMS = 200
+// The item limit of check 2, `MAX_BULK_ITEMS`, and its refusal reason
+// `BULK_LIMIT` live in lib/bulkLimits.ts since MCP plan PR 1c: shared with
+// `markStockChecked`.
 /** At most this many stock conversions in one call (check 2). */
 export const MAX_BULK_CONVERSIONS = 1000
 /** At most this many recipe lists in one call (check 2). */
 export const MAX_BULK_RECIPES = 200
 
 /** `extensions.reason` of each refusal this file adds. */
-export const BULK_LIMIT = 'BULK_LIMIT'
 export const NOTHING_TO_CHANGE = 'NOTHING_TO_CHANGE'
 export const NOT_STOCKED_HERE = 'NOT_STOCKED_HERE'
 export const UNITS_DIFFER = 'UNITS_DIFFER'
@@ -504,7 +505,10 @@ export const itemBulkResolvers: Resolvers = {
             } else {
               await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" IN (${Prisma.join(stockItemIds)}) AND "locationId" = ${stockLocationId} ORDER BY "itemId" COLLATE "C" FOR UPDATE`
               const before = new Map((await tx.itemStock.findMany({ where })).map((row) => [row.itemId, row]))
-              await tx.itemStock.updateMany({ where, data: stockData })
+              // An amount write is a check of every picked row here, even a
+              // row whose number does not change (MCP design 2026-12-06, M1
+              // and M2). The write without amounts above is not.
+              await tx.itemStock.updateMany({ where, data: { ...stockData, lastCheckedAt: new Date() } })
               const after = await tx.itemStock.findMany({ where })
               const sizes = new Map(
                 (

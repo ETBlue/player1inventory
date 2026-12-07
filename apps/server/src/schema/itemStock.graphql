@@ -16,6 +16,9 @@ type ItemStock {
   # Independent of the target since 2026-11-26: target 0 with `true` means
   # "active, no target". Read it through `isStockActive` (@p1i/types).
   isActive: Boolean!
+  # When a person or an event last stated this row's on-hand amount, as an
+  # ISO time. Null = never checked. Design 2026-12-06 MCP shopping, M1.
+  lastCheckedAt: String
   createdAt: String!
   updatedAt: String!
 }
@@ -53,6 +56,13 @@ extend type Mutation {
   # recipes still hold OLD-unit numbers — mixed units, silently, with nothing
   # surfaced to the user.
   applyUnitSwitch(input: ApplyUnitSwitchInput!): Item!
+  # Records "the stock status of these items at this location was checked
+  # now", without changing any number (design 2026-12-06 MCP shopping, M1,
+  # section 6.1). Location role `participant`. Every id must be an item of
+  # the location's household. An item with no stock row at the location is
+  # skipped, not created. Returns the rows it marked. 1 to 200 ids
+  # (MAX_BULK_ITEMS), else BAD_USER_INPUT with reason BULK_LIMIT.
+  markStockChecked(locationId: ID!, itemIds: [ID!]!): [ItemStock!]!
 }
 
 # One stocked location whose tracked quantities the switch moves. `quantities`

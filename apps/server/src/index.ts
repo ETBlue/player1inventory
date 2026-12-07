@@ -17,6 +17,9 @@ import {
 } from './lib/e2eUsers.js'
 import { isAllowedOrigin } from './lib/cors.js'
 import { createGraphQLContext } from './lib/graphqlContext.js'
+import { createMcpNodeHandler } from './lib/mcp/handler.js'
+import { rateLimit } from './lib/mcp/rateLimit.js'
+import { mcpAuth } from './lib/mcpAuth.js'
 import { prisma } from './lib/prisma.js'
 import type { UserSource } from './lib/userRow.js'
 import { ensureUserOrLog } from './lib/userRow.js'
@@ -48,6 +51,16 @@ app.use(
 // body would already be an object, and the check would run on re-serialized
 // JSON. webhookRouteOrder.test.ts guards the order.
 app.post('/webhooks/clerk', express.raw({ type: 'application/json' }), clerkWebhookHandler)
+// The read-only MCP endpoint for AI agents (lib/mcp/, MCP plan PR 2b). It
+// takes a personal access token (`Authorization: Bearer p1i_pat_…`), never a
+// Clerk session. This route MUST stay above `clerkMiddleware()` below: Clerk
+// reads `Authorization: Bearer …` as a session token, and above it Clerk
+// never sees our token (it never logs or tries it). `/graphql` never accepts
+// an access token. `mcpAuth` checks the token (lib/mcpAuth.ts); `rateLimit`
+// counts per token (lib/mcp/rateLimit.ts). webhookRouteOrder.test.ts guards
+// the order.
+const mcpNodeHandler = createMcpNodeHandler()
+app.all('/mcp', express.json({ limit: '100kb' }), mcpAuth, rateLimit, (req, res) => void mcpNodeHandler(req, res, req.body))
 app.use(express.json({ limit: '1mb' }))
 if (!E2E_TEST_MODE) app.use(clerkMiddleware())
 

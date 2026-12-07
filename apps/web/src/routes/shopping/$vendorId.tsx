@@ -1,9 +1,17 @@
 import {
   createFileRoute,
+  Link,
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUpFromLine, Check, Loader2, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpFromLine,
+  Check,
+  Loader2,
+  Settings,
+  X,
+} from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -529,10 +537,15 @@ function VendorCart() {
                 docs/global/navigation/2026-12-05-entity-switcher-design.md).
                 A pick REPLACES the history entry, so Back still goes to the
                 list. */}
+            {/* `w-0` with `flex-1`: the h1 takes the free space and the name
+                truncates. Without it the name's full width counts as the
+                row's smallest width, so on a 320 px phone the main column
+                grew past the screen and Done was cut off (measured
+                2026-12-06, with the settings link added). */}
             <h1
               aria-live="polite"
               aria-atomic="true"
-              className="flex-1 min-w-0"
+              className="flex-1 min-w-0 w-0"
             >
               <EntitySwitcher
                 kind="cart"
@@ -593,6 +606,28 @@ function VendorCart() {
                   <span className="hidden lg:inline">{t('common.done')}</span>
                 </Button>
               </>
+            )}
+            {/* The vendor's settings page: the same icon link as the Pantry
+                vendor view (owner request 2026-12-06). The LAST control of
+                the row, after Cancel and Done (owner request, the same day),
+                so the Tab order ends on it too. The no-vendor cart has no
+                vendor, so no link. Every role sees it: the settings page is
+                read-only for a household member. */}
+            {cartVendorId !== null && (
+              <Link
+                to="/settings/household/vendors/$id"
+                params={{ id: cartVendorId }}
+                aria-label={t('pantry.detail.vendorSettings')}
+              >
+                <Button
+                  variant="neutral-ghost"
+                  size="icon"
+                  tabIndex={-1}
+                  aria-hidden={true}
+                >
+                  <Settings />
+                </Button>
+              </Link>
             )}
           </>
         }

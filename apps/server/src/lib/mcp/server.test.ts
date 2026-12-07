@@ -1,0 +1,168 @@
+import { GraphQLError } from 'graphql'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { McpAuth } from '../mcpAuth.js'
+import { createMcpWebHandler } from './handler.js'
+import { errorResult, TOOL_NAMES } from './server.js'
+import { type QueryRunner, ToolError } from './shared.js'
+import { authInfoOf, rpcBody, rpcRequest } from '../../test/mcpRpc.js'
+
+// The MCP server of `/mcp` through the SDK's own handler, in process (MCP plan
+// PR 2b, tasks 2b.5 and 2b.7). The queries are answered by a stub runner, so
+// these tests are about the protocol, the error answers and the log lines;
+// the tools' rules have their own tests in `tools/`, and the real resolvers
+// run in `readOnly.test.ts`.
+
+const AUTH: McpAuth = { tokenId: 'tok_1', userId: 'user_mia', householdId: 'hh_a' }
+
+const HOUSEHOLD = { id: 'hh_a', name: 'The Lin home', stockFreshDays: 1 }
+const LOCATIONS = [{ id: 'loc_1', name: 'Home', myRole: 'organizer', lastVisitedAt: null }]
+
+/** A runner that answers by operation name, or throws `fail` for every query. */
+function stubRunner(fail?: unknown): QueryRunner {
+  return async <T>(doc: { definitions: readonly unknown[] }) => {
+    if (fail) throw fail
+    const name = (doc.definitions[0] as { name?: { value: string } }).name?.value
+    if (name === 'McpHousehold') return { household: HOUSEHOLD } as T
+    if (name === 'McpLocations') return { locations: LOCATIONS } as T
+    if (name === 'McpVendors') return { vendors: [{ id: 'v1', names: [{ lang: 'en', value: 'Costco' }] }] } as T
+    if (name === 'McpCarts') return { allCarts: [], allCartItems: [] } as T
+    if (name === 'McpItems') return { items: [] } as T
+    throw new Error(`unexpected query ${name}`)
+  }
+}
+
+let nextId = 1
+
+async function rpc(
+  method: string,
+  params: Record<string, unknown> = {},
+  options: { fail?: unknown; auth?: McpAuth | null } = {},
+) {
+  const handler = createMcpWebHandler({ queryRunner: () => stubRunner(options.fail) })
+  const auth = options.auth === undefined ? AUTH : options.auth
+  const response = await handler.fetch(
+    rpcRequest(nextId++, method, params),
+    auth === null ? {} : { authInfo: authInfoOf(auth) },
+  )
+  return { status: response.status, body: await rpcBody(response) }
+}
+
+
+const INIT = {
+  protocolVersion: '2025-06-18',
+  capabilities: {},
+  clientInfo: { name: 'test', version: '1' },
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('the MCP server', () => {
+  it('answers initialize with its name', async () => {
+    const { status, body } = await rpc('initialize', INIT)
+    expect(status).toBe(200)
+    expect(body.result.serverInfo.name).toBe('player1inventory')
+  })
+
+  it('lists the four tools, each marked read-only', async () => {
+    const { body } = await rpc('tools/list')
+    const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]
+    expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort())
+    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
+  })
+
+  it('answers a tool call as JSON text and structuredContent', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { body } = await rpc('tools/call', { name: 'list_vendors', arguments: {} })
+    const expected = {
+      household: { id: 'hh_a', name: 'The Lin home' },
+      vendors: [{ id: 'v1', names: { en: 'Costco' } }],
+    }
+    expect(body.result.structuredContent).toEqual(expected)
+    expect(JSON.parse(body.result.content[0].text)).toEqual(expected)
+    expect(body.result.isError).toBeFalsy()
+  })
+
+  it('answers a refused location as a tool error with the message', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { body } = await rpc('tools/call', { name: 'get_carts', arguments: { locationId: 'loc_x' } })
+    expect(body.result.isError).toBe(true)
+    expect(body.result.content[0].text).toBe('This token cannot read that location.')
+  })
+
+  it('refuses a bad freshWithinHours before any query', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { body } = await rpc('tools/call', {
+      name: 'get_shopping_needs',
+      arguments: { freshWithinHours: 9000 },
+    })
+    // The SDK answers a schema refusal either as a tool error or as a
+    // JSON-RPC error; either way no answer comes back.
+    expect(body.result?.structuredContent).toBeUndefined()
+    expect(body.result?.isError === true || body.error !== undefined).toBe(true)
+  })
+
+  it('answers FORBIDDEN as a short tool error, and logs the code', async () => {
+    const lines: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line))
+    const forbidden = new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } })
+    const { body } = await rpc('tools/call', { name: 'list_locations', arguments: {} }, { fail: forbidden })
+    expect(body.result.isError).toBe(true)
+    expect(body.result.content[0].text).toBe('This token is not allowed to read that.')
+    expect(lines).toEqual([expect.stringMatching(/^mcp tool=list_locations token=tok_1 user=user_mia ms=\d+ result=FORBIDDEN$/)])
+  })
+
+  it('answers any other error as "Internal error", and logs its name and code only', async () => {
+    const lines: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line))
+    const prismaLike = Object.assign(new Error('connect to db.secret-host.example failed'), {
+      name: 'PrismaClientKnownRequestError',
+      code: 'P1001',
+    })
+    const { body } = await rpc('tools/call', { name: 'list_locations', arguments: {} }, { fail: prismaLike })
+    expect(body.result.content[0].text).toBe('Internal error')
+    expect(lines.join('\n')).toContain('result=INTERNAL PrismaClientKnownRequestError P1001')
+    expect(lines.join('\n')).not.toContain('secret-host')
+  })
+
+  it('logs one line per call, without the answer', async () => {
+    const lines: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line))
+    await rpc('tools/call', { name: 'list_vendors', arguments: {} })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/result=ok$/)
+    expect(lines[0]).not.toContain('Costco')
+  })
+
+  it('runs no tool for a request without a checked caller', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const run = vi.fn()
+    const handler = createMcpWebHandler({ queryRunner: () => run as unknown as QueryRunner })
+    const response = await handler.fetch(rpcRequest(1, 'tools/call', { name: 'list_vendors', arguments: {} }))
+    expect(response.status).toBeGreaterThanOrEqual(400)
+    expect(run).not.toHaveBeenCalled()
+  })
+})
+
+describe('errorResult', () => {
+  it('maps a ToolError to its message', () => {
+    expect(errorResult(new ToolError('Nope.'))).toEqual({
+      result: { isError: true, content: [{ type: 'text', text: 'Nope.' }] },
+      code: 'TOOL_ERROR',
+    })
+  })
+
+  it.each([
+    ['NO_HOUSEHOLD', 'This token has no household to read.'],
+    ['BAD_USER_INPUT', 'The input was refused.'],
+  ])('maps %s to a short message', (code, text) => {
+    const err = new GraphQLError('x', { extensions: { code } })
+    expect(errorResult(err)).toEqual({ result: { isError: true, content: [{ type: 'text', text }] }, code })
+  })
+
+  it('maps an unknown GraphQL code to Internal error', () => {
+    const err = new GraphQLError('x', { extensions: { code: 'HOUSEHOLD_CHANGED' } })
+    expect(errorResult(err).result.content).toEqual([{ type: 'text', text: 'Internal error' }])
+  })
+})

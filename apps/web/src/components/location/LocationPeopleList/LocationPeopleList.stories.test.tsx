@@ -53,6 +53,8 @@ describe('LocationPeopleList stories smoke tests', () => {
 
   it('Nobody says nobody has a role', () => {
     render(<Nobody />)
-    expect(screen.getByText('Nobody has a role here yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Nobody has a role at this location yet.'),
+    ).toBeInTheDocument()
   })
 })

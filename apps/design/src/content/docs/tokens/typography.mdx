@@ -47,7 +47,7 @@ The app deliberately uses a compact scale. The largest size in regular UI is `te
 | Level | Class | Example context |
 |-------|-------|----------------|
 | `h1` | `text-base font-regular` | Page title in `LayoutInnerPages`, pantry detail view headers |
-| `h2` | `text-sm font-medium uppercase` | Form section headers (e.g. "Quantities", "Advanced") |
+| `h2` | `text-sm font-medium` | Form section headings (`SectionHeading`, e.g. "Stock Settings (applies to every location)") |
 | Onboarding only | `text-xl` / `text-2xl` | Welcome screen — isolated to `/onboarding`, not part of main app hierarchy |
 
 `h3` elements are rare in the app. `CardTitle` (the most common card heading element) renders as `text-sm font-medium leading-tight` by default.
@@ -98,15 +98,24 @@ body {
 
 Individual components override this with `leading-tight` as needed — `CardTitle` uses it by default.
 
-## Uppercase labels
+## Section headings are not uppercase
 
-Form section headers use a distinct small-caps treatment:
+Form section headings (`SectionHeading`) use `text-sm font-medium`, left-aligned, with no
+`uppercase`:
 
 ```tsx
-<h2 className="text-sm font-medium uppercase">Quantities</h2>
+<h2 className="text-left text-sm font-medium mt-6 border-t border-dashed border-accessory-default pt-1">
+  Stock Settings (applies to every location)
+</h2>
 ```
 
-This pattern is intentional — the reduced size, medium weight, and uppercase transform together signal a non-interactive group header that sits above form fields without competing with field labels.
+The small size, the medium weight and the dashed line just above the text show a group heading (the first
+heading of a form has no line). A folding heading has the same classes and a chevron;
+see *Patterns › Forms › Section headings*. Until
+2026-12-06 the heading was also `uppercase`. It was removed because a heading can hold a
+location name ("At my Garage (only this location)"), and a location name must show as
+stored. A tag type name in a heading goes in its own `capitalize` span, so it keeps title
+case (see *Name display convention* below).
 
 ## Name display convention
 

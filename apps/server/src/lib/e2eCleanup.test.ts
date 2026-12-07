@@ -14,13 +14,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 //   user ids as a BOUND value, never as text in the SQL. No `$transaction`
 //   and no `deleteMany` (E2E speed plan, task S.2: one round trip instead of
 //   about 25).
-// - Each of the 22 counts the function returns lands under its own key, in
+// - Each of the 23 counts the function returns lands under its own key, in
 //   the order of `CLEANUP_MODEL_KEYS`. A missing or wrong key is a 500 that
 //   names the key.
 // - `forgetSeenToday` runs once per user, only AFTER the query has resolved,
 //   and not when it throws.
-// - The SQL text: the 22 `DELETE FROM "<Model>"` statements are exactly the
-//   22 models, in the order the route must delete them, each once, and each
+// - The SQL text: the 23 `DELETE FROM "<Model>"` statements are exactly the
+//   23 models, in the order the route must delete them, each once, and each
 //   writes its own count key in the same statement (no `GET DIAGNOSTICS`). The owner read asks for `owner` rows
 //   only. The exact WHERE text of each statement is checked in
 //   resolvers/purge-coverage.test.ts.
@@ -37,7 +37,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const shared = vi.hoisted(() => ({
   /** Every call this file sees, in order: `query`, `resolved`, `forget:<id>`. */
   events: [] as string[],
-  /** The 22 Prisma client names, in the order the route must delete them. */
+  /** The 23 Prisma client names, in the order the route must delete them. */
   MODELS: [
     'inventoryLog',
     'cartItem',
@@ -58,13 +58,14 @@ const shared = vi.hoisted(() => ({
     'householdInvite',
     'householdActivity',
     'ownershipOffer',
+    'accessToken',
     'householdMember',
     'household',
     'user',
   ] as const,
   /** `CLEANUP_MODEL_KEYS`, copied in `beforeEach` (the factory runs before the import). */
   keys: [] as string[],
-  /** What the fake `$queryRaw` answers. `undefined` means: the 22 counts. */
+  /** What the fake `$queryRaw` answers. `undefined` means: the 23 counts. */
   answer: undefined as unknown,
   /** Lets a test hold the query open, to check what runs before it finishes. */
   queryGate: null as Promise<void> | null,
@@ -254,8 +255,13 @@ describe('e2eCleanupHandler', () => {
     // sorts its keys by length, so the database's order is not this one.
     const body = res.body as { deleted: Record<string, number> }
     expect(Object.keys(body.deleted)).toEqual([...CLEANUP_MODEL_KEYS])
-    expect(CLEANUP_MODEL_KEYS).toHaveLength(22)
-    expect(CLEANUP_MODEL_KEYS[21]).toBe('users')
+    expect(CLEANUP_MODEL_KEYS).toHaveLength(23)
+    expect(CLEANUP_MODEL_KEYS[22]).toBe('users')
+    // The token key sits after the offers and before the member rows, the
+    // same place as its delete (MCP plan PR 2a).
+    expect(CLEANUP_MODEL_KEYS.indexOf('accessTokens')).toBe(
+      CLEANUP_MODEL_KEYS.indexOf('ownershipOffers') + 1,
+    )
     // The new key sits between the role rows and the locations, the same place
     // as its delete (households H7b, task M.1).
     expect(CLEANUP_MODEL_KEYS.indexOf('locationPreferences')).toBe(
@@ -407,7 +413,7 @@ describe('the allE2eUsers form (E2E speed plan, task S.3)', () => {
     expect(query.values).toEqual([])
     expect(prisma.$transaction).not.toHaveBeenCalled()
 
-    // And the answer carries the 22 counts, in order, and the ids
+    // And the answer carries the 23 counts, in order, and the ids
     expect(res.statusCode).toBe(200)
     expect(res.body).toEqual({
       ok: true,
@@ -513,7 +519,7 @@ describe('the SQL function text (E2E_CLEANUP_FUNCTION_SQL)', () => {
     for (const sql of E2E_CLEANUP_INSTALL_SQL) expect(sql).toContain('LANGUAGE plpgsql')
   })
 
-  it('writes the 22 deletes once: the two entry functions delete nothing themselves', () => {
+  it('writes the 23 deletes once: the two entry functions delete nothing themselves', () => {
     // Each entry function chooses the users and the households, then calls
     // e2e_cleanup_rows. A DELETE in one of them would be a delete the other
     // does not make.
@@ -527,13 +533,13 @@ describe('the SQL function text (E2E_CLEANUP_FUNCTION_SQL)', () => {
     )
   })
 
-  it('deletes exactly the 22 models, in order, each once, each followed by its own count key', () => {
+  it('deletes exactly the 23 models, in order, each once, each followed by its own count key', () => {
     const deletes = deletesWithKeys(E2E_CLEANUP_ROWS_SQL)
 
     // Every DELETE is in the shape the pattern reads, so none is missed
     const allDeletes = withoutComments(E2E_CLEANUP_ROWS_SQL).match(/DELETE FROM/g) ?? []
-    expect(allDeletes).toHaveLength(22)
-    expect(deletes).toHaveLength(22)
+    expect(allDeletes).toHaveLength(23)
+    expect(deletes).toHaveLength(23)
 
     // Children before parents, User last, and each count under its own key
     expect(deletes).toEqual(
@@ -549,9 +555,9 @@ describe('the SQL function text (E2E_CLEANUP_FUNCTION_SQL)', () => {
     const sql = withoutComments(E2E_CLEANUP_ROWS_SQL)
     expect(withoutComments(E2E_CLEANUP_INSTALL_SQL.join('\n'))).not.toMatch(/GET\s+DIAGNOSTICS/i)
     expect(sql).not.toMatch(/ROW_COUNT/i)
-    // `result` is written only by the 22 delete statements (and its start
+    // `result` is written only by the 23 delete statements (and its start
     // value), so no count can be added apart from its delete.
-    expect(sql.match(/INTO result\b/g)).toHaveLength(22)
+    expect(sql.match(/INTO result\b/g)).toHaveLength(23)
     expect(sql.match(/result :=/g)).toBeNull()
   })
 

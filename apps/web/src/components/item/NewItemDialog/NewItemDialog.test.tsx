@@ -586,7 +586,7 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     mockNavigate.mockClear()
   })
 
-  const heading = (name: string) =>
+  const heading = (name: string | RegExp) =>
     screen.queryByRole('heading', { level: 3, name })
 
   it('user sees Item info, Stock Settings and Tags before typing', async () => {
@@ -605,12 +605,33 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
 
     // Then the three sections show, with nothing typed yet
     expect(
-      await screen.findByRole('heading', { level: 3, name: 'Item info' }),
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Item info (applies to every location)',
+      }),
     ).toBeInTheDocument()
-    expect(heading('Stock Settings')).toBeInTheDocument()
     expect(
-      await screen.findByRole('heading', { level: 3, name: 'Tags' }),
+      heading('Stock Settings (applies to every location)'),
     ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Tags (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+    // The first heading has no line above it; the later two have one
+    // (owner request 2026-12-06)
+    expect(heading('Item info (applies to every location)')).not.toHaveClass(
+      'border-t',
+    )
+    expect(heading('Stock Settings (applies to every location)')).toHaveClass(
+      'text-left',
+      'border-t',
+    )
+    expect(heading('Tags (applies to every location)')).toHaveClass(
+      'text-left',
+      'border-t',
+    )
     // One menu per tag type, nothing chosen (design B14)
     await user.click(
       await screen.findByRole('button', { name: 'Storage: None' }),
@@ -633,9 +654,12 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
   it('the Tags section is left out when the household has no tag type', async () => {
     renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
     expect(
-      await screen.findByRole('heading', { level: 3, name: 'Stock Settings' }),
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
-    expect(heading('Tags')).toBeNull()
+    expect(heading(/^Tags/)).toBeNull()
   })
 
   it('the sections hide when the name matches an item', async () => {
@@ -645,7 +669,10 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
     const box = await screen.findByRole('combobox', { name: /^name$/i })
     expect(
-      await screen.findByRole('heading', { level: 3, name: 'Stock Settings' }),
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
 
     // When the person types its exact name (no Create then, T14)
@@ -653,8 +680,8 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     await screen.findByRole('option', { name: 'Bread' })
 
     // Then the sections are gone
-    expect(heading('Stock Settings')).toBeNull()
-    expect(heading('Item info')).toBeNull()
+    expect(heading(/^Stock Settings/)).toBeNull()
+    expect(heading(/^Item info/)).toBeNull()
   })
 
   it('user can create a not consumable item', async () => {
@@ -760,7 +787,10 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     const body = box.closest('.overflow-y-auto')
     expect(body).not.toBeNull()
     expect(body).toContainElement(
-      screen.getByRole('heading', { level: 3, name: 'Stock Settings' }),
+      screen.getByRole('heading', {
+        level: 3,
+        name: 'Stock Settings (applies to every location)',
+      }),
     )
     // And the footer is outside it, so Create stays on screen
     const create = screen.getByRole('button', { name: 'Create "Tea"' })

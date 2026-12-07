@@ -19,7 +19,7 @@ import i18n from '@/i18n'
 import { routeTree } from '@/routeTree.gen'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
 
-const divider = () => screen.getByText(/not stocked here/i)
+const divider = () => screen.getByText(/not stocked at this location/i)
 
 const isBefore = (a: Element, b: Element) =>
   !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -101,6 +101,23 @@ describe('Shopping index page', () => {
     ).toBeInTheDocument()
   })
 
+  it('user can open the vendor settings list from the Shopping top bar', async () => {
+    // Given a vendor with an item, so the app has data (no onboarding)
+    const vendor = await createVendor('Costco')
+    await stockItem('Milk', [vendor.id], DEFAULT_LOCATION_ID)
+
+    // When the shopping page opens
+    renderShoppingIndex()
+
+    // Then the top bar has a "Manage vendors" link to the vendor list
+    const link = await screen.findByRole(
+      'link',
+      { name: 'Manage vendors' },
+      { timeout: 5000 },
+    )
+    expect(link).toHaveAttribute('href', '/settings/household/vendors')
+  })
+
   it('user can see the shopping page title', async () => {
     // Given an empty database
     renderShoppingIndex()
@@ -169,7 +186,7 @@ describe('Shopping index page', () => {
     // remounted when it moves between sections, so an element captured earlier
     // can already be detached.
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('2 not stocked here'),
+      expect(divider()).toHaveTextContent('2 not stocked at this location'),
     )
 
     // Then the two vendors stocked here sit above the divider...
@@ -182,7 +199,7 @@ describe('Shopping index page', () => {
     expect(isBefore(divider(), screen.getByText(/depot/i))).toBe(true)
 
     // And the divider counts exactly the below-the-line vendors
-    expect(divider()).toHaveTextContent('2 not stocked here')
+    expect(divider()).toHaveTextContent('2 not stocked at this location')
   })
 
   it('user sees no divider when every vendor is stocked in the active location', async () => {
@@ -198,7 +215,9 @@ describe('Shopping index page', () => {
     // Then nothing sinks and no divider is rendered (waited for, since the
     // divider is briefly present while the item query is still pending)
     await waitFor(() =>
-      expect(screen.queryByText(/not stocked here/i)).not.toBeInTheDocument(),
+      expect(
+        screen.queryByText(/not stocked at this location/i),
+      ).not.toBeInTheDocument(),
     )
   })
 
@@ -231,7 +250,7 @@ describe('Shopping index page', () => {
       </QueryClientProvider>,
     )
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('2 not stocked here'),
+      expect(divider()).toHaveTextContent('2 not stocked at this location'),
     )
 
     // Then each section is alphabetised on its own — the partition groups but
@@ -262,7 +281,7 @@ describe('Shopping index page', () => {
 
     renderShoppingIndex()
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('1 not stocked here'),
+      expect(divider()).toHaveTextContent('1 not stocked at this location'),
     )
 
     // Then the no-vendor bucket is not hidden — it sinks below the divider

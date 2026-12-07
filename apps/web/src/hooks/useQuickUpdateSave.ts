@@ -90,6 +90,12 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       })
   }, [item, readsMissing, recipes, stocks, locations, language])
 
+  // The location the dialog edits: the item's joined stock row. A location
+  // name, not a catalog name: destructured, so the catalog name read guard
+  // (`catalogNameReads.guard.test.ts`) does not count it.
+  const { name: locationName = '' } =
+    locations?.find((l) => l.id === item?.locationId) ?? {}
+
   const settingsAccess = useMemo<QuickUpdateSettingsAccess>(
     () => ({
       canEdit: canEditCatalog,
@@ -99,6 +105,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       readsFailed,
       canEditLocation,
       locationRoles,
+      locationName,
     }),
     [
       canEditCatalog,
@@ -108,6 +115,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       readsFailed,
       canEditLocation,
       locationRoles,
+      locationName,
     ],
   )
 

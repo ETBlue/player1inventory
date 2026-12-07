@@ -2316,8 +2316,19 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const touched: ChangedLocation[] = []
       try {
         for (const stock of itemStocks) {
-          const { id, itemId, locationId, createdAt, updatedAt, dueDate, isActive, ...quantities } =
-            stock
+          // `lastCheckedAt` is taken OUT of the spread: left in
+          // `quantities`, the raw ISO string would reach Prisma.
+          const {
+            id,
+            itemId,
+            locationId,
+            createdAt,
+            updatedAt,
+            dueDate,
+            isActive,
+            lastCheckedAt,
+            ...quantities
+          } = stock
           // NUL as the separator, not ':'. Neither id generator makes one
           // (`crypto.randomUUID()` locally, `@default(cuid())` in cloud) but
           // `ItemInput.id` is stored verbatim, so a hand-edited backup can
@@ -2349,6 +2360,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
               // column. `isStockActive` gives the old meaning then.
               isActive: isStockActive({ isActive, targetQuantity: quantities.targetQuantity }),
               dueDate: dueDate ? new Date(dueDate) : null,
+              // The file's value; an older backup has none, so `null`
+              // ("never checked"). MCP design 2026-12-06, 5.5.
+              lastCheckedAt: lastCheckedAt ? new Date(lastCheckedAt) : null,
               createdAt: new Date(createdAt),
               updatedAt: new Date(updatedAt),
             },
@@ -2540,8 +2554,19 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const touched: ChangedLocation[] = []
       try {
         for (const stock of itemStocks) {
-          const { id, itemId, locationId, createdAt, updatedAt, dueDate, isActive, ...quantities } =
-            stock
+          // `lastCheckedAt` is taken OUT of the spread: left in
+          // `quantities`, the raw ISO string would reach Prisma.
+          const {
+            id,
+            itemId,
+            locationId,
+            createdAt,
+            updatedAt,
+            dueDate,
+            isActive,
+            lastCheckedAt,
+            ...quantities
+          } = stock
           const state = {
             ...quantities,
             // In `state`, so `create` AND `update` write it: a replace takes
@@ -2549,6 +2574,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             // old meaning from `isStockActive`, never the stored value.
             isActive: isStockActive({ isActive, targetQuantity: quantities.targetQuantity }),
             dueDate: dueDate ? new Date(dueDate) : null,
+            // In `state` too, so a replace takes the file's value, and an
+            // older backup without it sets `null`, not the stored time.
+            lastCheckedAt: lastCheckedAt ? new Date(lastCheckedAt) : null,
             createdAt: new Date(createdAt),
             updatedAt: new Date(updatedAt),
           }

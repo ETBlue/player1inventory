@@ -210,7 +210,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
 //
 // Since owner decision O22-A it also takes the household the stored copy would
 // go into. Most tests below are not about that confirm, so they act as the
-// OWNER of their household and press Copy here with `pressCopyHere`.
+// OWNER of their household and press Copy into this household with `pressCopyHere`.
 const OWNER_HOUSEHOLD = {
   id: 'household-own',
   name: 'Our Home',
@@ -225,7 +225,7 @@ const SIGNED_IN = {
 type HookResult = { current: ReturnType<typeof usePostLoginMigration> }
 
 // A stored strategy waits on "Copy your offline data into …?" (owner decision
-// O22-A). This waits for that dialog and presses Copy here.
+// O22-A). This waits for that dialog and presses Copy into this household.
 async function pressCopyHere(result: HookResult) {
   await waitFor(() => expect(result.current.state).toBe('confirming'))
   await act(async () => {
@@ -318,7 +318,7 @@ describe('usePostLoginMigration — auto-import path', () => {
       Promise.reject(forbiddenError()),
     )
 
-    // When the hook mounts, and the user presses Copy here
+    // When the hook mounts, and the user presses Copy into this household
     const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
       wrapper,
     })
@@ -348,7 +348,7 @@ describe('usePostLoginMigration — auto-import path', () => {
       Promise.reject(new Error('resetStore failed: GraphQL error')),
     )
 
-    // When the hook mounts, and the user presses Copy here
+    // When the hook mounts, and the user presses Copy into this household
     const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
       wrapper,
     })
@@ -375,7 +375,7 @@ describe('usePostLoginMigration — auto-import path', () => {
     mockFetchLocalPayload.mockResolvedValue(emptyPayload)
     mockImportCloudData.mockResolvedValue(NOTHING_SKIPPED)
 
-    // When: the hook mounts, and the user presses Copy here
+    // When: the hook mounts, and the user presses Copy into this household
     const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
       wrapper,
     })
@@ -435,7 +435,7 @@ describe('usePostLoginMigration — the Import button path', () => {
   })
   // Issue #402. Two presses before React has closed the question must start
   // ONE copy, not two.
-  it('user pressing Copy here twice quickly starts one copy', async () => {
+  it('user pressing Copy into this household twice quickly starts one copy', async () => {
     // Given a local pantry, so the user is prompted, and a copy that is
     // slow to answer
     vi.mocked(getAllItems).mockResolvedValue([
@@ -568,7 +568,7 @@ describe('usePostLoginMigration — the copy names no location', () => {
     mockFetchLocalPayload.mockResolvedValue(emptyPayload)
     mockImportCloudData.mockResolvedValue(NOTHING_SKIPPED)
 
-    // When the hook mounts, and the user presses Copy here
+    // When the hook mounts, and the user presses Copy into this household
     const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
       wrapper,
     })
@@ -661,7 +661,7 @@ describe('usePostLoginMigration — the auto-import waits for the location list'
     mockCloudLocations([{ id: CLOUD_HOME_ID, name: 'My Home', order: 0 }])
     rerender()
 
-    // Then the copy runs, once the user presses Copy here
+    // Then the copy runs, once the user presses Copy into this household
     await pressCopyHere(result)
     await waitFor(() => expect(result.current.state).toBe('done'))
     expect(mockImportCloudData).toHaveBeenCalledTimes(1)
@@ -999,7 +999,7 @@ describe('usePostLoginMigration — the copy asks where the local default goes',
     seed()
     localStorage.setItem(MIGRATION_STRATEGY_KEY, 'replace')
 
-    // When the hook mounts, and the user presses Copy here
+    // When the hook mounts, and the user presses Copy into this household
     const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
       wrapper,
     })
@@ -1026,7 +1026,7 @@ describe('usePostLoginMigration — the copy asks where the local default goes',
     seed()
     localStorage.setItem(MIGRATION_STRATEGY_KEY, 'clear')
 
-    // When the hook mounts, and the user presses Copy here
+    // When the hook mounts, and the user presses Copy into this household
     const { result } = renderHook(() => usePostLoginMigration(SIGNED_IN), {
       wrapper,
     })
@@ -1139,13 +1139,13 @@ describe('usePostLoginMigration — a stored copy asks first (O22-A)', () => {
     expect(mockImportCloudData).not.toHaveBeenCalled()
   })
 
-  it('user pressing Copy here has the stored copy run', async () => {
+  it('user pressing Copy into this household has the stored copy run', async () => {
     // Given the question is open for a stored `clear` copy
     seed()
     localStorage.setItem(MIGRATION_STRATEGY_KEY, 'clear')
     const { result } = renderWith(OWNER_HOUSEHOLD)
 
-    // When the user presses Copy here
+    // When the user presses Copy into this household
     await pressCopyHere(result)
 
     // Then the copy ran with the stored strategy, and the keys are consumed
@@ -1477,7 +1477,7 @@ describe('usePostLoginMigration — a copy into a chosen household (L.5)', () =>
     // When the user picks household B
     await act(() => result.current.copyElsewhere({ householdId: 'hh-b' }))
 
-    // Then skip (what Copy here runs) and B wait for the reload, uncopied
+    // Then skip (what Copy into this household runs) and B wait for the reload, uncopied
     expect(localStorage.getItem(MIGRATION_STRATEGY_KEY)).toBe('skip')
     expect(storedChoice()).toBe('hh-b')
     expect(switchMock).toHaveBeenCalledWith('hh-b', { to: '/' })

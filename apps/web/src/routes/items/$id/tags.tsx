@@ -2,9 +2,9 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { TopBarSaveButton } from '@/components/item/TopBarSaveButton'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { TagTypeSection } from '@/components/tag/TagTypeSection'
 import { Button } from '@/components/ui/button'
 import {
@@ -151,10 +151,12 @@ function TagsTab() {
         </div>
       ) : (
         <div className="space-y-3">
-          {sortRowsByName(tagTypes, language).map((tagType) => (
+          {sortRowsByName(tagTypes, language).map((tagType, index) => (
             <TagTypeSection
               key={tagType.id}
               tagType={tagType}
+              // The first tag type has nothing above it: no line
+              lineAbove={index > 0}
               shownIds={draft.shown}
               onToggle={toggleTag}
               onAddTag={canEditCatalog ? setAddTagDialog : undefined}

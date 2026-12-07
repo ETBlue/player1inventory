@@ -18,11 +18,10 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from '@tanstack/react-router'
-import { GripVertical, Lock, MapPin, Pencil, Trash2 } from 'lucide-react'
+import { GripVertical, Lock, MapPin, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
-import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import type { LocationRole } from '@/generated/graphql'
 import type { Location } from '@/types'
@@ -40,7 +39,6 @@ export type LocationListItem = Location & {
 interface LocationListProps {
   locations: LocationListItem[]
   onReorder: (orderedIds: string[]) => void
-  onRename: (location: LocationListItem) => void
   onDelete: (location: LocationListItem) => void
   /**
    * Delete. Off for a household `member`: the server asks `manager` to
@@ -54,19 +52,15 @@ interface LocationListProps {
    * name would save an order the person cannot see. Default: `canManage`.
    */
   canReorder?: boolean
-  /**
-   * Whether the Rename button shows on a row. The server asks the LOCATION
-   * role `organizer` to rename. Default: every row.
-   */
-  canRename?: (location: LocationListItem) => boolean
   /** Show the caller's role and the "No organizer" mark. Cloud only. */
   showRoles?: boolean
   /**
-   * Whether the row's name is a link to the location's people page,
-   * `/settings/household/locations/$id` (households H5c, task H.6). The page
-   * passes `usePermissions().canOpenLocationPage`. Default: no row is a link,
-   * so local mode, which has no people page (decision T41), shows none. A
-   * list with a link needs the router in context.
+   * Whether the row's name is a link to the location's page,
+   * `/settings/household/locations/$id` (households H5c, task H.6). The name
+   * is edited there since 2026-12-07 (owner request), so the list has no
+   * Rename button. The page passes `usePermissions().canOpenLocationPage`
+   * (every row in local mode). Default: no row is a link. A list with a link
+   * needs the router in context.
    */
   canOpen?: (location: LocationListItem) => boolean
 }
@@ -78,10 +72,8 @@ interface LocationRowProps {
   isDefault: boolean
   canManage: boolean
   canReorder: boolean
-  canRename: boolean
   showRoles: boolean
   canOpen: boolean
-  onRename: () => void
   onDelete: () => void
 }
 
@@ -90,10 +82,8 @@ function LocationRow({
   isDefault,
   canManage,
   canReorder,
-  canRename,
   showRoles,
   canOpen,
-  onRename,
   onDelete,
 }: LocationRowProps) {
   const { t } = useTranslation()
@@ -116,7 +106,7 @@ function LocationRow({
 
   return (
     <li ref={setNodeRef} style={style}>
-      <Card className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 py-1">
+      <Card className="grid grid-cols-[auto_1fr_auto] items-center gap-4 py-1">
         {/* Drag handle — locked for the default location, absent when the
             list may not be dragged (a sort other than Custom) */}
         {isDefault ? (
@@ -141,7 +131,7 @@ function LocationRow({
           <MapPin className="h-4 w-4 shrink-0 text-foreground-muted" />
           {/* The name only is the link, never the whole row: the drag
               handle keeps its own listeners, so a click on the link never
-              starts a drag, and Rename and Delete stay separate buttons.
+              starts a drag, and Delete stays a separate button.
               The link is named "Open Kitchen", which holds the visible
               name (WCAG 2.5.3). It is underlined at rest, like the links
               in `MemberList`, so it reads as a link without a hover. */}
@@ -152,7 +142,10 @@ function LocationRow({
               aria-label={t('settings.locations.open', {
                 name: location.name,
               })}
-              className="font-medium truncate underline underline-offset-4"
+              // `underline-offset-2`, not 4: `truncate` clips the link to
+              // its line box (17.5 px), and a 4 px offset drew the line
+              // outside it, so no underline showed (measured 2026-12-07).
+              className="font-medium truncate underline underline-offset-2"
             >
               {location.name}
             </Link>
@@ -181,23 +174,6 @@ function LocationRow({
             </span>
           )}
         </CardTitle>
-
-        {/* Rename — only for an organizer of this location */}
-        {canRename ? (
-          <Button
-            type="button"
-            variant="neutral-ghost"
-            size="icon"
-            aria-label={t('settings.locations.renameLabel', {
-              name: location.name,
-            })}
-            onClick={onRename}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-        ) : (
-          <span aria-hidden="true" className="w-9" />
-        )}
 
         {/* Delete — hidden for the default location, and without the
             household role to delete */}
@@ -228,11 +204,9 @@ function LocationRow({
 export function LocationList({
   locations,
   onReorder,
-  onRename,
   onDelete,
   canManage = true,
   canReorder = canManage,
-  canRename = () => true,
   showRoles = false,
   canOpen = () => false,
 }: LocationListProps) {
@@ -302,10 +276,8 @@ export function LocationList({
               isDefault={location.isDefault === true}
               canManage={canManage}
               canReorder={canReorder}
-              canRename={canRename(location)}
               showRoles={showRoles}
               canOpen={canOpen(location)}
-              onRename={() => onRename(location)}
               onDelete={() => onDelete(location)}
             />
           ))}

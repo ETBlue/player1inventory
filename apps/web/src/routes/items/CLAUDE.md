@@ -9,8 +9,11 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   and icon and text from `lg` up (the top bar rule); it was a text button before.
 - **The settings link** (since 2026-11-30, design
   `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). On the Tags,
-  Vendors and Recipes tabs only, row 1 shows a gear icon LINK left of Save
-  (`neutral-ghost`, `size="icon"`, `Settings` from `lucide-react`). It opens the list page
+  Vendors and Recipes tabs only, row 1 shows a gear icon LINK right of Save, as the LAST
+  control of the row (since 2026-12-06, the design guide rule *The settings button is
+  always the right-most control*; it was left of Save before) (`neutral-ghost`,
+  `size="icon"`, `Settings` from `lucide-react`). In `toolbarEnd` the Save slot comes
+  first, then the gear. It opens the list page
   `/settings/household/tags`, `/vendors` or `/recipes`. Its accessible name is
   `items.detail.manage.tags` / `.vendors` / `.recipes` ("Manage tags", TW 管理標籤, …).
   Its `onClick` is the layout's `handleTabClick`, so a changed, unsaved selection shows the
@@ -36,7 +39,7 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   unsaved-changes dialog and the unit-switch dialog are unchanged. A read-only form (`readOnly`)
   renders no Save, in the slot or in the form. While the slot is `null` (the first render,
   before the top bar's ref is set) there is no Save. Tags, Vendors and Recipes are not
-  `ItemForm`s: they render `TopBarSaveButton` (`components/item/TopBarSaveButton/`) into the
+  `ItemForm`s: they render `TopBarSaveButton` (`components/shared/TopBarSaveButton/`; `components/item/` until 2026-12-07) into the
   same slot, a `type="button"` with `onClick` (see *Saving Tags, Vendors and Recipes* below).
   Log renders nothing into the slot, and `contents` keeps an empty slot from adding a flex
   gap. On a
@@ -80,6 +83,7 @@ Tests: `routes/items/$id.tabs.test.tsx`.
     or null input to `undefined`, which Prisma writes as `NULL`; `buildItemUpdateData` passes
     the value through raw so an explicit `null` clears the column. That matches local mode,
     which stores "no note" by leaving the optional field off the Dexie row.
+- **The two headings say their scope** (since 2026-12-06, owner request "show scope in all headings"): "Stock Settings (applies to every location)" / 「庫存設定（套用到所有據點）」 and "Advanced Stock Settings (applies to every location)" / 「進階庫存設定（套用到所有據點）」, through `common.headingEveryLocation`. The design guide rule: *Forms › Section headings*. Tests: *the section headings say their scope* in `ItemForm.test.tsx`
 - **Stock Settings** (global): Consumable, Package Unit, Amount per Consume — rendered by `StockSettingsFields` (`components/CLAUDE.md`), the same component as the quick edit dialog's Stock settings section. **Amount per Consume is a stepper since 2026-11-30** (owner decision P2): a typed number between `−` and `+` (`size="default"`). One press is `consumeAmountStep({ targetUnit, amountPerPackage })` from the form's LIVE values (owner decision P3): 0.1 for an item tracked in packages, 0.1 × amount per package for one tracked in a measurement unit (500 ml per bottle → 50), 1 when it has no amount per package. A press is rounded by `stepConsumeAmount`, so `0.2 + 0.1` saves `0.3`, not `0.30000000000000004`. Near 0.01 `−` turns off; it never clamps a typed value. Typing still works, with any number of decimals
 - **Advanced Stock Settings** (global): Track-in-measurement switch, Measurement Unit, Amount per Package, Calculate-Expiration-based-on, "Expires in (days)", "Warning in (days)" — `MeasurementFields` and `ExpirationFields` (since 2026-12-04), the same two components the pantry quick edit dialog shows in its own Advanced Stock Settings section. Moving Track in measurement converts the amounts with `unitToggleScale` (`lib/itemSettingsChange.ts`), the rule the dialog shares
 - All of it is one `ItemForm sections={['info']}`; Save persists identity **and** configuration via `buildInfoUpdates`, which routes to the `Item` — disabled when no changes made
@@ -131,6 +135,8 @@ The dialog used to hang off the **Stock** tab, where saving *one location's* `co
 
 *Per-location page content (`StockFormPanel`) — the six state fields only, each on its own row (five until 2026-11-27, when the "Active here" switch, `isActive`, was added).*
 
+**No heading names the location** (owner request 2026-12-06): the form starts with Packed. The location pager right above it already names the location. PR #521 added an `h2` "At {location} (only this location)" / 「在{location}（只套用到此據點）」 here, and it was removed the same day because it said the same thing as the pager. `ItemForm`'s `stockLocationName` prop went with it. With one location there is no pager, so nothing on the tab names the location (a known gap; the owner asked only for the heading to go). Tests: `$id/stock.test.tsx` (*user sees the location named by the pager, with no location heading in the form*), `ItemForm.test.tsx` (*user sees no location heading above the stock numbers*); E2E `item-stock-pager.spec.ts` (`StockPagerPage.getAtLocationHeadings`, count 0).
+
 **Row order (designer ruling, 2026-09-22) — a SHARED convention with `QuickUpdateDialog`, not a Stock-tab one.** Top to bottom: **Packed → Unpacked → Expires on (date mode only) → `StockProgressRow` → Target Quantity → Refill When Below → Active here**. The pantry quick update dialog uses the same order (its two settings are labelled "Target" / "Refill below" — see `components/CLAUDE.md`). **Active here** (since 2026-11-27) is the last row on both surfaces: below Refill, the same `ActiveHereSwitch` in both (since 2026-12-04; from 2026-11-27 it was directly below the progress row and above the target). `QuickUpdateDialog.test.tsx` pins its place in the dialog (*the switch below the target and the refill threshold*). Change one surface and you must change the other. The reasoning, and the earlier "progress row leads both surfaces" decision this reverses, are in `docs/features/pantry/2026-08-27-brainstorming-quick-update-stock-settings.md`, addendum 2026-09-22: Packed and Unpacked are the fields edited most often so they lead; "Expires on" is per-location state updated at the same time; Target and Refill configure the bar, so they follow it. Pinned by two tests in `ItemForm.test.tsx` — a date-mode fixture for all seven rows and a non-date-mode fixture for the six that remain without "Expires on". Both include Active here, after Refill (since 2026-12-04; before that no test pinned its place on the Stock tab).
 
 - **Packed**, then **Unpacked** — each a `QuantityStepper` (`[−] <Input/> [+]`, shared with `QuickUpdateDialog` — see `components/CLAUDE.md`), not a plain number input, and each carrying its Pack/Unpack button in a `grid grid-cols-[auto_8rem]` row (`ItemForm sections={['stock']}`)
@@ -175,7 +181,7 @@ The **cart rows themselves survive** (they are shared by every item in the locat
 > Every tab but Log registers a dirty state through `useItemLayout()`: Info and Stock through `ItemForm`, Tags, Vendors and Recipes through `useRelationTabSave` (since 2026-11-28). The tab-row guard in `$id.tsx` (`isOnEditableTab`, a list of the five paths, so a new tab is added on purpose) shows the unsaved-changes dialog when navigating away dirty from any of them. Log never goes dirty. Until 2026-11-28 Tags, Vendors and Recipes wrote on every press and never went dirty.
 
 **3. Tags (`/items/$id/tags`, `Tags` icon)**
-- Tag assignment interface with uppercase text styling for tag type names
+- Tag assignment interface; each tag type name shows in title case (`capitalize`) in its `SectionHeading`
 - Each tag type is drawn by the shared `TagTypeSection` (`components/tag/TagTypeSection/`,
   since the template fill form task F.3; it was a private function of `tags.tsx`). Add Item
   will use the same component for its Tags section (task F.10)

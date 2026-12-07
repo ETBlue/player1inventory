@@ -158,6 +158,10 @@ input ItemStockImportInput {
   # existed still imports. Omitted or null: the old meaning, active when
   # targetQuantity is not 0 (`isStockActive` in @p1i/types).
   isActive: Boolean
+  # When the amount was last stated, as an ISO time (MCP design 2026-12-06,
+  # 5.5). Optional, so an older backup without it still imports. Omitted or
+  # null: the row gets null ("never checked").
+  lastCheckedAt: String
   createdAt: String!
   updatedAt: String!
 }

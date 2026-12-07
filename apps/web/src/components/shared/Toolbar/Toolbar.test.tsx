@@ -20,6 +20,20 @@ describe('Toolbar', () => {
     expect(div.className).toContain('px-3')
   })
 
+  it('marks itself as row 1 by default', () => {
+    const { container } = render(<Toolbar>content</Toolbar>)
+    expect(container.firstChild).toHaveAttribute('data-toolbar-row', 'row1')
+  })
+
+  it('row 2 has no background and no line, and keeps the padding', () => {
+    const { container } = render(<Toolbar variant="row2">content</Toolbar>)
+    const div = container.firstChild as HTMLElement
+    expect(div).toHaveAttribute('data-toolbar-row', 'row2')
+    expect(div).not.toHaveClass('bg-background-surface')
+    expect(div).not.toHaveClass('border-b-2')
+    expect(div).toHaveClass('px-3', 'py-2')
+  })
+
   it('merges extra className', () => {
     const { container } = render(
       <Toolbar className="justify-between">content</Toolbar>,

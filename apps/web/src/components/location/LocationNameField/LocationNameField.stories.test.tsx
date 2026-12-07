@@ -1,0 +1,29 @@
+import { composeStories } from '@storybook/react'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import * as stories from './LocationNameField.stories'
+
+const { StoredName, EmptyName, ChineseName } = composeStories(stories)
+
+describe('LocationNameField stories smoke tests', () => {
+  it('StoredName shows the name as stored, with no capitalize', () => {
+    render(<StoredName />)
+    const field = screen.getByRole('textbox', { name: 'Name' })
+    expect(field).toHaveValue('my Garage')
+    expect(field).not.toHaveClass('capitalize')
+  })
+
+  it('EmptyName shows the error and names it', () => {
+    render(<EmptyName />)
+    const field = screen.getByRole('textbox', { name: 'Name' })
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription('This field is required.')
+  })
+
+  it('ChineseName shows the name', () => {
+    render(<ChineseName />)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      '老家倉庫',
+    )
+  })
+})

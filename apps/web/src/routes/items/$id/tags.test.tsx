@@ -101,6 +101,21 @@ describe('Tags Tab', () => {
     expect(badge).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('user sees a line above each tag type heading but the first', async () => {
+    // Given two tag types (shown by name: Diet, then Storage)
+    await createTagType({ name: 'Storage', color: TagColor.blue })
+    await createTagType({ name: 'Diet', color: TagColor.green })
+    const item = await makeTestItem()
+    renderTagsTab(item.id)
+
+    // Then the first heading has no line above it, the second has one
+    const first = await screen.findByRole('heading', { level: 2, name: 'Diet' })
+    const second = screen.getByRole('heading', { level: 2, name: 'Storage' })
+    expect(first).toHaveClass('text-left')
+    expect(first).not.toHaveClass('border-t')
+    expect(second).toHaveClass('text-left', 'border-t')
+  })
+
   it('user can add a new tag from item tags page', async () => {
     const user = userEvent.setup()
     // Given an item and a tag type with no tags

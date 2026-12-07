@@ -110,7 +110,9 @@ const openQuickEdit = async (
   )
   const dialog = await screen.findByRole('dialog')
   await user.click(
-    within(dialog).getByRole('button', { name: 'Stock settings' }),
+    within(dialog).getByRole('button', {
+      name: 'Stock settings (applies to every location)',
+    }),
   )
   return dialog
 }
@@ -222,6 +224,45 @@ describe('Quick edit stock settings, local', APP_TEST_TIMEOUT, () => {
   })
 
   describe('the pantry list', () => {
+    it('user sees the stock numbers under the name of the location they edit', async () => {
+      // Given Milk stocked only at Cabin, the second location, and Cabin is
+      // the active location (so a heading that named the FIRST location,
+      // the default one, would be wrong)
+      const cabin = await createLocation('Cabin')
+      await createItem(
+        {
+          name: 'Milk',
+          tagIds: [],
+          targetUnit: 'package',
+          packageUnit: 'bottle',
+          packedQuantity: 1,
+          targetQuantity: 6,
+        },
+        cabin.id,
+      )
+      localStorage.setItem(activeLocationStorageKey('local'), cabin.id)
+      const user = userEvent.setup()
+      renderApp('/')
+
+      // When the user opens the quick edit dialog of Milk
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: 'Update quantity of Milk' },
+          APP_LOAD_WAIT,
+        ),
+      )
+      const dialog = await screen.findByRole('dialog')
+
+      // Then the stock numbers are under "At Cabin (only this location)"
+      expect(
+        await within(dialog).findByRole('heading', {
+          level: 3,
+          name: 'At Cabin (only this location)',
+        }),
+      ).toBeInTheDocument()
+    })
+
     it('user can change the package unit from the pantry and see it on the card', async () => {
       // Given Milk in bottles, 1 of 6
       const milk = await stockMilk()

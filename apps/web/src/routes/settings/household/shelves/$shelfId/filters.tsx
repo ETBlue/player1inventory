@@ -184,7 +184,13 @@ function ShelfFiltersTab() {
       {/* Consumable — first, because it decides whether Recipes can be
           added (decision C17). Saved at once, like the badges. */}
       <div>
-        <SectionHeading as="h2" id={consumableHeadingId} className="my-2">
+        {/* The first heading: a line above only under the read-only note */}
+        <SectionHeading
+          as="h2"
+          id={consumableHeadingId}
+          lineAbove={showReadOnlyNote}
+          className="mb-2"
+        >
           {t('settings.shelves.filters.consumable.heading')}
         </SectionHeading>
         {/* A member sees the choice turned off: it still shows the rule */}
@@ -240,8 +246,9 @@ function ShelfFiltersTab() {
             )
             return (
               <div key={tagType.id}>
-                <SectionHeading as="h2" className="my-2">
-                  {displayName(tagType)}
+                <SectionHeading as="h2" className="mb-2">
+                  {/* A tag type name shows in title case */}
+                  <span className="capitalize">{displayName(tagType)}</span>
                 </SectionHeading>
                 <div className="space-y-1">
                   {typeTags.map((tag) => {
@@ -310,7 +317,7 @@ function ShelfFiltersTab() {
       {/* Vendors */}
       {vendors.length > 0 && (
         <div>
-          <SectionHeading as="h2" className="my-2">
+          <SectionHeading as="h2" className="mb-2">
             {t('settings.vendors.label')}
           </SectionHeading>
           <div className="flex flex-wrap gap-1">
@@ -345,7 +352,7 @@ function ShelfFiltersTab() {
       {/* Recipes */}
       {recipes.length > 0 && (
         <div>
-          <SectionHeading as="h2" className="my-2">
+          <SectionHeading as="h2" className="mb-2">
             {t('settings.recipes.label')}
           </SectionHeading>
           {/* Recipes hold consumable items only (decision C18) */}

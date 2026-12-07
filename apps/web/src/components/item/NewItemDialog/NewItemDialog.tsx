@@ -902,9 +902,15 @@ export function NewItemDialog({
           )}
         </DialogHeader>
         <DialogMain className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1">
+          {/* Every section of this dialog writes the `Item`, so each
+              heading says it applies to every location (owner request
+              2026-12-06; design guide *Forms › Section headings*). */}
           {showSections && (
-            <SectionHeading className="pt-2">
-              {t('items.addDialog.infoHeading')}
+            // The first heading of the dialog: no line above it
+            <SectionHeading lineAbove={false} className="pt-2">
+              {t('common.headingEveryLocation', {
+                heading: t('items.addDialog.infoHeading'),
+              })}
             </SectionHeading>
           )}
           <div className="space-y-2">
@@ -1087,8 +1093,10 @@ export function NewItemDialog({
           </div>
           {showSections && (
             <>
-              <SectionHeading className="pt-2">
-                {t('items.form.stockSettingsHeading')}
+              <SectionHeading>
+                {t('common.headingEveryLocation', {
+                  heading: t('items.form.stockSettingsHeading'),
+                })}
               </SectionHeading>
               {/* The Info tab's fields (B2), each with its fold (T26) */}
               <StockSettingsFields
@@ -1153,8 +1161,10 @@ export function NewItemDialog({
               )}
               {showTagsSection && (
                 <>
-                  <SectionHeading className="pt-2">
-                    {t('items.addDialog.tagsHeading')}
+                  <SectionHeading>
+                    {t('common.headingEveryLocation', {
+                      heading: t('items.addDialog.tagsHeading'),
+                    })}
                   </SectionHeading>
                   {tagsFailed ? (
                     <p className="text-sm text-foreground-muted">

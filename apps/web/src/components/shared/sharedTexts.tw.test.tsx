@@ -51,7 +51,7 @@ describe('shared components in a TW app', () => {
       />,
     )
     expect(screen.getByText('7 / 9 項使用中')).toBeInTheDocument()
-    expect(screen.getByText('2 項缺貨')).toBeInTheDocument()
+    expect(screen.getByText('2 項用罄')).toBeInTheDocument()
     expect(screen.getByText('3 項偏低')).toBeInTheDocument()
   })
 

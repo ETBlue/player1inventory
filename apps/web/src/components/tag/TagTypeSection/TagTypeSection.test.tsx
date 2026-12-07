@@ -1,7 +1,7 @@
 // The tag badges of one tag type (template fill form, plan task F.3).
 // Moved from the item Tags tab, which must behave exactly as before. The
 // "new" rows and the new tag type heading are for Add Item (task F.10).
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTagsWithDepth } from '@/hooks/useTags'
@@ -165,6 +165,17 @@ describe('TagTypeBadges', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Diet' }),
     ).toBeInTheDocument()
+  })
+
+  it('shows the tag type name in title case, but not the "new" mark', () => {
+    renderBadges({
+      heading: { names: { en: 'diet' }, color: TagColor.green, isNew: true },
+    })
+    const heading = screen.getByRole('heading', { level: 2, name: /diet new/ })
+    // The heading has no uppercase, so the name needs its own capitalize
+    expect(heading).not.toHaveClass('uppercase')
+    expect(within(heading).getByText('diet')).toHaveClass('capitalize')
+    expect(within(heading).getByText('new')).not.toHaveClass('capitalize')
   })
 
   it('shows no New Tag button without onAddTag', () => {

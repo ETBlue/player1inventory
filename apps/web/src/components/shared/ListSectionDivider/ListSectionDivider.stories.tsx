@@ -26,6 +26,6 @@ export const InactiveItemsSingular: Story = {
 
 export const NotStockedHere: Story = {
   args: {
-    children: '2 not stocked here',
+    children: '2 not stocked at this location',
   },
 }

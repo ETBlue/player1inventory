@@ -39,6 +39,13 @@ describe('QuickUpdateDialog — rendering', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('shows the location scope above the stock numbers', () => {
+    render(<Default />)
+    expect(
+      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+    ).toBeInTheDocument()
+  })
+
   it('shows Update heading in the dialog title', () => {
     render(<Default />)
     expect(screen.getByRole('heading', { name: /Update/i })).toBeInTheDocument()
@@ -254,7 +261,7 @@ describe('QuickUpdateDialog — stock settings row', () => {
   it('InactiveWithTarget shows the Active here switch off and the target kept', () => {
     render(<InactiveWithTarget />)
     expect(
-      screen.getByRole('switch', { name: 'Active here' }),
+      screen.getByRole('switch', { name: 'Active at this location' }),
     ).not.toBeChecked()
     expect(
       screen.getByRole('spinbutton', { name: 'Target quantity (gallon)' }),
@@ -263,7 +270,9 @@ describe('QuickUpdateDialog — stock settings row', () => {
 
   it('Default shows the Active here switch on', () => {
     render(<Default />)
-    expect(screen.getByRole('switch', { name: 'Active here' })).toBeChecked()
+    expect(
+      screen.getByRole('switch', { name: 'Active at this location' }),
+    ).toBeChecked()
   })
 
   it('hints explain what each stock setting does', () => {
@@ -363,7 +372,9 @@ describe('QuickUpdateDialog — stock settings stories', () => {
   it('Default shows the Stock settings section closed', () => {
     render(<Default />)
     expect(
-      screen.getByRole('button', { name: 'Stock settings' }),
+      screen.getByRole('button', {
+        name: 'Stock settings (applies to every location)',
+      }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByLabelText('Package Unit')).not.toBeInTheDocument()
   })
@@ -388,16 +399,18 @@ describe('QuickUpdateDialog — stock settings stories', () => {
     ).toBeInTheDocument()
   })
 
-  it('SettingsOpenOnPhone shows the household line and the Advanced section open', async () => {
+  it('SettingsOpenOnPhone shows the Advanced section, its heading with the scope', async () => {
     await SettingsOpenOnPhone.run()
+    // Since 2026-12-06 the heading does not fold: an h3, not a button
     expect(
-      await screen.findByText(
-        'These settings apply to every location in this household, not only this one.',
-      ),
+      await screen.findByRole('heading', {
+        level: 3,
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Advanced Stock Settings' }),
-    ).toHaveAttribute('aria-expanded', 'true')
+      screen.getByRole('switch', { name: /Track in measurement/ }),
+    ).toBeInTheDocument()
   })
 
   it('MeasurementNotConsumable shows the converted amounts of both locations', async () => {
@@ -426,7 +439,9 @@ describe('QuickUpdateDialog — confirm stories', () => {
     )
     // The changed field under its group heading (owner request 6)
     expect(
-      within(confirm).getByRole('heading', { name: 'Stock Settings' }),
+      within(confirm).getByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
     expect(within(confirm).getByRole('listitem')).toHaveTextContent(
       'Package Unit',

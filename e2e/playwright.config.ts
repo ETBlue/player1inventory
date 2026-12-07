@@ -129,6 +129,7 @@ const SERVERS_BY_PROJECT: Record<ProjectName, (typeof LOCAL_WEB_SERVER)[]> = {
 // them when `E2E_NEON_FULL=1` (`pnpm test:e2e:all:neon`, owner answer P10-A).
 const CLOUD_SPECS = [
   '**/item-management.spec.ts',
+  '**/back-scroll-position.spec.ts',
   '**/settings/tags.spec.ts',
   '**/settings/vendors.spec.ts',
   '**/settings/recipes.spec.ts',
@@ -206,6 +207,15 @@ const CLOUD_SPECS = [
   '**/bulk-edit-items.spec.ts',
   // Every tag count in one query, PR 1 (server, 2026-12-05). Cloud only, no browser.
   '**/item-counts-api.spec.ts',
+  // markStockChecked and setStockFreshDays on real SQL, MCP plan PR 1c
+  // (2026-12-07). Cloud only, no browser.
+  '**/stock-checked-api.spec.ts',
+  // The personal access tokens on real SQL, MCP plan PR 2a (2026-12-07). Cloud
+  // only, no browser.
+  '**/access-tokens-api.spec.ts',
+  // The read-only /mcp endpoint on real SQL, MCP plan PR 2b (2026-12-07). Cloud
+  // only, no browser.
+  '**/mcp-shopping-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -320,6 +330,9 @@ export default defineConfig({
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',
+        '**/stock-checked-api.spec.ts',
+        '**/access-tokens-api.spec.ts',
+        '**/mcp-shopping-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

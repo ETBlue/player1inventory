@@ -114,6 +114,13 @@ export interface FakeStock {
   // test (the row reads `undefined`, not `true`). `null` is refused, the way
   // Postgres refuses `NULL` on a `NOT NULL` column.
   isActive?: boolean
+  // When the amount was last stated (MCP design 2026-12-06, M1). Nullable,
+  // and OPTIONAL in the fake for the same reason as `isActive`: the fake
+  // applies no default, so a writer that forgets the key leaves it ABSENT
+  // (`undefined`), and a test can tell that from a written `null`. A value
+  // that is not a `Date` or `null` (an ISO string, say) is refused, the way
+  // Prisma refuses a string it cannot read as a date in a typed write.
+  lastCheckedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }
@@ -404,6 +411,19 @@ function checkIsActive(data: Record<string, unknown>): void {
   }
 }
 
+// `ItemStock.lastCheckedAt` is a `DateTime?`. The fake stores only a real
+// `Date` or `null`. A string is refused: a resolver that spread a raw ISO
+// string from its input into Prisma `data` must fail here, not pass with a
+// string in the store (task 1b.6, the import's `...quantities` trap).
+// `undefined` means "not mentioned".
+function checkLastCheckedAt(data: Record<string, unknown>): void {
+  const value = data.lastCheckedAt
+  if (value === undefined || value === null || value instanceof Date) return
+  throw new Error(
+    `ItemStock.lastCheckedAt must be a Date or null; got ${typeof value} ${JSON.stringify(value)}`,
+  )
+}
+
 function applyNumber(current: number, next: NumberWrite | undefined): number {
   if (next === undefined) return current
   return typeof next === 'number' ? next : current + next.increment
@@ -515,6 +535,8 @@ export function createStockFake() {
     if ('dueDate' in data) row.dueDate = (data.dueDate as Date | null) ?? null
     checkIsActive(data)
     if (data.isActive !== undefined) row.isActive = data.isActive as boolean
+    checkLastCheckedAt(data)
+    if (data.lastCheckedAt !== undefined) row.lastCheckedAt = data.lastCheckedAt as Date | null
     // `'key' in data` per field, not `data.key !== undefined`: the difference
     // between "the writer did not mention this column" and "the writer set it"
     // is the whole question for `itemId` and `locationId`. A resolver that
@@ -552,6 +574,7 @@ export function createStockFake() {
       throw new UniqueConstraintError(itemId, locationId)
     }
     checkIsActive(data)
+    checkLastCheckedAt(data)
     const now = new Date()
     const row = makeStock({
       id,
@@ -559,6 +582,10 @@ export function createStockFake() {
       locationId,
       // No default here: see `FakeStock.isActive`.
       ...(data.isActive !== undefined ? { isActive: data.isActive as boolean } : {}),
+      // No default either: see `FakeStock.lastCheckedAt`.
+      ...(data.lastCheckedAt !== undefined
+        ? { lastCheckedAt: data.lastCheckedAt as Date | null }
+        : {}),
       targetQuantity: (data.targetQuantity as number) ?? 0,
       refillThreshold: (data.refillThreshold as number) ?? 0,
       packedQuantity: (data.packedQuantity as number) ?? 0,
@@ -808,8 +835,10 @@ export function createStockFake() {
           }
         }
         // `applyUpdate` checks `isActive` per row; check it once here too, so
-        // a bad value is refused even when no row matches.
+        // a bad value is refused even when no row matches. The same for
+        // `lastCheckedAt`.
         checkIsActive(data)
+        checkLastCheckedAt(data)
         const rows = state.itemStocks.filter((s) => matchesStock(s, where, state.locations))
         for (const row of rows) applyUpdate(row, data)
         return { count: rows.length }

@@ -111,4 +111,111 @@ describe('useScrollRestoration', () => {
     // And a default of 0 is saved on unmount (no element to read scrollTop from)
     expect(sessionStorage.getItem('scroll-pos:/')).toBe('0')
   })
+
+  describe('a list that grows after the restore starts', () => {
+    // A container whose scrollTop is clamped to scrollHeight - clientHeight,
+    // like a real browser, and whose height the test can raise.
+    function makeClampingRef(clientHeight: number, scrollHeight: number) {
+      const el = document.createElement('div')
+      let top = 0
+      let height = scrollHeight
+      Object.defineProperty(el, 'clientHeight', { value: clientHeight })
+      Object.defineProperty(el, 'scrollHeight', { get: () => height })
+      Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (v: number) => {
+          top = Math.max(0, Math.min(v, height - clientHeight))
+        },
+      })
+      el.scrollTo = ((opts: ScrollToOptions) => {
+        el.scrollTop = opts.top ?? 0
+      }) as typeof el.scrollTo
+      const ref = createRef<HTMLElement>()
+      ref.current = el
+      const grow = (h: number) => {
+        height = h
+      }
+      return { ref, el, grow }
+    }
+
+    let frames: FrameRequestCallback[] = []
+    const runFrame = () => {
+      const now = frames
+      frames = []
+      for (const f of now) f(0)
+    }
+
+    beforeEach(() => {
+      frames = []
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        frames.push(cb)
+        return frames.length
+      })
+      vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    })
+
+    it('keeps trying while the list is too short, then lands on the saved position', () => {
+      // Given a saved position of 500, and a list only 300 px tall to scroll
+      sessionStorage.setItem('scroll-pos:/shopping', '500')
+      const { ref, el, grow } = makeClampingRef(400, 700)
+      const { result } = renderHook(() =>
+        useScrollRestoration('/shopping', ref),
+      )
+
+      // When the restore starts, the scroll is clamped at 300
+      act(() => result.current.restoreScroll())
+      expect(el.scrollTop).toBe(300)
+      act(runFrame)
+      expect(el.scrollTop).toBe(300)
+
+      // And the rows arrive a few frames later
+      grow(2000)
+      act(runFrame)
+
+      // Then the list lands on 500, and the loop stops
+      expect(el.scrollTop).toBe(500)
+      act(runFrame)
+      expect(frames).toHaveLength(0)
+    })
+
+    it('stops trying when the person scrolls up during the restore', () => {
+      // Given a restore clamped at the bottom of a short list
+      sessionStorage.setItem('scroll-pos:/shopping', '500')
+      const { ref, el, grow } = makeClampingRef(400, 700)
+      const { result } = renderHook(() =>
+        useScrollRestoration('/shopping', ref),
+      )
+      act(() => result.current.restoreScroll())
+      act(runFrame)
+
+      // When the person scrolls up, then the rows arrive
+      el.scrollTop = 100
+      grow(2000)
+      act(runFrame)
+
+      // Then the restore does not pull the list down again
+      expect(el.scrollTop).toBe(100)
+      expect(frames).toHaveLength(0)
+    })
+  })
+
+  it('saves the position of the last scroll event, also with no render after it', () => {
+    // Given a mounted list scrolled to 0
+    const scrollRef = makeScrollRef(0)
+    const { unmount } = renderHook(() =>
+      useScrollRestoration('/?groupBy=shelf', scrollRef),
+    )
+
+    // When the person scrolls to 420 (a scroll does not render the list)
+    const el = scrollRef.current as HTMLElement
+    el.scrollTop = 420
+    el.dispatchEvent(new Event('scroll'))
+
+    // And the list unmounts with no render in between
+    unmount()
+
+    // Then 420 is saved, not the 0 read in the last render
+    expect(sessionStorage.getItem('scroll-pos:/?groupBy=shelf')).toBe('420')
+  })
 })

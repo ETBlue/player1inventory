@@ -1,6 +1,7 @@
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   test,
 } from '@playwright/test'
@@ -36,12 +37,23 @@ import { TagsPage } from '../pages/settings/TagsPage'
 // | 6    | phone: `/settings` shows the bottom bar (Settings active) and no   |
 // |      | Back; General below it has Go back and no bar; Go back returns     |
 // |      | to `/settings` (owner request 2026-12-05)                          |
+// | 7, 9 | desktop / phone: the cart's gear opens the vendor page; Go back    |
+// |      | returns to the cart (owner request 2026-12-06)                     |
+// | 8, 10| desktop / phone: Cooking's gear opens the recipe list; the sidebar |
+// |      | Back (desktop) or Go back (phone) returns to Cooking               |
+// | 11,12| desktop / phone: the Shopping list's gear opens the vendor list;   |
+// |      | Back returns to `/shopping` with its sort                          |
+// | 13-16| 320 and 390 px phones: the cart, Cooking and Shopping list top     |
+// |      | bars stay on one line, the gear is the LAST control (right of Done |
+// |      | or the sort button, and next in the Tab order)                     |
+// | 17,18| 320 and 390 px phones: the item Tags, Vendors and Recipes tabs:    |
+// |      | the gear is right of Save, on one line, next in the Tab order      |
 //
 // Test 5 is real coverage, not only a smoke run: with the old fixed link to
 // the Locations list put back, the sidebar Back on the list finds the
 // location page as its opener and goes back there (measured 2026-11-30).
 //
-// Every test starts on `/?q=milk`, not on `/`. `/` is also the fallback of
+// Tests 1 to 4 start on `/?q=milk`, not on `/`. `/` is also the fallback of
 // the item page's Back, so a Back that lands on `/` could be the fallback.
 // Only the search string proves Back read the page history.
 //
@@ -53,6 +65,7 @@ const ITEM = 'item-milk'
 const TAG_TYPE = 'tagtype-category'
 const TAG_DAIRY = 'tag-dairy'
 const VENDOR_COSTCO = 'vendor-costco'
+const RECIPE_CEREAL = 'recipe-cereal'
 
 const DESKTOP = { width: 1280, height: 800 }
 const PHONE = { width: 390, height: 844 }
@@ -62,11 +75,26 @@ const FIXTURE: Fixture = {
   vendors: [{ id: VENDOR_COSTCO, name: 'Costco' }],
   tagTypes: [{ id: TAG_TYPE, name: 'Category', color: 'blue' }],
   tags: [{ id: TAG_DAIRY, name: 'Dairy', typeId: TAG_TYPE }],
-  items: [{ id: ITEM, name: 'Milk', tagIds: [TAG_DAIRY] }],
+  items: [
+    {
+      id: ITEM,
+      name: 'Milk',
+      tagIds: [TAG_DAIRY],
+      vendorIds: [VENDOR_COSTCO],
+    },
+  ],
   stocks: [{ itemId: ITEM, location: HOME }],
   shelves: [],
-  recipes: [],
+  recipes: [
+    {
+      id: RECIPE_CEREAL,
+      name: 'Cereal',
+      items: [{ itemId: ITEM, defaultAmount: 1 }],
+    },
+  ],
 }
+
+const CART_PATH = `/shopping/${VENDOR_COSTCO}`
 
 const ITEM_TAGS_PATH = `/items/${ITEM}/tags`
 
@@ -259,9 +287,10 @@ test.describe('on a desktop', () => {
     request,
     baseURL,
   }) => {
-    // In local mode the location page redirects to the list
-    // (routes/settings/household/locations/$id.tsx), so there is no page.
-    test.skip(baseURL !== CLOUD_WEB_URL, 'the location page is cloud only')
+    // Cloud only: the test opens "Home", the cloud name of the first
+    // location. (Until 2026-12-07 local mode had no location page; it has
+    // one now, with the name only.)
+    test.skip(baseURL !== CLOUD_WEB_URL, 'uses the cloud location "Home"')
 
     // Given the user opened Settings from a searched Pantry, then Locations,
     // then the page of Home
@@ -385,3 +414,304 @@ test.describe('on a phone', () => {
     await expect(bottomBar).toBeVisible()
   })
 })
+
+// The gear on the cart page and on Cooking (owner request 2026-12-06).
+// The cart page's gear opens the vendor's settings page (level 6); Cooking's
+// opens the recipe list (level 5). Back returns to the page it came from:
+// the cart is level 2 and Cooking level 1, both higher. Each Back target
+// differs from that page's own fallback (the Vendors list, the settings
+// menu), so landing on it proves Back read the page history.
+
+/** The cart page's gear (`shopping/$vendorId.tsx`, "Vendor settings"). */
+function cartGear(page: Page) {
+  return page.getByRole('link', { name: 'Vendor settings', exact: true })
+}
+
+/** Cooking's gear (`cooking.tsx`, `settings.recipes.manage`). */
+function cookingGear(page: Page) {
+  return page
+    .getByRole('main')
+    .getByRole('link', { name: 'Manage recipes', exact: true })
+}
+
+/** The top bar Done button of the cart and of Cooking (`common.done`). */
+function doneButton(page: Page) {
+  return page.getByRole('button', { name: 'Done', exact: true })
+}
+
+test.describe('the cart and Cooking gear, on a desktop', () => {
+  test.use({ viewport: DESKTOP })
+
+  test('user goes from a cart to its vendor settings and Back to the cart, on desktop', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Costco cart is open
+    await seed(page, request, baseURL)
+    await page.goto(CART_PATH)
+
+    // When the user presses the gear in the top bar
+    await cartGear(page).click()
+
+    // Then the Costco settings page shows
+    await expect
+      .poll(() => pathOf(page))
+      .toBe(`/settings/household/vendors/${VENDOR_COSTCO}`)
+
+    // When the user presses Go back there
+    await goBackButton(page).click()
+
+    // Then the cart shows again, not the Vendors list (the page's fallback)
+    await expect.poll(() => pathOf(page)).toBe(CART_PATH)
+    await expect(cartGear(page)).toBeVisible()
+  })
+
+  test('user goes from Cooking to the recipe list and Back to Cooking, on desktop', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Cooking is open
+    await seed(page, request, baseURL)
+    await page.goto('/cooking')
+    await expect(page.getByRole('checkbox', { name: 'Cereal' })).toBeVisible()
+
+    // When the user presses the gear in the top bar
+    await cookingGear(page).click()
+
+    // Then the recipe list shows
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/recipes')
+
+    // When the user presses the sidebar Back (the list has no Go back on a
+    // desktop)
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then Cooking shows again, not the settings menu (the list's fallback)
+    await expect.poll(() => pathOf(page)).toBe('/cooking')
+    await expect(cookingGear(page)).toBeVisible()
+  })
+})
+
+test.describe('the cart and Cooking gear, on a phone', () => {
+  test.use({ viewport: PHONE })
+
+  test('user goes from a cart to its vendor settings and Back to the cart, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Costco cart is open on a phone
+    await seed(page, request, baseURL)
+    await page.goto(CART_PATH)
+
+    // When the user presses the gear, then Go back on the vendor page
+    await cartGear(page).click()
+    await expect
+      .poll(() => pathOf(page))
+      .toBe(`/settings/household/vendors/${VENDOR_COSTCO}`)
+    await goBackButton(page).click()
+
+    // Then the cart shows again
+    await expect.poll(() => pathOf(page)).toBe(CART_PATH)
+    await expect(cartGear(page)).toBeVisible()
+  })
+
+  test('user goes from Cooking to the recipe list and Back to Cooking, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Cooking is open on a phone
+    await seed(page, request, baseURL)
+    await page.goto('/cooking')
+    await expect(page.getByRole('checkbox', { name: 'Cereal' })).toBeVisible()
+
+    // When the user presses the gear, then the list's own Go back
+    await cookingGear(page).click()
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/recipes')
+    await goBackButton(page).click()
+
+    // Then Cooking shows again
+    await expect.poll(() => pathOf(page)).toBe('/cooking')
+    await expect(cookingGear(page)).toBeVisible()
+  })
+})
+
+/** The Shopping list's gear (`shopping/index.tsx`, `settings.vendors.manage`). */
+function shoppingGear(page: Page) {
+  return page
+    .getByRole('main')
+    .getByRole('link', { name: 'Manage vendors', exact: true })
+}
+
+/** The Shopping list sorted by name, ascending: not the fallback sort. */
+const SHOPPING_SORTED = '/shopping?sort=alpha&dir=asc'
+
+test.describe('the Shopping list gear', () => {
+  test('user goes from the Shopping list to the vendor list and Back to Shopping, on desktop', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Shopping list, sorted by name
+    await page.setViewportSize(DESKTOP)
+    await seed(page, request, baseURL)
+    await page.goto(SHOPPING_SORTED)
+
+    // When the user presses the gear in the top bar
+    await shoppingGear(page).click()
+
+    // Then the vendor list shows
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/vendors')
+
+    // When the user presses the sidebar Back
+    await sidebar(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
+
+    // Then the Shopping list shows again, with its sort (the fallback would
+    // be the settings menu, or Shopping sorted by recent)
+    await expect.poll(() => pathOf(page)).toBe('/shopping')
+    await expect
+      .poll(() => new URL(page.url()).search)
+      .toBe('?sort=alpha&dir=asc')
+    await expect(shoppingGear(page)).toBeVisible()
+  })
+
+  test('user goes from the Shopping list to the vendor list and Back to Shopping, on mobile', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the Shopping list on a phone, sorted by name
+    await page.setViewportSize(PHONE)
+    await seed(page, request, baseURL)
+    await page.goto(SHOPPING_SORTED)
+
+    // When the user presses the gear, then the list's own Go back
+    await shoppingGear(page).click()
+    await expect.poll(() => pathOf(page)).toBe('/settings/household/vendors')
+    await goBackButton(page).click()
+
+    // Then the Shopping list shows again, with its sort
+    await expect.poll(() => pathOf(page)).toBe('/shopping')
+    await expect
+      .poll(() => new URL(page.url()).search)
+      .toBe('?sort=alpha&dir=asc')
+    await expect(shoppingGear(page)).toBeVisible()
+  })
+})
+
+// The gear is the LAST control of each top bar (owner request 2026-12-06):
+// after Cancel and Done on the cart and on Cooking, after the sort controls
+// on the Shopping list, after Save on the item Tags, Vendors and Recipes
+// tabs. Checked at the two phone widths.
+for (const width of [320, 390]) {
+  test.describe(`the top bar gear, on a ${width} px phone`, () => {
+    test.use({ viewport: { width, height: 640 } })
+
+    /**
+     * The gear and `before` (the control just before it) are fully on
+     * screen, on one line (their tops within 4 px). The gear is right of
+     * `before`, and Tab from `before` goes to the gear. The page does not
+     * scroll sideways.
+     */
+    async function expectGearLast(page: Page, gear: Locator, before: Locator) {
+      await expect(gear).toBeInViewport({ ratio: 1 })
+      await expect(before).toBeInViewport({ ratio: 1 })
+      const gearBox = await gear.boundingBox()
+      const beforeBox = await before.boundingBox()
+      if (!gearBox || !beforeBox) {
+        throw new Error('the gear or the control before it has no box')
+      }
+      expect(Math.abs(gearBox.y - beforeBox.y)).toBeLessThanOrEqual(4)
+      expect(gearBox.x).toBeGreaterThanOrEqual(
+        beforeBox.x + beforeBox.width - 1,
+      )
+      await before.focus()
+      await page.keyboard.press('Tab')
+      await expect(gear).toBeFocused()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width)
+    }
+
+    test(`user on a ${width} px phone sees the gear last, after Cancel and Done, on the cart and on Cooking`, async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Given the Costco cart with Milk in it, so Cancel and Done both show
+      await seed(page, request, baseURL)
+      await page.goto(CART_PATH)
+      await page.getByLabel('Add Milk').click()
+      await expect(page.getByLabel('Remove Milk')).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Cancel', exact: true }),
+      ).toBeVisible()
+
+      // Then the cart's top bar stays on one line, with the gear after Done
+      await expectGearLast(page, cartGear(page), doneButton(page))
+
+      // Given Cooking with Cereal checked, so Cancel and Done both show
+      await page.goto('/cooking')
+      await page.getByRole('checkbox', { name: 'Cereal' }).click()
+      await expect(
+        page.getByRole('button', { name: 'Cancel', exact: true }),
+      ).toBeVisible()
+
+      // Then Cooking's top bar stays on one line, with the gear after Done
+      await expectGearLast(page, cookingGear(page), doneButton(page))
+    })
+
+    test(`user on a ${width} px phone sees the gear last on the Shopping list`, async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Given the Shopping list
+      await seed(page, request, baseURL)
+      await page.goto('/shopping')
+
+      // Then its top bar stays on one line, with the gear after the sort
+      // direction button
+      await expectGearLast(
+        page,
+        shoppingGear(page),
+        page.getByRole('button', { name: /^(Asc|Desc)$/ }),
+      )
+    })
+
+    test(`user on a ${width} px phone sees the gear last, after Save, on the item Tags, Vendors and Recipes tabs`, async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      // Given Milk, which has the tag Dairy, the vendor Costco and is in the
+      // recipe Cereal
+      await seed(page, request, baseURL)
+      const item = new ItemPage(page)
+
+      for (const { tab, badge } of [
+        { tab: 'tags', badge: 'Dairy' },
+        { tab: 'vendors', badge: 'Costco' },
+        { tab: 'recipes', badge: 'Cereal' },
+      ] as const) {
+        // When the user opens the tab and presses its one badge, so Save
+        // turns on (a disabled Save cannot take the focus)
+        await page.goto(`/items/${ITEM}/${tab}`)
+        await page
+          .getByRole('button', { name: badge, exact: true, pressed: true })
+          .click()
+        const save = page.getByRole('button', { name: 'Save', exact: true })
+        await expect(save).toBeEnabled()
+
+        // Then the top bar stays on one line, with the gear after Save
+        await expectGearLast(page, item.getManageLink(tab), save)
+      }
+    })
+  })
+}

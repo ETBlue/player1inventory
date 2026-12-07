@@ -14,6 +14,10 @@ type Household {
   name: String!
   # The CALLER's role in this household, not a property of the household.
   role: HouseholdRole!
+  # How many days a stock status stays fresh (design 2026-12-06 MCP
+  # shopping, M5). 1 to 365, 1 by default. A stock row not checked for
+  # longer shows a label.
+  stockFreshDays: Int!
 }
 
 extend type Query {
@@ -27,6 +31,11 @@ extend type Mutation {
   # blank name, or one longer than 100 characters, is refused with the error
   # code BAD_USER_INPUT.
   renameHousehold(name: String!): Household!
+  # Household role `manager` or higher (MCP plan PR 1c, design section 7).
+  # A whole number from 1 to 365, else BAD_USER_INPUT with the reason
+  # STOCK_FRESH_DAYS_RANGE (a fraction is already refused by the Int type).
+  # The same value again writes nothing and sends no live event.
+  setStockFreshDays(days: Int!): Household!
   # Household role `owner` (households H6 task J.4, owner decision O38-A).
   # Deletes the household the caller acts in, with all its data, its people's
   # memberships, its invites and its activity log. Everyone loses access:

@@ -750,6 +750,48 @@ describe('Item stock tab', () => {
     )
   })
 
+  // Owner request 2026-12-06: the pager above the form names the location,
+  // so the form has no "At {location} (only this location)" heading.
+  it('user sees the location named by the pager, with no location heading in the form', async () => {
+    const user = userEvent.setup()
+
+    // Given an item stocked at My Home (the active location) and at Cabin
+    const cabin = await createLocation('Cabin')
+    const item = await createItem({
+      name: 'Milk',
+      targetUnit: 'package',
+      targetQuantity: 4,
+      packedQuantity: 2,
+      consumeAmount: 1,
+      tagIds: [],
+    })
+    await addItemToLocation(item.id, cabin.id)
+
+    renderStockTab(item.id)
+
+    // Then the form shows, the pager marks My Home, and no "At …" heading
+    // names it again
+    expect(await screen.findByLabelText(/^packed/i)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'My Home' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
+
+    // When the user pages to Cabin
+    await user.click(screen.getByRole('button', { name: /next location/i }))
+
+    // Then the pager marks Cabin, and still no "At …" heading
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Cabin' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    )
+    expect(screen.getByLabelText(/^packed/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
+  })
+
   it('saving on another location page writes to that location, not the active one', async () => {
     const user = userEvent.setup()
 
@@ -1269,7 +1311,9 @@ describe('Item stock tab', () => {
     expect(
       await screen.findByRole('button', { name: /add to location/i }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/not stocked here/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/not stocked at this location/i),
+    ).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /save/i }),
@@ -1683,7 +1727,7 @@ describe('Item stock tab', () => {
   // answers: a test that passed by reading the target would fail here.
   describe('the Active here switch', () => {
     const activeSwitch = () =>
-      screen.getByRole('switch', { name: 'Active here' })
+      screen.getByRole('switch', { name: 'Active at this location' })
     const barIsInactive = () =>
       document.body.querySelector('.bg-status-inactive-background-muted') !==
       null

@@ -114,13 +114,12 @@ describe('LocationList roles (households H5 task F.3)', () => {
     expect(
       screen.getByRole('button', { name: 'Delete Shed' }),
     ).toBeInTheDocument()
+    // No row has a Rename button, the organized Garage included (since
+    // 2026-12-07 the name is edited on the location page)
     expect(
-      screen.queryByRole('button', { name: 'Rename Shed' }),
-    ).not.toBeInTheDocument()
-    // The Garage, which the manager organizes, can be renamed
-    expect(
-      screen.getByRole('button', { name: 'Rename Garage' }),
+      screen.getByRole('button', { name: 'Delete Garage' }),
     ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Rename / })).toBeNull()
   })
 
   it('user of a screen reader hears "Your role:" before the role and before No access', () => {
@@ -143,9 +142,7 @@ describe('LocationList roles (households H5 task F.3)', () => {
     expect(
       screen.getAllByRole('button', { name: /^Drag to reorder / }),
     ).toHaveLength(2)
-    expect(
-      screen.getByRole('button', { name: 'Rename Kitchen' }),
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Rename / })).toBeNull()
   })
 
   it('SortedByName has Delete but no drag handle', () => {

@@ -774,9 +774,12 @@ export function ItemForm({
           {/* Stock SETTINGS — global to the item. How it is packaged,
               measured, expires and is consumed does not vary by location, so
               it lives on the Info tab; the Stock tab holds only the
-              per-location numbers. */}
-          <SectionHeading as="h2" className="pt-2">
-            {t('items.form.stockSettingsHeading')}
+              per-location numbers. The heading says so (owner request
+              2026-12-06), like the bulk edit and quick edit dialogs. */}
+          <SectionHeading as="h2">
+            {t('common.headingEveryLocation', {
+              heading: t('items.form.stockSettingsHeading'),
+            })}
           </SectionHeading>
 
           <StockSettingsFields
@@ -829,8 +832,10 @@ export function ItemForm({
               expiry. The values stay in the form and are saved unchanged. */}
           {consumable && (
             <>
-              <SectionHeading as="h2" className="pt-2">
-                {t('items.form.advancedStockSettingsHeading')}
+              <SectionHeading as="h2">
+                {t('common.headingEveryLocation', {
+                  heading: t('items.form.advancedStockSettingsHeading'),
+                })}
               </SectionHeading>
 
               <MeasurementFields
@@ -876,6 +881,9 @@ export function ItemForm({
 
       {showStock && (
         <div className="space-y-2">
+          {/* No "At {location}" heading here (owner request 2026-12-06): on
+              the Stock tab the location pager right above the form already
+              names the location, so the heading said it twice. */}
           {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
               Expires on (date mode only) → progress bar → Target Quantity →
               Refill When Below → Active here. Active here is the last row,

@@ -36,7 +36,12 @@ pnpm design:build      # Build design guide to apps/design/dist/
 pnpm design:preview    # Preview built design guide locally
 pnpm spec:build        # Build the living spec sites from the test reports on disk (spec-dist/, spec-dist-dev/)
 pnpm spec:publish      # Run all tests, build, and upload both spec sites to Cloudflare Pages
-pnpm test:spec         # Test the spec site scripts in scripts/spec/ (node --test)
+pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
+pnpm gate              # THE gate: checks picked by the changed files (--plan, --full, --base)
+pnpm gate:test         # Heavy runs through the machine-wide lock (scripts/heavy.sh):
+pnpm gate:build        #   gate:test, gate:build, gate:storybook, gate:typecheck,
+pnpm gate:e2e <args>   #   gate:e2e, gate:e2e:all, gate:e2e:all:neon
+pnpm gate:status       # Who holds the heavy-run lock, or "free"
 ```
 
 ## Tech Stack
@@ -188,7 +193,8 @@ then reads the caller's role through `tx`.
 that `where` matches, so a household holding only data of an unnamed model would be
 deleted. `householdFake` throws on a key it does not model; a test that `extend`s the world
 with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
-`OwnershipOffer` and `LocationPreference` are left out on purpose.)
+`OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
+An access token is one person's key, not household data: MCP plan PR 2a.)
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -270,6 +276,26 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
 - E2E: prove "an event did not arrive" by counting socket messages, not by looking at the
   page. A warm-up must wait for its own refetch. Helpers: `e2e/helpers/liveSocket.ts`.
 
+## MCP (cloud)
+
+> **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. Design:
+> `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
+
+A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
+(`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
+`apps/server/src/lib/mcp/`.
+
+- **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
+  `webhookRouteOrder.test.ts` checks it.
+- **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
+- **Tools read only through `runQuery`**, which refuses any document that is not a `query`.
+  Every role check is the existing resolver's check. No tool reads Prisma. Add a document to
+  `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
+- **The token's household is pinned** on `requestCache.householdId` (`mcpContext`). The pin
+  holds only because the MCP runs only queries.
+- **The rate limit is per process**, like the live event bus: move it to a shared store
+  before a second Railway instance.
+
 ## Project Structure
 
 ```
@@ -323,7 +349,7 @@ Entity names are displayed in title case using Tailwind's `capitalize` class (`t
 
 **Applies to:** item names, tag names, recipe names — in list cards, detail page headers, name input fields, and tag type dropdowns.
 
-**Vendor, location and household names are excluded** — all three are user-specified and may use intentional casing (e.g. "iHerb", "7-Eleven", "my Garage", "the Lin home"). Their displays render names as stored. Vendor badges (in `ItemCard` and the item vendors tab) explicitly add `normal-case` to override the Badge component's built-in `capitalize`. Location names carry no `capitalize` anywhere — `LocationSwitcher` (both variants and its dropdown) and `LocationList` (row label and drag overlay) all render them as stored. Household names (cloud only, since households H3a task 3.13) carry none either: `HouseholdLabel` (the sidebar 🏠 link, the household sidebar heading, the mobile settings accordion trigger) and `HouseholdNameCard` render them as stored. The household page title is "General" since 2026-11-23, not the name. Three tests check that no ancestor has `capitalize` (`Sidebar.cloud.test.tsx`: the 🏠 link; `routes/settings/household/index.cloud.test.tsx`: the sidebar heading and, since 2026-11-23, the name card's text for a manager instead of the page title).
+**Vendor, location and household names are excluded** — all three are user-specified and may use intentional casing (e.g. "iHerb", "7-Eleven", "my Garage", "the Lin home"). Their displays render names as stored. Vendor badges (in `ItemCard` and the item vendors tab) explicitly add `normal-case` to override the Badge component's built-in `capitalize`. Location names carry no `capitalize` anywhere — `LocationSwitcher` (both variants and its dropdown), `LocationList` (row label and drag overlay), and the location page's heading and `LocationNameField` (since 2026-12-07) all render them as stored. Household names (cloud only, since households H3a task 3.13) carry none either: `HouseholdLabel` (the sidebar 🏠 link, the household sidebar heading, the mobile settings accordion trigger) and `HouseholdNameCard` render them as stored. The household page title is "General" since 2026-11-23, not the name. Three tests check that no ancestor has `capitalize` (`Sidebar.cloud.test.tsx`: the 🏠 link; `routes/settings/household/index.cloud.test.tsx`: the sidebar heading and, since 2026-11-23, the name card's text for a manager instead of the page title).
 
 **Already covered by Badge base class:** tag badges and recipe badges. Vendor badges override with `normal-case`.
 
@@ -343,6 +369,11 @@ subagent's report is what the main session repeats to the user, and what later
 becomes the PR description — so a report missing its traps or its known gaps loses
 them for good. The brief should also ask, explicitly, what the plan got wrong: an
 agent that silently works around a bad instruction leaves the next one to hit it.
+A brief for a UI change also asks for before and after screenshots, saved in the
+scratchpad, with full paths in the report (see *Screenshots go IN the PR description*).
+The brief must also say: run heavy commands (full test suite, build, Storybook build,
+type-check, E2E) only through the lock (`pnpm gate:*`, see *Verification Gate*).
+Briefs tell the agent to finish with `pnpm gate` (not a hand-written list of commands).
 
 ### Third-Party Libraries
 
@@ -441,23 +472,93 @@ This applies even when the fix seems obvious. The test serves as a regression gu
 > server `scripts/` pass, the esbuild bundle), Biome history, test counts over time, E2E
 > timings and the phantom-failure incidents.
 
-After each implementation phase (each numbered step in an implementation plan), run the full quality gate. **Each command must be run with an explicit path** — do not rely on `cd` persisting between Bash tool calls:
+After each implementation phase (each numbered step in an implementation plan), run
+**`pnpm gate`** from the repo root (owner rule, 2026-12-07). It picks the checks by WHICH
+files changed, never by the size of the PR, prints the plan, then runs it. It stops at
+the first failed step and names it. Every heavy step goes through the lock (below).
 
 ```bash
-pnpm lint                                  # ROOT, not apps/web: web src + e2e/ (see below)
-pnpm build 2>&1 | tee /tmp/p1i-build.log   # FULL build from repo root: codegen + web (tsc -b && vite) + server (tsc + esbuild bundle + start check) + e2e/ type-check
-(cd apps/web && pnpm build-storybook)
-pnpm check                                 # ROOT, not apps/web: web src + e2e/ (see below)
-grep 'TS6385' /tmp/p1i-build.log && echo "FAIL: deprecated imports found" || echo "OK: no deprecated imports"
-pnpm test                                        # BOTH suites — web + server, run from the repo root
+pnpm gate                     # files changed against origin/develop: decide, print the plan, run it
+pnpm gate --plan              # print the plan only
+pnpm gate --full              # the full gate, whatever changed
+pnpm gate --base origin/main  # a release PR: ALWAYS the full gate + pnpm test:e2e:all
 ```
+
+| What changed | Checks (`pnpm lint` and `pnpm check` always run) |
+|---|---|
+| Only docs (`*.md`, `docs/**`) | nothing more. `apps/design/**`: `pnpm design:build` |
+| Web files only | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the 3 tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed |
+| Server files only | server tests, server build (type-check, esbuild bundle, start check) |
+| `e2e/**` only | `pnpm typecheck:e2e` |
+| `scripts/**` only | `pnpm test:spec` |
+| Anything shared, or a path no rule knows | the FULL gate (the block below) |
+
+- **Shared means:** `packages/**`, the GraphQL schema and documents, `apps/server/prisma/**`,
+  any `package.json`, `pnpm-lock.yaml`, `apps/web/src/test/**`, `apps/web/src/i18n/**`,
+  generated files, and every config (`tsconfig*.json`, `vite`/`vitest` configs, Biome,
+  `codegen.ts`, `.husky/**`, `.storybook/**`). The list is the `RULES` table at the top of
+  `scripts/gate.mjs`. Edit it there. Mixed changes run the union of their tiers.
+- Changed files = the branch commits (`<base>...HEAD`) + uncommitted edits + untracked
+  files. A rename counts both paths.
+- **E2E is still yours to run.** The script prints a list of spec files (the changed ones,
+  those whose name shares a word with a changed file, and `a11y.spec.ts` when UI changed).
+  It is a hint. Run the spec files you touched with `pnpm gate:e2e <files> --project=local`
+  (and `cloud`), as described under *E2E in the gate*.
+- **A PR into `main` always runs the full gate and `pnpm gate:e2e:all`.**
+- The pre-push hook runs the same script with `--pre-push` (see below).
+
+The full gate, what `pnpm gate` runs for the full tier. **Each command must be run with an explicit path** — do not rely on `cd` persisting between Bash tool calls:
+
+```bash
+pnpm lint                                       # ROOT, not apps/web: web src + e2e/ (see below)
+pnpm gate:build 2>&1 | tee /tmp/p1i-build.log   # FULL build from repo root, under the lock: codegen + web (tsc -b && vite) + server (tsc + esbuild bundle + start check) + e2e/ type-check
+pnpm gate:storybook                             # pnpm --filter web build-storybook, under the lock
+pnpm check                                      # ROOT, not apps/web: web src + e2e/ (see below)
+grep 'TS6385' /tmp/p1i-build.log && echo "FAIL: deprecated imports found" || echo "OK: no deprecated imports"
+pnpm gate:test                                  # BOTH suites — web + server, from the repo root, under the lock
+```
+
+**Heavy runs take one lock for the whole machine** (owner rule, 2026-12-07). Often 3 or 4
+agents run in their own worktrees at once. When they all ran the gate together, the load
+average reached 60 to 200 and tests in untouched files failed at random.
+
+| Kind | Commands | Lock |
+|---|---|---|
+| Light | one test file (`pnpm --filter web exec vitest run <file>`), a mutation check, lint or check of a few files, `pnpm lint`, `pnpm check` | none: run it freely |
+| Heavy | the full `pnpm test` / `test:web` / `test:server`, `pnpm build`, `build-storybook`, `pnpm typecheck`, every `pnpm test:e2e*` | `scripts/heavy.sh <command>` or `pnpm gate:*` |
+
+- **Never run a heavy command outside the lock.** Use `pnpm gate:test`, `gate:build`,
+  `gate:storybook`, `gate:typecheck`, `gate:e2e <args>`, `gate:e2e:all`,
+  `gate:e2e:all:neon`, or `scripts/heavy.sh <any command>`.
+- The script waits until no other heavy run holds the lock, runs the command and passes
+  its exit code through. It frees the lock when the command ends, fails, or is stopped
+  with Ctrl-C or `kill`.
+- While it waits, it prints one line every 30 s: who holds the lock (pid, command,
+  worktree, minutes). It gives up after 90 min with exit code `75`
+  (`P1I_HEAVY_TIMEOUT_MIN` changes it). A Bash tool call may time out first: run a long
+  gate in the background.
+- `pnpm gate:status` (`scripts/heavy.sh --status`) prints who holds the lock, or `free`.
+- The lock is the directory `~/.cache/p1i/heavy.lock`, shared by every worktree and
+  session of this user. A lock whose process is gone is taken over, with a message.
+  **Never delete the lock of a live run by hand.**
+- **The pre-push hook runs `scripts/gate.mjs --pre-push`** and so takes the same lock: a
+  `git push` may wait for another worktree's run. When the pushed commit is the checked-out
+  `HEAD`, it uses the tier of the files changed against `origin/develop`. A push to `main`,
+  a push of another commit, or an empty stdin runs the full checks. In the hook the full
+  tier is `lint`, `check`, `typecheck`, `test` (not the builds), and Storybook, the design
+  guide build and `test:e2e:all` are left out with a note: run `pnpm gate` before you push.
+- Inside a heavy run, a nested `scripts/heavy.sh` runs at once (`P1I_HEAVY_LOCK_HELD=1`),
+  so `pnpm gate:e2e:all` cannot wait for itself.
+- Both Vitest configs read an optional worker cap, `P1I_VITEST_MAX_WORKERS` (`4` or
+  `50%`). `scripts/heavy.sh` does not set it: on 2026-12-07 a 50% cap was slower in two
+  pairs of runs (810 s against 453 s, 509 s against 188 s). Without it Vitest uses all cores but one.
 
 | Command | What it covers | The wrong form |
 |---|---|---|
 | root `pnpm lint` | `apps/web/src` and `e2e/` | `(cd apps/web && pnpm lint)` skips `e2e/` |
 | root `pnpm check` | lint, format and import order in `apps/web/src` and `e2e/` | the web-only form skips `e2e/`; `pnpm lint` does not check format |
 | root `pnpm build` | `pnpm codegen`; web `tsc -b` plus `tsc -p tsconfig.test.json` (every test and story file); server `prisma generate`, `tsc` for `src` and `scripts/`, the esbuild bundle and the start check (`scripts/check-start.mjs`); `pnpm typecheck:e2e`. It mirrors the Cloudflare production build | `(cd apps/web && pnpm build)` skips codegen, the server and `e2e/` |
-| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec`). `.husky/pre-push` runs it too | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
+| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`, which include `scripts/heavy.sh` and the hook; about 40 s, mostly waiting). `.husky/pre-push` runs it too for the full tier, under the lock | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
 
 **Rules:**
 - If any command fails → stop and fix all errors before proceeding to the next step
@@ -520,6 +621,10 @@ pnpm test                                        # BOTH suites — web + server,
 - **A PR into `develop` does not run the whole suite.** Its final phase runs the spec files
   of the areas it touched, by path, plus `a11y.spec.ts` when it changed UI: `local`, and
   `cloud` for files in the cloud list.
+- **E2E is a heavy run: start it through the lock** (`pnpm gate:e2e <paths> --project=local`,
+  `pnpm gate:e2e:all`). Only one E2E run can happen per machine: the four ports and the
+  cloud test databases are shared by all worktrees (`e2e/CLAUDE.md`). The lock replaces
+  checking the ports by hand.
 - **Do not run the bare `pnpm test:e2e` as a gate.** It runs all projects at once, starves
   the machine and reports failures nobody caused. Run one project per invocation.
   `--workers=N` does nothing (`workers: 1`, `fullyParallel: false`).
@@ -749,7 +854,7 @@ cp apps/server/.env    .worktrees/<name>/apps/server/.env
   Prefer `git ls-files`; otherwise exclude `.worktrees/`, `node_modules`, `storybook-static`
   and `.git`. After a bulk edit, check `git status` in each worktree and `git diff -U0`.
 - **Only one E2E suite can run per machine** — the ports are shared across all worktrees.
-  See `e2e/CLAUDE.md`.
+  Start E2E with `pnpm gate:e2e` so it waits for the heavy-run lock. See `e2e/CLAUDE.md`.
 - `.worktrees/` must be in `.gitignore`. Cleanup: `git worktree remove .worktrees/<feature-xxx>`.
 - Git worktrees are not supported in GitHub Desktop.
 
@@ -1096,6 +1201,22 @@ them all in the heading, for example `### App UI (household owner, manager)`.
   put it in the "after" cell too, and say why it was worth it.
 - "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
   nothing. *Positioning* says which has happened.
+
+**Screenshots go IN the PR description** (owner rule, 2026-12-07). A PR that changes what
+a person sees puts its before and after screenshots in *Before and after*, next to the row
+they show. A small table with `Before | After` columns is easiest to read.
+
+- **Which:** phone width (390 px) at least. EN and TW when text changed. Dark mode when
+  colours changed. Desktop when the layout changed there.
+- **Who:** the agent that builds the change saves them in its scratchpad and names the full
+  paths in its report. Whoever opens the PR uploads them and pastes the printed lines:
+  `scripts/pr-screenshots.sh <branch name with / as -> <file>...`
+- **How it works:** GitHub has no API to attach an image to a PR body. The script commits
+  the images to the orphan branch `pr-screenshots` (images only, never merged) and prints
+  one Markdown image line per file, pinned to the commit sha. `.husky/pre-push` skips its
+  checks for a push of only that branch.
+- **Only test or demo data.** The repo is public, and the branch keeps every image
+  forever, even after the PR closes.
 
 **The four lists of *Implementation* are split by problem type.** Under *Problems and
 solutions*, *Bugs found and fixed*, *Traps discovered and avoided* and *Known gaps*, give

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApolloServer } from '@apollo/server'
+import { type ChangeEvent, liveEvents } from '../lib/liveEvents.js'
 import { typeDefs } from '../schema/index.js'
 import { resolvers } from '../resolvers/index.js'
 import type { Context } from '../context.js'
@@ -60,8 +61,8 @@ function seed(callerRole: HouseholdRole = 'owner') {
   const otherRole: HouseholdRole = callerRole === 'owner' ? 'manager' : 'owner'
   world.seedHouseholds({
     households: [
-      { ...householdRow('hh-2', 'stranger'), name: 'Stranger Home' },
-      { ...householdRow('hh-1', hh1Owner), name: 'Our Home' },
+      { ...householdRow('hh-2', 'stranger'), name: 'Stranger Home', stockFreshDays: 9 },
+      { ...householdRow('hh-1', hh1Owner), name: 'Our Home', stockFreshDays: 3 },
     ],
     householdMembers: [
       householdMemberRow('hh-2', 'stranger', 'owner'),
@@ -74,6 +75,11 @@ function seed(callerRole: HouseholdRole = 'owner') {
 
 const READ = `query { household { id name role } }`
 const RENAME = `mutation Rename($name: String!) { renameHousehold(name: $name) { id name role } }`
+const READ_FRESH = `query { household { id stockFreshDays } }`
+const SET_FRESH = `mutation SetFresh($days: Int!) { setStockFreshDays(days: $days) { id name role stockFreshDays } }`
+
+const freshDaysOf = (id: string) =>
+  world.households.state.households.find((h) => h.id === id)?.stockFreshDays
 
 beforeEach(() => {
   seed()
@@ -119,6 +125,21 @@ describe('household', () => {
     // Then first sign-in made it, and they own it
     expect(res.errors).toBeUndefined()
     expect(res.data?.household).toMatchObject({ name: "New's Household", role: 'owner' })
+
+    // And its stock status stays fresh for 1 day. `householdFake` applies no
+    // default, so this is 1 only because first sign-in writes it.
+    const fresh = await run(READ_FRESH, {}, 'user-new')
+    expect(fresh.errors).toBeUndefined()
+    expect(fresh.data?.household).toMatchObject({ stockFreshDays: 1 })
+  })
+
+  it('user sees how many days the stock status stays fresh in their household', async () => {
+    // Given hh-1 keeps it for 3 days and the stranger's hh-2 for 9
+
+    const res = await run(READ_FRESH)
+
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.household).toEqual({ id: 'hh-1', stockFreshDays: 3 })
   })
 
   it('a signed-out request is refused', async () => {
@@ -211,5 +232,116 @@ describe('renameHousehold', () => {
 
     expect(errorCode(res)).toBe('BAD_USER_INPUT')
     expect(nameOf('hh-1')).toBe('Our Home')
+  })
+})
+
+// ── setStockFreshDays (MCP plan PR 1c, task 1c.3; design section 7) ──
+//
+// hh-1 starts at 3 days, the stranger's hh-2 at 9. Each test reads the live
+// events on the default bus, so "no write" and "no event" are both checked.
+describe('setStockFreshDays', () => {
+  let seen: ChangeEvent[] = []
+  let unsubscribe: () => void = () => undefined
+
+  beforeEach(() => {
+    seen = []
+    unsubscribe = liveEvents.subscribe((event) => {
+      seen.push(event)
+    })
+  })
+
+  afterEach(() => {
+    unsubscribe()
+  })
+
+  it.each(['owner', 'manager'] as const)(
+    'household %s can set how many days the stock status stays fresh',
+    async (role) => {
+      // Given the caller is a `role` of hh-1, which keeps it for 3 days
+      seed(role)
+
+      // When they set 7 days
+      const res = await run(SET_FRESH, { days: 7 })
+
+      // Then hh-1 keeps it for 7 days, the answer says so, and hh-2 does not change
+      expect(res.errors).toBeUndefined()
+      expect(res.data?.setStockFreshDays).toEqual({ id: 'hh-1', name: 'Our Home', role, stockFreshDays: 7 })
+      expect(freshDaysOf('hh-1')).toBe(7)
+      expect(freshDaysOf('hh-2')).toBe(9)
+      // And one CATALOG event for hh-1 (the web refetches GetHousehold on it)
+      expect(seen).toEqual([{ kind: 'CATALOG', householdId: 'hh-1', locationId: null }])
+    },
+  )
+
+  it('household member cannot set how many days the stock status stays fresh', async () => {
+    seed('member')
+
+    const res = await run(SET_FRESH, { days: 7 })
+
+    expect(errorCode(res)).toBe('FORBIDDEN')
+    expect(freshDaysOf('hh-1')).toBe(3)
+    expect(seen).toEqual([])
+  })
+
+  it('household member is refused even for a value out of range', async () => {
+    // The role check comes before the range check, as in renameHousehold.
+    seed('member')
+
+    const res = await run(SET_FRESH, { days: 0 })
+
+    expect(errorCode(res)).toBe('FORBIDDEN')
+  })
+
+  it.each([0, -1, 366])('user cannot set %s days', async (days) => {
+    const res = await run(SET_FRESH, { days })
+
+    expect(errorCode(res)).toBe('BAD_USER_INPUT')
+    expect(res.errors?.[0]?.extensions?.reason).toBe('STOCK_FRESH_DAYS_RANGE')
+    expect(freshDaysOf('hh-1')).toBe(3)
+    expect(seen).toEqual([])
+  })
+
+  it('user can set 1 day and 365 days, the two ends of the range', async () => {
+    expect((await run(SET_FRESH, { days: 1 })).errors).toBeUndefined()
+    expect(freshDaysOf('hh-1')).toBe(1)
+    expect((await run(SET_FRESH, { days: 365 })).errors).toBeUndefined()
+    expect(freshDaysOf('hh-1')).toBe(365)
+  })
+
+  it('user cannot set a fraction of a day: the Int type refuses it before the resolver', async () => {
+    const res = await run(SET_FRESH, { days: 1.5 })
+
+    expect(errorCode(res)).toBe('BAD_USER_INPUT')
+    expect(freshDaysOf('hh-1')).toBe(3)
+    expect(seen).toEqual([])
+  })
+
+  it('the same value again writes nothing and sends no event', async () => {
+    // Watched on `household.update`. Not on `updatedAt`: the household lock
+    // (`lockHouseholds`, lib/household.ts) itself writes `updatedAt`.
+    const update = vi.spyOn(prisma.household, 'update')
+    try {
+      const res = await run(SET_FRESH, { days: 3 })
+
+      expect(res.errors).toBeUndefined()
+      expect(res.data?.setStockFreshDays).toMatchObject({ id: 'hh-1', stockFreshDays: 3 })
+      expect(update).not.toHaveBeenCalled()
+      expect(seen).toEqual([])
+
+      // Control: a new value does call it, so the spy watches the right client
+      await run(SET_FRESH, { days: 4 })
+      expect(update).toHaveBeenCalledTimes(1)
+    } finally {
+      update.mockRestore()
+    }
+  })
+
+  it('user who owns another household sets only their own', async () => {
+    const res = await run(SET_FRESH, { days: 30 }, 'stranger')
+
+    expect(res.errors).toBeUndefined()
+    expect(freshDaysOf('hh-2')).toBe(30)
+    expect(freshDaysOf('hh-1')).toBe(3)
+    expect(seen).toEqual([{ kind: 'CATALOG', householdId: 'hh-2', locationId: null }])
   })
 })

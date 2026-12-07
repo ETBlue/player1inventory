@@ -65,9 +65,28 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 |---|---|---|
 | Pantry list (`/`) | location switcher, view toggle, Add | sort … search, Select |
 | shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), settings link | sort … search, Select |
-| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done | sort … search |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, settings link (not on the "No vendor" cart) | sort … search |
 | Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar; its title is an [entity switcher](/patterns/entity-switcher/) | sort … search |
-| Cooking | location switcher, serving count, Cancel, Done | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Cooking | location switcher, serving count, Cancel, Done, settings link (to the recipe list) | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
+
+### The settings button is always the right-most control
+
+**A settings button in a top bar is always the right-most control of row 1.** It comes after Cancel, Done, Add, Save and every other action. So a person finds it in the same place on every page, and Tab reaches it last. Where Save itself goes: [Forms › Save in the top bar](/patterns/forms/#save-in-the-top-bar).
+
+| Page | Settings button | Goes to |
+|---|---|---|
+| Pantry shelf, vendor and recipe group lists (`/?groupBy=…`) | **Manage shelves**, **Manage vendors**, **Manage recipes** | the Settings list of that kind |
+| Pantry shelf, vendor and recipe views (`/?groupBy=…&id=…`) | **Shelf settings**, **Vendor settings**, **Recipe settings** (not on the unsorted pages) | that shelf's, vendor's or recipe's settings page |
+| Shopping (`/shopping`) | **Manage vendors** | the vendor list |
+| a shopping cart (`/shopping/$vendorId`) | **Vendor settings** (not on the "No vendor" cart) | the vendor's settings page |
+| Cooking (`/cooking`) | **Manage recipes** | the recipe list |
+| an item's Tags, Vendors and Recipes tabs (`/items/$id/tags`, `/vendors`, `/recipes`) | **Manage tags**, **Manage vendors**, **Manage recipes**, after **Save** | the Settings list of that kind |
+
+- An icon button (`Settings` icon) with its name in `aria-label`. The Pantry group lists also show the text from `lg` up.
+- Every role sees it. The settings pages are read-only for a household member.
+- In code: put it last in `row1` (or last in the `Toolbar`). When the row has no action that fills the space, put a `flex-1` spacer (or the `flex-1` title) before it, so it sits at the right edge.
+- Checked at 320 px and 390 px in `e2e/tests/settings-link-back.spec.ts`: the button is on screen, on the same line, right of the control before it, and next in the Tab order.
 
 **The title of an entity page is an entity switcher.** On a shelf, vendor or recipe view and on a cart, the name in row 1 opens the other entities of the same kind, in the order of the list. See [Entity Switcher](/patterns/entity-switcher/).
 

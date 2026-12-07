@@ -18,10 +18,11 @@ import {
 import { watchUnhandledRejections } from '@/test/unhandledRejections'
 
 // A failed location save, in CLOUD mode
-// (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md): Add and
-// Rename on the locations page, and Add on the empty "no locations" screen
+// (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md): Add on the
+// locations page, and Add on the empty "no locations" screen
 // (`NoLocationsGate`), which shows only in cloud mode. The delete and reorder
-// refusals are in `index.cloud.test.tsx`.
+// refusals are in `index.cloud.test.tsx`. A refused rename is on the location
+// page since 2026-12-07: `$id.cloud.test.tsx`, *the name*.
 vi.mock('@/generated/graphql', async (importOriginal) => {
   const { stubGeneratedHooks } = await import('@/test/cloudServerStub')
   return stubGeneratedHooks(await importOriginal())
@@ -98,28 +99,6 @@ describe('Locations - a failed cloud save', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /^add$/i })).toBeEnabled(),
     )
-  })
-
-  it('user sees a message when the server refuses a location rename, and the dialog keeps the name', async () => {
-    const user = userEvent.setup()
-    // Given a server that refuses the rename
-    cloudServer.failing.add('useUpdateLocationMutation')
-    renderAt('/settings/household/locations')
-
-    // When the user renames Cloud Garage to "Studio"
-    const main = await screen.findByRole('main')
-    await user.click(
-      await within(main).findByRole('button', { name: /rename cloud garage/i }),
-    )
-    const input = await screen.findByLabelText('Name')
-    await user.clear(input)
-    await user.type(input, 'Studio')
-    await user.click(screen.getByRole('button', { name: /save/i }))
-
-    // Then the write was sent, a message shows, and the dialog keeps the name
-    await expectSaveFailedAndNoRejection()
-    expect(cloudServer.calls.useUpdateLocationMutation).toHaveLength(1)
-    expect(screen.getByLabelText('Name')).toHaveValue('Studio')
   })
 
   it('user sees a message when the server refuses a location made from the empty screen', async () => {

@@ -214,7 +214,7 @@ function seed(options: {
     id,
     name: `${id} name`,
     ownerId,
-    ownerGoneAt: null,
+    ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T,
     updatedAt: T,
   })
@@ -900,7 +900,7 @@ function seedTwoHouseholds() {
     id,
     name: `${id} name`,
     ownerId,
-    ownerGoneAt: null,
+    ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T,
     updatedAt: T,
   })

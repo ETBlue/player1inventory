@@ -15,6 +15,7 @@ import {
   UNSORTED_GROUP_ID,
   usePantryVendorGroups,
 } from '@/hooks/usePantryGroups'
+import { useListScrollRestoration } from '@/hooks/useScrollRestoration'
 import {
   getGroupPackTotals,
   isEmptyStock,
@@ -29,6 +30,10 @@ export function VendorGroupView() {
   const displayName = useDisplayName()
   const navigate = useNavigate()
   const { isLoading, entries, getItems } = usePantryVendorGroups()
+  // Keeps the list where it was when a vendor view's Back (or the
+  // browser Back) brings the person here again. The container mounts only
+  // after loading, so the restore waits for `!isLoading`.
+  const scrollRef = useListScrollRestoration('pantry-group:vendor', !isLoading)
 
   const getItemCount = (vendorId: string) => getItems(vendorId).length
 
@@ -178,7 +183,11 @@ export function VendorGroupView() {
           </Button>
         </Toolbar>
       </div>
-      <div className="overflow-y-auto flex flex-col gap-px">
+      <div
+        ref={scrollRef}
+        data-testid="pantry-group-scroll"
+        className="overflow-y-auto flex flex-col gap-px"
+      >
         {renderHalf(stockedHalf)}
         {unstockedHalf.length > 0 && (
           <ListSectionDivider>

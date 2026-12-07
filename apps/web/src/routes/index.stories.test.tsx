@@ -140,7 +140,9 @@ describe('Pantry index stories smoke tests', () => {
 
   it('WithSearchTail shows the not-stocked-here section for a search match', async () => {
     render(<WithSearchTail />)
-    expect(await screen.findByText('1 not stocked here')).toBeInTheDocument()
+    expect(
+      await screen.findByText('1 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Add to My Home: Milk Powder' }),
     ).toBeInTheDocument()
@@ -208,7 +210,9 @@ describe('Pantry index stories smoke tests', () => {
     expect(
       screen.getByRole('button', { name: 'Add to shelf: Milk' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('1 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Add to My Home: Milk Powder' }),
     ).toBeInTheDocument()
@@ -234,7 +238,9 @@ describe('Pantry index stories smoke tests', () => {
     // Bucket 3 — stocked ONLY at the Office. Its only action stocks it here;
     // applying the vendor is a separate second press, so no "Apply Costco"
     // button exists for it.
-    expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('1 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Add to My Home: Milk Powder' }),
     ).toBeInTheDocument()
@@ -279,7 +285,9 @@ describe('Pantry index stories smoke tests', () => {
     ).toBeInTheDocument()
     // Bucket 3 — stocked ONLY at the Office. Its only action stocks it here;
     // adding it to the recipe is a separate second press.
-    expect(screen.getByText('1 not stocked here')).toBeInTheDocument()
+    expect(
+      screen.getByText('1 not stocked at this location'),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Add to My Home: Milk Powder' }),
     ).toBeInTheDocument()

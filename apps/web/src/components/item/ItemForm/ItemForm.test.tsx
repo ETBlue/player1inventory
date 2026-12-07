@@ -154,6 +154,80 @@ describe('ItemForm — create mode (no onDirtyChange)', () => {
   })
 })
 
+// Owner request 2026-12-06 ("show scope in all headings"): every section
+// heading says which locations its fields apply to (design guide, *Forms ›
+// Section headings*).
+describe('ItemForm — the section headings say their scope', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user reads that both stock settings sections apply to every location', () => {
+    // Given the Info section of a consumable item
+    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
+
+    // Then both headings carry the scope
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Stock Settings (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Advanced Stock Settings (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('user reads the TW scope words in the headings', async () => {
+    // Given the app in Traditional Chinese
+    await i18n.changeLanguage('tw')
+    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
+
+    // Then the headings use 據點
+    expect(
+      screen.getByRole('heading', { name: '庫存設定（套用到所有據點）' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: '進階庫存設定（套用到所有據點）' }),
+    ).toBeInTheDocument()
+  })
+
+  // Owner request 2026-12-06: the Stock tab's location pager, right above
+  // the form, already names the location, so the stock section has no
+  // "At {location}" heading.
+  it('user sees no location heading above the stock numbers', () => {
+    // Given the stock section
+    render(<ItemForm onSubmit={vi.fn()} sections={['stock']} />)
+
+    // Then the first number shows, and the section has no heading at all
+    expect(screen.getByLabelText(/^packed/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading')).toBeNull()
+  })
+})
+
+// Owner request 2026-12-06: a section heading has a line above it only
+// when content comes before it in the form.
+describe('ItemForm — a line above a section heading only after content', () => {
+  it('user sees a line above both stock settings headings on the Info tab', () => {
+    // Given the Info section (the name and note fields come first)
+    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
+
+    // Then both headings are left-aligned with a line above them
+    for (const name of [
+      'Stock Settings (applies to every location)',
+      'Advanced Stock Settings (applies to every location)',
+    ]) {
+      expect(screen.getByRole('heading', { level: 2, name })).toHaveClass(
+        'text-left',
+        'border-t',
+      )
+    }
+  })
+})
+
 describe('ItemForm — info fields (wikidataUrl, note)', () => {
   it('renders the wikidataUrl and note fields in the info section', () => {
     // Given an ItemForm rendering the info section
@@ -924,7 +998,10 @@ describe('ItemForm — stock tab field order', () => {
         'Refill When Below',
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
-      ['Active here', screen.getByRole('switch', { name: 'Active here' })],
+      [
+        'Active at this location',
+        screen.getByRole('switch', { name: 'Active at this location' }),
+      ],
     ])
   })
 
@@ -959,7 +1036,10 @@ describe('ItemForm — stock tab field order', () => {
         'Refill When Below',
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
-      ['Active here', screen.getByRole('switch', { name: 'Active here' })],
+      [
+        'Active at this location',
+        screen.getByRole('switch', { name: 'Active at this location' }),
+      ],
     ])
   })
 

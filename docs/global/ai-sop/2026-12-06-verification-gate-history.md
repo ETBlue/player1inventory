@@ -787,3 +787,104 @@ A narrowed run is the final phase of a PR into `develop` (since 2026-12-05). Onl
 
 **Applies to:** all implementation workflows and any session where code changes are made, regardless of whether a formal plan exists.
 
+
+### Heavy-run lock (2026-12-07)
+
+Owner request, 2026-12-07. Often 3 or 4 agents ran the full gate at once, each in its own
+worktree, plus the pre-push hook. The load average reached 60 to 200, and tests in
+untouched files failed at random. Since then every heavy run goes through
+`scripts/heavy.sh` (or `pnpm gate:*`), which takes one lock for the whole machine.
+Tests: `scripts/heavy.test.mjs` and `scripts/pre-push.test.mjs` (run by `pnpm test:spec`).
+
+**Where the lock lives: `~/.cache/p1i/heavy.lock`.** `$TMPDIR` was the other choice. On
+macOS it is per user (`getconf DARWIN_USER_TEMP_DIR` and `$TMPDIR` were the same
+`/var/folders/…/T/` on 2026-12-07). But a tool can set `TMPDIR` for its own children (a
+sandbox, a test runner). Two processes would then use two locks without knowing it.
+`$HOME` does not change.
+
+**How it works.** `mkdir` of the lock directory is atomic (macOS has no `flock`). The
+`owner` file holds `pid`, `cmd`, `dir` and `start`. A lock is stale when its pid is not
+alive, or is alive but is not a `heavy.sh` process (a reused pid). A second, short
+directory (`heavy.lock.takeover`) makes sure only one waiter removes a stale lock. The
+command runs in the foreground, so Ctrl-C reaches it. A `kill` of `heavy.sh` alone takes
+effect when the command ends: the lock is held while the work really runs.
+
+**Vitest worker cap: measured, not set by default.** Both Vitest configs read
+`P1I_VITEST_MAX_WORKERS`. Full web suite (`pnpm --filter web exec vitest run`, 543 files,
+6,246 tests), 10 cores, other agents running:
+
+| Workers | Load average at start → end | Duration | Result |
+|---|---|---|---|
+| Vitest default (all cores but one = 9) | 37 → 35 | 453.5 s | 543 files passed |
+| `50%` (5) | 34 → 54 (63 at one point) | 810.3 s | 6 files failed, all `Test timed out in 5000ms` |
+| Vitest default, second pair (quieter machine) | 12 → 16 | 187.6 s | 543 files passed |
+| `50%`, second pair | 16 → 31 | 509.3 s | 543 files passed |
+
+In both pairs the load rose during the 50% run (other agents), so neither is a clean
+comparison. But the default was faster both times, nothing showed that 50% helps, and
+with the lock only one suite runs at a time. So `heavy.sh` does not set the cap. A person
+can still set it by hand. Proof that the configs read the variable: the server suite took
+20.9 s with `P1I_VITEST_MAX_WORKERS=1` and 5.6 s without it.
+
+### Gate by changed files: `pnpm gate` (2026-12-07)
+
+Owner rule, 2026-12-07: pick the checks by WHICH files changed, never by the size of the
+PR. The full gate (about 6,250 web tests, `pnpm build`, `build-storybook`) took many
+minutes and loaded the machine, even for a docs-only PR. Now `pnpm gate`
+(`scripts/gate.mjs`) reads the changed files, picks a tier, prints the plan and runs it.
+Tests: `scripts/gate.test.mjs` and `scripts/pre-push.test.mjs` (`pnpm test:spec`).
+
+**The rules live in one table**, `RULES` at the top of `scripts/gate.mjs`. The first rule
+that matches a path wins. A path no rule knows runs the full gate.
+
+**Which files.** `git diff --name-only --no-renames <base>...HEAD` (the branch commits,
+from the merge base), plus `git diff --name-only --no-renames HEAD` (staged and unstaged),
+plus untracked files. The checks run on the working tree, so uncommitted edits must count.
+`--no-renames` matters: with rename detection, moving `packages/types/a.ts` to `docs/a.ts`
+lists only `docs/a.ts`, a docs tier. Without it both paths are listed, and the old one runs
+the full gate. A test in `gate.test.mjs` builds that rename in a throwaway repo.
+
+**Does `vitest related` work here? Yes**, through `pnpm --filter web exec vitest related
+--run <files>` (cwd `apps/web`, so paths start with `src/`). The aliases and both
+`setupFiles` apply as in a normal run. Measured 2026-12-07, Vitest 4.0.18, 10 cores, other
+agents running (load average 16 to 21), each run under the lock:
+
+| Commit | Changed web files | Test files | Tests | Time |
+|---|---|---|---|---|
+| `1247e245` cooking top bar link | 2 | 148 | 1,585 | 113 s |
+| `e4671d78` Stock tab heading | 8 | 152 | 1,702 | 124 s |
+| `14044396` section heading text | 8 | 177 | 2,137 | 144 s |
+| `53a076d1` one section heading look | 17 | 177 | 2,137 | 141 s |
+| the full web suite | all | 543 | 6,246 | 252 s |
+
+- `related` ran 25 to 34 % of the tests in 45 to 57 % of the time. The time saved is less
+  than the test count suggests: collecting the import graph has a fixed cost.
+- **A route file pulls in about 120 route tests.** `cooking.tsx` is imported by
+  `routeTree.gen.ts`, and every test that renders the app router imports that. So 122 of the
+  148 files for `1247e245` were route tests. A change to a leaf component or a `lib` file
+  that no route imports would be much smaller; none of the four commits was like that.
+- **`related` misses tests that read source files as text.** `vitest related --run
+  src/components/item/ItemForm/ItemForm.tsx` ran 151 files and 1,696 tests, but NOT
+  `lib/catalogNameReads.guard.test.ts`, which reads every source file with `readFileSync`
+  and fails on a new raw `row.name`. It imports nothing from `src`. The same is true for
+  `i18n/hardcodedText.guard.test.ts` and `lib/pageHeightRule.test.ts`. So `gate.mjs` finds
+  every web test that uses `readFileSync`, `readdirSync`, `import.meta.glob` or `?raw` and
+  always adds it (3 files today, about 1 s). A test that ran on a changed file passed by
+  path did run: the guard ran for `e4671d78`, which changed it.
+- **Decision:** the web tier runs `related` plus those 3 files, not the whole suite. It
+  halves the time. Type-only links (an `import type`, erased before Vitest sees it) are
+  covered by the web type-check, which the web tier always runs.
+
+**The pre-push hook** runs `scripts/gate.mjs --pre-push`. It knows the files only when the
+pushed commit is the checked-out `HEAD`; then it uses the merge base with `origin/develop`.
+Otherwise (another commit, empty stdin) and for a push to `main` it runs the full checks.
+In the hook the full tier is `lint`, `check`, `typecheck`, `test`, as before (plus
+`check`, which is light). Storybook, the design guide build and `test:e2e:all` are never
+run by the hook; it prints a note instead. A stale local `origin/develop` makes the merge
+base older, so the tier can only get heavier, never lighter.
+
+**Trap: `pnpm -s gate` hid every Vitest line.** `pnpm -s` exports
+`npm_config_reporter=silent` to its children. The nested `pnpm -r test` inside `pnpm test`
+then printed nothing from Vitest: the first real run on 2026-12-07 showed only the
+`scripts/` TAP output for step 5, though the exit code was still right. `gate.mjs` now
+drops that variable for its steps (test: "drops the silent pnpm reporter").

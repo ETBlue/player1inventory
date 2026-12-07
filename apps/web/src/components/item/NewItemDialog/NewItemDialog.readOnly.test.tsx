@@ -133,8 +133,10 @@ describe('the Add Item sections by role', () => {
         'Only a household owner or manager can create a new item.',
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Stock Settings' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Item info' })).toBeNull()
+    expect(
+      screen.queryByRole('heading', { name: /^Stock Settings/ }),
+    ).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Item info/ })).toBeNull()
     expect(screen.queryByRole('switch', { name: 'Consumable' })).toBeNull()
   })
 
@@ -142,7 +144,9 @@ describe('the Add Item sections by role', () => {
     asHouseholdManager()
     renderDialog()
     expect(
-      await screen.findByRole('heading', { name: 'Stock Settings' }),
+      await screen.findByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
     ).toBeInTheDocument()
   })
 })

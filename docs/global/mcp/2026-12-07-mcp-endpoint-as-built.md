@@ -1,0 +1,89 @@
+# The `/mcp` endpoint — as built (MCP plan PR 2b)
+
+Design: [`2026-12-06-mcp-shopping-design.md`](2026-12-06-mcp-shopping-design.md), sections
+9.4 to 9.6. Plan: [`2026-12-06-mcp-shopping-plan.md`](2026-12-06-mcp-shopping-plan.md),
+*PR 2b*. Branch `feature/mcp-2b-mcp-endpoint`, 2026-12-07. Server only. Release 1.
+
+An AI agent reads a household's carts and shopping needs through a read-only MCP endpoint,
+with a personal access token (PR 2a). No tool writes.
+
+## The parts
+
+| File | What it does |
+|---|---|
+| `apps/server/src/index.ts` | `app.all('/mcp', express.json({ limit: '100kb' }), mcpAuth, rateLimit, node handler)`, right after the Clerk webhook, ABOVE the app-wide JSON parser and `clerkMiddleware()` |
+| `lib/mcpAuth.ts` | the token check (`verifyAccessToken`) and its Express middleware (`mcpAuth`) |
+| `lib/mcp/rateLimit.ts` | 60 calls per token per minute; 30 failed checks per minute for the whole process; `429` with `Retry-After` |
+| `lib/mcp/handler.ts` | `createMcpHandler(factory, { responseMode: 'json' })` + `toNodeHandler`. The factory reads the checked caller from `authInfo` and builds a new server per request |
+| `lib/mcp/server.ts` | `buildMcpServer(auth)`: the four tools (`zod/v4` input schemas, `readOnlyHint`), the error answers, one log line per call |
+| `lib/mcp/runQuery.ts` | runs ONE query document against the app's own schema with the token owner's `Context`. Refuses any document with an operation that is not a `query`, before a resolver runs |
+| `lib/mcp/context.ts` | `mcpContext({ userId, householdId })`: pins the token's household on `requestCache.householdId` |
+| `lib/mcp/documents.ts` | every query document the tools run |
+| `lib/mcp/shared.ts` | `allowedLocations`, `defaultLocation` (M10), `pickLocation`, `namesMap`, `unitNames`, `ToolError` |
+| `lib/mcp/tools/*.ts` | `list_locations`, `list_vendors`, `get_carts`, `get_shopping_needs`; each has a pure shaping function |
+| `scripts/check-start.mjs` | the start check also POSTs `/mcp` with no token and needs `mcpAuth`'s `401` |
+
+## The token check
+
+1. `Authorization` must be `Bearer p1i_pat_` + 43 base64url characters. Anything else (a
+   Clerk session token too) is refused with no database read.
+2. One `accessToken.findUnique({ where: { tokenHash }, include: { user: { select: { deletedAt } } } })`.
+3. Refused when: no row, `revokedAt` set, `expiresAt <= now`, `user.deletedAt` set, or the
+   person is no longer a member of the token's household (`requireHouseholdRole(…, 'member')`,
+   the one membership check of `lib/authz.ts`).
+4. `lastUsedAt` is written at most once per 10 minutes (`updateMany` by id).
+5. The caller goes on `req.auth` (the SDK's `AuthInfo` shape; `token` holds the token ID, never
+   the secret; `extra.mcp` holds `{ tokenId, userId, householdId }`).
+
+Every refusal is the same `401`, `WWW-Authenticate: Bearer`, the same JSON body. The log line is
+`mcp auth refused: <reason>`; never the header or the token.
+
+## Read-only, three ways
+
+| Way | Where |
+|---|---|
+| `runQuery` refuses a `mutation` or `subscription` document | `lib/mcp/runQuery.test.ts` |
+| every document in `documents.ts` is query-only | `lib/mcp/readOnly.test.ts` |
+| each tool runs through the SDK handler, `runQuery`, the real schema and resolvers, against a Prisma client whose write methods throw | `lib/mcp/readOnly.test.ts` |
+
+## The answers
+
+As design 9.5. Details that the design did not fix:
+
+| Case | Answer |
+|---|---|
+| a `vendorId` no vendor of the household has | tool error "No vendor of this household has that id." |
+| a cart row whose item is not stocked at the location (`get_shopping_needs` with `vendorId`) | listed in `inThisCart` with `onHand: 0`, `status: "ok"`, `fresh: false` |
+| `freshWithinHours` | a whole number, 1 to 8760. Outside: the SDK refuses the call (schema check) |
+| `GraphQLError` `FORBIDDEN` / `NO_HOUSEHOLD` / `BAD_USER_INPUT` | "This token is not allowed to read that." / "This token has no household to read." / "The input was refused." |
+| any other error, `HOUSEHOLD_CHANGED` too | "Internal error"; the log has the error's name and code only |
+
+## Traps
+
+- **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM
+  build, but `@graphql-tools/schema` builds the schema with the CommonJS build, and graphql-js
+  refuses it ("Cannot use GraphQLSchema … from another module or realm"). `runQuery` takes
+  `execute` and `validate` through `createRequire`. In production Node loads the CommonJS
+  build for both anyway (the package has no `exports` map), so nothing changes there.
+- **The answer is SSE for every client today.** `responseMode: 'json'` shapes only 2026-07-28
+  traffic. A 2025-era request (what clients send) goes to the SDK's stateless fallback, which
+  answers `event: message` / `data: …`. A client must send
+  `Accept: application/json, text/event-stream`.
+- **The SDK prints one warning at start**: "responseMode: 'json' drops mid-call
+  notifications…". It is printed once per `createMcpHandler` call, so once per server start.
+- **A Prisma fake applies no column default.** The read-only test seeds `isActive: true` by
+  hand; without it `ItemStock.isActive` (non-null) failed the whole query.
+- **`/graphql` with a token in E2E is not `UNAUTHENTICATED`.** The E2E server mounts no
+  `clerkMiddleware`, so a request without `x-e2e-user-id` fails at context creation. The
+  spec checks "reads nothing"; `graphqlContext.test.ts` pins the production path (a negative
+  control).
+
+## Limits (known gaps)
+
+- The rate limits are per process, like the live event bus. A second server instance needs a
+  shared store first.
+- The failed-check limit blocks EVERY `/mcp` request for the rest of the minute, valid tokens
+  too. It protects the database, not one person.
+- No OAuth (design G5). No write tools (design G2).
+- `lastUsedAt` is a second write per 10 minutes on the request path; a failure there fails
+  the request with `500` (logged by code).

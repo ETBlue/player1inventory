@@ -199,12 +199,15 @@ function ItemLayoutInner() {
         // theirs with `TopBarSaveButton`. Log leaves it empty.
         // `contents`, so an empty slot adds no flex gap.
         //
-        // On Tags, Vendors and Recipes the gear link comes first, left of
-        // Save. It is a LINK (it navigates, and middle-click opens a new
-        // tab), and it goes through the same unsaved-changes guard as a
-        // tab link: `handleTabClick` stops the click when the tab is dirty.
+        // On Tags, Vendors and Recipes the gear link comes LAST, right of
+        // Save: a settings button is always the right-most control of row 1
+        // (design guide, patterns/list-toolbars, owner request 2026-12-06).
+        // It is a LINK (it navigates, and middle-click opens a new tab), and
+        // it goes through the same unsaved-changes guard as a tab link:
+        // `handleTabClick` stops the click when the tab is dirty.
         toolbarEnd={
           <>
+            <div ref={setSaveSlot} className="contents" />
             {manageLink && (
               <Button asChild variant="neutral-ghost" size="icon">
                 <Link
@@ -216,7 +219,6 @@ function ItemLayoutInner() {
                 </Link>
               </Button>
             )}
-            <div ref={setSaveSlot} className="contents" />
           </>
         }
         tabs={

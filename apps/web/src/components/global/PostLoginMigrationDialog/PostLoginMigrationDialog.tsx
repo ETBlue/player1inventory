@@ -253,7 +253,7 @@ function MigrationDialogs({
   //
   // Cloud locations PR 4b deleted that dialog, because the copy keeps every
   // location now and the warning stopped being true. So the Import button
-  // (Copy here since 2026-11-19) calls `importData('append')` directly, and the whole read behind the
+  // (Copy into this household since 2026-11-19) calls `importData('append')` directly, and the whole read behind the
   // warning went with it: a TanStack Query over the LOCAL `locations` table
   // plus `resolveLocalActiveLocationId`, which existed only to name the
   // location being copied and the ones being left behind. Nothing is left
@@ -267,16 +267,16 @@ function MigrationDialogs({
   // The question with no stored strategy (local items, `migration-prompted`
   // unset) asks the same way, naming the household
   // (docs/global/bugs/2026-11-19-bug-manual-import-names-no-household.md).
-  // Its Copy here runs `importData('append')`, which is the `skip` strategy,
+  // Its Copy into this household runs `importData('append')`, which is the `skip` strategy,
   // so a manager may copy and a member may not. A member gets the sentence
   // and Done, like the stored copy, and never reaches "Import into which
   // location?". The hook waits for the household before it asks, so
   // `household` is set here; the check keeps the dialog shut if it is not.
   // It closes when the copy starts: the progress dialog below takes over
   // (issue #402). Until then it stayed open on 'importing' with its buttons
-  // off and Copy here reading '...'.
+  // off and Copy into this household reading '...'.
   const prompting = state === 'prompting' && household !== undefined
-  // A copy is running: the stored copy ('auto-importing'), or Copy here and
+  // A copy is running: the stored copy ('auto-importing'), or Copy into this household and
   // the copy after "Import into which location?" ('importing'). The copy
   // into ANOTHER household runs after the page has moved there and
   // reloaded, through the stored copy, so it shows here too.
@@ -349,7 +349,7 @@ function MigrationDialogs({
     )
   }
 
-  // The button: Copy here for the household the page shows; for another
+  // The button: Copy into this household for the household the page shows; for another
   // one or a new one the page moves first, and the label says so.
   const copyLabel = isHere
     ? t('settings.postLoginMigration.copyHere')
@@ -392,10 +392,10 @@ function MigrationDialogs({
   return (
     <>
       {/* "Copy your offline data into {household}?" (owner decision O22-A).
-          A stored copy waits here before it runs. Copy here runs it as
+          A stored copy waits here before it runs. Copy into this household runs it as
           before, with "Import into which location?" for skip and replace.
           Don't copy removes the stored strategy. A person whose role cannot
-          copy (a member; a manager with clear) gets no Copy here, only a
+          copy (a member; a manager with clear) gets no Copy into this household, only a
           sentence and one button that does the same as Don't copy. */}
       <AlertDialog open={confirming}>
         <AlertDialogContent>
@@ -421,7 +421,7 @@ function MigrationDialogs({
                 {waitingStrategy === 'clear' && selectedOption !== undefined ? (
                   // A stored `clear` copy deletes the household's catalog
                   // and every location first, the same as Clear household.
-                  // So Copy here opens `DeleteButton`'s typed-name confirm,
+                  // So Copy into this household opens `DeleteButton`'s typed-name confirm,
                   // which works only when the household name is typed
                   // EXACTLY (owner decision O40, households H6 task K.0).
                   // `canCopyInto` lets only the owner copy with `clear`.
@@ -522,7 +522,7 @@ function MigrationDialogs({
       )}
 
       {/* "Copy your offline data into {household}?" with no stored
-          strategy. Copy here copies with `skip`, after "Import into which
+          strategy. Copy into this household copies with `skip`, after "Import into which
           location?". Don't copy sets `migration-prompted`. A member gets
           the sentence and one Done button, which does the same as Don't
           copy. The server still checks the role; a refusal shows the error
@@ -563,7 +563,7 @@ function MigrationDialogs({
 
       {/* The copy failed.
           Both failing paths land here — the auto-import after a stored
-          strategy, and Copy here in the question above. Before this dialog existed the
+          strategy, and Copy into this household in the question above. Before this dialog existed the
           first one set 'done' and said nothing, and the second one left an
           unhandled rejection with the prompt stuck on '...'.
           The question above opens only on 'prompting', and the progress

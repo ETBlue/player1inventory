@@ -24,10 +24,10 @@
 > | Kind | Level | Sent by (examples) | The web refetches |
 > |---|---|---|---|
 > | `CART` | location | cart mutations, `checkout`, `removeItemFromLocation`, `deleteItem`, `createVendor`, `deleteVendor`, `removeAllLocationItems` (H6a) | the 5 cart queries |
-> | `STOCK` | location | `upsertItemStock`, `addItemToLocation`, `checkout`, `consumeRecipes`, `applyUnitSwitch`, `applyShelfFilterPicks` (only at the locations its `stockConversions` name, since shelf PR A), stock imports, `deleteItem`, `removeAllLocationItems` (H6a) | `PantryData`, `ItemStocksForItem` |
+> | `STOCK` | location | `upsertItemStock`, `addItemToLocation`, `checkout`, `consumeRecipes`, `applyUnitSwitch`, `applyShelfFilterPicks` (only at the locations its `stockConversions` name, since shelf PR A), stock imports, `deleteItem`, `removeAllLocationItems` (H6a), `markStockChecked` (only when it marked a row, since MCP plan PR 1c) | `PantryData`, `ItemStocksForItem` |
 > | `LOG` | location | `addInventoryLog`, `checkout`, `consumeRecipes`, `upsertItemStock` (only when it wrote a stock count row, since 2026-11-25), `bulkUpdateItems` (only when an amount write wrote a stock count row, since bulk edit polish PR A), log imports, `deleteItem` | `ItemLogs`, `InventoryLogCountByItem`, `LastPurchaseDates` |
 > | `LOCATION` | household (`locationId: null`) | the location mutations and imports (not `reorderLocations` since H7b: the order is personal), `clearAllData`, `deleteAllLocations` (H6a), the household and member mutations (H5b, H5c), the four offer writes and the `user.deleted` hand-over (H6b) | **every active query** (`'all'`) |
-> | `CATALOG` | household (`locationId: null`) | every catalog mutation and import, `renameHousehold`, `clearAllData` | `PantryData` and the 15 catalog queries |
+> | `CATALOG` | household (`locationId: null`) | every catalog mutation and import, `renameHousehold`, `setStockFreshDays` (MCP plan PR 1c), `clearAllData` | `PantryData` and the 15 catalog queries |
 >
 > **Why `LOCATION` and `CATALOG` are household-level:** a deleted location cannot pass
 > `requireLocationRole`, so a location-level event about a delete would never be delivered.
@@ -64,9 +64,18 @@
 >
 > **Every `Mutation` field must be in one of two lists** in
 > `apps/server/src/resolvers/live-publish.guard.test.ts`: `publishes` (with its kinds) or
-> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 86
-> fields, 79 in `publishes` and 7 in `publishesNothing` (measured 2026-12-05 on
-> `feature/bulk-edit-items`; count with the two commands in the H6b *Counts* table above).
+> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 90
+> fields, 81 in `publishes` and 9 in `publishesNothing` (measured 2026-12-07 on
+> `feature/mcp-2a-access-tokens`; the guard test reads the schema and failed with
+> `expected 88 to be 90` until the two entries were added). MCP plan PR 2a added two to
+> `publishesNothing`: `createAccessToken` and `revokeAccessToken`, with the reason "a
+> person's own tokens; no other tab shows them". Before it: 88, 81 and 7 (measured
+> 2026-12-07 on `feature/mcp-1c-mark-checked-and-setting`; count with the two commands
+> in the H6b *Counts* table above). MCP plan PR 1c added two to `publishes`: `markStockChecked`
+> (`STOCK` at its location, only when it marked a row; tested in
+> `stock-live-publish.resolver.test.ts`) and `setStockFreshDays` (household-level
+> `CATALOG`, only when the value changed; tested in `household.resolver.test.ts`). Before
+> it: 86, 79 and 7 (measured 2026-12-05 on `feature/bulk-edit-items`).
 > Bulk edit items PR A added `bulkUpdateItems` to `publishes` (household-level `CATALOG`
 > when item rows or recipe lists changed, and ONE `STOCK` call at the `stock` location plus
 > every conversion location; tested in `item-bulk.resolver.test.ts`). Bulk edit polish PR A

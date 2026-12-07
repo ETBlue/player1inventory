@@ -42,7 +42,16 @@
 //  16. 20261130000000_add_catalog_names                (catalog names PR 2, task S.2) —
 //      "names" on the six catalog models and two unit maps on "Item", JSONB
 //      NOT NULL DEFAULT '{}', the sort and template fill UPDATEs, and a guard
-// Sixteen migrations, then. This count and the list in migrationDeploys.ts must agree.
+//  17. 20261207000000_add_item_stock_last_checked_at   (MCP plan PR 1b, task 1b.1) —
+//      the nullable "ItemStock"."lastCheckedAt" and ONE backfill UPDATE from the
+//      newest "InventoryLog"."occurredAt" of the same item at the same location
+//  18. 20261208000000_add_household_stock_fresh_days   (MCP plan PR 1c, task 1c.3) —
+//      a NOT NULL "Household"."stockFreshDays" with DEFAULT 1
+//  19. 20261209000000_add_access_tokens                (MCP plan PR 2a, task 2a.1) —
+//      a new, empty "AccessToken" table, CASCADE from "User" and "Household"
+// Nineteen migrations, then. This count and the list in migrationDeploys.ts must agree.
+// (It said "Eighteen" until MCP plan PR 2a, "Seventeen" until MCP plan PR 1c, and
+// "Sixteen" until MCP plan PR 1b.)
 // (It said "Thirteen" until catalog names PR 2, after 14 and 15 had been
 // added without changing it. It said "Ten" until H7b task M.1, after H6 and H6b had added two more
 // without changing it. It said "Eight" until H3b task B.3, and "Nine" until H5b task G.1, while
@@ -543,7 +552,13 @@ async function assertHouseholdsBackfill(): Promise<void> {
   )
 
   // ── Step 3: one household per user, named after them, owned by them ──
-  const households = await prisma.household.findMany({ include: { members: true } })
+  // An explicit `select` on every "Household" read that runs before the
+  // LAST deploy, for the same reason as the "User" reads above: a read with
+  // no `select` asks for "stockFreshDays", which
+  // add_household_stock_fresh_days adds (MCP plan PR 1c).
+  const households = await prisma.household.findMany({
+    select: { id: true, name: true, ownerId: true, members: true },
+  })
   assert(
     households.length === allUserIds.length,
     `one Household per "User" row: ${allUserIds.length} (read: ${households.length})`,
@@ -1360,8 +1375,9 @@ const SHELF_MIX_FILTER = {
 
 async function seedBetweenDeploys(): Promise<void> {
   console.log('Seeding what the old server writes between the two deploys, and one row of each kind the cleanup handles...')
-  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' } })
-  const householdB = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-b' } })
+  // `select`: this runs before the last deploy (see assertHouseholdsBackfill).
+  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' }, select: { id: true } })
+  const householdB = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-b' }, select: { id: true } })
   const locationA = (await legacyLocations()).find((l) => l.userId === 'user-a' && l.isDefault)
   if (!locationA) throw new Error("FAIL: user-a's default location is missing before drop_user_scope")
   const cartA = (await legacyCarts()).find((c) => c.userId === 'user-a')
@@ -1491,7 +1507,10 @@ async function assertDropUserScope(): Promise<void> {
   console.log('drop_user_scope — step 2, the re-run of the backfill:')
 
   // ── 2. The re-run (seedBetweenDeploys says what each user stands for) ──
-  const households = await prisma.household.findMany({ include: { members: true } })
+  // `select`: this runs before the last deploy (see assertHouseholdsBackfill).
+  const households = await prisma.household.findMany({
+    select: { id: true, name: true, ownerId: true, members: true },
+  })
   const householdOf = (userId: string) => households.filter((h) => h.ownerId === userId)
   for (const [userId, name] of [
     [LATE_USER, "Late's Household"],
@@ -2144,6 +2163,9 @@ const LOCATION_PREFERENCES_MIGRATION = '20261122000000_add_location_preferences'
 const ITEM_CONSUMABLE_MIGRATION = '20261125000000_add_item_consumable'
 const ITEM_STOCK_IS_ACTIVE_MIGRATION = '20261126000000_add_item_stock_is_active'
 const CATALOG_NAMES_MIGRATION = '20261130000000_add_catalog_names'
+const LAST_CHECKED_MIGRATION = '20261207000000_add_item_stock_last_checked_at'
+const HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION = '20261208000000_add_household_stock_fresh_days'
+const ACCESS_TOKENS_MIGRATION = '20261209000000_add_access_tokens'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2251,7 +2273,8 @@ let cartItemsBeforeSharedCarts = new Map<string, CartItemSnapshot>()
 
 async function seedSharedCartDuplicates(): Promise<void> {
   console.log('Seeding duplicate cart rows for shared_carts...')
-  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' } })
+  // `select`: this runs before the last deploy (see assertHouseholdsBackfill).
+  const householdA = await prisma.household.findFirstOrThrow({ where: { ownerId: 'user-a' }, select: { id: true } })
   await prisma.$executeRaw`
     INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt")
     VALUES (${SC_LOCATION}, 'Shared carts', 9, ${householdA.id}, NOW(), NOW())
@@ -3910,12 +3933,482 @@ async function assertCatalogNames(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "Shelf" WHERE "id" LIKE 'cn-%'`
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// 20261207000000 — "ItemStock"."lastCheckedAt" (MCP plan PR 1b, task 1b.1)
+// ══════════════════════════════════════════════════════════════════════
+//
+// Design: docs/global/mcp/2026-12-06-mcp-shopping-design.md, section 5.3.
+// Written on 2026-12-07 and NOT run yet when it was written: no subagent may
+// reach a database. The main session runs it with the owner's consent.
+//
+// One nullable column, then ONE backfill UPDATE: each stock row gets the
+// newest "occurredAt" of the logs of the SAME item at the SAME location. So
+// the checks are:
+//
+//   1. the column is on "ItemStock" and NOT on "Item"; it is a nullable
+//      "timestamp without time zone" with no default
+//   2. the rows seeded BEFORE the deploy, read back by id:
+//      (a) lc-stock-two-logs has two logs at its own location: the NEWER
+//          one wins. It also has a log at ANOTHER location that is newer
+//          still, so a backfill that ignores the location gives a third,
+//          wrong value
+//      (b) lc-stock-other-only has its only log at ANOTHER location: NULL
+//          (the location trap of the root CLAUDE.md)
+//      (c) lc-stock-no-log has no log: NULL
+//   3. every "ItemStock" row of the fixture follows the rule, not only the
+//      three seeded ones
+//   4. a row inserted after the deploy without the column reads NULL
+//
+// Mutation checks for the main session's run (plan, task 1b.1):
+//   - drop `AND s."locationId" = l."locationId"` from the WHERE: check 2 (b)
+//     fails (it reads the other location's time), and so does (a)
+//   - `MIN` instead of `MAX`: check 2 (a) fails (it reads the older time)
+//
+// Every row this block writes has an id starting with "lc-" or "item-lc-",
+// and the block deletes them all at the end.
+const LC_LOC = 'lc-loc'
+const LC_LOC_OTHER = 'lc-loc-other'
+const LC_STOCK_TWO_LOGS = 'lc-stock-two-logs'
+const LC_STOCK_OTHER_ONLY = 'lc-stock-other-only'
+const LC_STOCK_NO_LOG = 'lc-stock-no-log'
+// The newer of lc-stock-two-logs' two logs at lc-loc. The older one is
+// 2026-02-01; the log of the same item at lc-loc-other is 2026-06-01, newer
+// than both. The same times are SQL literals in seedLastCheckedBackfill.
+const LC_TWO_LOGS_NEWEST = new Date('2026-03-04T05:06:07.123Z')
+
+// Runs in the pre-deploy phase. Raw SQL: the Prisma client knows
+// "lastCheckedAt", which is not there yet.
+async function seedLastCheckedBackfill(): Promise<void> {
+  console.log('Seeding stock rows and logs for the add_item_stock_last_checked_at backfill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  await prisma.$executeRaw`
+    INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt") VALUES
+      (${LC_LOC}, 'LC location', 40, ${household.id}, NOW(), NOW()),
+      (${LC_LOC_OTHER}, 'LC other location', 41, ${household.id}, NOW(), NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      ('item-lc-a', 'LC two logs', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      ('item-lc-b', 'LC other only', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      ('item-lc-c', 'LC no log', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      ('item-lc-new', 'LC new', 'package', 1, 'disabled', ${household.id}, NOW(), NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "ItemStock" ("id","itemId","locationId","createdAt","updatedAt") VALUES
+      (${LC_STOCK_TWO_LOGS}, 'item-lc-a', ${LC_LOC}, NOW(), NOW()),
+      (${LC_STOCK_OTHER_ONLY}, 'item-lc-b', ${LC_LOC}, NOW(), NOW()),
+      (${LC_STOCK_NO_LOG}, 'item-lc-c', ${LC_LOC}, NOW(), NOW())
+  `
+  // The times are SQL literals, not `Date` parameters, so the session's time
+  // zone cannot shift them. The NEWER log is inserted first, so a backfill
+  // that took the first or the last row by insertion order is not right by
+  // luck. "InventoryLog"."userId" has no foreign key.
+  await prisma.$executeRaw`
+    INSERT INTO "InventoryLog" ("id","itemId","delta","quantity","occurredAt","userId","locationId") VALUES
+      ('lc-log-a-new', 'item-lc-a', 1, 2, '2026-03-04 05:06:07.123', 'user-a', ${LC_LOC}),
+      ('lc-log-a-old', 'item-lc-a', 1, 1, '2026-02-01 00:00:00', 'user-a', ${LC_LOC}),
+      ('lc-log-a-elsewhere', 'item-lc-a', 1, 9, '2026-06-01 00:00:00', 'user-a', ${LC_LOC_OTHER}),
+      ('lc-log-b-elsewhere', 'item-lc-b', 1, 1, '2026-05-01 00:00:00', 'user-a', ${LC_LOC_OTHER})
+  `
+}
+
+// Runs right after the last deploy, after assertItemStockIsActive and before
+// every later block, so no later write has added a log or a stock row yet.
+// It only reads until its own clean-up.
+async function assertLastCheckedBackfill(): Promise<void> {
+  console.log('add_item_stock_last_checked_at:')
+
+  // ── 1. On the right table, nullable, no default ──
+  assert(
+    (await columnNamesOf('ItemStock')).has('lastCheckedAt'),
+    '"ItemStock"."lastCheckedAt" exists',
+  )
+  assert(
+    !(await columnNamesOf('Item')).has('lastCheckedAt'),
+    '"lastCheckedAt" is NOT on "Item" — it is per-location state, not global item configuration',
+  )
+  const meta = await columnMetaOf('ItemStock', 'lastCheckedAt')
+  assert(
+    meta?.dataType === 'timestamp without time zone' && meta.isNullable === 'YES',
+    `"ItemStock"."lastCheckedAt" is a nullable timestamp (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+  )
+  const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+    SELECT column_default::text AS column_default FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name::text = 'ItemStock' AND column_name::text = 'lastCheckedAt'
+  `
+  assert(
+    (defaults[0]?.column_default ?? null) === null,
+    `"ItemStock"."lastCheckedAt" has no default (read: ${defaults[0]?.column_default ?? 'none'})`,
+  )
+
+  // ── 2. The three seeded rows, read back by id ──
+  const rows = await prisma.$queryRaw<{ id: string; lastCheckedAt: Date | null }[]>`
+    SELECT "id", "lastCheckedAt" FROM "ItemStock"
+    WHERE "id" IN (${LC_STOCK_TWO_LOGS}, ${LC_STOCK_OTHER_ONLY}, ${LC_STOCK_NO_LOG})
+  `
+  const at = (id: string) => {
+    const row = rows.find((r) => r.id === id)
+    return row === undefined ? undefined : row.lastCheckedAt
+  }
+  const show = (value: Date | null | undefined) =>
+    value === undefined ? 'row missing' : value === null ? 'NULL' : value.toISOString()
+  assert(
+    at(LC_STOCK_TWO_LOGS)?.getTime() === LC_TWO_LOGS_NEWEST.getTime(),
+    `a stock row with two logs at its location gets the NEWER "occurredAt", ${LC_TWO_LOGS_NEWEST.toISOString()}, not the older one and not the other location's (read: ${show(at(LC_STOCK_TWO_LOGS))})`,
+  )
+  assert(
+    at(LC_STOCK_OTHER_ONLY) === null,
+    `a stock row whose only log is at ANOTHER location keeps NULL (read: ${show(at(LC_STOCK_OTHER_ONLY))})`,
+  )
+  assert(
+    at(LC_STOCK_NO_LOG) === null,
+    `a stock row with no log keeps NULL (read: ${show(at(LC_STOCK_NO_LOG))})`,
+  )
+
+  // ── 3. Every stock row of the fixture follows the rule ──
+  // IS DISTINCT FROM treats NULL = NULL as equal, so a row with no log at its
+  // location passes only when it reads NULL.
+  const wrong = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT s."id" FROM "ItemStock" s
+    WHERE s."lastCheckedAt" IS DISTINCT FROM (
+      SELECT max(l."occurredAt") FROM "InventoryLog" l
+      WHERE l."itemId" = s."itemId" AND l."locationId" = s."locationId"
+    )
+  `
+  const total = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "ItemStock"`
+  assert(
+    wrong.length === 0,
+    `every one of the ${total[0]?.n ?? '?'} stock rows reads the newest log time of its own item and location, or NULL (wrong: ${wrong.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── 4. A row written after the deploy, without the column ──
+  await prisma.$executeRaw`
+    INSERT INTO "ItemStock" ("id","itemId","locationId","createdAt","updatedAt")
+    VALUES ('lc-stock-new', 'item-lc-new', ${LC_LOC}, NOW(), NOW())
+  `
+  const omitted = await prisma.$queryRaw<{ lastCheckedAt: Date | null }[]>`
+    SELECT "lastCheckedAt" FROM "ItemStock" WHERE "id" = 'lc-stock-new'
+  `
+  assert(
+    omitted.length === 1 && omitted[0]?.lastCheckedAt === null,
+    `a stock row inserted without "lastCheckedAt" reads NULL (read: ${show(omitted[0]?.lastCheckedAt)})`,
+  )
+
+  // Clean up, so no later block counts these rows. Logs and stock rows also
+  // go with their location (ON DELETE CASCADE); deleted by id anyway.
+  await prisma.$executeRaw`DELETE FROM "InventoryLog" WHERE "id" LIKE 'lc-log-%'`
+  await prisma.$executeRaw`DELETE FROM "ItemStock" WHERE "id" LIKE 'lc-stock-%'`
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-lc-%'`
+  await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" IN (${LC_LOC}, ${LC_LOC_OTHER})`
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 20261208000000 — "Household"."stockFreshDays"
+// ══════════════════════════════════════════════════════════════════════
+//
+// MCP plan PR 1c, task 1c.3 (design 2026-12-06, M5 and section 7). Written
+// on 2026-12-07 and NOT run yet when it was written: no subagent may reach a
+// database. The main session runs it with the owner's consent.
+//
+// One NOT NULL integer with DEFAULT 1 and no backfill: Postgres fills every
+// existing row with the default while it adds the column. So the checks are:
+//
+//   1. the column is on "Household", a NOT NULL integer with DEFAULT 1
+//   2. every "Household" row written BEFORE the migration reads 1. The ids
+//      are read before the last deploy, in `householdIdsBeforeStockFreshDays`
+//   3. a row inserted without the column reads 1, an explicit NULL is
+//      refused (23502), and 7 is stored as 7, so check 2 cannot pass by the
+//      column being unwritable
+//
+// A mutation that proves check 1 and check 2 can fail: write `DEFAULT 2`
+// instead of `DEFAULT 1` in the migration. Check 1 must then fail with
+// `defaults to 1 (read: 2)`, and check 2 with `not 1: <id>=2, ...`.
+
+// Read in the pre-deploy phase. Raw SQL: the Prisma client knows
+// "stockFreshDays", which is not there yet.
+async function householdIdsBeforeStockFreshDays(): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Household"`
+  return rows.map((r) => r.id)
+}
+
+async function assertHouseholdStockFreshDays(idsBefore: readonly string[]): Promise<void> {
+  console.log('add_household_stock_fresh_days:')
+
+  // ── 1. NOT NULL integer, DEFAULT 1 ──
+  const meta = await columnMetaOf('Household', 'stockFreshDays')
+  const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+    SELECT column_default::text AS column_default FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name::text = 'Household' AND column_name::text = 'stockFreshDays'
+  `
+  const columnDefault = defaults[0]?.column_default ?? null
+  assert(
+    meta?.dataType === 'integer' && meta.isNullable === 'NO',
+    `"Household"."stockFreshDays" is a NOT NULL integer (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+  )
+  assert(columnDefault === '1', `"Household"."stockFreshDays" defaults to 1 (read: ${columnDefault ?? 'no default'})`)
+
+  // ── 2. Every household written before the migration reads 1 ──
+  // Some of them may have been deleted by later checks, so read the ones left.
+  const before = await prisma.$queryRaw<{ id: string; stockFreshDays: number | null }[]>`
+    SELECT "id", "stockFreshDays" FROM "Household" WHERE "id" = ANY(${[...idsBefore]})
+  `
+  assert(
+    before.length > 0,
+    `at least one "Household" row written before the migration is still there to check (read: ${before.length} of ${idsBefore.length})`,
+  )
+  const notOne = before.filter((r) => r.stockFreshDays !== 1).map((r) => `${r.id}=${String(r.stockFreshDays)}`)
+  assert(
+    notOne.length === 0,
+    `every "Household" row written before the migration reads stockFreshDays = 1 (${before.length} rows; not 1: ${notOne.join(', ') || 'none'})`,
+  )
+
+  // ── 3. Writes after the migration ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt")
+    VALUES ('hh-fresh-default','Fresh default',NOW(),NOW())
+  `
+  const omitted = await prisma.$queryRaw<{ stockFreshDays: number | null }[]>`
+    SELECT "stockFreshDays" FROM "Household" WHERE "id" = 'hh-fresh-default'
+  `
+  assert(
+    omitted[0]?.stockFreshDays === 1,
+    `a "Household" inserted without "stockFreshDays" reads 1 (read: ${String(omitted[0]?.stockFreshDays)})`,
+  )
+  const nullCode = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "Household" ("id","name","stockFreshDays","createdAt","updatedAt")
+      VALUES ('hh-fresh-null','Fresh null',NULL,NOW(),NOW())
+    `,
+  )
+  assert(nullCode === '23502', `an explicit NULL "stockFreshDays" is refused with 23502 (read: ${nullCode ?? 'no error'})`)
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","stockFreshDays","createdAt","updatedAt")
+    VALUES ('hh-fresh-seven','Fresh seven',7,NOW(),NOW())
+  `
+  const stored = await prisma.household.findUnique({
+    where: { id: 'hh-fresh-seven' },
+    select: { stockFreshDays: true },
+  })
+  assert(
+    stored?.stockFreshDays === 7,
+    `a "Household" written with stockFreshDays = 7 reads 7 (read: ${String(stored?.stockFreshDays)})`,
+  )
+
+  // Clean up, so no later block counts these rows (the households checks
+  // count one household per "User" row).
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" LIKE 'hh-fresh-%'`
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 20261209000000 — "AccessToken"
+// ══════════════════════════════════════════════════════════════════════
+//
+// MCP plan PR 2a, task 2a.1 (design 2026-12-06, section 9.1). Written on
+// 2026-12-07 and NOT run yet when it was written: no subagent may reach a
+// database. The main session runs it with the owner's consent.
+//
+// A new, empty table, so no seed step. The checks:
+//
+//   1. the table, its 10 columns, their types and nullability
+//   2. exactly two foreign keys, "householdId" to "Household" and "userId"
+//      to "User", both ON DELETE CASCADE (read by column name)
+//   3. "AccessToken_tokenHash_key" is a UNIQUE index on ("tokenHash"), and
+//      the two plain indexes on ("userId") and ("householdId") exist
+//   4. a second row with the same "tokenHash" is refused (23505); a row for
+//      a household or a person that does not exist is refused (23503)
+//   5. a new row reads "createdAt" filled in and the three nullable times
+//      NULL
+//   6. deleting a household deletes its tokens and no other; deleting a
+//      "User" row deletes that person's tokens and no other
+//
+// Mutations that prove the checks can fail (run by the main session):
+//   - in migration.sql, change the "householdId" foreign key's
+//     `ON DELETE CASCADE` to `ON DELETE RESTRICT`. Check 2 must fail with
+//     `read: householdId->Household RESTRICT, userId->User CASCADE`, and
+//     check 6 must fail (the household delete raises 23503).
+//   - delete the `CREATE UNIQUE INDEX "AccessToken_tokenHash_key"` line.
+//     Check 3 must fail with `(read: missing)`, and check 4 with
+//     `refused with 23505 (read: no error)`.
+async function assertAccessTokens(): Promise<void> {
+  console.log('add_access_tokens — the shape:')
+
+  // ── 1. The table, its columns, types and nullability ──
+  const expected: Record<string, { type: string; nullable: 'YES' | 'NO' }> = {
+    id: { type: 'text', nullable: 'NO' },
+    userId: { type: 'text', nullable: 'NO' },
+    householdId: { type: 'text', nullable: 'NO' },
+    name: { type: 'text', nullable: 'NO' },
+    tokenHash: { type: 'text', nullable: 'NO' },
+    lastFour: { type: 'text', nullable: 'NO' },
+    createdAt: { type: 'timestamp without time zone', nullable: 'NO' },
+    expiresAt: { type: 'timestamp without time zone', nullable: 'YES' },
+    lastUsedAt: { type: 'timestamp without time zone', nullable: 'YES' },
+    revokedAt: { type: 'timestamp without time zone', nullable: 'YES' },
+  }
+  const columns = await columnNamesOf('AccessToken')
+  assert(
+    columns.size === Object.keys(expected).length,
+    `"AccessToken" has exactly ${Object.keys(expected).length} columns (read: ${[...columns].sort().join(', ') || 'no table'})`,
+  )
+  for (const [column, want] of Object.entries(expected)) {
+    const meta = await columnMetaOf('AccessToken', column)
+    assert(
+      meta?.dataType === want.type && meta.isNullable === want.nullable,
+      `"AccessToken"."${column}" is ${want.type}, nullable=${want.nullable} (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+  }
+
+  // ── 2. Foreign keys: exactly two, both CASCADE ──
+  // Read by COLUMN NAME, never with `LIKE '%Id%'` (prisma/CLAUDE.md).
+  const foreignKeys = await prisma.$queryRaw<
+    { column_name: string; foreign_table: string; delete_rule: string }[]
+  >`
+    SELECT kcu.column_name::text AS column_name,
+           ccu.table_name::text AS foreign_table,
+           rc.delete_rule::text AS delete_rule
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+    JOIN information_schema.referential_constraints rc
+      ON rc.constraint_name = tc.constraint_name AND rc.constraint_schema = tc.table_schema
+    JOIN information_schema.constraint_column_usage ccu
+      ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+    WHERE tc.table_schema = 'public'
+      AND tc.table_name::text = 'AccessToken'
+      AND tc.constraint_type = 'FOREIGN KEY'
+    ORDER BY kcu.column_name
+  `
+  const fkText = foreignKeys.map((f) => `${f.column_name}->${f.foreign_table} ${f.delete_rule}`).join(', ')
+  assert(
+    fkText === 'householdId->Household CASCADE, userId->User CASCADE',
+    `"AccessToken" has exactly two foreign keys: "householdId" to "Household" and "userId" to "User", both ON DELETE CASCADE (read: ${fkText || 'none'})`,
+  )
+
+  // ── 3. The unique hash, and the two plain indexes ──
+  const indexes = await prisma.$queryRaw<{ indexname: string; indexdef: string }[]>`
+    SELECT indexname::text AS indexname, indexdef
+    FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'AccessToken'
+  `
+  const hashIndex = indexes.find((i) => i.indexname === 'AccessToken_tokenHash_key')?.indexdef
+  assert(
+    !!hashIndex && hashIndex.includes('UNIQUE') && hashIndex.includes('("tokenHash")'),
+    `"AccessToken_tokenHash_key" is a UNIQUE index on ("tokenHash") (read: ${hashIndex ?? 'missing'})`,
+  )
+  for (const column of ['userId', 'householdId']) {
+    const def = indexes.find((i) => i.indexname === `AccessToken_${column}_idx`)?.indexdef
+    assert(
+      !!def && !def.includes('UNIQUE') && def.includes(`("${column}")`),
+      `"AccessToken_${column}_idx" is a plain index on ("${column}") (read: ${def ?? 'missing'})`,
+    )
+  }
+
+  // ── Fixture: two households, two people ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES
+      ('at-house-1','Tokens One',NOW(),NOW()),
+      ('at-house-2','Tokens Two',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "User" ("id","displayName","createdAt","updatedAt") VALUES
+      ('at-mia','Mia',NOW(),NOW()),
+      ('at-bea','Bea',NOW(),NOW())
+  `
+
+  console.log('add_access_tokens — the writes and the deletes:')
+
+  // ── 5. A new row: "createdAt" filled in, the three times NULL ──
+  await prisma.$executeRaw`
+    INSERT INTO "AccessToken" ("id","userId","householdId","name","tokenHash","lastFour") VALUES
+      ('at-tok-1','at-mia','at-house-1','Laptop','hash-1','AbCd'),
+      ('at-tok-2','at-mia','at-house-2','Phone','hash-2','EfGh'),
+      ('at-tok-3','at-bea','at-house-1','Agent','hash-3','IjKl')
+  `
+  const bare = await prisma.$queryRaw<
+    { createdAt: Date | null; expiresAt: Date | null; lastUsedAt: Date | null; revokedAt: Date | null }[]
+  >`
+    SELECT "createdAt", "expiresAt", "lastUsedAt", "revokedAt" FROM "AccessToken" WHERE "id" = 'at-tok-1'
+  `
+  assert(
+    bare.length === 1 &&
+      bare[0]?.createdAt instanceof Date &&
+      bare[0].expiresAt === null &&
+      bare[0].lastUsedAt === null &&
+      bare[0].revokedAt === null,
+    `a new token reads "createdAt" filled in and "expiresAt", "lastUsedAt", "revokedAt" NULL (read: ${JSON.stringify(bare)})`,
+  )
+
+  // ── 4. The refusals ──
+  const sameHash = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "AccessToken" ("id","userId","householdId","name","tokenHash","lastFour")
+      VALUES ('at-tok-dup','at-bea','at-house-2','Copy','hash-1','AbCd')
+    `,
+  )
+  assert(
+    sameHash === '23505',
+    `a second token with the same "tokenHash" is refused with 23505 (read: ${sameHash ?? 'no error'})`,
+  )
+  const noHousehold = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "AccessToken" ("id","userId","householdId","name","tokenHash","lastFour")
+      VALUES ('at-tok-orphan-h','at-mia','at-no-such-house','X','hash-orphan-h','XXXX')
+    `,
+  )
+  assert(
+    noHousehold === '23503',
+    `a token for a household that does not exist is refused with 23503 (read: ${noHousehold ?? 'no error'})`,
+  )
+  const noUser = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "AccessToken" ("id","userId","householdId","name","tokenHash","lastFour")
+      VALUES ('at-tok-orphan-u','at-nobody','at-house-1','X','hash-orphan-u','XXXX')
+    `,
+  )
+  assert(
+    noUser === '23503',
+    `a token for a person who does not exist is refused with 23503 (read: ${noUser ?? 'no error'})`,
+  )
+
+  // ── 6. The two cascades ──
+  const deleteHousehold = await postgresCodeOf(
+    () => prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'at-house-2'`,
+  )
+  assert(
+    deleteHousehold === undefined,
+    `deleting a household that has a token is allowed (read: ${deleteHousehold ?? 'no error'})`,
+  )
+  const afterHousehold = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "AccessToken" WHERE "id" LIKE 'at-tok-%' ORDER BY "id"
+  `
+  assert(
+    afterHousehold.map((r) => r.id).join(',') === 'at-tok-1,at-tok-3',
+    `deleting a household deletes its tokens and keeps another household's (read: ${afterHousehold.map((r) => r.id).join(', ') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "User" WHERE "id" = 'at-mia'`
+  const afterUser = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "AccessToken" WHERE "id" LIKE 'at-tok-%' ORDER BY "id"
+  `
+  assert(
+    afterUser.map((r) => r.id).join(',') === 'at-tok-3',
+    `deleting a "User" row deletes that person's tokens and keeps another person's (read: ${afterUser.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── Clean up every row this block wrote ──
+  await prisma.$executeRaw`DELETE FROM "AccessToken" WHERE "id" LIKE 'at-tok-%'`
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" LIKE 'at-house-%'`
+  await prisma.$executeRaw`DELETE FROM "User" WHERE "id" LIKE 'at-%'`
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
   restoreIfParked()
 
   let itemIdsBeforeLastDeploy: string[] = []
+  let householdIdsBeforeLastDeploy: string[] = []
 
   // `prisma migrate reset` applies EVERY committed migration — including the
   // one under test. Seeding after that would run the backfill against an
@@ -3998,9 +4491,19 @@ async function main(): Promise<void> {
     // by assertItemConsumable.
     await seedCatalogNames()
 
+    // Stock rows and logs with known times, which
+    // add_item_stock_last_checked_at's backfill reads (MCP plan PR 1b, task
+    // 1b.1). Raw SQL only: see the function. Before itemIdsBeforeConsumable,
+    // so its items are also checked by assertItemConsumable.
+    await seedLastCheckedBackfill()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
+
+    // The "Household" rows that exist before add_household_stock_fresh_days,
+    // so its check can prove each of them reads 1 after the deploy.
+    householdIdsBeforeLastDeploy = await householdIdsBeforeStockFreshDays()
   } finally {
     restoreIfParked()
     parked = false
@@ -4022,6 +4525,13 @@ async function main(): Promise<void> {
   // disturb the block above.
   console.log(`Asserting the backfill of ${ITEM_STOCK_IS_ACTIVE_MIGRATION}...`)
   await assertItemStockIsActive()
+
+  // THIRD after the deploy: its "every stock row follows the rule" check
+  // must run before any later block writes a log or a stock row. The two
+  // blocks above add no log, and assertItemStockIsActive deletes its own
+  // rows, so they do not disturb it.
+  console.log(`Asserting the backfill of ${LAST_CHECKED_MIGRATION}...`)
+  await assertLastCheckedBackfill()
 
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
@@ -4045,6 +4555,12 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${CATALOG_NAMES_MIGRATION}...`)
   await assertCatalogNames()
+
+  console.log(`Asserting, after ${HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION}...`)
+  await assertHouseholdStockFreshDays(householdIdsBeforeLastDeploy)
+
+  console.log(`Asserting, after ${ACCESS_TOKENS_MIGRATION}...`)
+  await assertAccessTokens()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

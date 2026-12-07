@@ -403,7 +403,7 @@ describe('MemberList', () => {
       const user = userEvent.setup()
       await user.click(screen.getByRole('button', { name: 'Leave household' }))
       expect(screen.getByRole('alertdialog')).toHaveTextContent(
-        'You are the last person here. Leaving deletes the household and everything in it.',
+        'You are the last person in this household. Leaving deletes the household and everything in it.',
       )
     })
 
@@ -443,6 +443,134 @@ describe('MemberList', () => {
       await userEvent.setup().click(leave)
       expect(screen.queryByRole('alertdialog')).toBeNull()
       expect(onLeave).not.toHaveBeenCalled()
+    })
+  })
+
+  // Owner request 2026-12-07: on a phone every row has the same two rows in
+  // both languages. Row 1: the name and the role. Row 2: the notes and the
+  // buttons. Before, the row was ONE wrapping flex line, so a short TW note
+  // fit beside the name and squeezed it into a narrow column.
+  describe('row layout', () => {
+    function renderRows({ offerToMia = false } = {}) {
+      render(
+        <WithRouterContext>
+          <MemberList
+            members={[
+              { userId: 'u1', displayName: 'Olive', role: 'owner', isMe: true },
+              {
+                userId: 'u2',
+                displayName: 'Mona',
+                role: 'manager',
+                isMe: false,
+                hasLocationRole: false,
+              },
+              { userId: 'u3', displayName: 'mia', role: 'member', isMe: false },
+            ]}
+            callerRole="owner"
+            onSetRole={vi.fn()}
+            onRemove={vi.fn(async () => {})}
+            onLeave={vi.fn(async () => {})}
+            showLocationRoleMarks
+            onTransfer={vi.fn(async () => {})}
+            onCancelTransfer={vi.fn(async () => {})}
+            pendingTransfer={
+              offerToMia ? { toUserId: 'u3', toName: 'mia' } : null
+            }
+          />
+        </WithRouterContext>,
+      )
+    }
+    const rowsOf = (name: string) => {
+      const item = screen.getByText(name).closest('li')
+      if (!item) throw new Error(`no row for ${name}`)
+      const main = item.querySelector<HTMLElement>('[data-member-row="main"]')
+      const details = item.querySelector<HTMLElement>(
+        '[data-member-row="details"]',
+      )
+      if (!main || !details) throw new Error(`no two rows for ${name}`)
+      return { main, details }
+    }
+
+    it.each([
+      'en',
+      'tw',
+    ] as const)('user sees the name and role in row 1 and the note in row 2 (%s)', async (lng) => {
+      await i18n.changeLanguage(lng)
+      try {
+        // Given the owner's own row, which has the "cannot leave" note
+        renderRows()
+        const t = i18n.getFixedT(lng)
+        const { main, details } = rowsOf('Olive')
+
+        // Then row 1 holds the name and the role, and not the note
+        expect(within(main).getByText('Olive')).toBeInTheDocument()
+        expect(
+          within(main).getByText(t('roles.household.owner')),
+        ).toBeInTheDocument()
+        expect(
+          within(main).queryByText(
+            t('settings.household.members.ownerCannotLeave'),
+          ),
+        ).toBeNull()
+        // And row 2 holds the note
+        expect(
+          within(details).getByText(
+            t('settings.household.members.ownerCannotLeave'),
+          ),
+        ).toBeInTheDocument()
+      } finally {
+        await i18n.changeLanguage('en')
+      }
+    })
+
+    it('the card stacks its two rows below lg, so no note sits beside the name', () => {
+      renderRows()
+      const { main } = rowsOf('Olive')
+      const card = main.parentElement
+      // The card is a column below lg: row 2 is always under row 1
+      expect(card?.className).toMatch(/(^| )flex-col( |$)/)
+      // A wrapping line is what let a short note share row 1
+      expect(card?.className).not.toMatch(/(^| )flex-wrap( |$)/)
+      // The name takes the free space of row 1 and may wrap; the role keeps
+      // its width
+      const title = within(main).getByText('Olive')
+      expect(title.className).toMatch(/(^| )flex-1( |$)/)
+      expect(title.className).toMatch(/(^| )min-w-0( |$)/)
+    })
+
+    it('the role control is in row 1; the buttons and marks are in row 2', () => {
+      renderRows()
+      // Mona: role control, Transfer, Remove, "No location roles"
+      const mona = rowsOf('Mona')
+      expect(
+        within(mona.main).getByRole('combobox', {
+          name: 'Household role of Mona',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        within(mona.details).getByRole('button', {
+          name: 'Transfer ownership to Mona',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        within(mona.details).getByRole('button', { name: 'Remove Mona' }),
+      ).toBeInTheDocument()
+      expect(
+        within(mona.details).getByText('No location roles'),
+      ).toBeInTheDocument()
+      expect(within(mona.main).queryByRole('button')).toBeNull()
+    })
+
+    it('the "waiting" line of an open offer is in row 2', () => {
+      // Given an offer that waits for mia
+      renderRows({ offerToMia: true })
+      const mia = rowsOf('mia')
+      expect(
+        within(mia.details).getByText('Waiting for mia to accept'),
+      ).toBeInTheDocument()
+      expect(
+        within(mia.main).queryByText('Waiting for mia to accept'),
+      ).toBeNull()
     })
   })
 })

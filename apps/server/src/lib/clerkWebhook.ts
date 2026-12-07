@@ -55,7 +55,8 @@ export const DELETED_USER_DISPLAY_NAME = 'Deleted user'
  *   date. The stored name and email stay, so logs can still name the person.
  *   For an id with no row, create the row already deleted, named "Deleted
  *   user" (plan P13). Otherwise the request-path safety net (task 2.4) would
- *   create it later as a live user. Then, in the SAME transaction, the
+ *   create it later as a live user. In the SAME transaction, the person's
+ *   open access tokens get `revokedAt` (MCP plan PR 2a, design 9.1). Then the
  *   household hand-over (households H6b task K.4, decision T60,
  *   `handOverDeletedAccount` in lib/handover.ts): the person leaves every
  *   household, and a household they owned is handed over or deleted.
@@ -98,6 +99,14 @@ export async function handleClerkEvent(evt: ClerkEvent): Promise<void> {
             if (row.deletedAt === null) {
               await tx.user.update({ where: { id }, data: { deletedAt: now } })
             }
+            // The person's open access tokens stop working (MCP design 9.1).
+            // The `User` row is kept, so the ON DELETE CASCADE never runs.
+            // `revokedAt: null` keeps the first time of a token revoked
+            // before, and makes a repeated event write nothing.
+            await tx.accessToken.updateMany({
+              where: { userId: id, revokedAt: null },
+              data: { revokedAt: now },
+            })
             return handOverDeletedAccount(tx, id, now)
           },
           { timeout: HOUSEHOLD_MOVE_TIMEOUT_MS },

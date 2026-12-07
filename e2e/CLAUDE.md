@@ -29,17 +29,32 @@ tests in `live-cart.spec.ts` and `live-pantry.spec.ts` fail as if the code were 
 vite server down mid-flight. That reads as a mass code regression; it is an environment
 collision. It happened on 2026-08-27 between two worktrees.
 
-**Before running E2E,** check the ports are free *and stay* free:
+**Start every E2E run through the heavy-run lock** (since 2026-12-07; root `CLAUDE.md`,
+*Verification Gate*):
+
+```bash
+pnpm gate:e2e e2e/tests/shopping.spec.ts --project=local   # = scripts/heavy.sh pnpm test:e2e …
+pnpm gate:e2e:all                                          # the release gate
+pnpm gate:status                                           # who holds the lock, or "free"
+```
+
+The lock is one directory for the whole machine (`~/.cache/p1i/heavy.lock`). A second
+run waits until the first one ends, and prints one line every 30 s naming the holder
+(command, worktree, minutes). This replaces waiting by hand for a quiet window on the
+four ports.
+
+The lock only helps when every run uses it. A run started outside the lock (an old
+session, a person at the terminal) can still collide. If you see ports in use while
+you hold the lock, check who owns them:
 
 ```bash
 for p in 5175 5174 5176 4001; do lsof -nP -iTCP:$p -sTCP:LISTEN; done
 # identify the owner with: ps -o command -p <pid>
 ```
 
-The process path names which worktree owns it. Wait for a **sustained** quiet window
-(~90s of consecutive free checks), not the first free instant, or you race the other
-session's next launch. **Never kill the other session's server.** A run showing
-`ERR_CONNECTION_REFUSED` is void — re-run it alone before believing any failure.
+The process path names which worktree owns it. **Never kill the other session's
+server.** A run showing `ERR_CONNECTION_REFUSED` is void — re-run it alone before
+believing any failure.
 
 ## A filtered run starts only the servers that project needs
 
@@ -409,7 +424,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (59 on 2026-12-07, after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 9 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason; 8 until 2026-12-05), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -610,7 +625,9 @@ specs below run against real Postgres.
 ## `cleanup-endpoint.spec.ts` — the behavioural guard on `/e2e/cleanup`
 
 `e2e/tests/cleanup-endpoint.spec.ts` (added 2026-09-25, one cloud test) seeds **one row of
-every model `/e2e/cleanup` deletes** — all 22 since households H7b task M.5 (the
+every model `/e2e/cleanup` deletes** — all 23 since MCP plan PR 2a (the access token is
+made with the real `createAccessToken` for the user's own household, and the count
+`accessTokens` must be at least 1), 22 since households H7b task M.5 (the
 preference row is written by a real `markLocationVisited` on the user's own location, and
 the count `locationPreferences` must be at least 1), 21 since households H6b task K.8 (the
 ownership offer is a real `offerOwnership` from the user, the owner, to a second member who
@@ -629,8 +646,10 @@ and asserts empty. It is cloud-only and has no browser: it is in the `cloud` pro
 `{ count }`; `index.ts` used to throw those away and answer `{ ok: true }`. It now answers
 `{ ok: true, deleted: { inventoryLogs, cartItems, carts, itemTags, itemVendors,
 recipeItems, itemStocks, items, tags, tagTypes, vendors, recipes, shelves,
-locationMembers, locations, householdInvites, householdActivities, ownershipOffers,
-householdMembers, households, users } }` — 21 keys since households H6b task K.1, 20 since
+locationMembers, locationPreferences, locations, householdInvites, householdActivities,
+ownershipOffers, accessTokens, householdMembers, households, users } }` — 23 keys since MCP
+plan PR 2a (`accessTokens`), 22 since households H7b task M.1 (`locationPreferences`; this
+list left it out until PR 2a), 21 keys since households H6b task K.1, 20 since
 households H6 task J.1, 19 since households H5b task G.6, 18 since households H3a task 3.10.
 Between K.1 and K.8 the spec reported `"ownershipOffers":0` and failed, because nothing
 seeded an offer; it was not run in that window.
@@ -922,7 +941,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 53 files today, of 57 spec files** (measured 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 59 files today, of 63 spec files** (measured 2026-12-07 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 of 62 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 of 61 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -1183,8 +1202,8 @@ Proved by mutation on 2026-11-18, each in `cloud`, restored from a copy:
   use `checkA11y` with nothing excluded, and they pass.
 
 **`location-people.spec.ts` joined on 2026-11-19 (households H5c task H.8).** Cloud only,
-with up to two browsers, in `local`'s `testIgnore` (local mode has no people page; the URL
-redirects there). It is the first real-SQL run of `locationPeople`, `setLocationRole`,
+with up to two browsers, in `local`'s `testIgnore` (local mode has no people; since
+2026-12-07 its location page shows the name only, before that the URL redirected). It is the first real-SQL run of `locationPeople`, `setLocationRole`,
 `removeLocationRole` and `leaveLocation`, and of their household-level `LOCATION` event.
 Page object: `e2e/pages/LocationPeoplePage.ts`. 9 tests, **9 passed in 3.8 min** (load
 average 2.7 at the start). Tests 1 to 4 carry `test.setTimeout` (90 s, 60 s, 60 s, 60 s):
@@ -1816,7 +1835,17 @@ socket). 5 tests:
 | 4 | Back from the Vendors list (opened from the sidebar) skips the Tags list (same level) and lands on the item Tags tab |
 | 5, cloud only | the location page's **Back to locations** goes to the Locations list, then the sidebar Back goes to Pantry. The only real-SQL run of the location Back |
 
-**Every test starts on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
+**The cart and Cooking gear (owner request 2026-12-06)** added 5 tests to the same spec
+(11 in all). The fixture's Milk now has the vendor Costco and is in the recipe Cereal.
+
+| Test | What it proves |
+|---|---|
+| 7, desktop / 9, phone | the cart's **Vendor settings** gear opens `/settings/household/vendors/vendor-costco`; **Go back** there returns to the cart, not to the Vendors list (the page's fallback) |
+| 8, desktop / 10, phone | Cooking's **Manage recipes** gear opens `/settings/household/recipes`; the sidebar **Back** (desktop) or the list's **Go back** (phone) returns to Cooking, not to `/settings` (the list's fallback) |
+| 11, 320×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), the gear and Done are fully in the viewport, their tops within 4 px (one line), and the page does not scroll sideways |
+| 320×640 and 390×640, item tabs (since 2026-12-06) | on Milk's Tags, Vendors and Recipes tabs, with one badge pressed so Save is on, the gear is right of Save, on the same line, next after Save in the Tab order, and the page does not scroll sideways. With the gear moved back before Save it fails: `Expected: >= 307, Received: 236` at 320 px |
+
+**Tests 1 to 4 start on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
 Back, so a Back that lands on `/` could be the fallback. Only the search string proves that
 Back read the page history. Every landing is read with `expect.poll` on the URL, so a wrong
 landing fails with its own path. The page object has `getManageLink` and `clickManageLink`
@@ -1852,13 +1881,14 @@ before):
 | 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
 | 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
 | 7 | (since 2026-12-04, quick edit settings UX; it was cloud only and checked the measurement lock of owner decision P1, which is gone) Flour, tracked in grams: Consumable off shows whole packs at once (2000 g → 2), Update shows the confirm with the changed fields grouped (owner request 6: "Stock Settings" lists Consumable and Amount per Consume, "Advanced Stock Settings" lists Track in measurement) and "Now counting whole pack.", nothing is written before Apply, then the item is tracked in packs and My Home holds whole packs |
-| 7b | (2026-12-04) Milk, tracked in ml: the Advanced Stock Settings section is open with the Stock settings; Track in measurement off shows packs (1000 ml → 2), the confirm lists it under "Advanced Stock Settings", Apply; the item is tracked in packs and My Home holds the dialog's numbers |
+| 7b | (2026-12-04) Milk, tracked in ml: the Advanced Stock Settings section shows with the Stock settings (since 2026-12-06 its heading is a plain heading, and the dialog has ONE button with `aria-expanded`, found by role: the expiration select is a `button role="combobox"` with `aria-expanded` too); Track in measurement off shows packs (1000 ml → 2), the confirm lists it under "Advanced Stock Settings", Apply; the item is tracked in packs and My Home holds the dialog's numbers |
 | 7c | (2026-12-04) a phone, 390×844, Milk's settings open: the dialog fits the screen, Update is in view, and after scrolling to the last field (`#quickUpdateExpirationMode`) Update is still in view |
 | 8 to 11 | axe scans (`checkDialogA11y`) of the dialog with the section open (desktop and 390×844; since 2026-12-04 with the Advanced section open, the phone scan scrolled to its last field) and of the confirm with its location table, light and dark. Since 2026-12-02 the confirm scan runs twice: with the number fields, then with a field error (`1.5`). `a11y.spec.ts` does not run in `cloud` |
 
 The page object (`e2e/pages/PantryPage.ts`) has `openQuickUpdateSettings`,
 `getQuickUpdatePackageUnitInput`, `getQuickUpdateConsumableSwitch`,
 `getQuickUpdateConsumeAmountInput`, `getQuickUpdateConsumeAmountButton`,
+`getQuickUpdateAdvancedHeading` (since 2026-12-06),
 `getSettingsConfirmDialog` and `applySettingsChange`. `confirmText(baseURL)` holds the full
 EN confirm sentence of each mode.
 
@@ -2335,9 +2365,9 @@ The order is therefore: `page.goto('/')` → write `data-mode=local` → `page.r
 After the reload the copy no longer starts by itself. `PostLoginMigrationDialog` first asks
 "Copy your offline data into {household}?", naming the household, once `GetHousehold` and
 `GetLocations` have both loaded. The spec waits for that heading, checks the "shared" line is
-absent (the E2E user owns its household), and presses **Copy here**. The stored strategy is
+absent (the E2E user owns its household), and presses **Copy into this household**. The stored strategy is
 `clear`, so since households H6 task K.0 (owner decision O40) a second confirm opens: its own
-**Copy here** is disabled until the household name is typed exactly. The spec reads the name
+**Copy into this household** is disabled until the household name is typed exactly. The spec reads the name
 with `query { household { name } }`, checks the cloud seed is still there, types it and
 confirms. Only then does "Copying local data to cloud…" show.
 
@@ -2403,6 +2433,21 @@ The hook needs a `migration-strategy` key to act, and nothing seeds one.
 `settings/data-mode-migration.spec.ts` does exactly that on purpose — it clicks through
 `DataModeCard`, which writes the key — so it clears IndexedDB, `localStorage` and
 `sessionStorage` in its own `afterEach` even though a fresh context would have done it.
+
+## `mcp-shopping-api.spec.ts` — the `/mcp` endpoint (MCP plan PR 2b, 2026-12-07)
+
+Cloud only, no browser, in `CLOUD_SPECS` and in `local`'s `testIgnore`. Tokens come from
+`createAccessToken` through `makeGql`; MCP calls go through `e2e/helpers/mcpClient.ts`.
+Two hazards:
+
+- **The answer is an SSE stream, not JSON.** Clients send a 2025-era protocol version, and
+  the SDK serves it through its stateless fallback, which answers `event: message` +
+  `data: {...}` even with `responseMode: 'json'`. `mcpCall` reads both shapes. Send
+  `Accept: application/json, text/event-stream`, or the SDK refuses the request.
+- **Failed token checks are counted for the WHOLE server process**: after 30 in one minute,
+  every `/mcp` request gets `429` until the minute ends (`lib/mcp/rateLimit.ts`). A spec that
+  sends many bad tokens can make the next spec's valid calls fail. Keep refusal tests to a
+  few calls.
 
 ## Page objects show as steps — call `withSteps(this)`
 

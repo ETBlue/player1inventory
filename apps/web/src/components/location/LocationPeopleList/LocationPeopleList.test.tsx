@@ -207,6 +207,8 @@ describe('LocationPeopleList', () => {
 
   it('says so when nobody has a role', () => {
     renderList({ people: [] })
-    expect(screen.getByText('Nobody has a role here yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Nobody has a role at this location yet.'),
+    ).toBeInTheDocument()
   })
 })

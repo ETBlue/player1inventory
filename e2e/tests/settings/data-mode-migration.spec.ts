@@ -312,12 +312,12 @@ test('user can switch from offline to cloud mode and clear & import their local 
     page.getByRole('heading', { name: /^Copy your offline data into / }),
   ).toBeVisible({ timeout: 15000 })
   await expect(page.getByText(/This household is shared/)).not.toBeVisible()
-  // t('settings.postLoginMigration.copyHere') = "Copy here"
-  await page.getByRole('button', { name: 'Copy here' }).click()
+  // t('settings.postLoginMigration.copyHere') = "Copy into this household"
+  await page.getByRole('button', { name: 'Copy into this household' }).click()
 
   // ── A `clear` copy asks for the household name (owner decision O40) ────────
-  // Copy here opens a second confirm, `DeleteButton`'s typed-name mode in
-  // `PostLoginMigrationDialog`. Its own "Copy here" stays disabled until the
+  // Copy into this household opens a second confirm, `DeleteButton`'s typed-name mode in
+  // `PostLoginMigrationDialog`. Its own "Copy into this household" stays disabled until the
   // household name is typed exactly, and nothing is cleared before.
   const { household } = await makeGql(request)<{
     household: { name: string }
@@ -327,7 +327,9 @@ test('user can switch from offline to cloud mode and clear & import their local 
   await expect(
     nameConfirm.getByLabel(`Type ${household.name} to confirm`),
   ).toBeVisible()
-  const copyConfirm = nameConfirm.getByRole('button', { name: 'Copy here' })
+  const copyConfirm = nameConfirm.getByRole('button', {
+    name: 'Copy into this household',
+  })
   await expect(copyConfirm).toBeDisabled()
   expect(await readCloudItemNamesById(request)).toEqual({
     [CLOUD_ONLY_ITEM_ID]: CLOUD_ONLY_ITEM_NAME,

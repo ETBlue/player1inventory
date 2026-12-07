@@ -74,7 +74,11 @@ describe('BulkEditDialog stories', () => {
   it('Confirm shows the groups and "and 2 more"', async () => {
     await Confirm.run()
     const confirm = await screen.findByRole('alertdialog')
-    expect(within(confirm).getByText('Only at Home.')).toBeInTheDocument()
+    expect(
+      within(confirm).getByRole('heading', {
+        name: 'Changes at Home (only this location)',
+      }),
+    ).toBeInTheDocument()
     expect(within(confirm).getByText('and 2 more')).toBeInTheDocument()
   })
 

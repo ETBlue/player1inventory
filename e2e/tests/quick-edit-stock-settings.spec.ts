@@ -291,6 +291,14 @@ test('user can change the package unit in the quick edit dialog and see it on th
   // When the user opens Stock settings, types "jar" and adds one packed
   await openSettingsOf(pantry, 'Jam')
   const dialog = pantry.getQuickUpdateDialog()
+  // The stock numbers name the location they apply to (owner request
+  // 2026-12-06)
+  await expect(
+    dialog.getByRole('heading', {
+      name: 'At My Home (only this location)',
+      exact: true,
+    }),
+  ).toBeVisible()
   await expect(pantry.getQuickUpdatePackageUnitInput()).toHaveValue('')
   await pantry.getQuickUpdatePackageUnitInput().fill('jar')
   // The new unit shows in the Packed label before saving
@@ -326,6 +334,13 @@ test('user can change the package unit in the quick edit dialog and see it on th
   // And after a new page load the Info tab shows "jar"
   await page.goto(`/items/${JAM}`)
   await expect(page.locator('#packageUnit')).toHaveValue('jar')
+  // And its heading says the setting applies to every location
+  await expect(
+    page.getByRole('heading', {
+      name: 'Stock Settings (applies to every location)',
+      exact: true,
+    }),
+  ).toBeVisible()
 })
 
 test('user can cancel the confirm and nothing is written', async ({
@@ -746,7 +761,8 @@ test('user can turn Consumable off for an item tracked in grams, and sees the co
   await expect(confirm).toBeVisible()
   await expect(
     confirm.getByRole('heading', {
-      name: 'Stock Settings',
+      // Since 2026-12-06 each group heading says its scope
+      name: 'Stock Settings (applies to every location)',
       level: 3,
       // `exact`: "Advanced Stock Settings" contains "Stock Settings"
       exact: true,
@@ -759,7 +775,10 @@ test('user can turn Consumable off for an item tracked in grams, and sees the co
     'Track in measurement',
   ])
   await expect(
-    confirm.getByRole('heading', { name: 'Advanced Stock Settings', level: 3 }),
+    confirm.getByRole('heading', {
+      name: 'Advanced Stock Settings (applies to every location)',
+      level: 3,
+    }),
   ).toBeVisible()
   await expect(confirm).toContainText('Now counting whole pack.')
   expect(await readTargetUnit(page, request, baseURL, FLOUR)).toBe(
@@ -799,12 +818,21 @@ test('user can stop tracking an item in ml in the Advanced section, and the numb
   const pantry = new PantryPage(page)
   await pantry.navigateTo()
 
-  // When the user opens the Stock settings, the Advanced section is open
+  // When the user opens the Stock settings, the Advanced section shows too:
+  // its heading is a plain heading, and Stock settings is the only fold
+  // (owner request 2026-12-06)
   await openSettingsOf(pantry, 'Milk')
   const dialog = pantry.getQuickUpdateDialog()
+  await expect(pantry.getQuickUpdateAdvancedHeading()).toBeVisible()
+  // (by ROLE, not `button[aria-expanded]`: the expiration mode select is a
+  // `<button role="combobox" aria-expanded>`, and it is not a fold)
+  await expect(dialog.getByRole('button', { expanded: true })).toHaveCount(1)
+  await expect(dialog.getByRole('button', { expanded: false })).toHaveCount(0)
   await expect(
-    dialog.getByRole('button', { name: 'Advanced Stock Settings' }),
-  ).toHaveAttribute('aria-expanded', 'true')
+    dialog.getByRole('button', {
+      name: 'Advanced Stock Settings (applies to every location)',
+    }),
+  ).toHaveCount(0)
 
   // And the user turns Track in measurement off
   const track = dialog.getByRole('switch', { name: /Track in measurement/ })
@@ -820,7 +848,9 @@ test('user can stop tracking an item in ml in the Advanced section, and the numb
   await pantry.submitQuickUpdate()
   const confirm = pantry.getSettingsConfirmDialog()
   await expect(
-    confirm.getByRole('heading', { name: 'Advanced Stock Settings' }),
+    confirm.getByRole('heading', {
+      name: 'Advanced Stock Settings (applies to every location)',
+    }),
   ).toBeVisible()
   await expect(
     confirm.getByRole('listitem').filter({ hasText: 'Track in measurement' }),
@@ -910,7 +940,7 @@ test('user can reach Update on a phone with the Stock settings open', async ({
   const pantry = new PantryPage(page)
   await pantry.navigateTo()
 
-  // When the user opens Milk's Stock settings (the Advanced section opens
+  // When the user opens Milk's Stock settings (the Advanced section shows
   // with them)
   await openSettingsOf(pantry, 'Milk')
   const dialog = pantry.getQuickUpdateDialog()
@@ -946,8 +976,8 @@ async function scanSettingsDialog(
   // A phone, 390×844: the dialog body scrolls, so the last field and Update
   // can both be reached
   await page.setViewportSize({ width: 390, height: 844 })
-  // The last field is the Advanced section's expiration mode (open by
-  // default, owner request 2026-12-04)
+  // The last field is the Advanced section's expiration mode (it shows with
+  // the Stock settings: since 2026-12-06 it does not fold on its own)
   const lastField = pantry
     .getQuickUpdateDialog()
     .locator('#quickUpdateExpirationMode')

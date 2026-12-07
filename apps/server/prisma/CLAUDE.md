@@ -134,9 +134,19 @@ read them back first after it (`assertLocationDataUpdatedAtBackfill`). The same 
 other new column, `"User"."locationSort"`, follows the plain rule above: `NULL` means "the
 default", and it gets no backfill.
 
+The second use of the exception: `20261207000000_add_item_stock_last_checked_at` (MCP plan
+PR 1b, task 1b.1; design `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, 5.3). It adds
+the nullable `"ItemStock"."lastCheckedAt"` (`NULL` = "never checked") and fills it once
+with the newest `"InventoryLog"."occurredAt"` of the SAME item at the SAME location. A row
+with no log there keeps `NULL`; no guard. Both join keys matter: a log at another location
+says nothing about this row. Its checks are `seedLastCheckedBackfill` (before the last
+deploy) and `assertLastCheckedBackfill` (third after it, before any block writes a log or
+a stock row).
+
 ## Adding a `NOT NULL` column WITH a constant default — one statement
 
-`20261125000000_add_item_consumable` is the model:
+`20261125000000_add_item_consumable` is the model. `20261208000000_add_household_stock_fresh_days`
+(MCP plan PR 1c, `"Household"."stockFreshDays" INTEGER NOT NULL DEFAULT 1`) is a second one:
 
 ```sql
 ALTER TABLE "Item" ADD COLUMN "consumable" BOOLEAN NOT NULL DEFAULT true;
@@ -395,6 +405,61 @@ than trusting a number here — it said **four** when there were seven.
   EN → TW unit list (`FAIL: packageUnitNames: "piece" gets NO tw`), and the `"Vendor"`
   sort deleted (`P3018`, the guard: `Vendor: 2 rows with a name have no names after the
   backfill`).
+  **Seventeen** entries since MCP plan PR 1b, task 1b.1 (2026-12-07,
+  `20261207000000_add_item_stock_last_checked_at`, in the `last` group too: one nullable
+  `TIMESTAMP(3)` column on `"ItemStock"` and one backfill `UPDATE` from `"InventoryLog"`). So
+  the fourth `migrate deploy` now applies nine migrations. No new P2022 trap: every Prisma
+  `itemStock` read before the last deploy already has a `select` (added for `isActive`), and
+  the column has no `@default`, so Prisma does not name it in an `INSERT`. Its rows are
+  written with raw SQL anyway. `seedLastCheckedBackfill` writes two locations, three stock
+  rows and four logs (two at the row's own location, the newer one inserted first; one of
+  the same item at ANOTHER location, newer than both; one for a row whose only log is
+  elsewhere). `assertLastCheckedBackfill` checks the column's table, type, `NULL`-ability and
+  no default; the three rows by id; every stock row of the fixture against
+  `max("occurredAt")` of its own item and location; and a new row reading `NULL`. The main
+  session ran the script on the test database on 2026-12-07, with the owner's consent (branch
+  tip `b67ae00f`): "Migration verified.", 365 lines `ok`, the 8 lines of
+  `add_item_stock_last_checked_at:` among them. Both mutations went red, then a clean run
+  left the test database fully migrated. Drop `AND s."locationId" = l."locationId"`: `FAIL:
+  a stock row whose only log is at ANOTHER location keeps NULL (read:
+  2026-05-01T00:00:00.000Z)`. Without the location key, which of the joined rows the
+  `UPDATE … FROM` takes is not fixed, so row (a) may pass and row (b) catches it. `MIN`
+  instead of `MAX`: `FAIL: a stock row with two logs at its location gets the NEWER
+  "occurredAt" … (read: 2026-02-01T00:00:00.000Z)`.
+  **Eighteen** entries since MCP plan PR 1c, task 1c.3 (2026-12-07,
+  `20261208000000_add_household_stock_fresh_days`, in the `last` group too: one `NOT NULL`
+  integer with `DEFAULT 1` on `"Household"`, no seed step). So the fourth `migrate deploy`
+  now applies ten migrations. It hit the P2022 trap on a new table: four `Household` reads
+  run BEFORE the last deploy (two `findMany` in `assertHouseholdsBackfill` and
+  `assertDropUserScope`, two `findFirstOrThrow` in `seedBetweenDeploys` and
+  `seedSharedCartDuplicates`), and the final client would ask for `stockFreshDays`. All four
+  got a `select`. No Prisma `household.create` runs before the last deploy (the two in
+  `assertHouseholdsConstraints` and `makeTwoLocationHousehold` run after it), so the
+  raw-SQL rule above needs nothing new. The ids of every `"Household"` row are read before
+  the deploy (`householdIdsBeforeStockFreshDays`), and `assertHouseholdStockFreshDays`
+  checks after it that each one reads `1`, plus the type, `NOT NULL`, `DEFAULT 1`, a `23502`
+  for an explicit `NULL`, and a stored `7`. The main session ran the script on the
+  test database on 2026-12-07, with the owner's consent (branch tip `fd485879`): "Migration
+  verified.", 372 lines `ok`, the 7 lines of `add_household_stock_fresh_days:` among them.
+  The mutation `DEFAULT 1` → `DEFAULT 2` went red with `FAIL: "Household"."stockFreshDays"
+  defaults to 1 (read: 2)`; a clean run after it left the test database fully migrated.
+  **Nineteen** entries since MCP plan PR 2a, task 2a.1 (2026-12-07,
+  `20261209000000_add_access_tokens`, in the `last` group too: one new, empty table,
+  `"AccessToken"`, that names only `"User"` and `"Household"`, no seed step). So the
+  fourth `migrate deploy` now applies eleven migrations. Its SQL is the output of
+  `prisma migrate diff --from-schema-datamodel <the schema before> --to-schema-datamodel
+  prisma/schema.prisma --script`. No P2022 trap: the table is new, and no Prisma read of
+  `User` or `Household` before the last deploy names a relation. `assertAccessTokens` runs
+  last after the deploy and checks the 10 columns, exactly two `CASCADE` foreign keys
+  (`householdId`, `userId`), the UNIQUE `"AccessToken_tokenHash_key"` and the two plain
+  indexes, the `23505` and two `23503` refusals, a new row's defaults, and both cascades
+  (a household delete and a `User` delete each take only their own tokens). The main
+  session ran it on 2026-12-07 with the owner's consent (branch tip `add99799`): "Migration
+  verified.", 394 lines `ok`. Mutation `ON DELETE RESTRICT` on the household key went red
+  (`read: householdId->Household RESTRICT, userId->User CASCADE`); mutation "unique index on
+  `tokenHash` deleted" went red (`read: missing`). A clean run after them left the test
+  database migrated. `pnpm --filter server e2e:db:migrate` applied the migration to the
+  local E2E database (real Postgres), and `access-tokens-api.spec.ts` ran on it.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
@@ -416,7 +481,7 @@ than trusting a number here — it said **four** when there were seven.
   old server could write between the two deploys (`seedBetweenDeploys`).
   **Count the array rather than trusting this line.** It said **four** until 2026-10-08:
   ```bash
-  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 16 since add_catalog_names (15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
+  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 19 since add_access_tokens (18 since add_household_stock_fresh_days, 17 since add_item_stock_last_checked_at, 16 since add_catalog_names, 15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
   ```
   (The command was `grep -c "^  '2026" apps/server/scripts/verify-migration.ts` until G.1. It
   prints 0 now.)

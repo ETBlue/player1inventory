@@ -1,4 +1,5 @@
 import { GraphQLError } from 'graphql'
+import { STOCK_FRESH_DAYS_DEFAULT } from '@p1i/types'
 import type { Prisma } from '@prisma/client'
 import type { AppLanguage } from '../context.js'
 import { prisma } from './prisma.js'
@@ -277,9 +278,12 @@ export async function ensureHousehold(
 export async function createHouseholdFor(
   tx: Prisma.TransactionClient,
   args: { userId: string; name: string; locationName: string },
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; stockFreshDays: number }> {
   const household = await tx.household.create({
-    data: { name: args.name, ownerId: args.userId },
+    // `stockFreshDays` written here although the column defaults to the same
+    // value: the Prisma fakes apply no default (prisma/CLAUDE.md), so a value
+    // left to the database is one no test can see (MCP plan PR 1c).
+    data: { name: args.name, ownerId: args.userId, stockFreshDays: STOCK_FRESH_DAYS_DEFAULT },
   })
   await tx.householdMember.create({
     data: { householdId: household.id, userId: args.userId, role: 'owner' },
@@ -289,7 +293,7 @@ export async function createHouseholdFor(
     userId: args.userId,
     name: args.locationName,
   })
-  return { id: household.id, name: household.name }
+  return { id: household.id, name: household.name, stockFreshDays: household.stockFreshDays }
 }
 
 /**

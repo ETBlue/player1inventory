@@ -38,6 +38,12 @@ describe('ItemForm stories smoke tests', () => {
     expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
     // …and the per-location numbers do not
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
+    // The heading says the settings apply to every location
+    expect(
+      screen.getByRole('heading', {
+        name: 'Stock Settings (applies to every location)',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('StockSection shows the per-location quantity fields, not the global settings', () => {
@@ -47,6 +53,8 @@ describe('ItemForm stories smoke tests', () => {
       screen.getByRole('spinbutton', { name: /target quantity/i }),
     ).toBeInTheDocument()
     expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
+    // No "At …" heading: on the Stock tab the pager above names the location
+    expect(screen.queryByRole('heading', { name: /^At / })).toBeNull()
   })
 
   it('StockSectionDateMode shows the "Expires on" row with its stored date', () => {

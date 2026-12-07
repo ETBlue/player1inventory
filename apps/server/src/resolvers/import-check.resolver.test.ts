@@ -155,7 +155,7 @@ function seed(callerRoleInA: HouseholdRole = 'owner') {
     id,
     name: `${id} name`,
     ownerId,
-    ownerGoneAt: null,
+    ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T,
     updatedAt: T,
   })

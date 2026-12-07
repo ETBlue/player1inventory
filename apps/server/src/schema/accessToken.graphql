@@ -1,0 +1,60 @@
+# Personal access tokens for the MCP endpoint (MCP plan PR 2a, task 2a.4;
+# design docs/global/mcp/2026-12-06-mcp-shopping-design.md, section 9.2).
+#
+# These fields are on /graphql, which takes a Clerk session only. A token is
+# never accepted here (design M9), so a token cannot make, list or revoke
+# tokens.
+
+enum AccessTokenExpiry {
+  DAYS_30
+  DAYS_90
+  YEAR_1
+  NEVER
+}
+
+type AccessToken {
+  id: ID!
+  name: String!
+  # The last four characters, shown as "p1i_pat_…AbCd".
+  lastFour: String!
+  createdAt: String!
+  # null = never.
+  expiresAt: String
+  lastUsedAt: String
+  revokedAt: String
+  household: AccessTokenHousehold!
+  # false when the person is no longer a member of `household`.
+  hasAccess: Boolean!
+}
+
+type AccessTokenHousehold {
+  id: ID!
+  name: String!
+}
+
+type CreatedAccessToken {
+  token: AccessToken!
+  # The plain token. Returned ONCE, here. Never stored, never logged.
+  plainToken: String!
+}
+
+extend type Query {
+  # The caller's own tokens, newest first. Revoked ones too (shown greyed).
+  myAccessTokens: [AccessToken!]!
+}
+
+extend type Mutation {
+  # Name: trimmed, 1 to 60 characters. At most 20 open tokens per person
+  # (open: not revoked and not expired).
+  # The token reads `householdId`, which must be a household the caller is a
+  # member of (any household role), else FORBIDDEN. An unknown id gets the
+  # same FORBIDDEN.
+  createAccessToken(
+    name: String!
+    expiry: AccessTokenExpiry!
+    householdId: ID!
+  ): CreatedAccessToken!
+  # Only the caller's own token. Another person's id and an unknown id give the
+  # same FORBIDDEN. Already revoked: returns it unchanged.
+  revokeAccessToken(id: ID!): AccessToken!
+}

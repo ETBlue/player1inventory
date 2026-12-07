@@ -45,7 +45,7 @@ function household(id: string, ownerId: string | null): HouseholdRow {
     id,
     name: `${id} name`,
     ownerId,
-    ownerGoneAt: null,
+    ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T0,
     updatedAt: T0,
   }
@@ -113,6 +113,46 @@ describe('householdFake applies where key by key', () => {
 
     // Then every row comes back (Prisma's rule)
     expect(rows).toHaveLength(3)
+  })
+})
+
+describe('householdFake applies select on Household (MCP plan PR 1c)', () => {
+  it('a select returns only the columns it names', async () => {
+    const fake = fixture()
+
+    const row = await fake.client.household.findUnique({ where: { id: OURS }, select: { id: true, name: true } })
+
+    // `stockFreshDays` is not selected, so it is not there, as in Prisma
+    expect(Object.keys(row ?? {}).sort()).toEqual(['id', 'name'])
+  })
+
+  it('a select on an update returns only those columns, and the write still lands', async () => {
+    const fake = fixture()
+
+    const row = await fake.client.household.update({
+      where: { id: OURS },
+      data: { stockFreshDays: 7 },
+      select: { stockFreshDays: true },
+    })
+
+    expect(row).toEqual({ stockFreshDays: 7 })
+    expect(fake.state.households.find((h) => h.id === OURS)?.stockFreshDays).toBe(7)
+  })
+
+  it('a relation key in a select throws', async () => {
+    const fake = fixture()
+
+    await expect(
+      fake.client.household.findMany({ select: { id: true, members: true } }),
+    ).rejects.toThrow(/select key 'members'/)
+  })
+
+  it('a household created without stockFreshDays has no such key (no default)', async () => {
+    const fake = fixture()
+
+    const row = await fake.client.household.create({ data: { name: 'New' } })
+
+    expect(Object.keys(row)).not.toContain('stockFreshDays')
   })
 })
 

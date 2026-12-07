@@ -39,7 +39,7 @@ vi.mock('@clerk/react', () => {
 
 // The household a stored copy goes into (owner decision O22-A). The copy
 // asks "Copy your offline data into Our Home?" first, so the test presses
-// Copy here.
+// Copy into this household.
 vi.mock('@/hooks/useHousehold', () => ({
   useHousehold: () => ({
     data: {
@@ -132,15 +132,19 @@ describe('PostLoginMigrationDialog — the E2E branch needs no ClerkProvider', (
     // and no `ClerkProvider` anywhere — every Clerk hook throws
     localStorage.setItem(MIGRATION_STRATEGY_KEY, 'clear')
 
-    // When the dialog mounts in E2E test mode, and the user presses Copy here
+    // When the dialog mounts in E2E test mode, and the user presses Copy into this household
     // and types the household name (owner decision O40: a `clear` copy asks
     // for it)
     await renderE2EDialog()
-    fireEvent.click(await screen.findByRole('button', { name: 'Copy here' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy into this household' }),
+    )
     fireEvent.change(await screen.findByLabelText('Type Our Home to confirm'), {
       target: { value: 'Our Home' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Copy here' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy into this household' }),
+    )
 
     // Then the copy runs with that strategy
     await waitFor(() => expect(importCloudData).toHaveBeenCalledTimes(1))

@@ -57,25 +57,172 @@ page), the app asks first. The dialog has three buttons, in this order:
 In code, use the shared `UnsavedChangesDialog`
 (`apps/web/src/components/shared/UnsavedChangesDialog`). Do not build a new copy.
 
+## Save in the top bar
+
+**When a page holds a form, its Save sits in the top bar (row 1), not at the
+bottom of the form and not in a dialog.** The person can save from anywhere on the
+page, also on a phone where the end of the form is off screen. (Owner request
+2026-11-25 for the item page; 2026-12-07 for the location page, which before that
+renamed a location in a dialog.)
+
+| Rule | Detail |
+|---|---|
+| Where | row 1, after the title. The title is `flex-1` and truncates, so Save stays at the right edge |
+| Order | Save is the last action of row 1. A settings button comes after it: [The settings button is always the right-most control](/patterns/list-toolbars/#the-settings-button-is-always-the-right-most-control) |
+| Look | the filled primary button, a `Check` icon. On a phone the icon only, named "Save"; from `lg` up the icon and the text ([Top bar actions on a phone](/components/button/#top-bar-actions-on-a-phone)) |
+| Off (disabled) | the rule of [When Save can be pressed](#when-save-can-be-pressed): nothing changed, a field has an error, or a save runs (then it spins). "Nothing changed" compares what would be SAVED: a name is trimmed first, so typing a space after it is no change |
+| Enter | Enter in a field saves, the same as Save |
+| No right to change | no Save, and no field. The page shows the value as text (in the title) |
+| After a Save | the page stays, and Save is off again until the next change |
+| Leave with unsaved changes | Back, a tab or another page of the same kind opens [the unsaved changes dialog](#the-unsaved-changes-dialog). Its Save runs the same save |
+| A failed save | the usual error toast. The typed values stay, and Save can be pressed again |
+
+| Page | Fields | After a Save |
+|---|---|---|
+| Item › Info and Stock (`ItemForm`) | the item | stays |
+| Item › Tags, Vendors and Recipes | the pressed badges | stays |
+| Settings › Locations › a location | the location name (organizer only; every location in local mode) | stays |
+
+The settings Info pages of a tag, vendor, recipe and shelf still have their Save at
+the bottom of the form, and that Save goes back. They have not moved to this
+pattern yet.
+
+In code: `TopBarSaveButton` (`apps/web/src/components/shared/TopBarSaveButton`).
+Without `saveSlot` it renders where it is, in a top bar the page draws itself (the
+location page). With `saveSlot` it renders into that element with a portal, for a
+top bar that belongs to a layout (the item page's tabs). `ItemForm` renders its own
+copy into the slot, as `type="submit"` with the `form` attribute. Leave with
+`useDetailLeaveGuard` and `UnsavedChangesDialog`; give the dialog the same save
+through a `SaveControl` (`{ canSave, save }`).
+
+```tsx
+<Toolbar>
+  <Button variant="neutral-ghost" size="icon" aria-label={t('settings.locations.people.back')} onClick={guard.back}>
+    <ArrowLeft />
+  </Button>
+  <h1 className="min-w-0 flex-1 truncate">{storedName}</h1>
+  {canRename && (
+    <TopBarSaveButton onClick={save} disabled={!canSave} isLoading={isPending} />
+  )}
+</Toolbar>
+```
+
 ---
 
 ## Section headings
 
-**A heading that folds is a left-aligned accordion trigger. A heading that does not fold is centered, with a line on each side.**
+**Every section heading in a form looks the same: left-aligned, `text-sm font-medium`,
+and a light dashed line above it when content comes before it.** A heading that folds also has a
+chevron. That is the only visible difference. (Owner request, 2026-12-06. Before, a
+heading that did not fold was centered with a line on its left and right, and the two
+kinds were not to be mixed at one level.)
 
 | Heading | Looks like | Example | In code |
 |---|---|---|---|
-| folds (opens and closes) | left-aligned, with a chevron | the quick edit dialog's **Stock settings** | `Accordion` and `AccordionTrigger` |
-| does not fold | centered, `text-sm font-medium uppercase`, a line on the left and the right | the item Info tab's **Stock Settings**, the bulk edit dialog's three sections, the Add Item dialog | `SectionHeading` |
+| does not fold | left-aligned, `text-sm font-medium` (not uppercase), a line above it unless it is the first heading | the item Info tab's **Stock Settings**, the bulk edit dialog's sections, the Add Item dialog, the quick edit dialog's **At `{location}`** and its **Advanced Stock Settings**, the sections of a settings page (**Current members** and **Open invites** on Settings › Members, since 2026-12-07) | `SectionHeading` (or `sectionHeadingClassName()` on a heading that needs a ref) |
+| folds (opens and closes) | the same, plus a chevron at the right end | the quick edit dialog's **Stock settings (applies to every location)** | `AccordionTrigger` with `className={cn('pb-2', sectionHeadingClassName({ spaceAbove: false }))}`, inside an `Accordion` with `className={SECTION_SPACE_ABOVE}` |
 
-- Never mix the two at one level of a form. A reader cannot tell which headings open.
+- **The line above.** `SectionHeading` draws it by default: `mt-6 border-t
+  border-dashed border-accessory-default pt-1` (owner request 2026-12-06; until then
+  `border-t border-accessory-emphasized pt-3`, a solid line 12px above the text).
+  - The line is the heading's top border. `pt-1` is a small gap (4px) between the line
+    and the text, so the line belongs to the heading below it.
+  - `mt-6` (`SECTION_SPACE_ABOVE`) is the space between the content above and the line.
+    In a parent with `space-y-*` it collapses with the parent's gap, so the space is at
+    least 24px, never the two added up.
+  - The line is dashed and uses `accessory-default`, one step lighter than
+    `accessory-emphasized`. It is decoration: the heading text names the section, so
+    WCAG asks no contrast for the line.
+  - Do not pass `pt-*` or `mt-*` in `className` for a heading with a line: `cn`
+    (tailwind-merge) would replace the rule's own classes.
+- The FIRST heading of a form or dialog has nothing
+  before it, so it passes `lineAbove={false}`. Where the first heading depends on what
+  shows, the caller passes the condition: the item Tags tab `lineAbove={index > 0}`, the shelf filters
+  page `lineAbove={showReadOnlyNote}`.
+- A folding heading gets the same classes from `sectionHeadingClassName({ lineAbove,
+  spaceAbove: false })`. An `AccordionTrigger` is a flex item inside Radix's header, so
+  a margin on it would ADD to the gap above (16px + 24px = 40px, measured). So the
+  space goes on the `Accordion` around it (`className={SECTION_SPACE_ABOVE}`), where it
+  collapses like a plain heading's margin. Its `pb-2` replaces the trigger's own `py-4`
+  at the bottom.
+- **One fold per section. Do not put a fold inside a fold.** A heading inside an open
+  fold is a plain `SectionHeading` with its line, so one press opens or closes the
+  whole section. (Owner request 2026-12-06: the quick edit dialog's **Advanced Stock
+  Settings** folded on its own inside **Stock settings** until then. Now it is a plain
+  heading, and **Stock settings** opens and closes both.) Inside the fold's content
+  (a `space-y-4` block) the heading's `mt-6` collapses with the 16px gap, so the space
+  above its line is 24px, the same as above the fold's own line.
 - `SectionHeading` is an `h3` by default. Use `as="h2"` on a page whose title is the `h1`, and keep `h3` inside a dialog.
-- Pass the spacing with `className`: `pt-2` in item forms, `my-2` in lists of choices.
+- `className` goes on the heading: the space around it (`pb-2` before a grid, `mb-2` in
+  lists of choices), or `text-foreground` inside a muted confirm text.
+- The heading shows its text as written, with no `uppercase`. It can hold a location
+  name ("At my Garage (only this location)"), and a location name shows as stored. A
+  tag type name in a heading goes in its own `<span className="capitalize">`.
+- The same component is used outside item forms too: the tag type groups of the item
+  Tags tab (`TagTypeSection`) and the shelf filters page.
 
 ```tsx
-import { SectionHeading } from '@/components/shared/SectionHeading'
+import {
+  SECTION_SPACE_ABOVE,
+  SectionHeading,
+  sectionHeadingClassName,
+} from '@/components/shared/SectionHeading'
 
-<SectionHeading as="h2" className="pt-2">
-  {t('items.form.stockSettingsHeading')}
+// The first heading of a dialog: no line above it
+<SectionHeading lineAbove={false}>
+  {t('common.headingAtLocation', { location })}
+</SectionHeading>
+
+// A folding heading with the same look. The space above goes on the Accordion.
+<Accordion type="single" collapsible className={SECTION_SPACE_ABOVE}>
+  <AccordionItem value="settings" className="border-b-0">
+    <AccordionTrigger
+      className={cn('pb-2', sectionHeadingClassName({ spaceAbove: false }))}
+    >
+      {t('common.headingEveryLocation', { heading })}
+    </AccordionTrigger>
+    …
+  </AccordionItem>
+</Accordion>
+```
+
+### Say which locations a section applies to
+
+**An item form section heading says which locations its fields apply to.** Some
+fields are kept per location (amounts, target, refill, Active here). Others are kept
+once for the item and apply at every location (Consumable, units, expiration). The
+reader must see which one before they change a field.
+
+| The section's fields apply to | The heading says | Key |
+|---|---|---|
+| every location | "Stock Settings (applies to every location)" / 「庫存設定（套用到所有據點）」 | `common.headingEveryLocation`, with the plain heading as `heading` |
+| one location | "At My Home (only this location)" / 「在My Home（只套用到此據點）」 | `common.headingAtLocation`, with the location name as `location` |
+
+- Put the scope in the heading. Do not add a separate description line under it:
+  that line says the same thing twice, and a screen reader reads both.
+- A folding heading follows the same rule. Its text is also the button's name.
+- A confirm step that groups the changes under section names uses the same headings.
+- Do not add a scope heading when the control right above the form already names the
+  location. The item page's Stock tab has no "At `{location}`" heading: its location
+  pager, directly above the form, shows the location name, so the heading said it
+  twice (owner request 2026-12-06).
+- Where the rule is applied (every item form section heading, since 2026-12-06):
+
+| Where | Headings |
+|---|---|
+| item page › Info tab | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| item page › Stock tab | none: the location pager above the form names the location |
+| Add Item dialog | "Item info (applies to every location)", "Stock Settings (applies to every location)", "Tags (applies to every location)" |
+| quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it the plain (not folding) "Advanced Stock Settings (applies to every location)" |
+| quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| bulk edit dialog | "At `{location}` (only this location)", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| bulk edit confirm | "Changes at `{location}` (only this location)" / 「在`{location}`的變更（只套用到此據點）」, "Changes for every location" / 「在所有據點的變更」 (one group for every setting that applies to every location), then "Items to change" / 「要變更的品項」 (owner text, 2026-12-06) |
+
+
+```tsx
+<SectionHeading>
+  {t('common.headingEveryLocation', {
+    heading: t('items.form.stockSettingsHeading'),
+  })}
 </SectionHeading>
 ```
