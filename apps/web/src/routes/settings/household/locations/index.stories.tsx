@@ -62,12 +62,19 @@ function DefaultOnlyStory() {
 /**
  * `sort`: the local **Sort by** choice (households H7b, owner decision
  * O54-B), written to `localStorage['location-sort']` before the page mounts.
+ * `openOffice`: start on the location page of Office instead of the list.
  */
-function WithLocationsStory({ sort }: { sort?: 'name' | 'custom' }) {
+function WithLocationsStory({
+  sort,
+  openOffice = false,
+}: {
+  sort?: 'name' | 'custom'
+  openOffice?: boolean
+}) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   )
-  const [ready, setReady] = useState(false)
+  const [startPath, setStartPath] = useState<string | null>(null)
 
   useEffect(() => {
     async function setup() {
@@ -92,20 +99,22 @@ function WithLocationsStory({ sort }: { sort?: 'name' | 'custom' }) {
           updatedAt: now,
         })
       }
-      await createLocation('Office')
+      const office = await createLocation('Office')
       await createLocation('Beach House')
-      setReady(true)
+      setStartPath(
+        openOffice
+          ? `/settings/household/locations/${office.id}`
+          : '/settings/household/locations',
+      )
     }
     setup()
-  }, [sort])
+  }, [sort, openOffice])
 
-  if (!ready) return <div>Loading...</div>
+  if (!startPath) return <div>Loading...</div>
 
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({
-      initialEntries: ['/settings/household/locations'],
-    }),
+    history: createMemoryHistory({ initialEntries: [startPath] }),
     context: { queryClient },
   })
 
@@ -132,4 +141,13 @@ export const WithLocations: Story = {
  */
 export const LocalSortedByName: Story = {
   render: () => <WithLocationsStory sort="name" />,
+}
+
+/**
+ * The location page of Office in local mode (since 2026-12-07, owner
+ * request): the name in a field, and Save in the top bar, off until the name
+ * changes. Local mode has no people.
+ */
+export const LocalLocationPage: Story = {
+  render: () => <WithLocationsStory openOffice />,
 }

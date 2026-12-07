@@ -5,53 +5,295 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
+import { createLocation } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { APP_LOAD_WAIT } from '@/test/appLoad'
+import { watchUnhandledRejections } from '@/test/unhandledRejections'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
-// The location people page in LOCAL mode (households H5c, task H.5,
-// decision T41). Local mode has one person and no roles, so the page does
-// not exist there: its URL goes to the locations list.
+// The location page in LOCAL mode. Local mode has one person and no roles,
+// so the page shows only the name and Save: no people, no Leave, no danger
+// zone (decision T41). Since 2026-12-07 (owner request) the name is edited
+// here, not in a dialog on the list, so local mode has this page too.
+
+beforeEach(async () => {
+  localStorage.setItem('data-mode', 'local')
+  localStorage.setItem('e2e-skip-onboarding', 'true')
+  sessionStorage.clear()
+  await db.locations.clear()
+  const now = new Date()
+  await db.locations.put({
+    id: DEFAULT_LOCATION_ID,
+    name: 'My Home',
+    order: 0,
+    isDefault: true,
+    createdAt: now,
+    updatedAt: now,
+  })
+})
 
 afterEach(async () => {
   cleanup()
+  vi.restoreAllMocks()
   localStorage.clear()
   await db.delete()
   await db.open()
 })
 
-describe('location people page — local mode', () => {
-  it('user in local mode who opens a location page lands on the locations list', async () => {
-    // Given local mode
-    localStorage.setItem('data-mode', 'local')
-    localStorage.setItem('e2e-skip-onboarding', 'true')
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-    const router = createRouter({
-      routeTree,
-      history: createMemoryHistory({
-        initialEntries: [
-          `/settings/household/locations/${DEFAULT_LOCATION_ID}`,
-        ],
-      }),
-      context: { queryClient },
-    })
+function renderAt(path: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    context: { queryClient },
+  })
+  render(
+    <ApolloProvider client={noopApolloClient}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ApolloProvider>,
+  )
+  return router
+}
 
-    // When they open the people page of their default location
-    render(
-      <ApolloProvider client={noopApolloClient}>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>
-      </ApolloProvider>,
+const main = () => screen.findByRole('main', {}, APP_LOAD_WAIT)
+
+async function nameField() {
+  return await within(await main()).findByRole(
+    'textbox',
+    { name: 'Name' },
+    APP_LOAD_WAIT,
+  )
+}
+
+const saveButton = async () =>
+  within(await main()).getByRole('button', { name: 'Save' })
+
+describe('location page — local mode', () => {
+  it('user sees the location name in a field, and Save is off until they change it', async () => {
+    // Given a location "my Garage"
+    const garage = await createLocation('my Garage')
+
+    // When the user opens its page
+    renderAt(`/settings/household/locations/${garage.id}`)
+
+    // Then the heading and the field show the name as stored
+    const field = await nameField()
+    expect(field).toHaveValue('my Garage')
+    expect(
+      within(await main()).getByRole('heading', {
+        level: 1,
+        name: 'my Garage',
+      }),
+    ).toBeInTheDocument()
+    // And Save is in the top bar, off
+    expect(await saveButton()).toBeDisabled()
+    // And local mode shows nothing of the cloud people page
+    expect(screen.queryByText('People')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Leave location' })).toBeNull()
+
+    // When the user changes the name
+    const user = userEvent.setup()
+    await user.type(field, 'X')
+
+    // Then Save is on
+    expect(await saveButton()).toBeEnabled()
+
+    // When they type the old name back (with spaces around it)
+    await user.clear(field)
+    await user.type(field, '  my Garage ')
+
+    // Then Save is off again: the trimmed name has not changed
+    expect(await saveButton()).toBeDisabled()
+  })
+
+  it('user can rename a location on its page, and the name is saved trimmed', async () => {
+    // Given a location "Office"
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await nameField()
+
+    // When the user types "  Studio  " and presses Save
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, '  Studio  ')
+    await user.click(await saveButton())
+
+    // Then the database holds "Studio", trimmed. `updateLocation` (Dexie)
+    // trims too, so this test cannot tell whether the PAGE trims (measured:
+    // sending the untrimmed text stays green here). The cloud test in
+    // `$id.cloud.test.tsx` checks the variables the page sends.
+    await waitFor(async () =>
+      expect((await db.locations.get(office.id))?.name).toBe('Studio'),
+    )
+    // And the heading shows it, and Save is off again
+    expect(
+      await within(await main()).findByRole('heading', {
+        level: 1,
+        name: 'Studio',
+      }),
+    ).toBeInTheDocument()
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+  })
+
+  it('user can rename a location by pressing Enter in the field', async () => {
+    // Given a location "Office"
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await nameField()
+
+    // When the user types "Studio" and presses Enter
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, 'Studio{Enter}')
+
+    // Then the database holds "Studio"
+    await waitFor(async () =>
+      expect((await db.locations.get(office.id))?.name).toBe('Studio'),
+    )
+  })
+
+  it('user cannot save an empty name, and sees why', async () => {
+    // Given a location "Office"
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await nameField()
+    const update = vi.spyOn(db.locations, 'update')
+
+    // When the user clears the field (spaces only) and presses Enter
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, '   {Enter}')
+
+    // Then the field says it is required, Save is off, and nothing is saved
+    expect(
+      within(await main()).getByText('This field is required.'),
+    ).toBeInTheDocument()
+    expect(await saveButton()).toBeDisabled()
+    expect(update).not.toHaveBeenCalled()
+    expect((await db.locations.get(office.id))?.name).toBe('Office')
+  })
+
+  it('user can rename the default location', async () => {
+    // Given the default location "My Home"
+    renderAt(`/settings/household/locations/${DEFAULT_LOCATION_ID}`)
+    const field = await nameField()
+
+    // When the user renames it
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, 'Our flat')
+    await user.click(await saveButton())
+
+    // Then it is saved
+    await waitFor(async () =>
+      expect((await db.locations.get(DEFAULT_LOCATION_ID))?.name).toBe(
+        'Our flat',
+      ),
+    )
+  })
+
+  it('user sees a message when renaming a location fails, and the field keeps the name', async () => {
+    const rejections = watchUnhandledRejections()
+    try {
+      // Given a location, and a database that refuses the write
+      const office = await createLocation('Office')
+      renderAt(`/settings/household/locations/${office.id}`)
+      const field = await nameField()
+      vi.spyOn(db.locations, 'update').mockRejectedValueOnce(
+        new Error('disk full'),
+      )
+
+      // When the user renames it to "Studio"
+      const user = userEvent.setup()
+      await user.clear(field)
+      await user.type(field, 'Studio')
+      await user.click(await saveButton())
+
+      // Then a message says so, and the field keeps the name
+      expect(
+        await screen.findByText('Could not save the change. Please try again.'),
+      ).toBeInTheDocument()
+      expect(field).toHaveValue('Studio')
+      expect((await db.locations.get(office.id))?.name).toBe('Office')
+      await rejections.settle()
+      expect(rejections.list).toEqual([])
+    } finally {
+      rejections.stop()
+    }
+  })
+
+  it('user who presses Back with an unsaved name is asked first', async () => {
+    // Given the page of "Office", with the name changed and not saved
+    const office = await createLocation('Office')
+    const router = renderAt(`/settings/household/locations/${office.id}`)
+    const field = await nameField()
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, 'Studio')
+
+    // When the user presses Back
+    await user.click(screen.getByRole('button', { name: 'Back to locations' }))
+
+    // Then the unsaved-changes dialog asks, and the page stays
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Unsaved changes')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(
+      `/settings/household/locations/${office.id}`,
     )
 
-    // Then they are on the locations list, and nothing of the people page
-    // shows
+    // When the user presses Save in the dialog
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    // Then the name is saved, and they are on the Locations list
+    await waitFor(async () =>
+      expect((await db.locations.get(office.id))?.name).toBe('Studio'),
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/settings/household/locations',
+      ),
+    )
+  })
+
+  it('user who presses Back with no change leaves at once', async () => {
+    // Given the page of "Office", unchanged
+    const office = await createLocation('Office')
+    const router = renderAt(`/settings/household/locations/${office.id}`)
+    await nameField()
+
+    // When the user presses Back
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Back to locations' }))
+
+    // Then they are on the Locations list, with no dialog
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/settings/household/locations',
+      ),
+    )
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('user who opens the page of an unknown location lands on the locations list', async () => {
+    // When the user opens a location page with an id no location has
+    const router = renderAt('/settings/household/locations/no-such-id')
+
+    // Then they are on the locations list
     await waitFor(() =>
       expect(router.state.location.pathname).toMatch(
         /^\/settings\/household\/locations\/?$/,
@@ -60,7 +302,5 @@ describe('location people page — local mode', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Locations' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('People')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Leave location' })).toBeNull()
   })
 })

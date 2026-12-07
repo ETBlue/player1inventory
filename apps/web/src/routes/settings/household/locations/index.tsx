@@ -8,6 +8,7 @@ import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,6 @@ import {
   useDeleteLocation,
   useHouseholdLocations,
   useReorderLocations,
-  useUpdateLocation,
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
@@ -42,12 +42,8 @@ export function LocationSettingsPage() {
   // While the first load runs there is no list yet. The page shows a spinner,
   // not "No locations yet", so the empty state does not flash.
   const { data: unsorted = [], isLoading } = useHouseholdLocations()
-  const {
-    canManageLocations,
-    canReorderLocations,
-    isOrganizerAt,
-    canOpenLocationPage,
-  } = usePermissions()
+  const { canManageLocations, canReorderLocations, canOpenLocationPage } =
+    usePermissions()
   // The person's own sort (households H7b, decision T81). The same hook and
   // the same function sort the switcher (owner decision O53-A). Rows can be
   // dragged only with Custom: a drag in a list sorted by name would save an
@@ -55,17 +51,12 @@ export function LocationSettingsPage() {
   const { sort, options, setSort, sorted } = useLocationSort()
   const locations = sorted(unsorted)
   const createLocation = useCreateLocation()
-  const updateLocation = useUpdateLocation()
   const deleteLocation = useDeleteLocation()
   const reorderLocations = useReorderLocations()
 
   // Add dialog
   const [addOpen, setAddOpen] = useState(false)
   const [addName, setAddName] = useState('')
-
-  // Rename dialog
-  const [renameTarget, setRenameTarget] = useState<Location | null>(null)
-  const [renameName, setRenameName] = useState('')
 
   const handleAdd = () => {
     if (!addName.trim()) return
@@ -134,60 +125,47 @@ export function LocationSettingsPage() {
     })
   }
 
-  const openRename = (location: Location) => {
-    setRenameTarget(location)
-    setRenameName(location.name)
-  }
-
-  const handleRename = () => {
-    if (!renameTarget || !renameName.trim()) return
-    updateLocation.mutate(
-      { id: renameTarget.id, updates: { name: renameName.trim() } },
-      {
-        onSuccess: () => {
-          setRenameTarget(null)
-          setRenameName('')
-        },
-        // The dialog stays open with the name. Before, nothing on screen
-        // said the rename failed.
-        onError: (err) => showSaveError(err),
-      },
-    )
-  }
-
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <Toolbar className="justify-between">
-        <div className="flex items-center gap-2">
-          {/* Mobile only: on desktop the household sidebar has Back (P1). */}
-          <Button
-            variant="neutral-ghost"
-            size="icon"
-            className="lg:hidden"
-            aria-label={t('common.goBack')}
-            onClick={goBack}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1>{t('settings.locations.title')}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <LocationSortSelect
-            value={sort}
-            options={options}
-            onChange={setSort}
-          />
-          <Button
-            size="icon"
-            className="lg:w-auto lg:px-3"
-            aria-label={t('settings.locations.addLabel')}
-            onClick={() => setAddOpen(true)}
-          >
-            <Plus />
-            <span className="hidden lg:inline">{t('common.add')}</span>
-          </Button>
-        </div>
-      </Toolbar>
+      {/* Two rows, like the item lists (owner request 2026-12-07; design
+          guide, *Patterns › List Toolbars*): row 1 is the page (Back, the
+          title, Add), row 2 the list (Sort by). The same rows at every
+          width. */}
+      <ListHeaderRows
+        row1={
+          <>
+            {/* Mobile only: on desktop the household sidebar has Back (P1). */}
+            <Button
+              variant="neutral-ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label={t('common.goBack')}
+              onClick={goBack}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <h1 className="flex-1">{t('settings.locations.title')}</h1>
+            <Button
+              size="icon"
+              className="lg:w-auto lg:px-3"
+              aria-label={t('settings.locations.addLabel')}
+              onClick={() => setAddOpen(true)}
+            >
+              <Plus />
+              <span className="hidden lg:inline">{t('common.add')}</span>
+            </Button>
+          </>
+        }
+        row2={
+          <Toolbar variant="row2">
+            <LocationSortSelect
+              value={sort}
+              options={options}
+              onChange={setSort}
+            />
+          </Toolbar>
+        }
+      />
 
       <div className="overflow-y-auto [container-type:size] space-y-px pb-4">
         {isLoading ? (
@@ -203,13 +181,12 @@ export function LocationSettingsPage() {
             onReorder={handleReorder}
             canManage={canManageLocations}
             canReorder={canReorderLocations && sort === 'custom'}
-            canRename={(location) => isOrganizerAt(location.id)}
             showRoles={mode === 'cloud'}
-            // The name links to the people page (households H5c, task H.6,
-            // owner decision O24-A). `canOpenLocationPage` is `false` in
-            // local mode, which has no people page.
+            // The name links to the location page (households H5c, task
+            // H.6, owner decision O24-A). The name is edited there since
+            // 2026-12-07 (owner request), so the rows have no Rename button.
+            // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
-            onRename={openRename}
             onDelete={handleDelete}
           />
         )}
@@ -228,22 +205,6 @@ export function LocationSettingsPage() {
         onClose={() => {
           setAddOpen(false)
           setAddName('')
-        }}
-      />
-
-      {/* Rename location */}
-      <AddNameDialog
-        open={renameTarget !== null}
-        title={t('settings.locations.renameTitle')}
-        submitLabel={t('common.save')}
-        name={renameName}
-        placeholder={t('settings.locations.namePlaceholder')}
-        isPending={updateLocation.isPending}
-        onNameChange={setRenameName}
-        onAdd={handleRename}
-        onClose={() => {
-          setRenameTarget(null)
-          setRenameName('')
         }}
       />
     </div>

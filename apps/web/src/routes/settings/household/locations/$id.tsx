@@ -1,21 +1,24 @@
 import { createFileRoute, Navigate, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Info, LogOut, Pencil, UserPlus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ArrowLeft, Info, LogOut, UserPlus } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AddLocationPersonDialog } from '@/components/location/AddLocationPersonDialog'
 import { LocationDangerZone } from '@/components/location/LocationDangerZone'
+import { LocationNameField } from '@/components/location/LocationNameField'
 import {
   LocationPeopleList,
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
-import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 import { Button } from '@/components/ui/button'
 import type { LocationRole } from '@/generated/graphql'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
+import { useDetailLeaveGuard } from '@/hooks/useDetailLeaveGuard'
 import { useHouseholdMembers } from '@/hooks/useHouseholdMembers'
 import {
   useLeaveLocation,
@@ -23,16 +26,29 @@ import {
   useRemoveLocationRole,
   useSetLocationRole,
 } from '@/hooks/useLocationPeople'
-import { useHouseholdLocations, useUpdateLocation } from '@/hooks/useLocations'
+import {
+  useHouseholdLocations,
+  useLocations,
+  useUpdateLocation,
+} from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { showSaveError } from '@/lib/saveError'
 
-// The people page of one location (households H5c, task H.5). Cloud only.
+// The page of one location: its name (both modes, since 2026-12-07) and, in
+// cloud, its people (households H5c, task H.5).
+//
+// The name is edited here, with Save in the top bar (owner request
+// 2026-12-07; design guide, *Patterns › Forms*, *Save in the top bar*). Until
+// then a Rename dialog did it, from a pencil on each row of the Locations list
+// and in this page's top bar. Only an organizer of the location may rename it
+// (`isOrganizerAt`; the server asks `organizer`). Anyone else sees the name in
+// the heading only: no field and no Save. Local mode has one person, who may
+// rename every location, the default one too.
 //
 // | Who | Sees |
 // |---|---|
 // | household owner or manager | every location's page, also with No access (owner decision O24-A); a role picker with every role and Remove on every other row; Add person; the No organizer action sentence |
-// | location organizer (household member) | the people; a picker with participant and viewer on participant and viewer rows, and Remove there; nothing on an organizer's row, their own included; Add person (participant or viewer); Rename |
+// | location organizer (household member) | the people; a picker with participant and viewer on participant and viewer rows, and Remove there; nothing on an organizer's row, their own included; Add person (participant or viewer); the name field and Save |
 // | location participant or viewer | the people and roles, and Leave location (O24-A). No other control |
 // | location organizer, any household role | also the danger zone with Remove all items (households H6, task J.7). A household owner or manager with no role here does not get it |
 // | anyone else | "You do not have access to this location." (decision T41) |
@@ -49,21 +65,164 @@ export const Route = createFileRoute('/settings/household/locations/$id')({
 const ROLES: readonly LocationRole[] = ['organizer', 'participant', 'viewer']
 
 /**
- * Local mode has one person and no roles (decision T41). A person who opens
- * the URL anyway goes to the locations list.
+ * Local mode has one person and no roles (decision T41), so its page shows
+ * the name only: no people, no Leave, no danger zone.
  */
 function LocationPeopleRoute() {
   const { mode } = useDataMode()
   const { id } = Route.useParams()
-  if (mode !== 'cloud')
-    return <Navigate to="/settings/household/locations" replace />
+  if (mode !== 'cloud') return <LocalLocationPage locationId={id} />
   return <LocationPeoplePage locationId={id} />
+}
+
+/**
+ * The location page in local mode: the name and Save. An id no location has
+ * goes to the locations list.
+ */
+export function LocalLocationPage({ locationId }: { locationId: string }) {
+  const { data: locations } = useLocations()
+  if (!locations) return <LoadingSpinner />
+  const location = locations.find((l) => l.id === locationId)
+  if (!location) return <Navigate to="/settings/household/locations" replace />
+  return (
+    <LocationPageFrame
+      locationId={locationId}
+      storedName={location.name}
+      canRename
+    />
+  )
+}
+
+/**
+ * The top bar (Back, the name, Save), the name field and the leave guard,
+ * shared by the local page and the cloud page. `children` is what comes
+ * under the name field (the cloud page's people).
+ *
+ * - The field starts on the stored name. A change of the stored name while
+ *   nothing is typed (a save, another tab) shows at once.
+ * - Save is off while nothing changed (the TRIMMED name equals the stored
+ *   one), while the field is empty (`validation.required` under it) and
+ *   while a save runs.
+ * - Save, and Enter in the field, send the trimmed name. A failed save shows
+ *   the usual toast (`showSaveError`) and keeps what was typed.
+ * - Back with a change asks first (`UnsavedChangesDialog` with
+ *   `useDetailLeaveGuard`, the same as the tag, vendor, recipe and shelf
+ *   pages). After a Save on the page the person stays: the people are on the
+ *   same page.
+ */
+function LocationPageFrame({
+  locationId,
+  storedName,
+  title,
+  canRename,
+  children,
+}: {
+  locationId: string
+  /** The stored name; `undefined` while the page does not know it. */
+  storedName: string | undefined
+  /** The heading when the stored name is not known. */
+  title?: string
+  canRename: boolean
+  children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const { goBack } = useAppNavigation('/settings/household/locations')
+  const updateLocation = useUpdateLocation()
+  // What the person typed; `null` while they have not typed.
+  const [draft, setDraft] = useState<string | null>(null)
+  // The name just saved, until the stored name shows it. The list is read
+  // again after a save, so for a moment the stored name is still the old one.
+  const [savedName, setSavedName] = useState<string | null>(null)
+  if (savedName !== null && storedName === savedName) setSavedName(null)
+  const baseName = savedName ?? storedName
+
+  const editable = canRename && baseName !== undefined
+  const value = draft ?? baseName ?? ''
+  const trimmed = value.trim()
+  const nameError =
+    editable && draft !== null && trimmed === ''
+      ? t('validation.required')
+      : undefined
+  const isDirty = editable && draft !== null && trimmed !== baseName
+  const canSave = isDirty && !nameError && !updateLocation.isPending
+
+  const save = async (): Promise<boolean> => {
+    if (!canSave) return false
+    try {
+      await updateLocation.mutateAsync({
+        id: locationId,
+        updates: { name: trimmed },
+      })
+      setSavedName(trimmed)
+      setDraft(null)
+      return true
+    } catch (err) {
+      showSaveError(err)
+      return false
+    }
+  }
+
+  const guard = useDetailLeaveGuard({ isDirty, goBack })
+
+  return (
+    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
+      <Toolbar>
+        {/* Back follows the one Back rule (`useAppNavigation`, design
+            decision 10): the page the user came from, or the Locations
+            list when there is none. With an unsaved name it asks first. */}
+        <Button
+          variant="neutral-ghost"
+          size="icon"
+          className="lg:w-auto lg:px-3"
+          onClick={guard.back}
+          aria-label={t('settings.locations.people.back')}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden lg:inline">
+            {t('settings.locations.people.back')}
+          </span>
+        </Button>
+        {/* As stored: no `capitalize` (Name Display Convention). */}
+        <h1 className="min-w-0 flex-1 truncate">
+          {baseName ?? title ?? t('settings.locations.people.unnamed')}
+        </h1>
+        {editable && (
+          <TopBarSaveButton
+            onClick={save}
+            disabled={!canSave}
+            isLoading={updateLocation.isPending}
+          />
+        )}
+      </Toolbar>
+
+      <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">
+        {editable && (
+          <LocationNameField
+            id={`location-name-${locationId}`}
+            value={value}
+            onChange={setDraft}
+            onSubmit={save}
+            error={nameError}
+          />
+        )}
+        {children}
+      </div>
+
+      {/* Cancel · Discard · Save (design 2026-11-25). Its Save runs the
+          same save as the top bar's, then goes where the user pressed. */}
+      <UnsavedChangesDialog
+        open={guard.dialogOpen}
+        onCancel={guard.cancel}
+        onLeave={guard.confirm}
+        saveControl={{ canSave, save }}
+      />
+    </div>
+  )
 }
 
 export function LocationPeoplePage({ locationId }: { locationId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { goBack } = useAppNavigation('/settings/household/locations')
   const { canManageLocations, isOrganizerAt, roleAt, canChangeRole } =
     usePermissions()
   const locations = useHouseholdLocations()
@@ -72,7 +231,6 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
   const { setRole } = useSetLocationRole()
   const { remove } = useRemoveLocationRole()
   const { leave } = useLeaveLocation()
-  const updateLocation = useUpdateLocation()
 
   // A remove or a leave is running. The confirm closes at once, so without
   // these the same button could be confirmed again (the H5b G.9 finding).
@@ -87,7 +245,6 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
   const [pendingRoles, setPendingRoles] = useState<
     ReadonlyMap<string, LocationRole>
   >(() => new Map())
-  const [renameName, setRenameName] = useState<string | null>(null)
   const peopleHeadingRef = useRef<HTMLHeadingElement>(null)
 
   const errorText = t('settings.locations.people.error')
@@ -152,18 +309,6 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
       setLeaving(false)
       showSaveError(err, errorText)
     }
-  }
-
-  const handleRename = () => {
-    if (renameName === null || !renameName.trim()) return
-    updateLocation.mutate(
-      { id: locationId, updates: { name: renameName.trim() } },
-      {
-        onSuccess: () => setRenameName(null),
-        // The dialog stays open with the name.
-        onError: (err) => showSaveError(err),
-      },
-    )
   }
 
   const rows = people.data ?? []
@@ -286,55 +431,16 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
   }
 
   return (
-    <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <Toolbar className="justify-between">
-        <div className="flex min-w-0 items-center gap-2">
-          {/* Back follows the one Back rule (`useAppNavigation`, design
-              decision 10): the page the user came from, or the Locations
-              list when there is none. */}
-          <Button
-            variant="neutral-ghost"
-            size="icon"
-            className="lg:w-auto lg:px-3"
-            onClick={goBack}
-            aria-label={t('settings.locations.people.back')}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="hidden lg:inline">
-              {t('settings.locations.people.back')}
-            </span>
-          </Button>
-          {/* As stored: no `capitalize` (Name Display Convention). */}
-          <h1 className="truncate">{name}</h1>
-        </div>
-        {location && isOrganizerAt(locationId) && (
-          <Button
-            variant="neutral-ghost"
-            size="icon"
-            aria-label={t('settings.locations.renameLabel', { name })}
-            onClick={() => setRenameName(name)}
-          >
-            <Pencil />
-          </Button>
-        )}
-      </Toolbar>
-
-      <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">
-        {body}
-      </div>
-
-      <AddNameDialog
-        open={renameName !== null}
-        title={t('settings.locations.renameTitle')}
-        submitLabel={t('common.save')}
-        name={renameName ?? ''}
-        placeholder={t('settings.locations.namePlaceholder')}
-        isPending={updateLocation.isPending}
-        onNameChange={setRenameName}
-        onAdd={handleRename}
-        onClose={() => setRenameName(null)}
-      />
-    </div>
+    <LocationPageFrame
+      locationId={locationId}
+      storedName={location?.name}
+      title={name}
+      // Only an organizer of this location. Not on the no-access screen: an
+      // organizer always has access, so this is only a safe default.
+      canRename={isOrganizerAt(locationId) && people.errorCode !== 'FORBIDDEN'}
+    >
+      {body}
+    </LocationPageFrame>
   )
 }
 

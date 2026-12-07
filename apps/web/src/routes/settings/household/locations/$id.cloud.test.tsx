@@ -32,6 +32,7 @@ import {
   RemoveAllLocationItemsDocument,
   RemoveLocationRoleDocument,
   SetLocationRoleDocument,
+  UpdateLocationDocument,
 } from '@/generated/graphql'
 import { entriesFromUrls } from '@/lib/navigationHistory'
 import { saveNavigationHistory } from '@/lib/sessionStorage'
@@ -103,6 +104,12 @@ interface Server {
   /** `RemoveAllLocationItems` calls (households H6, task J.7). */
   removeAllCalls: Record<string, unknown>[]
   peopleCalls: number
+  /** Names saved by `UpdateLocation`, by location id (2026-12-07). */
+  names: Record<string, string>
+  /** `UpdateLocation` calls. */
+  updateCalls: Record<string, unknown>[]
+  /** When set, `UpdateLocation` is refused with this code. */
+  updateFails?: string | undefined
 }
 
 let server: Server
@@ -139,7 +146,7 @@ function locationRow(id: string, order: number) {
   return {
     __typename: 'Location' as const,
     id,
-    name: LOCATION_NAMES[id] ?? id,
+    name: server.names[id] ?? LOCATION_NAMES[id] ?? id,
     order,
     myRole: roles[server.me] ?? null,
     hasOrganizer: Object.values(roles).includes('organizer'),
@@ -323,6 +330,34 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
       },
     },
     {
+      request: { query: UpdateLocationDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (variables: Record<string, unknown>) => {
+        server.updateCalls.push(variables)
+        if (server.updateFails)
+          return {
+            errors: [
+              { message: 'no', extensions: { code: server.updateFails } },
+            ],
+          }
+        const { id, input } = variables as {
+          id: string
+          input: { name: string }
+        }
+        server.names[id] = input.name
+        const ids = [KITCHEN, GARAGE]
+        return {
+          data: {
+            updateLocation: {
+              ...locationRow(id, ids.indexOf(id)),
+              createdAt: '2026-11-01T00:00:00.000Z',
+              updatedAt: '2026-12-07T00:00:00.000Z',
+            },
+          },
+        }
+      },
+    },
+    {
       request: { query: LeaveLocationDocument, variables: () => true },
       maxUsageCount: Number.POSITIVE_INFINITY,
       delay: 100,
@@ -421,6 +456,8 @@ beforeEach(() => {
     leaveCalls: [],
     removeAllCalls: [],
     peopleCalls: 0,
+    names: {},
+    updateCalls: [],
   }
 })
 
@@ -473,6 +510,9 @@ describe('location people page — who sees what', () => {
       within(page).queryByRole('button', { name: 'Add person' }),
     ).toBeNull()
     expect(within(page).queryByRole('button', { name: /^Rename/ })).toBeNull()
+    // And no name field and no Save: only an organizer renames
+    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
     expect(
       within(page).queryByText(/already has a role at this location/),
     ).toBeNull()
@@ -1069,6 +1109,115 @@ describe('location people page — review fixes', () => {
 // (Garage, for Pia below), an owner and a manager with no role on the
 // Kitchen, so a rule that reads the household role or "organizer anywhere"
 // shows the button where it must not.
+// Since 2026-12-07 (owner request) the name is edited on this page, with Save
+// in the top bar, not in a Rename dialog.
+describe('location page — the name', () => {
+  it('location organizer can rename the location, and the name is saved trimmed', async () => {
+    // Given Ola, an organizer of the Kitchen
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+    const page = await main()
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+    expect(field).toHaveValue('my Kitchen')
+    // Save is off while nothing changed
+    expect(within(page).getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    // When she types " Pantry room " and presses Save
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, ' Pantry room ')
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then the server gets the trimmed name, once
+    await waitFor(() =>
+      expect(server.updateCalls).toEqual([
+        { id: KITCHEN, input: { name: 'Pantry room' } },
+      ]),
+    )
+    // And the heading shows it
+    expect(
+      await within(page).findByRole('heading', {
+        level: 1,
+        name: 'Pantry room',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('location organizer cannot save an empty name', async () => {
+    // Given Ola, an organizer of the Kitchen
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+    const page = await main()
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+
+    // When she empties the name and presses Enter
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, '{Enter}')
+
+    // Then the field says it is required, Save is off, and nothing is sent
+    expect(
+      within(page).getByText('This field is required.'),
+    ).toBeInTheDocument()
+    expect(within(page).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(server.updateCalls).toEqual([])
+  })
+
+  it('user sees a message when the server refuses a rename, and the field keeps the name', async () => {
+    // Given Ola, an organizer of the Kitchen, and a server that refuses
+    server.me = 'u-ola'
+    server.updateFails = 'FORBIDDEN'
+    renderPage(KITCHEN)
+    const page = await main()
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+
+    // When she renames it to "Studio"
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.type(field, 'Studio')
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then a message says so, and the field keeps the name
+    expect(
+      await screen.findByText('Could not save the change. Please try again.'),
+    ).toBeInTheDocument()
+    expect(field).toHaveValue('Studio')
+    expect(server.updateCalls).toHaveLength(1)
+  })
+
+  it('household owner who is not an organizer sees the name, with no field and no Save', async () => {
+    // Given Olive, the household owner, with no role on the Kitchen: she
+    // may open the page (O24-A), but the server asks `organizer` to rename
+    server.me = 'u-olive'
+    renderPage(KITCHEN)
+    const page = await main()
+
+    // Then the heading shows the name, and the people show
+    expect(
+      await within(page).findByRole('heading', {
+        level: 1,
+        name: 'my Kitchen',
+      }),
+    ).toBeInTheDocument()
+    await rowOf('vic')
+    // And there is no name field and no Save
+    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+})
+
 describe('location people page — Remove all items', () => {
   it('location organizer can remove all items after typing the location name', async () => {
     server.me = 'u-ola'
