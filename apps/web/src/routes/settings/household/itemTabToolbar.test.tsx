@@ -121,6 +121,9 @@ describe.each(tabs)('Settings $name tab toolbar', (tab) => {
     // The 1px line under the toolbar is inside the sticky block
     expect(sticky.lastElementChild).toHaveClass('h-px', 'bg-accessory-default')
     // The row has the row 2 look: no background, no border
-    expect(search.closest('.px-3')).toHaveClass('bg-transparent', 'border-none')
+    const row2 = search.closest('[data-toolbar-row]')
+    expect(row2).toHaveAttribute('data-toolbar-row', 'row2')
+    expect(row2).not.toHaveClass('bg-background-surface')
+    expect(row2).not.toHaveClass('border-b-2')
   })
 })

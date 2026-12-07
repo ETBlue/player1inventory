@@ -17,6 +17,25 @@ describe('TopBarSaveButton', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('renders Save in place when no slot is given', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    render(
+      <div data-testid="bar">
+        <TopBarSaveButton
+          onClick={onClick}
+          disabled={false}
+          isLoading={false}
+        />
+      </div>,
+    )
+    const button = screen.getByRole('button', { name: 'Save' })
+    expect(screen.getByTestId('bar')).toContainElement(button)
+    expectTopBarIconButton(button, 'Save')
+    await user.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
   it('renders Save inside the slot, as a plain button that calls onClick', async () => {
     const user = userEvent.setup()
     const slot = document.createElement('div')

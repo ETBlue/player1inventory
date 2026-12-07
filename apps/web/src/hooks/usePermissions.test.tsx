@@ -411,11 +411,12 @@ describe('usePermissions — the location people page', () => {
     expect(p.canChangeRole('K', null, 'viewer')).toBe(false)
   })
 
-  it('local mode has no people page and no role changes', () => {
-    // Local mode has one person and no roles (decision T41)
+  it('local mode opens every location page, and has no role changes', () => {
+    // Local mode has one person and no roles (decision T41). Its location
+    // page holds the name field (since 2026-12-07), so every page opens
     localStorage.setItem('data-mode', 'local')
     const p = render()
-    expect(p.canOpenLocationPage('local')).toBe(false)
+    expect(p.canOpenLocationPage('local')).toBe(true)
     expect(p.canChangeRole('local', null, 'viewer')).toBe(false)
   })
 })

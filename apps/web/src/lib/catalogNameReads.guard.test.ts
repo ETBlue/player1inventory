@@ -96,7 +96,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
   'components/location/LocationList/LocationList.tsx': {
-    name: 8,
+    name: 7,
     reason: 'location names',
   },
   'components/recipe/CookingControlBar/CookingControlBar.tsx': {
@@ -145,12 +145,8 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
   'routes/items/$id/stock.tsx': { name: 5, reason: 'location names' },
   'routes/settings/household/locations/$id.tsx': {
-    name: 2,
-    reason: 'location name',
-  },
-  'routes/settings/household/locations/index.tsx': {
-    name: 1,
-    reason: 'location name',
+    name: 4,
+    reason: 'location name (the heading, the name field, the danger zone)',
   },
   'routes/settings/household/members.tsx': {
     name: 2,

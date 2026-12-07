@@ -37,7 +37,6 @@ const meta = {
   component: LocationList,
   args: {
     onReorder: () => {},
-    onRename: () => {},
     onDelete: () => {},
   },
 } satisfies Meta<typeof LocationList>
@@ -121,9 +120,10 @@ export const MixedCaseNames: Story = {
 
 // ── Households H5 task F.3: roles (cloud) ──
 //
-// The settings page passes `showRoles`, `canManage` (household owner or
-// manager) and `canRename` (organizer of that row). These stories pass the
-// same props the page would for each person.
+// The settings page passes `showRoles` and `canManage` (household owner or
+// manager). These stories pass the same props the page would for each
+// person. No row has a Rename button since 2026-12-07: the name is edited on
+// the location page.
 
 const cloudRow = (
   id: string,
@@ -135,14 +135,13 @@ const cloudRow = (
 
 /**
  * A household manager. They are a viewer of the Kitchen and have no role on
- * the Shed, so the Shed says "No access": they may move or delete it, but
- * not rename it, and its data stays closed to them.
+ * the Shed, so the Shed says "No access": they may move or delete it, and
+ * its data stays closed to them.
  */
 export const ManagerWithNoAccessRow: Story = {
   args: {
     showRoles: true,
     canManage: true,
-    canRename: (location) => location.myRole === 'organizer',
     locations: [
       cloudRow('cloud-kitchen', 'Kitchen', 0, 'viewer'),
       cloudRow('cloud-shed', 'Shed', 1, null),
@@ -153,15 +152,14 @@ export const ManagerWithNoAccessRow: Story = {
 
 /**
  * A household member. They see only their own locations, with their role.
- * No Delete; Rename only where they organize. Since households H7b the
- * order is their own (decision T78), so they get drag handles.
+ * No Delete. Since households H7b the order is their own (decision T78),
+ * so they get drag handles.
  */
 export const MemberOwnOrder: Story = {
   args: {
     showRoles: true,
     canManage: false,
     canReorder: true,
-    canRename: (location) => location.myRole === 'organizer',
     locations: [
       cloudRow('cloud-kitchen', 'Kitchen', 0, 'organizer'),
       cloudRow('cloud-garage', 'Garage', 1, 'participant'),
@@ -179,7 +177,6 @@ export const SortedByName: Story = {
     showRoles: true,
     canManage: true,
     canReorder: false,
-    canRename: (location) => location.myRole === 'organizer',
     locations: [
       cloudRow('cloud-attic', 'Attic', 2, 'organizer'),
       cloudRow('cloud-garage', 'Garage', 0, 'viewer'),
@@ -196,7 +193,6 @@ export const NoOrganizer: Story = {
   args: {
     showRoles: true,
     canManage: true,
-    canRename: (location) => location.myRole === 'organizer',
     locations: [
       cloudRow('cloud-kitchen', 'Kitchen', 0, 'organizer'),
       cloudRow('cloud-shed', 'Shed', 1, null, false),
@@ -209,7 +205,7 @@ export const NoOrganizer: Story = {
  * location's people page, the Shed's too, where they have No access (owner
  * decision O24-A). The page passes `usePermissions().canOpenLocationPage`;
  * a household member gets a link only where they hold a role, and local mode
- * gets none. The drag handle stays a separate button. The name is
+ * links every row (since 2026-12-07: the name is edited on that page). The drag handle stays a separate button. The name is
  * underlined, so it reads as a link at rest.
  */
 export const ManagerWithPeopleLinks: Story = {
@@ -223,7 +219,6 @@ export const ManagerWithPeopleLinks: Story = {
   args: {
     showRoles: true,
     canManage: true,
-    canRename: (location) => location.myRole === 'organizer',
     canOpen: () => true,
     locations: [
       cloudRow('cloud-kitchen', 'Kitchen', 0, 'organizer'),

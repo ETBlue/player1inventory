@@ -28,10 +28,10 @@ role). What each row shows and allows:
 | "No organizer" (`settings.locations.noOrganizer`) | cloud, a row with `hasOrganizer: false` | the row |
 | Delete | household `owner` or `manager` (`canManageLocations`) | `usePermissions()` |
 | drag handle | every household role (`canReorderLocations`, households H7b decision T78: the order is the person's own), and only while **Sort by** is **Custom** | `usePermissions()` and `useLocationSort()` |
-| **Sort by** (`LocationSortSelect`, households H7b task M.4) | everyone. Cloud: Custom, Name, Last updated, Last visited, saved per person (`myLocationSort` / `setLocationSort`). Local: Custom and Name only, in `localStorage['location-sort']` (owner decision O54-B) | `useLocationSort()` |
-| Rename | `organizer` of THAT location (`isOrganizerAt`) | `usePermissions()` |
+| **Sort by** (`LocationSortSelect`, households H7b task M.4), in row 2 under the top bar since 2026-12-07 | everyone. Cloud: Custom, Name, Last updated, Last visited, saved per person (`myLocationSort` / `setLocationSort`). Local: Custom and Name only, in `localStorage['location-sort']` (owner decision O54-B) | `useLocationSort()` |
+| Rename | not on the list since 2026-12-07 (owner request): the name is edited on the location page, see *The location page* below. Who may: `organizer` of THAT location (`isOrganizerAt`) | `usePermissions()` |
 | Add | everyone (the server asks household `member`) | — |
-| the name is a link to the people page, `/settings/household/locations/$id`, named "Open {name}" (`settings.locations.open`) | cloud: a household `owner` or `manager` on every row, "No access" rows too (owner decision O24-A); anyone else only where they hold a role. Local: never (no people page, decision T41) | `usePermissions().canOpenLocationPage`, passed as `LocationList`'s `canOpen` (households H5c task H.6) |
+| the name is a link to the location page, `/settings/household/locations/$id`, named "Open {name}" (`settings.locations.open`) | cloud: a household `owner` or `manager` on every row, "No access" rows too (owner decision O24-A); anyone else only where they hold a role. Local: every row, the default one too, since 2026-12-07 (the page holds the name field; until then local had no page, decision T41) | `usePermissions().canOpenLocationPage`, passed as `LocationList`'s `canOpen` (households H5c task H.6) |
 
 **The page sorts the rows itself** (households H7b, decision T81): `useLocationSort().sorted`
 calls `sortLocations` (`lib/locationSort.ts`) with the person's sort and the app language.
@@ -52,7 +52,7 @@ cached `GetHouseholdLocations` rows in the order that was sent, because the answ
 only the caller's own locations. Create, rename and delete refetch
 `GetHouseholdLocations` by name.
 
-**Only the NAME is a link, not the whole row** (households H5c task H.6). The drag handle, Rename and Delete stay separate buttons. Only the handle carries the drag listeners: the link must never get them, because dnd-kit's `KeyboardSensor` starts a drag on Space or Enter on any element that has them (a mouse click cannot show it, the `PointerSensor` waits for an 8 px move). The name is underlined at rest, like the links in `MemberList`. An owner's or manager's "No access" row links too: its page shows names and roles, never the location's stock, carts or logs (O24-A). A household `member` never gets a "No access" row from the server; if one came, it would not be a link. Location names render as stored, in the link too.
+**Only the NAME is a link, not the whole row** (households H5c task H.6). The drag handle and Delete stay separate buttons (Rename was one too until 2026-12-07). Only the handle carries the drag listeners: the link must never get them, because dnd-kit's `KeyboardSensor` starts a drag on Space or Enter on any element that has them (a mouse click cannot show it, the `PointerSensor` waits for an 8 px move). The name is underlined at rest, like the links in `MemberList`, with `underline-offset-2`: the name has `truncate`, which clips it to its 17.5 px line box, so the `underline-offset-4` it had from H.6 to 2026-12-07 drew the line outside the box and no underline showed (measured in Chromium at 390 px). An owner's or manager's "No access" row links too: its page shows names and roles, never the location's stock, carts or logs (O24-A). A household `member` never gets a "No access" row from the server; if one came, it would not be a link. Location names render as stored, in the link too.
 The role text has a visually hidden prefix, `settings.locations.yourRole` ("Your role:"), so
 a screen reader says "Kitchen, Your role: Viewer", not "Kitchen Viewer". The `<ul>` has no
 `role="list"`: Biome refuses it (`noRedundantRoles`), so Safari with VoiceOver may not
@@ -111,17 +111,52 @@ Global `Item`s are **not** touched — an item stocked only in the deleted locat
 
 **Active location** (`src/hooks/useActiveLocation.tsx`): a React Context exposing `{ activeLocationId, setActiveLocationId, activeLocation }`, persisted in localStorage under the per-mode key `active-location-id:<mode>`, falling back, when the stored id names none of the loaded ones, to the `isDefault` location in local mode and to the first location in cloud mode. `ActiveLocationProvider` is mounted in `__root.tsx`. It also bootstraps the location's shopping carts (`bootstrapCarts`) whenever the active id changes. See `src/hooks/CLAUDE.md` for the full list of hooks that thread it.
 
-**Route**: `src/routes/settings/household/locations.tsx` (layout) + `src/routes/settings/household/locations/index.tsx` (list) + `src/routes/settings/household/locations/$id.tsx` (the people page of one location, cloud only, below). Toolbar: back button (mobile only, `lg:hidden`, because on desktop the household sidebar has Back) + title + an **Add** button opening `AddNameDialog`. Rename reuses the same `AddNameDialog` with a Save label. Linked from the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `MapPin` icon and `settings.locations.label`/`.description`.
+**Route**: `src/routes/settings/household/locations.tsx` (layout) + `src/routes/settings/household/locations/index.tsx` (list) + `src/routes/settings/household/locations/$id.tsx` (the page of one location: the name in both modes, the people in cloud, below). **Two header rows** (`ListHeaderRows`, since 2026-12-07, owner request: "the same as the 2nd row in item list pages"), the same at every width: row 1 is the back button (mobile only, `lg:hidden`, because on desktop the household sidebar has Back), the title (`flex-1`) and an **Add** button opening `AddNameDialog`; row 2 is **Sort by** in `<Toolbar variant="row2">` (no background, no line). Then the header's 1px line. Until 2026-12-07 Sort by sat in row 1 next to Add, and a Rename button on each row opened `AddNameDialog` with a Save label. Tests: `index.test.tsx` (*user sees Sort by in the second row*, read through `data-toolbar-row`). Linked from the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `MapPin` icon and `settings.locations.label`/`.description`.
 
 **Components**:
-- `src/components/location/LocationList/LocationList.tsx` — the reorderable list. One `Card` per location: drag handle (or `Lock` for the local default) · `MapPin` + name + a "Default" hint · rename (pencil) · delete (trash, absent for the local default). A cloud row is never the default, so every cloud row has a drag handle and a delete button (stories `CloudLocations` and `CloudLastLocation`). Drag-reorder via `@dnd-kit` with `PointerSensor`/`TouchSensor`/`KeyboardSensor`, mirroring `ShelfList`; keyboard instructions live in an `sr-only` paragraph (`settings.locations.dragInstructions`). Names render **as stored** — no `capitalize`, in the row label or the drag overlay. Location names are user-specified and may carry intentional casing ("iHerb pantry", "my Garage"), so they follow the vendor-name exception in the root `CLAUDE.md` "Name Display Convention" rather than the item/tag/recipe title-case rule. This matches `LocationSwitcher`, so the same location reads identically in the sidebar and here.
+- `src/components/location/LocationList/LocationList.tsx` — the reorderable list. One `Card` per location: drag handle (or `Lock` for the local default) · `MapPin` + name + a "Default" hint · delete (trash, absent for the local default). The rename pencil and the `onRename` / `canRename` props were removed on 2026-12-07. A cloud row is never the default, so every cloud row has a drag handle and a delete button (stories `CloudLocations` and `CloudLastLocation`). Drag-reorder via `@dnd-kit` with `PointerSensor`/`TouchSensor`/`KeyboardSensor`, mirroring `ShelfList`; keyboard instructions live in an `sr-only` paragraph (`settings.locations.dragInstructions`). Names render **as stored** — no `capitalize`, in the row label or the drag overlay. Location names are user-specified and may carry intentional casing ("iHerb pantry", "my Garage"), so they follow the vendor-name exception in the root `CLAUDE.md` "Name Display Convention" rather than the item/tag/recipe title-case rule. This matches `LocationSwitcher`, so the same location reads identically in the sidebar and here.
 - `src/components/shared/LocationSwitcher/LocationSwitcher.tsx` — the global active-location selector mounted on the pantry/shopping/cooking toolbars, with a trailing "Manage locations" item linking here. Documented in `src/components/CLAUDE.md`.
 
 **Orphan items.** Removing an item from a location (Stock tab) or deleting a location never deletes the global `Item`. An item with no `ItemStock` rows left is an **orphan**: hidden from the pantry (`getStockedItems` filters on `ItemStock`), still present in the catalog (`getAllItems`), and therefore still findable in the pantry Add combobox — selecting it there re-stocks it via copy-on-add. `deleteItem` remains the only way to remove an item everywhere.
 
 **i18n**: `settings.locations.*` in `src/i18n/locales/{en,tw}.json`.
 
-**Tests**: `src/routes/settings/household/locations/index.test.tsx` (route, local, incl. no role text and no link in local mode), `index.cloud.test.tsx` (route, cloud: deleting the last location, an older server's `LAST_LOCATION` getting the general toast, the general one, no second toast when offline, the roles of H5 task F.3, the reorder refusal and the loading state, and since H5c task H.6 the links: a manager's "No access" row links, a member's links follow their roles, a click opens the people page; Space on the focused name starts no drag and Enter opens the people page, which fails if the link carries the drag listeners; and a reorder still works with links on every row), `components/location/LocationList/LocationList.stories.test.tsx` (story `ManagerWithPeopleLinks`; a list with no `canOpen` has no link), `index.stories.tsx` + `index.stories.test.tsx` (stories + smoke), location operations/cascade in `src/db/operations.test.ts`, E2E in `e2e/tests/location-switcher.spec.ts` and `e2e/tests/settings/locations.spec.ts`.
+**Tests**: `src/routes/settings/household/locations/index.test.tsx` (route, local, incl. no role text, a link on every name in local mode, no rename button, Sort by in row 2), `index.cloud.test.tsx` (route, cloud: deleting the last location, an older server's `LAST_LOCATION` getting the general toast, the general one, no second toast when offline, the roles of H5 task F.3, the reorder refusal and the loading state, and since H5c task H.6 the links: a manager's "No access" row links, a member's links follow their roles, a click opens the people page; Space on the focused name starts no drag and Enter opens the people page, which fails if the link carries the drag listeners; and a reorder still works with links on every row), `components/location/LocationList/LocationList.stories.test.tsx` (story `ManagerWithPeopleLinks`; a list with no `canOpen` has no link), `index.stories.tsx` + `index.stories.test.tsx` (stories + smoke), location operations/cascade in `src/db/operations.test.ts`, E2E in `e2e/tests/location-switcher.spec.ts` and `e2e/tests/settings/locations.spec.ts`.
+
+### The location page: the name (both modes, since 2026-12-07)
+
+Owner request 2026-12-07: "move name input from edit dialog to settings page. remove the
+edit button in the list view and location page top bar. add a save button to location
+page top bar instead." The pattern is in the design guide, *Patterns › Forms*, *Save in
+the top bar*.
+
+| Part | What |
+|---|---|
+| top bar | Back (`settings.locations.people.back`), the stored name as the `h1` (no `capitalize`), and **Save** (`TopBarSaveButton` with no slot, `components/shared/`) |
+| the field | `LocationNameField` (`components/location/LocationNameField`), the first block of the page: label `common.nameLabel`, placeholder `settings.locations.namePlaceholder`. It is the only input of its `<form>`, so Enter saves |
+| Save off | while the TRIMMED name equals the stored name, while the field is empty (it shows `validation.required` under it, named by `aria-describedby`), and while a save runs (a spinner) |
+| Save | `useUpdateLocation().mutateAsync({ id, updates: { name: trimmed } })`. Then the page stays. The heading shows the new name at once (`savedName`, kept until the list read again holds it). A failure: `showSaveError` (the usual toast; none offline), and the field keeps what was typed |
+| Back with a change | `useDetailLeaveGuard` + `UnsavedChangesDialog`, the same as the tag, vendor, recipe and shelf pages. The dialog's Save runs the same `save`, then goes Back |
+| who gets the field and Save | cloud: `isOrganizerAt(id)` (the server asks `organizer`), and not on the no-access screen. Everyone else sees the name in the heading only. Local: every location, the default "My Home" too |
+| local mode | `LocalLocationPage`: the same frame with no people, no Leave, no danger zone. An id no location has redirects to the list. Until 2026-12-07 every local URL redirected to the list (decision T41) |
+
+Both modes share one frame, `LocationPageFrame` in `$id.tsx`. The local and the cloud
+`updateLocation` trim the name too, so in local mode the page's own trim cannot be told
+apart by a test (measured); the cloud test reads the variables the page sends.
+
+Removed on 2026-12-07: the Rename pencil in this page's top bar and on each list row, the
+two rename `AddNameDialog`s, and the keys `settings.locations.renameTitle` and
+`settings.locations.renameLabel`. `AddNameDialog` stays for **Add**.
+
+Tests: `$id.test.tsx` (local: Save off until a change, the trimmed save, Enter, an empty
+name, the default location, a failed write, Back with and without a change, an unknown
+id), `$id.cloud.test.tsx` (*the name*: an organizer saves the trimmed name, an empty name
+sends nothing, a refused rename keeps the field, an owner with no role gets no field and no
+Save; and a participant gets neither), `$id.stories.test.tsx` (`OrganizerView` has the
+field, `ParticipantView` not), `index.stories.test.tsx` (`LocalLocationPage`),
+`components/location/LocationNameField/` (stories and smoke tests). E2E:
+`e2e/tests/settings/locations.spec.ts` (*user can rename a location*, both modes) and the
+local scans in `a11y.spec.ts` (light with Save on, dark with the field error).
 
 ### The people page of one location (cloud, households H5c task H.5)
 
@@ -131,7 +166,7 @@ Global `Item`s are **not** touched — an item stocked only in the deleted locat
 `apps/server/src/schema/location.graphql`. Hooks: `hooks/useLocationPeople.ts`
 (`hooks/CLAUDE.md`).
 
-**Local mode has no such page** (decision T41): the URL redirects to the locations list.
+**Local mode has no people** (decision T41): its page shows the name only (above).
 It is a household detail page, so it is full-screen on every screen size
 (`isFullscreenPage`), with its own **Back to locations** button. Since 2026-11-30 it is a
 button that follows the one Back rule (`useAppNavigation('/settings/household/locations')`,
@@ -141,15 +176,15 @@ navigation after **Leave** still goes to the list: that is not a Back.
 
 Top to bottom: Back and the location name (as stored, no `capitalize`; `people.unnamed`,
 "Location", when the name is not known: a member with no role, an unknown id, or a failed
-`GetHouseholdLocations`), a Rename button for an organizer of the location; the **No organizer** note; **People**; **Add person**;
+`GetHouseholdLocations`), and **Save** for an organizer of the location (since 2026-12-07; a Rename button before); the name field (organizer only); the **No organizer** note; **People**; **Add person**;
 **Leave location**; the **Danger zone** with **Remove all items** (organizers only, households
 H6 task J.7).
 
 | Who | Sees |
 |---|---|
 | household owner or manager | every location's page, also one with No access (owner decision O24-A). A role picker with all three roles and Remove on every row but their own (their own row has the picker only; they use Leave). Add person with all three roles. The No organizer action sentence |
-| location organizer who is a household `member` | the people. On a participant or viewer row: a picker with participant and viewer, and Remove. On an organizer row, their own included: nothing (Review Focus 1). Add person with participant and viewer. Rename. Leave |
-| location participant or viewer | the people and roles, and Leave (O24-A). No picker, Remove, Add person or Rename |
+| location organizer who is a household `member` | the people. On a participant or viewer row: a picker with participant and viewer, and Remove. On an organizer row, their own included: nothing (Review Focus 1). Add person with participant and viewer. The name field and Save. Leave |
+| location participant or viewer | the people and roles, and Leave (O24-A). No picker, Remove, Add person, name field or Save |
 | anyone else (a household `member` with no role there) | "You do not have access to this location." (`people.noAccess`) and Back. Decided by `locationPeople`'s `FORBIDDEN` |
 
 - **Which control shows comes from `usePermissions().canChangeRole`**, the shared rule
@@ -198,7 +233,7 @@ H6 task J.7).
 - Tests: `$id.cloud.test.tsx` (the real route tree, real Apollo hooks and the REAL
   `usePermissions`, through `MockedProvider` with a spy link that records every operation;
   every fixture holds two organizers, a participant, a viewer and a location the caller has
-  no role on), `$id.test.tsx` (local redirect), `components/location/LocationPeopleList/` and
+  no role on), `$id.test.tsx` (local mode: the name page), `components/location/LocationPeopleList/` and
   `components/location/AddLocationPersonDialog/` unit tests. Stories: `OwnerView`,
   `OrganizerView`, `ParticipantView`, `NoOrganizer`, `NobodyToAdd`. **Axe scans and E2E**:
   `e2e/tests/location-people.spec.ts` (cloud, households H5c task H.8), because

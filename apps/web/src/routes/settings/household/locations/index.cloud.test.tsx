@@ -469,7 +469,8 @@ describe('Settings locations page — cloud roles (households H5 task F.3)', () 
     expect(
       within(shed).getByRole('link', { name: 'Open Cloud Shed' }),
     ).toHaveAttribute('href', `/settings/household/locations/${LOC_C}`)
-    // And the manager may delete and move it, but not rename it
+    // And the manager may delete and move it (no row has Rename since
+    // 2026-12-07: the name is edited on the location page)
     expect(
       within(shed).getByRole('button', { name: 'Delete Cloud Shed' }),
     ).toBeInTheDocument()
@@ -548,24 +549,29 @@ describe('Settings locations page — cloud roles (households H5 task F.3)', () 
     ).toBeInTheDocument()
   })
 
-  it('location organizer who is a household member can rename that location and not the others', async () => {
+  it('location organizer sees no rename button on the list, and opens the location page instead', async () => {
+    // Given a household member who organizes the Kitchen. Until 2026-12-07
+    // the Kitchen row had a Rename button; now the name is edited on the
+    // location page (owner request)
     given('member', [
       row(LOC_A, 'Cloud Kitchen', 0, 'organizer'),
       row(LOC_B, 'Cloud Garage', 1, 'participant'),
     ])
     renderPage()
 
-    // Then Rename shows on the Kitchen (organizer) only
+    // Then the Kitchen's name links to its page
+    const kitchen = await rowNamed('Cloud Kitchen')
     expect(
-      within(await rowNamed('Cloud Kitchen')).getByRole('button', {
-        name: 'Rename Cloud Kitchen',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      within(await rowNamed('Cloud Garage')).queryByRole('button', {
-        name: 'Rename Cloud Garage',
-      }),
-    ).not.toBeInTheDocument()
+      within(kitchen).getByRole('link', { name: 'Open Cloud Kitchen' }),
+    ).toHaveAttribute('href', `/settings/household/locations/${LOC_A}`)
+    // And no row has a Rename button
+    for (const name of ['Cloud Kitchen', 'Cloud Garage']) {
+      expect(
+        within(await rowNamed(name)).queryByRole('button', {
+          name: /^Rename/,
+        }),
+      ).not.toBeInTheDocument()
+    }
   })
 
   it('user sees the role on each row', async () => {

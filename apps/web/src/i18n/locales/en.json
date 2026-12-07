@@ -931,8 +931,6 @@
       "addLabel": "Add location",
       "addTitle": "Add Location",
       "namePlaceholder": "Location name",
-      "renameTitle": "Rename Location",
-      "renameLabel": "Rename {{name}}",
       "deleteLabel": "Delete {{name}}",
       "deleteTitle": "Delete \"{{name}}\"?",
       "deleteDescription": "This location will be removed.",

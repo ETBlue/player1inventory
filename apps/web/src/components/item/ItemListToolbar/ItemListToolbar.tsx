@@ -186,7 +186,8 @@ export function ItemListToolbar({
     <>
       {/* Row 1: always visible toolbar */}
       <Toolbar
-        className={`grid grid-cols-[1fr_auto_auto] gap-2 ${variant === 'row2' ? 'bg-transparent border-none' : ''} ${className !== undefined ? className : ''}`}
+        variant={variant}
+        className={`grid grid-cols-[1fr_auto_auto] gap-2 ${className !== undefined ? className : ''}`}
       >
         {leading && <div className="flex items-center gap-2">{leading}</div>}
 

@@ -606,7 +606,9 @@ describe.each(views)('$name header rows', (view) => {
     const buttons = within(row2).getAllByRole('button')
     expect(buttons[buttons.length - 1]).toBe(select)
     // Row 2 has no background and no border; the 1px line follows it
-    expect(row2).toHaveClass('bg-transparent', 'border-none')
+    expect(row2).toHaveAttribute('data-toolbar-row', 'row2')
+    expect(row2).not.toHaveClass('bg-background-surface')
+    expect(row2).not.toHaveClass('border-b-2')
     expect(headerOf().lastElementChild).toHaveClass('h-px')
   })
 

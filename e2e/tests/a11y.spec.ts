@@ -501,6 +501,30 @@ test('user can view settings locations list without accessibility violations', a
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
 
+// The location page in local mode (/settings/household/locations/local):
+// the name field and Save in the top bar (since 2026-12-07)
+test('user can view the location page without accessibility violations', async ({
+  page,
+}) => {
+  // Given the page of the default location, with the name changed so Save
+  // is on
+  await page.goto('/settings/household/locations/local')
+  const field = page
+    .getByRole('main')
+    .getByRole('textbox', { name: 'Name', exact: true })
+  await expect(field).toHaveValue('My Home')
+  await field.fill('My flat')
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Save', exact: true }),
+  ).toBeEnabled()
+
+  // When axe scans the page
+  await injectAxe(page)
+
+  // Then there should be no violations
+  await checkA11y(page, undefined, AXE_OPTIONS)
+})
+
 // Onboarding page (/onboarding)
 test('user can view onboarding page without accessibility violations', async ({
   page,
@@ -1679,6 +1703,29 @@ test.describe('dark mode a11y', () => {
     await page.waitForLoadState('networkidle')
 
     // When axe scans the page for accessibility violations
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // The location page in local mode, in dark mode, with an empty name (the
+  // field error shows)
+  test('user can view the location page without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given the page of the default location, with the name emptied
+    await page.goto('/settings/household/locations/local')
+    const field = page
+      .getByRole('main')
+      .getByRole('textbox', { name: 'Name', exact: true })
+    await expect(field).toHaveValue('My Home')
+    await field.fill('')
+    await expect(
+      page.getByRole('main').getByText('This field is required.'),
+    ).toBeVisible()
+
+    // When axe scans the page
     await injectAxe(page)
 
     // Then there should be no violations

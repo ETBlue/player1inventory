@@ -49,6 +49,11 @@ describe('Location people page stories smoke tests', () => {
     expect(
       within(page).getByRole('button', { name: 'Remove all items' }),
     ).toBeInTheDocument()
+    // The name field and Save (since 2026-12-07): organizers only
+    expect(within(page).getByRole('textbox', { name: 'Name' })).toHaveValue(
+      'my Kitchen',
+    )
+    expect(within(page).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('ParticipantView shows Leave and no picker', async () => {
@@ -59,6 +64,9 @@ describe('Location people page stories smoke tests', () => {
       await within(page).findByRole('button', { name: 'Leave location' }),
     ).toBeInTheDocument()
     expect(within(page).queryByRole('combobox')).toBeNull()
+    // No name field and no Save: only an organizer renames
+    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
   it('NoOrganizer shows the note', async () => {

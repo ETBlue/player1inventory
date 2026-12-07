@@ -931,8 +931,6 @@
       "addLabel": "新增據點",
       "addTitle": "新增據點",
       "namePlaceholder": "據點名稱",
-      "renameTitle": "重新命名據點",
-      "renameLabel": "重新命名 {{name}}",
       "deleteLabel": "刪除 {{name}}",
       "deleteTitle": "刪除「{{name}}」？",
       "deleteDescription": "將會移除這個據點。",

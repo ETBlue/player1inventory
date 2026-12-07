@@ -51,6 +51,7 @@ describe('Settings locations page', () => {
         </QueryClientProvider>
       </ApolloProvider>,
     )
+    return router
   }
 
   // /settings/household/locations is not a fullscreen page, so the desktop Sidebar mounts
@@ -80,22 +81,71 @@ describe('Settings locations page', () => {
     })
   })
 
-  it('user can rename a location', async () => {
-    // Given a non-default location exists
+  // Since 2026-12-07 (owner request) the name is edited on the location
+  // page, not in a dialog from the list. The rename tests are in `$id.test.tsx`.
+  it('user sees no rename button on the list rows', async () => {
+    // Given the default location and one other
     await createLocation('Office')
     renderPage()
+    await waitFor(() =>
+      expect(inMain().getByText('Office')).toBeInTheDocument(),
+    )
+
+    // Then each row still has its other controls (Delete on Office)
+    expect(
+      await inMain().findByRole('button', { name: 'Delete Office' }),
+    ).toBeInTheDocument()
+    // And no row has a rename button
+    expect(
+      inMain().queryByRole('button', { name: /^rename/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user can open a location page from its name, to rename it there', async () => {
+    // Given the default location and one other
+    const office = await createLocation('Office')
+    const router = renderPage()
     const user = userEvent.setup()
-    await waitFor(() => expect(screen.getByText('Office')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(inMain().getByText('Office')).toBeInTheDocument(),
+    )
 
-    // When the user clicks rename, changes the name, and saves
-    await user.click(screen.getByRole('button', { name: /rename office/i }))
-    const input = await screen.findByLabelText('Name')
-    await user.clear(input)
-    await user.type(input, 'Studio')
-    await user.click(screen.getByRole('button', { name: /save/i }))
+    // When the user presses the name of Office
+    await user.click(await inMain().findByRole('link', { name: 'Open Office' }))
 
-    // Then the renamed location is shown
-    expect(await screen.findByText('Studio')).toBeInTheDocument()
+    // Then the location page of Office opens, with its name in a field
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/settings/household/locations/${office.id}`,
+      ),
+    )
+    expect(
+      await within(await screen.findByRole('main')).findByRole('textbox', {
+        name: 'Name',
+      }),
+    ).toHaveValue('Office')
+  })
+
+  it('user sees Sort by in the second row, under the top bar', async () => {
+    // Given the locations page
+    renderPage()
+    const sort = await screen.findByRole('combobox', { name: 'Sort by' })
+
+    // Then Sort by is in row 2, and the title and Add stay in row 1
+    expect(sort.closest('[data-toolbar-row]')).toHaveAttribute(
+      'data-toolbar-row',
+      'row2',
+    )
+    expect(
+      screen
+        .getByRole('heading', { level: 1, name: 'Locations' })
+        .closest('[data-toolbar-row]'),
+    ).toHaveAttribute('data-toolbar-row', 'row1')
+    expect(
+      screen
+        .getByRole('button', { name: 'Add location' })
+        .closest('[data-toolbar-row]'),
+    ).toHaveAttribute('data-toolbar-row', 'row1')
   })
 
   it('user can delete a non-default location', async () => {
@@ -166,21 +216,22 @@ describe('Settings locations page', () => {
     }
   })
 
-  it('user sees no link to a people page in local mode', async () => {
+  it('user in local mode sees every location name as a link to its page', async () => {
     // Given the default location and one other. Local mode has one person
-    // and no people page (households H5c decision T41), so a name must not
-    // link to `/settings/household/locations/$id`, which only redirects back.
+    // and no people (households H5c decision T41), but since 2026-12-07 the
+    // location page holds the name field, so every name links there.
     await createLocation('Office')
     renderPage()
     await waitFor(() =>
       expect(inMain().getByText('Office')).toBeInTheDocument(),
     )
 
-    // Then no name in the list is a link
-    expect(inMain().getByRole('list')).toBeInTheDocument()
-    expect(within(inMain().getByRole('list')).queryAllByRole('link')).toEqual(
-      [],
-    )
+    // Then both names are links, the default location's too
+    expect(
+      within(inMain().getByRole('list'))
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('aria-label')),
+    ).toEqual(['Open My Home', 'Open Office'])
   })
 
   // A failed save (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
@@ -210,41 +261,6 @@ describe('Settings locations page', () => {
       ).toBeInTheDocument()
       expect(screen.getByLabelText('Name')).toHaveValue('Office')
       expect(await db.locations.count()).toBe(1)
-      await rejections.settle()
-      expect(rejections.list).toEqual([])
-    } finally {
-      rejections.stop()
-      vi.restoreAllMocks()
-    }
-  })
-
-  it('user sees a message when renaming a location fails', async () => {
-    const rejections = watchUnhandledRejections()
-    try {
-      // Given a location, and a database that refuses the write
-      const office = await createLocation('Office')
-      renderPage()
-      const user = userEvent.setup()
-      await waitFor(() =>
-        expect(screen.getByText('Office')).toBeInTheDocument(),
-      )
-      vi.spyOn(db.locations, 'update').mockRejectedValueOnce(
-        new Error('disk full'),
-      )
-
-      // When the user renames it to "Studio"
-      await user.click(screen.getByRole('button', { name: /rename office/i }))
-      const input = await screen.findByLabelText('Name')
-      await user.clear(input)
-      await user.type(input, 'Studio')
-      await user.click(screen.getByRole('button', { name: /save/i }))
-
-      // Then a message says so, and the dialog keeps the name
-      expect(
-        await screen.findByText('Could not save the change. Please try again.'),
-      ).toBeInTheDocument()
-      expect(screen.getByLabelText('Name')).toHaveValue('Studio')
-      expect((await db.locations.get(office.id))?.name).toBe('Office')
       await rejections.settle()
       expect(rejections.list).toEqual([])
     } finally {

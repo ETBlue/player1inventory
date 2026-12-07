@@ -936,12 +936,7 @@ describe('cloud locations have no default location', () => {
   function CloudLocationSettings() {
     const { data = [] } = useLocations()
     return (
-      <LocationList
-        locations={data}
-        onReorder={() => {}}
-        onRename={() => {}}
-        onDelete={() => {}}
-      />
+      <LocationList locations={data} onReorder={() => {}} onDelete={() => {}} />
     )
   }
 

@@ -59,11 +59,12 @@ export interface Permissions {
   /** `organizer` at that location. Rename it, remove an item from it. */
   isOrganizerAt(locationId: string): boolean
   /**
-   * Cloud: may open the people page of that location (households H5c, owner
-   * decision O24-A). A household `owner` or `manager` may open every
-   * location's page, also one where they have no role ("No access"). Anyone
-   * else only a location they have a role on. Local: `false`, local mode has
-   * no people page (decision T41).
+   * May open the page of that location (`/settings/household/locations/$id`).
+   * Cloud: the people page (households H5c, owner decision O24-A). A
+   * household `owner` or `manager` may open every location's page, also one
+   * where they have no role ("No access"). Anyone else only a location they
+   * have a role on. Local: `true` since 2026-12-07: the page holds the name
+   * field (owner request), with no people (decision T41).
    */
   canOpenLocationPage(locationId: string): boolean
   /**
@@ -119,8 +120,9 @@ const LOCAL: Permissions = {
   roleAt: () => 'organizer',
   canEditLocation: () => true,
   isOrganizerAt: () => true,
-  // Local mode has one person, no roles and no people page (decision T41).
-  canOpenLocationPage: () => false,
+  // Local mode has one person and no roles (decision T41). Its location
+  // page shows the name field only (since 2026-12-07).
+  canOpenLocationPage: () => true,
   canChangeRole: () => false,
   // Local mode has no activity log and no danger zones (households H6).
   canReadActivity: false,
