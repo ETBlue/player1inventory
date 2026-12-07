@@ -112,7 +112,14 @@ export function VendorInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const canSave = !readOnly && !nameError && isDirty && !isPending
+  // True from the moment this form starts a save until `onSave` settles.
+  // `isPending` alone turns on one task late (TanStack Query tells React
+  // in a `setTimeout`), and the baseline moves at once. In between, Save
+  // was off and not spinning, so it looked done before the write started
+  // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
+  const [saving, setSaving] = useState(false)
+  const busy = !!isPending || saving
+  const canSave = !readOnly && !nameError && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked.
@@ -124,6 +131,7 @@ export function VendorInfoForm({
     // Move the baseline at once, so isDirty → false → onDirtyChange(false)
     setNames(trimmed)
     setSaved(trimmed)
+    setSaving(true)
     try {
       await result
       // The fill ends here, also when the Save kept the name (design T4)
@@ -133,6 +141,8 @@ export function VendorInfoForm({
       // A failed save: put the baseline back, so the edit is unsaved again
       setSaved(previous)
       return false
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -171,14 +181,14 @@ export function VendorInfoForm({
           // and this form has more than one text field (the fold)
           form={formId}
           disabled={!canSave}
-          isLoading={!!isPending}
+          isLoading={busy}
         />
       )}
       {!readOnly && saveSlot === undefined && (
         <Button
           type="submit"
-          disabled={!!nameError || !isDirty || !!isPending}
-          isLoading={!!isPending}
+          disabled={!!nameError || !isDirty || busy}
+          isLoading={busy}
           className="w-full"
         >
           {t('common.save')}

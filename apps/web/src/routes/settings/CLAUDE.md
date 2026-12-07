@@ -119,14 +119,18 @@ top bar*). Before, a full-width Save sat under the form and went back after a sa
 | The forms | `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` take `saveSlot?`. With it, Save is portalled to the top bar and the form has no Save of its own. Without it (the Add Tag dialog, tests, stories), the old full-width Save stays |
 | Enter | `TopBarSaveButton` gets the form's id (`form`, from `useId()`), so it is `type="submit"` for the form. Each form has more than one text field (the **Other languages** fold), and a browser submits on Enter only when the form has a submit button; a portalled button counts only through the `form` attribute. user-event does NOT see such a button (it looks only inside the `<form>`), so Enter is checked in E2E, not in Vitest |
 | Off | the form's `canSave`: nothing changed, the name is empty (the field error), or a save runs (it spins). A household `member` gets no Save |
+| Spins | from the moment the form starts a save until `onSave` settles. `TagInfoForm`, `VendorInfoForm` and `RecipeInfoForm` keep their own `saving` flag (`busy = isPending \|\| saving`): `isPending` turns on one task late (TanStack Query tells React in a `setTimeout`), and the baseline moves at once, so for that moment Save was off and not spinning, and looked done before the write started (bug `docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md`). The shelf page does not need it: it moves its baseline only after the save |
 | After a Save | the page stays and Save is off again. So each form moves its "saved" baseline on a save: `TagInfoForm` now also moves the type and parent baselines (they never moved before, hidden by the old go-back); `VendorInfoForm` keeps its own `saved` map instead of comparing with the `vendor` prop; the shelf page keeps `savedNames` until the stored shelf shows them (like the location page's `savedName`) |
 | Leave with changes | unchanged: `useDetailLeaveGuard` and `UnsavedChangesDialog` (above) |
 
 Tests: `tags/$id.test.tsx`, `vendors/$id.test.tsx`, `recipes/$id.test.tsx`,
 `shelves/$shelfId/index.test.tsx` (Save in row 1, page stays, Save off after a save; a
 save whose list is not read again for vendor and shelf; a type change for tag), the
-`InTopBar` stories of the three forms. E2E: `e2e/tests/settings/{tags,vendors,recipes,shelves}.spec.ts`
-(Save, then Enter, page stays).
+`InTopBar` stories of the three forms, and each form's *user sees Save spinning from the
+moment they save* test. E2E: `e2e/tests/settings/{tags,vendors,recipes,shelves}.spec.ts`
+(Save, then Enter, page stays). They wait with `expectSaveDone(page)`
+(`e2e/helpers/saveDone.ts`): ONE locator for "off and not spinning". Two assertions in a
+row can pass at two moments, one before the save spins and one while it spins.
 
 ### The tabs in row 2 (since 2026-12-07)
 

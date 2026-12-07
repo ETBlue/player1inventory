@@ -301,4 +301,33 @@ describe('TagInfoForm template fill (F.6)', () => {
       expect.objectContaining({ names: { en: 'Frozen', tw: '冷凍' } }),
     )
   })
+
+  // docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md
+  it('user sees Save spinning from the moment they save, before the page reports the save as running', async () => {
+    // Given a page whose save has not finished, and whose `isPending` has
+    // not turned on yet (TanStack Query reports it one task later)
+    const user = userEvent.setup()
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    render(
+      <TagInfoForm
+        tag={baseTag}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={() => new Promise<void>(() => {})}
+        isPending={false}
+        saveSlot={slot}
+      />,
+    )
+    await user.type(screen.getByLabelText('Name'), 'X')
+
+    // When the user presses Save in the top bar
+    const save = screen.getByRole('button', { name: /save/i })
+    await user.click(save)
+
+    // Then Save spins: it does not look done while the save runs
+    expect(save).toBeDisabled()
+    expect(save.querySelector('.animate-spin')).not.toBeNull()
+    slot.remove()
+  })
 })
