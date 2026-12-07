@@ -136,41 +136,83 @@ describe('Tag Detail - Info Tab', () => {
     })
   })
 
-  it('user can navigate back after saving tag name', async () => {
+  // Issue #540: Save is in the top bar (design guide, *Save in the top
+  // bar*), and the page stays after it. Before, Save was at the end of the
+  // form and went back to the list.
+  it('user can save the tag with Save in the top bar and stays on the page', async () => {
     const user = userEvent.setup()
 
-    // Given a tag
+    // Given a tag, opened from the tags list
     const tagType = await createTagType({
       name: 'Category',
       color: TagColor.blue,
     })
     const tag = await createTag({ name: 'Test Tag', typeId: tagType.id })
-
-    // And navigation history exists (user came from tags list page)
-    // Note: Include only the previous page, the current page will be added by useAppNavigation
     sessionStorage.setItem(
       'app-navigation-history',
       JSON.stringify(['/settings/household/tags']),
     )
-
     renderInfoTab(tag.id)
+    const nameInput = await screen.findByLabelText(/^name$/i)
 
-    await waitFor(() => {
-      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
-    })
+    // Then the one Save is in the top bar (row 1), and off
+    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton.closest('[data-toolbar-row="row1"]')).not.toBeNull()
+    expect(saveButton).toBeDisabled()
 
-    // When user changes tag name
-    const nameInput = screen.getByLabelText(/^name$/i)
+    // When the user changes the name and presses Save
     await user.clear(nameInput)
     await user.type(nameInput, 'Updated Tag')
-
-    // And saves the form
-    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton).toBeEnabled()
     await user.click(saveButton)
 
-    // Then navigates back to previous page (tags list)
+    // Then the tag is saved, the page stays, and Save is off again
+    await waitFor(async () => {
+      expect((await db.tags.get(tag.id))?.name).toBe('Updated Tag')
+    })
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /tags/i })).toBeInTheDocument()
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
+    })
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Updated Tag')
+    expect(
+      screen.queryByRole('heading', { name: /^tags$/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user sees Save off again after saving a new tag type', async () => {
+    const user = userEvent.setup()
+
+    // Given a tag of type Category, and a second type
+    const category = await createTagType({
+      name: 'Category',
+      color: TagColor.blue,
+    })
+    const other = await createTagType({ name: 'Origin', color: TagColor.green })
+    const tag = await createTag({ name: 'Test Tag', typeId: category.id })
+    renderInfoTab(tag.id)
+    await screen.findByLabelText(/^name$/i)
+
+    // When the user picks the other type and presses Save
+    await user.click(screen.getByLabelText(/tag type/i))
+    await user.click(await screen.findByRole('option', { name: /origin/i }))
+    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton).toBeEnabled()
+    await user.click(saveButton)
+
+    // Then the type is saved, and the page stays with nothing unsaved:
+    // Save is off. Before issue #540 the type baseline never moved, which
+    // nobody saw because Save went back.
+    await waitFor(async () => {
+      expect((await db.tags.get(tag.id))?.typeId).toBe(other.id)
+    })
+    await waitFor(() => {
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
     })
   })
 

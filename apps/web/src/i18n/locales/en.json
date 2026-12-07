@@ -760,7 +760,7 @@
         "locationsLoadError": "Could not load the locations. Try again.",
         "noLocations": "This household has no locations yet.",
         "transfer": "Transfer ownership",
-        "transferLabel": "Transfer ownership to {{name}}",
+        "transferOption": "Transfer ownership…",
         "transferConfirm": "Offer {{household}} to {{name}}? You become a manager when they accept.",
         "waiting": "Waiting for {{name}} to accept",
         "cancelOffer": "Cancel",
@@ -820,16 +820,59 @@
         "typeName": "Type {{name}} to confirm"
       }
     },
-    "user": {
-      "title": "Preferences",
-      "account": {
-        "title": "Account",
+    "account": {
+      "title": "Account",
+      "details": {
+        "title": "Account details",
         "name": "Name",
         "email": "Email",
         "lastSignIn": "Last sign-in",
         "createdAt": "Account created",
         "testUserId": "Test user ID"
+      },
+      "tokens": {
+        "title": "Access tokens",
+        "description": "Let an AI agent read your carts and stock. It cannot change anything.",
+        "howToConnect": "How to connect",
+        "empty": "No tokens yet.",
+        "loadError": "Could not load your tokens.",
+        "newToken": "New token",
+        "revoke": "Revoke {{name}}",
+        "revokeTitle": "Revoke {{name}}?",
+        "revokeDescription": "An agent using it stops working at once.",
+        "revokeConfirm": "Revoke",
+        "revoked": "Revoked",
+        "expired": "Expired",
+        "noAccess": "No access to {{household}}",
+        "expires": "Expires {{date}}",
+        "neverExpires": "Never expires",
+        "lastUsed": "Last used {{when}}",
+        "neverUsed": "Never used",
+        "showAll": "Show all ({{count}})",
+        "dialog": {
+          "title": "New access token",
+          "expiry": "Expires",
+          "expiryOptions": {
+            "DAYS_30": "30 days",
+            "DAYS_90": "90 days",
+            "YEAR_1": "1 year",
+            "NEVER": "Never"
+          },
+          "household": "Household",
+          "householdHelp": "The token reads every location of this household where you have a role.",
+          "create": "Create",
+          "copyNow": "Copy your token now. You will not see it again.",
+          "tokenLabel": "Your token",
+          "copy": "Copy",
+          "copied": "Copied",
+          "copyFailed": "Could not copy. Select the token and copy it by hand.",
+          "serverUrl": "Server URL"
+        },
+        "limitReached": "You have {{count}} open tokens, the most allowed. Revoke one to make a new one."
       }
+    },
+    "user": {
+      "title": "Preferences"
     },
     "theme": {
       "label": "Theme",
@@ -888,9 +931,10 @@
         },
         "emptyFiltered": "No items match the current filters"
       },
+      "tabsLabel": "Tag sections",
       "tabs": {
-        "info": "Tag info tab",
-        "items": "Tag items tab"
+        "info": "Info",
+        "items": "Items"
       },
       "dragInstructions": "Press Enter to open a tag. Press Space to pick up a tag, use arrow keys to move it, and press Space or Enter again to drop it."
     },
@@ -919,9 +963,10 @@
       },
       "createForbidden": "Only a household owner or manager can add a vendor.",
       "createFailed": "Could not add {{name}}. Please try again.",
+      "tabsLabel": "Vendor sections",
       "tabs": {
-        "info": "Vendor info tab",
-        "items": "Vendor items tab"
+        "info": "Info",
+        "items": "Items"
       }
     },
     "locations": {
@@ -1029,10 +1074,11 @@
       },
       "dragInstructions": "Press Space or Enter to pick up a shelf, use arrow keys to move it, and press Space or Enter again to drop it.",
       "notFound": "Shelf not found",
+      "tabsLabel": "Shelf sections",
       "tabs": {
-        "info": "Shelf info tab",
-        "filters": "Shelf filters tab",
-        "items": "Shelf items tab"
+        "info": "Info",
+        "filters": "Filters",
+        "items": "Items"
       },
       "notApplicable": "Not applicable",
       "items": {
@@ -1068,9 +1114,10 @@
         "notConsumable": "Not consumable. Only consumable items can be in a recipe.",
         "notUsedInCooking": "Not used in cooking: this item is not consumable."
       },
+      "tabsLabel": "Recipe sections",
       "tabs": {
-        "info": "Recipe info tab",
-        "items": "Recipe items tab"
+        "info": "Info",
+        "items": "Items"
       }
     },
     "language": {

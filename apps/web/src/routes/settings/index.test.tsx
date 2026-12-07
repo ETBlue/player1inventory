@@ -116,27 +116,35 @@ describe('Settings page (/settings)', () => {
       ).toHaveLength(1)
     })
 
-    it('user stays on /settings and sees both accordion items open', async () => {
+    it('user stays on /settings and sees all three accordion items open', async () => {
       // Given a mobile screen
       mockScreen({ desktop: false })
 
       // When the user opens /settings
       const router = renderSettings()
 
-      // Then the page shows the two accordion triggers
-      const household = await screen.findByRole('button', { name: /My data/ })
-      // Scoped to <main>: the full route tree also mounts the desktop
-      // sidebar, whose 👤 button has the same name (jsdom loads no CSS, so
-      // its `hidden lg:flex` hides nothing here).
-      const user = within(screen.getByRole('main')).getByRole('button', {
-        name: /Preferences/,
-      })
+      // Then the page shows three accordion triggers, in order: My data,
+      // Account, Preferences. Scoped to <main>: the full route tree also
+      // mounts the desktop sidebar, whose 👤 and ⚙ buttons have the same
+      // names (jsdom loads no CSS, so its `hidden lg:flex` hides nothing).
+      const main = await screen.findByRole('main')
+      await within(main).findByRole('button', { name: /My data/ })
+      const triggers = within(main)
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-expanded'))
+      expect(triggers.map((button) => button.textContent?.trim())).toEqual([
+        'My data',
+        'Account',
+        'Preferences',
+      ])
 
-      // And both items are open (owner request, 2026-12-04): the household
-      // links and the preference cards show without a tap
-      expect(household).toHaveAttribute('aria-expanded', 'true')
-      expect(user).toHaveAttribute('aria-expanded', 'true')
+      // And all three are open (owner request, 2026-12-04): the household
+      // links, the data mode card and the preference cards show without a tap
+      for (const trigger of triggers) {
+        expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      }
       expect(screen.getByText('Locations')).toBeVisible()
+      expect(screen.getByText('Offline Mode')).toBeVisible()
       expect(screen.getByText('Theme')).toBeVisible()
 
       // And the page did not move away
@@ -204,7 +212,7 @@ describe('Settings page (/settings)', () => {
       ).toHaveTextContent('People in this household, and invites')
     })
 
-    it('user sees theme, language and data mode in the open preferences item, and can close it', async () => {
+    it('user sees theme and language in the open preferences item, and can close it', async () => {
       // Given a mobile screen with /settings open
       mockScreen({ desktop: false })
       renderSettings()
@@ -214,26 +222,48 @@ describe('Settings page (/settings)', () => {
         { name: /Preferences/ },
       )
 
-      // Then the item starts open, with the theme, language and data mode
-      // cards
+      // Then the item starts open, with the theme and language cards
       expect(trigger).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByText('Theme')).toBeInTheDocument()
       expect(screen.getByText('Language')).toBeInTheDocument()
-      expect(screen.getByText('Offline Mode')).toBeInTheDocument()
-
-      // And no account details, which are cloud only
-      expect(screen.queryByText('Account')).not.toBeInTheDocument()
 
       // When the user closes the item
       await user.click(trigger)
 
-      // Then the preference cards are gone, and the household links stay
+      // Then the preference cards are gone, and the data mode card (in
+      // Account) and the household links stay
       expect(trigger).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByText('Theme')).not.toBeInTheDocument()
+      expect(screen.getByText('Offline Mode')).toBeInTheDocument()
       expect(screen.getByText('Locations')).toBeInTheDocument()
     })
 
-    it('user in cloud mode sees their name on the preferences item, and their account inside it', async () => {
+    it('user sees only the data mode card in the open local account item, and can close it', async () => {
+      // Given a mobile screen in local mode with /settings open
+      mockScreen({ desktop: false })
+      renderSettings()
+      const user = userEvent.setup()
+      const trigger = await within(await screen.findByRole('main')).findByRole(
+        'button',
+        { name: /^Account$/ },
+      )
+
+      // Then the item starts open, with the data mode card and no account
+      // details, which are cloud only
+      expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('Offline Mode')).toBeInTheDocument()
+      expect(screen.queryByText('Account details')).not.toBeInTheDocument()
+
+      // When the user closes the item
+      await user.click(trigger)
+
+      // Then the data mode card is gone, and the preference cards stay
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByText('Offline Mode')).not.toBeInTheDocument()
+      expect(screen.getByText('Theme')).toBeInTheDocument()
+    })
+
+    it('user in cloud mode sees their name on the account item, and their account inside it', async () => {
       // Given a mobile screen in cloud mode, signed in as Ada
       mockScreen({ desktop: false })
       localStorage.setItem('data-mode', 'cloud')
@@ -252,28 +282,49 @@ describe('Settings page (/settings)', () => {
       // When the user opens /settings
       renderSettings()
 
-      // Then the preferences item carries their name
+      // Then the account item carries their name, and the preferences item
+      // keeps its own label
       const main = await screen.findByRole('main')
       const trigger = await within(main).findByRole('button', {
         name: /Ada Lovelace/,
       })
       expect(
-        within(main).queryByRole('button', { name: /Preferences/ }),
+        within(main).queryByRole('button', { name: /^Account$/ }),
       ).not.toBeInTheDocument()
+      const preferences = within(main).getByRole('button', {
+        name: /Preferences/,
+      })
 
-      // And both items start open, with no tap: the household item and
-      // this one (owner request, 2026-12-04)
+      // And all three items start open, with no tap (owner request,
+      // 2026-12-04)
       expect(
         within(main).getByRole('button', { name: /My data/ }),
       ).toHaveAttribute('aria-expanded', 'true')
       expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      expect(preferences).toHaveAttribute('aria-expanded', 'true')
 
-      // And the account card and the preference cards are inside it
-      expect(screen.getByText('ada@example.com')).toBeInTheDocument()
-      expect(screen.getByText('Oct 30, 2026')).toBeInTheDocument()
-      expect(screen.getByText('Jan 15, 2025')).toBeInTheDocument()
-      expect(screen.getByText('Theme')).toBeInTheDocument()
-      expect(screen.getByText('Cloud Mode')).toBeInTheDocument()
+      // And the account card and the data mode card are inside the account
+      // item
+      const accountRegion = within(main).getByRole('region', {
+        name: /Ada Lovelace/,
+      })
+      expect(
+        within(accountRegion).getByText('ada@example.com'),
+      ).toBeInTheDocument()
+      expect(
+        within(accountRegion).getByText('Oct 30, 2026'),
+      ).toBeInTheDocument()
+      expect(
+        within(accountRegion).getByText('Jan 15, 2025'),
+      ).toBeInTheDocument()
+      expect(within(accountRegion).getByText('Cloud Mode')).toBeInTheDocument()
+      expect(within(accountRegion).queryByText('Theme')).not.toBeInTheDocument()
+
+      // And theme and language are in the preferences item
+      const preferencesRegion = within(main).getByRole('region', {
+        name: /Preferences/,
+      })
+      expect(within(preferencesRegion).getByText('Theme')).toBeInTheDocument()
     })
   })
 })

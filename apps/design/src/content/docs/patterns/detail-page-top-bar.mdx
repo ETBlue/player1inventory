@@ -1,0 +1,85 @@
+---
+title: Detail Page Top Bar
+description: The two rows at the top of a detail page with tabs. Row 1 is for the page and its actions; row 2 is for the tabs.
+---
+
+**A detail page with tabs has two rows at the top. Row 1 is for the page: Back, the title and the actions. Row 2 is for the tabs, and nothing else.** (Owner request 2026-12-07. The item page had this layout first, since 2026-11-24; the tag, vendor, recipe and shelf pages of Settings follow it since 2026-12-07.)
+
+A list page has its own two rows: see [List Toolbars](/patterns/list-toolbars/). On a tab that shows a list (for example a tag's Items tab), the list's rows come under these two.
+
+---
+
+## The two rows
+
+| Row | Holds, in this order | Look |
+|---|---|---|
+| Row 1 | Back, the title (an [entity switcher](/patterns/entity-switcher/)), then the actions: Save, then a settings button where the page has one | `Toolbar` default: surface background, a 2px line under it |
+| Row 2 | the tabs, one row, one level | surface background, a 2px line under it. Each tab takes an equal share of the width |
+
+- **Row 1, left to right:** Back, the title (`flex-1`, it truncates), anything that describes the entity (the shelf's type badge), **Save**, and the **settings button** last. Where Save goes and how it acts: [Forms › Save in the top bar](/patterns/forms/#save-in-the-top-bar). Why the settings button is last: [The settings button is always the right-most control](/patterns/list-toolbars/#the-settings-button-is-always-the-right-most-control).
+- **Row 2 holds only tabs.** No buttons, no badges. A tab is a link to its own address, so it can be opened in a new tab and Back works.
+- **Save stays in row 1 when the person switches tab.** A tab without Save leaves the place empty. The tabs do not move, because they are in their own row.
+- The rows are the same at every width. They never scroll away with the content.
+- The DOM order is the visual order. Tab goes through row 1, then row 2.
+
+### A tab
+
+| Rule | Detail |
+|---|---|
+| Look | an icon and the tab's name. Below `sm` only the icon shows. The open tab has a darker line under it (`border-foreground-muted`) |
+| Name for a screen reader | the tab's name ("Info", "Items"), at every width. Below `sm` the text is visually hidden (`sr-only`), not removed. No `aria-label` |
+| The row's name | the row is a `<nav>` named after the page: "Item sections", "Tag sections", "Vendor sections", "Recipe sections", "Shelf sections" |
+| The open tab | `aria-current="page"` (TanStack Router sets it) |
+| Leave with unsaved changes | a tab goes through the same check as Back: [the unsaved changes dialog](/patterns/forms/#the-unsaved-changes-dialog) |
+| Long names | the title in row 1 truncates. Row 2 is not affected by the name, so nothing scrolls sideways at 320 px |
+
+### Where it is
+
+| Page | Row 1 | Row 2 |
+|---|---|---|
+| an item (`/items/$id`) | Back, the name, Save (not on Log), the settings link (on Tags, Vendors and Recipes) | Info · Stock · Tags · Vendors · Recipes · Log |
+| Settings › a tag, vendor or recipe | Back, the name (an entity switcher), Save (Info tab only) | Info · Items |
+| Settings › a shelf | Back, the name (an entity switcher), the type badge (Filter or Selection), Save (Info tab only) | Info · Filters (a filter shelf), Info · Items (a selection shelf) |
+
+The shelf's type badge stays in row 1. It says what the shelf is, like the title, and it is not a tab. It also explains why one shelf has Filters and another has Items.
+
+Until 2026-12-07 the tag, vendor, recipe and shelf pages showed their tabs as small icon links at the right end of row 1, after Save.
+
+---
+
+## In code
+
+Use `DetailTabs` and `DetailTab` (`apps/web/src/components/shared/DetailTabs`). Do not build the row by hand. Pass it as `LayoutInnerPages`' `tabs` prop; the actions go in `toolbarEnd`.
+
+```tsx
+<LayoutInnerPages
+  title={<EntitySwitcher … />}
+  onBack={guard.back}
+  toolbarEnd={<div ref={setSaveSlot} className="contents" />}
+  tabs={
+    <DetailTabs label={t('settings.tags.tabsLabel')}>
+      <DetailTab
+        to="/settings/household/tags/$id"
+        params={{ id }}
+        activeOptions={{ exact: true }}
+        icon={Info}
+        label={t('settings.tags.tabs.info')}
+        onClick={(e) => guard.onTabClick(e, `/settings/household/tags/${id}`)}
+      />
+      <DetailTab
+        to="/settings/household/tags/$id/items"
+        params={{ id }}
+        icon={ListTodo}
+        label={t('settings.tags.tabs.items')}
+        onClick={(e) => guard.onTabClick(e, `/settings/household/tags/${id}/items`)}
+      />
+    </DetailTabs>
+  }
+>
+  <Outlet />
+</LayoutInnerPages>
+```
+
+`DetailTab` is a TanStack Router link (`createLink`), so `to`, `params` and `activeOptions` are type-checked like any `Link`.
+
+**When you add a detail page with tabs**, use these two rows. Put a new action in row 1 before the settings button, and a new section of the page in row 2 as a tab.

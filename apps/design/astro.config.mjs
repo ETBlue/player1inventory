@@ -38,6 +38,10 @@ export default defineConfig({
           items: [
             { label: 'Filter Pipeline', slug: 'patterns/filter-pipeline' },
             { label: 'List Toolbars', slug: 'patterns/list-toolbars' },
+            {
+              label: 'Detail Page Top Bar',
+              slug: 'patterns/detail-page-top-bar',
+            },
             { label: 'Forms', slug: 'patterns/forms' },
             { label: 'Empty States', slug: 'patterns/empty-states' },
             { label: 'Back Navigation', slug: 'patterns/back-navigation' },
@@ -46,6 +50,12 @@ export default defineConfig({
               label: 'Permissions and Read-only',
               slug: 'patterns/permissions',
             },
+          ],
+        },
+        {
+          label: 'Guides',
+          items: [
+            { label: 'Connect an AI agent (MCP)', slug: 'guides/mcp' },
           ],
         },
         {

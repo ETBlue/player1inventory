@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../../constants'
 import { cleanupCloudData } from '../../helpers/cloudTeardown'
 import { splitInlineStock } from '../../helpers/locationSeed'
+import { expectSaveDone } from '../../helpers/saveDone'
 import { ItemPage } from '../../pages/ItemPage'
 import { PantryPage } from '../../pages/PantryPage'
 import { VendorsPage } from '../../pages/settings/VendorsPage'
@@ -351,3 +352,54 @@ async function seedItemWithVendor(
 
   return itemId
 }
+
+// Issue #540: the vendor Info tab has its Save in the top bar, Enter in the
+// name field saves too, and the page stays after a save.
+test('user can rename a vendor with Save in the top bar and with Enter', async ({
+  page,
+  baseURL,
+}) => {
+  const vendorsPage = new VendorsPage(page)
+  let vendorId: string
+  if (baseURL === CLOUD_WEB_URL) {
+    // Cloud: create the vendor in the UI; the dialog opens its page
+    await vendorsPage.navigateTo()
+    await vendorsPage.clickNewVendor()
+    await vendorsPage.fillVendorName('Costco')
+    await vendorsPage.clickSave()
+    await page.waitForURL(/\/settings\/household\/vendors\/(?!new)[^/]/)
+    vendorId =
+      new URL(page.url()).pathname.split('/').filter(Boolean).pop() ?? ''
+  } else {
+    vendorId = await seedVendor(page, 'Costco')
+  }
+
+  // Given: the vendor's Info tab
+  await page.goto(`/settings/household/vendors/${vendorId}`)
+  const name = page.getByLabel('Name', { exact: true })
+  await expect(name).toHaveValue('Costco')
+  const save = page.getByRole('button', { name: 'Save' })
+  // Save is off and not spinning, in one check (helpers/saveDone.ts)
+  await expectSaveDone(page)
+
+  // When: the user renames it and presses the top bar Save
+  await name.fill('Costco Qx')
+  await expect(save).toBeEnabled()
+  await save.click()
+
+  // Then: the page stays, and Save is off again
+  await expectSaveDone(page)
+  expect(new URL(page.url()).pathname).toContain(vendorId)
+
+  // When: the user renames it again and presses Enter in the name field
+  await name.fill('Costco Qy')
+  await expect(save).toBeEnabled()
+  await name.press('Enter')
+  await expectSaveDone(page)
+
+  // Then: a fresh load shows the last name
+  await page.goto(`/settings/household/vendors/${vendorId}`)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+    'Costco Qy',
+  )
+})

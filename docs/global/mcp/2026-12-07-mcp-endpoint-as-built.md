@@ -2,7 +2,7 @@
 
 Design: [`2026-12-06-mcp-shopping-design.md`](2026-12-06-mcp-shopping-design.md), sections
 9.4 to 9.6. Plan: [`2026-12-06-mcp-shopping-plan.md`](2026-12-06-mcp-shopping-plan.md),
-*PR 2b*. Branch `feature/mcp-2b-mcp-endpoint`, 2026-12-07. Server only. Release 1.
+*PR 2b*. Branch `feature/mcp-2b-mcp-endpoint`, 2026-12-07. Server only. Release 1, deployed 2026-12-07 (release #543, merge `fbf50a6f`).
 
 An AI agent reads a household's carts and shopping needs through a read-only MCP endpoint,
 with a personal access token (PR 2a). No tool writes.

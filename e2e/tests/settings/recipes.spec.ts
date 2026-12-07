@@ -33,12 +33,16 @@ async function seedRecipe(
         req.onerror = () => reject(req.error)
       })
 
+      // Resolve on the transaction's `complete`, not the request's
+      // `success`: the write is committed only then (root CLAUDE.md, *E2E
+      // Test Format*)
       const put = (storeName: string, record: object) =>
         new Promise<void>((resolve, reject) => {
           const tx = db.transaction(storeName, 'readwrite')
-          const req = tx.objectStore(storeName).put(record)
-          req.onsuccess = () => resolve()
-          req.onerror = () => reject(req.error)
+          tx.objectStore(storeName).put(record)
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+          tx.onabort = () => reject(tx.error)
         })
 
       // Seed items first (recipe references them)
@@ -93,7 +97,7 @@ async function seedItem(page: Page, name: string): Promise<string> {
       })
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction('items', 'readwrite')
-        const req = tx.objectStore('items').put({
+        tx.objectStore('items').put({
           id: itemId,
           name,
           tagIds: [],
@@ -107,8 +111,10 @@ async function seedItem(page: Page, name: string): Promise<string> {
           createdAt: new Date(now),
           updatedAt: new Date(now),
         })
-        req.onsuccess = () => resolve()
-        req.onerror = () => reject(req.error)
+        // Committed only on `complete` (root CLAUDE.md, *E2E Test Format*)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error)
       })
     },
     { itemId, name, now },
@@ -441,17 +447,27 @@ test('user can edit recipe name on Info tab', async ({ page, baseURL }) => {
   // When: navigate to detail page (Info tab is default)
   await detail.navigateTo(recipeId)
 
-  // And: change name to "Waffles" and save
+  // And: change name to "Waffles" and save with Save in the top bar
   await detail.fillName('Waffles')
   await detail.clickSave()
 
-  // Wait for goBack() navigation to complete (save triggers goBack which leaves the detail page)
-  await page.waitForURL((url) => !url.pathname.endsWith(`/${recipeId}`))
+  // Then: the page stays, and Save is off again once the save is done
+  // (issue #540; before, Save went back)
+  await detail.expectSaveDone()
+  expect(new URL(page.url()).pathname).toContain(recipeId)
 
-  // Then: re-navigate to detail to verify persistence
+  // When: rename again and press Enter in the name field
+  await detail.fillName('Waffles Qx')
+  await expect(detail.saveButton()).toBeEnabled()
+  await page.getByLabel('Name', { exact: true }).press('Enter')
+  await detail.expectSaveDone()
+
+  // Then: a fresh load shows the last name
   await detail.navigateTo(recipeId)
   await page.waitForURL((url) => url.pathname.includes(recipeId))
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Waffles')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+    'Waffles Qx',
+  )
 })
 
 test.describe('recipe item count after item assignment', () => {

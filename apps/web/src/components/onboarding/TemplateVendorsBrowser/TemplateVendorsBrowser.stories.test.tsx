@@ -92,6 +92,22 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
         'Clear',
       )
     })
+
+    it('user sees Clear in the red ghost style of a top bar Cancel', () => {
+      // Given picks in the list
+      render(<WithSelections />)
+
+      // When the user looks at the top bar
+      const clear = screen.getByRole('button', { name: 'Clear' })
+
+      // Then Clear is destructive-ghost, like every top bar Cancel
+      // (design guide › Button › Top bar Cancel), not neutral-outline
+      expect(clear).toHaveClass(
+        'border-transparent',
+        'text-importance-destructive-foreground',
+      )
+      expect(clear).not.toHaveClass('border-importance-neutral-background')
+    })
   })
 
   // Toolbar line gaps follow-up: here the search field is IN row 2, so the
@@ -113,5 +129,24 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     children.forEach((el, i) => {
       if (isLine(el)) expect(isLine(children[i + 1])).toBe(false)
     })
+  })
+
+  it('user can clear the search with the Clear filter button of the status row', async () => {
+    // Given a search that filters the list
+    const user = userEvent.setup()
+    render(<AllVendors />)
+    const search = screen.getByPlaceholderText('Search vendors...')
+    await user.type(search, 'a')
+
+    // When the user looks at the status row
+    const clear = screen.getByRole('button', { name: 'Clear filter' })
+
+    // Then Clear filter is the same button as the shared FilterStatus row
+    // (a neutral ghost Button, size xs), not a plain <button>
+    expect(clear).toHaveClass('h-6', 'text-xs', 'border-transparent')
+
+    // And pressing it clears the search
+    await user.click(clear)
+    expect(search).toHaveValue('')
   })
 })

@@ -424,7 +424,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (59 on 2026-12-07, after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (60 on 2026-12-07, after MCP plan PR 3b added `account-tokens.spec.ts`; 59 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 9 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason; 8 until 2026-12-05), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |
@@ -941,7 +941,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 59 files today, of 63 spec files** (measured 2026-12-07 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 of 62 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 of 61 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 60 files today, of 64 spec files** (measured 2026-12-07 after MCP plan PR 3b added `account-tokens.spec.ts`; 59 of 63 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 of 62 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 of 61 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -1123,7 +1123,7 @@ brand-new visitor:
 | Part | Where | What it does |
 |---|---|---|
 | `getE2ETestUserId()` | `apps/web/src/lib/e2eUser.ts` | the key's value when the build-time flag is set and the key is not empty; else the build-time id; `undefined` with no flag |
-| readers | `main.tsx` (once, then passed to `createApolloClientForE2E` and `LiveUpdatesRunner`), the Account card in `UserSettingsPanel` | the HTTP header, the socket and the screen use one id |
+| readers | `main.tsx` (once, then passed to `createApolloClientForE2E` and `LiveUpdatesRunner`), the account details card in `AccountPanel` | the HTTP header, the socket and the screen use one id |
 | production guard | `getE2ETestUserId` returns before it reads `localStorage` when the flag is empty | pinned by `e2eUser.test.ts`; a production build has no `"e2e-user-id"` string at all (grep `apps/web/dist/assets/*.js`, measured 2026-11-17: 0 files; the same build with the flag set: 1 file) |
 
 **Grep the production bundle for the QUOTED key, `"e2e-user-id"`, quotes included.**
@@ -1296,7 +1296,7 @@ locations or stock. So the J.8 mutations widened the scope to this spec's users 
 up to two browsers, in `local`'s `testIgnore`. The first real-SQL run of `offerOwnership`,
 `acceptOwnershipOffer`, `declineOwnershipOffer`, the hand-over in `handleClerkEvent` (through
 `POST /e2e/users/:id/deleted`), and the O37-A delete in `leaveHousehold`. Page objects:
-`e2e/pages/MembersPage.ts` (the transfer methods are new) and `e2e/pages/OwnershipBanner.ts`
+`e2e/pages/MembersPage.ts` (the transfer methods are new; since issue #542 `openTransfer` picks "Transfer ownership…" in the row's role menu, and `expectTransferOffered(name, offered)` opens the menu, checks the option and closes it) and `e2e/pages/OwnershipBanner.ts`
 (new). 9 tests:
 
 | Test | What it proves |
@@ -2017,6 +2017,17 @@ Proved by mutation, each run alone in `local` and in `cloud`, restored from a co
 | C11 removed (no measurement note) | 4: the note not found |
 | `handleCreateFromSearch` without `consumable: false` (since 2026-12-04: `ShelfDetailView`'s `consumableContext`; test 5 also checks the fixed switch in Add Item) | 5: Plates consumable, expected `false`, received `true` |
 
+### `account-tokens.spec.ts` — the access tokens card (MCP plan PR 3b, 2026-12-07)
+
+Cloud only (in `CLOUD_SPECS` and `local`'s `testIgnore`; not in `NEON_SPECS`: one write at a
+time). 4 tests: a token made in the UI answers `tools/list` on `/mcp` (`mcpCall`,
+`e2e/helpers/mcpClient.ts`), the dialog's **Server URL** is `MCP_URL`, the token is not on
+the page after Done, and a revoke in the UI makes `/mcp` answer `401`; axe of the card, the
+form, the one-time token step and the revoke confirm, light and dark; the phone accordion
+(390 px, dark). The token is read from the page and used only inside the test; never print
+it. First run: 4 passed in 9.6 s. Mutation: the card's revoke sends nothing → test 1 red
+(the "Revoked" row not found).
+
 ### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
 
 **A seed may write `name` only.** 8 files open a catalog Dexie store: 7 seed it
@@ -2285,8 +2296,8 @@ file at all. The old note also gave the button as "clear and import"; it reads
 
 **"Clear & import" is the same visible string in two different dialogs.** Since households H1
 they open from different places — `ConflictDialog` from `ImportCard` on `/settings/household`,
-`DataModeCard` from `UserSettingsPanel` (the desktop user sidebar, or the mobile `/settings`
-accordion) — but on desktop both can be on screen at once.
+`DataModeCard` from `AccountPanel` (the desktop sidebar's Account view, or the mobile
+`/settings` accordion) — but on desktop both can be on screen at once.
 Scope by role, not by text alone: `ConflictDialog` is a Radix `Dialog` (`role="dialog"`),
 `DataModeCard`'s three dialogs are Radix `AlertDialog`s (`role="alertdialog"`, string
 `settings.dataMode.enableStrategyDialog.clearAndImport`).

@@ -103,6 +103,15 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'the label of the "name" sort',
   },
+  'components/settings/AccessTokensCard/AccessTokensCard.tsx': {
+    name: 5,
+    reason:
+      'access token names (one name, set by the person) and household names',
+  },
+  'components/settings/AccessTokensCard/NewAccessTokenDialog.tsx': {
+    name: 1,
+    reason: 'household names',
+  },
   'components/settings/ConflictDialog/ConflictDialog.tsx': {
     name: 1,
     reason: '`ConflictEntry.name`, built in lib/importData.ts',

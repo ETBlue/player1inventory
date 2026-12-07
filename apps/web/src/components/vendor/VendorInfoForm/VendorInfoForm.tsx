@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
 } from '@/components/shared/TemplateSuggestions'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
@@ -13,7 +14,7 @@ import {
 } from '@/hooks/useSaveControl'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
-import type { LocalizedNames, Vendor } from '@/types'
+import { type LocalizedNames, normaliseNames, type Vendor } from '@/types'
 
 interface VendorInfoFormProps {
   vendor: Vendor
@@ -51,6 +52,16 @@ interface VendorInfoFormProps {
    * names the saved name (template fill form, task F.6).
    */
   templateSuggestions?: boolean
+  /**
+   * Where Save goes (design guide, *Patterns › Forms*, *Save in the top
+   * bar*; issue #540).
+   *
+   * - Left out: a full-width Save at the end of the form (dialogs).
+   * - An element: the detail page's top bar slot. Save is portalled there
+   *   (`TopBarSaveButton`), and the form has no Save of its own.
+   * - `null`: the top bar has not mounted yet, so no Save shows.
+   */
+  saveSlot?: HTMLElement | null
 }
 
 export function VendorInfoForm({
@@ -62,14 +73,19 @@ export function VendorInfoForm({
   onSaveControlChange,
   readOnly = false,
   templateSuggestions = false,
+  saveSlot,
 }: VendorInfoFormProps) {
   const { t } = useTranslation()
+  const formId = useId()
   const language = useAppLanguage()
   // The whole name map: the app-language field and the "Other languages"
   // fold both edit it (catalog names, plan task F.2)
   const [names, setNames] = useState<LocalizedNames>(() => rowNames(vendor))
-  // The saved map: the old value of the "Was" line (design T1)
-  const saved = rowNames(vendor)
+  // The saved map: the old value of the "Was" line (design T1), and what
+  // "unsaved" compares with. It moves on a save, not when the vendor is read
+  // again: the detail page stays after Save (issue #540), and until the
+  // list is read again the `vendor` prop still holds the old name.
+  const [saved, setSaved] = useState<LocalizedNames>(() => rowNames(vendor))
   // A template pick fills the name and opens the fold (template fill form,
   // task F.6; design T6, T12)
   const fill = useNameTemplateFill({
@@ -96,17 +112,37 @@ export function VendorInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const canSave = !readOnly && !nameError && isDirty && !isPending
+  // True from the moment this form starts a save until `onSave` settles.
+  // `isPending` alone turns on one task late (TanStack Query tells React
+  // in a `setTimeout`), and the baseline moves at once. In between, Save
+  // was off and not spinning, so it looked done before the write started
+  // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
+  const [saving, setSaving] = useState(false)
+  const busy = !!isPending || saving
+  const canSave = !readOnly && !nameError && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked.
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
+    const trimmed = normaliseNames(names)
+    const previous = saved
+    const result = onSave(nameSave(names, language))
+    // Move the baseline at once, so isDirty → false → onDirtyChange(false)
+    setNames(trimmed)
+    setSaved(trimmed)
+    setSaving(true)
     try {
-      await onSave(nameSave(names, language))
+      await result
+      // The fill ends here, also when the Save kept the name (design T4)
+      fill.forget()
       return true
     } catch {
+      // A failed save: put the baseline back, so the edit is unsaved again
+      setSaved(previous)
       return false
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -114,11 +150,12 @@ export function VendorInfoForm({
 
   return (
     <form
+      id={formId}
       className="space-y-4 max-w-2xl"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit().then((saved) => {
-          if (saved) onSaved?.()
+        void submit().then((ok) => {
+          if (ok) onSaved?.()
         })
       }}
     >
@@ -136,11 +173,22 @@ export function VendorInfoForm({
         // `onChange`, the combobox props and the template list
         {...nameSuggestions}
       />
-      {!readOnly && (
+      {!readOnly && saveSlot !== undefined && (
+        <TopBarSaveButton
+          saveSlot={saveSlot}
+          // `type="submit"` for this form: Save and Enter both run
+          // the submit handler. Enter needs a submit button tied to the form,
+          // and this form has more than one text field (the fold)
+          form={formId}
+          disabled={!canSave}
+          isLoading={busy}
+        />
+      )}
+      {!readOnly && saveSlot === undefined && (
         <Button
           type="submit"
-          disabled={!!nameError || !isDirty || !!isPending}
-          isLoading={!!isPending}
+          disabled={!!nameError || !isDirty || busy}
+          isLoading={busy}
           className="w-full"
         >
           {t('common.save')}

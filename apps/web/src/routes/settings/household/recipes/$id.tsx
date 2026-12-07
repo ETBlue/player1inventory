@@ -1,11 +1,7 @@
-import {
-  createFileRoute,
-  Link,
-  Outlet,
-  useRouter,
-} from '@tanstack/react-router'
+import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router'
 import { ChefHat, Info, ListTodo } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
@@ -26,7 +22,7 @@ function RecipeDetailLayoutInner() {
   const router = useRouter()
   const { data: recipes = [] } = useRecipes()
   const recipe = recipes.find((r) => r.id === id)
-  const { isDirty, saveControl } = useRecipeLayout()
+  const { isDirty, saveControl, setSaveSlot } = useRecipeLayout()
   const { goBack } = useAppNavigation('/settings/household/recipes')
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -66,34 +62,36 @@ function RecipeDetailLayoutInner() {
         }
         icon={<ChefHat className="h-4 w-4 text-foreground-muted" />}
         onBack={guard.back}
-        toolbarEnd={
-          <div className="flex items-center -my-2">
-            <Link
+        // Row 1: back, the switcher and the Info tab's Save (design guide,
+        // *Patterns › Forms*, *Save in the top bar*; issue #540). The Info
+        // form portals Save into this element; the Items tab leaves it
+        // empty. `contents`, so an empty slot adds no flex gap.
+        toolbarEnd={<div ref={setSaveSlot} className="contents" />}
+        // Row 2: the tabs, the same row as the item page (design guide,
+        // *Patterns › Detail Page Top Bar*). Until 2026-12-07 they were
+        // icon links at the end of row 1.
+        tabs={
+          <DetailTabs label={t('settings.recipes.tabsLabel')}>
+            <DetailTab
               to="/settings/household/recipes/$id"
               params={{ id }}
               activeOptions={{ exact: true }}
-              aria-label={t('settings.recipes.tabs.info')}
-              className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
-              activeProps={{ className: 'border-foreground-muted' }}
+              icon={Info}
+              label={t('settings.recipes.tabs.info')}
               onClick={(e) =>
                 guard.onTabClick(e, `/settings/household/recipes/${id}`)
               }
-            >
-              <Info className="h-4 w-4" />
-            </Link>
-            <Link
+            />
+            <DetailTab
               to="/settings/household/recipes/$id/items"
               params={{ id }}
-              aria-label={t('settings.recipes.tabs.items')}
-              className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
-              activeProps={{ className: 'border-foreground-muted' }}
+              icon={ListTodo}
+              label={t('settings.recipes.tabs.items')}
               onClick={(e) =>
                 guard.onTabClick(e, `/settings/household/recipes/${id}/items`)
               }
-            >
-              <ListTodo className="h-4 w-4" />
-            </Link>
-          </div>
+            />
+          </DetailTabs>
         }
       >
         <Outlet key={router.state.location.pathname} />

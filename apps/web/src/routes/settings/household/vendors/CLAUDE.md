@@ -14,7 +14,7 @@ Vendor CRUD at `/settings/household/vendors`. Vendors are separate entities (not
 
 **Components**:
 - `src/components/vendor/VendorCard/index.tsx` — displays one vendor with a delete button; vendor name links to the detail page. Accepts `itemCount` and `onDelete` (the actual delete operation; return its promise, so `DeleteButton` can show a failed delete); wraps `DeleteButton` internally with an `itemCount`-based dialog description
-- `src/components/vendor/VendorInfoForm/index.tsx` — presentational form component (name input + save button) used by both the new vendor page and the Info tab
+- `src/components/vendor/VendorInfoForm/index.tsx` — presentational form component (name input + Save) used by the Info tab. With `saveSlot` (the Info tab) its Save goes to the top bar; without it the full-width Save stays at the end of the form. Since issue #540 it compares with its own saved baseline, moved on a save, not with the `vendor` prop: the page stays after Save, and until the list is read again the prop still holds the old name
 
 **Item counts**: Vendor list displays item count for each vendor (e.g. "Costco · 12 items") using `useVendorItemCounts()` hook.
 
@@ -22,7 +22,7 @@ Vendor CRUD at `/settings/household/vendors`. Vendors are separate entities (not
 
 **Assignment UI**: `src/routes/items/$id/vendors.tsx` — Vendors tab of the item page (its own tab since 2026-11-24; it was under a Relation tab before). Click-to-toggle badges, immediate save via `useUpdateItem`. "New Vendor" button inline with badges opens `AddNameDialog` to create and immediately assign a vendor. No Save button (same as tags tab).
 
-**Vendor detail page**: `src/routes/settings/household/vendors/$id.tsx` — Tabbed layout (Info + Items). Info tab: edit vendor name with Save button. Items tab: combined search+create input with a searchable checklist of all items showing their current vendor assignments; saves immediately when a checkbox is clicked (no staged state, no Save button), same pattern as the Tags tab. Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and immediately assigns it to this vendor; pressing Escape clears the input.
+**Vendor detail page**: `src/routes/settings/household/vendors/$id.tsx` — Tabbed layout (Info + Items; tabs in row 2 since 2026-12-07; see `routes/settings/CLAUDE.md`, *The tabs in row 2*). Info tab: edit vendor name; Save is in the top bar (since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*). Items tab: combined search+create input with a searchable checklist of all items showing their current vendor assignments; saves immediately when a checkbox is clicked (no staged state, no Save button), same pattern as the Tags tab. Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and immediately assigns it to this vendor; pressing Escape clears the input.
 
 The Items tab is a **global** assignment surface: rows carry `showStock={false}`, order is assigned-then-unassigned with no active/inactive split, and create-from-search opens Add Item (`NewItemDialog`) with a `context` (`catalogOnly: true` and this page's own part), so the new item is stocked in no location and a template can fill it (search Create design, 2026-12-04). See `settings/CLAUDE.md` for the three rules.
 
@@ -30,7 +30,7 @@ The Items tab is a **global** assignment surface: rows carry `showStock={false}`
 
 **Navigation:**
 
-Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the vendor list. After successful save, it goes Back by the same rule (fallback `/`).
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the vendor list. After a save the page stays (since 2026-12-07, issue #540; before, Save went Back). After a delete it goes Back by the same rule (fallback `/`).
 
 ### What a household member sees (cloud, households H5 task F.5)
 

@@ -158,7 +158,7 @@ describe('Sidebar', () => {
     ).toBeTruthy()
   })
 
-  it('user sees My data and Preferences pinned to the bottom, below the location-aware links', async () => {
+  it('user sees My data, Account and Preferences pinned to the bottom, below the location-aware links', async () => {
     // Given a desktop screen on the pantry, in local mode
     mockScreen({ desktop: true })
     renderSidebar('/')
@@ -188,38 +188,47 @@ describe('Sidebar', () => {
     // assertion above, never on its own.
     expect(bottomBlock).toHaveClass('mt-auto')
 
-    // And the 👤 Preferences button is the last thing in that block, below
-    // My data. It is a button, not a link: the user view has no route.
-    const userButton = within(nav).getByRole('button', { name: 'Preferences' })
-    expect(userButton.parentElement).toBe(bottomBlock)
-    expect(bottomBlock?.lastElementChild).toBe(userButton)
-    expect(userButton).toHaveAttribute('aria-expanded', 'false')
+    // And the 👤 Account and ⚙ Preferences buttons follow My data, in that
+    // order, as the last two things in that block. They are buttons, not
+    // links: the user views have no route.
+    const accountButton = within(nav).getByRole('button', { name: 'Account' })
+    const preferencesButton = within(nav).getByRole('button', {
+      name: 'Preferences',
+    })
+    expect(Array.from(bottomBlock?.children ?? [])).toEqual([
+      myDataLink,
+      accountButton,
+      preferencesButton,
+    ])
+    expect(accountButton).toHaveAttribute('aria-expanded', 'false')
+    expect(preferencesButton).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('user can open Preferences in the sidebar and go Back to the main view', async () => {
+  it('user can open Account in the sidebar and go Back to the Account button', async () => {
     // Given a desktop screen on the pantry grouped by vendor, in local mode
     mockScreen({ desktop: true })
     const router = renderSidebar('/?groupBy=vendor')
     const nav = await findSidebar()
     const user = userEvent.setup()
 
-    // When the user presses 👤 Preferences
-    await user.click(within(nav).getByRole('button', { name: 'Preferences' }))
+    // When the user presses 👤 Account
+    await user.click(within(nav).getByRole('button', { name: 'Account' }))
 
-    // Then the user view replaces the main view: Back, the heading, then the
-    // theme, language and data mode cards
+    // Then the Account view replaces the main view: Back, the heading, then
+    // the data mode card, the only card Account holds in local mode
     const back = within(nav).getByRole('button', { name: 'Back' })
-    const heading = within(nav).getByRole('heading', { name: 'Preferences' })
+    const heading = within(nav).getByRole('heading', { name: 'Account' })
     expect(
       back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    expect(within(nav).getByText('Theme')).toBeInTheDocument()
-    expect(within(nav).getByText('Language')).toBeInTheDocument()
     expect(within(nav).getByText('Offline Mode')).toBeInTheDocument()
     expect(back).toHaveFocus()
 
-    // And no account details, which are cloud only
-    expect(within(nav).queryByText('Account')).not.toBeInTheDocument()
+    // And theme and language are not in it, and no account details, which
+    // are cloud only
+    expect(within(nav).queryByText('Theme')).not.toBeInTheDocument()
+    expect(within(nav).queryByText('Language')).not.toBeInTheDocument()
+    expect(within(nav).queryByText('Account details')).not.toBeInTheDocument()
 
     // And the main view's links are gone
     expect(within(nav).queryByRole('link')).not.toBeInTheDocument()
@@ -230,15 +239,49 @@ describe('Sidebar', () => {
     // When the user presses Back
     await user.click(back)
 
-    // Then the main view is back, with focus on the 👤 button
+    // Then the main view is back, with focus on the Account button that
+    // opened the view
     expect(within(nav).getByRole('link', { name: 'Pantry' })).toBeVisible()
+    expect(within(nav).getByRole('button', { name: 'Account' })).toHaveFocus()
+    expect(within(nav).queryByText('Offline Mode')).not.toBeInTheDocument()
+
+    // And Back did not navigate either
+    expect(router.state.location.href).toBe('/?groupBy=vendor')
+  })
+
+  it('user can open Preferences in the sidebar and go Back to the Preferences button', async () => {
+    // Given a desktop screen on the pantry, in local mode
+    mockScreen({ desktop: true })
+    const router = renderSidebar('/')
+    const nav = await findSidebar()
+    const user = userEvent.setup()
+
+    // When the user presses ⚙ Preferences
+    await user.click(within(nav).getByRole('button', { name: 'Preferences' }))
+
+    // Then the Preferences view shows: Back, the heading, then theme and
+    // language
+    const back = within(nav).getByRole('button', { name: 'Back' })
+    const heading = within(nav).getByRole('heading', { name: 'Preferences' })
+    expect(
+      back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(within(nav).getByText('Theme')).toBeInTheDocument()
+    expect(within(nav).getByText('Language')).toBeInTheDocument()
+    expect(back).toHaveFocus()
+
+    // And the data mode card is not in it: it lives in Account
+    expect(within(nav).queryByText('Offline Mode')).not.toBeInTheDocument()
+
+    // When the user presses Back
+    await user.click(back)
+
+    // Then focus returns to the Preferences button, not the Account button
     expect(
       within(nav).getByRole('button', { name: 'Preferences' }),
     ).toHaveFocus()
     expect(within(nav).queryByText('Theme')).not.toBeInTheDocument()
-
-    // And Back did not navigate either
-    expect(router.state.location.href).toBe('/?groupBy=vendor')
+    expect(router.state.location.href).toBe('/')
   })
 
   it('closes the user view when the page changes', async () => {
@@ -289,7 +332,7 @@ describe('Sidebar', () => {
     const nav = await findSidebar()
     const user = userEvent.setup()
 
-    // When the user presses the 👤 button, which carries their name
+    // When the user presses the 👤 Account button, which carries their name
     await user.click(within(nav).getByRole('button', { name: 'Ada Lovelace' }))
 
     // Then the heading is their name, and the account card lists the details
@@ -301,7 +344,7 @@ describe('Sidebar', () => {
     expect(within(nav).getByText('Jan 15, 2025')).toBeInTheDocument()
   })
 
-  it('user in E2E cloud mode sees Preferences and the test user id, and Clerk is never asked', async () => {
+  it('user in E2E cloud mode sees Account and the test user id, and Clerk is never asked', async () => {
     // Given a desktop screen in E2E cloud mode, where there is no
     // ClerkProvider. useUser throws, as the real one does then.
     mockScreen({ desktop: true })
@@ -314,8 +357,8 @@ describe('Sidebar', () => {
     const nav = await findSidebar()
     const user = userEvent.setup()
 
-    // When the user presses 👤 Preferences
-    await user.click(within(nav).getByRole('button', { name: 'Preferences' }))
+    // When the user presses 👤 Account
+    await user.click(within(nav).getByRole('button', { name: 'Account' }))
 
     // Then the stand-in shows the test user id
     expect(within(nav).getByText('e2e-user-1')).toBeInTheDocument()

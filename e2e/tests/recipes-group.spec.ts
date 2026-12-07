@@ -211,3 +211,40 @@ test('user sees out-of-stock badge on recipe group card', async ({
   // Then: the recipe card shows "1 empty" badge
   await expect(page.getByText('1 empty')).toBeVisible()
 })
+
+// Issue #544: the recipe page's <h1> had no `w-0`, so a long name widened the
+// top bar and pushed the "Recipe settings" link off a phone screen (the page
+// also scrolled sideways). With `flex-1 min-w-0 w-0` the name truncates.
+test.describe('a long recipe name on a 390 px phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('user sees the whole top bar on a phone when the recipe name is long', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given: a recipe with a very long name
+    const longName =
+      'Extra long organic wholegrain sourdough bread from the farmers market'
+    await seedFixture(page, request, baseURL, {
+      ...FIXTURE_CARD,
+      recipes: FIXTURE_CARD.recipes.map((r) => ({ ...r, name: longName })),
+    })
+    const recipeId = FIXTURE_CARD.recipes[0]?.id
+
+    // When: the user opens that recipe's page in the Pantry
+    await page.goto(`/?groupBy=recipe&id=${recipeId}`)
+
+    // Then: the name is shown, and the settings link, the last control of
+    // the top bar, is fully on screen; the page does not scroll sideways
+    await expect(
+      page.getByRole('heading', { level: 1, name: longName }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: 'Recipe settings' }),
+    ).toBeInViewport({ ratio: 1 })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390)
+  })
+})

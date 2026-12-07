@@ -284,6 +284,9 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
 A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
 (`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
 `apps/server/src/lib/mcp/`.
+Server part (release 1) deployed 2026-12-07 in release #543; the token UI comes in release 2.
+The token UI is in Account › Access tokens (`components/settings/AccessTokensCard/`, MCP plan
+PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 
 - **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
   `webhookRouteOrder.test.ts` checks it.
@@ -817,6 +820,29 @@ git push origin --delete <base-branch>
 - After merging, update the shared checkout (`git merge --ff-only origin/main`) before
   `git branch -d`, or it refuses with "not fully merged".
 - Local cleanup: `git branch -d <branch-name>`, and `git worktree remove <worktree-path>`.
+
+**After every merge to `develop`: update the local `develop` checkout** (owner rule,
+2026-12-07). The owner runs the app from the main checkout, so it must match `develop`
+with its generated files and databases. Do it at once, without asking, in the main
+checkout (not a worktree), after the `git merge --ff-only origin/develop`:
+
+```bash
+pnpm install --frozen-lockfile          # when a package.json or pnpm-lock.yaml changed; always is fine
+pnpm codegen                            # GraphQL types for web and server
+pnpm --filter server exec prisma generate
+pnpm --filter server e2e:db:migrate     # the local E2E database
+pnpm --filter server exec prisma migrate deploy   # the database in apps/server/.env
+```
+
+- The owner said yes, once for all merges to `develop`, to `prisma migrate deploy` on
+  the database in `apps/server/.env` (a remote Neon database). This covers ONLY
+  `migrate deploy` in this step. `migrate reset`, `migrate dev`, `db push`, and any
+  other write to a remote database still need the owner's yes each time.
+- Filter the Prisma output: `| grep -viE "postgres(ql)?://|neon\.tech"`. Never show a
+  connection string or a host.
+- Finish with `prisma migrate status` ("Database schema is up to date!") and a clean
+  `git status`. Tell the owner what ran, in one short table.
+- Several PRs merged in a row: run it once, after the last one.
 
 **Exceptions.** For minor changes that need no brainstorming (small fixes, typos, simple
 config), ask the user whether to create a branch or commit directly. Quick documentation

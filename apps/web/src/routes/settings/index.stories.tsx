@@ -63,7 +63,8 @@ function SettingsStory() {
 // accordion, desktop goes to /settings/household. Each story fixes the
 // Storybook viewport, so the canvas width matches the story name.
 
-// Mobile: the two-item accordion. Both "My data" and "Preferences" start open.
+// Mobile: the three-item accordion. "My data", "Account" and "Preferences"
+// all start open.
 export const Mobile: Story = {
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   render: () => <SettingsStory />,

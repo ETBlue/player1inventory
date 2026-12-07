@@ -44,7 +44,7 @@ function TagInfoTab() {
   const { data: tagTypes = [] } = useTagTypes()
   const tag = tags.find((tag) => tag.id === id)
   const updateTag = useUpdateTag()
-  const { registerDirtyState, registerSaveControl } = useTagLayout()
+  const { registerDirtyState, registerSaveControl, saveSlot } = useTagLayout()
   const { goBack } = useAppNavigation()
   const deleteTag = useDeleteTag()
   const { data: affectedItemCount = 0 } = useItemCountByTag(id)
@@ -151,9 +151,11 @@ function TagInfoTab() {
                 },
               )
           }
-          // Only the form's own Save goes back. The unsaved-changes dialog's
-          // Save goes where the user pressed (design 2026-11-25).
-          onSaved={goBack}
+          // Save is in the top bar, and the page stays after it (design
+          // guide, *Save in the top bar*; issue #540). Before, Save was at
+          // the end of the form and went back. The unsaved-changes dialog's
+          // Save still goes where the user pressed (design 2026-11-25).
+          saveSlot={saveSlot}
           onSaveControlChange={registerSaveControl}
           isPending={updateTag.isPending}
           onDirtyChange={registerDirtyState}

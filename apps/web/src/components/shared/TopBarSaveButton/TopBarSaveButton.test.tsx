@@ -84,4 +84,35 @@ describe('TopBarSaveButton', () => {
     expect(screen.getByRole('button')).toBeDisabled()
     slot.remove()
   })
+
+  // Enter is not checked here: user-event looks for a submit button only
+  // INSIDE the form element (`form.querySelector`), not for one tied to it
+  // by the `form` attribute, so it never submits through a portalled
+  // button. A real browser does. E2E checks Enter on the tag, vendor, recipe
+  // and shelf pages (`e2e/tests/settings/*.spec.ts`, issue #540).
+  it('submits its form from the slot when pressed', async () => {
+    const user = userEvent.setup()
+    const slot = document.createElement('div')
+    document.body.appendChild(slot)
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+    render(
+      <form id="f" onSubmit={onSubmit}>
+        <input aria-label="One" />
+        <input aria-label="Two" />
+        <TopBarSaveButton
+          saveSlot={slot}
+          form="f"
+          disabled={false}
+          isLoading={false}
+        />
+      </form>,
+    )
+    const button = screen.getByRole('button', { name: 'Save' })
+    expect(slot).toContainElement(button)
+    expect(button).toHaveAttribute('type', 'submit')
+    expect(button).toHaveAttribute('form', 'f')
+    await user.click(button)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    slot.remove()
+  })
 })

@@ -7,6 +7,8 @@ description: The two toolbar rows above every item list, the Select mode bar, an
 
 The shopping cart page is the model. The Pantry list, the shelf, vendor and recipe views, the Settings item tabs and Cooking follow it. The onboarding pickers follow the same line rules.
 
+A detail page with tabs (an item, or a tag, vendor, recipe or shelf in Settings) has its own two rows: row 1 for the page and its actions, row 2 for the tabs. See [Detail Page Top Bar](/patterns/detail-page-top-bar/).
+
 ---
 
 ## The two rows
@@ -66,9 +68,29 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 | Pantry list (`/`) | location switcher, view toggle, Add | sort … search, Select |
 | shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), settings link | sort … search, Select |
 | shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, settings link (not on the "No vendor" cart) | sort … search |
-| Settings › a shelf, vendor, recipe or tag › Items | the page's own top bar; its title is an [entity switcher](/patterns/entity-switcher/) | sort … search |
+| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort … search |
 | Cooking | location switcher, serving count, Cancel, Done, settings link (to the recipe list) | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
+
+### Sort by in the second row
+
+**A list that the person can sort puts Sort by in row 2, as a ghost button that shows the current sort. The text "Sort by" shows only from `lg` up.** (Owner decision 2026-12-07, issue #539. The item lists had this look first; Settings › Locations follows it since then.)
+
+Use it for any list with more than one sort order: an item list, or a settings list such as Locations. Do not put Sort by in row 1: row 1 is for the page (Back, the title, Add, Save).
+
+| Rule | Detail |
+|---|---|
+| Where | row 2, the first control. On an item list the sort direction button comes right after it |
+| Look | a `neutral-ghost` button with the current sort as its text, no border, no chevron: `size="default" variant="neutral-ghost" className="px-0 min-w-6 font-normal truncate"` |
+| The text "Sort by" | `hidden lg:inline text-sm text-foreground-muted`, before the button. On a phone the row shows the current sort only, to save space |
+| Name for a screen reader | always "Sort by", at every width. The hidden text still names the control through `aria-labelledby`, or the button has an `aria-label` |
+| Touch target | at least 24 px wide (`min-w-6`, WCAG 2.5.8) |
+| Choices | a list under the button; the current one is marked |
+
+| Page | In code |
+|---|---|
+| Pantry, shelf, vendor and recipe views, cart, Settings item tabs | `ItemListToolbar`: a `DropdownMenu` with the button as trigger, and the sort direction button next to it |
+| Settings › Locations | `LocationSortSelect`: a Radix `Select` whose trigger is the same `Button` (`asChild`). It is a `combobox` named "Sort by", and the choices are options with `aria-selected`, so a screen reader hears which sort is on |
 
 ### The settings button is always the right-most control
 

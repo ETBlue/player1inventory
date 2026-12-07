@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
 } from '@/components/shared/TemplateSuggestions'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -86,6 +87,16 @@ interface TagInfoFormProps {
    * `fold={false}` the fold turns on and opens, so both names show (T12).
    */
   templateSuggestions?: boolean
+  /**
+   * Where Save goes (design guide, *Patterns › Forms*, *Save in the top
+   * bar*; issue #540).
+   *
+   * - Left out: a full-width Save at the end of the form (dialogs).
+   * - An element: the detail page's top bar slot. Save is portalled there
+   *   (`TopBarSaveButton`), and the form has no Save of its own.
+   * - `null`: the top bar has not mounted yet, so no Save shows.
+   */
+  saveSlot?: HTMLElement | null
 }
 
 export function TagInfoForm({
@@ -101,8 +112,10 @@ export function TagInfoForm({
   fold = true,
   readOnly = false,
   templateSuggestions = false,
+  saveSlot,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
+  const formId = useId()
   const displayName = useDisplayName()
   const language = useAppLanguage()
 
@@ -118,7 +131,9 @@ export function TagInfoForm({
   const [committedNames, setCommittedNames] = useState<LocalizedNames>(() =>
     rowNames(tag),
   )
-  const [committedTypeId] = useState(tag.typeId)
+  // The type and parent baselines move on a save too: the detail page stays
+  // after Save (issue #540), so a saved type must not count as unsaved.
+  const [committedTypeId, setCommittedTypeId] = useState(tag.typeId)
 
   // A template pick fills the name and opens the fold (template fill form,
   // task F.6). The "Was" line names the committed (saved) map (design T1).
@@ -137,7 +152,9 @@ export function TagInfoForm({
     onPick: templateSuggestions ? fill.onPick : undefined,
     enabled: !readOnly,
   })
-  const [committedParentId] = useState<string>(tag.parentId ?? NO_PARENT)
+  const [committedParentId, setCommittedParentId] = useState<string>(
+    tag.parentId ?? NO_PARENT,
+  )
 
   const isDirty =
     // Every language counts, so a change in the fold alone is unsaved too
@@ -153,7 +170,14 @@ export function TagInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const canSave = !readOnly && !nameError && isDirty && !isPending
+  // True from the moment this form starts a save until `onSave` settles.
+  // `isPending` alone turns on one task late (TanStack Query tells React
+  // in a `setTimeout`), and the baseline moves at once. In between, Save
+  // was off and not spinning, so it looked done before the write started
+  // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
+  const [saving, setSaving] = useState(false)
+  const busy = !!isPending || saving
+  const canSave = !readOnly && !nameError && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked.
@@ -162,6 +186,8 @@ export function TagInfoForm({
     const trimmed = normaliseNames(names)
     const resolvedParentId = parentId === NO_PARENT ? undefined : parentId
     const previousNames = committedNames
+    const previousTypeId = committedTypeId
+    const previousParentId = committedParentId
     const result = onSave({
       ...nameSave(names, language),
       typeId,
@@ -170,6 +196,9 @@ export function TagInfoForm({
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
     setNames(trimmed)
     setCommittedNames(trimmed)
+    setCommittedTypeId(typeId)
+    setCommittedParentId(parentId)
+    setSaving(true)
     try {
       await result
       // The fill ends here, also when the Save kept the name (design T4)
@@ -178,7 +207,11 @@ export function TagInfoForm({
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setCommittedNames(previousNames)
+      setCommittedTypeId(previousTypeId)
+      setCommittedParentId(previousParentId)
       return false
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -192,7 +225,7 @@ export function TagInfoForm({
   }
 
   return (
-    <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
         id="tag-name"
         label={t('settings.tags.tag.nameLabel')}
@@ -263,12 +296,23 @@ export function TagInfoForm({
         </Select>
       </div>
 
-      {!readOnly && (
+      {!readOnly && saveSlot !== undefined && (
+        <TopBarSaveButton
+          saveSlot={saveSlot}
+          // `type="submit"` for this form: Save and Enter both run
+          // `handleSubmit`. Enter needs a submit button tied to the form,
+          // and this form has more than one text field (the fold)
+          form={formId}
+          disabled={!canSave}
+          isLoading={busy}
+        />
+      )}
+      {!readOnly && saveSlot === undefined && (
         <Button
           type="submit"
           className="w-full"
-          disabled={!!nameError || !isDirty || !!isPending}
-          isLoading={!!isPending}
+          disabled={!!nameError || !isDirty || busy}
+          isLoading={busy}
         >
           {t('common.save')}
         </Button>

@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { expectSaveDone } from '../../helpers/saveDone'
 import { withSteps } from '../step'
 
 export class TagDetailPage {
@@ -30,6 +31,17 @@ export class TagDetailPage {
 
   async clickSave() {
     await this.page.getByRole('button', { name: 'Save' }).click()
+  }
+
+  saveButton(): Locator {
+    // The Info tab's Save, in the top bar since issue #540
+    // (TopBarSaveButton, aria-label "Save")
+    return this.page.getByRole('button', { name: 'Save' })
+  }
+
+  /** Save is off and not spinning, in one check (`helpers/saveDone.ts`). */
+  async expectSaveDone() {
+    await expectSaveDone(this.page)
   }
 
   getItemCheckbox(name: string): Locator {

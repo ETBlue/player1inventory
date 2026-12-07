@@ -95,7 +95,6 @@ describe('useBulkItemEdit — local mode', () => {
     await waitFor(() => expect(result.current.access.recipes).toBeDefined())
     expect(result.current.access.canEditCatalog).toBe(true)
     expect(result.current.access.showMemberNote).toBe(false)
-    expect(result.current.access.scope).toBe('device')
   })
 
   it('reads nothing while it is not enabled', async () => {

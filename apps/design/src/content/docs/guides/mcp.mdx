@@ -1,0 +1,136 @@
+---
+title: Connect an AI agent (MCP)
+description: Let an AI agent read your carts and stock in cloud mode, with a personal access token.
+---
+
+**An AI agent can read your shopping carts and your stock, and tell you what to buy. It cannot change anything.**
+
+This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
+
+The agent connects to the app's server through [MCP](https://modelcontextprotocol.io) (Model Context Protocol). It signs in with a **personal access token** that you make in the app.
+
+---
+
+## What the agent can do
+
+| It can | It cannot |
+|---|---|
+| list the locations of one household where you have a role | add, change or delete anything |
+| list the vendors | read a household you did not choose for the token |
+| read the carts of a location | read a location where you have no role |
+| list what is low or empty at a location, and when its amount was last checked | use your account on any other page of the app |
+
+A token reads **one household**: the one you choose when you make it. It reads every location of that household where you have a role, with the same rights you have. If you leave the household, the token stops working at once.
+
+---
+
+## 1. Make a token
+
+1. Open the app and sign in (cloud mode).
+2. Open **Account**: on a computer, the 👤 button at the bottom of the sidebar; on a phone, **Settings**, then the **Account** section.
+3. In **Access tokens**, press **New token**.
+4. Give it a name you will recognise later, for example "Claude Code on my laptop".
+5. Choose how long it works: 30 days, 90 days, 1 year or never. Shorter is safer.
+6. Choose the household it reads.
+7. Press **Create**.
+
+The dialog now shows two things:
+
+| Field | What it is |
+|---|---|
+| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** Press **Copy** and keep it somewhere safe, such as a password manager |
+| **Server URL** | the address the agent connects to. It ends in `/mcp` |
+
+Then press **Done**. After that the app shows only the last four characters of the token.
+
+:::caution[Keep the token secret]
+Anyone who has the token can read your carts and stock in that household. Do not paste it into a chat, an issue, a screenshot or a file you share. If it leaks, revoke it (see the last section) and make a new one.
+:::
+
+---
+
+## 2. Add it to your AI client
+
+In the examples below, replace:
+
+- `<SERVER_URL>` with the **Server URL** from the dialog;
+- `<TOKEN>` with your token.
+
+### Claude Code
+
+Run this in a terminal:
+
+```bash
+claude mcp add --transport http p1i <SERVER_URL> \
+  --header "Authorization: Bearer <TOKEN>"
+```
+
+`p1i` is the name Claude Code uses for this server; you can choose another. Then start Claude Code and ask, for example:
+
+> What should I buy at Costco?
+
+Run `claude mcp list` to see the server, and `claude mcp remove p1i` to remove it.
+
+### Other clients
+
+Any MCP client that supports the **Streamable HTTP** transport and lets you set an HTTP header can connect. Give it:
+
+| Setting | Value |
+|---|---|
+| Transport | Streamable HTTP |
+| URL | `<SERVER_URL>` |
+| Header | `Authorization: Bearer <TOKEN>` |
+
+The server does not offer OAuth sign-in. A client that can connect to a remote server only through OAuth cannot use it.
+
+### Check the connection with curl
+
+This asks the server for its list of tools. It changes nothing.
+
+```bash
+curl -sS <SERVER_URL> \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+A working token gives an answer with four tools. A wrong, revoked or expired token gives HTTP status `401`.
+
+---
+
+## The four tools
+
+| Tool | Input | What it gives |
+|---|---|---|
+| `list_locations` | none | the household, its locations where you have a role, your role there, and which location the agent uses when you name none |
+| `list_vendors` | none | every vendor, with its names in English and Traditional Chinese |
+| `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts |
+| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand and in the cart, which vendors sell them, and whether the amount was checked recently |
+
+When you do not name a location, the agent uses the location you opened last in the app. Every answer names the household and the location it read, so the agent can tell you.
+
+Some example questions:
+
+- "What should I buy at Costco?"
+- "What is in my cart for 全聯?"
+- "Which items in the kitchen are empty?"
+
+---
+
+## Limits
+
+- At most **20 tokens** that are not revoked and not expired, per person.
+- At most **60 calls per minute** for one token. After that the server answers `429` for the rest of the minute.
+- The agent reads only. To change a cart or the stock, use the app.
+
+---
+
+## Revoke a token
+
+1. Open **Account** › **Access tokens**.
+2. Press the bin button next to the token, then **Revoke**.
+
+The token stops working at once: the server answers `401`. The token stays in the list as "Revoked". An expired token stays in the list as "Expired".
+
+A token of a household you have left shows "No access to …". It does not work any more; you can revoke it to clean up the list.

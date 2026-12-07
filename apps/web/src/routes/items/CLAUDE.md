@@ -24,7 +24,9 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   `e2e/tests/settings-link-back.spec.ts`.
 - **Row 2** is one flat tab row, **Info · Stock · Tags · Vendors · Recipes · Log**: a
   `<nav aria-label="Item sections">` (`items.detail.tabsLabel`) passed to `LayoutInnerPages`'s
-  `tabs` prop. Below `sm` each tab shows its icon only; from `sm` up, icon and text. The name is
+  `tabs` prop. Since 2026-12-07 it is the shared `DetailTabs` / `DetailTab`
+  (`components/shared/DetailTabs`), also used by the settings tag, vendor, recipe and shelf
+  pages. Below `sm` each tab shows its icon only; from `sm` up, icon and text. The name is
   a `sr-only sm:not-sr-only` span, so it is each link's accessible name at every width (the old
   icon-only toolbar used `aria-label`s such as "Item info tab"; those are gone). TanStack
   Router marks the open tab with `aria-current="page"`; Info uses `activeOptions.exact`.

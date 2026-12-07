@@ -457,12 +457,21 @@ this PR adds no `Mutation` field.
    log shows `prisma migrate deploy` applied the three migrations (`last_checked_at`,
    `household_stock_fresh_days`, `access_tokens`), and that the esbuild start check passed.
    Wait until the deployment is **active**.
-3. Smoke test on production: sign in, call `createAccessToken` from the GraphQL endpoint with
-   a session, then `tools/list` on `/mcp` with the token (the guide in PR 3b says how).
-   Revoke the test token.
+3. Smoke test on production: **moved to after release 2** (owner decision 2026-12-07). It
+   runs through the token UI of PR 3b, not through a hand-made GraphQL call. See
+   *Release 2 steps*, step 3.
 4. Fast-forward `develop` if nothing merged since (`git push origin origin/main:develop`).
 
 Only then start release 2.
+
+**Status (2026-12-07):** release 1 is deployed (release PR #543, merge `fbf50a6f`).
+
+| Step | Result |
+|---|---|
+| 1. Release gate | `pnpm gate --base origin/main` on `c082a830`: all 7 steps passed. E2E: local 326, cloud 368, cloud-neon 48, pwa 93 passed, no failure |
+| 2. Railway | the GitHub deployment of `fbf50a6f` reports `success` (Cloudflare too). The three migrations were applied by hand to the database in `apps/server/.env` BEFORE the release (owner OK, 2026-12-07), so if that is the production database, the build log says "No pending migrations". The build log was not read |
+| 3. Smoke test | NOT done. Moved to after release 2, through the token UI (owner decision 2026-12-07; *Release 2 steps*, step 3) |
+| 4. Fast-forward | done: `develop` = `main` = `fbf50a6f` |
 
 ---
 
@@ -470,7 +479,17 @@ Only then start release 2.
 
 ### PR 3a — split "Preferences" (`feature/mcp-3a-account-preferences`)
 
-**Task 3a.1 — the two panels**
+**Status (2026-12-07):** built on the branch `feature/mcp-3a-account-preferences`, not merged
+yet. Tasks 3a.1 to 3a.4 are done. Differences from the text below: the account card's title
+changed from "Account" to "Account details" / 「帳號資料」 (`settings.account.details.title`),
+so it no longer repeats the panel's label; the ⚙ icon is `Settings2` (`SlidersHorizontal` is
+already the General card's icon); `Sidebar.cloud.test.tsx` had no `capitalize` test for the
+👤 button to move (its test is about the 🏠 link), so a new one was added for the Account
+button; `SettingsPage.openUserSidebar` became `openAccountSidebar` and
+`openPreferencesSidebar`, which also changed `catalog-names.spec.ts` and
+`household-switch.spec.ts`.
+
+**Task 3a.1 — the two panels** ✅ done
 
 | | |
 |---|---|
@@ -478,7 +497,7 @@ Only then start release 2.
 | Test first | `AccountPanel.test.tsx`: local → only the data mode card; cloud E2E → account card + data mode; `PreferencesPanel.test.tsx`: theme and language only, no data mode. Stories with a smoke test each (`.stories.test.tsx`) |
 | Mutation | render `DataModeCard` in `PreferencesPanel` → its "no data mode" test red |
 
-**Task 3a.2 — the sidebar**
+**Task 3a.2 — the sidebar** ✅ done
 
 | | |
 |---|---|
@@ -486,14 +505,14 @@ Only then start release 2.
 | Test first | `Sidebar.test.tsx` / `Sidebar.cloud.test.tsx`: each button opens its own view; Back returns focus to the button that opened it; the Account label is the Clerk name in real cloud mode (existing `capitalize` test of `Sidebar.cloud.test.tsx` moves to the Account button) |
 | Mutation | open the Account view from both buttons → red |
 
-**Task 3a.3 — the mobile accordion**
+**Task 3a.3 — the mobile accordion** ✅ done
 
 `routes/settings/index.tsx`: items `household`, `account`, `preferences`, all open by default.
 Test (`routes/settings/index.test.tsx`): three triggers, all open; the account trigger shows
 `AccountLabel`. Mutation: drop `preferences` from `defaultValue` → red. Update
 `index.stories.tsx`.
 
-**Task 3a.4 — E2E names**
+**Task 3a.4 — E2E names** ✅ done
 
 `e2e/pages/SettingsPage.ts`, `e2e/tests/a11y.spec.ts` (two places press "Preferences"; scan
 both the Account and the Preferences view, light and dark), `e2e/tests/settings-global-pages.spec.ts`.
@@ -510,7 +529,29 @@ search for "Preferences").
 
 ### PR 3b — the token UI (`feature/mcp-3b-token-ui`)
 
-**Task 3b.1 — documents and hooks**
+**Status (2026-12-07):** built on the branch `feature/mcp-3b-token-ui`, not merged yet. Tasks
+3b.1 to 3b.4 are done. Owner decisions (2026-12-07):
+
+1. **The setup guide is published on the design guide site**, as one MDX page:
+   `apps/design/src/content/docs/guides/mcp.mdx`, at
+   `https://design.player1inventory.etblue.tw/guides/mcp/` (a new **Guides** group in the
+   sidebar). There is no copy in `docs/global/mcp/`: one source. The card's "How to connect"
+   link opens it (`MCP_GUIDE_URL`, `apps/web/src/lib/mcpEndpoint.ts`).
+2. **The production smoke test happens after release 2, through the new UI** (see *Release
+   2 steps*). *Release 1 steps*, step 3, now points there.
+
+Differences from the text below:
+
+| The text says | What was built, and why |
+|---|---|
+| the cache test reads `client.extract()` | Apollo 4.1.6 writes a mutation's answer under `ROOT_MUTATION` and deletes it again in the same batch (`core/QueryInfo.js`, `keepRootFields`), so `extract()` after the write never holds the token, with or without `no-cache`. Measured: removing `no-cache` left that check green. The test now also records every `cache.write` and checks no written value holds `p1i_pat_`; that check goes red without `no-cache` |
+| `QUERIES_BY_KIND` does not need `MyAccessTokens` | it is in `CATALOG`: each row shows its household NAME, and `renameHousehold` publishes `CATALOG` only (the same reason as `MyHouseholds`). The token writes still publish nothing |
+| the setup guide names the server URL | the guide is public and never names the server's host. The one-time token step shows the **Server URL** (`mcpEndpointUrl()`: `VITE_GRAPHQL_HTTP_URL` with `/graphql` replaced by `/mcp`), and the guide says to copy it from there |
+| — | **New token** is off when the person has 20 open tokens (`ACCESS_TOKENS_OPEN_MAX`), with a line that says why (`settings.account.tokens.limitReached`). The server refuses the 21st anyway; this says why before the person fills the form |
+| the design's TW help line says 地點 | the app's word for a location is 據點 (92 uses, 0 of 地點), so the help line says 「權杖可讀取這個家庭中你有權限的所有據點。」 |
+| Stories `NewTokenDialog`, `TokenShownOnce` in the card's file | they are in `NewAccessTokenDialog.stories.tsx`, with `HouseholdsLoading`. The card's file has `ManyTokens` too |
+
+**Task 3b.1 — documents and hooks** ✅ done
 
 | | |
 |---|---|
@@ -519,7 +560,7 @@ search for "Preferences").
 | Mutation | remove `no-cache` → the cache test goes red |
 | Also | `QUERIES_BY_KIND` does not need `MyAccessTokens` (no live event); write that in its comment table |
 
-**Task 3b.2 — `AccessTokensCard` and the two dialogs**
+**Task 3b.2 — `AccessTokensCard` and the two dialogs** ✅ done
 
 | | |
 |---|---|
@@ -529,7 +570,7 @@ search for "Preferences").
 | Mutation | default the select to the first household instead of `isActive` → red (fixture: the active household is the SECOND in the list) |
 | i18n | `settings.account.tokens.*` in `en.json` and `tw.json` (TW texts of design 9.3); `hardcodedText.guard.test.ts` must stay green |
 
-**Task 3b.3 — the setup guide**
+**Task 3b.3 — the setup guide** ✅ done (on the design guide site, owner decision 1 above)
 
 `docs/global/mcp/YYYY-MM-DD-mcp-client-setup-guide.md`: the server URL, the
 `Authorization: Bearer` header, how to add it in an MCP client (Claude Code
@@ -538,7 +579,7 @@ four tools, a sample prompt ("What should I buy at Costco?"), how to revoke. The
 "How to connect" link points to the guide's published place (the owner picks: the design
 guide site or the GitHub file).
 
-**Task 3b.4 — cloud a11y scan**
+**Task 3b.4 — cloud a11y scan** ✅ done (`account-tokens.spec.ts`, 4 tests, cloud only)
 
 In `mcp-shopping-api.spec.ts` or a new small cloud spec `account-tokens.spec.ts` (then add it
 to `CLOUD_SPECS`): open Account, scan with `e2e/helpers/axe.ts`; open the dialog and the
@@ -553,9 +594,21 @@ it lists key groups.
 
 ### Release 2 steps
 
-Release PR `develop` → `main` after `pnpm test:e2e:all`. Web only; Cloudflare Pages deploys
-it. Check the Account panel on production with the owner's husband's account; create his
-token with him.
+1. Release PR `develop` → `main` after `pnpm test:e2e:all`. Web only; Cloudflare Pages
+   deploys it. The design guide site deploys from the same merge (the setup guide).
+2. Check that `https://design.player1inventory.etblue.tw/guides/mcp/` shows the guide, and
+   that the card's **How to connect** link opens it.
+3. **Production smoke test, through the new UI** (owner decision 2026-12-07; it replaces
+   *Release 1 steps*, step 3). The owner, signed in on production:
+   1. **Account** › **Access tokens** › **New token**: name "Smoke test", 30 days, Create.
+   2. Copy the token and the **Server URL** from the dialog, then press Done.
+   3. Call `tools/list` on `/mcp` with the token: the `curl` example of the guide, or
+      `claude mcp add --transport http p1i <SERVER_URL> --header "Authorization: Bearer <TOKEN>"`
+      and `claude mcp list`. Expect four tools.
+   4. Revoke the token in the UI. The row says "Revoked".
+   5. The same `curl` call now answers `401`.
+   Never paste the token into a chat, an issue or a commit.
+4. Check the Account panel with the owner's husband's account; create his token with him.
 
 ---
 

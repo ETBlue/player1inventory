@@ -12,7 +12,7 @@ import { useHousehold } from '@/hooks/useHousehold'
  * Used by the desktop sidebar link, the household sidebar heading and the
  * mobile accordion trigger, so all three always say the same thing. (The
  * household page title used it until 2026-11-23; it now says "General".)
- * The same idea as `UserLabel` for the 👤 entry.
+ * The same idea as `AccountLabel` for the 👤 Account entry.
  *
  * The name is shown as stored. No `capitalize`: a household name is chosen by
  * its owner, like a vendor or location name (root `CLAUDE.md`, *Name Display

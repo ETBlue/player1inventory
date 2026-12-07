@@ -2,7 +2,7 @@
 
 Tag detail page at `/settings/household/tags/$id` with Info and Items tabs, mirroring vendor detail page pattern.
 
-**Tag detail page**: `src/routes/settings/household/tags/$id.tsx` — Tabbed layout (Info + Items). Info tab: edit tag name, tag type, and parent tag with Save button. Items tab: combined search+create input with a searchable checklist of all items showing their current tag assignments; saves immediately when a checkbox is clicked (no staged state, no Save button), same pattern as the vendor Items tab. Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and immediately assigns it to this tag; pressing Escape clears the input.
+**Tag detail page**: `src/routes/settings/household/tags/$id.tsx` — Tabbed layout (Info + Items; tabs in row 2 since 2026-12-07; see `routes/settings/CLAUDE.md`, *The tabs in row 2*). Info tab: edit tag name, tag type, and parent tag; Save is in the top bar (since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*). Items tab: combined search+create input with a searchable checklist of all items showing their current tag assignments; saves immediately when a checkbox is clicked (no staged state, no Save button), same pattern as the vendor Items tab. Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and immediately assigns it to this tag; pressing Escape clears the input.
 
 The Items tab is a **global** assignment surface: rows carry `showStock={false}`, order is assigned-then-unassigned with no active/inactive split, and create-from-search opens Add Item (`NewItemDialog`) with a `context` (`catalogOnly: true` and this page's own part), so the new item is stocked in no location and a template can fill it (search Create design, 2026-12-04). See `settings/CLAUDE.md` for the three rules.
 
@@ -12,7 +12,7 @@ The Items tab is a **global** assignment surface: rows carry `showStock={false}`
 
 **Tag type modification**: Users can change a tag's type in two ways:
 1. **Drag-and-drop** (tags list page `/settings/household/tags`): Drag tag badges between tag type cards. Saves immediately with 5-second undo toast.
-2. **Select dropdown** (tag detail Info tab): Choose tag type from dropdown. Saves with Save button, respects dirty state.
+2. **Select dropdown** (tag detail Info tab): Choose tag type from dropdown. Saves with the top bar Save, respects dirty state. After a Save the type counts as saved (`TagInfoForm` moves its type and parent baselines on a save since issue #540; before, they never moved, which nobody saw because Save went back).
 
 Uses `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` for accessible drag-and-drop.
 
@@ -20,7 +20,7 @@ Uses `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` for accessible d
 
 **Navigation:**
 
-Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the tag list. After successful save, it goes Back by the same rule (fallback `/`).
+Back button and post-action navigation use `useAppNavigation()`: the one Back rule of `lib/backTarget.ts` (page levels; see `apps/web/src/hooks/CLAUDE.md`). The layout's Back falls back to the tag list. After a save the page stays (since 2026-12-07, issue #540; before, Save went Back). After a delete it goes Back by the same rule (fallback `/`).
 
 **Entry point:** Click tag badge on tags list page (`/settings/household/tags`) to navigate to tag detail page.
 
@@ -44,8 +44,8 @@ dnd-kit's keyboard sensor starts a drag on Enter AND Space. `DraggableTagBadge` 
 - `src/routes/settings/household/tags/$id/index.tsx` - Info tab (name, type, parent editing)
 - `src/routes/settings/household/tags/$id/items.tsx` - Items tab
 - `src/routes/settings/household/tags/index.tsx` - Tags list page with drag-and-drop and nested hierarchy
-- `src/hooks/useTagLayout.tsx` - Dirty state provider
-- `src/components/tag/TagInfoForm/index.tsx` - Presentational form (name, type, parent; owns local state; onSave(data), onDirtyChange, typeReadonly?)
+- `src/hooks/useTagLayout.tsx` - Dirty state, `SaveControl` and the top bar Save slot (`saveSlot`)
+- `src/components/tag/TagInfoForm/index.tsx` - Presentational form (name, type, parent; owns local state; onSave(data), onDirtyChange, typeReadonly?, saveSlot?). With `saveSlot` its Save goes to the top bar; without it (the Add Tag dialog on the list page) the full-width Save stays at the end of the form
 - `src/components/tag/TagTypeInfoForm/index.tsx` - Shared form for tag type create/edit (name, color; owns local state; onSave(data))
 
 ### What a household member sees (cloud, households H5 task F.5)

@@ -1,7 +1,7 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import * as stories from './UserSettingsPanel.stories'
+import * as stories from './AccountPanel.stories'
 
 // composeStories does not run a story's `beforeEach`, so each test sets the
 // data mode itself. In tests `@clerk/react` is the `setup.ts` stub, whose user
@@ -10,19 +10,19 @@ const { LocalMode, CloudMode, CompactCloudMode } = composeStories(stories)
 
 afterEach(() => localStorage.removeItem('data-mode'))
 
-describe('UserSettingsPanel stories smoke tests', () => {
-  it('LocalMode renders the preference cards and no account card', () => {
+describe('AccountPanel stories smoke tests', () => {
+  it('LocalMode renders only the data mode card', () => {
     localStorage.setItem('data-mode', 'local')
     render(<LocalMode />)
-    expect(screen.getByText('Theme')).toBeInTheDocument()
     expect(screen.getByText('Offline Mode')).toBeInTheDocument()
-    expect(screen.queryByText('Account')).not.toBeInTheDocument()
+    expect(screen.queryByText('Account details')).not.toBeInTheDocument()
+    expect(screen.queryByText('Theme')).not.toBeInTheDocument()
   })
 
   it('CloudMode renders the account card first', () => {
     localStorage.setItem('data-mode', 'cloud')
     render(<CloudMode />)
-    expect(screen.getByText('Account')).toBeInTheDocument()
+    expect(screen.getByText('Account details')).toBeInTheDocument()
     expect(screen.getByText('test@example.com')).toBeInTheDocument()
     expect(screen.getByText('Cloud Mode')).toBeInTheDocument()
   })

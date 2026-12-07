@@ -5,7 +5,7 @@ Since households phase H1, every settings page except `/settings` itself lives u
 
 | Route | File | What it shows |
 |---|---|---|
-| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: the bottom bar (Settings tab active) and a top bar with the title only, no Back (since 2026-12-05, owner request: it is one of the four bottom bar tab pages; from 2026-11-23 to then it was full-screen with a **Back** icon), then an accordion with two items. Both items start open (since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with both open. The household item, labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. "Preferences" (open) holds `UserSettingsPanel`. |
+| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: the bottom bar (Settings tab active) and a top bar with the title only, no Back (since 2026-12-05, owner request: it is one of the four bottom bar tab pages; from 2026-11-23 to then it was full-screen with a **Back** icon), then an accordion with three items: household, `account`, `preferences` (since MCP plan PR 3a; two items before, household and "Preferences"). All items start open (`defaultValue={['household', 'account', 'preferences']}`; since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with all three open. The household item, labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. The account item (👤, labelled by `AccountLabel`: the Clerk name in real cloud mode, else "Account") holds `AccountPanel`: the account details card and the access tokens card in cloud mode (MCP plan PR 3b), then the data mode card. The preferences item (⚙ `Settings2`, "Preferences") holds `PreferencesPanel`: theme and language. |
 | `/settings/household` | `settings/household/index.tsx` | A **Go back** icon on mobile only (`lg:hidden`, `useAppNavigation('/settings')`, since 2026-11-23), title "General" (`settings.household.general.label`, the label of its own sidebar link, in both modes, since 2026-11-23; it was `HouseholdLabel` before), then `HouseholdNameCard` (cloud only), `ExportCard`, `ImportCard` and, for the cloud owner only, `HouseholdDangerZone` (households H6 task J.7: Clear household, Delete all locations, Delete household, each confirmed by typing the household name exactly as stored) |
 
 **The household name (households H3a task 3.13).** In cloud mode the 🏠 sidebar link, the
@@ -30,8 +30,9 @@ tests stay in `index.test.tsx` and `settings/index.test.tsx`.
 **Switch to… stays on the settings page** (cloud, since 2026-11-23, owner request). A switch or a Create new on a settings page loads that page again in the new household. A page below a section (`/settings/household/<section>/<id>…`) goes to the section's list page instead, because its id is a row of the old household; the switcher is not on those pages today, so this rule is only a safe default. See `useMyHouseholds` in `hooks/CLAUDE.md`.
 
 On desktop the sidebar switches to `HouseholdSidebar` on `/settings/household` and the five
-list pages. Theme, language, data mode and the account card are in `UserSettingsPanel`,
-which desktop shows in the user sidebar (the 👤 button). Which pages are full-screen is
+list pages. The account card and data mode are in `AccountPanel`, theme and language in
+`PreferencesPanel`. Desktop shows them in the sidebar's user views (the 👤 Account and
+⚙ Preferences buttons). Which pages are full-screen is
 decided by `isFullscreenPage(pathname, { desktop, search })` in `src/lib/layoutRules.ts`. See
 `components/CLAUDE.md` (`Navigation`, `Sidebar`) for the full table.
 
@@ -41,7 +42,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 
 | Household role | Sees |
 |---|---|
-| owner | every person; on every other row the role control (`member` ↔ `manager`), Remove and **Transfer ownership**; **Invite someone** (member or manager); every open invite with Copy link and Revoke; `ownerCannotLeave` on their own row instead of Leave |
+| owner | every person; on every other row the role menu (`member` ↔ `manager`, and **Transfer ownership…** as its last option since issue #542) and Remove; **Invite someone** (member or manager); every open invite with Copy link and Revoke; `ownerCannotLeave` on their own row instead of Leave |
 | manager | every person; Remove on `member` rows; Leave on their own row; Invite (member only, O3-A); the `member` invites, Copy link and Revoke |
 | member | every person and role, no e-mail; Leave on their own row; no invites (O13-A) |
 
@@ -57,7 +58,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 
   | Who | Sees |
   |---|---|
-  | owner (`canTransferOwnership`) | **Transfer ownership** on every other row. It asks first: "Offer {household} to {name}? You become a manager when they accept." After it, that row says "Waiting for {name} to accept" with **Cancel**, and no row offers a transfer (one offer at a time; `GetHousehold.pendingTransfer`). A Cancel that answers `false` (the person answered first) shows the toast `ownership.gone`. A refused write shows `members.error`. Focus moves to the page heading after either |
+  | owner (`canTransferOwnership`) | **Transfer ownership…** in the role menu of every other row (a button in row 2 until issue #542). It asks first: "Offer {household} to {name}? You become a manager when they accept." After it, that row says "Waiting for {name} to accept" with **Cancel**, and no row offers a transfer (one offer at a time; `GetHousehold.pendingTransfer`). A Cancel that answers `false` (the person answered first) shows the toast `ownership.gone`. A refused write shows `members.error`. Focus moves to the page heading after either |
   | everyone, when `GetHousehold.hasOwner` is `false` | "This household has no owner." above the list |
   | a person with an open offer for THIS household | **Become the owner** above the list, described by the text above it: the "no owner" note for a hand-over, `ownership.banner.transfer` for a transfer. `MyOwnershipOffers` holds offers of every household, so the page filters by `householdId`. A dismissed offer ("Not now") counts, also after a decline that left nobody else (owner decision O42-A). Toasts: `ownership.accepted`, `ownership.gone` (`isOfferGoneError`), `ownership.failed`; none for an `OfflineWriteError` |
   | the last live person | the Leave confirm says `lastLeaveWarning`: leaving deletes the household and everything in it (owner decision O37-A). "Last" is "only me in `householdMembers`", which lists live accounts only, the same rule as the server's `leaveHousehold` |
@@ -94,15 +95,60 @@ recipe and shelf detail layouts (`settings/household/{tags,vendors,recipes}/$id.
 edits, by a tab or Back: **Cancel** (`neutral-outline`), **Discard** (`destructive-outline`),
 **Save** (`primary`).
 
-- **The dialog's Save goes where the user pressed. The page's own Save still goes back.**
-  So the "go back" step moved OUT of the save: the three InfoForms call `onSaved` (the
-  page passes `goBack`) only after their own Save, and the shelf page's `handleSave` calls
-  `goBack()` after `saveShelf()` answers `true`. The dialog uses the form's `SaveControl`
-  (`hooks/useSaveControl.ts`), which runs the same `submit()` and never navigates.
+- **The dialog's Save goes where the user pressed. The page's own Save stays** (since
+  2026-12-07, issue #540; from 2026-11-25 to then the page's own Save went back, through
+  `onSaved={goBack}` and the shelf page's `handleSave`). The three InfoForms still take
+  `onSaved`, called only after their own Save; the pages no longer pass it. The dialog
+  uses the form's `SaveControl` (`hooks/useSaveControl.ts`), which runs the same
+  `submit()` and never navigates.
 - Save is off while the name is empty (the field error) or a save runs. A failed save shows
   the usual `showSaveError` toast and the dialog stays open.
 - Tests: `settings/household/unsavedDialogSave.cloud.test.tsx`, 6 tests × the 4 pages (the
   tab, Back, a held write, a failed write, an empty name, Cancel and Discard).
+
+### Save in the top bar on the detail pages (since 2026-12-07, issue #540)
+
+The Info tab of a tag, vendor, recipe and shelf page has its Save in the top bar (row 1),
+like the item page and the location page (design guide, *Patterns › Forms*, *Save in the
+top bar*). Before, a full-width Save sat under the form and went back after a save.
+
+| Rule | Detail |
+|---|---|
+| Where | each layout (`{tags,vendors,recipes}/$id.tsx`, `shelves/$shelfId.tsx`) renders an empty slot, `<div ref={setSaveSlot} className="contents" />`, in `toolbarEnd` (after the shelf type badge). It is the last control of row 1; the tabs are in row 2 since 2026-12-07 (below), so they do not move when the person switches tab. The Info tab portals `TopBarSaveButton` into it; the other tabs leave it empty |
+| The slot | `saveSlot` / `setSaveSlot` on `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the same pair as `useItemLayout`) |
+| The forms | `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` take `saveSlot?`. With it, Save is portalled to the top bar and the form has no Save of its own. Without it (the Add Tag dialog, tests, stories), the old full-width Save stays |
+| Enter | `TopBarSaveButton` gets the form's id (`form`, from `useId()`), so it is `type="submit"` for the form. Each form has more than one text field (the **Other languages** fold), and a browser submits on Enter only when the form has a submit button; a portalled button counts only through the `form` attribute. user-event does NOT see such a button (it looks only inside the `<form>`), so Enter is checked in E2E, not in Vitest |
+| Off | the form's `canSave`: nothing changed, the name is empty (the field error), or a save runs (it spins). A household `member` gets no Save |
+| Spins | from the moment the form starts a save until `onSave` settles. `TagInfoForm`, `VendorInfoForm` and `RecipeInfoForm` keep their own `saving` flag (`busy = isPending \|\| saving`): `isPending` turns on one task late (TanStack Query tells React in a `setTimeout`), and the baseline moves at once, so for that moment Save was off and not spinning, and looked done before the write started (bug `docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md`). The shelf page does not need it: it moves its baseline only after the save |
+| After a Save | the page stays and Save is off again. So each form moves its "saved" baseline on a save: `TagInfoForm` now also moves the type and parent baselines (they never moved before, hidden by the old go-back); `VendorInfoForm` keeps its own `saved` map instead of comparing with the `vendor` prop; the shelf page keeps `savedNames` until the stored shelf shows them (like the location page's `savedName`) |
+| Leave with changes | unchanged: `useDetailLeaveGuard` and `UnsavedChangesDialog` (above) |
+
+Tests: `tags/$id.test.tsx`, `vendors/$id.test.tsx`, `recipes/$id.test.tsx`,
+`shelves/$shelfId/index.test.tsx` (Save in row 1, page stays, Save off after a save; a
+save whose list is not read again for vendor and shelf; a type change for tag), the
+`InTopBar` stories of the three forms, and each form's *user sees Save spinning from the
+moment they save* test. E2E: `e2e/tests/settings/{tags,vendors,recipes,shelves}.spec.ts`
+(Save, then Enter, page stays). They wait with `expectSaveDone(page)`
+(`e2e/helpers/saveDone.ts`): ONE locator for "off and not spinning". Two assertions in a
+row can pass at two moments, one before the save spins and one while it spins.
+
+### The tabs in row 2 (since 2026-12-07)
+
+The tag, vendor, recipe and shelf pages show their tabs in row 2, under the top bar, the
+same as the item page (owner request 2026-12-07; design guide, *Patterns › Detail Page
+Top Bar*). Until then the tabs were small icon links at the right end of row 1, after Save.
+
+| Rule | Detail |
+|---|---|
+| Row 1 | Back, the `EntitySwitcher` title, the shelf type badge (shelves only), the Info tab's Save slot (`toolbarEnd`) |
+| Row 2 | `DetailTabs` (`components/shared/DetailTabs`) as `LayoutInnerPages`' `tabs`: Info · Items (tag, vendor, recipe, selection shelf), Info · Filters (filter shelf), Info only (system shelf) |
+| Names | the `<nav>` is `settings.{tags,vendors,recipes,shelves}.tabsLabel` ("Tag sections", TW 標籤分頁, …). Each tab's accessible name is its visible text, `settings.*.tabs.info` / `.items` / `.filters` ("Info", "Items", "Filters"; TW 基本資訊, 品項, 篩選條件). Until 2026-12-07 these keys held `aria-label`s such as "Tag info tab". Find a tab with `within(nav).getByRole('link', { name: 'Items' })`: a bare "Items" link can also match elsewhere |
+| The shelf badge | stays in row 1: it says what the shelf is, like the title, and row 2 holds only tabs |
+| Leave guard | each tab's `onClick` is `guard.onTabClick` (`useDetailLeaveGuard`), as before |
+
+Tests: `settings/household/detailTabsRow2.test.tsx` (the 4 pages, both shelf types: the
+row, its order, Info open, not in row 1, Save in row 1, the badge in row 1),
+`settingsTexts.tw.test.tsx` (TW names), `DetailTabs.stories.test.tsx`.
 
 ### The entity switcher in the title of a detail page (since 2026-12-05)
 

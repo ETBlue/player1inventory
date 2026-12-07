@@ -1457,6 +1457,27 @@ describe('Members page — role, remove and leave', () => {
 // Households H6b task K.7. Transfer (the owner), the ownerless household
 // (hand-over), and the O37-A warning for the last person.
 describe('Members page — transfer ownership', () => {
+  // Transfer ownership… is an option of the row's role menu since issue
+  // #542 (it was a button in row 2 before).
+  async function openRoleMenu(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) {
+    await user.click(
+      await within(await rowOf(name)).findByRole('combobox', {
+        name: `Household role of ${name}`,
+      }),
+    )
+    return within(await screen.findByRole('listbox'))
+  }
+  async function pickTransfer(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) {
+    const menu = await openRoleMenu(user, name)
+    await user.click(menu.getByRole('option', { name: 'Transfer ownership…' }))
+  }
+
   it('household owner can offer the household to a member after a confirm, and the row then waits for them', async () => {
     // Given the owner, with no pending offer
     server.members = people('u-olive')
@@ -1479,12 +1500,8 @@ describe('Members page — transfer ownership', () => {
     ])
     const user = userEvent.setup()
 
-    // When they press Transfer ownership on Mia's row, it asks first
-    await user.click(
-      await within(await rowOf('Mia')).findByRole('button', {
-        name: 'Transfer ownership to Mia',
-      }),
-    )
+    // When they pick Transfer ownership… in Mia's role menu, it asks first
+    await pickTransfer(user, 'Mia')
     expect(sent).toBe(0)
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Transfer ownership',
@@ -1506,12 +1523,10 @@ describe('Members page — transfer ownership', () => {
     expect(
       within(mia).getByRole('button', { name: 'Cancel the offer to Mia' }),
     ).toBeInTheDocument()
-    // And no other row offers a transfer now (one at a time)
-    expect(
-      within(await screen.findByRole('main')).queryByRole('button', {
-        name: /^Transfer ownership to /,
-      }),
-    ).toBeNull()
+    // And no role menu offers a transfer now (one at a time)
+    const menu = await openRoleMenu(user, 'Milo')
+    expect(menu.getAllByRole('option').length).toBeGreaterThan(0)
+    expect(menu.queryByRole('option', { name: /Transfer/ })).toBeNull()
   })
 
   it('household owner can cancel the pending offer', async () => {
@@ -1541,12 +1556,13 @@ describe('Members page — transfer ownership', () => {
 
     // Then the offer is taken back, and every row offers a transfer again
     await waitFor(() => expect(cancels).toBe(1))
+    await waitFor(async () =>
+      expect(await rowOf('Mona')).not.toHaveTextContent('Waiting for'),
+    )
+    const menu = await openRoleMenu(user, 'Mona')
     expect(
-      await within(await rowOf('Mona')).findByRole('button', {
-        name: 'Transfer ownership to Mona',
-      }),
+      menu.getByRole('option', { name: 'Transfer ownership…' }),
     ).toBeInTheDocument()
-    expect(await rowOf('Mona')).not.toHaveTextContent('Waiting for')
   })
 
   it('a cancel that finds no offer says the offer is no longer open', async () => {
@@ -1587,11 +1603,7 @@ describe('Members page — transfer ownership', () => {
       },
     ])
     const user = userEvent.setup()
-    await user.click(
-      await within(await rowOf('Milo')).findByRole('button', {
-        name: 'Transfer ownership to Milo',
-      }),
-    )
+    await pickTransfer(user, 'Milo')
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
         name: 'Transfer ownership',
@@ -1608,11 +1620,12 @@ describe('Members page — transfer ownership', () => {
     server.members = people('u-max')
     renderPage('manager')
     expect(await rowOf('Olive')).toHaveTextContent('Owner')
+    // A manager has no role menu, so nowhere to pick Transfer
+    const main = await screen.findByRole('main')
     expect(
-      within(await screen.findByRole('main')).queryByRole('button', {
-        name: /Transfer ownership/,
-      }),
+      within(main).queryByRole('combobox', { name: /^Household role of/ }),
     ).toBeNull()
+    expect(within(main).queryByText(/Transfer ownership…/)).toBeNull()
   })
 })
 

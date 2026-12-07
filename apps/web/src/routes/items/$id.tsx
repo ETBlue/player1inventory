@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
 import { LayoutInnerPages } from '@/components/shared/LayoutInnerPages'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
@@ -24,9 +25,6 @@ import { useItem } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { ItemLayoutProvider, useItemLayout } from '@/hooks/useItemLayout'
-
-const tabClassName =
-  'flex-1 flex items-center justify-center gap-2 px-2 py-3 -mb-[2px] border-b-2 border-accessory-default text-sm hover:bg-background-base transition-colors'
 
 export const Route = createFileRoute('/items/$id')({
   component: ItemLayout,
@@ -223,28 +221,23 @@ function ItemLayoutInner() {
         }
         tabs={
           // Row 2: every tab of the item, one level (design 2026-11-24, part
-          // B). Below `sm` only the icons show; the name stays as visually
-          // hidden text, so it is each link's accessible name at every width.
-          // TanStack Router marks the active link with `aria-current="page"`.
-          <nav
-            aria-label={t('items.detail.tabsLabel')}
-            className="flex w-[100cqw] border-b-2 border-accessory-default bg-background-surface"
-          >
-            {tabs.map(({ to, path, label, icon: Icon, exact }) => (
-              <Link
+          // B). `DetailTabs` is shared with the settings detail pages: below
+          // `sm` only the icons show; the name stays as visually hidden text,
+          // so it is each link's accessible name at every width. TanStack
+          // Router marks the active link with `aria-current="page"`.
+          <DetailTabs label={t('items.detail.tabsLabel')}>
+            {tabs.map(({ to, path, label, icon, exact }) => (
+              <DetailTab
                 key={to}
                 to={to}
                 params={{ id }}
                 activeOptions={{ exact }}
-                className={tabClassName}
-                activeProps={{ className: 'border-foreground-muted' }}
+                icon={icon}
+                label={label}
                 onClick={(e) => handleTabClick(e, path)}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">{label}</span>
-              </Link>
+              />
             ))}
-          </nav>
+          </DetailTabs>
         }
       >
         <Outlet key={router.state.location.pathname} />
