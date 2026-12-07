@@ -285,6 +285,8 @@ A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
 (`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
 `apps/server/src/lib/mcp/`.
 Server part (release 1) deployed 2026-12-07 in release #543; the token UI comes in release 2.
+The token UI is in Account › Access tokens (`components/settings/AccessTokensCard/`, MCP plan
+PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 
 - **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
   `webhookRouteOrder.test.ts` checks it.
