@@ -152,7 +152,7 @@ export function buildMcpServer(auth: McpAuth, deps: McpServerDeps = {}): McpServ
     {
       title: 'Get carts',
       description:
-        'What is in the shopping carts at one location, one cart per vendor ("vendor": null is the cart with no vendor). Amounts are in packages.',
+        'What is in the shopping carts at one location, one cart per vendor ("vendor": null is the cart with no vendor). Amounts are in packages; "unit" is the package unit. "packageSize" is the size of one package in the measurement unit (for example 500 ml), or null when the item has no amount per package or no measurement unit.',
       inputSchema: z.object({ locationId: LOCATION_ID.optional(), vendorId: VENDOR_ID.optional() }),
       annotations: READ_ONLY,
     },
@@ -164,7 +164,7 @@ export function buildMcpServer(auth: McpAuth, deps: McpServerDeps = {}): McpServ
     {
       title: 'Get shopping needs',
       description:
-        'The items that are low or empty at one location, by the app stock rules. "fresh" says whether the amount was checked within freshWithinHours. With vendorId: three groups (in this cart, low and sold here, low with no vendor set).',
+        'The items that are low or empty at one location, by the app stock rules. "fresh" says whether the amount was checked within freshWithinHours. With vendorId: three groups (in this cart, low and sold here, low with no vendor set). "inCart" is the amount in ALL carts at the location, in packages; "carts" says which carts hold it ("vendor": null is the cart with no vendor). So an item in "lowSoldHereNotInCart" can have inCart above 0: it is in another vendor\'s cart. "packageSize" is the size of one package in the measurement unit, or null.',
       inputSchema: z.object({
         locationId: LOCATION_ID.optional(),
         vendorId: VENDOR_ID.optional(),

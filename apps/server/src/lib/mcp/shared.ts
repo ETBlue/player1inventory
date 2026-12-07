@@ -117,6 +117,25 @@ export function unitNames(item: UnitFields): LocalizedNames {
   return namesMap(tracksInMeasurement(item) ? item.measurementUnitNames : item.packageUnitNames)
 }
 
+/** The size of one package in the measurement unit, e.g. 500 g. */
+export interface PackageSize {
+  amount: number
+  unit: LocalizedNames
+}
+
+/**
+ * The size of one package: `amountPerPackage` in the measurement unit
+ * names. `null` when the item lacks either one (no amount, an amount of 0,
+ * or no measurement unit). It does not look at `targetUnit`: an item counted
+ * in packages can still say how big a package is.
+ */
+export function packageSize(
+  item: Pick<UnitFields, 'measurementUnit' | 'amountPerPackage' | 'measurementUnitNames'>,
+): PackageSize | null {
+  if (!item.measurementUnit || !item.amountPerPackage) return null
+  return { amount: item.amountPerPackage, unit: namesMap(item.measurementUnitNames) }
+}
+
 /** `{ id, names }` of a vendor, or `null` for the "No vendor" cart. */
 export interface VendorRef {
   id: string
