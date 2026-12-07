@@ -97,9 +97,11 @@ export function TemplateVendorsBrowser({
 
         <span className="flex-1" />
 
+        {/* Clear drops the picks, like a top bar Cancel, so it has the
+            same red ghost style (design guide › Button › Top bar Cancel) */}
         <Button
           type="button"
-          variant="neutral-outline"
+          variant="destructive-ghost"
           size="icon"
           className="lg:w-auto lg:px-3"
           icon={<X />}
