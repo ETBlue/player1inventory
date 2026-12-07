@@ -54,7 +54,7 @@ const PAGES = [
     page: 'tag',
     list: '/settings/household/tags',
     path: '/settings/household/tags/tag-dairy',
-    itemsTab: 'Tag items tab',
+    tabRow: 'Tag sections',
     nameLabel: 'Name',
     mutation: 'useUpdateTagMutation',
     newName: 'Milk products',
@@ -63,7 +63,7 @@ const PAGES = [
     page: 'vendor',
     list: '/settings/household/vendors',
     path: '/settings/household/vendors/vendor-costco',
-    itemsTab: 'Vendor items tab',
+    tabRow: 'Vendor sections',
     nameLabel: 'Name',
     mutation: 'useUpdateVendorMutation',
     newName: 'Costco Wholesale',
@@ -72,7 +72,7 @@ const PAGES = [
     page: 'recipe',
     list: '/settings/household/recipes',
     path: '/settings/household/recipes/recipe-soup',
-    itemsTab: 'Recipe items tab',
+    tabRow: 'Recipe sections',
     nameLabel: 'Name',
     mutation: 'useUpdateRecipeMutation',
     newName: 'Noodle soup',
@@ -81,12 +81,21 @@ const PAGES = [
     page: 'shelf',
     list: '/settings/household/shelves',
     path: '/settings/household/shelves/shelf-fridge',
-    itemsTab: 'Shelf items tab',
+    tabRow: 'Shelf sections',
     nameLabel: 'Shelf name',
     mutation: 'useUpdateShelfMutation',
     newName: 'Freezer',
   },
 ] as const
+
+// The Items tab of the page's row 2 tab row (`DetailTabs`, named by the
+// `<nav>`), so a link named "Items" elsewhere on the page cannot match.
+function itemsTab(tabRow: string) {
+  return within(screen.getByRole('navigation', { name: tabRow })).getByRole(
+    'link',
+    { name: 'Items' },
+  )
+}
 
 type Page = (typeof PAGES)[number]
 
@@ -164,7 +173,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     await editName(user, page, page.newName)
 
     // When the user presses the Items tab and then Save in the dialog
-    await user.click(screen.getByRole('link', { name: page.itemsTab }))
+    await user.click(itemsTab(page.tabRow))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
@@ -206,7 +215,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     await editName(user, page, page.newName)
 
     // When the user presses the Items tab and Save in the dialog
-    await user.click(screen.getByRole('link', { name: page.itemsTab }))
+    await user.click(itemsTab(page.tabRow))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
@@ -236,7 +245,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     await editName(user, page, page.newName)
 
     // When the user presses the Items tab and Save in the dialog
-    await user.click(screen.getByRole('link', { name: page.itemsTab }))
+    await user.click(itemsTab(page.tabRow))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
@@ -266,7 +275,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     await editName(user, page, '')
 
     // When the user presses the Items tab
-    await user.click(screen.getByRole('link', { name: page.itemsTab }))
+    await user.click(itemsTab(page.tabRow))
     const dialog = await screen.findByRole('alertdialog')
 
     // Then Save is off, and pressing it sends nothing
@@ -285,7 +294,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     await editName(user, page, page.newName)
 
     // Cancel: the dialog closes and the edit stays
-    await user.click(screen.getByRole('link', { name: page.itemsTab }))
+    await user.click(itemsTab(page.tabRow))
     let dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() =>
@@ -295,7 +304,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     expect(screen.getByLabelText(page.nameLabel)).toHaveValue(page.newName)
 
     // Discard: the page moves and nothing is sent
-    await user.click(screen.getByRole('link', { name: page.itemsTab }))
+    await user.click(itemsTab(page.tabRow))
     dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
     await waitFor(() =>

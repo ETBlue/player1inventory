@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import {
@@ -57,29 +57,30 @@ describe('household settings pages in a TW app', () => {
   it('user sees the vendor page tabs named in Chinese', async () => {
     const vendor = await createVendor('Costco')
     renderAt(`/settings/household/vendors/${vendor.id}`)
-    expect(
-      await screen.findByRole('link', { name: '供應商基本資訊分頁' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: '供應商品項分頁' }),
-    ).toBeInTheDocument()
+    const tabs = within(
+      await screen.findByRole('navigation', { name: '供應商分頁' }),
+    )
+    expect(tabs.getByRole('link', { name: '基本資訊' })).toBeInTheDocument()
+    expect(tabs.getByRole('link', { name: '品項' })).toBeInTheDocument()
   })
 
   it('user sees the recipe page tabs named in Chinese', async () => {
     const recipe = await createRecipe({ name: 'Pancakes' })
     renderAt(`/settings/household/recipes/${recipe.id}`)
-    expect(
-      await screen.findByRole('link', { name: '食譜基本資訊分頁' }),
-    ).toBeInTheDocument()
+    const tabs = within(
+      await screen.findByRole('navigation', { name: '食譜分頁' }),
+    )
+    expect(tabs.getByRole('link', { name: '基本資訊' })).toBeInTheDocument()
   })
 
   it('user sees the tag page tabs named in Chinese', async () => {
     const tagType = await createTagType({ name: 'Storage' })
     const tag = await createTag({ name: 'Fridge', typeId: tagType.id })
     renderAt(`/settings/household/tags/${tag.id}`)
-    expect(
-      await screen.findByRole('link', { name: '標籤品項分頁' }),
-    ).toBeInTheDocument()
+    const tabs = within(
+      await screen.findByRole('navigation', { name: '標籤分頁' }),
+    )
+    expect(tabs.getByRole('link', { name: '品項' })).toBeInTheDocument()
   })
 
   it('user hears the tag list drag help and the delete label in Chinese', async () => {
@@ -147,9 +148,10 @@ describe('household settings pages in a TW app', () => {
       filterConfig: {},
     })
     renderAt(`/settings/household/shelves/${shelf.id}`)
-    expect(
-      await screen.findByRole('link', { name: '貨架篩選條件分頁' }),
-    ).toBeInTheDocument()
+    const tabs = within(
+      await screen.findByRole('navigation', { name: '貨架分頁' }),
+    )
+    expect(tabs.getByRole('link', { name: '篩選條件' })).toBeInTheDocument()
     expect(screen.getByText('篩選')).toBeInTheDocument()
     expect(
       await screen.findByRole('button', { name: '刪除貨架' }),

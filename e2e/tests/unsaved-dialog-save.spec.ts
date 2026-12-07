@@ -186,7 +186,10 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
     await name.fill('Costco Wholesale')
 
     // When the user opens the Items tab and presses Save in the dialog
-    await page.getByRole('link', { name: 'Vendor items tab' }).click()
+    await page
+      .getByRole('navigation', { name: 'Vendor sections' })
+      .getByRole('link', { name: 'Items' })
+      .click()
     await unsavedDialog(page).getByRole('button', { name: 'Save' }).click()
 
     // Then the page goes to the Items tab (not back to the vendor list)
@@ -218,7 +221,10 @@ test.describe('items and settings — Save in the unsaved-changes dialog', () =>
       const name = page.getByLabel('Name', { exact: true })
       await expect(name).toHaveValue('Costco')
       await name.fill('Costco Wholesale')
-      await page.getByRole('link', { name: 'Vendor items tab' }).click()
+      await page
+        .getByRole('navigation', { name: 'Vendor sections' })
+        .getByRole('link', { name: 'Items' })
+        .click()
       await expect(
         unsavedDialog(page).getByRole('button', { name: 'Save' }),
       ).toBeEnabled()

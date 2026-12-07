@@ -931,9 +931,10 @@
         },
         "emptyFiltered": "No items match the current filters"
       },
+      "tabsLabel": "Tag sections",
       "tabs": {
-        "info": "Tag info tab",
-        "items": "Tag items tab"
+        "info": "Info",
+        "items": "Items"
       },
       "dragInstructions": "Press Enter to open a tag. Press Space to pick up a tag, use arrow keys to move it, and press Space or Enter again to drop it."
     },
@@ -962,9 +963,10 @@
       },
       "createForbidden": "Only a household owner or manager can add a vendor.",
       "createFailed": "Could not add {{name}}. Please try again.",
+      "tabsLabel": "Vendor sections",
       "tabs": {
-        "info": "Vendor info tab",
-        "items": "Vendor items tab"
+        "info": "Info",
+        "items": "Items"
       }
     },
     "locations": {
@@ -1072,10 +1074,11 @@
       },
       "dragInstructions": "Press Space or Enter to pick up a shelf, use arrow keys to move it, and press Space or Enter again to drop it.",
       "notFound": "Shelf not found",
+      "tabsLabel": "Shelf sections",
       "tabs": {
-        "info": "Shelf info tab",
-        "filters": "Shelf filters tab",
-        "items": "Shelf items tab"
+        "info": "Info",
+        "filters": "Filters",
+        "items": "Items"
       },
       "notApplicable": "Not applicable",
       "items": {
@@ -1111,9 +1114,10 @@
         "notConsumable": "Not consumable. Only consumable items can be in a recipe.",
         "notUsedInCooking": "Not used in cooking: this item is not consumable."
       },
+      "tabsLabel": "Recipe sections",
       "tabs": {
-        "info": "Recipe info tab",
-        "items": "Recipe items tab"
+        "info": "Info",
+        "items": "Items"
       }
     },
     "language": {

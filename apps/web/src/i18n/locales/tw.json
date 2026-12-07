@@ -931,9 +931,10 @@
         },
         "emptyFiltered": "沒有符合篩選條件的品項"
       },
+      "tabsLabel": "標籤分頁",
       "tabs": {
-        "info": "標籤基本資訊分頁",
-        "items": "標籤品項分頁"
+        "info": "基本資訊",
+        "items": "品項"
       },
       "dragInstructions": "按 Enter 開啟標籤。按空白鍵拿起標籤，使用方向鍵移動，再按一次空白鍵或 Enter 放下。"
     },
@@ -962,9 +963,10 @@
       },
       "createForbidden": "只有家庭擁有者或管理者可以新增供應商。",
       "createFailed": "無法新增{{name}}，請再試一次。",
+      "tabsLabel": "供應商分頁",
       "tabs": {
-        "info": "供應商基本資訊分頁",
-        "items": "供應商品項分頁"
+        "info": "基本資訊",
+        "items": "品項"
       }
     },
     "locations": {
@@ -1072,10 +1074,11 @@
       },
       "dragInstructions": "按空白鍵或 Enter 拿起貨架，使用方向鍵移動，再按一次空白鍵或 Enter 放下。",
       "notFound": "查無此貨架",
+      "tabsLabel": "貨架分頁",
       "tabs": {
-        "info": "貨架基本資訊分頁",
-        "filters": "貨架篩選條件分頁",
-        "items": "貨架品項分頁"
+        "info": "基本資訊",
+        "filters": "篩選條件",
+        "items": "品項"
       },
       "notApplicable": "不適用",
       "items": {
@@ -1111,9 +1114,10 @@
         "notConsumable": "非消耗品，不能加入食譜。",
         "notUsedInCooking": "不用於烹飪：這不是消耗品。"
       },
+      "tabsLabel": "食譜分頁",
       "tabs": {
-        "info": "食譜基本資訊分頁",
-        "items": "食譜品項分頁"
+        "info": "基本資訊",
+        "items": "品項"
       }
     },
     "language": {
