@@ -32,6 +32,9 @@ if [ "$saw_ref" -eq 1 ] && [ "$has_code_updates" -eq 0 ]; then
   exit 0
 fi
 
-pnpm typecheck
-pnpm lint
-pnpm test
+# The checks are heavy runs, so they take the machine-wide lock
+# (scripts/heavy.sh, root CLAUDE.md -> Verification Gate). A push may wait
+# while another worktree runs its tests. Inside a heavy run that already holds
+# the lock (P1I_HEAVY_LOCK_HELD=1) they run at once. The script is found from
+# this file's own path ($0 is .husky/pre-push), not from the current folder.
+exec "$(dirname "$0")/../scripts/heavy.sh" sh -c 'pnpm typecheck && pnpm lint && pnpm test'
