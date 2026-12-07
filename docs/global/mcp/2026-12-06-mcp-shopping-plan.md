@@ -610,6 +610,17 @@ it lists key groups.
    Never paste the token into a chat, an issue or a commit.
 4. Check the Account panel with the owner's husband's account; create his token with him.
 
+**Status (2026-12-07):** release 2 is deployed (release PR #555, merge `a320c252`).
+
+| Step | Result |
+|---|---|
+| 1. Release gate | `pnpm gate --base origin/main` on `236addd0`: all 7 steps passed. E2E: local 333, cloud 377, cloud-neon 48, pwa 95 passed. The first run, on `0a2150ab`, failed 1 local test; cause and fix in #554 (`docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md`) |
+| 1b. Deploys | Railway (`production`) `success`; Cloudflare Pages `player1inventory`, `player1inventory-design`, `player1inventory-storybook` `success`. The release also carried one server option change (#548, `upsertItemStock` timeout 15 s), no migration |
+| 2. Guide | `https://design.player1inventory.etblue.tw/guides/mcp/` answers `200`. The card's link was not clicked on production |
+| 3. Smoke test | NOT done yet: the owner does it, signed in |
+| 4. Husband's token | NOT done yet |
+| Fast-forward | done: `develop` = `main` = `a320c252` |
+
 ---
 
 ## Release 3 — web: the stock features
