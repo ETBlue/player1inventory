@@ -7,6 +7,8 @@ import {
   type ItemQueryRow,
   type LocationRow,
   namesMap,
+  type PackageSize,
+  packageSize,
   pickLocation,
   type QueryRunner,
   ToolError,
@@ -23,6 +25,12 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   pinned, not bought. A cart with no such row is left out.
 // - `quantity` is the cart amount in packages, so `unit` is the package unit.
 // - `vendor: null` is the "No vendor" cart.
+// - `packageSize` = how big one package is (`amountPerPackage` in the
+//   measurement unit names), so the agent can say "2 bottles of 500 ml".
+//   `null` when the item has no amount per package or no measurement unit
+//   (`packageSize` in `shared.ts`). Always present, `null` like `vendor`.
+//   An empty `unit: {}` means the item has no package unit saved; that is
+//   the data, and no unit is made up for it.
 
 export interface GetCartsInput {
   locationId?: string
@@ -34,6 +42,7 @@ export interface CartLine {
   names: LocalizedNames
   quantity: number
   unit: LocalizedNames
+  packageSize: PackageSize | null
 }
 
 export interface GetCartsAnswer {
@@ -72,6 +81,7 @@ export function shapeCarts(data: CartsData, input: GetCartsInput): GetCartsAnswe
         names: namesMap(item?.names),
         quantity: row.quantity,
         unit: namesMap(item?.packageUnitNames),
+        packageSize: item ? packageSize(item) : null,
       })
     }
     if (lines.length === 0) continue

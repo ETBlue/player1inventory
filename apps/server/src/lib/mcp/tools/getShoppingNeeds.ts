@@ -15,6 +15,8 @@ import {
   type ItemQueryRow,
   type LocationRow,
   namesMap,
+  type PackageSize,
+  packageSize,
   pickLocation,
   type QueryRunner,
   ToolError,
@@ -36,8 +38,18 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   stock rows are read.
 // - `onHand` = `getCurrentQuantity` (the tracking unit). `unit` is the
 //   measurement unit names when the item counts in it, else the package unit.
-// - `inCart` = the cart amount for this item at this location, over all its
-//   carts, in packages (0 when none). It is NOT added to `onHand`.
+// - `inCart` = the cart amount for this item at this location, over ALL its
+//   carts (every vendor and "No vendor"), in packages (0 when none). It is
+//   NOT added to `onHand`.
+// - `carts` = which carts hold that amount: one entry per cart at this
+//   location where the item is being bought (`quantity > 0`), `vendor: null`
+//   for the "No vendor" cart. The sum of `carts[].quantity` is `inCart`. An
+//   empty array when in no cart. Order: vendor carts by English vendor name,
+//   then vendor id; the "No vendor" cart last. Added 2026-12-07: with
+//   `vendorId`, an item in `lowSoldHereNotInCart` can have `inCart > 0`
+//   (it is in ANOTHER vendor's cart), and `carts` says which.
+// - `packageSize` = one package in the measurement unit, or `null`
+//   (`packageSize` in `shared.ts`, the same as `get_carts`).
 // - `fresh` = `!isStockStale(lastCheckedAt, freshWithinHours / 24, now)`.
 //   Exactly `freshWithinHours` old is still fresh.
 // - Order: fresh first, not fresh last; inside, by English name, then id.
@@ -70,6 +82,12 @@ export interface StockQueryRow {
   lastCheckedAt: string | null
 }
 
+/** One cart at this location that holds some of the item. */
+export interface CartShare {
+  vendor: VendorRef | null
+  quantity: number
+}
+
 export type NeedStatus = 'below_refill' | 'at_refill' | 'ok'
 
 export interface NeedLine {
@@ -81,6 +99,8 @@ export interface NeedLine {
   target: number
   unit: LocalizedNames
   inCart: number
+  carts: CartShare[]
+  packageSize: PackageSize | null
   vendors: VendorRef[]
   lastCheckedAt: string | null
   fresh: boolean
@@ -128,6 +148,17 @@ function byFreshThenName(a: NeedLine, b: NeedLine): number {
   return a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0
 }
 
+function byVendorNameNoVendorLast(a: CartShare, b: CartShare): number {
+  if (a.vendor === null || b.vendor === null) {
+    if (a.vendor === b.vendor) return 0
+    return a.vendor === null ? 1 : -1
+  }
+  const nameA = displayName(a.vendor.names, 'en')
+  const nameB = displayName(b.vendor.names, 'en')
+  if (nameA !== nameB) return nameA < nameB ? -1 : 1
+  return a.vendor.id < b.vendor.id ? -1 : a.vendor.id > b.vendor.id ? 1 : 0
+}
+
 /** The answer from the query results. Pure: `now` is passed in. */
 export function shapeShoppingNeeds(
   data: ShoppingData,
@@ -146,6 +177,24 @@ export function shapeShoppingNeeds(
     .filter((row) => row.cart.locationId === location.id)
   const inCartOf = (itemId: string) =>
     cartRows.filter((row) => row.itemId === itemId).reduce((sum, row) => sum + row.quantity, 0)
+  const cartsOf = (itemId: string): CartShare[] => {
+    // Keyed by vendor id ('' for "No vendor"), so two rows of one cart add up.
+    const byVendor = new Map<string, CartShare>()
+    for (const row of cartRows) {
+      if (row.itemId !== itemId) continue
+      const vendorId = row.cart.vendorId
+      const share = byVendor.get(vendorId ?? '')
+      if (share) {
+        share.quantity += row.quantity
+        continue
+      }
+      byVendor.set(vendorId ?? '', {
+        vendor: vendorId === null ? null : (vendors.get(vendorId) ?? { id: vendorId, names: {} }),
+        quantity: row.quantity,
+      })
+    }
+    return [...byVendor.values()].sort(byVendorNameNoVendorLast)
+  }
 
   function line(stock: Omit<StockQueryRow, 'id'>, item: ItemQueryRow): NeedLine {
     const joined = {
@@ -165,6 +214,8 @@ export function shapeShoppingNeeds(
       target: stock.targetQuantity,
       unit: unitNames(item),
       inCart: inCartOf(item.id),
+      carts: cartsOf(item.id),
+      packageSize: packageSize(item),
       vendors: (item.vendorIds ?? []).map((id) => vendors.get(id) ?? { id, names: {} }),
       lastCheckedAt: stock.lastCheckedAt,
       fresh: !isStockStale(lastChecked, freshWithinHours / 24, now),

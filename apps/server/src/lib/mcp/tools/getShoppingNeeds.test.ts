@@ -138,6 +138,8 @@ describe('get_shopping_needs, without vendorId', () => {
       unit: { en: 'pack', tw: '包' },
       // Only this location's carts: 2, not 2 + 7.
       inCart: 2,
+      carts: [{ vendor: null, quantity: 2 }],
+      packageSize: null,
       vendors: [{ id: 'costco', names: { en: 'Costco' } }],
       lastCheckedAt: '2026-12-07T11:00:00.000Z',
       fresh: true,
@@ -217,6 +219,62 @@ describe('get_shopping_needs, with vendorId', () => {
     // rice is sold only at pxmart: in no group
     const all = [...answer.inThisCart, ...answer.lowSoldHereNotInCart, ...answer.lowNoVendorSet]
     expect(all.map((n) => n.itemId)).not.toContain('rice')
+  })
+
+  it('says which carts hold inCart, so an item low here but in ANOTHER cart is not a puzzle', () => {
+    // `soy` is low and sold at costco. At loc_home it is in the pxmart cart
+    // (1), the "No vendor" cart (2), the aeon cart (3), split over two rows
+    // of the aeon cart, and PINNED at 0 in the costco cart. At the office it
+    // is in a cart of 9. So:
+    // - it is NOT in this (costco) cart: the pinned row does not count;
+    // - inCart = 1 + 2 + 3 = 6 (the 9 at the office does not count);
+    // - carts lists pxmart, aeon and "No vendor", never costco.
+    // Order: by English vendor name. `zz_aeon` is named "Aeon" and `pxmart`
+    // has only the name 全聯, so by name aeon comes first and by id pxmart
+    // does. "No vendor" is last.
+    const d = data()
+    d.vendors.push({ id: 'zz_aeon', names: [{ lang: 'en', value: 'Aeon' }] })
+    d.items.push(item('soy', ['costco']))
+    d.stocks.push(stock('soy', 0, 1))
+    d.carts.allCarts.push({ id: 'loc_home:pxmart' }, { id: 'loc_home:zz_aeon' })
+    d.carts.allCartItems.push(
+      { id: 's1', cartId: 'loc_home:pxmart', itemId: 'soy', quantity: 1 },
+      { id: 's2', cartId: 'loc_home:no-vendor', itemId: 'soy', quantity: 2 },
+      { id: 's3', cartId: 'loc_home:zz_aeon', itemId: 'soy', quantity: 1 },
+      { id: 's4', cartId: 'loc_home:zz_aeon', itemId: 'soy', quantity: 2 },
+      { id: 's5', cartId: 'loc_home:costco', itemId: 'soy', quantity: 0 },
+      { id: 's6', cartId: 'loc_office:costco', itemId: 'soy', quantity: 9 },
+    )
+    const answer = shapeShoppingNeeds(d, { vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    expect(answer.inThisCart.map((n) => n.itemId)).toEqual(['tea'])
+    const soy = answer.lowSoldHereNotInCart.find((n) => n.itemId === 'soy')
+    expect(soy?.inCart).toBe(6)
+    expect(soy?.carts).toEqual([
+      { vendor: { id: 'zz_aeon', names: { en: 'Aeon' } }, quantity: 3 },
+      { vendor: { id: 'pxmart', names: { tw: '全聯' } }, quantity: 1 },
+      { vendor: null, quantity: 2 },
+    ])
+    // The sum of carts is inCart, for every line.
+    for (const line of [...answer.inThisCart, ...answer.lowSoldHereNotInCart, ...answer.lowNoVendorSet]) {
+      expect(line.carts.reduce((sum, c) => sum + c.quantity, 0)).toBe(line.inCart)
+    }
+    // tea is in this cart: its carts name costco.
+    expect(answer.inThisCart[0]?.carts).toEqual([{ vendor: { id: 'costco', names: { en: 'Costco' } }, quantity: 1 }])
+    // eggs is in no cart: an empty array.
+    expect(answer.lowNoVendorSet[0]?.carts).toEqual([])
+  })
+
+  it('gives the package size when the item has an amount per package and a measurement unit', () => {
+    const answer = shapeShoppingNeeds(data(), {}, NOW)
+    if (!('needs' in answer)) throw new Error('expected the needs answer')
+    const sizes = Object.fromEntries(answer.needs.map((n) => [n.itemId, n.packageSize]))
+    expect(sizes).toEqual({
+      eggs: null,
+      flour: { amount: 500, unit: { en: 'g', tw: '克' } },
+      milk: null,
+      rice: null,
+    })
   })
 
   it('refuses an unknown vendor id', () => {

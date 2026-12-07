@@ -58,6 +58,50 @@ As design 9.5. Details that the design did not fix:
 | `GraphQLError` `FORBIDDEN` / `NO_HOUSEHOLD` / `BAD_USER_INPUT` | "This token is not allowed to read that." / "This token has no household to read." / "The input was refused." |
 | any other error, `HOUSEHOLD_CHANGED` too | "Internal error"; the log has the error's name and code only |
 
+## Added after release 2 (2026-12-07, branch `feature/mcp-cart-detail`)
+
+An AI agent tested the tools and found two gaps. Fields were added only; no field was
+renamed or removed, because an agent prompt may already use the names.
+
+**`get_shopping_needs`: `carts` beside `inCart`.** `inCart` is the total over ALL carts at
+the location. With `vendorId`, an item in `lowSoldHereNotInCart` (not in THIS vendor's
+cart) could show `inCart: 1`, the 1 being in another vendor's cart. `carts` now says where:
+
+```json
+{
+  "itemId": "cki9",
+  "names": { "tw": "鰹魚風味麵露" },
+  "status": "below_refill",
+  "inCart": 1,
+  "carts": [{ "vendor": { "id": "ckv3", "names": { "en": "Caldi" } }, "quantity": 1 }],
+  "packageSize": { "amount": 500, "unit": { "en": "ml", "tw": "毫升" } }
+}
+```
+
+| Rule | Detail |
+|---|---|
+| which carts | one entry per cart at THIS location where the item is being bought (`isBeingBought`, `quantity > 0`). A pinned row (0) is not listed. A cart at another location is not listed |
+| `vendor` | `{ id, names }`, or `null` for the "No vendor" cart (as `get_carts`) |
+| `quantity` | packages. Two rows of the item in one cart add up into one entry |
+| sum | the sum of `carts[].quantity` is `inCart` |
+| none | `carts: []` when the item is in no cart |
+| order | vendor carts by English vendor name (`displayName(names, 'en')`, which falls back to the other name), then vendor id; the "No vendor" cart last |
+
+**`get_carts` and `get_shopping_needs`: `packageSize`.** A cart line's `quantity` is in
+packages and `unit` is the package unit. `packageSize` says how big one package is:
+
+| The item has | `packageSize` |
+|---|---|
+| `amountPerPackage` (above 0) AND `measurementUnit` | `{ amount: amountPerPackage, unit: <measurementUnitNames as a map> }` |
+| only one of them, or neither | `null` |
+
+- The key is always present; `null` when unknown. This matches `vendor: null` and
+  `lastCheckedAt: null` in the same answers.
+- It does not look at `targetUnit`. An item counted in packages can still say how big a
+  package is. The helper is `packageSize` in `lib/mcp/shared.ts`.
+- `unit: {}` on a cart line means the item has no package unit saved. That is the data.
+  The tool does not make up a unit.
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM

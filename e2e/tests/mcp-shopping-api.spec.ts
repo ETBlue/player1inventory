@@ -64,7 +64,12 @@ const SET_ACTIVE = `mutation ($householdId: ID!) {
   setActiveHousehold(householdId: $householdId) { id }
 }`
 
-type NeedLine = { itemId: string; status: string; inCart: number }
+type NeedLine = {
+  itemId: string
+  status: string
+  inCart: number
+  carts: { vendor: { id: string } | null; quantity: number }[]
+}
 
 async function firstSignIn(gql: Gql) {
   const home = (await gql<{ locations: Row[] }>(LOCATIONS)).locations[0]?.id
@@ -231,6 +236,10 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
   }>(request, plainToken, 'get_shopping_needs', { vendorId: costco })
   expect(groups.inThisCart.map((n) => [n.itemId, n.status, n.inCart])).toEqual([
     [tea, 'ok', 3],
+  ])
+  // `carts` names the cart that holds inCart (added 2026-12-07)
+  expect(groups.inThisCart[0]?.carts).toEqual([
+    { vendor: expect.objectContaining({ id: costco }), quantity: 3 },
   ])
   expect(groups.lowSoldHereNotInCart.map((n) => n.itemId)).toEqual([milk])
   expect(groups.lowNoVendorSet.map((n) => n.itemId)).toEqual([eggs])

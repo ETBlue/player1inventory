@@ -72,11 +72,11 @@ describe('get_carts', () => {
       carts: [
         {
           vendor: { id: 'v:colon', names: { en: 'Costco', tw: '好市多' } },
-          items: [{ itemId: 'milk', names: { en: 'Milk' }, quantity: 2, unit: { en: 'bottle' } }],
+          items: [{ itemId: 'milk', names: { en: 'Milk' }, quantity: 2, unit: { en: 'bottle' }, packageSize: null }],
         },
         {
           vendor: null,
-          items: [{ itemId: 'rice', names: { en: 'Rice' }, quantity: 1, unit: { en: 'bag' } }],
+          items: [{ itemId: 'rice', names: { en: 'Rice' }, quantity: 1, unit: { en: 'bag' }, packageSize: null }],
         },
       ],
     })
@@ -102,6 +102,47 @@ describe('get_carts', () => {
     d.locations.push({ id: 'loc_9', name: 'Shed', myRole: null, lastVisitedAt: null })
     expect(() => shapeCarts(d, { locationId: 'loc_9' })).toThrow('This token cannot read that location.')
     expect(() => shapeCarts(d, { locationId: 'loc_unknown' })).toThrow('This token cannot read that location.')
+  })
+
+  it('gives the package size only when the item has an amount per package AND a measurement unit', () => {
+    // Three items in one cart:
+    // - oil: 500 ml per bottle, counted in packages (targetUnit 'package'),
+    //   so a test of `tracksInMeasurement` would wrongly leave it out.
+    // - beans: an amount (400) but no measurement unit.
+    // - salt: a measurement unit but an amount of 0.
+    // - milk (from the fixture): neither.
+    const d = data()
+    d.items.push(
+      {
+        ...item('oil', 'Oil', 'bottle'),
+        amountPerPackage: 500,
+        measurementUnit: 'ml',
+        measurementUnitNames: [
+          { lang: 'en', value: 'ml' },
+          { lang: 'tw', value: '毫升' },
+        ],
+      },
+      { ...item('beans', 'Beans', 'can'), amountPerPackage: 400 },
+      {
+        ...item('salt', 'Salt', 'bag'),
+        amountPerPackage: 0,
+        measurementUnit: 'g',
+        measurementUnitNames: [{ lang: 'en', value: 'g' }],
+      },
+    )
+    d.carts.allCartItems.push(
+      { id: 'c6', cartId: 'loc_1:v:colon', itemId: 'oil', quantity: 2 },
+      { id: 'c7', cartId: 'loc_1:v:colon', itemId: 'beans', quantity: 1 },
+      { id: 'c8', cartId: 'loc_1:v:colon', itemId: 'salt', quantity: 1 },
+    )
+    const answer = shapeCarts(d, { locationId: 'loc_1', vendorId: 'v:colon' })
+    const sizes = Object.fromEntries((answer.carts[0]?.items ?? []).map((i) => [i.itemId, i.packageSize]))
+    expect(sizes).toEqual({
+      milk: null,
+      oil: { amount: 500, unit: { en: 'ml', tw: '毫升' } },
+      beans: null,
+      salt: null,
+    })
   })
 
   it('refuses an unknown vendor id with a tool error', () => {
