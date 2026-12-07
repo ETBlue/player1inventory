@@ -17,9 +17,9 @@ import { makeGql } from '../utils/cloud'
 //   * the four `…/items` assignment tabs render no active-location stock, and
 //   * Settings is pinned to the bottom of the desktop sidebar, split from the
 //     three location-aware destinations. Since households H1 the bottom block
-//     holds 🏠 "My data" and the 👤 "Preferences" button instead of a single
-//     Settings link, and test 2 checks that layout plus the household view
-//     🏠 opens.
+//     holds 🏠 "My data" and the user buttons instead of a single Settings
+//     link: 👤 "Account" and ⚙ "Preferences" since MCP plan PR 3a. Test 2
+//     checks that layout plus the household view 🏠 opens.
 //
 // TEST 1 RUNS IN BOTH PROJECTS as of issue #323 task 2. TEST 2 RUNS IN BOTH
 // PROJECTS as of households H3a task 3.15: the 🏠 label is "My data" in local
@@ -211,7 +211,7 @@ test('user sees no location stock on a settings items tab, while the pantry show
   await expect(page.locator('[data-segment]')).toHaveCount(0)
 })
 
-test('user sees My data and Preferences pinned to the bottom of the sidebar, and My data opens the household sidebar', async ({
+test('user sees My data, Account and Preferences pinned to the bottom of the sidebar, and My data opens the household sidebar', async ({
   page,
   request,
   baseURL,
@@ -221,8 +221,8 @@ test('user sees My data and Preferences pinned to the bottom of the sidebar, and
   // cloud mode". That stopped being true in task 3.13: the 🏠 label
   // (`HouseholdLabel`, src/components/settings/HouseholdLabel/HouseholdLabel.tsx)
   // shows the household's NAME in cloud, and "My data" only in local. The 👤
-  // label is still "Preferences" in both, because E2E cloud has no Clerk user
-  // name.
+  // label is "Account" in both, because E2E cloud has no Clerk user name; the
+  // ⚙ label is always "Preferences".
   //
   // In cloud the household is renamed first, to a name no other text on the
   // page has. That proves the label reads the stored name: the default name
@@ -263,7 +263,8 @@ test('user sees My data and Preferences pinned to the bottom of the sidebar, and
     homeLabel,
   ])
 
-  // And 🏠 "My data" and the 👤 "Preferences" button are PINNED TO THE BOTTOM,
+  // And 🏠 "My data", the 👤 "Account" and the ⚙ "Preferences" buttons are
+  // PINNED TO THE BOTTOM,
   // not merely listed last. Order alone cannot tell the two layouts apart.
   // Real layout can, and jsdom cannot give it to the unit test: measure the
   // gap the `mt-auto` block opens up.
@@ -274,21 +275,26 @@ test('user sees My data and Preferences pinned to the bottom of the sidebar, and
   const myData = await sidebar
     .getByRole('link', { name: homeLabel })
     .boundingBox()
+  const account = await sidebar
+    .getByRole('button', { name: 'Account', exact: true })
+    .boundingBox()
   const preferences = await sidebar
     .getByRole('button', { name: 'Preferences' })
     .boundingBox()
-  if (!nav || !cooking || !myData || !preferences) {
+  if (!nav || !cooking || !myData || !account || !preferences) {
     throw new Error(
-      'sidebar, Cooking, My data or Preferences has no layout box',
+      'sidebar, Cooking, My data, Account or Preferences has no layout box',
     )
   }
 
   // A large vertical gap separates the bottom block from the three links
   // above it. In a flat list the links are a 4px `gap-1` apart.
   expect(myData.y - (cooking.y + cooking.height)).toBeGreaterThan(200)
-  // 👤 sits directly below 🏠, in the same block…
-  expect(preferences.y).toBeGreaterThan(myData.y)
-  expect(preferences.y - (myData.y + myData.height)).toBeLessThan(20)
+  // 👤 sits directly below 🏠, and ⚙ directly below 👤, in the same block…
+  expect(account.y).toBeGreaterThan(myData.y)
+  expect(account.y - (myData.y + myData.height)).toBeLessThan(20)
+  expect(preferences.y).toBeGreaterThan(account.y)
+  expect(preferences.y - (account.y + account.height)).toBeLessThan(20)
   // …and the block sits at the foot of the sidebar, not mid-column.
   expect(
     nav.y + nav.height - (preferences.y + preferences.height),
@@ -332,6 +338,9 @@ test('user sees My data and Preferences pinned to the bottom of the sidebar, and
   // The main view is gone. Asserted after the links are present, so a
   // sidebar that has not rendered yet cannot satisfy it.
   await expect(sidebar.getByRole('link', { name: 'Pantry' })).toHaveCount(0)
+  await expect(
+    sidebar.getByRole('button', { name: 'Account', exact: true }),
+  ).toHaveCount(0)
   await expect(
     sidebar.getByRole('button', { name: 'Preferences' }),
   ).toHaveCount(0)
