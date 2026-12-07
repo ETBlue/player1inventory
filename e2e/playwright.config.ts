@@ -213,6 +213,9 @@ const CLOUD_SPECS = [
   // The personal access tokens on real SQL, MCP plan PR 2a (2026-12-07). Cloud
   // only, no browser.
   '**/access-tokens-api.spec.ts',
+  // The read-only /mcp endpoint on real SQL, MCP plan PR 2b (2026-12-07). Cloud
+  // only, no browser.
+  '**/mcp-shopping-api.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -329,6 +332,7 @@ export default defineConfig({
         '**/item-counts-api.spec.ts',
         '**/stock-checked-api.spec.ts',
         '**/access-tokens-api.spec.ts',
+        '**/mcp-shopping-api.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

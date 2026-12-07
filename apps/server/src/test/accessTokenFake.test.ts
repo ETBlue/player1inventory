@@ -153,6 +153,39 @@ describe('accessTokenFake: reads', () => {
     expect(await fake.client.findUnique({ where: { id: 'nope' } })).toBeNull()
   })
 
+  it('findUnique includes the person deletedAt, read at call time (MCP plan PR 2b)', async () => {
+    const people: { id: string; deletedAt: Date | null }[] = [
+      { id: 'mia', deletedAt: null },
+      { id: 'bea', deletedAt: null },
+    ]
+    const fake = createAccessTokenFake({ households: () => HOUSEHOLDS, users: () => people, now: () => T0 })
+    await fake.client.create({ data: tokenData({ id: 'tok-1' }) })
+    const include = { user: { select: { deletedAt: true } } }
+    const before = await fake.client.findUnique({ where: { tokenHash: 'hash-1' }, include })
+    expect(before).toMatchObject({ id: 'tok-1', user: { deletedAt: null } })
+    const deleted = people[0]
+    if (deleted) deleted.deletedAt = T1
+    const after = await fake.client.findUnique({ where: { tokenHash: 'hash-1' }, include })
+    expect(after).toMatchObject({ user: { deletedAt: T1 } })
+  })
+
+  it('findUnique refuses any other include, and include with select', async () => {
+    const fake = await seeded()
+    await expect(
+      fake.client.findUnique({ where: { id: 'tok-1' }, include: { user: true } }),
+    ).rejects.toBeInstanceOf(AccessTokenUnsupportedError)
+    await expect(
+      fake.client.findUnique({ where: { id: 'tok-1' }, include: { household: true } }),
+    ).rejects.toBeInstanceOf(AccessTokenUnsupportedError)
+    await expect(
+      fake.client.findUnique({
+        where: { id: 'tok-1' },
+        select: { id: true },
+        include: { user: { select: { deletedAt: true } } },
+      }),
+    ).rejects.toThrow(/select and include/)
+  })
+
   it('findUnique needs exactly one unique key', async () => {
     const fake = await seeded()
     await expect(fake.client.findUnique({ where: { userId: 'mia' } })).rejects.toBeInstanceOf(

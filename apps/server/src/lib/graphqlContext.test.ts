@@ -5,6 +5,7 @@ import {
   clientIdFrom,
   HOUSEHOLD_ID_MAX_LENGTH,
   householdIdFrom,
+  requireAuth,
 } from '../context.js'
 import { createGraphQLContext, type GraphQLContextDeps } from './graphqlContext.js'
 
@@ -133,6 +134,23 @@ describe('createGraphQLContext — no user', () => {
 
     expect(ctx.userId).toBeNull()
     expect(d.ensureUser).not.toHaveBeenCalled()
+  })
+
+  it('an MCP access token is not a session: no user, UNAUTHENTICATED (negative control)', async () => {
+    // NEGATIVE CONTROL (MCP plan PR 2b, design 9.2): nothing on /graphql
+    // reads an access token, so this stays green whatever the MCP code does.
+    // It pins the decision. Clerk answers no user for a token that is not
+    // its session token, which `clerkUserId` returning null stands for. The
+    // same request on the real server: e2e/tests/mcp-shopping-api.spec.ts.
+    const d = deps({ clerkUserId: vi.fn(() => null) })
+    const ctx = await createGraphQLContext(d)({
+      req: { headers: { authorization: `Bearer p1i_pat_${'A'.repeat(43)}` } },
+    })
+
+    expect(ctx.userId).toBeNull()
+    expect(() => requireAuth(ctx)).toThrow(
+      expect.objectContaining({ extensions: { code: 'UNAUTHENTICATED' } }),
+    )
   })
 
   it('outside E2E mode the x-e2e-user-id header is ignored', async () => {

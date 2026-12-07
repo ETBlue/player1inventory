@@ -275,6 +275,26 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
 - E2E: prove "an event did not arrive" by counting socket messages, not by looking at the
   page. A warm-up must wait for its own refetch. Helpers: `e2e/helpers/liveSocket.ts`.
 
+## MCP (cloud)
+
+> **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. Design:
+> `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
+
+A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
+(`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
+`apps/server/src/lib/mcp/`.
+
+- **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
+  `webhookRouteOrder.test.ts` checks it.
+- **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
+- **Tools read only through `runQuery`**, which refuses any document that is not a `query`.
+  Every role check is the existing resolver's check. No tool reads Prisma. Add a document to
+  `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
+- **The token's household is pinned** on `requestCache.householdId` (`mcpContext`). The pin
+  holds only because the MCP runs only queries.
+- **The rate limit is per process**, like the live event bus: move it to a shared store
+  before a second Railway instance.
+
 ## Project Structure
 
 ```
