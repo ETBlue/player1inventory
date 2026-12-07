@@ -103,7 +103,15 @@ function data(): ShoppingData {
       allCarts: [{ id: 'loc_home:costco' }, { id: 'loc_office:costco' }, { id: 'loc_home:no-vendor' }],
       allCartItems: [
         { id: 'c1', cartId: 'loc_home:costco', itemId: 'tea', quantity: 1 },
-        { id: 'c2', cartId: 'loc_home:no-vendor', itemId: 'milk', quantity: 2 },
+        {
+          id: 'c2',
+          cartId: 'loc_home:no-vendor',
+          itemId: 'milk',
+          quantity: 2,
+          addedAt: '2026-12-07T09:00:00.000Z',
+          updatedAt: '2026-12-07T10:00:00.000Z',
+          addedBy: { userId: 'user_mia', displayName: 'Mia', deleted: false },
+        },
         // Another location's cart: not counted in `inCart` here.
         { id: 'c3', cartId: 'loc_office:costco', itemId: 'milk', quantity: 7 },
       ],
@@ -138,7 +146,15 @@ describe('get_shopping_needs, without vendorId', () => {
       unit: { en: 'pack', tw: '包' },
       // Only this location's carts: 2, not 2 + 7.
       inCart: 2,
-      carts: [{ vendor: null, quantity: 2 }],
+      carts: [
+        {
+          vendor: null,
+          quantity: 2,
+          addedBy: { id: 'user_mia', name: 'Mia', deleted: false },
+          addedAt: '2026-12-07T09:00:00.000Z',
+          updatedAt: '2026-12-07T10:00:00.000Z',
+        },
+      ],
       packageSize: null,
       vendors: [{ id: 'costco', names: { en: 'Costco' } }],
       lastCheckedAt: '2026-12-07T11:00:00.000Z',
@@ -250,17 +266,21 @@ describe('get_shopping_needs, with vendorId', () => {
     expect(answer.inThisCart.map((n) => n.itemId)).toEqual(['tea'])
     const soy = answer.lowSoldHereNotInCart.find((n) => n.itemId === 'soy')
     expect(soy?.inCart).toBe(6)
+    // The rows have no times and no "added by": every entry says null.
+    const none = { addedBy: null, addedAt: null, updatedAt: null }
     expect(soy?.carts).toEqual([
-      { vendor: { id: 'zz_aeon', names: { en: 'Aeon' } }, quantity: 3 },
-      { vendor: { id: 'pxmart', names: { tw: '全聯' } }, quantity: 1 },
-      { vendor: null, quantity: 2 },
+      { vendor: { id: 'zz_aeon', names: { en: 'Aeon' } }, quantity: 3, ...none },
+      { vendor: { id: 'pxmart', names: { tw: '全聯' } }, quantity: 1, ...none },
+      { vendor: null, quantity: 2, ...none },
     ])
     // The sum of carts is inCart, for every line.
     for (const line of [...answer.inThisCart, ...answer.lowSoldHereNotInCart, ...answer.lowNoVendorSet]) {
       expect(line.carts.reduce((sum, c) => sum + c.quantity, 0)).toBe(line.inCart)
     }
     // tea is in this cart: its carts name costco.
-    expect(answer.inThisCart[0]?.carts).toEqual([{ vendor: { id: 'costco', names: { en: 'Costco' } }, quantity: 1 }])
+    expect(answer.inThisCart[0]?.carts).toEqual([
+      { vendor: { id: 'costco', names: { en: 'Costco' } }, quantity: 1, ...none },
+    ])
     // eggs is in no cart: an empty array.
     expect(answer.lowNoVendorSet[0]?.carts).toEqual([])
   })

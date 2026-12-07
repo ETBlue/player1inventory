@@ -150,8 +150,52 @@ export interface ItemQueryRow extends UnitFields {
   consumeAmount: number
 }
 
+/** One cart row as `documents.ts` selects it. */
+export interface CartItemQueryRow {
+  id: string
+  cartId: string
+  itemId: string
+  quantity: number
+  // Optional in this type only so small test fixtures may leave them out;
+  // the query always selects them. Missing reads as null.
+  addedAt?: string | null
+  updatedAt?: string | null
+  addedBy?: { userId: string; displayName: string; deleted: boolean } | null
+}
+
 /** The carts and cart rows as `documents.ts` selects them. */
 export interface CartsQueryResult {
   allCarts: { id: string }[]
-  allCartItems: { id: string; cartId: string; itemId: string; quantity: number }[]
+  allCartItems: CartItemQueryRow[]
+}
+
+/**
+ * The person who added a cart row, in a tool answer. `deleted` is true when
+ * the account is deleted; the name is then the stored one.
+ */
+export interface CartAdder {
+  id: string
+  name: string
+  deleted: boolean
+}
+
+/** Who added a cart row and when (2026-12-07). Null times: the row is older than that. */
+export interface CartRowOrigin {
+  addedBy: CartAdder | null
+  addedAt: string | null
+  updatedAt: string | null
+}
+
+/**
+ * Who added a cart row and when. `addedBy` is null when the person's
+ * account row is gone. A null time means "unknown": the row was not
+ * written since the times were added (2026-12-07).
+ */
+export function cartRowOrigin(row: CartItemQueryRow): CartRowOrigin {
+  const by = row.addedBy ?? null
+  return {
+    addedBy: by === null ? null : { id: by.userId, name: by.displayName, deleted: by.deleted },
+    addedAt: row.addedAt ?? null,
+    updatedAt: row.updatedAt ?? null,
+  }
 }

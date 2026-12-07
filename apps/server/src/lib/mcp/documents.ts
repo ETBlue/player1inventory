@@ -31,10 +31,13 @@ export const ITEMS = parse(`query McpItems {
   }
 }`)
 
-/** Every cart and cart row at the locations the person holds a role on. */
+/**
+ * Every cart and cart row at the locations the person holds a role on, with
+ * who added each row and when (2026-12-07).
+ */
 export const CARTS = parse(`query McpCarts {
   allCarts { id }
-  allCartItems { id cartId itemId quantity }
+  allCartItems { id cartId itemId quantity addedAt updatedAt addedBy { userId displayName deleted } }
 }`)
 
 /** The stock rows of one location. */

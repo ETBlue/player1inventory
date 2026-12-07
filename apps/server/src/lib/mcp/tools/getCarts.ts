@@ -2,7 +2,9 @@ import { isBeingBought, type LocalizedNames, parseCartId } from '@p1i/types'
 import { CARTS, HOUSEHOLD, ITEMS, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
+  type CartRowOrigin,
   type CartsQueryResult,
+  cartRowOrigin,
   type HouseholdRow,
   type ItemQueryRow,
   type LocationRow,
@@ -31,13 +33,18 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   (`packageSize` in `shared.ts`). Always present, `null` like `vendor`.
 //   An empty `unit: {}` means the item has no package unit saved; that is
 //   the data, and no unit is made up for it.
+// - `addedBy` = the person who put the row in the cart (`{ id, name,
+//   deleted }`), or null when their account row is gone. A later add by
+//   another person merges into the row and does not change it.
+// - `addedAt` / `updatedAt` = when the row was made / last changed, ISO 8601.
+//   Null = unknown: the row is older than these times (added 2026-12-07).
 
 export interface GetCartsInput {
   locationId?: string
   vendorId?: string
 }
 
-export interface CartLine {
+export interface CartLine extends CartRowOrigin {
   itemId: string
   names: LocalizedNames
   quantity: number
@@ -82,6 +89,7 @@ export function shapeCarts(data: CartsData, input: GetCartsInput): GetCartsAnswe
         quantity: row.quantity,
         unit: namesMap(item?.packageUnitNames),
         packageSize: item ? packageSize(item) : null,
+        ...cartRowOrigin(row),
       })
     }
     if (lines.length === 0) continue

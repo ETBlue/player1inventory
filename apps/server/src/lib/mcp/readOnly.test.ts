@@ -88,7 +88,9 @@ vi.mock('../prisma.js', async () => {
   })
   const carts = createCartFake({
     carts: [{ id: 'loc_home:v_costco', locationId: 'loc_home', lastPurchasedAt: null }],
-    cartItems: [{ id: 'ci_1', cartId: 'loc_home:v_costco', itemId: 'milk', quantity: 2, userId: 'user_mia' }],
+    cartItems: [
+      { id: 'ci_1', cartId: 'loc_home:v_costco', itemId: 'milk', quantity: 2, userId: 'user_mia', addedAt: T, updatedAt: T },
+    ],
   })
 
   const client: Record<string, unknown> = {
@@ -166,7 +168,18 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
   it.each([
     ['list_locations', {}, (r: Record<string, unknown>) => expect(r.defaultLocationId).toBe('loc_home')],
     ['list_vendors', {}, (r: Record<string, unknown>) => expect(r.vendors).toEqual([{ id: 'v_costco', names: { en: 'Costco', tw: '好市多' } }])],
-    ['get_carts', {}, (r: Record<string, unknown>) => expect(JSON.stringify(r.carts)).toContain('"quantity":2')],
+    [
+      'get_carts',
+      {},
+      (r: Record<string, unknown>) => {
+        const carts = JSON.stringify(r.carts)
+        expect(carts).toContain('"quantity":2')
+        // Who added the line and when, through the real `CartItem` field
+        // resolvers (`setActiveHousehold` names the User row `user_mia`).
+        expect(carts).toContain('"addedBy":{"id":"user_mia","name":"user_mia","deleted":false}')
+        expect(carts).toContain('"addedAt":"2026-11-01T00:00:00.000Z"')
+      },
+    ],
     ['get_shopping_needs', { vendorId: 'v_costco' }, (r: Record<string, unknown>) => expect(JSON.stringify(r.inThisCart)).toContain('"itemId":"milk"')],
   ])('%s answers and writes nothing', async (name, args, check) => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
