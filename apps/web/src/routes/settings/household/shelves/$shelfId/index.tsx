@@ -1,12 +1,11 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
-import { Button } from '@/components/ui/button'
-import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
@@ -28,15 +27,15 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
 
 function ShelfInfoTab() {
   const { t } = useTranslation()
+  const formId = useId()
   const displayName = useDisplayName()
   const language = useAppLanguage()
   const { shelfId } = Route.useParams()
   const { data: shelf, isLoading } = useShelfQuery(shelfId)
   const updateShelf = useUpdateShelfMutation()
   const deleteShelf = useDeleteShelfMutation()
-  const { goBack } = useAppNavigation('/settings/household/shelves')
   const navigate = useNavigate()
-  const { registerDirtyState, registerSaveControl } = useShelfLayout()
+  const { registerDirtyState, registerSaveControl, saveSlot } = useShelfLayout()
   // A household member sees this page read only (households H5 task F.5)
   const { canEditCatalog, roleKnown } = usePermissions()
 
@@ -57,12 +56,20 @@ function ShelfInfoTab() {
   // nameError — required only when no language has a name (decision D5)
   const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
+  // The names just saved, until the stored shelf shows them. The page stays
+  // after Save (issue #540), and in cloud the shelf may be read again a
+  // moment after the save resolves; without this, Save would be on again
+  // for that moment. The same as the location page's `savedName`.
+  const [savedNames, setSavedNames] = useState<LocalizedNames | null>(null)
+  if (savedNames !== null && shelf && sameNames(rowNames(shelf), savedNames))
+    setSavedNames(null)
+
   // isDirty — compare current state vs saved shelf data. Every language
   // counts, so a change in the fold alone is unsaved too.
   const isDirty = useMemo(() => {
     if (!shelf) return false
-    return !sameNames(names, rowNames(shelf))
-  }, [names, shelf])
+    return !sameNames(names, savedNames ?? rowNames(shelf))
+  }, [names, shelf, savedNames])
 
   // Notify parent layout of dirty state
   useEffect(() => {
@@ -72,9 +79,10 @@ function ShelfInfoTab() {
   const canSave =
     !!shelf && canEditCatalog && !nameError && isDirty && !updateShelf.isPending
 
-  // The one save, for Save and for the unsaved-changes dialog. Answers
+  // The one save, for Save, Enter and the unsaved-changes dialog. Answers
   // whether it worked; a failure has shown its toast. It does not navigate:
-  // Save goes back after it (`handleSave`), the dialog goes where the user
+  // after Save or Enter the page stays (design guide, *Save in the top bar*;
+  // issue #540; before, Save went back), the dialog goes where the user
   // pressed (design 2026-11-25).
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
@@ -104,6 +112,8 @@ function ShelfInfoTab() {
       showSaveError(err)
       return false
     }
+    setSavedNames(saved.names)
+    setNames(saved.names)
     return true
   }
 
@@ -111,16 +121,18 @@ function ShelfInfoTab() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
-    void saveShelf().then((saved) => {
-      if (saved) goBack()
-    })
+    void saveShelf()
   }
 
   if (isLoading) return <LoadingSpinner />
   if (!shelf) return null
 
   return (
-    <form className="p-4 space-y-6 max-w-2xl mx-auto" onSubmit={handleSave}>
+    <form
+      id={formId}
+      className="p-4 space-y-6 max-w-2xl mx-auto"
+      onSubmit={handleSave}
+    >
       {roleKnown && !canEditCatalog && (
         <ReadOnlyNote
           className="px-0"
@@ -140,18 +152,18 @@ function ShelfInfoTab() {
         inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
       />
 
-      {/* Save and Delete: not for a household member */}
+      {/* Save (in the top bar) and Delete: not for a household member */}
       {canEditCatalog && (
         <>
-          <Button
-            type="submit"
-            className="mt-2 w-full"
-            variant="primary"
-            disabled={!!nameError || !isDirty || updateShelf.isPending}
+          <TopBarSaveButton
+            saveSlot={saveSlot}
+            // `type="submit"` for this form: Save and Enter both run
+            // `handleSave`. Enter needs a submit button tied to the form,
+            // and this form has more than one text field (the fold)
+            form={formId}
+            disabled={!canSave}
             isLoading={updateShelf.isPending}
-          >
-            {t('common.save')}
-          </Button>
+          />
 
           {/* Delete */}
           <DeleteButton

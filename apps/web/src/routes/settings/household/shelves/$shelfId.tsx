@@ -36,7 +36,7 @@ function ShelfDetailLayoutInner() {
   const router = useRouter()
   const { data: shelf } = useShelfQuery(shelfId)
   const { data: allShelves = [] } = useShelvesQuery()
-  const { isDirty, saveControl } = useShelfLayout()
+  const { isDirty, saveControl, setSaveSlot } = useShelfLayout()
   const { goBack } = useAppNavigation('/settings/household/shelves')
 
   const guard = useDetailLeaveGuard({ isDirty, goBack })
@@ -98,6 +98,13 @@ function ShelfDetailLayoutInner() {
                   : t('settings.shelves.type.selection')}
               </Badge>
             )}
+            {/* The Info tab's Save (design guide, *Patterns › Forms*,
+                *Save in the top bar*; issue #540). The Info form portals
+                it into this element; the other tabs leave it empty.
+                Before the tab links, so the tabs do not move when the
+                person switches tab. `contents`, so an empty slot adds no
+                flex gap. */}
+            <div ref={setSaveSlot} className="contents" />
             <div className="flex items-center -my-2">
               <Link
                 to="/settings/household/shelves/$shelfId"

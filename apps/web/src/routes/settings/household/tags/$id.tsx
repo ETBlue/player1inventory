@@ -30,7 +30,7 @@ function TagDetailLayoutInner() {
   const router = useRouter()
   const { data: tags = [] } = useTags()
   const tag = tags.find((tag) => tag.id === id)
-  const { isDirty, saveControl } = useTagLayout()
+  const { isDirty, saveControl, setSaveSlot } = useTagLayout()
   const { goBack } = useAppNavigation('/settings/household/tags')
 
   const guard = useDetailLeaveGuard({ isDirty, goBack })
@@ -68,33 +68,42 @@ function TagDetailLayoutInner() {
         icon={<Tags className="h-4 w-4 text-foreground-muted" />}
         onBack={guard.back}
         toolbarEnd={
-          <div className="flex items-center -my-2">
-            <Link
-              to="/settings/household/tags/$id"
-              params={{ id }}
-              activeOptions={{ exact: true }}
-              aria-label={t('settings.tags.tabs.info')}
-              className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
-              activeProps={{ className: 'border-foreground-muted' }}
-              onClick={(e) =>
-                guard.onTabClick(e, `/settings/household/tags/${id}`)
-              }
-            >
-              <Info className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/settings/household/tags/$id/items"
-              params={{ id }}
-              aria-label={t('settings.tags.tabs.items')}
-              className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
-              activeProps={{ className: 'border-foreground-muted' }}
-              onClick={(e) =>
-                guard.onTabClick(e, `/settings/household/tags/${id}/items`)
-              }
-            >
-              <ListTodo className="h-4 w-4" />
-            </Link>
-          </div>
+          <>
+            {/* The Info tab's Save (design guide, *Patterns › Forms*,
+                *Save in the top bar*; issue #540). The Info form portals
+                it into this element; the other tabs leave it empty.
+                Before the tab links, so the tabs do not move when the
+                person switches tab. `contents`, so an empty slot adds no
+                flex gap. */}
+            <div ref={setSaveSlot} className="contents" />
+            <div className="flex items-center -my-2">
+              <Link
+                to="/settings/household/tags/$id"
+                params={{ id }}
+                activeOptions={{ exact: true }}
+                aria-label={t('settings.tags.tabs.info')}
+                className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
+                activeProps={{ className: 'border-foreground-muted' }}
+                onClick={(e) =>
+                  guard.onTabClick(e, `/settings/household/tags/${id}`)
+                }
+              >
+                <Info className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/settings/household/tags/$id/items"
+                params={{ id }}
+                aria-label={t('settings.tags.tabs.items')}
+                className="px-3 py-4 -mb-[2px] border-b-2 border-accessory-default hover:bg-background-base transition-colors"
+                activeProps={{ className: 'border-foreground-muted' }}
+                onClick={(e) =>
+                  guard.onTabClick(e, `/settings/household/tags/${id}/items`)
+                }
+              >
+                <ListTodo className="h-4 w-4" />
+              </Link>
+            </div>
+          </>
         }
       >
         <Outlet key={router.state.location.pathname} />

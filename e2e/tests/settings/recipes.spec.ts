@@ -441,17 +441,27 @@ test('user can edit recipe name on Info tab', async ({ page, baseURL }) => {
   // When: navigate to detail page (Info tab is default)
   await detail.navigateTo(recipeId)
 
-  // And: change name to "Waffles" and save
+  // And: change name to "Waffles" and save with Save in the top bar
   await detail.fillName('Waffles')
   await detail.clickSave()
 
-  // Wait for goBack() navigation to complete (save triggers goBack which leaves the detail page)
-  await page.waitForURL((url) => !url.pathname.endsWith(`/${recipeId}`))
+  // Then: the page stays, and Save is off again once the save is done
+  // (issue #540; before, Save went back)
+  await detail.expectSaveDone()
+  expect(new URL(page.url()).pathname).toContain(recipeId)
 
-  // Then: re-navigate to detail to verify persistence
+  // When: rename again and press Enter in the name field
+  await detail.fillName('Waffles Qx')
+  await expect(detail.saveButton()).toBeEnabled()
+  await page.getByLabel('Name', { exact: true }).press('Enter')
+  await detail.expectSaveDone()
+
+  // Then: a fresh load shows the last name
   await detail.navigateTo(recipeId)
   await page.waitForURL((url) => url.pathname.includes(recipeId))
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Waffles')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+    'Waffles Qx',
+  )
 })
 
 test.describe('recipe item count after item assignment', () => {

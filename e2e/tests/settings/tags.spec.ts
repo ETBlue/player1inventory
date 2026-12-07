@@ -253,16 +253,27 @@ test('user can edit tag name and type on Info tab', async ({
   // And: change the type to "Dairy"
   await detail.selectType('Dairy')
 
-  // And: save
+  // And: save with Save in the top bar (issue #540)
   await detail.clickSave()
 
-  // Then: the page navigates away after save (goBack navigates to previous page or home)
-  // Wait for navigation to complete, then navigate directly back to verify saved data
-  await page.waitForURL((url) => !url.pathname.includes(tagId))
-  await detail.navigateTo(tagId)
+  // Then: the page stays, and Save is off again once the save is done
+  await detail.expectSaveDone()
+  expect(new URL(page.url()).pathname).toContain(tagId)
 
-  // The Name field shows "Turkey"
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Turkey')
+  // When: rename again and press Enter in the name field
+  await detail.fillName('Turkey Qx')
+  await expect(detail.saveButton()).toBeEnabled()
+  await page.getByLabel('Name', { exact: true }).press('Enter')
+
+  // Then: Enter saved too, and the page stays
+  await detail.expectSaveDone()
+
+  // And: a fresh load shows the last name and the new type
+  await detail.navigateTo(tagId)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+    'Turkey Qx',
+  )
+  await expect(page.getByLabel('Tag Type')).toHaveText(/dairy/i)
 })
 
 test('user can assign and unassign an item on Items tab', async ({

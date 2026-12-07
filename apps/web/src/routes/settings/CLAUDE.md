@@ -94,15 +94,38 @@ recipe and shelf detail layouts (`settings/household/{tags,vendors,recipes}/$id.
 edits, by a tab or Back: **Cancel** (`neutral-outline`), **Discard** (`destructive-outline`),
 **Save** (`primary`).
 
-- **The dialog's Save goes where the user pressed. The page's own Save still goes back.**
-  So the "go back" step moved OUT of the save: the three InfoForms call `onSaved` (the
-  page passes `goBack`) only after their own Save, and the shelf page's `handleSave` calls
-  `goBack()` after `saveShelf()` answers `true`. The dialog uses the form's `SaveControl`
-  (`hooks/useSaveControl.ts`), which runs the same `submit()` and never navigates.
+- **The dialog's Save goes where the user pressed. The page's own Save stays** (since
+  2026-12-07, issue #540; from 2026-11-25 to then the page's own Save went back, through
+  `onSaved={goBack}` and the shelf page's `handleSave`). The three InfoForms still take
+  `onSaved`, called only after their own Save; the pages no longer pass it. The dialog
+  uses the form's `SaveControl` (`hooks/useSaveControl.ts`), which runs the same
+  `submit()` and never navigates.
 - Save is off while the name is empty (the field error) or a save runs. A failed save shows
   the usual `showSaveError` toast and the dialog stays open.
 - Tests: `settings/household/unsavedDialogSave.cloud.test.tsx`, 6 tests × the 4 pages (the
   tab, Back, a held write, a failed write, an empty name, Cancel and Discard).
+
+### Save in the top bar on the detail pages (since 2026-12-07, issue #540)
+
+The Info tab of a tag, vendor, recipe and shelf page has its Save in the top bar (row 1),
+like the item page and the location page (design guide, *Patterns › Forms*, *Save in the
+top bar*). Before, a full-width Save sat under the form and went back after a save.
+
+| Rule | Detail |
+|---|---|
+| Where | each layout (`{tags,vendors,recipes}/$id.tsx`, `shelves/$shelfId.tsx`) renders an empty slot, `<div ref={setSaveSlot} className="contents" />`, in `toolbarEnd`, BEFORE the tab links (after the shelf type badge). The tab links stay at the right edge, so they do not move when the person switches tab. The Info tab portals `TopBarSaveButton` into it; the other tabs leave it empty |
+| The slot | `saveSlot` / `setSaveSlot` on `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the same pair as `useItemLayout`) |
+| The forms | `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` take `saveSlot?`. With it, Save is portalled to the top bar and the form has no Save of its own. Without it (the Add Tag dialog, tests, stories), the old full-width Save stays |
+| Enter | `TopBarSaveButton` gets the form's id (`form`, from `useId()`), so it is `type="submit"` for the form. Each form has more than one text field (the **Other languages** fold), and a browser submits on Enter only when the form has a submit button; a portalled button counts only through the `form` attribute. user-event does NOT see such a button (it looks only inside the `<form>`), so Enter is checked in E2E, not in Vitest |
+| Off | the form's `canSave`: nothing changed, the name is empty (the field error), or a save runs (it spins). A household `member` gets no Save |
+| After a Save | the page stays and Save is off again. So each form moves its "saved" baseline on a save: `TagInfoForm` now also moves the type and parent baselines (they never moved before, hidden by the old go-back); `VendorInfoForm` keeps its own `saved` map instead of comparing with the `vendor` prop; the shelf page keeps `savedNames` until the stored shelf shows them (like the location page's `savedName`) |
+| Leave with changes | unchanged: `useDetailLeaveGuard` and `UnsavedChangesDialog` (above) |
+
+Tests: `tags/$id.test.tsx`, `vendors/$id.test.tsx`, `recipes/$id.test.tsx`,
+`shelves/$shelfId/index.test.tsx` (Save in row 1, page stays, Save off after a save; a
+save whose list is not read again for vendor and shelf; a type change for tag), the
+`InTopBar` stories of the three forms. E2E: `e2e/tests/settings/{tags,vendors,recipes,shelves}.spec.ts`
+(Save, then Enter, page stays).
 
 ### The entity switcher in the title of a detail page (since 2026-12-05)
 

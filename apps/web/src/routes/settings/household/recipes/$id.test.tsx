@@ -188,7 +188,10 @@ describe('Recipe Detail - Info Tab', () => {
 
     // Then the Save button is disabled when form is clean
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
     })
   })
 
@@ -226,43 +229,46 @@ describe('Recipe Detail - Info Tab', () => {
     })
   })
 
-  it('user can navigate back after saving recipe name', async () => {
+  // Issue #540: Save is in the top bar (design guide, *Save in the top
+  // bar*), and the page stays after it. Before, Save was at the end of the
+  // form and went back to the list.
+  it('user can save the recipe with Save in the top bar and stays on the page', async () => {
     const user = userEvent.setup()
 
-    // Given a recipe
+    // Given a recipe, opened from the recipes list
     const recipe = await createRecipe({ name: 'Test Recipe' })
-
-    // And navigation history exists (user came from recipes list page)
-    // Note: Include only the previous page, the current page will be added by useAppNavigation
     sessionStorage.setItem(
       'app-navigation-history',
       JSON.stringify(['/settings/household/recipes']),
     )
-
     renderInfoTab(recipe.id)
+    const nameInput = await screen.findByLabelText(/^name$/i)
 
-    await waitFor(() => {
-      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
-    })
+    // Then the one Save is in the top bar (row 1), and off
+    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton.closest('[data-toolbar-row="row1"]')).not.toBeNull()
+    expect(saveButton).toBeDisabled()
 
-    // When user changes recipe name
-    const nameInput = screen.getByLabelText(/^name$/i)
+    // When the user changes the name and presses Save
     await user.clear(nameInput)
     await user.type(nameInput, 'Updated Recipe')
-
-    // And saves the form
-    const saveButton = screen.getByRole('button', { name: /save/i })
+    expect(saveButton).toBeEnabled()
     await user.click(saveButton)
 
-    // Then navigates back to previous page (recipes list)
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: /recipes/i }),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByRole('button', { name: /new recipe/i }),
-      ).toBeInTheDocument()
+    // Then the recipe is saved, the page stays, and Save is off again
+    await waitFor(async () => {
+      expect((await db.recipes.get(recipe.id))?.name).toBe('Updated Recipe')
     })
+    await waitFor(() => {
+      const save = screen.getByRole('button', { name: /save/i })
+      // Off, and not only because the save is still running
+      expect(save.querySelector('.animate-spin')).toBeNull()
+      expect(save).toBeDisabled()
+    })
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Updated Recipe')
+    expect(
+      screen.queryByRole('button', { name: /new recipe/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('user does not see discard dialog after discarding and returning to Info tab', async () => {

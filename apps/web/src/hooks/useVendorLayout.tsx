@@ -15,6 +15,15 @@ interface VendorLayoutContextValue {
    */
   saveControl: SaveControl | null
   registerSaveControl: RegisterSaveControl
+  /**
+   * The place in the top bar where the Info form's Save goes (design guide,
+   * *Patterns › Forms*, *Save in the top bar*; issue #540). The layout
+   * renders it and registers it with `setSaveSlot`; the Info tab portals its
+   * Save there (`TopBarSaveButton`). `null` until the top bar has mounted.
+   * The other tabs leave it empty.
+   */
+  saveSlot: HTMLElement | null
+  setSaveSlot: (element: HTMLElement | null) => void
 }
 
 const VendorLayoutContext = createContext<VendorLayoutContextValue | null>(null)
@@ -26,6 +35,7 @@ export function VendorLayoutProvider({
 }) {
   const [isDirty, setIsDirty] = useState(false)
   const { saveControl, registerSaveControl } = useSaveControlState()
+  const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
 
   const registerDirtyState = useCallback((dirty: boolean) => {
     setIsDirty(dirty)
@@ -38,6 +48,8 @@ export function VendorLayoutProvider({
         registerDirtyState,
         saveControl,
         registerSaveControl,
+        saveSlot,
+        setSaveSlot,
       }}
     >
       {children}

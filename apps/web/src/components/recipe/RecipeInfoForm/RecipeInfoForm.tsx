@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
@@ -51,6 +52,16 @@ interface RecipeInfoFormProps {
    * there is no Save button.
    */
   readOnly?: boolean
+  /**
+   * Where Save goes (design guide, *Patterns › Forms*, *Save in the top
+   * bar*; issue #540).
+   *
+   * - Left out: a full-width Save at the end of the form (dialogs).
+   * - An element: the detail page's top bar slot. Save is portalled there
+   *   (`TopBarSaveButton`), and the form has no Save of its own.
+   * - `null`: the top bar has not mounted yet, so no Save shows.
+   */
+  saveSlot?: HTMLElement | null
 }
 
 export function RecipeInfoForm({
@@ -62,8 +73,10 @@ export function RecipeInfoForm({
   onSaved,
   onSaveControlChange,
   readOnly = false,
+  saveSlot,
 }: RecipeInfoFormProps) {
   const { t } = useTranslation()
+  const formId = useId()
   const language = useAppLanguage()
   // The whole name map: the app-language field and the "Other languages"
   // fold both edit it (catalog names, plan task F.2). `initialValue` fills
@@ -121,7 +134,7 @@ export function RecipeInfoForm({
   }
 
   return (
-    <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
         id="recipe-name"
         label={t('common.nameLabel')}
@@ -132,7 +145,18 @@ export function RecipeInfoForm({
         inputClassName="capitalize"
         error={nameError}
       />
-      {!readOnly && (
+      {!readOnly && saveSlot !== undefined && (
+        <TopBarSaveButton
+          saveSlot={saveSlot}
+          // `type="submit"` for this form: Save and Enter both run
+          // `handleSubmit`. Enter needs a submit button tied to the form,
+          // and this form has more than one text field (the fold)
+          form={formId}
+          disabled={!canSave}
+          isLoading={!!isPending}
+        />
+      )}
+      {!readOnly && saveSlot === undefined && (
         <Button
           type="submit"
           disabled={!!nameError || !isDirty || !!isPending}

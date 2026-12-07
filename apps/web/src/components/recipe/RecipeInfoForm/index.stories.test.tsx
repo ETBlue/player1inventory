@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
 
-const { Default, WithValidationError, Dirty, Saving, ReadOnly } =
+const { Default, WithValidationError, Dirty, Saving, ReadOnly, InTopBar } =
   composeStories(stories)
 
 describe('RecipeInfoForm stories smoke tests', () => {
@@ -31,5 +31,13 @@ describe('RecipeInfoForm stories smoke tests', () => {
     render(<ReadOnly />)
     expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
+  })
+
+  it('InTopBar renders the one Save in the top bar, off until a change', async () => {
+    render(<InTopBar />)
+    const save = await screen.findByRole('button', { name: 'Save' })
+    expect(save.closest('[data-toolbar-row="row1"]')).not.toBeNull()
+    expect(save).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: /save/i })).toHaveLength(1)
   })
 })
