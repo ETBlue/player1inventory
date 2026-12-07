@@ -67,8 +67,12 @@ export const HouseholdsLoading: Story = {
 export const TokenShownOnce: Story = {
   play: async () => {
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Name'), 'Claude Code')
-    await user.click(screen.getByRole('button', { name: 'Create' }))
-    await screen.findByLabelText('Your token')
+    // EN or TW, so the story works with the locale toolbar too
+    await user.type(
+      await screen.findByLabelText(/^(Name|名稱)$/),
+      'Claude Code',
+    )
+    await user.click(screen.getByRole('button', { name: /^(Create|建立)$/ }))
+    await screen.findByLabelText(/^(Your token|你的權杖)$/)
   },
 }

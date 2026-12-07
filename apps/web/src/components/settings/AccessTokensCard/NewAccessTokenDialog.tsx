@@ -133,16 +133,14 @@ export function NewAccessTokenDialog({
       >
         <DialogHeader>
           <DialogTitle>{t('settings.account.tokens.dialog.title')}</DialogTitle>
-          {plainToken && (
-            <DialogDescription>
-              {t('settings.account.tokens.dialog.copyNow')}
-            </DialogDescription>
-          )}
         </DialogHeader>
         {plainToken ? (
           <>
             <DialogMain>
               <div className="space-y-4">
+                <DialogDescription className="font-medium text-foreground-default">
+                  {t('settings.account.tokens.dialog.copyNow')}
+                </DialogDescription>
                 <div className="space-y-2">
                   <Label htmlFor={tokenId}>
                     {t('settings.account.tokens.dialog.tokenLabel')}
@@ -156,7 +154,7 @@ export function NewAccessTokenDialog({
                     onFocus={(e) => e.currentTarget.select()}
                   />
                   {/* An `<output>` has the role `status`, so it is announced. */}
-                  <output className="block min-h-5 text-sm">
+                  <output className="block text-sm empty:hidden">
                     {copyState === 'copied' &&
                       t('settings.account.tokens.dialog.copied')}
                     {copyState === 'failed' &&
