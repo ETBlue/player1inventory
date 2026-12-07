@@ -102,6 +102,34 @@ packages and `unit` is the package unit. `packageSize` says how big one package 
 - `unit: {}` on a cart line means the item has no package unit saved. That is the data.
   The tool does not make up a unit.
 
+**`get_carts` and `get_shopping_needs`: who added a line, and when** (later on 2026-12-07,
+branch `feature/mcp-cart-added-by`). The owner fills carts for another member, whose agent
+reads them. Each `get_carts` line, and each entry of `get_shopping_needs`' `carts`, now has:
+
+```json
+{ "addedBy": { "id": "user_2x…", "name": "Mia", "deleted": false },
+  "addedAt": "2026-12-07T09:00:00.000Z", "updatedAt": "2026-12-07T10:30:00.000Z" }
+```
+
+| Field | Meaning |
+|---|---|
+| `addedBy` | the person who made the row (`CartItem.userId`). A later add by another person merges into the row and does not change it. `deleted: true` for a deleted account (the stored name, owner decision O35-A). `null` when the person's `User` row is gone |
+| `addedAt` | when the row was made. Kept on a merge-add |
+| `updatedAt` | when the row last changed: made, added to, amount changed, imported |
+| `null` time | unknown: the row was not written since the migration `20261210000000_cart_item_times`. Existing rows were NOT backfilled, on purpose |
+
+| Part | Where |
+|---|---|
+| columns | `CartItem.addedAt`, `CartItem.updatedAt`, both `DateTime?`, no default (`schema.prisma`) |
+| writers | `addToCart`, `updateCartItem` (`cart.resolver.ts`), `bulkCreateCartItems`, `bulkUpsertCartItems` (`import.resolver.ts`). Each writes the times itself, not with `@updatedAt`, so the fakes see the same writes. A backup holds no times (`CartItemInput`), so an import gives a new row now |
+| GraphQL | `CartItem.addedBy: CartItemAdder` (`userId`, `displayName`, `deleted`, `isMe`), `addedAt: String`, `updatedAt: String`. Additive; the web does not select them yet |
+| one `User` read per list | `accountNameOf` (`lib/accountNameBatch.ts`): the field resolvers of one list share one `accountNamesOf` read, kept on `requestCache.accountNames` |
+| MCP | `McpCarts` selects the three fields; `cartRowOrigin` in `lib/mcp/shared.ts` shapes them |
+
+In `get_shopping_needs` one `carts` entry is one row, because a cart holds one row per item
+(`@@unique([cartId, itemId])`). If two rows ever arrived for one cart, the amounts add up and
+the first row's person and times stay.
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM
