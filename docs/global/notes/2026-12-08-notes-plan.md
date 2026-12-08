@@ -36,8 +36,8 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | 🔄 built, PR open (2026-12-08); `verify:migration` owed |
-| 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | 🔲 |
+| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | ✅ merged into `develop` (#561, `337acaeb`), not deployed; `verify:migration` owed |
+| 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | 🔄 built, PR open (2026-12-08); `verify:migration` owed |
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | 🔲 |
 | 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | 🔲 |
 | 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔲 |
@@ -216,7 +216,7 @@ the old web (which sends `note`) still works on the new server.
 
 Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 
-**Task 2.1 — `noteTargetKey` and friends in `@p1i/types`** 🔲
+**Task 2.1 — `noteTargetKey` and friends in `@p1i/types`** ✅
 
 | | |
 |---|---|
@@ -224,7 +224,7 @@ Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 | Test first | `apps/server/src/lib/noteTarget.test.ts`: round trips for all seven key shapes; a vendor id containing `:` (`vendor:a:b`) round-trips; `noteTargetOfCart('loc1:no-vendor')` → `{ kind: 'vendor', id: null }`; `noteTargetOfGroup('shelf', 'unsorted')` → `{ kind: 'shelf', id: null }` |
 | Mutation | split on the LAST colon in `parseNoteTarget` → the `vendor:a:b` case goes red |
 
-**Task 2.2 — the `LocationNote` model** 🔲
+**Task 2.2 — the `LocationNote` model** ✅
 
 | | |
 |---|---|
@@ -233,14 +233,14 @@ Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 | Assert | insert a location note and a vendor note; a second row with the same `(locationId, targetKey)` fails with the unique error; deleting the vendor removes its note; deleting the location removes the rest |
 | Run | `prisma generate`, `e2e:db:migrate`. **`verify:migration` owed to the main session** |
 
-**Task 2.3 — the shared fake** 🔲
+**Task 2.3 — the shared fake** ✅
 
 | | |
 |---|---|
 | Files | `apps/server/src/test/locationNoteFake.ts` (or a `locationNote` key in `shoppingFake`; pick one and say why). Models: `findUnique({ where: { locationId_targetKey } })`, `upsert`, `delete`, `deleteMany` (by `location: { householdId }`, by `vendorId`/`shelfId`/`recipeId`), `findMany({ where: { locationId } })`; raises `P2002` on a taken key; throws on unknown `where` keys; returns copies; the cascades when the fake's vendor/shelf/recipe/location rows are deleted (or the tests delete the notes the way Postgres would, and say so) |
 | Test first | `locationNoteFake.test.ts`: `P2002`; an unknown `where` key throws; a returned row is a copy |
 
-**Task 2.4 — `PersonRef`** 🔲
+**Task 2.4 — `PersonRef`** ✅
 
 | | |
 |---|---|
@@ -248,7 +248,7 @@ Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 | Check | `git grep -n CartItemAdder` finds only docs of history after the change; `pnpm codegen` (through `pnpm gate:build`) passes |
 | Test | the #559 tests (`cart-item-times.resolver.test.ts`) pass unchanged. No mutation: a rename |
 
-**Task 2.5 — `locationNotes` and `setLocationNote`** 🔲
+**Task 2.5 — `locationNotes` and `setLocationNote`** ✅
 
 | | |
 |---|---|
@@ -258,7 +258,7 @@ Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 | Test first | new `locationNote.resolver.test.ts` (T17 fixture: notes at location A and B for the same vendor, and a shelf note at A): viewer reads A's notes only (not B's); viewer write → `FORBIDDEN`; participant and organizer write; no role → `FORBIDDEN`; another household's vendor → `FORBIDDEN`; a missing vendor → `BAD_USER_INPUT`; `baseUpdatedAt` stale → `NOTE_CHANGED`; same text → no write, no publish; `''` → deleted, returns `null`; the No vendor note (`id: null`); `P2002` → `NOTE_CHANGED`; `updatedAt` is ISO |
 | Mutation | drop the participant check → the viewer-write test goes red; drop `requireCatalogIds` → the other-household test goes red; drop the `baseUpdatedAt` compare → the stale test goes red; `findMany` without `locationId` → "A's notes only" goes red |
 
-**Task 2.6 — the live kind `NOTE`** 🔲
+**Task 2.6 — the live kind `NOTE`** ✅
 
 | | |
 |---|---|
@@ -266,7 +266,7 @@ Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 | Test first | the live test: a participant's write publishes one `NOTE` event at that location; a same-text write publishes nothing; `shouldDeliver` gives a viewer at the location the event and a member with no role there nothing; `dataUpdatedAt` does not move |
 | Mutation | put `NOTE` in `DATA_KINDS` → the `dataUpdatedAt` test goes red; publish inside the transaction → (with the fake's commit order) the "after commit" test goes red, or drop the publish → the first test goes red |
 
-**Task 2.7 — checkout clears the note** 🔲
+**Task 2.7 — checkout clears the note** ✅
 
 | | |
 |---|---|
@@ -274,7 +274,7 @@ Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
 | Test first | `cart-checkout.resolver.test.ts`: equal → deleted and `NOTE` sent; different → kept, no `NOTE`; absent → kept; `CART_CHANGED` → kept (rolled back); the same vendor's note at ANOTHER location is never touched |
 | Mutation | drop the `updatedAt` compare → "different → kept" goes red; delete by vendor only (no location) → the other-location note goes red |
 
-**Task 2.8 — delete paths and `emptyHouseholdWhere` (notes)** 🔲
+**Task 2.8 — delete paths and `emptyHouseholdWhere` (notes)** ✅
 
 | | |
 |---|---|
@@ -594,3 +594,14 @@ the design's G8 and status; `docs/INDEX.md` (✅).
 | Task 1.3: "one test per model in its existing resolver test file" | Most of those files use call recorders (`vi.fn`), which cannot show "absent keeps the stored value" | One table-driven file, `descriptions.resolver.test.ts`, on the stateful fakes (`ownedRowFake`, `householdWorld`), like `catalog-names.resolver.test.ts`. The item mirror has its own file, `item-description.resolver.test.ts` |
 | Task 1.6: `logItemNoteUse(ctx, how)` prints the operation name | `ctx` has no operation name; it is on the resolver's `info` | `logItemNoteUse(ctx, how, info)`. `op=anonymous` when the operation has no name |
 | Task 1.3: the `Household` answer gets `description` | `householdAnswer` (`ownership.resolver.ts`) builds every `Household` answer from a fixed key list, and six resolvers select the row's columns by hand | `description` is a REQUIRED key of `householdAnswer`, so `tsc` makes every one of the six selects read it. Otherwise a `setStockFreshDays` answer would say `description: null` and overwrite the web cache |
+
+## What the plan got wrong (found while building PR 2, 2026-12-08)
+
+| The plan said | What is true | What PR 2 did |
+|---|---|---|
+| Task 2.1: `notes.ts` uses `parseCartId` | `parseCartId` lived in `packages/types/src/index.ts`, which re-exports `notes.ts`: an import cycle | `cartIdFor` and `parseCartId` moved to `packages/types/src/cartId.ts` (re-exported by `index.ts`, no caller changed) |
+| Task 2.5: one transaction "else `upsert`" | Prisma's `upsert` on a unique key can run as `INSERT … ON CONFLICT DO UPDATE`. Then the loser of two writes that both passed the `baseUpdatedAt` read overwrites the winner with no error, which breaks L9 | A change is `updateMany({ where: { id, updatedAt } })`, a clear the same `deleteMany`, a first note a `create`. 0 rows, or `P2002` on the create, is `NOTE_CHANGED`. A test (a write that loses a race after the read) and a mutation (update without `updatedAt`) pin it |
+| Task 2.3: the fake models `upsert`, `delete`, `deleteMany`, `findUnique`, `findMany` | The resolver writes with `create`, `updateMany`, `deleteMany` (see the row above) | `locationNoteFake.ts` models `findUnique` (compound key only), `findMany`, `create` (P2002, P2003), `updateMany`, `deleteMany`, and is part of `householdWorld` (rollback, location and household cascades). `forgetTargets` is the vendor, shelf and recipe cascade for a test that deletes one. A file of its own, not a key in `shoppingFake`: the world must roll it back |
+| Task 2.8: `deleteHouseholdData` gets the delete, and `purge-coverage.test.ts` must list `locationNote` | `purge-coverage.test.ts` checks EVERY schema model in BOTH purge paths. The `/e2e/cleanup` SQL must delete it too, and four lists count it | Also changed: `lib/e2eCleanupSql.ts` (a `DELETE FROM "LocationNote"` right after the logs, 24 deletes), `CLEANUP_MODEL_KEYS` in `lib/e2eCleanup.ts` and `e2e/helpers/cloudTeardown.ts`, `e2eCleanup.test.ts`, `deleteHouseholdData.test.ts` (its table fake, 15 tables), `clearAllData.resolver.test.ts` (the delete order), `cleanup-endpoint.spec.ts` (seeds a note: it asks every count to be at least 1) and `e2e/CLAUDE.md` |
+| Task 2.8: `householdFake` models `notes: { none: {} }` | The notes live in the world's own store, not in `contents` | `HouseholdContents.locationNotes` is optional; the world passes its store; a `notes` filter on contents with no `locationNotes` throws |
+| Task 2.5: the five steps | Two inputs had no rule | A LOCATION target with an id is `BAD_USER_INPUT`; a `baseUpdatedAt` that is not a time is `BAD_USER_INPUT`. Task 2.7: a bad `clearNoteUpdatedAt` is `BAD_USER_INPUT` before anything is read |
