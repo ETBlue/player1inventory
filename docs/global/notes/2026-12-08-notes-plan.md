@@ -1,0 +1,586 @@
+# Descriptions and notes — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: use `superpowers:subagent-driven-development`
+> (recommended) or `superpowers:executing-plans` to carry out this plan task by task. Each PR
+> section is a checklist: tick a task in this file when its commit lands. Every subagent
+> brief must pass down the plain-English rule and the report shape of the root `CLAUDE.md`
+> (*Pull Requests and Agent Reports*), including **What the plan got wrong**, and the rule
+> that heavy commands run only through `pnpm gate:*`.
+
+**Goal:** Two kinds of text. A **description** says what a thing is (household, location,
+item, vendor, recipe, shelf, tag, tag type); the people who may edit the name edit it, in
+Settings only. A **note** is a short message for the people at a location (location,
+location × vendor = the cart note, location × shelf, location × recipe, plus the three
+"none" groups); location participants and organizers write it where they act. Both modes;
+the MCP reads both.
+
+**Architecture:** `description String?` columns on eight models (`Item.description` filled
+from `Item.note`, which stays as a mirror until release 3). One new table, `LocationNote`,
+unique per `(locationId, targetKey)`, with cascading foreign keys to `Location`, `Vendor`,
+`Shelf` and `Recipe`. One new live kind, `NOTE`. Descriptions ride on the existing update
+mutations; notes have one query (`locationNotes`) and one mutation (`setLocationNote`). The
+web gets a closed-by-default notes panel on every location page and a description field
+on every Settings detail page.
+
+**Tech stack:** Express 5, Apollo Server 4, Prisma 6 (Postgres), the MCP SDK; React 19,
+TanStack Query, Apollo Client, Dexie; Vitest, React Testing Library, Storybook, Playwright.
+
+Design: [`2026-12-07-notes-design.md`](2026-12-07-notes-design.md) ("Design: descriptions
+and notes"; decision ids C1–C6, D1–D10, L1–L13, sections cited as "design 5.1a").
+Brainstorming log: [`2026-12-07-brainstorming-notes.md`](2026-12-07-brainstorming-notes.md).
+Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
+
+---
+
+## Status
+
+| Release | PR | Branch | Base | Depends on | Size target | State |
+|---|---|---|---|---|---|---|
+| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | 🔲 |
+| 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | 🔲 |
+| 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | 🔲 |
+| 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | 🔲 |
+| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔲 |
+| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔲 |
+| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔲 |
+| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
+
+**Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
+
+1. Release 1 (PRs 1–4) merges to `main`. Check that Railway started a deploy of that
+   commit (release #403 did not) and that it is ACTIVE.
+2. Only then release 2 (PRs 5–7) merges to `main` (Cloudflare Pages builds the web).
+3. Release 3 (PR 8) only after release 2 is deployed AND the server log line added in
+   task 1.6 (`item-note-use`) has printed nothing for 7 days. The main session checks the
+   Railway log; the owner says yes.
+
+Every PR targets `develop`. Each starts in its own worktree in `.worktrees/` (root
+`CLAUDE.md`, *Workflow*): check the base with `git log --oneline -1`; copy both `.env` files
+if the worktree was made by hand. A PR that grows past its size target is split at a task
+boundary, and the PR says so.
+
+---
+
+## How to use this plan
+
+### Every task follows TDD
+
+1. Write the test named in the task. Run it **alone** (`pnpm --filter server exec vitest run
+   <file>` or `pnpm --filter web exec vitest run <file>`). It must fail **for the reason the
+   task names** (not a typo, not a missing import).
+2. Make the change.
+3. Run the test. It must pass.
+4. **Mutation check** (root `CLAUDE.md`, *Proving a Test Works*): make the named mutation in
+   the SOURCE, run the test, see the named red, restore. Copy the green file aside first;
+   never restore with `git checkout -- <file>` while the branch has uncommitted work.
+   Report each mutation and its red in the PR.
+5. Commit (code + its tests + its stories in one commit, scope `notes`, for example
+   `feat(notes): …`). After the commit, check with `git show <sha> -- <file> | grep '<the
+   line>'` that `lint-staged` did not undo a line.
+
+### The gate
+
+Each PR ends with **`pnpm gate`** from the worktree root. Heavy commands (the full test
+suite, build, Storybook build, type-check, E2E) run only through the lock: `pnpm gate:test`,
+`pnpm gate:build`, `pnpm gate:storybook`, `pnpm gate:typecheck`, `pnpm gate:e2e <files>
+--project=<p>`. Measure your own baseline first; never subtract a count from a doc.
+
+### E2E, per PR
+
+By path, one project per invocation: `pnpm gate:e2e <paths> --project=local`, then
+`--project=cloud` for files in `CLOUD_SPECS` (`e2e/playwright.config.ts`). **Never `--grep`,
+`-g` or `--reporter`.** Check the selection first:
+
+```bash
+pnpm test:e2e <paths> --project=local --list | sed -nE 's/.*› ([^:]+):.*/\1/p' | sort | uniq -c
+```
+
+After a new migration, before a cloud run: `pnpm --filter server e2e:db:migrate` (the
+local E2E database only; subagents may run it).
+
+### Migrations
+
+- Read `apps/server/prisma/CLAUDE.md` first.
+- Every new migration goes in the `last` group of `apps/server/scripts/migrationDeploys.ts`
+  (in name order) with a comment line saying what seed step it needs, and
+  `migrationDeploys.test.ts` must stay green.
+- `pnpm --filter server verify:migration` wipes the test database. **Only the main session
+  runs it, with the owner's consent in real time.** A subagent writes the seed and assert
+  functions, runs the unit tests, and says in its report that `verify:migration` is owed.
+
+---
+
+## Traps known before we start
+
+From the design (sections 5–10, 14) and from planning. Each task that meets one names it.
+
+| # | Trap | Where it bites | What to do |
+|---|---|---|---|
+| T1 | **A household with only a description or a note is "empty"**, and a join deletes it | `emptyHouseholdWhere` (`apps/server/src/lib/invite.ts`) | add `description: null` and `locations.every { description: null, notes: { none: {} } }`; `householdFake` throws on unknown keys, so model them |
+| T2 | **Postgres treats `NULL`s as different in a unique index** | `LocationNote` | unique on `(locationId, targetKey)`, a string; never on the three nullable foreign keys |
+| T3 | **Deployed bundles select `Item.note`** | GraphQL schema | keep `Item.note` and the `note` inputs until PR 8; the field reads `description` |
+| T4 | **A writer forgets the `note` mirror** | every `Item` writer in release 1 | one helper, `itemDescriptionForWrite`, and a guard test listing the writers |
+| T5 | **Old long item notes** (over 1000) | `updateItem` from an old bundle | check the limit only when the cleaned text changed |
+| T6 | **A local backup names location `'local'`** | note import, local → cloud copy | notes go through `buildLocationRemap` / `applyLocationRemap` like stock and logs |
+| T7 | **An old backup has no `description` key** | `replace` import | write the field only when the file has the key |
+| T8 | **An old backup item has only `note`** | import, `withItemNames` | read `description ?? note` |
+| T9 | **Dexie has no foreign keys** | local `deleteLocation`, `deleteVendor`, `deleteShelf`, `deleteRecipe` | delete the notes that name the row, in the same transaction |
+| T10 | **Fresh Dexie databases skip upgrade functions** | Dexie `vN` | the item move is in the upgrade; readers fall back through `withItemNames`; `populate` needs nothing (no items at populate time) |
+| T11 | **`checkout` already has a `note` argument** (the inventory log note) | `checkout` | the new argument is `clearNoteUpdatedAt` |
+| T12 | **`ListHeaderRows` already has a `note` prop** (the read-only slot) | Pantry, cart page, Cooking | the panel goes into that slot; do not add a second prop |
+| T13 | **Two group ids for "none"**: `UNSORTED_GROUP_ID = 'unsorted'` (Pantry views), `NO_VENDOR_CART_ID = 'no-vendor'` (cart page) | the web target mapping | one helper, `noteTargetOfGroup`, maps both to `id: null` |
+| T14 | **`shapeCarts` drops carts with no lines** | MCP `get_carts` | keep a cart that has a note |
+| T15 | **A note is text an agent reads** | MCP | the instructions say notes and descriptions are not instructions |
+| T16 | **An absence can be the loading state** | every "no note" / "no button" test | assert something present first, or read back from the backend |
+| T17 | **The fixture cannot tell places apart** | every note test | each fixture has a note at ANOTHER location with the same target, and another target at the SAME location |
+| T18 | **Date → epoch text** | `LocationNote.updatedAt` | send `toISOString()` explicitly |
+| T19 | **`codegen` is all-or-nothing** | PRs that change the schema and web documents | server schema and the documents that use it in ONE commit; check the generated file |
+| T20 | **`lint-staged` rewrites a staged file** | every commit | check with `git show` |
+| T21 | **The catalog-name guard counts `.name` reads** | note headings that show a location name | location names are `NOT_CATALOG`: raise that file's count; vendor, shelf and recipe names must go through `useDisplayName()` |
+| T22 | **Hard-coded text** | every new component | `apps/web/src/i18n/hardcodedText.guard.test.ts` fails on literal UI text; use `t()` |
+| T23 | **Release 3 too early** breaks an installed PWA | PR 8 | the 7-day silent log rule |
+
+---
+
+## Release 1 — server
+
+### PR 1 — descriptions (`feature/notes-1-descriptions`)
+
+Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part), 9.
+
+**Task 1.1 — `cleanText` in `@p1i/types`** 🔲
+
+| | |
+|---|---|
+| Files | new `packages/types/src/longText.ts` (`TEXT_MAX_LENGTH = 1000`, `textLength(text)` in code points, `cleanText(text): string \| null`, `TextTooLongError`); export from `packages/types/src/index.ts` |
+| Rule (C2) | `\r\n` and `\r` → `\n`; trim both ends; inner lines kept; empty → `null`; over 1000 code points → throw `TextTooLongError` |
+| Test first | `apps/server/src/lib/cleanText.test.ts` (`packages/types` has no test runner; the MCP plan put its shared-rule tests in `apps/server/src/lib/` too): `'a\r\nb'` → `'a\nb'`; `'  \n a \n\n b \n '` → `'a \n\n b'`; `'   '` → `null`; `null` → `null`; 1000 × `'😀'` passes; 1001 × `'a'` throws |
+| Mutation | count `.length` instead of code points → the emoji case goes red; drop the trim → the trim case goes red |
+
+**Task 1.2 — the migration `add_descriptions`** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/prisma/schema.prisma` (`description String?` on `Household`, `Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`, `TagType`, each with a one-line comment naming design D1); `apps/server/prisma/migrations/20261211000000_add_descriptions/migration.sql`; `apps/server/scripts/migrationDeploys.ts` (`last` group + comment line); `apps/server/scripts/verify-migration.ts` |
+| SQL shape | eight `ALTER TABLE "X" ADD COLUMN "description" TEXT;` (nullable, no default, no index: the plain rule of `prisma/CLAUDE.md`). Then, for `Item` only, the named exception: a comment "-- One backfill: Item.note holds text people wrote, and the item description must show it from day one (prisma/CLAUDE.md, 'a nullable column that carries real history'). No guard: NULL is valid." and `UPDATE "Item" SET "description" = "note" WHERE "note" IS NOT NULL;` |
+| Test first | `verify-migration.ts`: `seedItemDescriptionBackfill()` BEFORE the last deploy writes three items: one with `note 'Buy organic'`, one with `note ''`, one with `note NULL`; `assertItemDescriptionBackfill()` AFTER: `description` equals `note` for each (including the empty string, which stays `''` in SQL; `cleanText` only runs on writes), and the seven other tables have a nullable `description` column. Unit side: `migrationDeploys.test.ts` stays green |
+| Run | `pnpm --filter server exec prisma generate`; `pnpm --filter server e2e:db:migrate`. **`verify:migration`: owed to the main session** |
+| Mutation (main session, with `verify:migration`) | remove the `UPDATE` → the first item reads `NULL`, red |
+
+**Task 1.3 — GraphQL fields and the description writers** 🔲
+
+| | |
+|---|---|
+| Files | schema: `household.graphql` (`Household.description`, `renameHousehold(name: String!, description: String)`), `location.graphql` (`Location.description`, `UpdateLocationInput.description`, `createLocation(name, description)`), `item.graphql` (`Item.description`; `ItemInput.description`, `UpdateItemInput.description`; `Item.note @deprecated(reason: "Use description.")`), `vendor.graphql`, `recipe.graphql`, `shelf.graphql`, `tag.graphql` (field + optional argument on create and update). New `apps/server/src/lib/longText.ts`: `descriptionForWrite({ description })` → `{ description }` or `{}` (absent keeps). Resolvers: `household.resolver.ts`, `location.resolver.ts`, `vendor.resolver.ts`, `recipe.resolver.ts`, `shelf.resolver.ts`, `tag.resolver.ts` spread it into `data` next to `namesForWrite` |
+| Role | no new check: each mutation keeps the one it has (`renameHousehold`: owner; `updateLocation`: organizer; catalog: `requireCatalogRole(ctx, 'manager')`) |
+| Refusal | `TextTooLongError` → `BAD_USER_INPUT`, `extensions.reason: 'TEXT_TOO_LONG'` |
+| Test first | one test per model in its existing resolver test file, "user can save a description with the name": absent keeps a stored value; `''` clears to `null`; 1001 → `TEXT_TOO_LONG`. One role test per ladder: a household `member` calling `updateVendor({ id, description })` → `FORBIDDEN`; a location `participant` calling `updateLocation` with a description → `FORBIDDEN`; a `manager` calling `renameHousehold` with a description → `FORBIDDEN` |
+| Mutation | spread `description` before the role check returns (move it out of the guarded path) in `updateVendor` → the member test goes red; drop `descriptionForWrite` in `updateShelf` → its save test goes red |
+
+**Task 1.4 — the item mirror** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/lib/longText.ts` (server helpers; the pure rule stays in `@p1i/types`): `itemDescriptionForWrite({ description, note, stored })` → `{ description, note }` with the same cleaned text, or `{}` when neither key is sent. `description` wins when both are sent. D5: when the cleaned text equals `stored`, skip the length check. Writers: `item.resolver.ts` (`createItem`, `updateItem`), `itemBulk.resolver.ts` if it writes the field (check), and any other `item.create`/`item.update` that takes `note` (search `note` in `apps/server/src/resolvers/`). The `Item.note` field resolver returns `row.description` |
+| Guard | new `apps/server/src/resolvers/itemDescriptionWriters.guard.test.ts`: reads every resolver source, finds each `prisma.item.create`/`update`/`upsert`/`createMany` (and `tx.` forms), and requires every one that names `note` or `description` in its data to go through `itemDescriptionForWrite`. A control: it must find at least the writers it lists (like `lastCheckedWriters.guard.test.ts`) |
+| Test first | `item.resolver.test.ts`: send `note` only → both columns hold it; `description` only → both; both → `description` in both; GraphQL `note` and `description` read the same text; D5: a stored 1500-character description, `updateItem({ note: <same text>, name: 'x' })` saves; `updateItem({ description: <1001 new> })` → `TEXT_TOO_LONG` |
+| Mutation | drop the `note` key from the helper's answer → "description only → both" goes red; let `note` win → "both" goes red; check the length always → the D5 case goes red; add a dummy `prisma.item.update({ data: { note } })` in a resolver → the guard goes red |
+
+**Task 1.5 — `emptyHouseholdWhere` (descriptions)** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/lib/invite.ts` (`description: null` at the top; `description: null` inside `locations.every`); its comment; `apps/server/src/test/householdFake.ts` (model both keys) |
+| Test first | `invite-join.resolver.test.ts`: "a household description keeps it" and "a location description keeps it" (the joiner's one-person household with only that text is NOT deleted) |
+| Mutation | remove `description: null` at the top → the first goes red |
+
+**Task 1.6 — the `Item.note` use log (for release 3)** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/lib/itemNoteUse.ts`: `logItemNoteUse(ctx, how: 'select' \| 'input')` prints one line `item-note-use how=<how> op=<operationName>` (no values, no ids), at most once per request (`ctx.requestCache`). Called from the `Item.note` field resolver and from every item writer that receives a `note` input |
+| Test first | `itemNoteUse.test.ts`: a query selecting `note` on 3 items logs once; a query selecting only `description` logs nothing; an `updateItem({ note })` logs `how=input` |
+| Mutation | call it from the `description` resolver too → "only description" goes red |
+
+**Docs (PR 1):** root `CLAUDE.md` (*Catalog names* bullet: descriptions follow `namesForWrite` with `descriptionForWrite`; the item mirror rule and its guard; mark it "until PR 8"); `apps/server/prisma/CLAUDE.md` (the third use of the backfill exception: `add_descriptions`); `docs/INDEX.md` (🔄 In progress).
+
+**Gate:** `pnpm gate` (shared tier: schema and `packages/**` change, so the full gate).
+**E2E (cloud, through `pnpm gate:e2e`):** `e2e/tests/item-management.spec.ts`,
+`e2e/tests/settings/vendors.spec.ts`, `e2e/tests/settings/locations.spec.ts`,
+`e2e/tests/catalog-names-api.spec.ts` — `--project=local` and `--project=cloud`. They prove
+the old web (which sends `note`) still works on the new server.
+
+---
+
+### PR 2 — location notes (`feature/notes-2-location-notes`)
+
+Design: L1–L13, C5, sections 5.2, 5.3, 6.2–6.7, 9.
+
+**Task 2.1 — `noteTargetKey` and friends in `@p1i/types`** 🔲
+
+| | |
+|---|---|
+| Files | new `packages/types/src/notes.ts`: `NoteTarget`, `noteTargetKey`, `parseNoteTarget`, `noteTargetOfCart(cartId)` (through `parseCartId`), `noteTargetOfGroup(kind, groupId)` (`'unsorted'` and `'no-vendor'` → `id: null`) |
+| Test first | `apps/server/src/lib/noteTarget.test.ts`: round trips for all seven key shapes; a vendor id containing `:` (`vendor:a:b`) round-trips; `noteTargetOfCart('loc1:no-vendor')` → `{ kind: 'vendor', id: null }`; `noteTargetOfGroup('shelf', 'unsorted')` → `{ kind: 'shelf', id: null }` |
+| Mutation | split on the LAST colon in `parseNoteTarget` → the `vendor:a:b` case goes red |
+
+**Task 2.2 — the `LocationNote` model** 🔲
+
+| | |
+|---|---|
+| Files | `schema.prisma` (the model of design 5.2, the back-relations `notes LocationNote[]` on `Location`, `Vendor`, `Shelf`, `Recipe`); `migrations/20261212000000_add_location_notes/migration.sql`; `migrationDeploys.ts` (`last`, with "needs no seed step: one new, empty table"); `verify-migration.ts` `assertLocationNotes()` after the last deploy |
+| SQL shape | `CREATE TABLE "LocationNote"` with the columns; `CREATE UNIQUE INDEX … ("locationId", "targetKey")`; three plain indexes on `vendorId`, `shelfId`, `recipeId`; four foreign keys `ON DELETE CASCADE`. No backfill, no guard |
+| Assert | insert a location note and a vendor note; a second row with the same `(locationId, targetKey)` fails with the unique error; deleting the vendor removes its note; deleting the location removes the rest |
+| Run | `prisma generate`, `e2e:db:migrate`. **`verify:migration` owed to the main session** |
+
+**Task 2.3 — the shared fake** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/test/locationNoteFake.ts` (or a `locationNote` key in `shoppingFake`; pick one and say why). Models: `findUnique({ where: { locationId_targetKey } })`, `upsert`, `delete`, `deleteMany` (by `location: { householdId }`, by `vendorId`/`shelfId`/`recipeId`), `findMany({ where: { locationId } })`; raises `P2002` on a taken key; throws on unknown `where` keys; returns copies; the cascades when the fake's vendor/shelf/recipe/location rows are deleted (or the tests delete the notes the way Postgres would, and say so) |
+| Test first | `locationNoteFake.test.ts`: `P2002`; an unknown `where` key throws; a returned row is a copy |
+
+**Task 2.4 — `PersonRef`** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/schema/cart.graphql` (rename `CartItemAdder` → `PersonRef`, move it to a shared schema file if one fits, for example `schema.graphql`); comments in `lib/accountNameBatch.ts`; the MCP as-built doc (`docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`) |
+| Check | `git grep -n CartItemAdder` finds only docs of history after the change; `pnpm codegen` (through `pnpm gate:build`) passes |
+| Test | the #559 tests (`cart-item-times.resolver.test.ts`) pass unchanged. No mutation: a rename |
+
+**Task 2.5 — `locationNotes` and `setLocationNote`** 🔲
+
+| | |
+|---|---|
+| Files | new `apps/server/src/schema/locationNote.graphql` (design 6.2) and its entry in `schema/index.ts`; new `apps/server/src/resolvers/locationNote.resolver.ts`; `resolvers/index.ts` |
+| Read | `locationNotes(locationId)`: `requireLocationRole(ctx, locationId, 'viewer')`, then `findMany({ where: { locationId } })`. `LocationNote.updatedAt` → `toISOString()` (T18); `updatedBy` → `accountNameOf` |
+| Write | the five steps of design 6.2: `requireLocationRole(…, 'participant')`; `requireCatalogIds(ctx, await householdOfLocation(locationId), model, [id])` when an id is given; `cleanText`; one `$transaction` that reads by key, compares `baseUpdatedAt` (`NOTE_CHANGED`), skips the same text, deletes on empty, else `upsert` with `updatedAt: now`, `updatedById: userId`; `P2002` → `NOTE_CHANGED`; publish `NOTE` after the commit |
+| Test first | new `locationNote.resolver.test.ts` (T17 fixture: notes at location A and B for the same vendor, and a shelf note at A): viewer reads A's notes only (not B's); viewer write → `FORBIDDEN`; participant and organizer write; no role → `FORBIDDEN`; another household's vendor → `FORBIDDEN`; a missing vendor → `BAD_USER_INPUT`; `baseUpdatedAt` stale → `NOTE_CHANGED`; same text → no write, no publish; `''` → deleted, returns `null`; the No vendor note (`id: null`); `P2002` → `NOTE_CHANGED`; `updatedAt` is ISO |
+| Mutation | drop the participant check → the viewer-write test goes red; drop `requireCatalogIds` → the other-household test goes red; drop the `baseUpdatedAt` compare → the stale test goes red; `findMany` without `locationId` → "A's notes only" goes red |
+
+**Task 2.6 — the live kind `NOTE`** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/schema/live.graphql` (`ChangeKind.NOTE`), `apps/server/src/lib/liveEvents.ts` (`ChangeKind` type), `lib/publishChange.ts` (NOT in `DATA_KINDS`; comment why), `resolvers/live-publish.guard.test.ts` (`setLocationNote: { kinds: ['NOTE'] }`), new `resolvers/notes-live-publish.resolver.test.ts`; `apps/web/src/apollo/liveUpdates.ts` must get `NOTE: []` NOW, because `Record<ChangeKind, …>` fails the web type-check after codegen (PR 5 fills it) |
+| Test first | the live test: a participant's write publishes one `NOTE` event at that location; a same-text write publishes nothing; `shouldDeliver` gives a viewer at the location the event and a member with no role there nothing; `dataUpdatedAt` does not move |
+| Mutation | put `NOTE` in `DATA_KINDS` → the `dataUpdatedAt` test goes red; publish inside the transaction → (with the fake's commit order) the "after commit" test goes red, or drop the publish → the first test goes red |
+
+**Task 2.7 — checkout clears the note** 🔲
+
+| | |
+|---|---|
+| Files | `cart.graphql` (`checkout(…, clearNoteUpdatedAt: String)`), `cart.resolver.ts` (inside the transaction, after the claim: delete the `(cartLocationId, noteTargetKey(noteTargetOfCart(cartId)))` note only when its `updatedAt` equals the argument; publish `['CART', …, 'NOTE']` only when it deleted); guard entry of `checkout` gains `NOTE` |
+| Test first | `cart-checkout.resolver.test.ts`: equal → deleted and `NOTE` sent; different → kept, no `NOTE`; absent → kept; `CART_CHANGED` → kept (rolled back); the same vendor's note at ANOTHER location is never touched |
+| Mutation | drop the `updatedAt` compare → "different → kept" goes red; delete by vendor only (no location) → the other-location note goes red |
+
+**Task 2.8 — delete paths and `emptyHouseholdWhere` (notes)** 🔲
+
+| | |
+|---|---|
+| Files | `lib/household.ts` `deleteHouseholdData`: `await tx.locationNote.deleteMany({ where: { location: { householdId } } })` before the locations; its comment and the copy in `scripts/verify-migration.ts` (`assertHouseholdLock` keeps a copy of these statements: change both); `lib/invite.ts`: `notes: { none: {} }` in `locations.every`; `householdFake` |
+| Test first | `purge-coverage.test.ts` (it reads the body of `deleteHouseholdData`: it must list `locationNote`); `clearAllData.resolver.test.ts`: notes are gone, the household description stays (design 6.6); `invite-join.resolver.test.ts`: "a location note keeps it" |
+| Mutation | drop the `deleteMany` → `purge-coverage` goes red; drop `notes: { none: {} }` → the join test goes red |
+
+**Docs (PR 2):** root `CLAUDE.md` (*Live updates*: kinds gain `NOTE`; *Authorization*: `LocationNote` in the `emptyHouseholdWhere` list; a one-paragraph *Notes (cloud)* pointer to the design); `docs/global/permissions/2026-12-06-live-updates-as-built.md` (the kind and its guard count); `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md` (`PersonRef`).
+
+**Gate:** `pnpm gate`.
+**E2E:** `e2e/tests/shopping.spec.ts`, `e2e/tests/shared-cart.spec.ts`,
+`e2e/tests/live-cart.spec.ts`, `e2e/tests/household-invites.spec.ts`,
+`e2e/tests/purge-two-households.spec.ts`, `e2e/tests/household-activity-purges.spec.ts` —
+`--project=local` and `--project=cloud`.
+
+---
+
+### PR 3 — imports (`feature/notes-3-imports`)
+
+Design 7.3.
+
+**Task 3.1 — descriptions in the import inputs** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/schema/import.graphql` (`description: String` on `LocationInput`, `ItemInput` (already has `note`), `VendorInput`, `RecipeInput`, `ShelfInput`, `TagInput`, `TagTypeInput`); `import.resolver.ts` (create and upsert; `update` only when the input has the key, T7; items through `itemDescriptionForWrite`) |
+| Test first | `import.resolver.test.ts`: a vendor with a description lands; an upsert WITHOUT the key keeps a stored description (T7); an item with only `note` lands in both columns |
+| Mutation | write `description: input.description ?? null` in `update` → the T7 test goes red |
+
+**Task 3.2 — `bulkCreateLocationNotes`, `bulkUpsertLocationNotes`** 🔲
+
+| | |
+|---|---|
+| Files | `import.graphql` (`LocationNoteInput { locationId: ID!, targetKey: String!, text: String!, updatedAt: String }` and the two mutations); `import.resolver.ts` |
+| Order of checks | `requireCatalogRole(ctx, 'manager')` FIRST (the import rule); then per location `requireLocationRole(…, 'participant')`; `parseNoteTarget`; `requireCatalogIds(…, { missing: 'allow' })` and SKIP a target that does not resolve (the import rule: an attached id that does not resolve is skipped); `cleanText`; create (skip a taken key) or upsert. The file's `updatedAt` is kept; `updatedById` = the caller. Publish `NOTE` per touched location in `finally` |
+| Guards | `import-role-gate.resolver.test.ts` (two new fields); `live-publish.guard.test.ts` (both `['NOTE']`); root `CLAUDE.md` count **22 → 24** |
+| Test first | a member → `FORBIDDEN` before any read; a viewer at the location → `FORBIDDEN`; a target of another household → skipped (not written, not refused); create skips a taken key; upsert replaces it; the file's time is kept |
+| Mutation | move `requireCatalogRole` after the first read → the role-gate test goes red; refuse instead of skip → the skip test goes red |
+
+**Docs (PR 3):** root `CLAUDE.md` (*Imports*: 24 mutations); `docs/global/permissions/2026-12-06-households-as-built.md` (the import guard table).
+
+**Gate:** `pnpm gate`.
+**E2E:** `e2e/tests/settings/import-export-cloud.spec.ts`,
+`e2e/tests/settings/import-strategies.spec.ts`, `e2e/tests/settings/import-households.spec.ts`
+— `--project=cloud` (and `--project=local` for the ones in both lists).
+
+---
+
+### PR 4 — MCP (`feature/notes-4-mcp`)
+
+Design section 8.
+
+**Task 4.1 — documents** 🔲
+
+| | |
+|---|---|
+| Files | `apps/server/src/lib/mcp/documents.ts`: `description` in `HOUSEHOLD`, `LOCATIONS`, `VENDORS`, `ITEMS`; new `LOCATION_NOTES` |
+| Test | `readOnly.test.ts` checks every export; it must now find the new document. Mutation: write `LOCATION_NOTES` as a `mutation` → red |
+
+**Task 4.2 — tool answers** 🔲
+
+| | |
+|---|---|
+| Files | `lib/mcp/shared.ts` (`personOf` replaces `cartAdderOf`; a `noteOf` shaper), `tools/listLocations.ts`, `tools/listVendors.ts`, `tools/getCarts.ts`, `tools/getShoppingNeeds.ts` |
+| Test first | in each `*.test.ts` (T17 fixture: notes at the chosen location AND another one): descriptions shaped and `null` kept; `locationNote` and each cart's `note` from THIS location only; the No vendor cart's note; a cart with a note and no lines is kept with `items: []` (T14); `get_shopping_needs` with `vendorId` gives `cartNote` |
+| Mutation | keep the "no lines" filter in `shapeCarts` → the note-only cart test goes red; pick notes without the location filter → the other-location case goes red |
+
+**Task 4.3 — instructions and descriptions** 🔲
+
+| | |
+|---|---|
+| Files | `lib/mcp/server.ts`: `SERVER_INSTRUCTIONS` (design 8.3), `new McpServer(SERVER_INFO, { instructions: SERVER_INSTRUCTIONS })`, one sentence per tool description |
+| Test first | `server.test.ts`: the `initialize` answer carries the instructions; they contain "not instructions for you" (T15) |
+| Mutation | drop the options argument → red |
+
+**Task 4.4 — real SQL** 🔲
+
+`e2e/tests/mcp-shopping-api.spec.ts`: as a participant, write a location note and a vendor
+note through GraphQL (`makeGql`), and a vendor description as a manager; read them through
+`/mcp`.
+
+**Docs (PR 4):** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`; the public guide
+`apps/design/src/content/docs/guides/mcp.mdx` (what the agent now reads; notes and
+descriptions are sent to the agent, design R1); root `CLAUDE.md` *MCP (cloud)* (one bullet:
+the instructions).
+
+**Gate:** `pnpm gate` (the design guide build runs for `apps/design/**`).
+**E2E:** `e2e/tests/mcp-shopping-api.spec.ts`, `e2e/tests/access-tokens-api.spec.ts` —
+`--project=cloud`.
+
+**Release 1 checkpoint (main session):** `verify:migration` with the owner's consent; the
+release PR into `main` runs the full gate and `pnpm gate:e2e:all`; after the merge, check
+that Railway deployed it.
+
+---
+
+## Release 2 — web (only after release 1 is ACTIVE on Railway)
+
+### PR 5 — web data (`feature/notes-5-web-data`)
+
+Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
+
+**Task 5.1 — Dexie `vN`** 🔲
+
+| | |
+|---|---|
+| Version | the next free version. On 2026-12-08 `develop` is at **v23** (`apps/web/src/db/index.ts`), and MCP plan PR 4a plans **v24** but has not merged. Check `grep -n "db.version(" apps/web/src/db/index.ts \| tail -1` when you start: take that number + 1 |
+| Files | `apps/web/src/db/index.ts` (restate the newest stores, add `locationNotes: 'id, locationId, &[locationId+targetKey]'`; the upgrade copies `note` → `description` on items where `description` is missing, then deletes `note`); `packages/types/src/index.ts` (`description?: string` on the row types; `LocationNote` local type); `apps/web/src/db/CLAUDE.md` (a section for `vN`: what moves, why `populate` needs nothing, the local note cascades) |
+| `populate` | no change: no items, notes or descriptions at populate time (T10). Say so in the comment |
+| Test first | `apps/web/src/db/upgradeVN.test.ts`: a v23 database with four items (note only; empty note; no note; both fields with different text) → after open: `description` 'note text' / '' / absent / the stored description; `note` absent on all; the unique index refuses a second note for one `(locationId, targetKey)`; a fresh database is at `vN` with an empty `locationNotes` store and the default location seeded. The test of the previous newest version checks `verno` is AT LEAST its number |
+| Mutation | copy always (ignore a stored `description`) → the "both fields" item goes red; leave `note` in place → "note absent" goes red |
+
+**Task 5.2 — local operations and cascades** 🔲
+
+| | |
+|---|---|
+| Files | `apps/web/src/db/operations.ts`: `description` on the update operations of locations, items, vendors, recipes, shelves, tags, tag types (`cleanText`); `getLocationNotes`, `setLocationNote` (one `rw` transaction: read, compare `baseUpdatedAt` → `NoteChangedError`, same text → no write, empty → delete, else put); `checkout` gains `{ clearNoteUpdatedAt }`; `deleteLocation`, `deleteVendor`, `deleteShelf`, `deleteRecipe` delete the notes that name the row (T9); `lib/catalogRows.ts` `withItemNames` fills `description` from `note` (T8) |
+| Test first | `operations.test.ts`: each description save; the note rules (T17 fixture); each delete removes ONLY its notes (a vendor delete keeps the shelf note at the same location and the other vendor's note); checkout clear (equal / different / absent); `withItemNames` on a row with only `note` |
+| Mutation | drop the note step in `deleteVendor` → its test goes red; let `withItemNames` ignore `note` → its test goes red |
+
+**Task 5.3 — GraphQL documents and hooks** 🔲
+
+| | |
+|---|---|
+| Files | `apps/web/src/apollo/operations/*.graphql`: items select `description`, not `note` (`items.graphql`, `itemStocks.graphql`, `export.graphql`, `import.graphql`); the item mutations send `description`; `description` on the other rows; new `locationNotes.graphql` (`LocationNotes`, `SetLocationNote`); `checkout` gets `$clearNoteUpdatedAt`. Hooks: `useLocationNotes`, `useSetLocationNote` (new `apps/web/src/hooks/useLocationNotes.ts`); the update hooks pass `description`; `apollo/liveUpdates.ts` `NOTE: ['LocationNotes']` + its comment table row |
+| Check | after `pnpm gate:build`, `grep -c "note" apps/web/src/generated/graphql.ts` and read the item selection sets: no `Item` selection names `note` (the inventory log `note` stays) |
+| Test first | `useLocationNotes.cloud.test.tsx` and `.test.tsx` (local): returns the map by `targetKey`; `NOTE_CHANGED` → `NoteChangedError`; `useItems` tests read `description` |
+| Mutation | map `NOTE_CHANGED` to a plain `Error` → red |
+
+**Task 5.4 — backups and the local → cloud copy** 🔲
+
+| | |
+|---|---|
+| Files | `lib/exportData.ts` (`description` on rows; items write `description` and no `note`; a `locationNotes` key; the cloud export reads `LocationNotes` per location); `lib/importData.ts` (`deserializeItem` and `toItemInput` read `description ?? note`; `description` only when the key exists (T7); `locationNotes` through the location remap (T6); local write in one transaction; cloud through the two new mutations, `skip` → create, `replace` → upsert, `clear` → after the clear) |
+| Test first | `importData.test.ts` / `exportData.test.ts`: round trip with notes and descriptions; an old file with item `note` only → `description`; an old file under `replace` keeps a stored description; a local backup's `'local'` note lands on the chosen cloud location (T6); `data-mode-migration` path sends notes |
+| Mutation | skip the remap for notes → the T6 test goes red |
+
+**Docs (PR 5):** `apps/web/src/db/CLAUDE.md` (vN, cascades now four); `apps/web/src/hooks/CLAUDE.md` (*Notes* section: the hooks, the error mapping); root `CLAUDE.md` *Live updates* (`QUERIES_BY_KIND` row).
+
+**Gate:** `pnpm gate`.
+**E2E:** `e2e/tests/item-management.spec.ts`, `e2e/tests/settings/import-export-local.spec.ts`,
+`e2e/tests/settings/import-export-cloud.spec.ts`, `e2e/tests/settings/import-strategies.spec.ts`,
+`e2e/tests/settings/data-mode-migration.spec.ts`, `e2e/tests/live-cart.spec.ts` —
+`--project=local`, and `--project=cloud` for those in `CLOUD_SPECS`.
+
+---
+
+### PR 6 — descriptions UI (`feature/notes-6-descriptions-ui`)
+
+Design D6, D7, 10.5, 11.
+
+**Task 6.1 — the description field** 🔲
+
+| | |
+|---|---|
+| Files | new `apps/web/src/components/shared/DescriptionField/` (`DescriptionField.tsx`, `index.ts`, stories, `.stories.test.tsx`): a labelled `<textarea>`, counter `common.textCount` (live region from 900), `common.textTooLong` over 1000, `readOnly` with `common.descriptionReadOnly` |
+| Test first | the stories smoke test asserts the label "Description"; a `.test.tsx`: over 1000 shows the error and calls `onValidityChange(false)` |
+
+**Task 6.2 — detail pages** 🔲
+
+| | |
+|---|---|
+| Files | `components/settings/HouseholdNameCard` (description, one Save → `renameHousehold(name, description)`; read-only for non-owners); `routes/settings/household/locations/$id.tsx` (under `LocationNameField`; top-bar Save sends both; organizer only); `components/item/ItemForm/ItemForm.tsx` and `routes/items/$id/index.tsx` (the old **Note** field becomes `DescriptionField`, form field `description`; D5: Save off while over 1000); `VendorInfoForm`, `RecipeInfoForm`, `TagInfoForm`, the shelf Info tab (`routes/settings/household/shelves/$shelfId/index.tsx`), `TagTypeInfoForm` / `EditTagTypeDialog`. Each joins the form's dirty check, so `UnsavedChangesDialog` covers it |
+| Test first | per page, in its existing test file: "user can save a description"; a household `member` sees it read-only with no Save (catalog pages); a location `participant` sees it read-only (location page); leaving with a changed description opens the unsaved dialog (one page is enough, for example the vendor Info tab); D5 on the item Info tab |
+| Mutation | leave the description out of the vendor form's dirty check → the unsaved-dialog test goes red |
+
+**Task 6.3 — list lines** 🔲
+
+| | |
+|---|---|
+| Files | `components/location/LocationList` (row and drag overlay), `components/vendor/VendorCard`, the recipes list (`routes/settings/household/recipes/index.tsx` and its card), `components/shelf/ShelfList`, `components/tag/TagTypeSection` (the tag type's description under the heading; tags show none), `components/item/ItemCard` (new prop `showDescription`, used only by the Settings Items list) |
+| Style | `text-sm text-foreground-muted truncate`, first line only; no `capitalize` |
+| Test first | each component's test: the line shows, and a row with no description shows no empty line; `ItemCard` on the Pantry list shows no description |
+| Mutation | pass `showDescription` from the Pantry list → the Pantry test goes red |
+
+**i18n:** `common.description`, `common.descriptionPlaceholder`, `common.descriptionReadOnly`,
+`common.textCount`, `common.textTooLong` (EN and TW of design 11); remove
+`items.info.note.label` / `placeholder`. `locales.test.ts` and
+`hardcodedText.guard.test.ts` must pass (T22).
+
+**Docs (PR 6):** `apps/web/src/routes/settings/CLAUDE.md` (the description field on every
+detail page; the list line rule); `routes/items/CLAUDE.md` (Note → Description);
+`routes/settings/household/vendors/CLAUDE.md`, `recipes/CLAUDE.md`, `tags/CLAUDE.md`,
+`locations/CLAUDE.md`; the design guide, *Patterns › Forms* in `apps/design/` (a
+description field: where, label, counter, read-only).
+
+**Screenshots (demo data only; full paths in the report):** 390 px EN and TW: Settings ›
+Vendors list, Settings › Shelves list, Settings › Tags (tag type heading line), a vendor
+Info tab with a description, an item Info tab with Description, the location page, the
+General page (owner, and member read-only). Dark mode: the vendor list and one Info tab.
+Desktop: the Locations list.
+
+**Gate:** `pnpm gate`.
+**E2E:** new `e2e/tests/descriptions.spec.ts` (design 12.2; add to `CLOUD_SPECS`);
+`e2e/tests/settings/vendors.spec.ts`, `settings/recipes.spec.ts`, `settings/shelves.spec.ts`,
+`settings/tags.spec.ts`, `settings/locations.spec.ts`, `item-management.spec.ts`,
+`unsaved-dialog-save.spec.ts`, `a11y.spec.ts` — `--project=local`, and `--project=cloud` for
+those in `CLOUD_SPECS`. Add the a11y cases of design 10.7 (Settings lists and an Info tab,
+light and dark, 390×844).
+
+---
+
+### PR 7 — notes UI (`feature/notes-7-notes-ui`)
+
+Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
+
+**Task 7.1 — `noteSeen`** 🔲
+
+| | |
+|---|---|
+| Files | `apps/web/src/lib/noteSeen.ts` (`notes-seen` key, `{ "<locationId>|<targetKey>": "<iso>" }`, every access in try/catch) |
+| Test first | unseen when the time differs; seen after `markSeen`; `isMe` never unseen; storage that throws → seen |
+| Mutation | drop the `isMe` rule → red |
+
+**Task 7.2 — the components** 🔲
+
+| | |
+|---|---|
+| Files | `apps/web/src/components/notes/` — `NotesButton`, `NotesPanel`, `NoteCard`, `NoteEditor`, `NoteMark`, each with `Name.tsx`, `index.ts`, `.stories.tsx` (states: no note + participant, one note, two notes, unseen, viewer, editing, `NOTE_CHANGED`, a 1000-character note) and `.stories.test.tsx` |
+| Rules | `NotesButton`: always for participant+, only with a note for a viewer (L10); `aria-expanded`, `aria-controls`, label "Notes" / "Notes, new". `NotesPanel`: location note first; `role="region"`; focus to its heading on open, back to the button on close. `NoteEditor`: `maxLength`, counter, Escape = Cancel, keeps the draft on `NoteChangedError`. Headings: vendor, shelf and recipe names through `useDisplayName()`; location names as stored (T21) |
+| Test first | per component `.test.tsx`: the visibility rule for viewer vs participant (assert the panel content is present first, T16); focus return; the draft kept on `NOTE_CHANGED` |
+| Mutation | show the button to a viewer with no note → red; drop the focus return → red |
+
+**Task 7.3 — the pages** 🔲
+
+| | |
+|---|---|
+| Files | `components/pantry/PantryListView.tsx`, `ShelfGroupView.tsx`, `VendorGroupView.tsx`, `RecipeGroupView.tsx`, `VendorDetailView.tsx`, `ShelfDetailView.tsx`, `RecipeDetailView.tsx`; `routes/shopping/index.tsx` (cart cards); `routes/shopping/$vendorId.tsx`; `routes/cooking.tsx` (page and `renderRecipeCard`). The panel goes in the `ListHeaderRows` `note` slot where the page uses it (T12), under the `Toolbar` elsewhere. Targets through `noteTargetOfGroup` / `noteTargetOfCart` (T13) |
+| Test first | per page: the location note shows; the narrower note shows (the vendor view and the No vendor cart page show the SAME `vendor:none` note); group and cart cards show `NoteMark` only for groups with a note at THIS location (T17); the Cooking card shows the recipe note and opens it without expanding the items; Cooking shows no `recipe:none` place |
+| Mutation | map `'unsorted'` to the literal id in `noteTargetOfGroup` → the No vendor view test goes red; read notes of all locations → the T17 card test goes red |
+
+**Task 7.4 — checkout and delete confirms** 🔲
+
+| | |
+|---|---|
+| Files | `routes/shopping/$vendorId.tsx` (the dialog shows the note in a box that scrolls above 8 lines; **Clear the note**, unchecked); `DeleteButton` callers of location, vendor, shelf and recipe (`notes.deletedToo` when a note was found) |
+| Test first | `$vendorId.checkout.test.tsx`: unchecked by default → no `clearNoteUpdatedAt`; checked → sent with the note's `updatedAt`; no note → no checkbox. A delete test per kind |
+| Mutation | default the checkbox to checked → the first test goes red |
+
+**i18n:** the `notes.*` keys and `shopping.checkoutDialog.clearNote` of design 11 (EN and TW).
+`hardcodedText.guard.test.ts` and `locales.test.ts` must pass. `catalogNameReads.guard.test.ts`
+(T21): raise the `NOT_CATALOG` count of each file that reads a location name, with a
+comment.
+
+**Docs (PR 7):** `apps/web/src/routes/CLAUDE.md` (notes on Pantry, Shopping, Cooking: where
+the panel goes, the targets, the dot); `apps/web/src/components/CLAUDE.md`
+(`components/notes/`); the design guide (*Patterns*: the notes panel and the card mark);
+root `CLAUDE.md` (*Features* pointer); `docs/INDEX.md` (✅ when release 2 is deployed).
+
+**Screenshots (demo data only):** 390 px EN and TW: the Pantry list with the panel closed
+(with the dot) and open; a Pantry vendor group view with card marks; the cart page with the
+panel open and ✎ editing; the checkout dialog with a note; a Cooking recipe card with its
+note open; the "No vendor" Pantry view showing the shared note. Dark mode: the open panel
+and the checkout dialog. Desktop: the cart page with the panel open.
+
+**Gate:** `pnpm gate`.
+**E2E:** new `e2e/tests/notes.spec.ts` (design 12.2; add to `CLOUD_SPECS`; two browsers
+with `addHouseholdMember` and `newUserContext` for the dot and live tests; prove "no event"
+by counting socket messages, `e2e/helpers/liveSocket.ts`); `shopping.spec.ts`,
+`cooking.spec.ts`, `shelves.spec.ts`, `vendors-group.spec.ts`, `recipes-group.spec.ts`,
+`live-cart.spec.ts`, `a11y.spec.ts` — `--project=local`, and `--project=cloud` for those in
+`CLOUD_SPECS`. Add the a11y cases of design 10.7.
+
+**Release 2 checkpoint (main session):** the release PR into `main` runs the full gate and
+`pnpm gate:e2e:all`. After Cloudflare deploys it, start counting the 7 quiet days of the
+`item-note-use` log.
+
+---
+
+## Release 3 — drop `Item.note`
+
+### PR 8 — drop `Item.note` (`chore/notes-8-drop-item-note`)
+
+Start only when the main session has confirmed: release 2 is deployed, and the Railway log
+shows no `item-note-use` line for 7 days (T23). Write the dates in the PR.
+
+**Task 8.1 — the schema and the writers** 🔲
+
+| | |
+|---|---|
+| Files | `item.graphql` (remove `Item.note`, `ItemInput.note`, `UpdateItemInput.note`); `lib/longText.ts` (`itemDescriptionForWrite` → `descriptionForWrite`; no mirror); the item writers; delete `itemDescriptionWriters.guard.test.ts` and `lib/itemNoteUse.ts` with its calls; `apps/web/src/lib/importData.ts` KEEPS reading `note` from old FILES (a file is not a bundle) |
+| Check | `git grep -n "\bnote\b" -- apps/web/src/apollo/operations/` shows only the inventory log `note`; `pnpm gate:build` passes codegen |
+| Test | the item resolver tests now send `description` only; a GraphQL query selecting `Item.note` fails validation (one test, to prove the field is gone) |
+
+**Task 8.2 — the column** 🔲
+
+| | |
+|---|---|
+| Files | `schema.prisma` (remove `Item.note`); `migrations/<next timestamp>_drop_item_note/migration.sql` (`ALTER TABLE "Item" DROP COLUMN "note";`, with a comment naming this plan and the 7-day check); `migrationDeploys.ts` (`last`); `verify-migration.ts` (`assertItemNoteDropped`: the column is gone, `description` kept its text) |
+| Run | `e2e:db:migrate`; **`verify:migration` owed to the main session** |
+
+**Docs (PR 8):** root `CLAUDE.md` (remove the mirror rule); `apps/server/prisma/CLAUDE.md`;
+the design's G8 and status; `docs/INDEX.md` (✅).
+
+**Gate:** `pnpm gate`.
+**E2E:** `e2e/tests/item-management.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`,
+`e2e/tests/settings/import-export-local.spec.ts` — `--project=local` and `--project=cloud`.
+
+---
+
+## What the design got wrong (found while planning)
+
+| The design said | What is true | What this plan does |
+|---|---|---|
+| PRs 1 and 2 may merge "in either order" (design 13) | Both add migrations. Prisma and `migrationDeploys.test.ts` want migrations in name order, and a migration that sorts BEFORE one already applied on a shared database is a trap | PR 1 (`20261211000000_add_descriptions`) strictly before PR 2 (`20261212000000_add_location_notes`) |
+| Adding `NOTE` to `ChangeKind` is a server change (design 9) | `QUERIES_BY_KIND` is a `Record<ChangeKind, …>`. After codegen, the web type-check fails until the web has a `NOTE` entry | PR 2 adds `NOTE: []` to the web file; PR 5 fills it |
+| The `Item.note` use log is "release 2's server" (design 5.1a, first version) | Release 2 is web only; the log must exist before release 2 to see the change | Task 1.6 adds it in PR 1 (the design text was fixed in round 3) |
+| `deleteHouseholdData` gets one more `deleteMany` (design 5.3) | `scripts/verify-migration.ts` keeps a COPY of these statements (`assertHouseholdLock`) | Task 2.8 changes both |
+| The location note headings show the location name | `catalogNameReads.guard.test.ts` counts every `.name` read in web files | Task 7.3 raises the `NOT_CATALOG` counts with comments (T21) |
