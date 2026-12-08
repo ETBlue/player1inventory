@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   cartIdFor,
   DEFAULT_LOCATION_ID,
@@ -239,17 +239,31 @@ describe('location notes', () => {
   })
 
   it('the same text writes nothing and keeps the time', async () => {
-    const first = defined(
-      await setLocationNote(HOME, { kind: 'location' }, 'same', null),
-      'note',
-    )
-    const again = await setLocationNote(
-      HOME,
-      { kind: 'location' },
-      ' same ',
-      first.updatedAt,
-    )
-    expect(again?.updatedAt.getTime()).toBe(first.updatedAt.getTime())
+    // Only Date is faked, so Dexie's own timers still run. The clock moves
+    // between the two writes: a second write would get a later time, so the
+    // test cannot pass just because both writes fell in one millisecond.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-09T10:00:00.000Z'))
+      const first = defined(
+        await setLocationNote(HOME, { kind: 'location' }, 'same', null),
+        'note',
+      )
+      vi.setSystemTime(new Date('2026-12-09T11:00:00.000Z'))
+      const again = await setLocationNote(
+        HOME,
+        { kind: 'location' },
+        ' same ',
+        first.updatedAt,
+      )
+      expect(again?.updatedAt.toISOString()).toBe('2026-12-09T10:00:00.000Z')
+      const stored = await getLocationNotes(HOME)
+      expect(stored[0]?.updatedAt.toISOString()).toBe(
+        '2026-12-09T10:00:00.000Z',
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('user can clear a note with an empty text', async () => {
