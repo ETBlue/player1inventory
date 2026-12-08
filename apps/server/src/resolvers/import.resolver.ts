@@ -10,7 +10,7 @@ import {
   requireLocationRole,
   requireOwnRowOrUnclaimed,
 } from '../lib/authz.js'
-import { isStockActive, parseCartId } from '@p1i/types'
+import { isStockActive, type NoteTarget, noteTargetKey, parseCartId, parseNoteTarget } from '@p1i/types'
 import {
   createFirstLocation,
   deleteHouseholdData,
@@ -19,14 +19,14 @@ import {
 } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
-import { descriptionForWrite, itemDescriptionForWrite } from '../lib/longText.js'
+import { cleanTextOrRefuse, descriptionForWrite, itemDescriptionForWrite } from '../lib/longText.js'
 import { logItemNoteUse } from '../lib/itemNoteUse.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
 import { toGraphQL as locationToGraphQL } from './location.resolver.js'
 import { toGraphQL as itemStockToGraphQL } from './itemStock.resolver.js'
-import type { Cart, CartItem, InventoryLog, Item, ItemInput, ItemStock, Location, Recipe, Resolvers, Shelf, Tag, TagType, Vendor } from '../generated/graphql.js'
+import type { Cart, CartItem, InventoryLog, Item, ItemInput, ItemStock, Location, LocationNote, Recipe, Resolvers, Shelf, Tag, TagType, Vendor } from '../generated/graphql.js'
 import type { ExpirationMode, Prisma, Location as PrismaLocation, TagColor, TargetUnit } from '@prisma/client'
 
 // Map a Prisma item (with junction rows) to the GraphQL Item shape.
@@ -1060,6 +1060,171 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
 // An item takes `description` and the old `note`; `description` wins, and
 // both columns get the text (the mirror, design 5.1a).
 
+// ── Location notes in the imports (notes plan PR 3, task 3.2; design
+// docs/global/notes/2026-12-07-notes-design.md, section 7.3) ──
+//
+// `bulkCreateLocationNotes` (strategy `skip`) and `bulkUpsertLocationNotes`
+// (strategy `replace`) share `importLocationNotes`. The order of the checks:
+//
+// | Step | A row that fails it |
+// |---|---|
+// | 1. `requireCatalogRole(ctx, 'manager')` (the import role gate) | FORBIDDEN, before any read |
+// | 2. every `updatedAt` is a time; every text passes `cleanText`'s limit | the whole batch is BAD_USER_INPUT (no file this app writes holds one) |
+// | 3. every location: `participant` there, and in the target household (`resolveLogLocations`) | the whole batch is FORBIDDEN |
+// | 4. the key: `parseNoteTarget` | SKIPPED |
+// | 5. the target id: a vendor, shelf or recipe of the target household (one scoped read per kind) | SKIPPED |
+// | 6. the cleaned text is empty | SKIPPED: no text is no note |
+//
+// Steps 4 and 5 SKIP, they do not refuse: the import rule for an attached id
+// (a partial backup can name a vendor the person has since deleted, and "not
+// yours" must look the same as "not there"). Step 5 is NOT
+// `requireCatalogIds`: that throws FORBIDDEN for another household's id.
+// Step 4 matters: a stored key `parseNoteTarget` cannot read makes
+// `LocationNote.kind` throw on every later read of that location's notes.
+//
+// The writes are not one transaction, like every import here. Each row is a
+// read by `(locationId, targetKey)`, then a `create` or an `updateMany` by
+// id. A `create` that loses a race to another write (`P2002`) is skipped on
+// create and becomes an update on upsert. A `P2003` (the location or the
+// target was deleted after the checks) skips the row. The note keeps the
+// file's `updatedAt`; the author is the caller. `NOTE` is published for
+// every location written, in `finally`.
+
+type ImportedNote = {
+  locationId: string
+  targetKey: string
+  vendorId: string | null
+  shelfId: string | null
+  recipeId: string | null
+  text: string
+  updatedAt: Date
+}
+
+/** The three foreign key columns of a note target. */
+function noteForeignKeys(target: NoteTarget): Pick<ImportedNote, 'vendorId' | 'shelfId' | 'recipeId'> {
+  return {
+    vendorId: target.kind === 'vendor' ? target.id : null,
+    shelfId: target.kind === 'shelf' ? target.id : null,
+    recipeId: target.kind === 'recipe' ? target.id : null,
+  }
+}
+
+function prismaErrorCode(err: unknown): unknown {
+  return typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined
+}
+
+async function importLocationNotes(
+  ctx: Context,
+  notes: readonly { locationId: string; targetKey: string; text: string; updatedAt?: string | null }[],
+  strategy: 'skip' | 'replace',
+): Promise<LocationNote[]> {
+  const userId = requireAuth(ctx)
+  // 1. The role gate and the target household. See IMPORT ROLE GATE below.
+  const householdId = await requireCatalogRole(ctx, 'manager')
+  if (notes.length === 0) return []
+
+  // 2. The checks that read nothing, for every row, before any read.
+  const now = new Date()
+  const prepared = notes.map((note) => {
+    let updatedAt = now
+    if (note.updatedAt != null) {
+      updatedAt = new Date(note.updatedAt)
+      if (Number.isNaN(updatedAt.getTime())) {
+        throw new GraphQLError('A location note has an updatedAt that is not an ISO 8601 time.', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        })
+      }
+    }
+    return { note, updatedAt, text: cleanTextOrRefuse(note.text, 'text') }
+  })
+
+  // 3. Every location: `participant` there, and in the target household.
+  // The same check as the log import, so it is the same helper.
+  await resolveLogLocations(ctx, notes, householdId)
+
+  // 4. The key.
+  const parsed = prepared.flatMap((p) => {
+    const target = parseNoteTarget(p.note.targetKey)
+    return target ? [{ ...p, target }] : []
+  })
+
+  // 5. The target ids, one scoped read per kind.
+  const idsOf = (kind: 'vendor' | 'shelf' | 'recipe') => [
+    ...new Set(parsed.flatMap(({ target }) => (target.kind === kind && target.id !== null ? [target.id] : []))),
+  ]
+  const ownIds = async (kind: 'vendor' | 'shelf' | 'recipe'): Promise<Set<string>> => {
+    const ids = idsOf(kind)
+    if (ids.length === 0) return new Set()
+    const where = { id: { in: ids }, householdId }
+    const select = { id: true } as const
+    const rows =
+      kind === 'vendor'
+        ? await prisma.vendor.findMany({ where, select })
+        : kind === 'shelf'
+          ? await prisma.shelf.findMany({ where, select })
+          : await prisma.recipe.findMany({ where, select })
+    return new Set(rows.map((r) => r.id))
+  }
+  const own = { vendor: await ownIds('vendor'), shelf: await ownIds('shelf'), recipe: await ownIds('recipe') }
+  const rows: ImportedNote[] = parsed.flatMap(({ note, target, text, updatedAt }) => {
+    if (target.kind !== 'location' && target.id !== null && !own[target.kind].has(target.id)) return []
+    // 6. No text is no note.
+    if (text === null) return []
+    return [
+      {
+        locationId: note.locationId,
+        targetKey: noteTargetKey(target),
+        ...noteForeignKeys(target),
+        text,
+        updatedAt,
+      },
+    ]
+  })
+
+  const results: LocationNote[] = []
+  const touched: ChangedLocation[] = []
+  try {
+    for (const row of rows) {
+      const key = { locationId_targetKey: { locationId: row.locationId, targetKey: row.targetKey } }
+      const existing = await prisma.locationNote.findUnique({ where: key })
+      if (existing && strategy === 'skip') continue
+      if (existing) {
+        if (existing.text === row.text && existing.updatedAt.getTime() === row.updatedAt.getTime()) continue
+        await prisma.locationNote.updateMany({
+          where: { id: existing.id },
+          data: { text: row.text, updatedAt: row.updatedAt, updatedById: userId },
+        })
+        results.push({ ...existing, text: row.text, updatedAt: row.updatedAt, updatedById: userId } as unknown as LocationNote)
+        touched.push({ locationId: row.locationId })
+        continue
+      }
+      try {
+        const created = await prisma.locationNote.create({ data: { ...row, updatedById: userId } })
+        results.push(created as unknown as LocationNote)
+        touched.push({ locationId: row.locationId })
+      } catch (err) {
+        const code = prismaErrorCode(err)
+        // The target or the location was deleted after the checks.
+        if (code === 'P2003') continue
+        if (code !== 'P2002') throw err
+        // Another write created the note after the read above.
+        if (strategy === 'skip') continue
+        const { count } = await prisma.locationNote.updateMany({
+          where: { locationId: row.locationId, targetKey: row.targetKey },
+          data: { text: row.text, updatedAt: row.updatedAt, updatedById: userId },
+        })
+        if (count === 0) continue
+        const stored = await prisma.locationNote.findUnique({ where: key })
+        if (stored) results.push(stored as unknown as LocationNote)
+        touched.push({ locationId: row.locationId })
+      }
+    }
+  } finally {
+    await publishChange(ctx, ['NOTE'], touched)
+  }
+  return results
+}
+
 // ── Households H3a, task 3.7: the catalog part only ──
 //
 // The six catalog models (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
@@ -1090,8 +1255,9 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
 //
 // ── IMPORT ROLE GATE (households H4 task E.3, decision T8) ──
 //
-// Every one of the 22 bulk mutations below starts with
-// `requireCatalogRole(ctx, 'manager')`, right after `requireAuth`: only a
+// Every one of the 24 bulk mutations starts with
+// `requireCatalogRole(ctx, 'manager')`, right after `requireAuth` (the two
+// note imports of notes PR 3 through `importLocationNotes` above): only a
 // household owner or manager may import (design, *Import: owner and manager
 // only*). A household `member` is refused with FORBIDDEN, even a member who
 // organizes a location (decision O7), and even for an empty batch, before
@@ -2714,6 +2880,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       }
       return results
     },
+
+    // Location notes (notes plan PR 3). See *Location notes in the imports*
+    // above `importLocationNotes`.
+    bulkCreateLocationNotes: async (_, { notes }, ctx) => importLocationNotes(ctx, notes, 'skip'),
+    bulkUpsertLocationNotes: async (_, { notes }, ctx) => importLocationNotes(ctx, notes, 'replace'),
 
     // -------------------------------------------------------------------------
     // Clear the household (households H3a, task 3.10; design *Purge*)

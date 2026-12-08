@@ -17,8 +17,9 @@ import { createExecutableSchema } from '../schema/executableSchema.js'
 // `cart-live-publish.resolver.test.ts`,
 // `stock-live-publish.resolver.test.ts`,
 // `location-live-publish.resolver.test.ts`,
-// `catalog-live-publish.resolver.test.ts` and
-// `notes-live-publish.resolver.test.ts` check that.
+// `catalog-live-publish.resolver.test.ts`,
+// `notes-live-publish.resolver.test.ts` and
+// `import-location-notes.resolver.test.ts` check that.
 //
 // Until households H3c-2 task D.4 there was a third list, `waitingForH3c2`,
 // for the fields that did not publish yet. D.4 emptied it and deleted it.
@@ -210,6 +211,10 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // Location-level, at the note's location. Nothing for a same-text write
   // or a refused one. Tested in notes-live-publish.resolver.test.ts.
   setLocationNote: { kinds: ['NOTE'] },
+  // Notes plan PR 3. One NOTE per location written, in `finally`; nothing
+  // when every row was skipped. Tested in import-location-notes.resolver.test.ts.
+  bulkCreateLocationNotes: { kinds: ['NOTE'] },
+  bulkUpsertLocationNotes: { kinds: ['NOTE'] },
 }
 
 /**
