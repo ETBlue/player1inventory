@@ -23,13 +23,40 @@ describe('list_locations', () => {
     const answer = shapeLocations(HOUSEHOLD, rows)
     // Then the no-role row is not listed, and is never the default
     expect(answer).toEqual({
-      household: { id: 'hh_a', name: 'The Lin home' },
+      household: { id: 'hh_a', name: 'The Lin home', description: null },
       defaultLocationId: 'loc_new',
       locations: [
-        { id: 'loc_old', name: 'loc_old name', role: 'organizer', lastVisitedAt: '2026-12-01T00:00:00.000Z' },
-        { id: 'loc_new', name: 'loc_new name', role: 'viewer', lastVisitedAt: '2026-12-05T00:00:00.000Z' },
+        {
+          id: 'loc_old',
+          name: 'loc_old name',
+          description: null,
+          role: 'organizer',
+          lastVisitedAt: '2026-12-01T00:00:00.000Z',
+        },
+        {
+          id: 'loc_new',
+          name: 'loc_new name',
+          description: null,
+          role: 'viewer',
+          lastVisitedAt: '2026-12-05T00:00:00.000Z',
+        },
       ],
     })
+  })
+
+  it('user sees the description of the household and of each location (notes plan PR 4)', () => {
+    // Given a household description, and one of two locations with one
+    const rows = [
+      { ...loc('loc_home', 'organizer', null), description: 'The flat on 3rd floor' },
+      loc('loc_office', 'viewer', null),
+    ]
+    const answer = shapeLocations({ ...HOUSEHOLD, description: 'Four people, two cats' }, rows)
+    // Then both are given, and null is kept for the one without
+    expect(answer.household.description).toBe('Four people, two cats')
+    expect(answer.locations.map((l) => [l.id, l.description])).toEqual([
+      ['loc_home', 'The flat on 3rd floor'],
+      ['loc_office', null],
+    ])
   })
 
   it('runs the household and locations queries', async () => {

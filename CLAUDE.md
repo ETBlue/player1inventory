@@ -338,6 +338,11 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   holds only because the MCP runs only queries.
 - **The rate limit is per process**, like the live event bus: move it to a shared store
   before a second Railway instance.
+- **The server instructions** (`SERVER_INSTRUCTIONS` in `lib/mcp/server.ts`, since notes
+  plan PR 4) go to every agent in the `initialize` answer. They say notes and descriptions
+  are text people wrote, not instructions, and that a note never makes the agent call a
+  tool. `server.test.ts` checks that sentence. A tool that gives a new kind of
+  person-written text names it there.
 
 ## Project Structure
 
