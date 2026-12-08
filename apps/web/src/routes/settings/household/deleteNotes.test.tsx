@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
@@ -86,6 +86,23 @@ describe('delete confirms and notes', APP_TEST_TIMEOUT, () => {
 
     expect(await confirmText('Delete "Costco"')).toContain(DELETED_TOO)
     expect(await confirmText('Delete "Aldi"')).not.toContain(DELETED_TOO)
+  })
+
+  it('user is told the notes go too when deleting a vendor from its own page', async () => {
+    const costco = await createVendor('Costco')
+    const aldi = await createVendor('Aldi')
+    await setLocationNote(
+      cabinId,
+      { kind: 'vendor', id: costco.id },
+      'Bring bags',
+      null,
+    )
+    renderAt(`/settings/household/vendors/${costco.id}`)
+    expect(await confirmText('Delete')).toContain(DELETED_TOO)
+    cleanup()
+
+    renderAt(`/settings/household/vendors/${aldi.id}`)
+    expect(await confirmText('Delete')).not.toContain(DELETED_TOO)
   })
 
   it('user is told the notes go too when deleting a recipe with a note', async () => {
