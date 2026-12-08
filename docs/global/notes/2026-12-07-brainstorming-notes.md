@@ -1,6 +1,6 @@
-# Brainstorming: notes (household, location, cart, recipe and shelf)
+# Brainstorming: descriptions and notes
 
-Date: 2026-12-07. Owner: ETBlue. Design: [`2026-12-07-notes-design.md`](2026-12-07-notes-design.md)
+Date: 2026-12-07 (round 1 and the review), 2026-12-08 (round 2: the new model). Owner: ETBlue. Design: [`2026-12-07-notes-design.md`](2026-12-07-notes-design.md)
 (same folder).
 
 ## The request
@@ -45,27 +45,69 @@ endpoint (`/mcp`). The agent must take the notes into account when it gives sugg
 | 12 | Where do recipe and shelf notes show? | Where the person acts, in the same closed note button + dot pattern: the recipe note on Cooking (for that recipe) and on the Pantry recipe view; the shelf note on the Pantry shelf view. Edited and saved in the recipe and shelf **Info tab** (top-bar Save) |
 | 13 | Recipe and shelf notes in the MCP? | **Yes**, when the MCP gets recipe and shelf tools. Checked: no tool reads recipes or shelves, and the MCP plan plans none, so it is a known gap for now (design G7, open question Q10) |
 
-## Final decisions
+## Decisions of 2026-12-07 (round 1 and the review)
 
-The design turns these answers into decisions N1 to N18. In short:
+On 2026-12-08 the owner changed the concept (round 2, below). The "Status" column says
+which decisions still hold. A replaced decision is kept here, so the reason for the change
+stays visible.
 
-| # | Decision | Why |
+| # | Decision (2026-12-07) | Why (then) | Status on 2026-12-08 |
+|---|---|---|---|
+| N1 | One note per place. Empty text = no note | Answer 1. A whiteboard, not a pile of sticky notes | **Holds** for notes. The places changed (D-N1 in the design) |
+| N2 | Approach A: three columns on `Household`, `Location` and `Cart` | Answer 7a. A note lives and dies with its place | **Replaced on 2026-12-08.** Location × vendor, shelf and recipe notes have no row of their own to carry a column. Notes move to a `LocationNote` table; descriptions are a column on each row |
+| N3 | Writers: participant+ for cart and location notes, member+ for the household note | Answer 2 | **Partly replaced on 2026-12-08.** Notes: participant+ still holds. The household note is gone; the household gets a description, edited by whoever may edit the household name |
+| N4 | Notes in both modes | Answer 3 | **Holds**, for notes and descriptions |
+| N5 | Collapsed where the person acts, AND editors in Settings (cart notes on the vendor page) | Answers 4, 5a, 5b, 7b | **Replaced on 2026-12-08.** Notes are shown and edited ONLY where the person acts. Settings shows descriptions, never notes |
+| N6 | Checkout shows the cart note and "Clear the cart note", checked by default | Answer 6a | **Replaced on 2026-12-08.** Shown, but **unchecked** by default: the same note is also the Pantry vendor view's note |
+| N7 | At most 1000 characters, plain text with line breaks | Answer 6b | **Holds**, for notes and descriptions |
+| N8 | The MCP returns notes in the existing tools and tells the agent to follow them | The request | **Holds**, plus descriptions |
+| N9 | Live updates for notes | Every shared change does this | **Holds**; the kinds are picked again |
+| N10 | Server first, then web | Root `CLAUDE.md` rule | **Holds** |
+| N15 | Review answers Q1–Q8 accepted | Answer 8 | **Partly replaced.** Still holds: the 📝 mark on cards, the Pantry vendor view shows the cart note (now the same note), delete confirms warn, **Cancel** keeps the note, a note does not need to move the "Last updated" sort. Gone: the household note and the panel order with it |
+| N16 | Cart notes saved in the vendor Info tab | Answer 9 | **Replaced on 2026-12-08.** Notes are never edited in Settings |
+| N17 | `CartItemAdder` becomes `PersonRef` in PR 1 | Answer 8 | **Holds** |
+| N18 | Recipe and shelf notes, written by catalog editors, edited in the Info tabs | Answers 10 to 13 | **Replaced on 2026-12-08.** A recipe and a shelf get a DESCRIPTION (catalog editors, Settings only). Notes are location × recipe and location × shelf, written by participant+ where the person acts |
+
+## Round 2 (2026-12-08): descriptions and notes
+
+### The owner's words
+
+> "for household, location and catalog, it's description rather than note, and description
+> requires the same permission to view/edit like catalog name. for cart (location based),
+> grouped pantry (location x shelf/vendor/recipe), flat list pantry (location), there are
+> notes viewed and edited at where user act, which cannot be accessed via non-location
+> based pages (e.g. household catalog settings)"
+
+> "all notes can be edited in place by location organizer and participant, while
+> descriptions can only be edited in the settings page. catalog descriptions should be
+> visible in the list view, e.g. settings > shelves page"
+
+### Questions and answers
+
+| # | Question | Owner's answer |
 |---|---|---|
-| N1 | One note per place. Empty text = no note | Answer 1. A whiteboard, not a pile of sticky notes. Simple to read on a phone |
-| N2 | Three columns on `Household`, `Location` and `Cart`: the text, when it was updated, who updated it | Answer 7a. A note lives and dies with its place, so no delete path can leave one behind |
-| N3 | Writers: participant+ for cart and location notes, member+ for the household note. Readers: everyone who can read the place | Answer 2. The same people who may already change that cart and stock |
-| N4 | Notes in both modes: a new Dexie version, backups, and the local → cloud copy | Answer 3 |
-| N5 | Collapsed where the person acts (icon + dot, open in place, close with ✕); full editors in Settings, including cart notes on the vendor's settings page | Answers 4, 5a, 5b, 7b |
-| N6 | The checkout confirm shows the cart note and a "Clear the cart note" checkbox, checked by default | Answer 6a |
-| N7 | At most 1000 characters, plain text with line breaks | Answer 6b |
-| N8 | The MCP returns notes inside the existing tools, and tells the agent to read and follow them | The request: the agent must take the notes into account |
-| N9 | A note change reaches the household's other open tabs (live updates) | Every shared change in the app does this today |
-| N10 | Server first (release 1), then web (release 2) | The root `CLAUDE.md` rule: the web that calls a new mutation ships after the server that has it |
-| N15 | The review answers to Q1–Q8 (answer 8) | The owner accepted the proposals |
-| N16 | Cart notes in the vendor Info tab, one Save that sends the name and each changed note as separate mutations; each part keeps its own saved state | Answer 9. Separate mutations, so one stale note or one failed part does not block the rest, and each part keeps its own role check |
-| N17 | `CartItemAdder` becomes `PersonRef` in notes PR 1 | Answer 8. One person type for "added by" and "updated by" |
-| N18 | Recipe and shelf notes: catalog editors write, everyone reads; shown on Cooking and the Pantry recipe and shelf views; edited in the Info tabs | Answers 10 to 13 |
+| 14 | Which catalog rows get a description? | Item, vendor, recipe, shelf, and also "**Yes, tags and tag types**". Plus the household and each location |
+| 15 | Do descriptions carry an author and a time? | "**No time; agent reads**": no author, no time; the MCP agent reads them |
+| 16 | The cart note and the Pantry vendor view note at the same location: one note or two? | "**One shared note**". The cart note IS the location × vendor note |
+| 17 | Where does the location note show? | "**All location pages**": Pantry (flat list and group views), Shopping (cart list and cart pages), Cooking, above the narrower note |
+| 18 | The location × recipe note: the Pantry recipe view only, or also that recipe's card on Cooking? | "**Yes, same note**": both show the same note |
+| 19 | Checkout: show the note, and is "Clear the note" checked? | "**Shown, unchecked**" |
+| 20 | Q11 (📝 on group cards) | Keep the proposal: a 📝 on the shelf, vendor and recipe group cards and on cart cards when that location × group has a note |
+| 21 | Q12 (in-place editing of the household and location notes in Settings) | Moot: those notes are gone |
+| 22 | Q10 (`list_recipes` MCP tool) | Stays a later idea |
+| 23 | Storage | The owner's earlier approach A (columns) does not fit location × entity notes. The design proposes a `LocationNote` table for notes and a column for descriptions, **for the owner to confirm** |
 
-Main session choice, not asked: notes are **not** written to the household activity log.
-The log records membership and role events, not content edits (a household rename, a stock
-change and a cart change are not logged either).
+### Decisions of round 2
+
+The design (`2026-12-07-notes-design.md`, now titled "descriptions and notes") holds the
+full list: C1–C6 (shared), D1–D10 (descriptions), L1–L13 (notes). The new ids do not reuse
+the old N-ids above. In short:
+
+| Decision | Why |
+|---|---|
+| Two features in one design: **descriptions** (lasting text about a thing, Settings only) and **notes** (short messages for the people at a location, where they act only) | Answers 14 to 19 and the owner's words |
+| Descriptions: same view and edit rights as the name; no author, no time; shown in Settings lists as a muted second line and on the detail page | The owner's words, answer 15 |
+| `Item.note` becomes the item description, keeping its column and field name | The GraphQL field `note` is selected by deployed web bundles; keeping it needs no migration and no shim |
+| Notes: location, location × vendor (= the cart note), location × shelf, location × recipe; participant+ writes; viewer reads | The owner's words, answers 16 to 18 |
+| Notes in a `LocationNote` table; descriptions in columns | Answer 23 (to confirm) |
+| Checkout "Clear the note" unchecked | Answer 19 |
