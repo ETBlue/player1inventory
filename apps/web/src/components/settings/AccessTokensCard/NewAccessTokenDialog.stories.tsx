@@ -64,8 +64,9 @@ export const HouseholdsLoading: Story = {
 }
 
 /**
- * After Create: the token, shown once, with Copy, the server URL, and the
- * Claude Code command with its own Copy command.
+ * After Create: the token, shown once, with Copy token in its row, the server
+ * URL with Copy server URL in its row, the Claude Code command with its own
+ * Copy command, and Done alone at the right of the footer.
  */
 export const TokenShownOnce: Story = {
   play: async () => {

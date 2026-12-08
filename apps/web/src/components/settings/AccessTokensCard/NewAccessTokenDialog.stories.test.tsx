@@ -32,8 +32,13 @@ describe('NewAccessTokenDialog stories smoke tests', () => {
         '--header "Authorization: Bearer ' +
         'p1i_pat_DEMOonlyNotARealToken0000000000000000000"',
     )
-    expect(
-      screen.getByRole('button', { name: 'Copy command' }),
-    ).toBeInTheDocument()
+    for (const name of [
+      'Copy token',
+      'Copy server URL',
+      'Copy command',
+      'Done',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
   })
 })

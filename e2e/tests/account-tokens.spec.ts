@@ -14,7 +14,7 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves |
 //   |------|----------------|
-//   | 1    | a token made in the UI works on `/mcp`; the dialog shows it once, with the server URL and the Claude Code command; after Done it is not on the page; a revoke in the UI turns `/mcp` into `401` and the row says "Revoked" |
+//   | 1    | a token made in the UI works on `/mcp`; the dialog shows it once, with the server URL and the Claude Code command (and Copy token, Copy server URL, Copy command); after Done it is not on the page; a revoke in the UI turns `/mcp` into `401` and the row says "Revoked" |
 //   | 2, 3 | axe (WCAG AA) on the card, the new token dialog, the one-time token step and the revoke confirm, in light and dark |
 //   | 4    | the card in the phone `/settings` accordion (390 px), dark, scanned |
 //
@@ -85,6 +85,9 @@ test('user can make a token in Account, use it on /mcp, and revoke it', async ({
   // And each copy button names what it copies
   await expect(
     dialog.getByRole('button', { name: 'Copy token', exact: true }),
+  ).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: 'Copy server URL', exact: true }),
   ).toBeVisible()
   await expect(
     dialog.getByRole('button', { name: 'Copy command', exact: true }),

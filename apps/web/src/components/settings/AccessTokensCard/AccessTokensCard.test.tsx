@@ -273,9 +273,11 @@ describe('the new token dialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Copy token' }))
 
     expect(writeText).toHaveBeenCalledWith(PLAIN)
-    // Two status lines: the token's says Token copied, the command's says nothing
-    const [tokenStatus, commandStatus] = within(dialog).getAllByRole('status')
+    // Three status lines: the token's says Token copied, the others say nothing
+    const [tokenStatus, urlStatus, commandStatus] =
+      within(dialog).getAllByRole('status')
     expect(tokenStatus).toHaveTextContent(/^Token copied\.$/)
+    expect(urlStatus).toBeEmptyDOMElement()
     expect(commandStatus).toBeEmptyDOMElement()
   })
 
@@ -310,9 +312,11 @@ describe('the new token dialog', () => {
 
     expect(writeText).toHaveBeenCalledTimes(1)
     expect(writeText).toHaveBeenCalledWith(COMMAND)
-    const [tokenStatus, commandStatus] = within(dialog).getAllByRole('status')
+    const [tokenStatus, urlStatus, commandStatus] =
+      within(dialog).getAllByRole('status')
     expect(commandStatus).toHaveTextContent(/^Command copied\.$/)
     expect(tokenStatus).toBeEmptyDOMElement()
+    expect(urlStatus).toBeEmptyDOMElement()
 
     // When the token is copied after it, only the token's line speaks
     await user.click(within(dialog).getByRole('button', { name: 'Copy token' }))
@@ -337,12 +341,85 @@ describe('the new token dialog', () => {
       within(dialog).getByRole('button', { name: 'Copy command' }),
     )
 
-    expect(within(dialog).getAllByRole('status')[1]).toHaveTextContent(
+    expect(within(dialog).getAllByRole('status')[2]).toHaveTextContent(
       'Could not copy. Select the command and copy it by hand.',
     )
     expect(field).toHaveFocus()
     expect(field.selectionStart).toBe(0)
     expect(field.selectionEnd).toBe(COMMAND.length)
+  })
+
+  it('user can copy the server URL, and hears that the server URL was copied', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    // After `userEvent.setup()`, which puts its own clipboard stub in place
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    await within(dialog).findByLabelText('Server URL')
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Copy server URL' }),
+    )
+
+    // Then only the server URL is copied, not the token or the command
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith('http://localhost:4000/mcp')
+    const [tokenStatus, urlStatus, commandStatus] =
+      within(dialog).getAllByRole('status')
+    expect(urlStatus).toHaveTextContent(/^Server URL copied\.$/)
+    expect(tokenStatus).toBeEmptyDOMElement()
+    expect(commandStatus).toBeEmptyDOMElement()
+  })
+
+  it('user is told to copy the server URL by hand when copying fails, and the URL is selected', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    // No Clipboard API and no execCommand: both ways fail
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    const field = (await within(dialog).findByLabelText(
+      'Server URL',
+    )) as HTMLInputElement
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Copy server URL' }),
+    )
+
+    expect(within(dialog).getAllByRole('status')[1]).toHaveTextContent(
+      'Could not copy. Select the server URL and copy it by hand.',
+    )
+    expect(field).toHaveFocus()
+    expect(field.selectionStart).toBe(0)
+    expect(field.selectionEnd).toBe('http://localhost:4000/mcp'.length)
+  })
+
+  it('user finds each Copy button in the row of the field it copies, and Done alone at the right of the footer', async () => {
+    renderCard()
+    const { user, dialog } = await openDialogAndName('Claude')
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    const token = await within(dialog).findByLabelText('Your token')
+    const url = within(dialog).getByLabelText('Server URL')
+
+    // Each Copy button is in the row of its field
+    expect(token.closest('[data-copy-row]')).toContainElement(
+      within(dialog).getByRole('button', { name: 'Copy token' }),
+    )
+    expect(url.closest('[data-copy-row]')).toContainElement(
+      within(dialog).getByRole('button', { name: 'Copy server URL' }),
+    )
+
+    // Done is the only footer button, pushed to the right
+    const done = within(dialog).getByRole('button', { name: 'Done' })
+    const footer = done.parentElement as HTMLElement
+    expect(within(footer).getAllByRole('button')).toEqual([done])
+    expect(footer).toHaveClass('justify-end')
   })
 
   it('stays on the form when the server refuses the create', async () => {
