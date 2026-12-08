@@ -184,7 +184,8 @@ cooking page (decision D4: no hint).
 
 Notes plan PR 5 (design `docs/global/notes/2026-12-07-notes-design.md`, section 10.1; plan
 `2026-12-08-notes-plan.md`). PR 5 is the data layer. PR 6 adds the description fields and
-list lines (`routes/settings/CLAUDE.md`, *Descriptions*), PR 7 the notes panel.
+list lines (`routes/settings/CLAUDE.md`, *Descriptions*), PR 7 the notes panel (below,
+*The notes panel hooks*).
 
 **Descriptions ride on the rows.** `useVendors`, `useRecipes`, `useShelves`, `useTags`,
 `useTagTypes`, `useItems`, `useLocations` and `useHousehold` return `description` with each
@@ -237,6 +238,26 @@ Info tab and the household card. The location page keeps its own draft, with the
   cloud sends it as ISO text and refetches `LocationNotes`; local passes it to `checkout`.
 - `src/test/setup.ts` stubs `useLocationNotesQuery` and `useSetLocationNoteMutation`, so a
   local test can render a component that calls the hooks.
+
+**The notes panel hooks** (notes plan PR 7).
+
+- `useNotesPanel(places, options?)` (`useNotesPanel.tsx`) - the notes of the ACTIVE
+  location for a list of places (`{ target, heading }`, the location note first). Returns
+  `{ button, panel, open }`: the `NotesButton` (or nothing for a viewer with no note) and
+  the open `NotesPanel` (or `null`). Rights from `useActiveLocationRights().canEditHere`.
+  The dot from `lib/noteSeen.ts`; opening marks the shown notes seen, a save marks the saved
+  note seen, and a toast says `notes.saved` / `notes.cleared`. `NotesPlaces` is the same as
+  a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives
+  `(target) => boolean` for the card marks, from the active location only.
+- `useNotesAbout()` (`useNotesAbout.ts`) - for the delete confirms: `aboutTarget(target)`
+  and `atLocation(locationId)`. Local: every row of the `locationNotes` store (key
+  `['locationNotes', 'all']`, read again on mount). Cloud: `client.readQuery` of each
+  location's cached `LocationNotes`, no request (known gap G7). A test that renders a
+  settings list with no `QueryClient` mocks it (`routes/settings/household/vendors.test.tsx`).
+- A test file with its OWN `vi.mock('@/generated/graphql', …)` factory that renders a
+  Pantry, Shopping or Cooking page must stub `useLocationNotesQuery` and
+  `useSetLocationNoteMutation` (`routes/shopping/index.cloud.test.tsx`,
+  `routes/cooking.cloud.test.tsx`).
 
 **Unsaved-changes Save:**
 - `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the settings detail layouts) - `isDirty` / `registerDirtyState`, `saveControl` / `registerSaveControl`, and since 2026-12-07 (issue #540) `saveSlot` / `setSaveSlot`: the top bar element the Info tab portals its Save into, the same pair as `useItemLayout`. See `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*.

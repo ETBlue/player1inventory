@@ -46,6 +46,7 @@ export default defineConfig({
             { label: 'Empty States', slug: 'patterns/empty-states' },
             { label: 'Back Navigation', slug: 'patterns/back-navigation' },
             { label: 'Entity Switcher', slug: 'patterns/entity-switcher' },
+            { label: 'Notes', slug: 'patterns/notes' },
             {
               label: 'Permissions and Read-only',
               slug: 'patterns/permissions',
