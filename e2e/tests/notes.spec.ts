@@ -30,6 +30,7 @@ import { makeGql } from '../utils/cloud'
 // | Test | What it proves |
 // |---|---|
 // | 1 | a location note written on the Pantry list shows on Shopping and Cooking |
+// | 1b | a location switch closes the panel and drops the draft (review fix) |
 // | 2 | the cart note written on the cart page shows in the Pantry vendor view (L2) |
 // | 3 | the checkout keeps the cart note by default, and clears it when ticked (L11) |
 // | 4 | the recipe note shows on the Cooking card and on the Pantry recipe view (L6) |
@@ -214,6 +215,37 @@ test('user can add a location note on the Pantry list and see it on Shopping and
     const region = await notes.open()
     await expect(region.getByText('Freezer door sticks')).toBeVisible()
   }
+})
+
+test('user switching the location loses an unsaved draft, and nothing is written at the new location', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // Given a draft typed for My Home (desktop: the sidebar switcher)
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  const card = notes.card(panel, 'Location note')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  await card.getByRole('textbox').fill('Typed at home')
+
+  // When the user switches to Cabin
+  await page
+    .getByRole('button', { name: /^Switch location \(current: My Home/ })
+    .click()
+  await page.getByRole('menuitem', { name: /Cabin/ }).click()
+  await expect(
+    page.getByRole('button', { name: /^Switch location \(current: Cabin/ }),
+  ).toBeVisible()
+
+  // Then the panel is closed, and no note was written anywhere
+  await expect(panel).toBeHidden()
+  expect(await readNotes(page, request, baseURL, ids.CABIN)).toEqual([])
+  expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
 })
 
 test('user can write a note on the cart page and see the same note in the Pantry vendor view', async ({
