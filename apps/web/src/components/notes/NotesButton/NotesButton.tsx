@@ -61,7 +61,9 @@ export function NotesButton({
       type="button"
       variant="neutral-ghost"
       size={size === 'sm' ? 'icon-sm' : 'icon'}
-      className={cn('relative shrink-0', size === 'sm' && '-m-2', className)}
+      // Only a vertical negative margin on a card: a horizontal one would
+      // overlap the expand button next to it (axe target-size)
+      className={cn('relative shrink-0', size === 'sm' && '-my-2', className)}
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={expanded ? controlsId : undefined}
