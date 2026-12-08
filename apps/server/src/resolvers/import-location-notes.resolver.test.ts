@@ -299,6 +299,15 @@ describe.each([
     expect(snapshot()).toBe(before)
   })
 
+  it('a row with an empty locationId refuses the whole batch, with a message about notes', async () => {
+    const before = snapshot()
+    const res = await run(query, [row(LOC_A, 'location', 'Hello'), row('', 'location', 'Nowhere')])
+
+    expect(errorOf(res)).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'IMPORT_NEEDS_LOCATION' })
+    expect(res.errors?.[0]?.message).toBe('Every imported location note must name a location.')
+    expect(snapshot()).toBe(before)
+  })
+
   it('an updatedAt that is not a time refuses the whole batch', async () => {
     const before = snapshot()
     const res = await run(query, [row(LOC_A, 'location', 'Hello'), row(LOC_B, 'location', 'There', 'yesterday')])

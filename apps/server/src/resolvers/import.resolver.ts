@@ -117,9 +117,12 @@ async function resolveLogLocations(
   ctx: Context,
   logs: readonly { locationId?: string | null }[],
   householdId: string,
+  // What a row is, for the refusal message. The note imports (notes PR 3)
+  // use this helper too.
+  rowName: 'log' | 'location note' = 'log',
 ): Promise<(inputLocationId: string | null | undefined) => string> {
   if (logs.some((log) => !log.locationId)) {
-    throw new GraphQLError('Every imported log must name a location.', {
+    throw new GraphQLError(`Every imported ${rowName} must name a location.`, {
       extensions: { code: 'BAD_USER_INPUT', reason: 'IMPORT_NEEDS_LOCATION' },
     })
   }
@@ -1141,7 +1144,7 @@ async function importLocationNotes(
 
   // 3. Every location: `participant` there, and in the target household.
   // The same check as the log import, so it is the same helper.
-  await resolveLogLocations(ctx, notes, householdId)
+  await resolveLogLocations(ctx, notes, householdId, 'location note')
 
   // 4. The key.
   const parsed = prepared.flatMap((p) => {
