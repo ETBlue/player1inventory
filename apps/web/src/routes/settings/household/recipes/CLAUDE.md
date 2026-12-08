@@ -55,3 +55,7 @@ A household `member` may read the catalog but not change it. The server checks e
 - **Tests:** `routes/settings/household/catalogReadOnly.test.tsx` (list), `catalogDetailReadOnly.test.tsx` and `catalogInfoRoleArrives.test.tsx` (Info tab), `catalogItemsReadOnly.test.tsx` (Items tab). Each role test has a member and a manager who differ only in the household role.
 
 **Names in two languages** (catalog names PR 5): the recipe name field is a `LocalizedNameField` with an **Other languages** fold, and a create stores the typed name under the app language. See `routes/settings/CLAUDE.md`, *The name field on the detail pages*.
+
+**Description** (notes plan PR 6): the recipe Info tab has a Description field under the
+name, saved by the top bar Save, read only for a household member; the list shows it as a
+muted line. See `routes/settings/CLAUDE.md`, *Descriptions*.

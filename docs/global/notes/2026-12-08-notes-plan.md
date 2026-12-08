@@ -40,8 +40,8 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | ✅ merged (#562, `d8b79af0`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); `verify:migration` passed 2026-12-09 |
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | ✅ merged (#564, `b88de108`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
 | 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | ✅ merged (#563, `f8b3000b`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
-| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔄 built on `feature/notes-5-web-data` (PR open, not merged); Dexie **v24** |
-| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔲 |
+| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged into `develop` (#568, `1c46a378`), not deployed; Dexie **v24** |
+| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔄 built on `feature/notes-6-descriptions-ui` (PR open, not merged); no migration, no server change |
 | 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔲 |
 | 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
 
@@ -426,14 +426,14 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 
 Design D6, D7, 10.5, 11.
 
-**Task 6.1 — the description field** 🔲
+**Task 6.1 — the description field** ✅
 
 | | |
 |---|---|
 | Files | new `apps/web/src/components/shared/DescriptionField/` (`DescriptionField.tsx`, `index.ts`, stories, `.stories.test.tsx`): a labelled `<textarea>`, counter `common.textCount` (live region from 900), `common.textTooLong` over 1000, `readOnly` with `common.descriptionReadOnly` |
 | Test first | the stories smoke test asserts the label "Description"; a `.test.tsx`: over 1000 shows the error and calls `onValidityChange(false)` |
 
-**Task 6.2 — detail pages** 🔲
+**Task 6.2 — detail pages** ✅
 
 | | |
 |---|---|
@@ -441,7 +441,7 @@ Design D6, D7, 10.5, 11.
 | Test first | per page, in its existing test file: "user can save a description"; a household `member` sees it read-only with no Save (catalog pages); a location `participant` sees it read-only (location page); leaving with a changed description opens the unsaved dialog (one page is enough, for example the vendor Info tab); D5 on the item Info tab |
 | Mutation | leave the description out of the vendor form's dirty check → the unsaved-dialog test goes red |
 
-**Task 6.3 — list lines** 🔲
+**Task 6.3 — list lines** ✅
 
 | | |
 |---|---|
@@ -661,4 +661,21 @@ has no such key; an older row reads `null`, not 0. PR 5 sends it and shows it.
 | Design 7.2: the backup writes `description` "when set" | With T7 a row with no key means "a file from before descriptions", and `replace` keeps the stored text. So a new LOCAL file could not say "none": a restore left a later description in place (before PR 5, a `replace` cleared a later item `note`) | The local export writes `description: null` for every row with none (`withFileDescription`, review fix). Design 7.2 now says so. A cloud file already had the key from GraphQL |
 | Task 5.4 / T7 only covered a MISSING key | A non-item description over 1000 in a file went into Dexie as it was, and the later local → cloud copy failed with `TEXT_TOO_LONG` for the whole batch | `checkBackupDescriptions` refuses such a file in BOTH import paths before the first write (the server refuses it too, but only after earlier batches). Stored descriptions are cleaned (`normalizeText`). Items keep a long text (D5) |
 | T9: the local note delete runs "in the same transaction" | Task 5.2 deleted the notes and the row with separate awaits | Review fix: `deleteLocation`, `deleteVendor`, `deleteShelf` and `deleteRecipe` each run in one `rw` transaction |
+
+## What the plan got wrong (found while building PR 6, 2026-12-09)
+
+| The plan or brief said | What is true | What PR 6 did |
+|---|---|---|
+| Task 6.3: `components/shelf/ShelfList` gets the line | `ShelfList` is the PANTRY shelf group list (`ShelfGroupView`), where D9 says no description shows. The Settings shelves list is `SortableShelfRow` in `routes/settings/household/shelves/index.tsx` | The line is in `SortableShelfRow`; `ShelfList` is unchanged |
+| Task 6.3: `components/tag/TagTypeSection` shows the tag type's line | `TagTypeSection` is used only by the item Tags tab. Settings › Tags draws its own tag type card in `routes/settings/household/tags/index.tsx` | The line is under the card's heading there; `TagTypeSection` is unchanged |
+| Task 6.3 / D7: "the Settings Items list" | There is no single Settings Items list: there are four Items tabs (tag, vendor, recipe, shelf) | All four pass `ItemCard`'s new `showDescription` |
+| PR 5's table: the item routes map `note` | `routes/items/$id/stock.tsx` maps the form values too, and tsc failed there (TS2353) after the rename | Renamed there as well (commit `f7ae47c7`) |
+| Task 6.1: `readOnly` shows `common.descriptionReadOnly` | The catalog Info pages already show `settings.catalogReadOnlyItem`, and the household card `settings.household.name.ownerOnly`. A second line would say the same thing twice | `DescriptionField` has `readOnlyHint` (default on). The catalog pages, the item Info tab and the household card turn it off; the location page shows it |
+| Task 6.2: "a location `participant` sees it read-only" | A participant had no name field at all on the location page | A person who cannot rename the location sees the description read only, and only when there is one (the same for a household member or manager on the General card) |
+| Task 6.2: "`TagTypeInfoForm` / `EditTagTypeDialog`" | `TagTypeInfoForm` is also the New Tag Type form, and `TagInfoForm` is also the Add Tag dialog; D6 says descriptions are edited on the detail page and the edit dialog only | `TagTypeInfoForm` shows the field in edit mode only; `TagInfoForm` takes `showDescription`, passed by the tag page only |
+| Brief: follow the dialog button rule in any dialog you touch | The tag type edit dialog had a full-width Save in its body and Cancel alone in its footer | `TagTypeInfoForm` takes `onCancel`: Cancel on the left, Save on the right, at the end of the form. The New Tag Type dialog keeps its full-width Save (it has no Cancel) |
+| Task 6.2: tests "per page, in its existing test file" | The four catalog Info pages' own test files mock different things, and four copies of the same tests would drift | One table file, `routes/settings/household/catalogDescriptions.test.tsx` (4 pages × save, clear, rename keeps, over 1000; and the vendor unsaved dialog), plus the description in `catalogDetailReadOnly.test.tsx`. The item tab: `routes/items/$id/description.test.tsx` |
+| (not said) send the description on every save, or only when it changed | Sending it every time changes every update's variables, and existing tests pin them exactly | Every page sends `description` only when it changed (`useDescriptionDraft` in the forms), so a rename alone keeps the stored text |
+| Design 12.2: local E2E seeds a **v23** item with `note` | Building a v23 database in Playwright needs native IndexedDB at the old version (as `catalog-names.spec.ts` test 4 does); the upgrade itself is pinned by `db/upgradeV24.test.ts` | `descriptions.spec.ts` seeds a v24 row with `note` and no `description` (the reader's fallback, T8); in cloud an old bundle's `updateItem(note:)` (the server mirror). The Dexie upgrade has no E2E |
+| Task 6.3 E2E: "add the a11y cases of design 10.7" to `a11y.spec.ts` | `a11y.spec.ts` does not run in `cloud` | The scans (the Vendors list with a line, the vendor Info tab with the field; light and dark; 390×844) are in `descriptions.spec.ts`, which runs in both projects |
 

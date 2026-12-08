@@ -183,8 +183,8 @@ cooking page (decision D4: no hint).
 ## Descriptions and notes
 
 Notes plan PR 5 (design `docs/global/notes/2026-12-07-notes-design.md`, section 10.1; plan
-`2026-12-08-notes-plan.md`). PR 5 is the data layer only: no screen reads these yet (PR 6
-adds the description fields and list lines, PR 7 the notes panel).
+`2026-12-08-notes-plan.md`). PR 5 is the data layer. PR 6 adds the description fields and
+list lines (`routes/settings/CLAUDE.md`, *Descriptions*), PR 7 the notes panel.
 
 **Descriptions ride on the rows.** `useVendors`, `useRecipes`, `useShelves`, `useTags`,
 `useTagTypes`, `useItems`, `useLocations` and `useHousehold` return `description` with each
@@ -204,6 +204,15 @@ bundles until notes PR 8, and logs each request that still uses it.
 does not name it (the server keeps the stored text), `null` when it is set to `undefined`
 (clears). `useRenameHousehold().mutate(name, { description })` does the same. Local mode
 cleans it in `db/operations.ts` (`src/db/CLAUDE.md`, *v24*).
+
+**`useDescriptionDraft(stored)`** (`useDescriptionDraft.ts`, notes PR 6) is the draft of a
+catalog Info form's description: `value`, `setValue`, `changed` (add it to the form's
+`isDirty`), `tooLong` (turn Save off), `beginSave()` (the `{ description }` patch, only when it
+changed, plus a `revert` for a failed save; it moves the baseline to the cleaned text) and
+`reset(text)` (stable, for a page whose row loads after the first render: the shelf Info tab).
+Used by `VendorInfoForm`, `RecipeInfoForm`, `TagInfoForm`, `TagTypeInfoForm` and the shelf Info
+tab. The location page and the household card keep their own draft (they hold their name the
+same way).
 
 **Notes: `useLocationNotes(locationId)` and `useSetLocationNote()`** (`useLocationNotes.ts`).
 

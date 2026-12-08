@@ -5,7 +5,7 @@
 ```
 src/components/
   global/         — one-time structural components: Layout, Navigation, Sidebar, PostLoginMigrationDialog
-  shared/         — reusable across features: AddNameDialog, DeleteButton, EmptyState, EntitySwitcher, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListHeaderRows, ListSectionDivider, LoadingSpinner, LocalizedNameField, SectionHeading, SubrowLine, SuggestionList, TemplateSuggestions, Toolbar, TopBarSaveButton, UnsavedChangesDialog, ViewToggle
+  shared/         — reusable across features: AddNameDialog, DeleteButton, DescriptionField, DescriptionLine, EmptyState, EntitySwitcher, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListHeaderRows, ListSectionDivider, LoadingSpinner, LocalizedNameField, SectionHeading, SubrowLine, SuggestionList, TemplateSuggestions, Toolbar, TopBarSaveButton, UnsavedChangesDialog, ViewToggle
   pantry/         — pantry group-by views: PantryListView, ShelfGroupView, ShelfDetailView, VendorGroupView, VendorDetailView, RecipeGroupView, RecipeDetailView
   item/           — item-specific: BulkEditDialog, ConsumableFilterDropdown, ItemCard, ItemCountBar, ItemStockSummary, ItemFilters, ItemForm, ItemListToolbar, ItemProgressBar, ItemSettingsChangeSummary, ExpirationFields, MeasurementFields, NewItemDialog, QuickUpdateDialog, StockNumberGrid, StockSettingsFields, UnitSuggestions
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTreeLines, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
@@ -208,6 +208,27 @@ and their 29 i18n keys (`common.templateApply.*`, `common.templateTags.*`,
 names PR 6 built them (design `docs/features/items/2026-11-28-catalog-name-i18n-design.md`,
 *The apply dialog*); read the git history for how they worked.
 
+
+**`DescriptionField`** (`src/components/shared/DescriptionField/`, notes plan PR 6; design
+`docs/global/notes/2026-12-07-notes-design.md`, D6, 10.5, 10.7) — the Description of a
+household, location or catalog row. Props: `id`, `value`, `onChange`, `readOnly?`,
+`readOnlyHint?` (default `true`: under a read-only field the line `common.descriptionReadOnly`;
+pages with their own read-only note pass `false`), `onValidityChange?`, `className?`. A visible
+`<label>` "Description" (`common.description`), the placeholder `common.descriptionPlaceholder`,
+the counter `common.textCount` ("{n} / 1000", `aria-live="polite"` only from 900), and over 1000
+the error `common.textTooLong` (`aria-invalid`, named in `aria-describedby`). The length is the
+CLEANED text in code points (`descriptionLength`, the server's `cleanText` rule);
+`descriptionTooLong(text)` is the page's Save rule. It holds no state. No `capitalize`. Stories
+`Empty`, `WithText`, `NearTheLimit`, `TooLong`, `ReadOnly`; tests `DescriptionField.test.tsx`.
+
+**`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
+second line of a Settings list row: `text-sm text-foreground-muted truncate normal-case`, one
+line, line breaks shown as spaces, `data-description-line`. Renders nothing for an empty text,
+so a row with no description has no empty line. Used by `LocationList` (row and drag overlay),
+`VendorCard`, `RecipeCard`, the Settings shelf rows, the tag type card in Settings › Tags and
+`ItemCard` with `showDescription` (the four Settings Items tabs only). Stories `Short`,
+`LongWithLineBreak`, `NoDescription`; the lists are tested in
+`routes/settings/household/descriptionLines.test.tsx`, with the Pantry list as the negative control.
 
 **`LoadingSpinner`** (`src/components/shared/LoadingSpinner/LoadingSpinner.tsx`) — centered animated spinner for page-level loading states. No props. Renders `Loader2` icon (`size-8 animate-spin [transform-box:fill-box] text-foreground-muted`) inside a `flex min-h-[50cqh] items-center justify-center` container (half the height of Layout's `<main>`; it was `min-h-[50vh]` until 2026-11-24). `[transform-box:fill-box]` is required on all `animate-spin` SVG icons — without it Firefox rotates on the Y axis instead of Z when an ancestor has `container-type:size`. Used in pantry page, item detail, and item log tab. **Screen readers (since 2026-12-03, `docs/global/bugs/2026-12-03-bug-a11y-remaining-gaps.md`):** the container is an `<output>` (implicit role `status`; Biome's `useSemanticElements` asks for it instead of `role="status"` on a div), the icon is `aria-hidden`, and a `sr-only` span says `common.loading` ("Loading…", 「正在載入…」). No caller wraps it in its own status region, so it is not said twice. A page can show two at once (Members: the list and the invites), so a test or E2E step that wants ONE status region must filter by its text (`a11y.spec.ts`'s offline banner scan does).
 
