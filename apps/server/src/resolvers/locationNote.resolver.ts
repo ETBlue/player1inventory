@@ -102,8 +102,23 @@ function baseTimeOf(baseUpdatedAt: string | null | undefined): number | null {
   return time
 }
 
-function isUniqueError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'P2002'
+function prismaCodeOf(err: unknown): unknown {
+  return typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined
+}
+
+/** `extensions.reason` when the note's vendor, shelf or recipe was deleted during the write. */
+export const NOTE_TARGET_GONE = 'NOTE_TARGET_GONE'
+
+/**
+ * The target of a stored row. A key no shape matches is a data bug (only a
+ * bad import could write one; PR 3's imports check keys with
+ * `parseNoteTarget`). It throws, naming the key, instead of showing the note
+ * as a LOCATION note: a wrong place is worse than an error.
+ */
+function storedTargetOf(row: NoteRow): NoteTarget {
+  const target = parseNoteTarget(row.targetKey)
+  if (!target) throw new Error(`LocationNote ${row.id} has an unknown targetKey "${row.targetKey}"`)
+  return target
 }
 
 /** Thrown inside the transaction when a conditional write matched no row. */
@@ -187,7 +202,14 @@ export const locationNoteResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Loca
           return { row: created, changed: true }
         })
       } catch (err) {
-        if (err instanceof LostRace || isUniqueError(err)) throw noteChanged()
+        if (err instanceof LostRace || prismaCodeOf(err) === 'P2002') throw noteChanged()
+        // P2003: the vendor, shelf or recipe was deleted after
+        // `requireCatalogIds` passed, so the foreign key refused the create.
+        if (prismaCodeOf(err) === 'P2003') {
+          throw new GraphQLError('The vendor, shelf or recipe of this note no longer exists.', {
+            extensions: { code: 'BAD_USER_INPUT', reason: NOTE_TARGET_GONE },
+          })
+        }
         throw err
       }
 
@@ -198,13 +220,10 @@ export const locationNoteResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Loca
   },
 
   LocationNote: {
-    kind: (row) => {
-      const target = parseNoteTarget((row as unknown as NoteRow).targetKey)
-      return (target?.kind ?? 'location').toUpperCase() as NoteTargetKind
-    },
+    kind: (row) => storedTargetOf(row as unknown as NoteRow).kind.toUpperCase() as NoteTargetKind,
     targetId: (row) => {
-      const target = parseNoteTarget((row as unknown as NoteRow).targetKey)
-      return target && target.kind !== 'location' ? target.id : null
+      const target = storedTargetOf(row as unknown as NoteRow)
+      return target.kind !== 'location' ? target.id : null
     },
     // ISO 8601, never the epoch text a `Date` would become (trap T18).
     updatedAt: (row) => (row as unknown as NoteRow).updatedAt.toISOString(),

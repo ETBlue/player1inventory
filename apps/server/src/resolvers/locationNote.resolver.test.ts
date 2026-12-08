@@ -126,8 +126,14 @@ function seed() {
     { id: 'ven_1', householdId: 'hh_home', name: 'Market' },
     { id: 'ven_theirs', householdId: 'hh_other', name: 'Their shop' },
   ]
-  handles.$shelves.state.rows = [{ id: 'shelf_1', householdId: 'hh_home', name: 'Fridge' }]
-  handles.$recipes.state.rows = [{ id: 'rec_1', householdId: 'hh_home', name: 'Soup' }]
+  handles.$shelves.state.rows = [
+    { id: 'shelf_1', householdId: 'hh_home', name: 'Fridge' },
+    { id: 'shelf_theirs', householdId: 'hh_other', name: 'Their shelf' },
+  ]
+  handles.$recipes.state.rows = [
+    { id: 'rec_1', householdId: 'hh_home', name: 'Soup' },
+    { id: 'rec_theirs', householdId: 'hh_other', name: 'Their soup' },
+  ]
   world.locationNotes.reset([
     note('n_a_ven', LOC_A, 'vendor:ven_1', 'Bring bags', { vendorId: 'ven_1' }),
     note('n_b_ven', LOC_B, 'vendor:ven_1', 'Other place', { vendorId: 'ven_1' }),
@@ -170,14 +176,14 @@ const READ = `query Q($l: ID!) {
   }
 }`
 
-const WRITE = `mutation M($l: ID!, $t: NoteTargetInput!, $text: String, $base: String) {
+const WRITE = `mutation M($l: ID!, $t: NoteTargetInput!, $text: String!, $base: String) {
   setLocationNote(locationId: $l, target: $t, text: $text, baseUpdatedAt: $base) {
     locationId kind targetId text updatedAt
     updatedBy { userId isMe }
   }
 }`
 
-function write(userId: string, vars: { l: string; t: { kind: string; id?: string | null }; text?: string | null; base?: string | null }) {
+function write(userId: string, vars: { l: string; t: { kind: string; id?: string | null }; text: string; base?: string | null }) {
   return run(WRITE, vars, userId)
 }
 
@@ -191,6 +197,14 @@ function codeOf(result: Awaited<ReturnType<typeof run>>): { code?: unknown; reas
 }
 
 describe('locationNotes', () => {
+  it('a stored targetKey it cannot read fails loudly, not as a location note', async () => {
+    // Given a row whose key no shape matches (only a bad import could write one)
+    world.locationNotes.reset([note('n_bad', LOC_A, 'tag:t1', 'Odd')])
+    const result = await run(READ, { l: LOC_A }, VERA, {})
+    expect(result.errors?.[0]?.message).toMatch(/tag:t1/)
+    expect(result.data ?? null).toBeNull()
+  })
+
   it('location viewer reads the notes of that location only', async () => {
     // Given notes at LOC_A and the same vendor's note at LOC_B
     // When VERA (viewer at LOC_A) reads LOC_A's notes
@@ -303,6 +317,52 @@ describe('setLocationNote: the target', () => {
     await write(BOB, { l: LOC_A, t: { kind: 'RECIPE', id: 'rec_1' }, text: 'Half salt' })
     expect(stored(LOC_A, 'shelf:none')).toMatchObject({ shelfId: null, recipeId: null })
     expect(stored(LOC_A, 'recipe:rec_1')).toMatchObject({ recipeId: 'rec_1', vendorId: null, shelfId: null })
+  })
+
+  it('user can write a note for a real shelf, and the row carries the shelf id', async () => {
+    // Given the shelf note at LOC_A is "Top row first" (T0)
+    const result = await write(BOB, {
+      l: LOC_A,
+      t: { kind: 'SHELF', id: 'shelf_1' },
+      text: 'Top row only',
+      base: T0.toISOString(),
+    })
+    expect(result.errors).toBeUndefined()
+    expect((result.data as { setLocationNote: { kind: string; targetId: unknown } }).setLocationNote).toMatchObject({
+      kind: 'SHELF',
+      targetId: 'shelf_1',
+    })
+    expect(stored(LOC_A, 'shelf:shelf_1')).toMatchObject({ text: 'Top row only', shelfId: 'shelf_1' })
+  })
+
+  it("another household's shelf or recipe is refused with FORBIDDEN", async () => {
+    const shelf = await write(ALICE, { l: LOC_A, t: { kind: 'SHELF', id: 'shelf_theirs' }, text: 'x' })
+    const recipe = await write(ALICE, { l: LOC_A, t: { kind: 'RECIPE', id: 'rec_theirs' }, text: 'x' })
+    expect(codeOf(shelf).code).toBe('FORBIDDEN')
+    expect(codeOf(recipe).code).toBe('FORBIDDEN')
+    expect(stored(LOC_A, 'shelf:shelf_theirs')).toBeUndefined()
+    expect(stored(LOC_A, 'recipe:rec_theirs')).toBeUndefined()
+  })
+
+  it('a target deleted between the check and the write (P2003) is BAD_USER_INPUT', async () => {
+    // Given the vendor is deleted after requireCatalogIds passed: the create
+    // hits the foreign key
+    vi.spyOn(world.client.locationNote, 'create').mockRejectedValueOnce(
+      Object.assign(new Error('Foreign key constraint failed'), { code: 'P2003' }),
+    )
+    const result = await write(BOB, { l: LOC_A, t: { kind: 'RECIPE', id: 'rec_1' }, text: 'Half salt' })
+    expect(codeOf(result)).toEqual({ code: 'BAD_USER_INPUT', reason: 'NOTE_TARGET_GONE' })
+    expect(events).toEqual([])
+  })
+
+  it('a missing text argument is a validation error, not a clear', async () => {
+    const result = await run(
+      `mutation M($l: ID!, $t: NoteTargetInput!) { setLocationNote(locationId: $l, target: $t) { text } }`,
+      { l: LOC_A, t: { kind: 'VENDOR', id: 'ven_1' } },
+      BOB,
+    )
+    expect(result.errors?.[0]?.extensions?.code).toBe('GRAPHQL_VALIDATION_FAILED')
+    expect(stored(LOC_A, 'vendor:ven_1')?.text).toBe('Bring bags')
   })
 
   it('a location target with an id is refused with BAD_USER_INPUT', async () => {

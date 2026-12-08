@@ -122,7 +122,7 @@ afterEach(() => {
 
 const server = new ApolloServer<Context>({ typeDefs, resolvers })
 
-const WRITE = `mutation M($l: ID!, $t: NoteTargetInput!, $text: String, $base: String) {
+const WRITE = `mutation M($l: ID!, $t: NoteTargetInput!, $text: String!, $base: String) {
   setLocationNote(locationId: $l, target: $t, text: $text, baseUpdatedAt: $base) { text }
 }`
 

@@ -50,7 +50,8 @@ extend type Mutation {
   - The target id must be a vendor, shelf or recipe of the location's
     household: another household's id is FORBIDDEN, an id no row holds is
     BAD_USER_INPUT.
-  - `text` is cleaned (`cleanText`): an empty text deletes the note and the
+  - `text` is required, so a call that forgets it cannot clear a note. It is
+    cleaned (`cleanText`): an empty text (`""`) deletes the note and the
     answer is null. Over 1000 characters is BAD_USER_INPUT, reason
     TEXT_TOO_LONG.
   - `baseUpdatedAt` is the `updatedAt` of the note the screen showed, or null
@@ -58,11 +59,13 @@ extend type Mutation {
     the write is refused with BAD_USER_INPUT, reason NOTE_CHANGED (decision
     L9), and nothing is written.
   - The same text as the stored note writes nothing and keeps `updatedAt`.
+  - A target deleted after the check (a race) is BAD_USER_INPUT, reason
+    NOTE_TARGET_GONE.
   """
   setLocationNote(
     locationId: ID!
     target: NoteTargetInput!
-    text: String
+    text: String!
     baseUpdatedAt: String
   ): LocationNote
 }
