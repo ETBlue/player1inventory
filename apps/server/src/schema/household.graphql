@@ -12,6 +12,9 @@ type Household {
   # Set by the owner. First sign-in names it "<display name>'s Household"
   # in the app language (decision H3).
   name: String!
+  # What this household is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
   # The CALLER's role in this household, not a property of the household.
   role: HouseholdRole!
   # How many days a stock status stays fresh (design 2026-12-06 MCP
@@ -29,8 +32,10 @@ extend type Query {
 extend type Mutation {
   # Household role `owner` (decision H4). The name is trimmed. An empty or
   # blank name, or one longer than 100 characters, is refused with the error
-  # code BAD_USER_INPUT.
-  renameHousehold(name: String!): Household!
+  # code BAD_USER_INPUT. `description` (descriptions and notes, D3): absent
+  # keeps the stored text; null or blank clears it; over 1000 code points is
+  # BAD_USER_INPUT with the reason TEXT_TOO_LONG.
+  renameHousehold(name: String!, description: String): Household!
   # Household role `manager` or higher (MCP plan PR 1c, design section 7).
   # A whole number from 1 to 365, else BAD_USER_INPUT with the reason
   # STOCK_FRESH_DAYS_RANGE (a fraction is already refused by the Int type).

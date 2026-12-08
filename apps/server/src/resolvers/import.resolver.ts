@@ -19,6 +19,8 @@ import {
 } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
+import { itemDescriptionForWrite } from '../lib/longText.js'
+import { logItemNoteUse } from '../lib/itemNoteUse.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
@@ -1081,10 +1083,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     // Bulk create — inserts records with original IDs, skips existing ones.
     // -------------------------------------------------------------------------
-    bulkCreateItems: async (_, { items }, ctx) => {
+    bulkCreateItems: async (_, { items }, ctx, info) => {
       requireAuth(ctx)
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // A backup row with `note` (notes PR 1, task 1.6).
+      if (items.some((item) => item.note !== undefined)) logItemNoteUse(ctx, 'input', info)
       if (items.length === 0) return []
       // Authorizes every id the payload names BEFORE the first write, and
       // returns the ids the caller ALREADY OWNS. A payload naming another
@@ -1101,7 +1105,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun,
+            measurementUnit: _mu, measurementUnitNames: _mun, note,
             ...rest
           } = item
           // Skip the caller's OWN existing row. The per-row
@@ -1115,15 +1119,22 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // five per-location state fields from `ItemInput`, so no spread can
           // reach a stock column from here.
           //
-          // `wikidataUrl` and `note` (issue #335) travel inside this spread —
-          // they are not destructured above, so they need no line of their own.
-          // `import.resolver.test.ts` asserts they land, so a future destructure
-          // that forgets to put them back fails.
+          // `wikidataUrl` (issue #335) travels inside this spread — it is not
+          // destructured above, so it needs no line of its own.
+          // `import.resolver.test.ts` asserts it lands, so a future destructure
+          // that forgets to put it back fails.
+          //
+          // `note` is taken OUT of `rest` (notes PR 1, design 5.1a): it is the
+          // item description, written to BOTH columns by
+          // `itemDescriptionForWrite`. `checkLength: false`: a backup may hold
+          // an old note over 1000 characters (D5), and a refusal would refuse
+          // the whole batch. Notes PR 3 adds `description` to `ItemInput`.
           const created = await prisma.item.create({
             data: {
               id,
               ...rest,
               ...nameData,
+              ...itemDescriptionForWrite({ note, checkLength: false }),
               targetUnit: targetUnit as TargetUnit,
               expirationThreshold: expirationThreshold ?? undefined,
               // A backup written before this field existed has no
@@ -1639,10 +1650,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     // Bulk upsert — inserts or replaces records by their original ID
     // -------------------------------------------------------------------------
-    bulkUpsertItems: async (_, { items }, ctx) => {
+    bulkUpsertItems: async (_, { items }, ctx, info) => {
       requireAuth(ctx)
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // A backup row with `note` (notes PR 1, task 1.6).
+      if (items.some((item) => item.note !== undefined)) logItemNoteUse(ctx, 'input', info)
       if (items.length === 0) return []
       // Authorizes every id the payload names BEFORE the first write. Without
       // it an `upsert` on a bare `{ id }` with `userId` inside `update`
@@ -1663,14 +1676,18 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun,
+            measurementUnit: _mu, measurementUnitNames: _mun, note,
             ...rest
           } = item
           const expirationMode = (rest as { expirationMode?: string }).expirationMode
           // CONFIGURATION only — same reason as `bulkCreateItems` above.
-          // `wikidataUrl` and `note` (issue #335) ride in `...rest` here too.
+          // `wikidataUrl` (issue #335) rides in `...rest` here too. `note` is
+          // the item description, written to both columns by the helper, as
+          // in `bulkCreateItems` above. A row with no `note` key gives `{}`,
+          // so a replace keeps both stored columns, as before.
           const data = {
             ...rest,
+            ...itemDescriptionForWrite({ note, checkLength: false }),
             targetUnit: targetUnit as TargetUnit,
             expirationThreshold: expirationThreshold ?? undefined,
             // Same rule as `bulkCreateItems`. It is in `update` too: a replace

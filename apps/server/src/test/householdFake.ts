@@ -150,6 +150,9 @@
 //     `every` is true for an empty list.
 //   - `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`:
 //     `{ none: {} }` — the household has no such row.
+//   - `description: null` — the household has no description (descriptions
+//     and notes PR 1). The `locations: { every }` filter takes
+//     `description: null` too.
 //   - `locations: { every: { itemStocks: { none: {} }, inventoryLogs:
 //     { none: {} }, carts: { every: { items: { none: {} } } } } }` — every
 //     location of the household has no stock row, no log, and only empty
@@ -240,6 +243,14 @@ import { OwnedRowNotFoundError } from './ownedRowFake.js'
 import { checkWhere, type WhereKeyKind, type WhereSpec } from './whereKeys.js'
 
 export type HouseholdRow = Household
+// A seeded `Household` row may leave out `description` (descriptions and notes
+// PR 1): the column is nullable with no default, so Postgres stores NULL, and
+// `seedHousehold` stores null too. Every other column must be given.
+export type HouseholdSeedRow = Omit<Household, 'description'> & { description?: string | null }
+
+function seedHousehold(row: HouseholdSeedRow): HouseholdRow {
+  return copy({ description: null, ...row })
+}
 export type HouseholdMemberRow = HouseholdMember
 export type LocationMemberRow = LocationMember
 export type HouseholdInviteRow = HouseholdInvite
@@ -250,6 +261,9 @@ export type OwnershipOfferRow = OwnershipOffer
 export interface LocationRef {
   id: string
   householdId?: string | null
+  // Read by the "is it empty" `locations: { every: { description: null } }`
+  // key (descriptions and notes PR 1).
+  description?: string | null
 }
 
 type Where = Record<string, unknown>
@@ -332,6 +346,8 @@ const HOUSEHOLD_WHERE: WhereSpec = {
   members: {
     nested: { some: { nested: MEMBER_SOME }, every: { nested: { userId: 'in' } } },
   },
+  // "No household description" (descriptions and notes PR 1, design 6.5).
+  description: 'null',
   items: NONE,
   tags: NONE,
   tagTypes: NONE,
@@ -344,6 +360,8 @@ const HOUSEHOLD_WHERE: WhereSpec = {
     nested: {
       every: {
         nested: {
+          // "No location description" (descriptions and notes PR 1).
+          description: 'null',
           itemStocks: NONE,
           inventoryLogs: NONE,
           carts: { nested: { every: { nested: { items: NONE } } } },
@@ -565,6 +583,9 @@ const ACTIVITY_COLUMNS = [
 const HOUSEHOLD_COLUMNS = [
   'id',
   'name',
+  // Descriptions and notes PR 1 (design D1): renameHousehold writes it, and
+  // every Household answer selects it.
+  'description',
   'ownerId',
   'ownerGoneAt',
   'stockFreshDays',
@@ -683,7 +704,7 @@ export interface HouseholdContents {
 }
 
 export interface HouseholdFakeOptions {
-  households?: HouseholdRow[]
+  households?: HouseholdSeedRow[]
   householdMembers?: HouseholdMemberRow[]
   locationMembers?: LocationMemberRow[]
   householdInvites?: HouseholdInviteRow[]
@@ -718,7 +739,7 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
   // One plain object of plain data, so `runInTransaction` (stockFake.ts) can
   // register it as a rollback store.
   const state: HouseholdFakeState = {
-    households: (options.households ?? []).map(copy),
+    households: (options.households ?? []).map(seedHousehold),
     householdMembers: (options.householdMembers ?? []).map(copy),
     locationMembers: (options.locationMembers ?? []).map(copy),
     householdInvites: (options.householdInvites ?? []).map(copy),
@@ -811,6 +832,9 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
     const c = contents()
     const own = locations('Household').filter((l) => (l.householdId ?? null) === householdId)
     return own.every((location) => {
+      // `description: null` (descriptions and notes PR 1): a fixture row
+      // with no key reads as NULL, as a Postgres row with no value does.
+      if ('description' in every && (location.description ?? null) !== null) return false
       const stocks = every.itemStocks as Where | undefined
       if (stocks && !noneOf(stocks, c.itemStocks, (s) => s.locationId === location.id)) {
         return false
@@ -1205,6 +1229,8 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
     const row = {
       ownerId: null,
       ownerGoneAt: null,
+      // Nullable, no default: NULL when the create does not name it.
+      description: null,
       createdAt: now,
       ...stripUndefined(data),
       id,
@@ -1802,7 +1828,7 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
 
   /** Replace the store's contents. The rows are copied. */
   function reset(next: Omit<HouseholdFakeOptions, 'locations'> = {}) {
-    state.households = (next.households ?? []).map(copy)
+    state.households = (next.households ?? []).map(seedHousehold)
     state.householdMembers = (next.householdMembers ?? []).map(copy)
     state.locationMembers = (next.locationMembers ?? []).map(copy)
     state.householdInvites = (next.householdInvites ?? []).map(copy)

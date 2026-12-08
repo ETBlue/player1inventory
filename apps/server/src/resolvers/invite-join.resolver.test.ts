@@ -505,6 +505,24 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
       'a second member',
       () => world.households.state.householdMembers.push(householdMemberRow('hh_p', YUKI, 'member')),
     ],
+    // Descriptions and notes PR 1, task 1.5 (design 6.5): a description is
+    // text a person wrote, so it keeps the household too.
+    [
+      'a household description',
+      () => {
+        const row = world.households.state.households.find((h) => h.id === 'hh_p')
+        if (!row) throw new Error('no hh_p')
+        row.description = 'Our first flat'
+      },
+    ],
+    [
+      'a location description',
+      () => {
+        const row = world.stock.state.locations.find((l) => l.id === LOC_P)
+        if (!row) throw new Error('no LOC_P')
+        row.description = 'The shelf by the door'
+      },
+    ],
   ]
 
   it.each(cases)('%s alone keeps it', async (_, add) => {

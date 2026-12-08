@@ -3,6 +3,7 @@ import { STOCK_FRESH_DAYS_MAX, STOCK_FRESH_DAYS_MIN } from '@p1i/types'
 import type { HouseholdRole, Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
 import { forbidden, requireHousehold, requireHouseholdRole } from '../lib/authz.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import {
   alreadyInHousehold,
   createHouseholdFor,
@@ -126,7 +127,7 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       const role = await requireHouseholdRole(ctx, householdId, 'member')
       const row = await prisma.household.findUnique({
         where: { id: householdId },
-        select: { id: true, name: true, stockFreshDays: true },
+        select: { id: true, name: true, description: true, stockFreshDays: true },
       })
       // Unreachable while the caller holds a role in it: `HouseholdMember`
       // has a foreign key to the household.
@@ -226,7 +227,9 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // the two run one after the other, and the rename reads the role the
     // transfer left. A household deleted since `requireHousehold` found it
     // gives FORBIDDEN.
-    renameHousehold: async (_, { name }, ctx) => {
+    // `description` (descriptions and notes, D2 and D3): saved with the name,
+    // by the same owner check. Absent keeps the stored text.
+    renameHousehold: async (_, { name, description }, ctx) => {
       const householdId = await requireHousehold(ctx)
       const { row, role } = await prisma.$transaction(async (tx) => {
         await lockHouseholdOrForbid(tx, householdId)
@@ -234,8 +237,8 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         const clean = cleanHouseholdName(name)
         const row = await tx.household.update({
           where: { id: householdId },
-          data: { name: clean },
-          select: { id: true, name: true, stockFreshDays: true },
+          data: { name: clean, ...descriptionForWrite({ description }) },
+          select: { id: true, name: true, description: true, stockFreshDays: true },
         })
         return { row, role }
       })
@@ -269,7 +272,7 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
             { extensions: { code: 'BAD_USER_INPUT', reason: STOCK_FRESH_DAYS_RANGE } },
           )
         }
-        const select = { id: true, name: true, stockFreshDays: true } as const
+        const select = { id: true, name: true, description: true, stockFreshDays: true } as const
         const current = await tx.household.findUnique({ where: { id: householdId }, select })
         // Unreachable: the lock above found this row.
         if (!current) throw forbidden()
@@ -573,7 +576,7 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         await tx.user.update({ where: { id: userId }, data: { activeHouseholdId: householdId } })
         const row = await tx.household.findUnique({
           where: { id: householdId },
-          select: { id: true, name: true, stockFreshDays: true },
+          select: { id: true, name: true, description: true, stockFreshDays: true },
         })
         // Unreachable: the member row has a foreign key to the household.
         if (!row) throw forbidden()

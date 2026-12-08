@@ -5,6 +5,7 @@ import {
   requireOwnRowOrUnclaimed,
 } from '../lib/authz.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -63,16 +64,16 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagTy
     },
   },
   Mutation: {
-    createTagType: async (_, { name, names, color }, ctx) => {
+    createTagType: async (_, { name, names, color, description }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       const created = await prisma.tagType.create({
-        data: { ...namesForWrite({ names, name }), color: color as TagColor, householdId },
+        data: { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }), color: color as TagColor, householdId },
       })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as TagType
     },
-    updateTagType: async (_, { id, name, names, color }, ctx) => {
+    updateTagType: async (_, { id, name, names, color, description }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'tagType', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('TagType not found', { extensions: { code: 'NOT_FOUND' } })
@@ -83,7 +84,7 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagTy
         names == null && name != null
           ? (await prisma.tagType.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
           : undefined
-      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }) }
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }), ...descriptionForWrite({ description }) }
       if (color !== undefined) data.color = color as TagColor
       let saved: unknown
       try {
@@ -125,12 +126,12 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagTy
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return true
     },
-    createTag: async (_, { name, names, typeId, parentId }, ctx) => {
+    createTag: async (_, { name, names, typeId, parentId, description }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       // Before any read of the type or the parent: a refused `names` writes
       // nothing and reads nothing more.
-      const nameData = namesForWrite({ names, name })
+      const nameData = { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }) }
       await requireCatalogIds(ctx, householdId, 'tagType', [typeId])
       // `parentId: null` (or omitted) means a top-level tag, and is allowed.
       if (parentId != null) await requireCatalogIds(ctx, householdId, 'tag', [parentId])
@@ -140,7 +141,7 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagTy
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as Tag
     },
-    updateTag: async (_, { id, name, names, typeId, parentId }, ctx) => {
+    updateTag: async (_, { id, name, names, typeId, parentId, description }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'tag', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('Tag not found', { extensions: { code: 'NOT_FOUND' } })
@@ -155,7 +156,7 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagTy
         names == null && name != null
           ? (await prisma.tag.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
           : undefined
-      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }) }
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }), ...descriptionForWrite({ description }) }
       if (typeId !== undefined) data.typeId = typeId
       // parentId: null means "unset parent"; undefined means "no change"
       if (parentId !== undefined) data.parentId = parentId ?? null

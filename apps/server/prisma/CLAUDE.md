@@ -143,6 +143,21 @@ says nothing about this row. Its checks are `seedLastCheckedBackfill` (before th
 deploy) and `assertLastCheckedBackfill` (third after it, before any block writes a log or
 a stock row).
 
+The third use of the exception: `20261211000000_add_descriptions` (notes plan PR 1, task
+1.2; design `docs/global/notes/2026-12-07-notes-design.md`, 5.1a). It adds a nullable
+`"description"` column to eight tables (`Household`, `Location`, `Item`, `Vendor`,
+`Recipe`, `Shelf`, `Tag`, `TagType`). Seven follow the plain rule: no backfill. Only
+`"Item"."description"` is filled once: `UPDATE "Item" SET "description" = "note" WHERE
+"note" IS NOT NULL`. The item note is text people wrote, and the description must show it
+from day one. The text is copied as stored: an empty note stays `''`, and a note over
+1000 characters is kept (decision D5). No guard. Its checks are
+`seedItemDescriptionBackfill` (three items before the last deploy: a note, an empty note,
+no note; raw SQL) and `assertItemDescriptionBackfill` (fifth after the deploy: the eight
+columns, the three items, and every `"Item"` row has `"description" IS NOT DISTINCT FROM
+"note"`). **Not yet run against the test database** (the agent may not run `migrate
+reset`). Until notes PR 8, every item writer writes both columns
+(`itemDescriptionForWrite`, `apps/server/src/lib/longText.ts`).
+
 ## Adding a `NOT NULL` column WITH a constant default — one statement
 
 `20261125000000_add_item_consumable` is the model. `20261208000000_add_household_stock_fresh_days`
@@ -478,6 +493,18 @@ than trusting a number here — it said **four** when there were seven.
   `prisma migrate diff --from-schema-datamodel <the schema before> --to-schema-datamodel
   prisma/schema.prisma --script` exactly. `pnpm --filter server e2e:db:migrate` applied it
   to the local E2E database, and the cart and MCP cloud specs ran on it.
+  **Twenty-one** entries since notes plan PR 1, task 1.2 (2026-12-08,
+  `20261211000000_add_descriptions`, in the `last` group too: eight nullable `TEXT`
+  columns and one backfill `UPDATE` of `"Item"."description"` from `"Item"."note"`). So
+  the fourth `migrate deploy` now applies thirteen migrations. No P2022 trap: every Prisma
+  read of the eight models before the last deploy already has a `select` (checked by hand
+  on 2026-12-08: the reads in `assertHouseholdsBackfill`, `assertLocationMigrationsBeforeDrop`,
+  `seedBetweenDeploys`, `assertDropUserScope` and the `seed*` steps), and the new items are
+  written with raw SQL. The SQL is the output of `prisma migrate diff
+  --from-schema-datamodel <the schema before> --to-schema-datamodel prisma/schema.prisma
+  --script`, plus the backfill and the comments. **Not yet run against the test
+  database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
+  e2e:db:migrate` applied it to the local E2E database.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

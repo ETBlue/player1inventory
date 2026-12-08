@@ -83,6 +83,9 @@ type Recipe {
   # Every name of the row, one per language, in NAME_LANGUAGES order.
   # `name` is the mirror of this list for old web bundles.
   names: [LocalizedName!]!
+  # What this recipe is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
   items: [RecipeItem!]!
   lastCookedAt: String
 }
@@ -93,8 +96,8 @@ extend type Query {
 }
 
 extend type Mutation {
-  createRecipe(name: String!, names: [LocalizedNameInput!], items: [RecipeItemInput!]): Recipe!
-  updateRecipe(id: ID!, name: String, names: [LocalizedNameInput!], items: [RecipeItemInput!]): Recipe!
+  createRecipe(name: String!, names: [LocalizedNameInput!], items: [RecipeItemInput!], description: String): Recipe!
+  updateRecipe(id: ID!, name: String, names: [LocalizedNameInput!], items: [RecipeItemInput!], description: String): Recipe!
   updateRecipeLastCookedAt(id: ID!): Recipe!
   deleteRecipe(id: ID!): Boolean!
 

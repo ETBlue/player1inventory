@@ -112,9 +112,12 @@ export function alreadyMember(): GraphQLError {
  *   someone else shares is never deleted.
  * - `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`: `none` —
  *   no catalog row of any kind.
- * - `locations: { every: ... }` — every location has no stock row
- *   (`itemStocks`), no log (`inventoryLogs`), and only carts with no row
- *   (`carts: { every: { items: { none } } }`).
+ * - `description: null` — no household description (descriptions and notes
+ *   PR 1, design 6.5). A catalog description needs no key of its own: it
+ *   lives on a catalog row, and every catalog relation above is `none`.
+ * - `locations: { every: ... }` — every location has no description, no
+ *   stock row (`itemStocks`), no log (`inventoryLogs`), and only carts with
+ *   no row (`carts: { every: { items: { none } } }`).
  *
  * NOT checked, on purpose, so they do not keep a household: the locations
  * themselves (first sign-in makes "Home"), the person's own location roles,
@@ -176,6 +179,9 @@ export function emptyHouseholdWhere(
   return {
     id: { in: householdIds },
     members: { every: { userId } },
+    // Descriptions and notes PR 1 (design 6.5): a description is text a
+    // person wrote. Catalog descriptions need no key: their rows are `none`.
+    description: null,
     items: { none: {} },
     tags: { none: {} },
     tagTypes: { none: {} },
@@ -184,6 +190,7 @@ export function emptyHouseholdWhere(
     shelves: { none: {} },
     locations: {
       every: {
+        description: null,
         itemStocks: { none: {} },
         inventoryLogs: { none: {} },
         carts: { every: { items: { none: {} } } },

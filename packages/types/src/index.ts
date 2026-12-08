@@ -424,3 +424,7 @@ export * from './trackingUnit'
 // The limits of the personal access tokens (MCP shopping design 2026-12-06,
 // section 9.2): the name length and the number of open tokens.
 export * from './accessTokens'
+
+// The text rule for descriptions and notes (design 2026-12-07, decision C2):
+// `cleanText`, `TEXT_MAX_LENGTH`, `textLength` and `TextTooLongError`.
+export * from './longText'

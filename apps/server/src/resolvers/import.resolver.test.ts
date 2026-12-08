@@ -662,6 +662,8 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
     p.item.findUniqueOrThrow.mockImplementation(async () => ({
       ...makePrismaItem('item_note_1', 'Milk'),
       note: BACKUP_NOTE,
+      // The description column holds the same text (notes PR 1: the mirror).
+      description: BACKUP_NOTE,
       wikidataUrl: BACKUP_WIKIDATA_URL,
     }))
 
@@ -696,6 +698,8 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
     }
     const data = p.item.create.mock.calls[0][0].data
     expect(data.note).toBe(BACKUP_NOTE)
+    // Notes PR 1: the note is the item description, written to both columns.
+    expect(data.description).toBe(BACKUP_NOTE)
     expect(data.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
   })
 
@@ -721,6 +725,7 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
     }
     const data = p.item.create.mock.calls[0][0].data
     expect(data.note).toBeUndefined()
+    expect(data.description).toBeUndefined()
     expect(data.wikidataUrl).toBeUndefined()
   })
 })
@@ -736,6 +741,8 @@ describe('bulkUpsertItems — note and wikidataUrl', () => {
     p.item.findUniqueOrThrow.mockImplementation(async () => ({
       ...makePrismaItem('item_note_3', 'Milk'),
       note: BACKUP_NOTE,
+      // The description column holds the same text (notes PR 1: the mirror).
+      description: BACKUP_NOTE,
       wikidataUrl: BACKUP_WIKIDATA_URL,
     }))
 
@@ -774,8 +781,10 @@ describe('bulkUpsertItems — note and wikidataUrl', () => {
     }
     const args = p.item.upsert.mock.calls[0][0]
     expect(args.create.note).toBe(BACKUP_NOTE)
+    expect(args.create.description).toBe(BACKUP_NOTE)
     expect(args.create.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
     expect(args.update.note).toBe(BACKUP_NOTE)
+    expect(args.update.description).toBe(BACKUP_NOTE)
     expect(args.update.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
   })
 })

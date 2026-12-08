@@ -2167,6 +2167,7 @@ const LAST_CHECKED_MIGRATION = '20261207000000_add_item_stock_last_checked_at'
 const HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION = '20261208000000_add_household_stock_fresh_days'
 const ACCESS_TOKENS_MIGRATION = '20261209000000_add_access_tokens'
 const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
+const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4293,6 +4294,100 @@ async function assertCartItemTimes(): Promise<void> {
   )
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// add_descriptions (notes plan PR 1, task 1.2)
+// ══════════════════════════════════════════════════════════════════════
+//
+// Eight nullable "description" columns, and ONE backfill: "Item"."description"
+// from "Item"."note" (design 2026-12-07, 5.1a step 1). The three items cover
+// the three cases of the backfill's WHERE: a note, an empty note (which stays
+// '' in SQL; cleanText runs only on writes) and no note.
+const DESC_ITEM_NOTE = 'item-desc-note'
+const DESC_ITEM_EMPTY = 'item-desc-empty'
+const DESC_ITEM_NULL = 'item-desc-null'
+const DESCRIPTION_TABLES = [
+  'Household',
+  'Location',
+  'Item',
+  'Vendor',
+  'Recipe',
+  'Shelf',
+  'Tag',
+  'TagType',
+] as const
+
+// Runs BEFORE the last deploy. Raw SQL only: the Prisma client is built on
+// the final schema, so `prisma.item.create` would ask for "description" in
+// its RETURNING and fail with P2022 on a table that does not have it yet.
+async function seedItemDescriptionBackfill(): Promise<void> {
+  console.log('Seeding items for the add_descriptions backfill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","note","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      (${DESC_ITEM_NOTE}, 'Desc with note', 'Buy organic', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${DESC_ITEM_EMPTY}, 'Desc empty note', '', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${DESC_ITEM_NULL}, 'Desc no note', NULL, 'package', 1, 'disabled', ${household.id}, NOW(), NOW())
+  `
+}
+
+// Runs after the last deploy. It only reads.
+async function assertItemDescriptionBackfill(): Promise<void> {
+  console.log('add_descriptions:')
+
+  // ── 1. The eight columns: nullable text, no default ──
+  for (const table of DESCRIPTION_TABLES) {
+    const meta = await columnMetaOf(table, 'description')
+    assert(
+      meta?.dataType === 'text' && meta.isNullable === 'YES',
+      `"${table}"."description" is a nullable text column (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = ${table} AND column_name::text = 'description'
+    `
+    assert(
+      (defaults[0]?.column_default ?? null) === null,
+      `"${table}"."description" has no default (read: ${defaults[0]?.column_default ?? 'none'})`,
+    )
+  }
+
+  // ── 2. The three seeded items: description equals note ──
+  const rows = await prisma.$queryRaw<{ id: string; note: string | null; description: string | null }[]>`
+    SELECT "id", "note", "description" FROM "Item"
+    WHERE "id" IN (${DESC_ITEM_NOTE}, ${DESC_ITEM_EMPTY}, ${DESC_ITEM_NULL})
+  `
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const show = (id: string) => JSON.stringify(byId.get(id) ?? 'row missing')
+  assert(
+    byId.get(DESC_ITEM_NOTE)?.description === 'Buy organic',
+    `an item with a note gets it as its description (read: ${show(DESC_ITEM_NOTE)})`,
+  )
+  assert(
+    byId.get(DESC_ITEM_EMPTY)?.description === '',
+    `an item with an empty note gets '' as its description, as stored (read: ${show(DESC_ITEM_EMPTY)})`,
+  )
+  assert(
+    byId.has(DESC_ITEM_NULL) && byId.get(DESC_ITEM_NULL)?.description === null,
+    `an item with no note keeps a NULL description (read: ${show(DESC_ITEM_NULL)})`,
+  )
+
+  // ── 3. Every item row: the two columns agree ──
+  const differ = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Item" WHERE "description" IS DISTINCT FROM "note"
+  `
+  assert(
+    differ.length === 0,
+    `every "Item" row has the same "description" and "note" (read: ${differ.map((r) => r.id).join(', ') || 'none differ'})`,
+  )
+
+  // Clean up its own rows, like the other backfill blocks. Nothing names
+  // these items (no stock row, tag, vendor or recipe link).
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-desc-%'`
+}
+
 async function assertAccessTokens(): Promise<void> {
   console.log('add_access_tokens — the shape:')
 
@@ -4558,6 +4653,12 @@ async function main(): Promise<void> {
     // so its items are also checked by assertItemConsumable.
     await seedLastCheckedBackfill()
 
+    // Items with a note, an empty note and no note, which add_descriptions'
+    // backfill reads (notes plan PR 1, task 1.2). Raw SQL only: see the
+    // function. Before itemIdsBeforeConsumable, so its items are also checked
+    // by assertItemConsumable.
+    await seedItemDescriptionBackfill()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
@@ -4598,6 +4699,11 @@ async function main(): Promise<void> {
   // cart row: every row from before the deploy is still there to read.
   console.log(`Asserting, after ${CART_ITEM_TIMES_MIGRATION}...`)
   await assertCartItemTimes()
+
+  // FIFTH after the deploy: its "every item row has the same description and
+  // note" check must run before any later block writes an item.
+  console.log(`Asserting the backfill of ${DESCRIPTIONS_MIGRATION}...`)
+  await assertItemDescriptionBackfill()
 
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
