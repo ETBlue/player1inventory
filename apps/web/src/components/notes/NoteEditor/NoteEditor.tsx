@@ -1,0 +1,117 @@
+import { type ReactNode, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { TEXT_MAX_LENGTH, textLength } from '@/types'
+
+/** The counter speaks from this many characters on (notes design 10.7). */
+export const NOTE_COUNT_LIVE_FROM = 900
+
+export interface NoteEditorProps {
+  /** The visible label of the text field ("Edit note", "Add a note"). */
+  label: string
+  initialText: string
+  /**
+   * Save the text. Resolve when it was saved; the card closes the editor.
+   * The editor keeps its text whatever happens, so a refused save (another
+   * person changed the note, design L9) does not lose the draft.
+   */
+  onSave: (text: string) => Promise<void>
+  onCancel: () => void
+  /** A message under the field (the note changed, too long, …). */
+  error?: ReactNode
+}
+
+/**
+ * The text field of one note (notes design 10.2): a labelled `<textarea>`
+ * with `maxLength` 1000, a counter, Cancel and Save. Escape is Cancel.
+ *
+ * Buttons follow the dialog button rule: Cancel (the way out) on the left
+ * with `neutral-outline`, Save on the right, filled, never full width.
+ */
+export function NoteEditor({
+  label,
+  initialText,
+  onSave,
+  onCancel,
+  error,
+}: NoteEditorProps) {
+  const { t } = useTranslation()
+  const fieldId = useId()
+  const countId = `${fieldId}-count`
+  const errorId = `${fieldId}-error`
+  const [draft, setDraft] = useState(initialText)
+  const [saving, setSaving] = useState(false)
+  const count = textLength(draft)
+
+  const save = async () => {
+    if (saving) return
+    setSaving(true)
+    try {
+      await onSave(draft)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor={fieldId} className="block text-sm font-medium">
+        {label}
+      </label>
+      <textarea
+        id={fieldId}
+        // biome-ignore lint/a11y/noAutofocus: the person pressed Edit or Add; the field is what they asked for
+        autoFocus
+        value={draft}
+        maxLength={TEXT_MAX_LENGTH}
+        rows={4}
+        placeholder={t('notes.placeholder')}
+        aria-describedby={error ? `${countId} ${errorId}` : countId}
+        aria-invalid={error ? true : undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            // Escape is Cancel here, and must not also close a dialog or the
+            // panel around the editor
+            e.preventDefault()
+            e.stopPropagation()
+            onCancel()
+          }
+        }}
+        className="flex min-h-16 w-full px-2 py-1 text-base md:text-sm
+          placeholder:text-accessory-emphasized
+          border border-accessory bg-background-surface rounded-sm"
+      />
+      <p
+        id={countId}
+        className="text-xs text-foreground-muted text-right"
+        // Only near the limit, so a screen reader is not told every key
+        aria-live={count >= NOTE_COUNT_LIVE_FROM ? 'polite' : 'off'}
+      >
+        {t('notes.count', { count })}
+      </p>
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-sm text-importance-destructive-foreground"
+        >
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="neutral-outline"
+          onClick={onCancel}
+          disabled={saving}
+        >
+          {t('common.cancel')}
+        </Button>
+        <Button type="button" onClick={save} isLoading={saving}>
+          {t('common.save')}
+        </Button>
+      </div>
+    </div>
+  )
+}

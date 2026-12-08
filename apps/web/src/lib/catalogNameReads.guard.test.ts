@@ -99,6 +99,11 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 7,
     reason: 'location names',
   },
+  // Notes plan PR 7: the author of a note is a person
+  'components/notes/NoteCard/NoteCard.tsx': {
+    name: 1,
+    reason: 'the name of the person who wrote the note',
+  },
   'components/recipe/CookingControlBar/CookingControlBar.tsx': {
     name: 1,
     reason: 'the label of the "name" sort',

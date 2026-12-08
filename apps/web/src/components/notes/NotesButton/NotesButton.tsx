@@ -1,0 +1,81 @@
+import { StickyNote } from 'lucide-react'
+import type { Ref } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+export interface NotesButtonProps {
+  /** A location participant or organizer (local mode: always). */
+  canEdit: boolean
+  /** A note shows in the panel this button opens. */
+  hasNote: boolean
+  /** A shown note changed since this device last opened it (`lib/noteSeen.ts`). */
+  isNew: boolean
+  expanded: boolean
+  /** The id of the panel. Named in `aria-controls` only while it is open. */
+  controlsId: string
+  onClick: () => void
+  /** `sm` on a Cooking recipe card. */
+  size?: 'default' | 'sm'
+  /**
+   * The place the notes are for, already shown as the page shows it (a recipe
+   * name through `useDisplayName`). The name becomes "Notes for Curry".
+   */
+  placeName?: string
+  ref?: Ref<HTMLButtonElement>
+  className?: string
+}
+
+/**
+ * The notes icon button (notes design L10, 10.2 and 10.7).
+ *
+ * Who sees it: a location participant or organizer always, so they can add
+ * the first note; a viewer only when a note exists. So it renders nothing for
+ * a viewer with no note. The dot says a shown note is new on this device; the
+ * label says it too ("Notes, new"), and the dot itself is hidden from screen
+ * readers.
+ */
+export function NotesButton({
+  canEdit,
+  hasNote,
+  isNew,
+  expanded,
+  controlsId,
+  onClick,
+  size = 'default',
+  placeName,
+  ref,
+  className,
+}: NotesButtonProps) {
+  const { t } = useTranslation()
+  if (!canEdit && !hasNote) return null
+  const label =
+    placeName !== undefined
+      ? t(isNew ? 'notes.buttonForNew' : 'notes.buttonFor', {
+          name: placeName,
+        })
+      : t(isNew ? 'notes.buttonNew' : 'notes.button')
+  return (
+    <Button
+      ref={ref}
+      type="button"
+      variant="neutral-ghost"
+      size={size === 'sm' ? 'icon-sm' : 'icon'}
+      className={cn('relative shrink-0', size === 'sm' && '-m-2', className)}
+      aria-label={label}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controlsId : undefined}
+      data-notes-new={isNew ? 'true' : undefined}
+      onClick={onClick}
+    >
+      <StickyNote />
+      {isNew && (
+        <span
+          aria-hidden="true"
+          data-testid="notes-new-dot"
+          className="absolute top-1 right-1 size-2 rounded-full bg-importance-primary-background ring-2 ring-background-surface"
+        />
+      )}
+    </Button>
+  )
+}
