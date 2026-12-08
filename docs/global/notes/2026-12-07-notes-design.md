@@ -3,10 +3,10 @@
 Date: 2026-12-07, rewritten 2026-12-08 for the owner's new model, and updated the same day
 after the owner's review (round 3: Q1–Q6 answered, the item description gets its own
 `description` field, the "none" groups get notes). Status: 🔲 Pending (design approved;
-no plan, no code yet). Branch: `feature/notes`, on `develop` at `1d52e20b`.
+plan written, no code yet). Branch: `feature/notes`, on `develop` at `1d52e20b`.
 Brainstorming log: [`2026-12-07-brainstorming-notes.md`](2026-12-07-brainstorming-notes.md)
 (round 1, the review, round 2 with the new model, round 3 with the review of it; the
-replaced decisions are kept there). Plan: not written yet.
+replaced decisions are kept there). Plan: [`2026-12-08-notes-plan.md`](2026-12-08-notes-plan.md).
 
 Earlier work on the same problem (newest first):
 
@@ -832,7 +832,8 @@ docs not counted.
 
 Order rules:
 
-- PR 1 and PR 2 first (either order; they touch different models), then PRs 3 and 4.
+- PR 1 before PR 2 (their migrations must apply in name order; plan, *What the design got
+  wrong*), then PRs 3 and 4.
 - Release 1 must be active on Railway before release 2 merges to `main`. Check that
   Railway started the deploy.
 - PR 5 before 6 and 7. PRs 6 and 7 may swap.
