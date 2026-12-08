@@ -42,7 +42,7 @@ export const ManagerForm: Story = {
   args: { canInviteManager: false },
 }
 
-/** After Create invite link: the link, Copy link, and until when it works. */
+/** After Create invite link: the link with Copy link in its row, until when it works, and Done at the right. */
 export const LinkCreated: Story = {
   play: async () => {
     const user = userEvent.setup()
