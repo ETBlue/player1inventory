@@ -3,7 +3,8 @@ import { type AccountName, accountNamesOf } from './household.js'
 
 /**
  * One person's stored name and "deleted" flag, for a field resolver
- * (`CartItem.addedBy`). Undefined when the person has no `User` row.
+ * (`CartItem.addedBy`, `LocationNote.updatedBy`: the GraphQL type `PersonRef`).
+ * Undefined when the person has no `User` row.
  *
  * ── ONE READ PER LIST, NOT ONE PER ROW ──
  *
