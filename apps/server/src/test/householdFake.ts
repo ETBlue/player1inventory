@@ -240,6 +240,14 @@ import { OwnedRowNotFoundError } from './ownedRowFake.js'
 import { checkWhere, type WhereKeyKind, type WhereSpec } from './whereKeys.js'
 
 export type HouseholdRow = Household
+// A seeded `Household` row may leave out `description` (descriptions and notes
+// PR 1): the column is nullable with no default, so Postgres stores NULL, and
+// `seedHousehold` stores null too. Every other column must be given.
+export type HouseholdSeedRow = Omit<Household, 'description'> & { description?: string | null }
+
+function seedHousehold(row: HouseholdSeedRow): HouseholdRow {
+  return copy({ description: null, ...row })
+}
 export type HouseholdMemberRow = HouseholdMember
 export type LocationMemberRow = LocationMember
 export type HouseholdInviteRow = HouseholdInvite
@@ -565,6 +573,9 @@ const ACTIVITY_COLUMNS = [
 const HOUSEHOLD_COLUMNS = [
   'id',
   'name',
+  // Descriptions and notes PR 1 (design D1): renameHousehold writes it, and
+  // every Household answer selects it.
+  'description',
   'ownerId',
   'ownerGoneAt',
   'stockFreshDays',
@@ -683,7 +694,7 @@ export interface HouseholdContents {
 }
 
 export interface HouseholdFakeOptions {
-  households?: HouseholdRow[]
+  households?: HouseholdSeedRow[]
   householdMembers?: HouseholdMemberRow[]
   locationMembers?: LocationMemberRow[]
   householdInvites?: HouseholdInviteRow[]
@@ -718,7 +729,7 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
   // One plain object of plain data, so `runInTransaction` (stockFake.ts) can
   // register it as a rollback store.
   const state: HouseholdFakeState = {
-    households: (options.households ?? []).map(copy),
+    households: (options.households ?? []).map(seedHousehold),
     householdMembers: (options.householdMembers ?? []).map(copy),
     locationMembers: (options.locationMembers ?? []).map(copy),
     householdInvites: (options.householdInvites ?? []).map(copy),
@@ -1205,6 +1216,8 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
     const row = {
       ownerId: null,
       ownerGoneAt: null,
+      // Nullable, no default: NULL when the create does not name it.
+      description: null,
       createdAt: now,
       ...stripUndefined(data),
       id,
@@ -1802,7 +1815,7 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
 
   /** Replace the store's contents. The rows are copied. */
   function reset(next: Omit<HouseholdFakeOptions, 'locations'> = {}) {
-    state.households = (next.households ?? []).map(copy)
+    state.households = (next.households ?? []).map(seedHousehold)
     state.householdMembers = (next.householdMembers ?? []).map(copy)
     state.locationMembers = (next.locationMembers ?? []).map(copy)
     state.householdInvites = (next.householdInvites ?? []).map(copy)

@@ -278,7 +278,7 @@ export async function ensureHousehold(
 export async function createHouseholdFor(
   tx: Prisma.TransactionClient,
   args: { userId: string; name: string; locationName: string },
-): Promise<{ id: string; name: string; stockFreshDays: number }> {
+): Promise<{ id: string; name: string; description: string | null; stockFreshDays: number }> {
   const household = await tx.household.create({
     // `stockFreshDays` written here although the column defaults to the same
     // value: the Prisma fakes apply no default (prisma/CLAUDE.md), so a value
@@ -293,7 +293,8 @@ export async function createHouseholdFor(
     userId: args.userId,
     name: args.locationName,
   })
-  return { id: household.id, name: household.name, stockFreshDays: household.stockFreshDays }
+  // A new household has no description (descriptions and notes, D1).
+  return { id: household.id, name: household.name, description: null, stockFreshDays: household.stockFreshDays }
 }
 
 /**

@@ -21,7 +21,7 @@ const T = new Date('2026-11-01T00:00:00.000Z')
  * column default (MCP plan PR 1c): `householdFake` applies no default for it.
  */
 export function householdRow(id: string, ownerId: string): HouseholdRow {
-  return { id, name: `${id} name`, ownerId, ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T }
+  return { id, name: `${id} name`, description: null, ownerId, ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T }
 }
 
 /** A `HouseholdMember` row. */

@@ -1,6 +1,9 @@
 type Location {
   id: ID!
   name: String!
+  # What this location is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
   # The CALLER's own position of this location, 0 to n-1, in the list this
   # answer belongs to (households H7b, decisions T76 and T77). Each person has
   # their own order: a location they placed with `reorderLocations` comes in
@@ -98,7 +101,8 @@ extend type Query {
 
 extend type Mutation {
   # Household role `member`. The caller becomes the new location's organizer.
-  createLocation(name: String!): Location!
+  # `description`: optional, the rule of `UpdateLocationInput.description`.
+  createLocation(name: String!, description: String): Location!
   # Location role `organizer`.
   updateLocation(id: ID!, input: UpdateLocationInput!): Location!
   # Household role `manager`. Any location of the caller's household, the
@@ -172,4 +176,7 @@ extend type Mutation {
 
 input UpdateLocationInput {
   name: String
+  # Absent keeps the stored text; null or blank clears it; over 1000 code
+  # points is BAD_USER_INPUT with the reason TEXT_TOO_LONG.
+  description: String
 }

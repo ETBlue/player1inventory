@@ -4,6 +4,7 @@ import { consumableRuleOf } from '@p1i/types'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { notConsumableError } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -109,11 +110,11 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
     },
   },
   Mutation: {
-    createShelf: async (_, { name, names, type, filterConfig, itemIds }, ctx) => {
+    createShelf: async (_, { name, names, type, filterConfig, itemIds, description }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       // Before the id reads: a refused `names` writes nothing.
-      const nameData = namesForWrite({ names, name })
+      const nameData = { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }) }
       await requireShelfIds(ctx, householdId, itemIds, filterConfig)
       const count = await prisma.shelf.count({ where: { householdId } })
       const created = await prisma.shelf.create({
@@ -129,7 +130,7 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as Shelf
     },
-    updateShelf: async (_, { id, name, names, type, order, filterConfig, itemIds }, ctx) => {
+    updateShelf: async (_, { id, name, names, type, order, filterConfig, itemIds, description }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.shelf.findFirst({ where: { id, householdId } })
       if (!existing) throw new GraphQLError('Shelf not found', { extensions: { code: 'NOT_FOUND' } })
@@ -139,6 +140,7 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       // the other languages of its stored map.
       const data: Record<string, unknown> = {
         ...namesForWrite({ names, name, stored: existing.names }),
+        ...descriptionForWrite({ description }),
       }
       if (type != null) data.type = type
       if (order != null) data.order = order

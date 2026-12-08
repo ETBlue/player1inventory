@@ -26,6 +26,9 @@ type Shelf {
   # Every name of the row, one per language, in NAME_LANGUAGES order.
   # `name` is the mirror of this list for old web bundles.
   names: [LocalizedName!]!
+  # What this shelf is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
   type: String!
   order: Int!
   filterConfig: FilterConfig
@@ -55,8 +58,8 @@ input ApplyShelfFilterPicksInput {
 }
 
 extend type Mutation {
-  createShelf(name: String!, names: [LocalizedNameInput!], type: String!, filterConfig: FilterConfigInput, itemIds: [String!]): Shelf!
-  updateShelf(id: ID!, name: String, names: [LocalizedNameInput!], type: String, order: Int, filterConfig: FilterConfigInput, itemIds: [String!]): Shelf!
+  createShelf(name: String!, names: [LocalizedNameInput!], type: String!, filterConfig: FilterConfigInput, itemIds: [String!], description: String): Shelf!
+  updateShelf(id: ID!, name: String, names: [LocalizedNameInput!], type: String, order: Int, filterConfig: FilterConfigInput, itemIds: [String!], description: String): Shelf!
   deleteShelf(id: ID!): Boolean!
   reorderShelves(orderedIds: [String!]!): Boolean!
   reorderShelfItems(shelfId: ID!, orderedItemIds: [String!]!): Boolean!
