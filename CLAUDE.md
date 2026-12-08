@@ -275,10 +275,14 @@ location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and 
 `noteTargetKey` / `parseNoteTarget` (`packages/types/src/notes.ts`); the web maps its group
 ids with `noteTargetOfGroup` and `noteTargetOfCart`. `locationNotes(locationId)` asks
 `viewer`; `setLocationNote` asks `participant`, checks the target with `requireCatalogIds`,
-and refuses a stale `baseUpdatedAt` with `BAD_USER_INPUT`, reason `NOTE_CHANGED`. Its write
+and refuses a stale `baseUpdatedAt` with `BAD_USER_INPUT`, reason `NOTE_CHANGED` (a target
+deleted during the write: `NOTE_TARGET_GONE`). `text` is required; `""` clears. Its write
 is conditional on `updatedAt` (`updateMany` / `deleteMany` / `create`, never `upsert`), so a
 race loses with `NOTE_CHANGED` instead of overwriting. `checkout(clearNoteUpdatedAt:)` clears
-the cart note only when its `updatedAt` still matches. Tests use the shared fake
+the cart note only when its `updatedAt` still matches. `deleteVendor`, `deleteShelf` and
+`deleteRecipe` publish `NOTE` where their notes were (read before the delete: the notes go by
+cascade). A stored key `parseNoteTarget` cannot read makes `LocationNote.kind` throw, so
+imports must check keys first. Tests use the shared fake
 `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
 
 ## Live updates (cloud)
