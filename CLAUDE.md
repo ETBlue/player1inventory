@@ -82,7 +82,7 @@ Components never access the database directly — they use Query hooks from `src
 
 ## Local Database & Dexie Schema
 
-> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` migrations, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the three cascades.
+> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
 
 ## Living Spec Site
 
@@ -268,7 +268,7 @@ All six PRs are deployed (the last ones in release #476).
 ## Notes (cloud)
 
 > **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
-> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web comes in release 2.
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web comes in release 2 (PR 5, the web data layer, is built; PRs 6 and 7 add the screens).
 
 A note is a short message for the people at one location: one row of `LocationNote` per
 location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
@@ -292,6 +292,15 @@ the author is the caller. The seven import inputs with a description take an opt
 Tests use the shared fake
 `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
 
+**Web (notes PR 5).** Dexie v24 adds `locationNotes` and moves the item `note` to
+`description` (`apps/web/src/db/CLAUDE.md`, *v24*). `useLocationNotes` / `useSetLocationNote`
+work in both modes and throw `NoteChangedError` / `TextTooLongError` in both
+(`apps/web/src/hooks/CLAUDE.md`, *Descriptions and notes*). The web documents select item
+`description`, never item `note`. Backups carry `description` on every row (`null` for none,
+so a restore can clear a later one) and a `locationNotes` key; an old file's item `note`
+imports as the description, and a row with no `description` key (a file from before
+descriptions) keeps the stored one on `replace`. Notes go through the location remap like stock rows.
+
 ## Live updates (cloud)
 
 > **Full text** (the kinds table, close codes, the E2E specs and traps, the history of the
@@ -303,7 +312,7 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
 `LOG`, `NOTE` (location level; `NOTE` since notes plan PR 2) and `LOCATION`, `CATALOG`
 (household level, `locationId: null`). `LOCATION` refetches every active query. `NOTE` is
 not a data kind: it does not move `Location.dataUpdatedAt`. The web's `QUERIES_BY_KIND.NOTE`
-is `[]` until notes PR 5 adds the `LocationNotes` query.
+is `['LocationNotes']` (notes PR 5).
 
 - Publish with `publishChange(ctx, kinds, locations)` or
   `publishHouseholdChange(ctx, kinds, householdId)` (`lib/publishChange.ts`) AFTER the

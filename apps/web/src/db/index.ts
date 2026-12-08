@@ -6,6 +6,7 @@ import type {
   Item,
   ItemStock,
   Location,
+  LocationNote,
   Recipe,
   Shelf,
   ShoppingCart,
@@ -27,6 +28,7 @@ const db = new Dexie('Player1Inventory') as Dexie & {
   recipes: EntityTable<Recipe, 'id'>
   shelves: EntityTable<Shelf, 'id'>
   locations: EntityTable<Location, 'id'>
+  locationNotes: EntityTable<LocationNote, 'id'>
 }
 
 // Stock/unit/expiration fields that moved from Item onto ItemStock in v15.
@@ -887,6 +889,56 @@ db.version(23)
         }
       })
   })
+
+// Version 24: descriptions and notes (notes plan task 5.1, design
+// docs/global/notes/2026-12-07-notes-design.md, sections 5.1a step 5 and
+// 5.4).
+//
+// - A new store, `locationNotes`: one row per location × target
+//   (`targetKey`, built by `noteTargetKey`). The unique compound index
+//   `&[locationId+targetKey]` is the same "one note per place" rule as the
+//   cloud `@@unique([locationId, targetKey])`.
+// - The item note becomes the item description (D4). The upgrade copies
+//   `note` to `description` on every item that has no `description` yet,
+//   then deletes `note`. An empty note copies as '' (the cloud backfill
+//   copies '' too). Idempotent: an item that already has a description keeps
+//   it, and `note` goes either way.
+// - `description` on locations, vendors, recipes, shelves, tags and tag
+//   types is a new optional field. Not indexed, nothing to fill.
+//
+// The readers do not depend on this upgrade: `withItemNames`
+// (`lib/catalogRows.ts`) also fills `description` from `note`, because an E2E
+// seed or an old backup can still write `note`.
+//
+// A fresh database never runs this upgrade, and needs nothing from it: it
+// has no items, notes or descriptions at populate time. So `on('populate')`
+// needs no change.
+db.version(24)
+  .stores({
+    items: 'id, name, createdAt, updatedAt',
+    itemStocks: 'id, itemId, locationId, [itemId+locationId], updatedAt',
+    tags: 'id, typeId, parentId, createdAt',
+    tagTypes: 'id, name',
+    inventoryLogs: 'id, itemId, locationId, occurredAt, createdAt',
+    shoppingCarts: 'id',
+    cartItems: 'id, cartId, itemId, &[cartId+itemId]',
+    vendors: 'id, name',
+    recipes: 'id, name, lastCookedAt',
+    shelves: 'id, name, type, order',
+    locations: 'id, order, name',
+    locationNotes: 'id, locationId, &[locationId+targetKey]',
+  })
+  .upgrade((tx) =>
+    tx
+      .table('items')
+      .toCollection()
+      .modify((row: Record<string, unknown>) => {
+        if (row.description === undefined && typeof row.note === 'string') {
+          row.description = row.note
+        }
+        delete row.note
+      }),
+  )
 
 // Fresh-DB seed: `on('populate')` fires exactly once, when the database is
 // first created at the latest version (brand-new users). The version upgrade

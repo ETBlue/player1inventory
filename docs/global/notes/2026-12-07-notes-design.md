@@ -493,7 +493,7 @@ descriptions and all notes go with the locations.
 
 | Key | Change |
 |---|---|
-| `locations[]`, `items[]`, `vendors[]`, `recipes[]`, `shelves[]`, `tags[]`, `tagTypes[]` | `description` when set. Items no longer write `note` |
+| `locations[]`, `items[]`, `vendors[]`, `recipes[]`, `shelves[]`, `tags[]`, `tagTypes[]` | `description` on EVERY row: the text, or `null` when the row has none (changed in the review of notes PR 5: a row with no key means "a file from before descriptions", and `replace` keeps the stored text, so a new file must say "none" out loud). Items no longer write `note` |
 | `locationNotes` (**new**, optional) | `[{ locationId, targetKey, text, updatedAt }]` |
 
 No household description in the file: the file has no household name either. No author.

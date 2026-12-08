@@ -83,3 +83,33 @@ export function noteTargetOfGroup(
     id: groupId === null || NONE_GROUP_IDS.includes(groupId) ? null : groupId,
   }
 }
+
+/**
+ * A location note as local mode stores it (Dexie store `locationNotes`, v24;
+ * design 5.4) and as the backup file writes it (`locationNotes`, without
+ * `id`). One row per `(locationId, targetKey)`. Local mode has one person, so
+ * there is no author. Cloud reads `LocationNote` from GraphQL instead.
+ */
+export interface LocationNote {
+  id: string
+  locationId: string
+  /** Built only by `noteTargetKey`. */
+  targetKey: string
+  /** Cleaned by `cleanText`; never empty (an empty text deletes the row). */
+  text: string
+  updatedAt: Date
+}
+
+/**
+ * The thrown error when a note write names a `baseUpdatedAt` that is not the
+ * stored note's time (decision L9): someone else changed the note since the
+ * screen read it. Local `setLocationNote` throws it; the cloud hook maps the
+ * server's `BAD_USER_INPUT` reason `NOTE_CHANGED` to it, so a component has
+ * one error to catch in both modes.
+ */
+export class NoteChangedError extends Error {
+  constructor() {
+    super('The note was changed by someone else.')
+    this.name = 'NoteChangedError'
+  }
+}

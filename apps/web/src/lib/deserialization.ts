@@ -53,6 +53,31 @@ export function withWireNames(raw: Record<string, unknown>): {
   }
 }
 
+// Descriptions (notes design 2026-12-07, D1, D4; notes plan task 5.3). GraphQL
+// answers `description: null` for "no description", and the web types say
+// `description?: string`. So the row keeps every other key and gets
+// `description` only when it is a string.
+//
+// `item: true` also reads an item's old `note` (a backup file written before
+// notes PR 5, or a cache entry saved before it), when there is no
+// `description`, and drops `note` (trap T8). Only items: an inventory log has
+// its own `note`, and does not come through here.
+export function withWireDescription(
+  raw: Record<string, unknown>,
+  item = false,
+): Record<string, unknown> {
+  const { description, ...rest } = raw
+  let text = typeof description === 'string' ? description : undefined
+  if (item) {
+    const { note, ...withoutNote } = rest
+    if (text === undefined && typeof note === 'string') text = note
+    return text === undefined
+      ? withoutNote
+      : { ...withoutNote, description: text }
+  }
+  return text === undefined ? rest : { ...rest, description: text }
+}
+
 // GraphQL returns createdAt/updatedAt as ISO strings; convert to Date.
 //
 // The return type is `Item`, the global catalog shape: cloud locations PR 5
@@ -63,7 +88,7 @@ export function withWireNames(raw: Record<string, unknown>): {
 // (`hooks/useItems.ts`).
 export function deserializeItem(raw: Record<string, unknown>): Item {
   return {
-    ...raw,
+    ...withWireDescription(raw, true),
     ...withWireNames(raw),
     packageUnitNames: namesFromWire(raw.packageUnitNames, raw.packageUnit),
     measurementUnitNames: namesFromWire(
@@ -105,7 +130,7 @@ export function deserializeItemStock(raw: Record<string, unknown>): ItemStock {
 // is never an acceptable outcome here.
 export function deserializeVendor(raw: Record<string, unknown>): Vendor {
   return {
-    ...raw,
+    ...withWireDescription(raw),
     ...withWireNames(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
   } as Vendor
@@ -117,7 +142,7 @@ export function deserializeVendor(raw: Record<string, unknown>): Vendor {
 // arrives as an ISO string.
 export function deserializeRecipe(raw: Record<string, unknown>): Recipe {
   return {
-    ...raw,
+    ...withWireDescription(raw),
     ...withWireNames(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
     updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
@@ -146,7 +171,7 @@ export function deserializeShelf(raw: Record<string, unknown>): Shelf {
   const rule = consumableRuleOf(consumable)
 
   return {
-    ...raw,
+    ...withWireDescription(raw),
     ...withWireNames(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
     updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
@@ -167,11 +192,11 @@ export function deserializeShelf(raw: Record<string, unknown>): Shelf {
 // `Tag[]` / `TagType[]`, so `names` would have been a list of pairs at run time
 // while `tsc` saw a map.
 export function deserializeTag(raw: Record<string, unknown>): Tag {
-  return { ...raw, ...withWireNames(raw) } as Tag
+  return { ...withWireDescription(raw), ...withWireNames(raw) } as Tag
 }
 
 export function deserializeTagType(raw: Record<string, unknown>): TagType {
-  return { ...raw, ...withWireNames(raw) } as TagType
+  return { ...withWireDescription(raw), ...withWireNames(raw) } as TagType
 }
 
 // GraphQL Location declares createdAt/updatedAt as `String!`
@@ -184,7 +209,7 @@ export function deserializeTagType(raw: Record<string, unknown>): TagType {
 // `deserializeShelf` / `deserializeVendor`.
 export function deserializeLocation(raw: Record<string, unknown>): Location {
   return {
-    ...raw,
+    ...withWireDescription(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
     updatedAt: parseWireDate(raw.updatedAt) ?? new Date(0),
   } as Location

@@ -41,7 +41,14 @@ export function withNames<T extends NamedRow>(
   return { ...row, names: namesOrLegacy(row.names, row.name) }
 }
 
-/** `withNames`, plus the two unit maps of an item, filled the same way. */
+/**
+ * `withNames`, plus the two unit maps of an item, filled the same way.
+ *
+ * Also the item description (notes design 2026-12-07, D4, trap T8): a row
+ * written before Dexie v24, an E2E seed or an old backup has the text under
+ * `note`. A stored `description` wins; else `note` is read as the
+ * description. The returned row never has `note`.
+ */
 export function withItemNames<T extends Item>(
   row: T,
 ): T & {
@@ -49,8 +56,11 @@ export function withItemNames<T extends Item>(
   packageUnitNames: LocalizedNames
   measurementUnitNames: LocalizedNames
 } {
+  const { note, ...rest } = row as T & { note?: string }
+  const description = rest.description ?? note
   return {
-    ...withNames(row),
+    ...withNames(rest as T),
+    ...(description !== undefined ? { description } : {}),
     packageUnitNames:
       row.packageUnitNames ?? namesFromLegacyName(row.packageUnit),
     measurementUnitNames:

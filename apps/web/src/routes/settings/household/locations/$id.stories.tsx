@@ -82,6 +82,7 @@ function mocks({
             ? [
                 {
                   __typename: 'Location',
+                  description: null,
                   id: KITCHEN,
                   name: 'my Kitchen',
                   order: 0,
@@ -104,6 +105,7 @@ function mocks({
           householdLocations: [
             {
               __typename: 'Location',
+              description: null,
               id: KITCHEN,
               name: 'my Kitchen',
               order: 0,

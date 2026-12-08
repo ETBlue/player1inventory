@@ -9,6 +9,7 @@ import {
   BulkCreateInventoryLogsDocument,
   BulkCreateItemStocksDocument,
   BulkCreateItemsDocument,
+  BulkCreateLocationNotesDocument,
   BulkCreateLocationsDocument,
   BulkCreateRecipesDocument,
   BulkCreateShelvesDocument,
@@ -20,6 +21,7 @@ import {
   BulkUpsertInventoryLogsDocument,
   BulkUpsertItemStocksDocument,
   BulkUpsertItemsDocument,
+  BulkUpsertLocationNotesDocument,
   BulkUpsertLocationsDocument,
   BulkUpsertRecipesDocument,
   BulkUpsertShelvesDocument,
@@ -70,6 +72,7 @@ import type {
   ItemStock,
   LocalizedNames,
   Location,
+  LocationNote,
   Recipe,
   Shelf,
   ShoppingCart,
@@ -86,6 +89,7 @@ import {
   isStockActive,
   namesEqual,
   parseCartId,
+  parseNoteTarget,
 } from '@/types'
 import {
   backupNamesOf,
@@ -95,6 +99,12 @@ import {
   withBackupNames,
 } from './catalogNameBackup'
 import { withItemNames, withNames } from './catalogRows'
+import {
+  checkBackupDescriptions,
+  descriptionImportField,
+  hasDescriptionKey,
+  withBackupDescription,
+} from './descriptionBackup'
 import {
   deserializeItem as deserializeCloudItem,
   deserializeRecipe,
@@ -106,6 +116,7 @@ import {
 } from './deserialization'
 import type { ExportPayload } from './exportData'
 import type { Language } from './language'
+import { usableBackupNote } from './noteBackup'
 import { expectLocationLoss } from './seenLocations'
 
 export type ImportStrategy = 'skip' | 'replace' | 'clear'
@@ -168,8 +179,10 @@ const NULLABLE_ITEM_CONFIG_KEYS = [
 function deserializeItem(rawItem: Item): Item {
   const item: Item & Record<string, unknown> = {
     // A row of an old file has no names maps: they are built from `name`
-    // and the two units (lib/catalogNameBackup.ts)
-    ...withBackupItemNames(rawItem),
+    // and the two units (lib/catalogNameBackup.ts). An old file's item has
+    // its description under `note` (T8): it is read as the description, and
+    // the row gets no `note` (lib/descriptionBackup.ts).
+    ...withBackupDescription(withBackupItemNames(rawItem), true),
     createdAt: toDate(rawItem.createdAt),
     updatedAt: toDate(rawItem.updatedAt),
     // A backup from before consumable items has no value: it imports as
@@ -181,6 +194,40 @@ function deserializeItem(rawItem: Item): Item {
     if (item[key] === null) delete item[key]
   }
   return item
+}
+
+// A catalog row of a backup as Dexie stores it: the names map (an old file
+// has none, lib/catalogNameBackup.ts) and the description (a cloud file says
+// `description: null` for none, lib/descriptionBackup.ts).
+function withLocalBackupRow<T extends object>(row: T) {
+  return withBackupDescription(withBackupNames(row))
+}
+
+// `replace` writes a whole row with `bulkPut`, so a row of a file from before
+// descriptions (no `description` key) would drop the stored description
+// (notes design 7.3, trap T7). Such a row keeps the description the database
+// has. Reads only Dexie, so it is safe anywhere `importLocalData` runs.
+async function withStoredDescriptions<T extends { id: string }>(
+  table: { bulkGet(keys: string[]): Promise<Array<T | undefined>> },
+  fileRows: readonly unknown[],
+  rows: T[],
+  item = false,
+): Promise<T[]> {
+  const missing = rows.filter(
+    (_row, i) =>
+      !hasDescriptionKey(fileRows[i] as Record<string, unknown>, item),
+  )
+  if (missing.length === 0) return rows
+  const stored = await table.bulkGet(missing.map((row) => row.id))
+  const byId = new Map<string, string>()
+  for (const row of stored) {
+    const text = (row as { description?: unknown } | undefined)?.description
+    if (row && typeof text === 'string') byId.set(row.id, text)
+  }
+  return rows.map((row) => {
+    const text = byId.get(row.id)
+    return text === undefined ? row : { ...row, description: text }
+  })
 }
 
 // Convert stock date fields from ISO strings to Date objects; drop nulls
@@ -235,7 +282,7 @@ function deserializeItemStock(raw: Record<string, unknown>): ItemStock {
 // merge the two.
 function deserializeLocation(raw: Record<string, unknown>): Location {
   return {
-    ...raw,
+    ...withBackupDescription(raw),
     isDefault: raw.id === DEFAULT_LOCATION_ID,
     createdAt: toDate(raw.createdAt),
     updatedAt: toDate(raw.updatedAt),
@@ -676,6 +723,19 @@ export function applyLocationRemap(
         cartId: remapCartId(cartItem.cartId as string),
       }),
     ),
+    // The location notes carry a `locationId` too (notes plan PR 5, trap
+    // T6): a local backup's `'local'` notes must land on the picked cloud
+    // location, or the server refuses them (no role at `'local'`).
+    ...(payload.locationNotes !== undefined
+      ? {
+          locationNotes: (
+            payload.locationNotes as Array<Record<string, unknown>>
+          ).map((note) => ({
+            ...note,
+            locationId: remapId(note.locationId as string),
+          })),
+        }
+      : {}),
   }
 }
 
@@ -911,6 +971,22 @@ export function withoutRefusedRows(
       ),
   )
 
+  // A note at a location the caller cannot write: `bulkCreateLocationNotes`
+  // and `bulkUpsertLocationNotes` refuse their WHOLE batch for one such row
+  // (FORBIDDEN), so it is left out here like a stock row. So is a row the
+  // shared check refuses (`usableBackupNote`, lib/noteBackup.ts): a text over
+  // 1000 characters or a bad `updatedAt` also refuses the whole batch, and a
+  // missing field fails the whole mutation. Both count in `rowCount`.
+  const locationNotes = (
+    (payload.locationNotes ?? []) as Array<Record<string, unknown>>
+  ).filter(
+    (row) =>
+      !leaveOut(
+        typeof row.locationId === 'string' ? row.locationId : undefined,
+        usableBackupNote(row) === null,
+      ),
+  )
+
   return {
     payload: {
       ...payload,
@@ -925,6 +1001,7 @@ export function withoutRefusedRows(
       inventoryLogs,
       shoppingCarts,
       cartItems,
+      ...(payload.locationNotes !== undefined ? { locationNotes } : {}),
     },
     skipped: {
       locationNames: locationRows
@@ -1364,7 +1441,11 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
     // `user can restore a cloud backup that keeps an item's note and wikidata
     // URL` in importData.test.ts. Issue #335.
     wikidataUrl: item.wikidataUrl as string | undefined,
-    note: item.note as string | undefined,
+    // `description`, read as `description ?? note` (an old file has only
+    // `note`, T8), and only when the row has the key (T7). `note` itself is
+    // never sent (notes plan PR 5): the server keeps it only as a mirror for
+    // old bundles.
+    ...descriptionImportField(item, true),
     tagIds: (item.tagIds ?? []) as string[],
     vendorIds:
       item.vendorIds != null ? (item.vendorIds as string[]) : undefined,
@@ -1392,6 +1473,7 @@ export function toTagInput(tag: Record<string, unknown>) {
   return {
     id: tag.id as string,
     ...nameImportFields(tag),
+    ...descriptionImportField(tag),
     typeId: tag.typeId as string,
     parentId: tag.parentId as string | undefined,
   }
@@ -1401,6 +1483,7 @@ export function toTagTypeInput(tagType: Record<string, unknown>) {
   return {
     id: tagType.id as string,
     ...nameImportFields(tagType),
+    ...descriptionImportField(tagType),
     color: tagType.color as string,
   }
 }
@@ -1409,6 +1492,7 @@ export function toVendorInput(vendor: Record<string, unknown>) {
   return {
     id: vendor.id as string,
     ...nameImportFields(vendor),
+    ...descriptionImportField(vendor),
   }
 }
 
@@ -1416,6 +1500,7 @@ export function toRecipeInput(recipe: Record<string, unknown>) {
   return {
     id: recipe.id as string,
     ...nameImportFields(recipe),
+    ...descriptionImportField(recipe),
     items: ((recipe.items ?? []) as Array<Record<string, unknown>>).map(
       (ri) => ({
         itemId: ri.itemId as string,
@@ -1521,6 +1606,7 @@ export function toShelfInput(shelf: Record<string, unknown>) {
   return {
     id: shelf.id as string,
     ...nameImportFields(shelf),
+    ...descriptionImportField(shelf),
     type: shelf.type as string,
     order: shelf.order as number,
     filterConfig,
@@ -1547,9 +1633,28 @@ export function toLocationInput(location: Record<string, unknown>) {
   return {
     id: location.id as string,
     name: location.name as string,
+    ...descriptionImportField(location),
     order: location.order as number,
     createdAt,
     updatedAt,
+  }
+}
+
+// `LocationNoteInput` (schema/import.graphql, notes plan PR 3). The file's
+// time is kept, as ISO text (trap T18: a Date must never reach the wire as
+// epoch text). The server checks the key (`parseNoteTarget`) and the target
+// row, and SKIPS a row it cannot use. Shared by the export
+// (`sanitiseCloudPayload`) and the import, like the other mappers.
+export function toLocationNoteInput(note: Record<string, unknown>) {
+  // A row `usableBackupNote` refuses never gets here on an import
+  // (`withoutRefusedRows`); the export only maps rows the server wrote.
+  const usable = usableBackupNote(note)
+  const updatedAt = usable?.updatedAt?.toISOString()
+  return {
+    locationId: note.locationId as string,
+    targetKey: note.targetKey as string,
+    text: usable?.text ?? (note.text as string),
+    ...(updatedAt !== undefined ? { updatedAt } : {}),
   }
 }
 
@@ -2062,6 +2167,11 @@ export function partitionPayload(
       // skips an existing `(itemId, locationId)` pair, which would drop the
       // quantities the user asked to restore. It all goes to `toUpsert`.
       itemStocks: [],
+      // The same for notes: `bulkCreateLocationNotes` skips a place that has
+      // a note, and `replace` must replace it. Every note goes to `toUpsert`
+      // (its `...payload` carries them), where `bulkUpsertLocationNotes`
+      // writes a new place and replaces a taken one.
+      locationNotes: [],
     },
     toUpsert: {
       ...payload,
@@ -2175,7 +2285,15 @@ async function importLocations(
     const toAdd = locations.filter((l) => !existingIds.has(l.id))
     if (toAdd.length > 0) await db.locations.bulkAdd(toAdd)
   } else if (locations.length > 0) {
-    await db.locations.bulkPut(locations)
+    // `replace` (and `clear`, where nothing is stored any more): a row of a
+    // file from before descriptions keeps the stored description (T7).
+    await db.locations.bulkPut(
+      await withStoredDescriptions(
+        db.locations,
+        payload.locations ?? [],
+        locations,
+      ),
+    )
   }
 
   await ensureDefaultLocationRow()
@@ -2325,6 +2443,75 @@ async function bootstrapCartsForAllLocations(): Promise<void> {
   }
 }
 
+// Restore the payload's location notes (notes design 7.3; notes plan PR 5).
+// LAST, after the locations, vendors, shelves and recipes the notes name.
+// ONE `rw` transaction, so a note is never half written.
+//
+// The rules of the cloud note imports (`bulkCreateLocationNotes`,
+// `bulkUpsertLocationNotes`), for one person:
+//
+// | Row | What happens |
+// |---|---|
+// | a row `usableBackupNote` (lib/noteBackup.ts) refuses: no location, key or text; a key `parseNoteTarget` cannot read; a blank text, or one over 1000 characters; an `updatedAt` that is not a time | skipped, the same rows the cloud import skips |
+// | a location, vendor, shelf or recipe this database does not have | skipped |
+// | `skip`: a place that already has a note | skipped |
+// | `replace`, `clear`: a place that already has a note | its text and time are replaced |
+//
+// The file's time is kept. Two rows for one place: `skip` keeps the first,
+// `replace` the last, like the cloud.
+async function importLocalNotes(
+  payload: ExportPayload,
+  strategy: ImportStrategy,
+): Promise<void> {
+  const rows = (payload.locationNotes ?? []) as Array<Record<string, unknown>>
+  if (rows.length === 0) return
+  await db.transaction(
+    'rw',
+    [db.locationNotes, db.locations, db.vendors, db.shelves, db.recipes],
+    async () => {
+      const [locationIds, vendorIds, shelfIds, recipeIds] = await Promise.all([
+        db.locations.toCollection().primaryKeys(),
+        db.vendors.toCollection().primaryKeys(),
+        db.shelves.toCollection().primaryKeys(),
+        db.recipes.toCollection().primaryKeys(),
+      ])
+      const known = {
+        location: new Set(locationIds),
+        vendor: new Set(vendorIds),
+        shelf: new Set(shelfIds),
+        recipe: new Set(recipeIds),
+      }
+      for (const row of rows) {
+        // The row checks shared with the cloud import (lib/noteBackup.ts)
+        const usable = usableBackupNote(row)
+        if (!usable) continue
+        const { locationId, targetKey, text } = usable
+        if (!known.location.has(locationId)) continue
+        const target = parseNoteTarget(targetKey)
+        if (!target) continue
+        if (
+          target.kind !== 'location' &&
+          target.id !== null &&
+          !known[target.kind].has(target.id)
+        ) {
+          continue
+        }
+        const stored = await db.locationNotes.get({ locationId, targetKey })
+        if (stored && strategy === 'skip') continue
+        const updatedAt = usable.updatedAt ?? new Date()
+        const note: LocationNote = {
+          id: stored?.id ?? crypto.randomUUID(),
+          locationId,
+          targetKey,
+          text,
+          updatedAt,
+        }
+        await db.locationNotes.put(note)
+      }
+    },
+  )
+}
+
 export interface ImportLocalOptions {
   /**
    * The LOCAL location a pre-v15 backup's inline stock and bare cart ids go
@@ -2360,6 +2547,10 @@ export async function importLocalData(
   // upgrade them to the split shape before writing, into the caller's target
   // location (the active one, for the UI paths). Since PR 4b task 2 a cloud
   // export is already split, so this is a no-op for one.
+  // A non-item description over 1000 characters refuses the whole file,
+  // before anything is written, as the cloud import does
+  // (`checkBackupDescriptions`, lib/descriptionBackup.ts).
+  checkBackupDescriptions(rawPayload)
   const upgraded = upgradeLegacyPayload(rawPayload, activeLocationId)
 
   // THE REMAP RULE, cloud -> local direction (design §1): the payload's own
@@ -2416,22 +2607,25 @@ export async function importLocalData(
     await db.vendors.clear()
     await db.itemStocks.clear()
     await db.items.clear()
+    await db.locationNotes.clear()
     await db.locations.clear()
 
     // Bulk add all entities in reverse order (parents before children)
     await importLocations(payload, strategy)
     await db.items.bulkAdd((payload.items as Item[]).map(deserializeItem))
     await importItemStocks(payload, itemIdsOf(payload.items))
-    await db.vendors.bulkAdd((payload.vendors as Vendor[]).map(withBackupNames))
+    await db.vendors.bulkAdd(
+      (payload.vendors as Vendor[]).map(withLocalBackupRow),
+    )
     await db.recipes.bulkAdd(
       (payload.recipes as Recipe[]).map((r) =>
         deserializeRecipe(r as unknown as Record<string, unknown>),
       ),
     )
     await db.tagTypes.bulkAdd(
-      (payload.tagTypes as TagType[]).map(withBackupNames),
+      (payload.tagTypes as TagType[]).map(withLocalBackupRow),
     )
-    await db.tags.bulkAdd((payload.tags as Tag[]).map(withBackupNames))
+    await db.tags.bulkAdd((payload.tags as Tag[]).map(withLocalBackupRow))
     await db.inventoryLogs.bulkAdd(
       (payload.inventoryLogs as InventoryLog[]).map((log) => ({
         ...log,
@@ -2453,7 +2647,7 @@ export async function importLocalData(
     await importLocalCartItems(payload.cartItems as CartItem[], 'add')
     await db.shelves.bulkAdd(
       ((payload.shelves ?? []) as Shelf[]).map((s) => ({
-        ...withBackupNames(s),
+        ...withLocalBackupRow(s),
         createdAt:
           s.createdAt instanceof Date
             ? s.createdAt
@@ -2464,6 +2658,8 @@ export async function importLocalData(
             : new Date(s.updatedAt as unknown as string),
       })),
     )
+
+    await importLocalNotes(payload, strategy)
 
     // Only consumable items can be in a recipe: a link the file holds to a
     // non-consumable item is dropped, not refused (the server skips it too).
@@ -2488,7 +2684,7 @@ export async function importLocalData(
     // skipped, so the stock they already have stays as it is.
     await importItemStocks(payload, itemIdsOf(toCreate.items))
     await db.vendors.bulkAdd(
-      (toCreate.vendors as Vendor[]).map(withBackupNames),
+      (toCreate.vendors as Vendor[]).map(withLocalBackupRow),
       { allKeys: false },
     )
     await db.recipes.bulkAdd(
@@ -2498,12 +2694,12 @@ export async function importLocalData(
       { allKeys: false },
     )
     await db.tagTypes.bulkAdd(
-      (toCreate.tagTypes as TagType[]).map(withBackupNames),
+      (toCreate.tagTypes as TagType[]).map(withLocalBackupRow),
       {
         allKeys: false,
       },
     )
-    await db.tags.bulkAdd((toCreate.tags as Tag[]).map(withBackupNames), {
+    await db.tags.bulkAdd((toCreate.tags as Tag[]).map(withLocalBackupRow), {
       allKeys: false,
     })
     await db.inventoryLogs.bulkAdd(
@@ -2529,7 +2725,7 @@ export async function importLocalData(
     await importLocalCartItems(payload.cartItems as CartItem[], 'add')
     await db.shelves.bulkAdd(
       ((toCreate.shelves ?? []) as Shelf[]).map((s) => ({
-        ...withBackupNames(s),
+        ...withLocalBackupRow(s),
         createdAt:
           s.createdAt instanceof Date
             ? s.createdAt
@@ -2592,6 +2788,8 @@ export async function importLocalData(
       await db.recipes.update(conflictEntry.id, { items: mergedItems })
     }
 
+    await importLocalNotes(payload, strategy)
+
     // Only consumable items can be in a recipe: a link the file holds to a
     // non-consumable item is dropped, not refused (the server skips it too).
     await removeNonConsumableRecipeLinks()
@@ -2607,7 +2805,7 @@ export async function importLocalData(
     allKeys: false,
   })
   await db.vendors.bulkAdd(
-    (toCreate.vendors as Vendor[]).map(withBackupNames),
+    (toCreate.vendors as Vendor[]).map(withLocalBackupRow),
     { allKeys: false },
   )
   await db.recipes.bulkAdd(
@@ -2617,10 +2815,10 @@ export async function importLocalData(
     { allKeys: false },
   )
   await db.tagTypes.bulkAdd(
-    (toCreate.tagTypes as TagType[]).map(withBackupNames),
+    (toCreate.tagTypes as TagType[]).map(withLocalBackupRow),
     { allKeys: false },
   )
-  await db.tags.bulkAdd((toCreate.tags as Tag[]).map(withBackupNames), {
+  await db.tags.bulkAdd((toCreate.tags as Tag[]).map(withLocalBackupRow), {
     allKeys: false,
   })
   await db.inventoryLogs.bulkAdd(
@@ -2642,7 +2840,7 @@ export async function importLocalData(
   )
   await db.shelves.bulkAdd(
     ((toCreate.shelves ?? []) as Shelf[]).map((s) => ({
-      ...withBackupNames(s),
+      ...withLocalBackupRow(s),
       createdAt:
         s.createdAt instanceof Date
           ? s.createdAt
@@ -2655,20 +2853,49 @@ export async function importLocalData(
     { allKeys: false },
   )
 
-  await db.items.bulkPut((toUpsert.items as Item[]).map(deserializeItem))
+  // A row without a `description` key keeps the stored description (T7):
+  // `withStoredDescriptions` above.
+  await db.items.bulkPut(
+    await withStoredDescriptions(
+      db.items,
+      toUpsert.items,
+      (toUpsert.items as Item[]).map(deserializeItem),
+      true,
+    ),
+  )
   // Every payload item was written (created or replaced), so all of the
   // payload's stock rows apply.
   await importItemStocks(payload, itemIdsOf(payload.items))
-  await db.vendors.bulkPut((toUpsert.vendors as Vendor[]).map(withBackupNames))
+  await db.vendors.bulkPut(
+    await withStoredDescriptions(
+      db.vendors,
+      toUpsert.vendors,
+      (toUpsert.vendors as Vendor[]).map(withLocalBackupRow),
+    ),
+  )
   await db.recipes.bulkPut(
-    (toUpsert.recipes as Recipe[]).map((r) =>
-      deserializeRecipe(r as unknown as Record<string, unknown>),
+    await withStoredDescriptions(
+      db.recipes,
+      toUpsert.recipes,
+      (toUpsert.recipes as Recipe[]).map((r) =>
+        deserializeRecipe(r as unknown as Record<string, unknown>),
+      ),
     ),
   )
   await db.tagTypes.bulkPut(
-    (toUpsert.tagTypes as TagType[]).map(withBackupNames),
+    await withStoredDescriptions(
+      db.tagTypes,
+      toUpsert.tagTypes,
+      (toUpsert.tagTypes as TagType[]).map(withLocalBackupRow),
+    ),
   )
-  await db.tags.bulkPut((toUpsert.tags as Tag[]).map(withBackupNames))
+  await db.tags.bulkPut(
+    await withStoredDescriptions(
+      db.tags,
+      toUpsert.tags,
+      (toUpsert.tags as Tag[]).map(withLocalBackupRow),
+    ),
+  )
   await db.inventoryLogs.bulkPut(
     (toUpsert.inventoryLogs as InventoryLog[]).map((log) => ({
       ...log,
@@ -2689,18 +2916,23 @@ export async function importLocalData(
   // splits the cloud upload.
   await importLocalCartItems(payload.cartItems as CartItem[], 'set')
   await db.shelves.bulkPut(
-    ((toUpsert.shelves ?? []) as Shelf[]).map((s) => ({
-      ...withBackupNames(s),
-      createdAt:
-        s.createdAt instanceof Date
-          ? s.createdAt
-          : new Date(s.createdAt as unknown as string),
-      updatedAt:
-        s.updatedAt instanceof Date
-          ? s.updatedAt
-          : new Date(s.updatedAt as unknown as string),
-    })),
+    await withStoredDescriptions(
+      db.shelves,
+      toUpsert.shelves ?? [],
+      ((toUpsert.shelves ?? []) as Shelf[]).map((s) => ({
+        ...withLocalBackupRow(s),
+        createdAt:
+          s.createdAt instanceof Date
+            ? s.createdAt
+            : new Date(s.createdAt as unknown as string),
+        updatedAt:
+          s.updatedAt instanceof Date
+            ? s.updatedAt
+            : new Date(s.updatedAt as unknown as string),
+      })),
+    ),
   )
+  await importLocalNotes(payload, strategy)
 
   // Only consumable items can be in a recipe: a link the file holds to a
   // non-consumable item is dropped, not refused (the server skips it too).
@@ -3126,6 +3358,35 @@ const ENTITY_SPECS: EntitySpec[] = [
         })
         .then(() => undefined),
   },
+  // LAST (notes plan PR 5): a note names a location and, for a vendor, shelf
+  // or recipe note, that row. All of them are sent above. A target that does
+  // not resolve is skipped by the server, not refused.
+  {
+    entityType: 'locationNotes',
+    select: (data) => data.locationNotes ?? [],
+    create: (client, batch) =>
+      client
+        .mutate({
+          mutation: BulkCreateLocationNotesDocument,
+          variables: {
+            notes: batch.map((n) =>
+              toLocationNoteInput(n as Record<string, unknown>),
+            ),
+          },
+        })
+        .then(() => undefined),
+    upsert: (client, batch) =>
+      client
+        .mutate({
+          mutation: BulkUpsertLocationNotesDocument,
+          variables: {
+            notes: batch.map((n) =>
+              toLocationNoteInput(n as Record<string, unknown>),
+            ),
+          },
+        })
+        .then(() => undefined),
+  },
 ]
 
 interface BatchedBulkArgs {
@@ -3212,10 +3473,14 @@ function countRowsSent(...payloads: ExportPayload[]): ImportCountsInput {
     inventoryLogs: 0,
     shoppingCarts: 0,
     cartItems: 0,
+    // Optional on the input (notes plan PR 3), so an older bundle still
+    // records its imports. This bundle always sends it, 0 included.
+    locationNotes: 0,
   }
   for (const payload of payloads) {
     for (const spec of ENTITY_SPECS) {
-      counts[spec.entityType] += spec.select(payload).length
+      counts[spec.entityType] =
+        (counts[spec.entityType] ?? 0) + spec.select(payload).length
     }
   }
   return counts
@@ -3408,6 +3673,11 @@ function importCheckPairs(
     const id = stringField(row, 'id')
     if (id?.includes(':')) locationRef(parseCartId(id).locationId)
   }
+  // A note's location (notes plan PR 5): the note imports refuse their whole
+  // batch at a location the caller cannot write, so the check must see it.
+  for (const row of payload.locationNotes ?? []) {
+    locationRef(stringField(row, 'locationId'))
+  }
   ids('itemStocks', payload.itemStocks)
   ids('inventoryLogs', payload.inventoryLogs)
   // A cart id whose prefix is an omitted location is not sent either. The
@@ -3595,6 +3865,11 @@ export async function importCloudData(
     completedBatchKeys: new Set(),
     ...(options?.target !== undefined ? { target: options.target } : {}),
   }
+
+  // A non-item description over 1000 characters: the server would refuse its
+  // whole batch, after the batches before it were written. Refuse the file
+  // here, before the first request, as the local import does.
+  checkBackupDescriptions(rawPayload)
 
   try {
     // ── 1. Place the default location, as far as it is known now ──

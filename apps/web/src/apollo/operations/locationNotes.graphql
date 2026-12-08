@@ -1,0 +1,55 @@
+# Location notes (notes design 2026-12-07, docs/global/notes/2026-12-07-notes-design.md,
+# sections 6.2 and 10.1; notes plan task 5.3).
+#
+# `LocationNote` has no `id`, so Apollo keeps the notes inside this query's
+# answer, not as normalized entities. `useSetLocationNote` refetches this
+# query after a write, and the live kind `NOTE` refetches it too
+# (`QUERIES_BY_KIND.NOTE`, apollo/liveUpdates.ts).
+#
+# `locationId` is selected so the hook can check that every note is of the
+# location it asked for.
+query LocationNotes($locationId: ID!) {
+  locationNotes(locationId: $locationId) {
+    locationId
+    kind
+    targetId
+    text
+    updatedAt
+    updatedBy {
+      userId
+      displayName
+      deleted
+      isMe
+    }
+  }
+}
+
+# Write or clear one note. `text: ""` clears (the answer is null).
+# `baseUpdatedAt` is the `updatedAt` of the note the screen showed, or null.
+# A stale one is BAD_USER_INPUT with reason NOTE_CHANGED; the hook throws
+# `NoteChangedError`.
+mutation SetLocationNote(
+  $locationId: ID!
+  $target: NoteTargetInput!
+  $text: String!
+  $baseUpdatedAt: String
+) {
+  setLocationNote(
+    locationId: $locationId
+    target: $target
+    text: $text
+    baseUpdatedAt: $baseUpdatedAt
+  ) {
+    locationId
+    kind
+    targetId
+    text
+    updatedAt
+    updatedBy {
+      userId
+      displayName
+      deleted
+      isMe
+    }
+  }
+}

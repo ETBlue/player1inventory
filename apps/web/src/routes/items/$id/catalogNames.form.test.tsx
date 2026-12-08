@@ -129,7 +129,7 @@ describe(
 
       // Then the note is saved and the name map has no TW name
       await waitFor(async () => {
-        expect((await getItem(item.id))?.note).toBe('Low fat')
+        expect((await getItem(item.id))?.description).toBe('Low fat')
       })
       expect((await getItem(item.id))?.names).toEqual({ en: 'Milk' })
     })

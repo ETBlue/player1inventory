@@ -189,6 +189,10 @@ describe('QUERIES_BY_KIND', () => {
     ])
   })
 
+  it('NOTE refetches only the location notes query (notes plan PR 5)', () => {
+    expect(queriesFor(['NOTE'])).toEqual(new Set(['LocationNotes']))
+  })
+
   it('LOCATION refetches every active query', () => {
     expect(QUERIES_BY_KIND.LOCATION).toBe('all')
     expect(queriesFor(['LOCATION'])).toBe('all')

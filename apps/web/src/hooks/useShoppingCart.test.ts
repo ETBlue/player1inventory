@@ -303,6 +303,51 @@ describe('useCheckout (cloud mode)', () => {
       .map((rq) => rq.query.definitions[0]?.name?.value)
     expect(queriedDocs).toContain('GetItems')
   })
+
+  it('user can clear the cart note at checkout — the note time goes as ISO text and the notes are read again', async () => {
+    // Given cloud mode
+    localStorage.setItem('data-mode', 'cloud')
+    const { result } = renderHook(() => useCheckout(), {
+      wrapper: createWrapper(),
+    })
+
+    // When checkout asks to clear the note the dialog showed
+    await act(async () => {
+      await result.current.mutateAsync({
+        cartId: 'cart-123',
+        items: CHECKOUT_ITEMS,
+        clearNoteUpdatedAt: new Date('2026-12-09T10:00:00.000Z'),
+      })
+    })
+
+    // Then the server gets the note time, and LocationNotes is read again
+    const callArgs = elementAt(mockCloudCheckout.mock.calls)[0]
+    expect(callArgs.variables).toEqual(
+      expect.objectContaining({
+        clearNoteUpdatedAt: '2026-12-09T10:00:00.000Z',
+      }),
+    )
+    expect(callArgs.refetchQueries).toContain('LocationNotes')
+  })
+
+  it('a checkout that keeps the note sends no clear', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    const { result } = renderHook(() => useCheckout(), {
+      wrapper: createWrapper(),
+    })
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        cartId: 'cart-123',
+        items: CHECKOUT_ITEMS,
+      })
+    })
+
+    const callArgs = elementAt(mockCloudCheckout.mock.calls)[0]
+    expect(Object.keys(callArgs.variables ?? {})).not.toContain(
+      'clearNoteUpdatedAt',
+    )
+  })
 })
 
 // ─── useCheckout — lastPurchase invalidation ──────────────────────────────────

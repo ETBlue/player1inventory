@@ -6,6 +6,7 @@ query GetRecipes {
       lang
       value
     }
+    description
     items {
       itemId
       defaultAmount
@@ -22,6 +23,7 @@ query GetRecipe($id: ID!) {
       lang
       value
     }
+    description
     items {
       itemId
       defaultAmount
@@ -45,14 +47,15 @@ mutation CreateRecipe($name: String!, $names: [LocalizedNameInput!], $items: [Re
   }
 }
 
-mutation UpdateRecipe($id: ID!, $name: String, $names: [LocalizedNameInput!], $items: [RecipeItemInput!]) {
-  updateRecipe(id: $id, name: $name, names: $names, items: $items) {
+mutation UpdateRecipe($id: ID!, $name: String, $names: [LocalizedNameInput!], $items: [RecipeItemInput!], $description: String) {
+  updateRecipe(id: $id, name: $name, names: $names, items: $items, description: $description) {
     id
     name
     names {
       lang
       value
     }
+    description
     items {
       itemId
       defaultAmount

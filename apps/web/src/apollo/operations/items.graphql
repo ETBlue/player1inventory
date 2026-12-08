@@ -14,7 +14,7 @@ query GetItem($id: ID!) {
       value
     }
     wikidataUrl
-    note
+    description
     tagIds
     vendorIds
     packageUnit
@@ -48,7 +48,7 @@ query GetItems {
       value
     }
     wikidataUrl
-    note
+    description
     tagIds
     vendorIds
     packageUnit
@@ -73,7 +73,7 @@ query GetItems {
   }
 }
 
-# `wikidataUrl` and `note` are absent here on purpose, unlike in `GetItem`,
+# `wikidataUrl` and `description` are absent here on purpose, unlike in `GetItem`,
 # `GetItems` and `UpdateItem`. `toCreateItemInput` (hooks/useItems.ts) never
 # sends them, because no create call site supplies them — the two fields are
 # only ever typed on the Info tab of an item that already exists. So the
@@ -108,7 +108,7 @@ mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
       value
     }
     wikidataUrl
-    note
+    description
     tagIds
     vendorIds
     packageUnit
@@ -171,7 +171,7 @@ mutation BulkUpdateItems($input: BulkUpdateItemsInput!) {
       value
     }
     wikidataUrl
-    note
+    description
     tagIds
     vendorIds
     packageUnit

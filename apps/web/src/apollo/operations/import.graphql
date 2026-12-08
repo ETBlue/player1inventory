@@ -1,4 +1,4 @@
-# `wikidataUrl` and `note` are absent from the two item selection sets in this
+# `wikidataUrl` and `description` are absent from the two item selection sets in this
 # file on purpose, unlike in `GetItem`, `GetItems` and `UpdateItem`. What the
 # import sends UP is `ItemInput`, built by `toItemInput` (lib/importData.ts),
 # and that does carry both. What comes BACK is thrown away: both item calls in
@@ -91,7 +91,7 @@ mutation BulkCreateCartItems($cartItems: [CartItemInput!]!) {
   }
 }
 
-# `wikidataUrl` and `note` absent on purpose — see the comment on
+# `wikidataUrl` and `description` absent on purpose — see the comment on
 # `BulkCreateItems` at the top of this file.
 mutation BulkUpsertItems($items: [ItemInput!]!) {
   bulkUpsertItems(items: $items) {
@@ -252,6 +252,26 @@ mutation BulkUpsertItemStocks($itemStocks: [ItemStockImportInput!]!) {
     dueDate
     createdAt
     updatedAt
+  }
+}
+
+# Location notes (notes plan PR 3 on the server, PR 5 on the web). Sent LAST,
+# after the vendors, shelves, recipes and locations they name. Create skips a
+# place that already has a note (strategy `skip`); upsert replaces it
+# (`replace`). The answer is not read, like the other bulk mutations here.
+mutation BulkCreateLocationNotes($notes: [LocationNoteInput!]!) {
+  bulkCreateLocationNotes(notes: $notes) {
+    locationId
+    kind
+    targetId
+  }
+}
+
+mutation BulkUpsertLocationNotes($notes: [LocationNoteInput!]!) {
+  bulkUpsertLocationNotes(notes: $notes) {
+    locationId
+    kind
+    targetId
   }
 }
 

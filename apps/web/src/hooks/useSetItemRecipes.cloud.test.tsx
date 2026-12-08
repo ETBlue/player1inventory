@@ -27,6 +27,7 @@ vi.mock('./useDataMode', () => ({ useDataMode: vi.fn() }))
 
 type CloudRecipe = {
   __typename: 'Recipe'
+  description: null
   id: string
   name: string
   names: ReturnType<typeof cloudNames>
@@ -150,6 +151,7 @@ describe('useSetItemRecipes (cloud)', () => {
     recipes = [
       {
         __typename: 'Recipe',
+        description: null,
         id: 'r-1',
         name: 'Bread',
         names: cloudNames('Bread'),
@@ -160,6 +162,7 @@ describe('useSetItemRecipes (cloud)', () => {
       },
       {
         __typename: 'Recipe',
+        description: null,
         id: 'r-2',
         name: 'Soup',
         names: cloudNames('Soup'),
