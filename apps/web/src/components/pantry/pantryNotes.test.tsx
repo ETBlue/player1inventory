@@ -21,8 +21,17 @@ import { NOTES_SEEN_KEY } from '@/lib/noteSeen'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
-import { asLocationRole, resetRole } from '@/test/rolePermissions'
-import { DEFAULT_LOCATION_ID, type NoteTarget, noteTargetKey } from '@/types'
+import {
+  asLocationRole,
+  asRoleLoading,
+  resetRole,
+} from '@/test/rolePermissions'
+import {
+  DEFAULT_LOCATION_ID,
+  type NoteTarget,
+  noteTargetKey,
+  noteTargetOfGroup,
+} from '@/types'
 
 // Notes on the Pantry pages (notes design 10.3; plan task 7.3). Local mode,
 // real Dexie. Every fixture has a note with the same target at ANOTHER
@@ -147,13 +156,17 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     await user.click(within(panel).getByRole('button', { name: 'Save' }))
 
     // Then the note shows, and it is stored for this location
-    expect(
-      await within(screen.getByRole('region', { name: 'Notes' })).findByText(
-        'Fridge is full',
-        undefined,
-        APP_LOAD_WAIT,
-      ),
-    ).toBeInTheDocument()
+    // (queried again on each try: the card swaps the editor for the text, so
+    // an element found once can be replaced before the assertion)
+    await waitFor(
+      () =>
+        expect(
+          within(screen.getByRole('region', { name: 'Notes' })).getByText(
+            'Fridge is full',
+          ),
+        ).toBeInTheDocument(),
+      APP_LOAD_WAIT,
+    )
     const rows = await db.locationNotes.toArray()
     expect(rows).toMatchObject([
       { locationId: HOME, targetKey: 'location', text: 'Fridge is full' },
@@ -319,21 +332,83 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
 
   it('location viewer gets no notes button when no note applies here', async () => {
     asLocationRole('viewer')
-    await stockItem('Milk')
-    // A note at another location only
+    const costco = await createVendor('Costco')
+    await stockItem('Milk', { vendorIds: [costco.id] })
+    // A location note at ANOTHER location only, and a Costco note here
     await note(cabinId, { kind: 'location' }, 'Cabin note')
-    renderAt('/')
+    await note(HOME, { kind: 'vendor', id: costco.id }, 'Costco here')
+    renderAt('/?groupBy=vendor')
 
-    // Something present first, so the absence is not the loading state
-    // (the item list and the notes are read at the same time)
-    expect(
-      await screen.findByText('Milk', undefined, APP_LOAD_WAIT),
-    ).toBeInTheDocument()
+    // Something PRESENT from the notes read first: the Costco card's mark.
+    // So the notes have loaded, and the missing button is not the loading
+    // state
+    const costcoCard = await screen.findByRole(
+      'button',
+      { name: 'Costco' },
+      APP_LOAD_WAIT,
+    )
+    await waitFor(() =>
+      expect(costcoCard).toHaveAccessibleDescription(/Has a note/),
+    )
     expect(screen.queryByRole('button', { name: /^Notes/ })).toBeNull()
   })
 
+  it('user does not see the read-only line while the location role loads', async () => {
+    // The roles are still loading: no edit, but also no claim that the
+    // person is a viewer (useActiveLocationRights: isViewerHere)
+    asRoleLoading()
+    await stockItem('Milk')
+    await note(HOME, { kind: 'location' }, 'Fridge is full')
+    await markAllSeen()
+    renderAt('/')
+
+    const { panel } = await openNotes('Notes')
+    expect(within(panel).getByText('Fridge is full')).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('button', { name: 'Edit note' }),
+    ).toBeNull()
+    expect(
+      within(panel).queryByText('You can read this note, but not change it.'),
+    ).toBeNull()
+  })
+
+  it('user switching the location closes the notes and never saves a draft at the new location', async () => {
+    // Given the notes open at Home, with a draft typed
+    await stockItem('Milk')
+    renderAt('/')
+    const { user, panel } = await openNotes('Notes')
+    await user.click(within(panel).getByRole('button', { name: 'Add a note' }))
+    await user.type(within(panel).getByLabelText('Add a note'), 'Typed at home')
+
+    // When the user switches to Cabin
+    await user.click(
+      within(screen.getByRole('main')).getByRole('button', {
+        name: /switch location/i,
+      }),
+    )
+    await user.click(await screen.findByRole('menuitem', { name: /Cabin/ }))
+
+    // Then the panel is closed, with its draft
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull(),
+    )
+    expect(screen.queryByLabelText('Add a note')).toBeNull()
+    // And if a Save is still on screen anyway, pressing it writes nothing
+    // at Cabin
+    const save = screen.queryByRole('button', { name: 'Save' })
+    if (save) await user.click(save)
+    expect(
+      await db.locationNotes.where('locationId').equals(cabinId).toArray(),
+    ).toEqual([])
+  })
+
   it('keys the vendor view note the same way as the No vendor cart', () => {
-    // A guard on the shared key (L2, T13): both group ids map to vendor:none
-    expect(noteTargetKey({ kind: 'vendor', id: null })).toBe('vendor:none')
+    // Both web "none" group ids map to vendor:none (L2, L3, T13): the No
+    // vendor cart ('no-vendor') and the Pantry "No vendor" view ('unsorted')
+    const cart = noteTargetOfGroup('vendor', 'no-vendor')
+    const view = noteTargetOfGroup('vendor', 'unsorted')
+    expect(cart).toEqual({ kind: 'vendor', id: null })
+    expect(noteTargetKey(cart)).toBe('vendor:none')
+    expect(noteTargetKey(view)).toBe(noteTargetKey(cart))
   })
 })

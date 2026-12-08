@@ -73,6 +73,7 @@ export const TwoNotes: Story = {
 export const Viewer: Story = {
   args: {
     canEdit: false,
+    showReadOnlyNote: true,
     entries: [
       {
         key: 'location',

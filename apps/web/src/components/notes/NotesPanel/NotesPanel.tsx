@@ -20,6 +20,12 @@ export interface NotesPanelProps {
   /** The location note first, then the narrower note (design L5). */
   entries: NotesPanelEntry[]
   canEdit: boolean
+  /**
+   * Show "You can read this note, but not change it." Only for a KNOWN
+   * location viewer (`useActiveLocationRights().isViewerHere`): not while
+   * the roles load, and not for a person with no role here.
+   */
+  showReadOnlyNote?: boolean
   onClose: () => void
   /** Focus goes back here when the panel closes (the notes button). */
   returnFocusRef?: RefObject<HTMLElement | null>
@@ -42,6 +48,7 @@ export function NotesPanel({
   id,
   entries,
   canEdit,
+  showReadOnlyNote = false,
   onClose,
   returnFocusRef,
   title,
@@ -106,7 +113,7 @@ export function NotesPanel({
           {...(entry.onSave ? { onSave: entry.onSave } : {})}
         />
       ))}
-      {!canEdit && (
+      {showReadOnlyNote && (
         <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />
       )}
     </section>

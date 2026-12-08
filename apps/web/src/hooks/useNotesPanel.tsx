@@ -64,10 +64,15 @@ export function useNotesPanel(
 ): NotesPanelParts {
   const { t } = useTranslation()
   const { activeLocationId } = useActiveLocation()
-  const { canEditHere } = useActiveLocationRights()
+  const { canEditHere, isViewerHere } = useActiveLocationRights()
   const { data: notes } = useLocationNotes(activeLocationId || undefined)
   const { setNote } = useSetLocationNote()
-  const [open, setOpen] = useState(false)
+  // The location the panel was opened at, or `null` while it is closed. A
+  // change of the active location closes the panel and drops every draft in
+  // it (review of PR 7): a draft typed for Home must never be saved at Cabin.
+  const [openAt, setOpenAt] = useState<string | null>(null)
+  if (openAt !== null && openAt !== activeLocationId) setOpenAt(null)
+  const open = openAt !== null && openAt === activeLocationId
   // `noteSeen` lives in localStorage, which React does not watch: bump this
   // after a write to it, so the dot is read again.
   const [, seenChanged] = useReducer((n: number) => n + 1, 0)
@@ -94,17 +99,19 @@ export function useNotesPanel(
     seenChanged()
   }, [open, activeLocationId, shownSignature])
 
+  // `locationId` is the location the panel was opened at, fixed when the
+  // card renders, never the active location at the time of the click
   const saveFor =
-    (target: NoteTarget) =>
+    (locationId: string, target: NoteTarget) =>
     async (text: string, baseUpdatedAt: Date | null) => {
       const saved = await setNote({
-        locationId: activeLocationId,
+        locationId,
         target,
         text,
         baseUpdatedAt,
       })
       if (saved) {
-        markNotesSeen(activeLocationId, [saved])
+        markNotesSeen(locationId, [saved])
         seenChanged()
       }
       toast.success(saved ? t('notes.saved') : t('notes.cleared'))
@@ -118,7 +125,7 @@ export function useNotesPanel(
       isNew={isNew && !open}
       expanded={open}
       controlsId={panelId}
-      onClick={() => setOpen((o) => !o)}
+      onClick={() => setOpenAt(open ? null : activeLocationId)}
       {...(options.size ? { size: options.size } : {})}
       {...(options.placeName !== undefined
         ? { placeName: options.placeName }
@@ -126,21 +133,27 @@ export function useNotesPanel(
     />
   )
 
-  const panel = open ? (
-    <NotesPanel
-      id={panelId}
-      canEdit={canEditHere}
-      returnFocusRef={buttonRef}
-      onClose={() => setOpen(false)}
-      {...(options.title !== undefined ? { title: options.title } : {})}
-      entries={entries.map((e) => ({
-        key: e.key,
-        heading: e.place.heading,
-        note: e.note,
-        onSave: saveFor(e.place.target),
-      }))}
-    />
-  ) : null
+  const panel =
+    open && openAt !== null ? (
+      <NotesPanel
+        // A new location is a new panel: no card keeps an old draft
+        key={openAt}
+        id={panelId}
+        canEdit={canEditHere}
+        // The read-only line only for a KNOWN viewer, never while the roles
+        // load or for a person with no role here
+        showReadOnlyNote={isViewerHere}
+        returnFocusRef={buttonRef}
+        onClose={() => setOpenAt(null)}
+        {...(options.title !== undefined ? { title: options.title } : {})}
+        entries={entries.map((e) => ({
+          key: e.key,
+          heading: e.place.heading,
+          note: e.note,
+          onSave: saveFor(openAt, e.place.target),
+        }))}
+      />
+    ) : null
 
   return { button, panel, open }
 }

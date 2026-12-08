@@ -62,4 +62,30 @@ describe('NotesPanel', () => {
     expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Open notes' })).toHaveFocus()
   })
+
+  it('shows the read-only line only when asked (a known viewer)', () => {
+    const entries = [
+      { key: 'location', heading: 'Location note', note: locationNote },
+    ]
+    const { rerender } = render(
+      <NotesPanel id="p" canEdit={false} onClose={vi.fn()} entries={entries} />,
+    )
+    // The note is there, the line is not (roles loading, or no role)
+    expect(screen.getByText(/freezer door/)).toBeInTheDocument()
+    expect(
+      screen.queryByText('You can read this note, but not change it.'),
+    ).toBeNull()
+    rerender(
+      <NotesPanel
+        id="p"
+        canEdit={false}
+        showReadOnlyNote
+        onClose={vi.fn()}
+        entries={entries}
+      />,
+    )
+    expect(
+      screen.getByText('You can read this note, but not change it.'),
+    ).toBeInTheDocument()
+  })
 })
