@@ -19,8 +19,14 @@ import type { Context } from '../context.js'
 // silent for 7 days after release 2 (the plan, *Deploy order*).
 //
 // Called from the `Item.note` field resolver (`how=select`) and from every
-// item writer that receives a `note` input (`how=input`): `createItem`,
-// `updateItem`, `bulkCreateItems`, `bulkUpsertItems`.
+// mutation that receives an item `note` input (`how=input`): `createItem`,
+// `updateItem`, `applyUnitSwitch` (the web saves the whole Info tab through it
+// when the tracked unit changes), `bulkCreateItems`, `bulkUpsertItems`.
+//
+// Silent under Vitest (`process.env.VITEST`), so the resolver tests that
+// select `note` print nothing. A test of the log itself sets
+// `P1I_ITEM_NOTE_USE_LOG=1` (`vi.stubEnv`). Vitest never runs in production,
+// so the real server always prints.
 
 export type ItemNoteUse = 'select' | 'input'
 
@@ -39,6 +45,7 @@ export function logItemNoteUse(
   how: ItemNoteUse,
   info?: Pick<GraphQLResolveInfo, 'operation'>,
 ): void {
+  if (process.env.VITEST && !process.env.P1I_ITEM_NOTE_USE_LOG) return
   const cache = ctx.requestCache
   if (cache) {
     if (cache.itemNoteUseLogged) return

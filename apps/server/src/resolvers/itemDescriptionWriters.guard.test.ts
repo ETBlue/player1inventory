@@ -41,7 +41,7 @@ const writesTheText: Record<string, string> = {
     'itemDescriptionForWrite({ note, checkLength: false }); notes PR 3 adds description',
   'resolvers/import.resolver.ts › bulkUpsertItems #1': 'the same, in the data both halves share',
   'resolvers/itemStock.resolver.ts › applyUnitSwitch #1':
-    'buildItemUpdateData; a unit switch sends no text, but the mapping is the same',
+    'buildItemUpdateData; the web saves the whole Info tab here when the unit changes, note included',
 }
 
 /** Writes that never carry the text. */

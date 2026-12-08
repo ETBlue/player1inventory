@@ -108,10 +108,13 @@ afterAll(async () => {
 let log: { mock: { calls: unknown[][] }; mockRestore: () => void }
 beforeEach(() => {
   seed()
+  // The log is silent under Vitest unless this is set (lib/itemNoteUse.ts).
+  vi.stubEnv('P1I_ITEM_NOTE_USE_LOG', '1')
   log = vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 afterEach(() => {
   log.mockRestore()
+  vi.unstubAllEnvs()
 })
 
 async function exec(query: string, variables: Record<string, unknown> = {}) {
@@ -180,5 +183,19 @@ describe('logItemNoteUse', () => {
     await exec('mutation { updateItem(id: "item-1", input: { name: "x" }) { id note } }')
 
     expect(noteLines()).toEqual(['item-note-use how=select op=anonymous'])
+  })
+})
+
+describe('logItemNoteUse under Vitest', () => {
+  it('prints nothing unless a test turns the log on', async () => {
+    // Given the switch is off, as in every other resolver test
+    vi.stubEnv('P1I_ITEM_NOTE_USE_LOG', '')
+
+    // When a request selects note (something PRESENT first: the answer)
+    const result = await exec('mutation Quiet { updateItem(id: "item-1", input: { name: "x" }) { id note } }')
+    expect(result.data?.updateItem).toMatchObject({ note: 'Secret text of item-1' })
+
+    // Then no line is printed
+    expect(noteLines()).toEqual([])
   })
 })

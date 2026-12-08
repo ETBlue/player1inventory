@@ -141,9 +141,13 @@ export async function readStoredItemNames(
  * Only keys the input actually CARRIED become columns. An absent key means
  * "leave it alone". A key present with null means "clear it" for a NULLABLE
  * column (`amountPerPackage`, `estimatedDueDays`, `expirationThreshold`,
- * `note`, `wikidataUrl`, and the two units through `unitNamesForWrite`), and
+ * `wikidataUrl`, and the two units through `unitNamesForWrite`), and
  * "leave it alone" for a NOT NULL column (`consumeAmount`, `targetUnit`,
  * `expirationMode`, `consumable`), which cannot be cleared.
+ *
+ * `description` and its old name `note` go through `itemDescriptionForWrite`
+ * (notes PR 1): both columns get the same cleaned text, `description` wins,
+ * null or blank clears both, and the length is checked against `stored`.
  *
  * Extracted from `updateItem` so `applyUnitSwitch`
  * (itemStock.resolver.ts) writes the Item half of a unit switch through the
