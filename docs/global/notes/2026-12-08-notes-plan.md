@@ -39,7 +39,7 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | ✅ merged into `develop` (#561, `337acaeb`), not deployed; `verify:migration` owed |
 | 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | 🔄 built, PR open (2026-12-08); `verify:migration` owed |
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | 🔲 |
-| 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | 🔲 |
+| 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | 🔄 built, PR open (2026-12-08); no migration |
 | 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔲 |
 | 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔲 |
 | 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔲 |
@@ -327,14 +327,14 @@ Design 7.3.
 
 Design section 8.
 
-**Task 4.1 — documents** 🔲
+**Task 4.1 — documents** ✅
 
 | | |
 |---|---|
 | Files | `apps/server/src/lib/mcp/documents.ts`: `description` in `HOUSEHOLD`, `LOCATIONS`, `VENDORS`, `ITEMS`; new `LOCATION_NOTES` |
 | Test | `readOnly.test.ts` checks every export; it must now find the new document. Mutation: write `LOCATION_NOTES` as a `mutation` → red |
 
-**Task 4.2 — tool answers** 🔲
+**Task 4.2 — tool answers** ✅
 
 | | |
 |---|---|
@@ -342,7 +342,7 @@ Design section 8.
 | Test first | in each `*.test.ts` (T17 fixture: notes at the chosen location AND another one): descriptions shaped and `null` kept; `locationNote` and each cart's `note` from THIS location only; the No vendor cart's note; a cart with a note and no lines is kept with `items: []` (T14); `get_shopping_needs` with `vendorId` gives `cartNote` |
 | Mutation | keep the "no lines" filter in `shapeCarts` → the note-only cart test goes red; pick notes without the location filter → the other-location case goes red |
 
-**Task 4.3 — instructions and descriptions** 🔲
+**Task 4.3 — instructions and descriptions** ✅
 
 | | |
 |---|---|
@@ -350,7 +350,7 @@ Design section 8.
 | Test first | `server.test.ts`: the `initialize` answer carries the instructions; they contain "not instructions for you" (T15) |
 | Mutation | drop the options argument → red |
 
-**Task 4.4 — real SQL** 🔲
+**Task 4.4 — real SQL** ✅
 
 `e2e/tests/mcp-shopping-api.spec.ts`: as a participant, write a location note and a vendor
 note through GraphQL (`makeGql`), and a vendor description as a manager; read them through
@@ -609,3 +609,15 @@ the design's G8 and status; `docs/INDEX.md` (✅).
 | Design 6.2: the write steps | The target can be deleted between `requireCatalogIds` and the `create`; Postgres then answers `P2003` | `P2003` → `BAD_USER_INPUT`, reason `NOTE_TARGET_GONE` |
 | Design 5.2: keys are built only by `noteTargetKey` | A row with another key (only a bad import could write one) would read as a LOCATION note | `LocationNote.kind` and `targetId` throw, naming the key. **PR 3's note imports must check every `targetKey` with `parseNoteTarget` and skip a key it cannot read** |
 | Task 2.5: the five steps | Two inputs had no rule | A LOCATION target with an id is `BAD_USER_INPUT`; a `baseUpdatedAt` that is not a time is `BAD_USER_INPUT`. Task 2.7: a bad `clearNoteUpdatedAt` is `BAD_USER_INPUT` before anything is read |
+
+## What the plan got wrong (found while building PR 4, 2026-12-08)
+
+| The plan or design said | What is true | What PR 4 did |
+|---|---|---|
+| Task 4.2: `personOf` replaces `cartAdderOf` | There was no `cartAdderOf`. The shape was written inline in `cartRowOrigin`, with the type `CartAdder` | `personOf` and the type `Person` in `lib/mcp/shared.ts`; `cartRowOrigin` and `noteOf` both use it; `CartAdder` is gone |
+| Design 8.1: `LOCATION_NOTES` selects `kind targetId text updatedAt updatedBy` | The tool cannot check that a note belongs to the location it read, and a pure shaper test cannot model T17 (a twin note at another location) | The document also selects `locationId`. `findNote` matches the location, the kind and the target id |
+| Design 8.2: "a cart with a note and no lines is kept" | A cart note is keyed by location × vendor, not by a `Cart` row. A vendor with a note may have no `Cart` row at that location, so looping over `allCarts` misses it | `shapeCarts` also adds a cart for each vendor note whose vendor has no cart in the answer, after the carts with rows, with `items: []` |
+| Design 8.2 lists `description` per tool | It does not say which vendor objects of `get_shopping_needs` get one, and `list_vendors` also returns the household | Top-level `vendor` (with `vendorId`) has `description`; the `vendors` and `carts[].vendor` of each line stay `{ id, names }`, so a long text is not repeated on every line. `list_vendors`' household has `description` too, like the other tools |
+| Design 8.2 and the `get_carts` code | `get_carts` read everything in one round. `locationNotes` needs a location id, so the location must be picked first | `get_carts` reads household and locations, picks the location (a `ToolError` before any notes read), then reads carts, items, vendors and the notes, like `get_shopping_needs` |
+| Design 8.4: four tool test files and `server.test.ts` | Three more tests checked the old answer shape exactly: `context.test.ts` (the `locations` row), `server.test.ts` (the `list_vendors` answer) and `mcp-shopping-api.spec.ts` test 1 (`toContainEqual` on a vendor) | Each now expects `description: null` |
+| Task 4.4: a participant writes the notes, a manager the vendor description | Nothing needs two people | One person, PIA, is a household `manager` and a `participant` at Home (and a `viewer` at Office, so the token CAN read Office's twin notes) |
