@@ -365,7 +365,10 @@ describe('clearAllData and the notes (notes plan PR 2, task 2.8; design 6.6)', (
     expect(res.errors).toBeUndefined()
     expect(world.locationNotes.state.rows.map((r) => r.id)).toEqual(['n-theirs'])
     expect(world.households.state.households.find((h) => h.id === 'hh-1')?.description).toBe('Our flat')
-    // And the notes went by their own scoped delete, not only by the cascade
+    // And the notes went by their own scoped delete, not only by the cascade.
+    // The rows alone cannot tell the two apart (the location delete takes them
+    // too): `purge-coverage.test.ts` is the test that fails on a missing
+    // `locationNote.deleteMany` in `deleteHouseholdData`.
     expect(events).toContain('delete:locationNote')
   })
 })
