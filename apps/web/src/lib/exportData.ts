@@ -205,6 +205,21 @@ export function sanitiseCloudPayload(payload: ExportPayload): ExportPayload {
   }
 }
 
+/**
+ * A row as a NEW backup file writes it: always with a `description` key,
+ * `null` when the row has none (notes plan PR 5, review fix). On import, a
+ * row with NO key is a file from before descriptions, and `replace` keeps
+ * the stored description (trap T7). So a new file must say "none" out loud,
+ * or a restore could not take a later description away. Dexie leaves the
+ * key out for "none", so the export adds it. A cloud backup gets the key
+ * from GraphQL (`description: null`) through the import mappers.
+ */
+function withFileDescription<T extends { description?: string }>(
+  row: T,
+): Omit<T, 'description'> & { description: string | null } {
+  return { ...row, description: row.description ?? null }
+}
+
 export async function fetchLocalPayload(): Promise<ExportPayload> {
   const [
     items,
@@ -245,17 +260,17 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
   // a row written with no names map (an E2E seed, a row from before Dexie
   // v23) still gets one in the file. The stored `name` is kept as it is.
   return buildExportPayload({
-    items: items.map(withItemNames),
-    tags: tags.map(withNames),
-    tagTypes: tagTypes.map(withNames),
-    vendors: vendors.map(withNames),
-    recipes: recipes.map(withNames),
+    items: items.map((row) => withFileDescription(withItemNames(row))),
+    tags: tags.map((row) => withFileDescription(withNames(row))),
+    tagTypes: tagTypes.map((row) => withFileDescription(withNames(row))),
+    vendors: vendors.map((row) => withFileDescription(withNames(row))),
+    recipes: recipes.map((row) => withFileDescription(withNames(row))),
     inventoryLogs,
     shoppingCarts,
     cartItems: exportedCartItems,
-    shelves: shelves.map(withNames),
+    shelves: shelves.map((row) => withFileDescription(withNames(row))),
     itemStocks,
-    locations,
+    locations: locations.map(withFileDescription),
     // The Dexie row's `id` stays out: the file names a note by its place.
     locationNotes: locationNotes.map(
       (n): BackupLocationNote => ({

@@ -3,7 +3,10 @@ import { db } from '@/db'
 import {
   createItem,
   createLocation,
+  createRecipe,
   createShelf,
+  createTag,
+  createTagType,
   createVendor,
   getLocationNotes,
   setLocationNote,
@@ -12,7 +15,7 @@ import {
 } from '@/db/operations'
 import { DEFAULT_LOCATION_ID } from '@/types'
 import { type ExportPayload, fetchLocalPayload } from './exportData'
-import { importLocalData } from './importData'
+import { importLocalData, toItemInput } from './importData'
 
 // Descriptions and notes in a local backup (notes plan task 5.4, design 7.2
 // and 7.3). Fixture rule T17: notes at two locations, the same target at
@@ -99,6 +102,68 @@ describe('a local backup round trip with notes and descriptions', () => {
       payload.locationNotes as Array<Record<string, unknown>>
     ).find((n) => n.locationId === HOME && n.targetKey === 'location')
     expect(home?.updatedAt.toISOString()).toBe(fileHome?.updatedAt)
+  })
+})
+
+describe('a new local backup says "no description" (review fix)', () => {
+  beforeEach(clearAll)
+
+  it('user’s new backup carries description: null on every row kind that has none', async () => {
+    // Given one row of each kind, none with a description
+    await createItem({ name: 'Milk', tagIds: [] })
+    await createVendor('Costco')
+    await createShelf({ name: 'Snacks', type: 'selection', order: 0 })
+    const tagType = await createTagType({ name: 'Storage' })
+    await createTag({ name: 'Fridge', typeId: tagType.id })
+    await createRecipe({ name: 'Toast' })
+
+    // When the user exports
+    const payload = await fetchLocalPayload()
+
+    // Then every row says it has no description, so an import can tell
+    // "no description" from "a file from before descriptions" (T7)
+    for (const key of [
+      'items',
+      'vendors',
+      'shelves',
+      'tags',
+      'tagTypes',
+      'recipes',
+      'locations',
+    ] as const) {
+      const rows = (payload[key] ?? []) as Array<Record<string, unknown>>
+      expect(rows.length, key).toBeGreaterThan(0)
+      for (const row of rows) expect(row.description, key).toBeNull()
+    }
+  })
+
+  it('user restoring a backup made before a description was added gets the backup back', async () => {
+    // Given a backup made while Milk and Costco had no description
+    const item = await createItem({ name: 'Milk', tagIds: [] })
+    const vendor = await createVendor('Costco')
+    const payload = JSON.parse(
+      JSON.stringify(await fetchLocalPayload()),
+    ) as ExportPayload
+
+    // And descriptions added after the backup
+    await updateItem(item.id, { description: 'Whole milk' })
+    await updateVendor(vendor.id, { description: 'Bulk store' })
+
+    // When the user restores the backup with replace
+    await importLocalData(payload, 'replace')
+
+    // Then the rows are as they were in the backup: no description
+    expect((await db.items.get(item.id))?.description).toBeUndefined()
+    expect((await db.vendors.get(vendor.id))?.description).toBeUndefined()
+  })
+
+  it('the local to cloud copy sends description: null for a row with none', async () => {
+    await createItem({ name: 'Milk', tagIds: [] })
+    const payload = await fetchLocalPayload()
+    const input = toItemInput(
+      (payload.items as Array<Record<string, unknown>>)[0] ?? {},
+    )
+    expect(input.description).toBeNull()
   })
 })
 

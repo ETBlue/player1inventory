@@ -5,7 +5,12 @@
 // |---|---|
 // | T7: a file from before descriptions has no `description` key | write the field only when the row HAS the key. On `replace`, a row without it keeps the stored description |
 // | T8: an item of an old file has only `note` | read `description ?? note` |
-// | a cloud file says `description: null` | that is "no description": the input sends `null` (the server clears on `replace`); a Dexie row gets no key |
+// | a file says `description: null` | that is "no description": the input sends `null` (the server clears on `replace`); a Dexie row gets no key |
+//
+// Every NEW file says it: a cloud backup gets `null` from GraphQL, and the
+// local export adds `description: null` to each row with none
+// (`withFileDescription` in lib/exportData.ts). So only a file from before
+// descriptions has rows with no key.
 
 /** True when the row has its own description key (an item: or an old `note`). */
 export function hasDescriptionKey(
