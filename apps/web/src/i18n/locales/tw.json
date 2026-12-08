@@ -66,7 +66,12 @@
     "addName": "加入 {{name}}",
     "removeName": "移除 {{name}}",
     "addingName": "正在加入 {{name}}",
-    "removingName": "正在移除 {{name}}"
+    "removingName": "正在移除 {{name}}",
+    "description": "說明",
+    "descriptionPlaceholder": "這是什麼？大家應該知道的事",
+    "descriptionReadOnly": "只有能修改名稱的人可以修改這段說明。",
+    "textCount": "{{count}} / 1000",
+    "textTooLong": "最多 1000 個字，請縮短後再儲存。"
   },
   "shopping": {
     "title": "購物",
@@ -473,10 +478,6 @@
         "label": "Wikidata 網址",
         "placeholder": "https://www.wikidata.org/wiki/Q...",
         "invalid": "請輸入有效的 http(s):// 網址，或留空。"
-      },
-      "note": {
-        "label": "備註",
-        "placeholder": "自由輸入備註或連結"
       }
     },
     "form": {

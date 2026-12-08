@@ -167,11 +167,12 @@ test('user can save the Info tab by pressing Enter', async ({ page }) => {
   await expect(pantry.getItemCard('Entered Name')).toBeVisible()
 })
 
-// `note` and `wikidataUrl` run in BOTH projects since 2026-10-08 (issue #335). This test
+// The description (`note` until notes PR 6) and `wikidataUrl` run in BOTH projects since
+// 2026-10-08 (issue #335). This test
 // used to carry `test.skip(baseURL === CLOUD_WEB_URL)` because the cloud GraphQL `Item`
 // type declared neither field, so a cloud save of either one failed outright. Both now
 // exist on the Prisma model, in the GraphQL schema, and in the web selection sets.
-test('user can persist note and wikidata URL on the Info tab', async ({
+test('user can persist a description and wikidata URL on the Info tab', async ({
   page,
 }) => {
   const pantry = new PantryPage(page)
@@ -184,16 +185,16 @@ test('user can persist note and wikidata URL on the Info tab', async ({
   await item.save()
   const itemId = item.getCurrentItemId()
 
-  // When user fills the Info-tab note + a valid wikidata URL and saves
+  // When user fills the Info-tab description + a valid wikidata URL and saves
   const wikidataUrl = 'https://www.wikidata.org/wiki/Q8495'
-  const note = 'Buy the 1L carton; lactose-free preferred.'
-  await item.fillNote(note)
+  const description = 'Buy the 1L carton; lactose-free preferred.'
+  await item.fillDescription(description)
   await item.fillWikidataUrl(wikidataUrl)
   await item.saveExisting()
 
   // Then reopening the Info tab shows both fields persisted
   await page.goto(`/items/${itemId}`)
-  await expect(item.getNoteInput()).toHaveValue(note)
+  await expect(item.getDescriptionInput()).toHaveValue(description)
   await expect(item.getWikidataUrlInput()).toHaveValue(wikidataUrl)
 })
 
@@ -203,7 +204,7 @@ test('user can persist note and wikidata URL on the Info tab', async ({
 // field as absent and kept the old value. `toUpdateItemInput` (hooks/useItems.ts) now turns
 // each emptied field into an explicit `null`. The test above fills and reads back, so it
 // passes with or without that guard — only this test can fail on it.
-test('user can clear a saved note and wikidata URL', async ({ page }) => {
+test('user can clear a saved description and wikidata URL', async ({ page }) => {
   const pantry = new PantryPage(page)
   const item = new ItemPage(page)
 
@@ -214,27 +215,27 @@ test('user can clear a saved note and wikidata URL', async ({ page }) => {
   await item.save()
   const itemId = item.getCurrentItemId()
 
-  await item.fillNote('A note that should not survive.')
+  await item.fillDescription('A description that should not survive.')
   await item.fillWikidataUrl('https://www.wikidata.org/wiki/Q8495')
   await item.saveExisting()
 
   // Confirm the starting state, so an empty readback below cannot pass on a failed save
   await page.goto(`/items/${itemId}`)
-  await expect(item.getNoteInput()).toHaveValue(
-    'A note that should not survive.',
+  await expect(item.getDescriptionInput()).toHaveValue(
+    'A description that should not survive.',
   )
   await expect(item.getWikidataUrlInput()).toHaveValue(
     'https://www.wikidata.org/wiki/Q8495',
   )
 
   // When user empties both fields and saves
-  await item.fillNote('')
+  await item.fillDescription('')
   await item.fillWikidataUrl('')
   await item.saveExisting()
 
   // Then reopening the Info tab shows both fields empty
   await page.goto(`/items/${itemId}`)
-  await expect(item.getNoteInput()).toHaveValue('')
+  await expect(item.getDescriptionInput()).toHaveValue('')
   await expect(item.getWikidataUrlInput()).toHaveValue('')
 })
 

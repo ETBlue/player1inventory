@@ -31,7 +31,7 @@ const editValues: ItemFormValues = {
   estimatedDueDays: '',
   names: { en: 'Whole Milk', tw: '全脂牛奶' },
   wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
-  note: 'Prefer organic; check expiry on the cap.',
+  description: 'Prefer organic; check expiry on the cap.',
   packageUnitNames: { en: 'carton', tw: '盒' },
   targetQuantity: 4,
   refillThreshold: 2,
