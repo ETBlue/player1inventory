@@ -150,6 +150,9 @@
 //     `every` is true for an empty list.
 //   - `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`:
 //     `{ none: {} }` — the household has no such row.
+//   - `description: null` — the household has no description (descriptions
+//     and notes PR 1). The `locations: { every }` filter takes
+//     `description: null` too.
 //   - `locations: { every: { itemStocks: { none: {} }, inventoryLogs:
 //     { none: {} }, carts: { every: { items: { none: {} } } } } }` — every
 //     location of the household has no stock row, no log, and only empty
@@ -258,6 +261,9 @@ export type OwnershipOfferRow = OwnershipOffer
 export interface LocationRef {
   id: string
   householdId?: string | null
+  // Read by the "is it empty" `locations: { every: { description: null } }`
+  // key (descriptions and notes PR 1).
+  description?: string | null
 }
 
 type Where = Record<string, unknown>
@@ -340,6 +346,8 @@ const HOUSEHOLD_WHERE: WhereSpec = {
   members: {
     nested: { some: { nested: MEMBER_SOME }, every: { nested: { userId: 'in' } } },
   },
+  // "No household description" (descriptions and notes PR 1, design 6.5).
+  description: 'null',
   items: NONE,
   tags: NONE,
   tagTypes: NONE,
@@ -352,6 +360,8 @@ const HOUSEHOLD_WHERE: WhereSpec = {
     nested: {
       every: {
         nested: {
+          // "No location description" (descriptions and notes PR 1).
+          description: 'null',
           itemStocks: NONE,
           inventoryLogs: NONE,
           carts: { nested: { every: { nested: { items: NONE } } } },
@@ -822,6 +832,9 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
     const c = contents()
     const own = locations('Household').filter((l) => (l.householdId ?? null) === householdId)
     return own.every((location) => {
+      // `description: null` (descriptions and notes PR 1): a fixture row
+      // with no key reads as NULL, as a Postgres row with no value does.
+      if ('description' in every && (location.description ?? null) !== null) return false
       const stocks = every.itemStocks as Where | undefined
       if (stocks && !noneOf(stocks, c.itemStocks, (s) => s.locationId === location.id)) {
         return false
