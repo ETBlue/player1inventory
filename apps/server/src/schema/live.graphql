@@ -9,12 +9,16 @@
 #   LOCATION  the household's locations list (household-level, no location)
 #   CATALOG   items, tags, tag types, vendors, recipes, shelves and the
 #             household name (household-level, no location)
+#   NOTE      the location notes, at one location (notes design 2026-12-07,
+#             section 9). Not a "data" kind: it does not move
+#             Location.dataUpdatedAt.
 enum ChangeKind {
   CART
   STOCK
   LOG
   LOCATION
   CATALOG
+  NOTE
 }
 
 type ChangeEvent {

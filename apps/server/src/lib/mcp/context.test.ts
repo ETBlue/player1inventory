@@ -63,7 +63,9 @@ describe('mcpContext', () => {
 
     // A token made for A reads A only.
     const pinned = await runQuery<Locations>(mcpContext({ userId: MIA, householdId: HH_A }), LOCATIONS)
-    expect(pinned.locations).toEqual([{ id: 'loc_a_home', name: 'Home', myRole: 'organizer', lastVisitedAt: null }])
+    expect(pinned.locations).toEqual([
+      { id: 'loc_a_home', name: 'Home', description: null, myRole: 'organizer', lastVisitedAt: null },
+    ])
   })
 
   it('is English, with no tab id and no shown household', () => {

@@ -9,7 +9,9 @@ import {
 } from '../lib/authz.js'
 import { cartIdFor, parseCartId } from '@p1i/types'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
+import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
 import type { Resolvers, Vendor } from '../generated/graphql.js'
@@ -45,7 +47,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
     // vendor created while viewing the Garage gets its cart in the Garage.
     // When the household has NO location (an empty household is real since
     // F.7), the web sends none, and the vendor is written with no cart.
-    createVendor: async (_, { name, names, locationId }, ctx) => {
+    createVendor: async (_, { name, names, locationId, description }, ctx) => {
       requireAuth(ctx)
 
       // This mutation writes at two levels. The Vendor is a catalog row and
@@ -80,7 +82,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
       // and all run before any write.
       const householdId = await requireCatalogRole(ctx, 'manager')
       // Before the location reads: a refused `names` writes nothing.
-      const nameData = namesForWrite({ names, name })
+      const nameData = { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }) }
       let role: LocationRole | null = null
       if (locationId != null) {
         role = (await requireLocationRole(ctx, locationId, 'viewer')).role
@@ -125,7 +127,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
     // throws FORBIDDEN for another household's vendor. No call site compares a
     // `userId` or a `householdId`. Before 2026-11-04 both writes below used
     // `where: { id }` alone — docs/global/bugs/2026-11-04-bug-unscoped-catalog-writes.md.
-    updateVendor: async (_, { id, name, names }, ctx) => {
+    updateVendor: async (_, { id, name, names, description }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'vendor', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('Vendor not found', { extensions: { code: 'NOT_FOUND' } })
@@ -136,7 +138,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
         names == null && name != null
           ? (await prisma.vendor.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
           : undefined
-      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }) }
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }), ...descriptionForWrite({ description }) }
       let saved: unknown
       try {
         saved = await prisma.vendor.update({ where: { id }, data })
@@ -156,8 +158,12 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
       if ((await requireOwnRowOrUnclaimed(ctx, 'vendor', id, householdId)) === 'unclaimed') return false
       // ItemVendor rows cascade automatically (onDelete: Cascade on ItemVendor.vendor)
       let cartsDeletedAt: ChangedLocation[] = []
+      let notesDeletedAt: ChangedLocation[] = []
       let vendorDeleted = false
       try {
+        // Where the vendor's notes are, read BEFORE the delete: they go by
+        // ON DELETE CASCADE with the vendor (notes plan PR 2).
+        notesDeletedAt = await locationsWithNotesOf({ vendorId: id }, householdId)
         // A vendor has one cart PER LOCATION since PR 3b re-keyed Cart.id, so
         // there is no single `id` to delete any more. Before the re-key this
         // deleted `where: { id }`; after it, that matched nothing and every one
@@ -210,6 +216,11 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
         // from this household's locations. `CATALOG` only when the vendor
         // itself is gone (households H3c-2 task D.4).
         await publishChange(ctx, ['CART'], cartsDeletedAt)
+        // `NOTE` at each location that held a note of the vendor, only when
+        // the vendor (and so, by cascade, its notes) is gone. Its own call:
+        // the notes can be at other locations than the carts (the `deleteItem`
+        // exception of root CLAUDE.md, *Live updates*).
+        if (vendorDeleted) await publishChange(ctx, ['NOTE'], notesDeletedAt)
         if (vendorDeleted) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       }
     },

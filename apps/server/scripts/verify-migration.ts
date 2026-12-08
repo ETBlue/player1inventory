@@ -1203,10 +1203,10 @@ async function assertLocationMigrationsBeforeDrop(): Promise<void> {
     "user-k's and user-l's no-vendor carts are DIFFERENT rows — one shared row for both is exactly the bug being fixed",
   )
 
-  const ciK1 = await prisma.cartItem.findUnique({ where: { id: 'ci-k1' } })
-  const ciL1 = await prisma.cartItem.findUnique({ where: { id: 'ci-l1' } })
-  const ciL2 = await prisma.cartItem.findUnique({ where: { id: 'ci-l2' } })
-  const ciM1 = await prisma.cartItem.findUnique({ where: { id: 'ci-m1' } })
+  const ciK1 = await prisma.cartItem.findUnique({ where: { id: 'ci-k1' }, select: { cartId: true } })
+  const ciL1 = await prisma.cartItem.findUnique({ where: { id: 'ci-l1' }, select: { cartId: true } })
+  const ciL2 = await prisma.cartItem.findUnique({ where: { id: 'ci-l2' }, select: { cartId: true } })
+  const ciM1 = await prisma.cartItem.findUnique({ where: { id: 'ci-m1' }, select: { cartId: true } })
   assert(ciK1?.cartId === cartK?.id, "user-k's cart item points at user-k's cart")
   assert(
     ciL1?.cartId === cartL?.id && ciL2?.cartId === cartL?.id,
@@ -1270,7 +1270,7 @@ async function assertLocationMigrationsBeforeDrop(): Promise<void> {
   // the length of phase B, and an orphan created there is what a wrong
   // statement order produces.
   const allCartIds = new Set(carts.map((c) => c.id))
-  const allCartItems = await prisma.cartItem.findMany()
+  const allCartItems = await prisma.cartItem.findMany({ select: { id: true, cartId: true } })
   const orphans = allCartItems.filter((ci) => !allCartIds.has(ci.cartId))
   assert(
     orphans.length === 0,
@@ -1711,7 +1711,7 @@ async function assertDropUserScope(): Promise<void> {
       stocks.some((s) => s.itemId === 'item-a1' && s.locationId === myHomeA.id),
     "ItemStock: stock-cross (item-b1, user-b's item, at user-a's 'My Home') is deleted; item-a1 at that location is kept",
   )
-  const cartItems = (await prisma.cartItem.findMany()).map((c) => c.id).sort()
+  const cartItems = (await prisma.cartItem.findMany({ select: { id: true } })).map((c) => c.id).sort()
   assert(
     JSON.stringify(cartItems) === JSON.stringify(['ci-own']),
     `CartItem: only ci-own is left. ci-cross is deleted, and so are ci-k1, ci-l1, ci-l2 and ci-m1 from the PR 3b fixture, which put user-a's and user-b's items in other people's carts (read: ${cartItems.join(', ')})`,
@@ -2068,7 +2068,8 @@ async function assertHouseholdLock(): Promise<void> {
   //
   // The statements are clearAllData's, in its order, with the same Prisma
   // calls (src/resolvers/import.resolver.ts, `clearAllData`, the body of its
-  // `prisma.$transaction`). Since households H6 task J.4 the fourteen deletes
+  // `prisma.$transaction`). Since households H6 task J.4 the deletes (fifteen
+  // since notes plan PR 2)
   // live in `deleteHouseholdData` (src/lib/household.ts), which clearAllData
   // calls; the copy below is of that function's body, unchanged. Each line
   // below names the source line it mirrors.
@@ -2087,6 +2088,8 @@ async function assertHouseholdLock(): Promise<void> {
         if (role?.role !== 'owner') throw new Error(`FAIL: the fixture user is not the owner (read: ${role?.role})`)
         // `await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })`
         await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })
+        // `await tx.locationNote.deleteMany({ where: { location: { householdId } } })` (notes plan PR 2)
+        await tx.locationNote.deleteMany({ where: { location: { householdId } } })
         // `await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })`
         await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
         // `await tx.cart.deleteMany({ where: { location: { householdId } } })`
@@ -2166,6 +2169,9 @@ const CATALOG_NAMES_MIGRATION = '20261130000000_add_catalog_names'
 const LAST_CHECKED_MIGRATION = '20261207000000_add_item_stock_last_checked_at'
 const HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION = '20261208000000_add_household_stock_fresh_days'
 const ACCESS_TOKENS_MIGRATION = '20261209000000_add_access_tokens'
+const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
+const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
+const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2311,7 +2317,11 @@ async function seedSharedCartDuplicates(): Promise<void> {
   }
 
   // `prisma.cartItem` is safe here: "CartItem" loses no column in shared_carts.
-  const all = await prisma.cartItem.findMany()
+  // The `select` is needed since cart_item_times: this runs BEFORE the last
+  // deploy, and the final client would ask for "addedAt" (P2022).
+  const all = await prisma.cartItem.findMany({
+    select: { id: true, cartId: true, itemId: true, quantity: true, userId: true },
+  })
   cartItemsBeforeSharedCarts = new Map(all.map((r) => [r.id, { ...r }]))
   assert(
     all.filter((r) => r.cartId === SC_CART_DUP && r.itemId === 'item-sc-1').length === 2 &&
@@ -2322,7 +2332,16 @@ async function seedSharedCartDuplicates(): Promise<void> {
 
 async function assertSharedCarts(): Promise<void> {
   console.log('shared_carts — the merge:')
-  const after = new Map((await prisma.cartItem.findMany()).map((r) => [r.id, r]))
+  // The same five columns as the snapshot. Since cart_item_times a whole row
+  // also holds "addedAt" and "updatedAt", and the JSON compare below would
+  // call every row changed.
+  const after = new Map(
+    (
+      await prisma.cartItem.findMany({
+        select: { id: true, cartId: true, itemId: true, quantity: true, userId: true },
+      })
+    ).map((r) => [r.id, r]),
+  )
 
   // ── The pair ──
   const dupA = after.get('sc-dup-a')
@@ -4232,6 +4251,147 @@ async function assertHouseholdStockFreshDays(idsBefore: readonly string[]): Prom
 //   - delete the `CREATE UNIQUE INDEX "AccessToken_tokenHash_key"` line.
 //     Check 3 must fail with `(read: missing)`, and check 4 with
 //     `refused with 23505 (read: no error)`.
+/**
+ * cart_item_times (MCP "added by" PR, 2026-12-07): two nullable timestamps
+ * on "CartItem", with NO default and NO backfill. Every row written before
+ * the deploy must read NULL ("unknown"), not the migration time.
+ */
+async function assertCartItemTimes(): Promise<void> {
+  console.log('cart_item_times:')
+  const cartItemColumns = await columnNamesOf('CartItem')
+  const cartColumns = await columnNamesOf('Cart')
+  for (const column of ['addedAt', 'updatedAt']) {
+    assert(cartItemColumns.has(column), `"CartItem"."${column}" exists`)
+    assert(!cartColumns.has(column), `"${column}" is NOT on "Cart": it is the time of one cart row`)
+    const meta = await columnMetaOf('CartItem', column)
+    assert(
+      meta?.dataType === 'timestamp without time zone' && meta.isNullable === 'YES',
+      `"CartItem"."${column}" is a nullable timestamp (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = 'CartItem' AND column_name::text = ${column}
+    `
+    assert(
+      (defaults[0]?.column_default ?? null) === null,
+      `"CartItem"."${column}" has no default (read: ${defaults[0]?.column_default ?? 'none'})`,
+    )
+  }
+  // The rows written before the deploy (seedSharedCartDuplicates and the
+  // older blocks) must still be there, and must read NULL in both columns:
+  // "unknown", not the migration time.
+  const before = [...cartItemsBeforeSharedCarts.keys()]
+  const kept = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM "CartItem" WHERE "id" = ANY(${before})
+  `
+  assert(
+    (kept[0]?.n ?? 0) > 0,
+    `some cart rows from before the deploy are still there to check (read: ${kept[0]?.n ?? 0})`,
+  )
+  const stamped = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "CartItem"
+    WHERE "id" = ANY(${before}) AND ("addedAt" IS NOT NULL OR "updatedAt" IS NOT NULL)
+  `
+  assert(
+    stamped.length === 0,
+    `every cart row from before the deploy reads NULL in both columns (read: ${stamped.map((r) => r.id).join(', ') || 'none'})`,
+  )
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// add_descriptions (notes plan PR 1, task 1.2)
+// ══════════════════════════════════════════════════════════════════════
+//
+// Eight nullable "description" columns, and ONE backfill: "Item"."description"
+// from "Item"."note" (design 2026-12-07, 5.1a step 1). The three items cover
+// the three cases of the backfill's WHERE: a note, an empty note (which stays
+// '' in SQL; cleanText runs only on writes) and no note.
+const DESC_ITEM_NOTE = 'item-desc-note'
+const DESC_ITEM_EMPTY = 'item-desc-empty'
+const DESC_ITEM_NULL = 'item-desc-null'
+const DESCRIPTION_TABLES = [
+  'Household',
+  'Location',
+  'Item',
+  'Vendor',
+  'Recipe',
+  'Shelf',
+  'Tag',
+  'TagType',
+] as const
+
+// Runs BEFORE the last deploy. Raw SQL only: the Prisma client is built on
+// the final schema, so `prisma.item.create` would ask for "description" in
+// its RETURNING and fail with P2022 on a table that does not have it yet.
+async function seedItemDescriptionBackfill(): Promise<void> {
+  console.log('Seeding items for the add_descriptions backfill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","note","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      (${DESC_ITEM_NOTE}, 'Desc with note', 'Buy organic', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${DESC_ITEM_EMPTY}, 'Desc empty note', '', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${DESC_ITEM_NULL}, 'Desc no note', NULL, 'package', 1, 'disabled', ${household.id}, NOW(), NOW())
+  `
+}
+
+// Runs after the last deploy. It only reads.
+async function assertItemDescriptionBackfill(): Promise<void> {
+  console.log('add_descriptions:')
+
+  // ── 1. The eight columns: nullable text, no default ──
+  for (const table of DESCRIPTION_TABLES) {
+    const meta = await columnMetaOf(table, 'description')
+    assert(
+      meta?.dataType === 'text' && meta.isNullable === 'YES',
+      `"${table}"."description" is a nullable text column (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = ${table} AND column_name::text = 'description'
+    `
+    assert(
+      (defaults[0]?.column_default ?? null) === null,
+      `"${table}"."description" has no default (read: ${defaults[0]?.column_default ?? 'none'})`,
+    )
+  }
+
+  // ── 2. The three seeded items: description equals note ──
+  const rows = await prisma.$queryRaw<{ id: string; note: string | null; description: string | null }[]>`
+    SELECT "id", "note", "description" FROM "Item"
+    WHERE "id" IN (${DESC_ITEM_NOTE}, ${DESC_ITEM_EMPTY}, ${DESC_ITEM_NULL})
+  `
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const show = (id: string) => JSON.stringify(byId.get(id) ?? 'row missing')
+  assert(
+    byId.get(DESC_ITEM_NOTE)?.description === 'Buy organic',
+    `an item with a note gets it as its description (read: ${show(DESC_ITEM_NOTE)})`,
+  )
+  assert(
+    byId.get(DESC_ITEM_EMPTY)?.description === '',
+    `an item with an empty note gets '' as its description, as stored (read: ${show(DESC_ITEM_EMPTY)})`,
+  )
+  assert(
+    byId.has(DESC_ITEM_NULL) && byId.get(DESC_ITEM_NULL)?.description === null,
+    `an item with no note keeps a NULL description (read: ${show(DESC_ITEM_NULL)})`,
+  )
+
+  // ── 3. Every item row: the two columns agree ──
+  const differ = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Item" WHERE "description" IS DISTINCT FROM "note"
+  `
+  assert(
+    differ.length === 0,
+    `every "Item" row has the same "description" and "note" (read: ${differ.map((r) => r.id).join(', ') || 'none differ'})`,
+  )
+
+  // Clean up its own rows, like the other backfill blocks. Nothing names
+  // these items (no stock row, tag, vendor or recipe link).
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-desc-%'`
+}
+
 async function assertAccessTokens(): Promise<void> {
   console.log('add_access_tokens — the shape:')
 
@@ -4402,6 +4562,181 @@ async function assertAccessTokens(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "User" WHERE "id" LIKE 'at-%'`
 }
 
+// ══════════════════════════════════════════════════════════════════════════
+// add_location_notes (notes plan PR 2, task 2.2; design
+// docs/global/notes/2026-12-07-notes-design.md, section 5.2)
+// ══════════════════════════════════════════════════════════════════════════
+//
+// One new, empty table. No seed step: nothing is copied. Checks the columns,
+// the UNIQUE ("locationId", "targetKey") index (a string key, because NULLs
+// are different in a unique index), the three plain indexes, the four
+// CASCADE foreign keys, and the cascades themselves: a vendor delete takes
+// only its own note, and a location delete takes the rest.
+async function assertLocationNotes(): Promise<void> {
+  console.log('add_location_notes — the shape:')
+
+  // ── 1. The table, its columns, types and nullability ──
+  const expected: Record<string, { type: string; nullable: 'YES' | 'NO' }> = {
+    id: { type: 'text', nullable: 'NO' },
+    locationId: { type: 'text', nullable: 'NO' },
+    targetKey: { type: 'text', nullable: 'NO' },
+    vendorId: { type: 'text', nullable: 'YES' },
+    shelfId: { type: 'text', nullable: 'YES' },
+    recipeId: { type: 'text', nullable: 'YES' },
+    text: { type: 'text', nullable: 'NO' },
+    updatedAt: { type: 'timestamp without time zone', nullable: 'NO' },
+    updatedById: { type: 'text', nullable: 'YES' },
+  }
+  const columns = await columnNamesOf('LocationNote')
+  assert(
+    columns.size === Object.keys(expected).length,
+    `"LocationNote" has exactly ${Object.keys(expected).length} columns (read: ${[...columns].sort().join(', ') || 'no table'})`,
+  )
+  for (const [column, want] of Object.entries(expected)) {
+    const meta = await columnMetaOf('LocationNote', column)
+    assert(
+      meta?.dataType === want.type && meta.isNullable === want.nullable,
+      `"LocationNote"."${column}" is ${want.type}, nullable=${want.nullable} (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+  }
+
+  // ── 2. Foreign keys: exactly four, all CASCADE ──
+  // Read by COLUMN NAME, never with `LIKE '%Id%'` (prisma/CLAUDE.md).
+  const foreignKeys = await prisma.$queryRaw<
+    { column_name: string; foreign_table: string; delete_rule: string }[]
+  >`
+    SELECT kcu.column_name::text AS column_name,
+           ccu.table_name::text AS foreign_table,
+           rc.delete_rule::text AS delete_rule
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+    JOIN information_schema.referential_constraints rc
+      ON rc.constraint_name = tc.constraint_name AND rc.constraint_schema = tc.table_schema
+    JOIN information_schema.constraint_column_usage ccu
+      ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+    WHERE tc.table_schema = 'public'
+      AND tc.table_name::text = 'LocationNote'
+      AND tc.constraint_type = 'FOREIGN KEY'
+    ORDER BY kcu.column_name
+  `
+  const fkText = foreignKeys.map((f) => `${f.column_name}->${f.foreign_table} ${f.delete_rule}`).join(', ')
+  assert(
+    fkText ===
+      'locationId->Location CASCADE, recipeId->Recipe CASCADE, shelfId->Shelf CASCADE, vendorId->Vendor CASCADE',
+    `"LocationNote" has exactly four foreign keys, to "Location", "Recipe", "Shelf" and "Vendor", all ON DELETE CASCADE (read: ${fkText || 'none'})`,
+  )
+
+  // ── 3. The unique key, and the three plain indexes ──
+  const indexes = await prisma.$queryRaw<{ indexname: string; indexdef: string }[]>`
+    SELECT indexname::text AS indexname, indexdef
+    FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'LocationNote'
+  `
+  const keyIndex = indexes.find((i) => i.indexname === 'LocationNote_locationId_targetKey_key')?.indexdef
+  assert(
+    !!keyIndex && keyIndex.includes('UNIQUE') && keyIndex.includes('("locationId", "targetKey")'),
+    `"LocationNote_locationId_targetKey_key" is a UNIQUE index on ("locationId", "targetKey") (read: ${keyIndex ?? 'missing'})`,
+  )
+  for (const column of ['vendorId', 'shelfId', 'recipeId']) {
+    const def = indexes.find((i) => i.indexname === `LocationNote_${column}_idx`)?.indexdef
+    assert(
+      !!def && !def.includes('UNIQUE') && def.includes(`("${column}")`),
+      `"LocationNote_${column}_idx" is a plain index on ("${column}") (read: ${def ?? 'missing'})`,
+    )
+  }
+
+  // ── Fixture: one household, one location, a vendor, a shelf, a recipe ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('ln-house','Notes',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt")
+    VALUES ('ln-loc','Notes Home',0,'ln-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Vendor" ("id","name","householdId") VALUES ('ln-vendor','Notes Mart','ln-house')
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Shelf" ("id","name","type","order","householdId","createdAt","updatedAt")
+    VALUES ('ln-shelf','Notes Shelf','selection',0,'ln-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Recipe" ("id","name","householdId") VALUES ('ln-recipe','Notes Soup','ln-house')
+  `
+
+  console.log('add_location_notes — the writes and the deletes:')
+
+  // ── 4. Writes: a location note, a vendor note, a shelf, a recipe and a "none" note ──
+  await prisma.$executeRaw`
+    INSERT INTO "LocationNote" ("id","locationId","targetKey","vendorId","shelfId","recipeId","text","updatedAt","updatedById") VALUES
+      ('ln-n-loc','ln-loc','location',NULL,NULL,NULL,'Back door sticks',NOW(),'someone'),
+      ('ln-n-vendor','ln-loc','vendor:ln-vendor','ln-vendor',NULL,NULL,'Bring bags',NOW(),NULL),
+      ('ln-n-shelf','ln-loc','shelf:ln-shelf',NULL,'ln-shelf',NULL,'Top row first',NOW(),NULL),
+      ('ln-n-recipe','ln-loc','recipe:ln-recipe',NULL,NULL,'ln-recipe','Half salt',NOW(),NULL),
+      ('ln-n-none','ln-loc','vendor:none',NULL,NULL,NULL,'Any shop',NOW(),NULL)
+  `
+  const written = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%' ORDER BY "id"
+  `
+  assert(
+    written.length === 5,
+    `five notes at one location, with five different target keys, are written (read: ${written.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── 5. The refusals ──
+  const sameKey = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "LocationNote" ("id","locationId","targetKey","text","updatedAt")
+      VALUES ('ln-n-dup','ln-loc','location','Again',NOW())
+    `,
+  )
+  assert(
+    sameKey === '23505',
+    `a second note with the same ("locationId", "targetKey") is refused with 23505 (read: ${sameKey ?? 'no error'})`,
+  )
+  const noLocation = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "LocationNote" ("id","locationId","targetKey","text","updatedAt")
+      VALUES ('ln-n-orphan','ln-no-such-loc','location','X',NOW())
+    `,
+  )
+  assert(
+    noLocation === '23503',
+    `a note at a location that does not exist is refused with 23503 (read: ${noLocation ?? 'no error'})`,
+  )
+
+  // ── 6. The cascades ──
+  await prisma.$executeRaw`DELETE FROM "Vendor" WHERE "id" = 'ln-vendor'`
+  const afterVendor = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%' ORDER BY "id"
+  `
+  assert(
+    afterVendor.map((r) => r.id).join(',') === 'ln-n-loc,ln-n-none,ln-n-recipe,ln-n-shelf',
+    `deleting a vendor deletes its note and keeps the location, "none", shelf and recipe notes (read: ${afterVendor.map((r) => r.id).join(', ') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Shelf" WHERE "id" = 'ln-shelf'`
+  await prisma.$executeRaw`DELETE FROM "Recipe" WHERE "id" = 'ln-recipe'`
+  const afterShelfRecipe = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%' ORDER BY "id"
+  `
+  assert(
+    afterShelfRecipe.map((r) => r.id).join(',') === 'ln-n-loc,ln-n-none',
+    `deleting a shelf and a recipe deletes their notes (read: ${afterShelfRecipe.map((r) => r.id).join(', ') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" = 'ln-loc'`
+  const afterLocation = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%'
+  `
+  assert(
+    afterLocation.length === 0,
+    `deleting a location deletes the rest of its notes (read: ${afterLocation.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── Clean up every row this block wrote ──
+  await prisma.$executeRaw`DELETE FROM "LocationNote" WHERE "id" LIKE 'ln-n-%'`
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ln-house'`
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -4497,6 +4832,12 @@ async function main(): Promise<void> {
     // so its items are also checked by assertItemConsumable.
     await seedLastCheckedBackfill()
 
+    // Items with a note, an empty note and no note, which add_descriptions'
+    // backfill reads (notes plan PR 1, task 1.2). Raw SQL only: see the
+    // function. Before itemIdsBeforeConsumable, so its items are also checked
+    // by assertItemConsumable.
+    await seedItemDescriptionBackfill()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
@@ -4533,6 +4874,16 @@ async function main(): Promise<void> {
   console.log(`Asserting the backfill of ${LAST_CHECKED_MIGRATION}...`)
   await assertLastCheckedBackfill()
 
+  // FOURTH after the deploy, before assertSharedCarts merges or writes any
+  // cart row: every row from before the deploy is still there to read.
+  console.log(`Asserting, after ${CART_ITEM_TIMES_MIGRATION}...`)
+  await assertCartItemTimes()
+
+  // FIFTH after the deploy: its "every item row has the same description and
+  // note" check must run before any later block writes an item.
+  console.log(`Asserting the backfill of ${DESCRIPTIONS_MIGRATION}...`)
+  await assertItemDescriptionBackfill()
+
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
 
@@ -4561,6 +4912,9 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${ACCESS_TOKENS_MIGRATION}...`)
   await assertAccessTokens()
+
+  console.log(`Asserting, after ${LOCATION_NOTES_MIGRATION}...`)
+  await assertLocationNotes()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

@@ -4,7 +4,9 @@ import { consumableRuleOf } from '@p1i/types'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { notConsumableError } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
+import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
   checkStockConversions,
@@ -109,11 +111,11 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
     },
   },
   Mutation: {
-    createShelf: async (_, { name, names, type, filterConfig, itemIds }, ctx) => {
+    createShelf: async (_, { name, names, type, filterConfig, itemIds, description }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       // Before the id reads: a refused `names` writes nothing.
-      const nameData = namesForWrite({ names, name })
+      const nameData = { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }) }
       await requireShelfIds(ctx, householdId, itemIds, filterConfig)
       const count = await prisma.shelf.count({ where: { householdId } })
       const created = await prisma.shelf.create({
@@ -129,7 +131,7 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return created as unknown as Shelf
     },
-    updateShelf: async (_, { id, name, names, type, order, filterConfig, itemIds }, ctx) => {
+    updateShelf: async (_, { id, name, names, type, order, filterConfig, itemIds, description }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.shelf.findFirst({ where: { id, householdId } })
       if (!existing) throw new GraphQLError('Shelf not found', { extensions: { code: 'NOT_FOUND' } })
@@ -139,6 +141,7 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       // the other languages of its stored map.
       const data: Record<string, unknown> = {
         ...namesForWrite({ names, name, stored: existing.names }),
+        ...descriptionForWrite({ description }),
       }
       if (type != null) data.type = type
       if (order != null) data.order = order
@@ -156,7 +159,12 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.shelf.findFirst({ where: { id, householdId } })
       if (!existing) return false
+      // Where the shelf's notes are, read BEFORE the delete: they go by
+      // ON DELETE CASCADE with it (notes plan PR 2). `NOTE` is location-level
+      // and `CATALOG` household-level, so two calls.
+      const notesDeletedAt = await locationsWithNotesOf({ shelfId: id }, householdId)
       await prisma.shelf.delete({ where: { id } })
+      await publishChange(ctx, ['NOTE'], notesDeletedAt)
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return true
     },

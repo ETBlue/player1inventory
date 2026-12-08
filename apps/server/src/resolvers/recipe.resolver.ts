@@ -8,9 +8,11 @@ import {
   requireLocationRole,
 } from '../lib/authz.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { writeStock } from '../lib/itemStockWrite.js'
 import { notConsumableError, requireConsumableAttachments } from '../lib/consumable.js'
+import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { consumeItem, getPackedTotal } from '@p1i/types'
 import { requireAuth } from '../context.js'
@@ -50,11 +52,11 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
     },
   },
   Mutation: {
-    createRecipe: async (_, { name, names, items }, ctx) => {
+    createRecipe: async (_, { name, names, items, description }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       // Before the item reads: a refused `names` writes nothing.
-      const nameData = namesForWrite({ names, name })
+      const nameData = { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }) }
       // Issue #273: every item the recipe names must be the household's.
       // Checked BEFORE the recipe is created, so a refused call writes nothing.
       await requireCatalogIds(ctx, householdId, 'item', (items ?? []).map((i) => i.itemId))
@@ -80,7 +82,7 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
         await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       }
     },
-    updateRecipe: async (_, { id, name, names, items }, ctx) => {
+    updateRecipe: async (_, { id, name, names, items, description }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.recipe.findFirst({ where: { id, householdId } })
       if (!existing) throw new GraphQLError('Recipe not found', { extensions: { code: 'NOT_FOUND' } })
@@ -100,7 +102,10 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       )
       // `existing` is the scoped read above, so an old-style `name` keeps
       // the other languages of its stored map.
-      const data = { ...namesForWrite({ names, name, stored: existing.names }) }
+      const data = {
+        ...namesForWrite({ names, name, stored: existing.names }),
+        ...descriptionForWrite({ description }),
+      }
       await prisma.recipe.update({ where: { id }, data })
       // `CATALOG` in `finally`, for the same reason as `createRecipe`.
       try {
@@ -370,8 +375,13 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.recipe.findFirst({ where: { id, householdId } })
       if (!existing) return false
+      // Where the recipe's notes are, read BEFORE the delete: they go by
+      // ON DELETE CASCADE with it (notes plan PR 2). `NOTE` is location-level
+      // and `CATALOG` household-level, so two calls.
+      const notesDeletedAt = await locationsWithNotesOf({ recipeId: id }, householdId)
       // RecipeItem rows cascade-delete via DB constraint
       await prisma.recipe.delete({ where: { id } })
+      await publishChange(ctx, ['NOTE'], notesDeletedAt)
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return true
     },

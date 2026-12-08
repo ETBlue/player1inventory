@@ -112,8 +112,11 @@ vi.mock('../lib/prisma.js', async () => {
   const cartItem = {
     client: carts.client.cartItem,
     state: {
+      // Without `addedAt` and `updatedAt` (cart_item_times, 2026-12-07): this
+      // file checks which rows, amounts and "added by" an import writes. The
+      // times an import writes are checked in `cart-item-times.resolver.test.ts`.
       get rows() {
-        return carts.state.cartItems
+        return carts.state.cartItems.map(({ addedAt: _a, updatedAt: _u, ...row }) => row)
       },
     },
     reset: (

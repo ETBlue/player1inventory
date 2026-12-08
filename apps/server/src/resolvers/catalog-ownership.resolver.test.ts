@@ -142,8 +142,13 @@ vi.mock('../lib/prisma.js', async () => {
     }),
   }
   const { runInTransaction } = await import('../test/stockFake.js')
+  // `deleteVendor` reads where the vendor's notes are before the delete
+  // (notes plan PR 2). This file has none, so the store stays empty.
+  const { createLocationNoteFake } = await import('../test/locationNoteFake.js')
+  const locationNote = createLocationNoteFake({ locations: () => locationRows })
   const client: Record<string, unknown> = {
     location,
+    locationNote: locationNote.client,
     household: households.client.household,
     // `ensureHousehold` reads the household through the `User` row (decision
     // T14 of the H5b plan). Every member here gets one (`rowForEveryMember`).

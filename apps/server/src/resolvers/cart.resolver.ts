@@ -9,12 +9,13 @@ import {
   requireLocationRole,
   roleAtLeast,
 } from '../lib/authz.js'
-import { cartIdFor, getPackedTotal, parseCartId } from '@p1i/types'
+import { cartIdFor, getPackedTotal, noteTargetKey, noteTargetOfCart, parseCartId } from '@p1i/types'
 import { prisma } from '../lib/prisma.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { publishChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
 import type { Cart, CartItem, Resolvers } from '../generated/graphql.js'
+import { accountNameOf } from '../lib/accountNameBatch.js'
 
 /**
  * Read the location out of a cart id, then check the caller may use it.
@@ -174,7 +175,7 @@ function matchCheckoutInput(
  * one cart, so "rows I added" and "rows in this cart" give different answers.
  * The fake THROWS on a `userId` where key.
  */
-export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
+export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'CartItem'> = {
   Query: {
     // `locationId` is REQUIRED since PR 3b Task 4. There is no default-location
     // fallback any more: the web client sends the active location, and an
@@ -306,10 +307,14 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       // The amount is taken as sent, as before task B.4: no check for zero or
       // a negative number. Adding 0 to a new item makes a pinned row
       // (`quantity` 0); adding to a pinned row makes it a row being bought.
+      //
+      // The times (2026-12-07): `addedAt` is in `create` only, like `userId`,
+      // so a merge-add keeps the first add's time. `updatedAt` is in both.
+      const now = new Date()
       const written = await prisma.cartItem.upsert({
         where: { cartId_itemId: { cartId, itemId } },
-        create: { cartId, itemId, quantity, userId },
-        update: { quantity: { increment: quantity } },
+        create: { cartId, itemId, quantity, userId, addedAt: now, updatedAt: now },
+        update: { quantity: { increment: quantity }, updatedAt: now },
       })
       // After the write (households H3c-1, task C.4). See `publishChange`.
       await publishChange(ctx, ['CART'], [{ locationId }])
@@ -324,9 +329,10 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       const existing = await findCartItemForWrite(ctx, id, 'participant')
       // The same answer for an unknown id and for a stranger's row.
       if (!existing) throw new GraphQLError('CartItem not found', { extensions: { code: 'NOT_FOUND' } })
+      // `updatedAt` only. `addedAt` and `userId` ("added by") stay.
       const updated = await prisma.cartItem.update({
         where: { id },
-        data: { quantity },
+        data: { quantity, updatedAt: new Date() },
       })
       await publishChange(ctx, ['CART'], [{ locationId: parseCartId(existing.cartId).locationId }])
       return updated as unknown as CartItem
@@ -363,11 +369,20 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
     //      the screen showed, and require exactly 1 deleted row;
     //   4. per row: stock the item at the cart's location if needed, add the
     //      amount, write the log;
-    //   5. stamp `Cart.lastPurchasedAt`.
+    //   5. stamp `Cart.lastPurchasedAt`;
+    //   6. with `clearNoteUpdatedAt`: delete the cart note (notes plan PR 2,
+    //      task 2.7), only when its `updatedAt` still equals that time.
     //
     // Pinned rows (`quantity` 0) are not read, not claimed and stay.
-    checkout: async (_, { cartId, items, note, logKey, logParams }, ctx) => {
+    checkout: async (_, { cartId, items, note, logKey, logParams, clearNoteUpdatedAt }, ctx) => {
       const userId = requireAuth(ctx)
+      // Checked before anything is read, so a bad value writes nothing.
+      const clearNoteTime = clearNoteUpdatedAt == null ? null : Date.parse(clearNoteUpdatedAt)
+      if (clearNoteTime !== null && Number.isNaN(clearNoteTime)) {
+        throw new GraphQLError('clearNoteUpdatedAt is not an ISO 8601 time.', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        })
+      }
       // The location the CART names (PR 3b Task 3). `requireCartLocation`
       // parses it out of the cart id and authorizes it in one step. A stranger,
       // and a cart id at a location that does not exist, both get the same
@@ -512,7 +527,24 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
             where: { id: cartId },
             data: { lastPurchasedAt: now },
           })) as unknown as Cart
-          return { cart, boughtCount: bought.length }
+
+          // Step 6. The cart note is the location × vendor note of THIS
+          // location (decision L2). The `where` names the location, the key
+          // and the time the dialog showed, so a note changed since then
+          // matches no row and stays, with no error (design 6.4). Inside the
+          // transaction: a refused checkout keeps the note.
+          let noteCleared = false
+          if (clearNoteTime !== null) {
+            const { count } = await tx.locationNote.deleteMany({
+              where: {
+                locationId: cartLocationId,
+                targetKey: noteTargetKey(noteTargetOfCart(cartId)),
+                updatedAt: new Date(clearNoteTime),
+              },
+            })
+            noteCleared = count > 0
+          }
+          return { cart, boughtCount: bought.length, noteCleared }
         },
         // Prisma's interactive transaction times out after 5 s by default.
         // A checkout makes about 4 queries per row (copy-on-add check, stock
@@ -528,9 +560,13 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       // (`CART`), the stock it added to (`STOCK`) and the logs it wrote
       // (`LOG`). An empty cart writes only `lastPurchasedAt`, so it changes
       // no stock and no log, and sends `CART` alone.
+      // `NOTE` only when step 6 deleted the note.
       await publishChange(
         ctx,
-        purchased.boughtCount > 0 ? ['CART', 'STOCK', 'LOG'] : ['CART'],
+        [
+          ...(purchased.boughtCount > 0 ? (['CART', 'STOCK', 'LOG'] as const) : (['CART'] as const)),
+          ...(purchased.noteCleared ? (['NOTE'] as const) : []),
+        ],
         [{ locationId: cartLocationId }],
       )
       return purchased.cart
@@ -631,4 +667,38 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart'> = {
       return d instanceof Date ? d.toISOString() : d
     },
   },
+
+  // The cart resolvers return the raw Prisma row, so the parent here holds
+  // `userId`, `addedAt` and `updatedAt` even though the GraphQL type has no
+  // `userId`. The times are Dates; they go out as ISO 8601, for the same
+  // reason as `Cart.lastPurchasedAt` above.
+  CartItem: {
+    addedAt: (row) => isoOrNull((row as unknown as CartItemRowTimes).addedAt),
+    updatedAt: (row) => isoOrNull((row as unknown as CartItemRowTimes).updatedAt),
+    // One `User` read per request for all rows (`accountNameOf`). Null when
+    // the person has no `User` row (only after /e2e/cleanup deleted it). A
+    // deleted account keeps its stored name, with `deleted: true` (O35-A).
+    addedBy: async (row, _, ctx) => {
+      const userId = (row as unknown as { userId?: string | null }).userId
+      if (!userId) return null
+      const account = await accountNameOf(ctx, userId)
+      if (!account) return null
+      return {
+        userId,
+        displayName: account.displayName,
+        deleted: account.deleted,
+        isMe: userId === ctx.userId,
+      }
+    },
+  },
+}
+
+interface CartItemRowTimes {
+  addedAt?: Date | string | null
+  updatedAt?: Date | string | null
+}
+
+function isoOrNull(value: Date | string | null | undefined): string | null {
+  if (value == null) return null
+  return value instanceof Date ? value.toISOString() : value
 }

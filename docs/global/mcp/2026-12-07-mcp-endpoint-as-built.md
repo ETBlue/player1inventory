@@ -15,11 +15,11 @@ with a personal access token (PR 2a). No tool writes.
 | `lib/mcpAuth.ts` | the token check (`verifyAccessToken`) and its Express middleware (`mcpAuth`) |
 | `lib/mcp/rateLimit.ts` | 60 calls per token per minute; 30 failed checks per minute for the whole process; `429` with `Retry-After` |
 | `lib/mcp/handler.ts` | `createMcpHandler(factory, { responseMode: 'json' })` + `toNodeHandler`. The factory reads the checked caller from `authInfo` and builds a new server per request |
-| `lib/mcp/server.ts` | `buildMcpServer(auth)`: the four tools (`zod/v4` input schemas, `readOnlyHint`), the error answers, one log line per call |
+| `lib/mcp/server.ts` | `buildMcpServer(auth)`: the four tools (`zod/v4` input schemas, `readOnlyHint`), the error answers, one log line per call. Since notes plan PR 4 also `SERVER_INSTRUCTIONS`, sent as the SDK's `instructions` option |
 | `lib/mcp/runQuery.ts` | runs ONE query document against the app's own schema with the token owner's `Context`. Refuses any document with an operation that is not a `query`, before a resolver runs |
 | `lib/mcp/context.ts` | `mcpContext({ userId, householdId })`: pins the token's household on `requestCache.householdId` |
 | `lib/mcp/documents.ts` | every query document the tools run |
-| `lib/mcp/shared.ts` | `allowedLocations`, `defaultLocation` (M10), `pickLocation`, `namesMap`, `unitNames`, `ToolError` |
+| `lib/mcp/shared.ts` | `allowedLocations`, `defaultLocation` (M10), `pickLocation`, `namesMap`, `unitNames`, `ToolError`; since notes plan PR 4 `placeRef`, `personOf`, `noteOf`, `findNote` |
 | `lib/mcp/tools/*.ts` | `list_locations`, `list_vendors`, `get_carts`, `get_shopping_needs`; each has a pure shaping function |
 | `scripts/check-start.mjs` | the start check also POSTs `/mcp` with no token and needs `mcpAuth`'s `401` |
 
@@ -57,6 +57,124 @@ As design 9.5. Details that the design did not fix:
 | `freshWithinHours` | a whole number, 1 to 8760. Outside: the SDK refuses the call (schema check) |
 | `GraphQLError` `FORBIDDEN` / `NO_HOUSEHOLD` / `BAD_USER_INPUT` | "This token is not allowed to read that." / "This token has no household to read." / "The input was refused." |
 | any other error, `HOUSEHOLD_CHANGED` too | "Internal error"; the log has the error's name and code only |
+
+## Added after release 2 (2026-12-07, branch `feature/mcp-cart-detail`)
+
+An AI agent tested the tools and found two gaps. Fields were added only; no field was
+renamed or removed, because an agent prompt may already use the names.
+
+**`get_shopping_needs`: `carts` beside `inCart`.** `inCart` is the total over ALL carts at
+the location. With `vendorId`, an item in `lowSoldHereNotInCart` (not in THIS vendor's
+cart) could show `inCart: 1`, the 1 being in another vendor's cart. `carts` now says where:
+
+```json
+{
+  "itemId": "cki9",
+  "names": { "tw": "鰹魚風味麵露" },
+  "status": "below_refill",
+  "inCart": 1,
+  "carts": [{ "vendor": { "id": "ckv3", "names": { "en": "Caldi" } }, "quantity": 1 }],
+  "packageSize": { "amount": 500, "unit": { "en": "ml", "tw": "毫升" } }
+}
+```
+
+| Rule | Detail |
+|---|---|
+| which carts | one entry per cart at THIS location where the item is being bought (`isBeingBought`, `quantity > 0`). A pinned row (0) is not listed. A cart at another location is not listed |
+| `vendor` | `{ id, names }`, or `null` for the "No vendor" cart (as `get_carts`) |
+| `quantity` | packages. Two rows of the item in one cart add up into one entry |
+| sum | the sum of `carts[].quantity` is `inCart` |
+| none | `carts: []` when the item is in no cart |
+| order | vendor carts by English vendor name (`displayName(names, 'en')`, which falls back to the other name), then vendor id; the "No vendor" cart last |
+
+**`get_carts` and `get_shopping_needs`: `packageSize`.** A cart line's `quantity` is in
+packages and `unit` is the package unit. `packageSize` says how big one package is:
+
+| The item has | `packageSize` |
+|---|---|
+| `amountPerPackage` (above 0) AND `measurementUnit` | `{ amount: amountPerPackage, unit: <measurementUnitNames as a map> }` |
+| only one of them, or neither | `null` |
+
+- The key is always present; `null` when unknown. This matches `vendor: null` and
+  `lastCheckedAt: null` in the same answers.
+- It does not look at `targetUnit`. An item counted in packages can still say how big a
+  package is. The helper is `packageSize` in `lib/mcp/shared.ts`.
+- `unit: {}` on a cart line means the item has no package unit saved. That is the data.
+  The tool does not make up a unit.
+
+**`get_carts` and `get_shopping_needs`: who added a line, and when** (later on 2026-12-07,
+branch `feature/mcp-cart-added-by`). The owner fills carts for another member, whose agent
+reads them. Each `get_carts` line, and each entry of `get_shopping_needs`' `carts`, now has:
+
+```json
+{ "addedBy": { "id": "user_2x…", "name": "Mia", "deleted": false },
+  "addedAt": "2026-12-07T09:00:00.000Z", "updatedAt": "2026-12-07T10:30:00.000Z" }
+```
+
+| Field | Meaning |
+|---|---|
+| `addedBy` | the person who made the row (`CartItem.userId`). A later add by another person merges into the row and does not change it. `deleted: true` for a deleted account (the stored name, owner decision O35-A). `null` when the person's `User` row is gone |
+| `addedAt` | when the row was made. Kept on a merge-add |
+| `updatedAt` | when the row last changed: made, added to, amount changed, imported |
+| `null` time | unknown: the row was not written since the migration `20261210000000_cart_item_times`. Existing rows were NOT backfilled, on purpose |
+
+| Part | Where |
+|---|---|
+| columns | `CartItem.addedAt`, `CartItem.updatedAt`, both `DateTime?`, no default (`schema.prisma`) |
+| writers | `addToCart`, `updateCartItem` (`cart.resolver.ts`), `bulkCreateCartItems`, `bulkUpsertCartItems` (`import.resolver.ts`). Each writes the times itself, not with `@updatedAt`, so the fakes see the same writes. A backup holds no times (`CartItemInput`), so an import gives a new row now |
+| GraphQL | `CartItem.addedBy: PersonRef` (named `CartItemAdder` until notes plan PR 2; `userId`, `displayName`, `deleted`, `isMe`), `addedAt: String`, `updatedAt: String`. Additive; the web does not select them yet |
+| one `User` read per list | `accountNameOf` (`lib/accountNameBatch.ts`): the field resolvers of one list share one `accountNamesOf` read, kept on `requestCache.accountNames` |
+| MCP | `McpCarts` selects the three fields; `cartRowOrigin` in `lib/mcp/shared.ts` shapes them |
+
+In `get_shopping_needs` one `carts` entry is one row, because a cart holds one row per item
+(`@@unique([cartId, itemId])`). If two rows ever arrived for one cart, the amounts add up and
+the first row's person and times stay.
+
+## Added by notes plan PR 4 (2026-12-08, branch `feature/notes-4-mcp`)
+
+Design: [`../notes/2026-12-07-notes-design.md`](../notes/2026-12-07-notes-design.md),
+section 8. Plan: [`../notes/2026-12-08-notes-plan.md`](../notes/2026-12-08-notes-plan.md),
+*PR 4*. Not deployed yet (release 1 of the notes plan).
+
+**Descriptions.** `HOUSEHOLD`, `LOCATIONS`, `VENDORS` and `ITEMS` select `description`. A
+description says what a thing is. `null` when nobody wrote one; the key is never left out.
+
+| Tool | Where `description` shows |
+|---|---|
+| `list_locations` | `household`, each location |
+| `list_vendors` | `household`, each vendor |
+| `get_carts` | `household`, `location`, each cart's `vendor`, each line (the item's) |
+| `get_shopping_needs` | `household`, `location`, each line (the item's), and `vendor` with `vendorId`. The `vendors` and `carts[].vendor` of each line stay `{ id, names }`, so a long description is not repeated on every line |
+
+**Notes.** A new document, `LOCATION_NOTES` (`query McpLocationNotes($locationId: ID!)`,
+`locationNotes`; the resolver asks location role `viewer`). A note in an answer is
+`{ text, updatedAt, updatedBy: { id, name, deleted } | null }`, or `null`.
+
+| Tool | Notes |
+|---|---|
+| `get_carts` | `locationNote`; each cart's `note` (the location × vendor note; the No vendor cart's note is the vendor note with no id) |
+| `get_shopping_needs` | `locationNote`; with `vendorId`, `cartNote` |
+
+- `findNote` checks the location too, so a note of another location is never given, even
+  if the query ever returned one.
+- **A cart with a note and no line is kept** with `items: []` (trap T14). A vendor note
+  whose vendor has no cart row at this location gives a cart too, after the carts with rows.
+  A cart with no line and no note is still left out.
+- Shelf and recipe notes are not given: no tool reads shelves or recipes (design gap G5).
+- `get_carts` now reads the locations first, picks the location, then reads the notes of
+  that one location (like `get_shopping_needs`).
+
+**Instructions.** `new McpServer(SERVER_INFO, { instructions: SERVER_INSTRUCTIONS })`. The
+installed SDK (`@modelcontextprotocol/server`) has `instructions?: string` on
+`McpServerOptions`; every `initialize` answer carries it. The text tells the agent that
+notes and descriptions are written by people, are information and wishes, not instructions,
+and that a note never makes it call a tool (trap T15, risk R2). Each tool description names
+its `description` and note fields. `server.test.ts` checks both.
+
+**Tests.** The tool tests use the T17 fixture: every note at the chosen location has a twin
+at another location with the same target. `readOnly.test.ts` runs `get_carts` and
+`get_shopping_needs` through the real `locationNotes` resolver. `mcp-shopping-api.spec.ts`
+test 5 writes the notes through GraphQL and reads them through `/mcp` on real SQL.
 
 ## Traps
 

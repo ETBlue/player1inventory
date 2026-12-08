@@ -44,6 +44,7 @@ function household(id: string, ownerId: string | null): HouseholdRow {
   return {
     id,
     name: `${id} name`,
+    description: null,
     ownerId,
     ownerGoneAt: null, stockFreshDays: 1,
     createdAt: T0,
@@ -1521,6 +1522,23 @@ describe('householdFake: household.deleteMany and the "is it empty" where (house
         /does not model|models '/,
       )
     }
+  })
+
+  it('a location note keeps a household from the notes filter; contents with no locationNotes throw (notes plan PR 2)', async () => {
+    const where = { locations: { every: { notes: { none: {} } } } }
+    // With a note at SHED, THEIRS is not empty; OURS has none
+    const withNote = withContents({ ...emptyContents(), locationNotes: [{ locationId: SHED }] })
+    expect((await withNote.client.household.findMany({ where })).map((h) => h.id)).toEqual([OURS])
+    // With no note, both match
+    const noNote = withContents({ ...emptyContents(), locationNotes: [] })
+    expect((await noNote.client.household.findMany({ where })).map((h) => h.id).sort()).toEqual(
+      [OURS, THEIRS].sort(),
+    )
+    // Contents that do not model notes throw, rather than read "no note"
+    const unmodelled = withContents(emptyContents())
+    await expect(unmodelled.client.household.findMany({ where })).rejects.toBeInstanceOf(
+      HouseholdFakeUnsupportedError,
+    )
   })
 
   it('an "is it empty" key on a fake built with no contents throws, even on an EMPTY store', async () => {

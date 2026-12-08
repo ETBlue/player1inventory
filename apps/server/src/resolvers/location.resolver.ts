@@ -15,6 +15,7 @@ import {
 } from '../lib/authz.js'
 import { displayNamesOf, lockHouseholdOrForbid } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -379,10 +380,12 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
   Mutation: {
     // Household role `member`, the lowest: anyone in the household may add a
     // location. The creator organizes it.
-    createLocation: async (_, { name }, ctx) => {
+    createLocation: async (_, { name, description }, ctx) => {
       const userId = requireAuth(ctx)
       const householdId = await requireHousehold(ctx)
       await requireHouseholdRole(ctx, householdId, 'member')
+      // Before the transaction: a refused text writes nothing.
+      const descriptionData = descriptionForWrite({ description })
 
       // ONE transaction, so a location never exists without its organizer
       // row. Without that row nobody could rename it, stock it or see it:
@@ -397,7 +400,7 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
         })
         const maxOrder = siblings.reduce((max, l) => Math.max(max, l.order), -1)
         const created = await tx.location.create({
-          data: { name: name.trim(), order: maxOrder + 1, householdId },
+          data: { name: name.trim(), ...descriptionData, order: maxOrder + 1, householdId },
         })
         await tx.locationMember.create({
           data: { locationId: created.id, userId, role: 'organizer' },
@@ -409,10 +412,13 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
     },
 
     // Location role `organizer`: renaming changes the location for everyone
-    // who shares it.
+    // who shares it. The description (descriptions and notes, D2 and D3)
+    // follows the name's rule: the same check, the same `LOCATION` event.
     updateLocation: async (_, { id, input }, ctx) => {
       await requireLocationRole(ctx, id, 'organizer')
-      const data: { name?: string } = {}
+      const data: { name?: string; description?: string | null } = {
+        ...descriptionForWrite({ description: input.description }),
+      }
       if (typeof input.name === 'string') data.name = input.name.trim()
       const row = await prisma.location.update({ where: { id }, data })
       await publishHouseholdChange(ctx, ['LOCATION'], row.householdId)

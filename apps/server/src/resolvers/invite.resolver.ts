@@ -417,7 +417,7 @@ export const inviteResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
 
         const household = await tx.household.findUnique({
           where: { id: householdId },
-          select: { id: true, name: true, stockFreshDays: true },
+          select: { id: true, name: true, description: true, stockFreshDays: true },
         })
         // Unreachable: the household lock above found this row, and the
         // `deleteMany` cannot match it (it is not in `otherIds`).

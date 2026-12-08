@@ -7,21 +7,31 @@ import {
   parseCartId,
   shoppingNeedOf,
 } from '@p1i/types'
-import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATIONS, VENDORS } from '../documents.js'
+import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATION_NOTES, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
+  type CartRowOrigin,
   type CartsQueryResult,
+  cartRowOrigin,
+  findNote,
   type HouseholdRow,
   type ItemQueryRow,
   type LocationRow,
+  type NoteAnswer,
+  type NoteQueryRow,
   namesMap,
+  type PackageSize,
+  type PlaceRef,
+  packageSize,
   pickLocation,
+  placeRef,
   type QueryRunner,
   ToolError,
   unitNames,
   type VendorRef,
+  type VendorWithDescription,
 } from '../shared.js'
-import { type VendorQueryRow, vendorRefs } from './listVendors.js'
+import { type VendorQueryRow, vendorRefs, vendorsWithDescription } from './listVendors.js'
 
 // The `get_shopping_needs` tool (MCP plan PR 2b, task 2b.5; design 9.5).
 // Input `{ locationId?, vendorId?, freshWithinHours? }`. What to buy for one
@@ -36,11 +46,29 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   stock rows are read.
 // - `onHand` = `getCurrentQuantity` (the tracking unit). `unit` is the
 //   measurement unit names when the item counts in it, else the package unit.
-// - `inCart` = the cart amount for this item at this location, over all its
-//   carts, in packages (0 when none). It is NOT added to `onHand`.
+// - `inCart` = the cart amount for this item at this location, over ALL its
+//   carts (every vendor and "No vendor"), in packages (0 when none). It is
+//   NOT added to `onHand`.
+// - `carts` = which carts hold that amount: one entry per cart at this
+//   location where the item is being bought (`quantity > 0`), `vendor: null`
+//   for the "No vendor" cart. The sum of `carts[].quantity` is `inCart`. An
+//   empty array when in no cart. Order: vendor carts by English vendor name,
+//   then vendor id; the "No vendor" cart last. Each entry also says who put
+//   the item in that cart and when (`addedBy`, `addedAt`, `updatedAt`, as
+//   in `get_carts`; added 2026-12-07 later the same day). Added 2026-12-07: with
+//   `vendorId`, an item in `lowSoldHereNotInCart` can have `inCart > 0`
+//   (it is in ANOTHER vendor's cart), and `carts` says which.
+// - `packageSize` = one package in the measurement unit, or `null`
+//   (`packageSize` in `shared.ts`, the same as `get_carts`).
 // - `fresh` = `!isStockStale(lastCheckedAt, freshWithinHours / 24, now)`.
 //   Exactly `freshWithinHours` old is still fresh.
 // - Order: fresh first, not fresh last; inside, by English name, then id.
+// - Notes and descriptions (notes plan PR 4; design
+//   docs/global/notes/2026-12-07-notes-design.md, section 8.2):
+//   `locationNote` = the note of THIS location, or null. `description` of
+//   the household, the location and each line's item; null when none. The
+//   `vendors` and `carts` of each line stay `{ id, names }`, so a vendor's
+//   description is not repeated on every line.
 //
 // With `vendorId`, three groups, and items sold only at OTHER vendors left out:
 // - `inThisCart`: the rows being bought in this vendor's cart here. A row
@@ -48,6 +76,8 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   with `status: "ok"`.
 // - `lowSoldHereNotInCart`: low, sold at this vendor, not in this cart.
 // - `lowNoVendorSet`: low, with no vendor set, not in this cart.
+// - `vendor` has its `description`, and `cartNote` is the note of this
+//   location × vendor (the cart note), or null.
 
 export const FRESH_WITHIN_HOURS_MIN = 1
 export const FRESH_WITHIN_HOURS_MAX = 8760
@@ -70,32 +100,48 @@ export interface StockQueryRow {
   lastCheckedAt: string | null
 }
 
+/**
+ * One cart at this location that holds some of the item, with who put it
+ * there and when (`addedBy`, `addedAt`, `updatedAt`, the same as a
+ * `get_carts` line).
+ */
+export interface CartShare extends CartRowOrigin {
+  vendor: VendorRef | null
+  quantity: number
+}
+
 export type NeedStatus = 'below_refill' | 'at_refill' | 'ok'
 
 export interface NeedLine {
   itemId: string
   names: LocalizedNames
+  /** The item's description, or null. */
+  description: string | null
   status: NeedStatus
   onHand: number
   refillThreshold: number
   target: number
   unit: LocalizedNames
   inCart: number
+  carts: CartShare[]
+  packageSize: PackageSize | null
   vendors: VendorRef[]
   lastCheckedAt: string | null
   fresh: boolean
 }
 
 interface Common {
-  household: { id: string; name: string }
-  location: { id: string; name: string }
+  household: PlaceRef
+  location: PlaceRef
+  locationNote: NoteAnswer | null
   freshWithinHours: number
 }
 
 export type GetShoppingNeedsAnswer =
   | (Common & { needs: NeedLine[] })
   | (Common & {
-      vendor: VendorRef
+      vendor: VendorWithDescription
+      cartNote: NoteAnswer | null
       inThisCart: NeedLine[]
       lowSoldHereNotInCart: NeedLine[]
       lowNoVendorSet: NeedLine[]
@@ -108,6 +154,8 @@ export interface ShoppingData {
   items: ItemQueryRow[]
   vendors: VendorQueryRow[]
   carts: CartsQueryResult
+  /** The notes of the location read (`locationNotes`). */
+  notes: NoteQueryRow[]
 }
 
 /** The stock row of an item not stocked here: nothing on hand, inactive. */
@@ -128,6 +176,17 @@ function byFreshThenName(a: NeedLine, b: NeedLine): number {
   return a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0
 }
 
+function byVendorNameNoVendorLast(a: CartShare, b: CartShare): number {
+  if (a.vendor === null || b.vendor === null) {
+    if (a.vendor === b.vendor) return 0
+    return a.vendor === null ? 1 : -1
+  }
+  const nameA = displayName(a.vendor.names, 'en')
+  const nameB = displayName(b.vendor.names, 'en')
+  if (nameA !== nameB) return nameA < nameB ? -1 : 1
+  return a.vendor.id < b.vendor.id ? -1 : a.vendor.id > b.vendor.id ? 1 : 0
+}
+
 /** The answer from the query results. Pure: `now` is passed in. */
 export function shapeShoppingNeeds(
   data: ShoppingData,
@@ -146,6 +205,28 @@ export function shapeShoppingNeeds(
     .filter((row) => row.cart.locationId === location.id)
   const inCartOf = (itemId: string) =>
     cartRows.filter((row) => row.itemId === itemId).reduce((sum, row) => sum + row.quantity, 0)
+  const cartsOf = (itemId: string): CartShare[] => {
+    // Keyed by vendor id ('' for "No vendor"), so two rows of one cart add up.
+    const byVendor = new Map<string, CartShare>()
+    for (const row of cartRows) {
+      if (row.itemId !== itemId) continue
+      const vendorId = row.cart.vendorId
+      const share = byVendor.get(vendorId ?? '')
+      if (share) {
+        // Two rows of one item in one cart cannot be stored
+        // (`@@unique([cartId, itemId])`). If they ever arrive, the amounts
+        // add up and the first row's "added by" and times stay.
+        share.quantity += row.quantity
+        continue
+      }
+      byVendor.set(vendorId ?? '', {
+        vendor: vendorId === null ? null : (vendors.get(vendorId) ?? { id: vendorId, names: {} }),
+        quantity: row.quantity,
+        ...cartRowOrigin(row),
+      })
+    }
+    return [...byVendor.values()].sort(byVendorNameNoVendorLast)
+  }
 
   function line(stock: Omit<StockQueryRow, 'id'>, item: ItemQueryRow): NeedLine {
     const joined = {
@@ -159,12 +240,15 @@ export function shapeShoppingNeeds(
     return {
       itemId: item.id,
       names: namesMap(item.names),
+      description: item.description ?? null,
       status: shoppingNeedOf(joined) ?? 'ok',
       onHand: getCurrentQuantity(joined),
       refillThreshold: stock.refillThreshold,
       target: stock.targetQuantity,
       unit: unitNames(item),
       inCart: inCartOf(item.id),
+      carts: cartsOf(item.id),
+      packageSize: packageSize(item),
       vendors: (item.vendorIds ?? []).map((id) => vendors.get(id) ?? { id, names: {} }),
       lastCheckedAt: stock.lastCheckedAt,
       fresh: !isStockStale(lastChecked, freshWithinHours / 24, now),
@@ -179,13 +263,14 @@ export function shapeShoppingNeeds(
   const low = lines.filter((l) => l.status !== 'ok')
 
   const common: Common = {
-    household: { id: data.household.id, name: data.household.name },
-    location: { id: location.id, name: location.name },
+    household: placeRef(data.household),
+    location: placeRef(location),
+    locationNote: findNote(data.notes, location.id, 'LOCATION', null),
     freshWithinHours,
   }
   if (input.vendorId === undefined) return { ...common, needs: low.sort(byFreshThenName) }
 
-  const vendor = vendors.get(input.vendorId)
+  const vendor = vendorsWithDescription(data.vendors).find((v) => v.id === input.vendorId)
   if (!vendor) throw new ToolError('No vendor of this household has that id.')
   const inCartIds = new Set(cartRows.filter((row) => row.cart.vendorId === vendor.id).map((row) => row.itemId))
   const stockOf = new Map(data.stocks.map((s) => [s.itemId, s]))
@@ -199,6 +284,7 @@ export function shapeShoppingNeeds(
   return {
     ...common,
     vendor,
+    cartNote: findNote(data.notes, location.id, 'VENDOR', vendor.id),
     inThisCart: inThisCart.sort(byFreshThenName),
     lowSoldHereNotInCart: notInCart.filter((l) => l.vendors.some((v) => v.id === vendor.id)).sort(byFreshThenName),
     lowNoVendorSet: notInCart.filter((l) => l.vendors.length === 0).sort(byFreshThenName),
@@ -217,14 +303,15 @@ export async function getShoppingNeeds(
   // Pick the location before reading its stock: `itemStocks` checks the
   // location role on its own, but this gives the clearer message.
   const location = pickLocation(allowedLocations(locations), input.locationId, household)
-  const [{ itemStocks }, { items }, { vendors }, carts] = await Promise.all([
+  const [{ itemStocks }, { items }, { vendors }, carts, { locationNotes }] = await Promise.all([
     query<{ itemStocks: StockQueryRow[] }>(ITEM_STOCKS, { locationId: location.id }),
     query<{ items: ItemQueryRow[] }>(ITEMS),
     query<{ vendors: VendorQueryRow[] }>(VENDORS),
     query<CartsQueryResult>(CARTS),
+    query<{ locationNotes: NoteQueryRow[] }>(LOCATION_NOTES, { locationId: location.id }),
   ])
   return shapeShoppingNeeds(
-    { household, locations, stocks: itemStocks, items, vendors, carts },
+    { household, locations, stocks: itemStocks, items, vendors, carts, notes: locationNotes },
     { ...input, locationId: location.id },
     now,
   )

@@ -143,6 +143,21 @@ says nothing about this row. Its checks are `seedLastCheckedBackfill` (before th
 deploy) and `assertLastCheckedBackfill` (third after it, before any block writes a log or
 a stock row).
 
+The third use of the exception: `20261211000000_add_descriptions` (notes plan PR 1, task
+1.2; design `docs/global/notes/2026-12-07-notes-design.md`, 5.1a). It adds a nullable
+`"description"` column to eight tables (`Household`, `Location`, `Item`, `Vendor`,
+`Recipe`, `Shelf`, `Tag`, `TagType`). Seven follow the plain rule: no backfill. Only
+`"Item"."description"` is filled once: `UPDATE "Item" SET "description" = "note" WHERE
+"note" IS NOT NULL`. The item note is text people wrote, and the description must show it
+from day one. The text is copied as stored: an empty note stays `''`, and a note over
+1000 characters is kept (decision D5). No guard. Its checks are
+`seedItemDescriptionBackfill` (three items before the last deploy: a note, an empty note,
+no note; raw SQL) and `assertItemDescriptionBackfill` (fifth after the deploy: the eight
+columns, the three items, and every `"Item"` row has `"description" IS NOT DISTINCT FROM
+"note"`). **Not yet run against the test database** (the agent may not run `migrate
+reset`). Until notes PR 8, every item writer writes both columns
+(`itemDescriptionForWrite`, `apps/server/src/lib/longText.ts`).
+
 ## Adding a `NOT NULL` column WITH a constant default — one statement
 
 `20261125000000_add_item_consumable` is the model. `20261208000000_add_household_stock_fresh_days`
@@ -460,6 +475,50 @@ than trusting a number here — it said **four** when there were seven.
   `tokenHash` deleted" went red (`read: missing`). A clean run after them left the test
   database migrated. `pnpm --filter server e2e:db:migrate` applied the migration to the
   local E2E database (real Postgres), and `access-tokens-api.spec.ts` ran on it.
+  **Twenty** entries since 2026-12-07 (`20261210000000_cart_item_times`, branch
+  `feature/mcp-cart-added-by`, in the `last` group too: two nullable `TIMESTAMP(3)`
+  columns on `"CartItem"`, `addedAt` and `updatedAt`, no default and NO backfill, because
+  NULL means "unknown"). So the fourth `migrate deploy` now applies twelve migrations. It
+  hit the P2022 trap on `CartItem`: the final client asks for both columns on every whole
+  row. Four reads before the last deploy got a `select` (the four `findUnique` and the
+  orphan `findMany` in `assertLocationMigrationsBeforeDrop`, the `findMany` in
+  `assertDropUserScope`, the `findMany` in `seedSharedCartDuplicates`). **A second trap,
+  after the deploy:** `assertSharedCarts` compares each row with its snapshot by
+  `JSON.stringify`, so a whole row (now with two more keys) would read as "changed". Its
+  `findMany` selects the snapshot's five columns. `assertCartItemTimes` runs fourth after
+  the deploy, before `assertSharedCarts` writes any cart row: both columns on `"CartItem"`
+  and not on `"Cart"`, nullable timestamps, no default, and every row from before the
+  deploy reads NULL in both. **Not yet run against the test database**: the agent that
+  wrote it may not run `migrate reset`. The SQL matches
+  `prisma migrate diff --from-schema-datamodel <the schema before> --to-schema-datamodel
+  prisma/schema.prisma --script` exactly. `pnpm --filter server e2e:db:migrate` applied it
+  to the local E2E database, and the cart and MCP cloud specs ran on it.
+  **Twenty-one** entries since notes plan PR 1, task 1.2 (2026-12-08,
+  `20261211000000_add_descriptions`, in the `last` group too: eight nullable `TEXT`
+  columns and one backfill `UPDATE` of `"Item"."description"` from `"Item"."note"`). So
+  the fourth `migrate deploy` now applies thirteen migrations. No P2022 trap: every Prisma
+  read of the eight models before the last deploy already has a `select` (checked by hand
+  on 2026-12-08: the reads in `assertHouseholdsBackfill`, `assertLocationMigrationsBeforeDrop`,
+  `seedBetweenDeploys`, `assertDropUserScope` and the `seed*` steps), and the new items are
+  written with raw SQL. The SQL is the output of `prisma migrate diff
+  --from-schema-datamodel <the schema before> --to-schema-datamodel prisma/schema.prisma
+  --script`, plus the backfill and the comments. **Not yet run against the test
+  database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
+  e2e:db:migrate` applied it to the local E2E database.
+  **Twenty-two** entries since notes plan PR 2, task 2.2 (2026-12-08,
+  `20261212000000_add_location_notes`, in the `last` group too: one new, empty table,
+  `"LocationNote"`, that names only `"Location"`, `"Vendor"`, `"Shelf"` and `"Recipe"`, no
+  seed step). So the fourth `migrate deploy` now applies fourteen migrations. The SQL is the
+  output of `prisma migrate diff --from-schema-datamodel <the schema before>
+  --to-schema-datamodel prisma/schema.prisma --script`, plus the comments. No P2022 trap: the
+  table is new and the four back-relations add no column. `assertLocationNotes` runs last
+  after the deploy: the 9 columns, exactly four `CASCADE` foreign keys, the UNIQUE
+  `("locationId", "targetKey")` and the three plain indexes, the `23505` and `23503`
+  refusals, and the cascades (a vendor delete takes only its own note; shelf, recipe, then
+  location take the rest). `assertHouseholdLock`'s copy of `deleteHouseholdData` gained the
+  `locationNote` line. **Not yet run against the test database**: the agent that wrote it
+  may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to the local
+  E2E database.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
@@ -481,7 +540,7 @@ than trusting a number here — it said **four** when there were seven.
   old server could write between the two deploys (`seedBetweenDeploys`).
   **Count the array rather than trusting this line.** It said **four** until 2026-10-08:
   ```bash
-  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 19 since add_access_tokens (18 since add_household_stock_fresh_days, 17 since add_item_stock_last_checked_at, 16 since add_catalog_names, 15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
+  grep -o "'2026[0-9]*_[a-z_]*'" apps/server/scripts/migrationDeploys.ts | wc -l   # 20 since cart_item_times (19 since add_access_tokens, 18 since add_household_stock_fresh_days, 17 since add_item_stock_last_checked_at, 16 since add_catalog_names, 15 since add_item_stock_is_active, 14 since add_item_consumable, 13 since H7b task M.1, 12 since H6b task K.1, 11 since H6 task J.1, 10 since H5b task G.1)
   ```
   (The command was `grep -c "^  '2026" apps/server/scripts/verify-migration.ts` until G.1. It
   prints 0 now.)

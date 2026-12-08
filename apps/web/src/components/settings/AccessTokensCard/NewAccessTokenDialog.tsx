@@ -28,7 +28,7 @@ import type {
 } from '@/hooks/useAccessTokens'
 import type { HouseholdChoice } from '@/hooks/useMyHouseholds'
 import { copyText } from '@/lib/copyText'
-import { mcpEndpointUrl } from '@/lib/mcpEndpoint'
+import { claudeCodeCommand, mcpEndpointUrl } from '@/lib/mcpEndpoint'
 import { showSaveError } from '@/lib/saveError'
 
 const EXPIRY_CHOICES: AccessTokenExpiry[] = [
@@ -62,9 +62,12 @@ export interface NewAccessTokenDialogProps {
  * choice too, so the person always sees which household it reads. It starts
  * on the household the person acts in (`isActive`).
  *
- * Step 2, the token, shown ONCE: a read-only field, **Copy** (`copyText`)
- * with a polite status line, the server URL an agent connects to, and
- * **Done**. Never log the token.
+ * Step 2, the token, shown ONCE: a read-only field, **Copy token** (`copyText`)
+ * with a polite status line, the server URL an agent connects to, the
+ * Claude Code command that adds the server (`claudeCodeCommand`) with its
+ * own **Copy command** and status line, and **Done**. Only the status line
+ * of the last copy shows, so the person knows which one was copied. Never
+ * log the token.
  */
 export function NewAccessTokenDialog({
   onClose,
@@ -79,14 +82,22 @@ export function NewAccessTokenDialog({
   )
   const [busy, setBusy] = useState(false)
   const [plainToken, setPlainToken] = useState<string | null>(null)
-  const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null)
+  // What was copied last, and whether it worked.
+  const [copyState, setCopyState] = useState<{
+    what: 'token' | 'command'
+    ok: boolean
+  } | null>(null)
   const tokenRef = useRef<HTMLInputElement>(null)
+  const commandRef = useRef<HTMLTextAreaElement>(null)
   const nameId = useId()
   const expiryId = useId()
   const householdId = useId()
   const householdHelpId = useId()
   const tokenId = useId()
   const urlId = useId()
+  const commandId = useId()
+  const commandHelpId = useId()
+  const serverUrl = mcpEndpointUrl()
 
   // The person's pick, else the household they act in. The list may arrive
   // after the dialog opens, so this is read at render, not stored once.
@@ -123,7 +134,15 @@ export function NewAccessTokenDialog({
     // (see `copyText`).
     const ok = await copyText(plainToken, { from: tokenRef.current })
     if (!ok) tokenRef.current?.select()
-    setCopyState(ok ? 'copied' : 'failed')
+    setCopyState({ what: 'token', ok })
+  }
+
+  async function handleCopyCommand() {
+    if (!plainToken) return
+    const command = claudeCodeCommand(serverUrl, plainToken)
+    const ok = await copyText(command, { from: commandRef.current })
+    if (!ok) commandRef.current?.select()
+    setCopyState({ what: 'command', ok })
   }
 
   return (
@@ -155,10 +174,12 @@ export function NewAccessTokenDialog({
                   />
                   {/* An `<output>` has the role `status`, so it is announced. */}
                   <output className="block text-sm empty:hidden">
-                    {copyState === 'copied' &&
-                      t('settings.account.tokens.dialog.copied')}
-                    {copyState === 'failed' &&
-                      t('settings.account.tokens.dialog.copyFailed')}
+                    {copyState?.what === 'token' &&
+                      t(
+                        copyState.ok
+                          ? 'settings.account.tokens.dialog.copied'
+                          : 'settings.account.tokens.dialog.copyFailed',
+                      )}
                   </output>
                 </div>
                 <div className="space-y-2">
@@ -168,10 +189,53 @@ export function NewAccessTokenDialog({
                   <Input
                     id={urlId}
                     readOnly
-                    value={mcpEndpointUrl()}
+                    value={serverUrl}
                     className="font-mono text-xs"
                     onFocus={(e) => e.currentTarget.select()}
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={commandId}>
+                    {t('settings.account.tokens.dialog.commandLabel')}
+                  </Label>
+                  {/* A text area, so the long command wraps at phone width.
+                      The value is one line: no line break inside it. It
+                      grows to fit where the browser supports
+                      `field-sizing`; else it has 5 rows. */}
+                  <textarea
+                    id={commandId}
+                    ref={commandRef}
+                    readOnly
+                    rows={5}
+                    value={claudeCodeCommand(serverUrl, plainToken)}
+                    aria-describedby={commandHelpId}
+                    className="flex w-full resize-none field-sizing-content
+                      wrap-anywhere rounded-sm border border-accessory bg-background-surface px-2 py-1
+                      font-mono text-xs"
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                  <p
+                    id={commandHelpId}
+                    className="text-sm text-foreground-muted"
+                  >
+                    {t('settings.account.tokens.dialog.commandHelp')}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="neutral-outline"
+                    onClick={handleCopyCommand}
+                  >
+                    <Copy />
+                    {t('settings.account.tokens.dialog.copyCommand')}
+                  </Button>
+                  <output className="block text-sm empty:hidden">
+                    {copyState?.what === 'command' &&
+                      t(
+                        copyState.ok
+                          ? 'settings.account.tokens.dialog.commandCopied'
+                          : 'settings.account.tokens.dialog.commandCopyFailed',
+                      )}
+                  </output>
                 </div>
               </div>
             </DialogMain>

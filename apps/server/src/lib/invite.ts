@@ -112,9 +112,13 @@ export function alreadyMember(): GraphQLError {
  *   someone else shares is never deleted.
  * - `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`: `none` —
  *   no catalog row of any kind.
- * - `locations: { every: ... }` — every location has no stock row
- *   (`itemStocks`), no log (`inventoryLogs`), and only carts with no row
- *   (`carts: { every: { items: { none } } }`).
+ * - `description: null` — no household description (descriptions and notes
+ *   PR 1, design 6.5). A catalog description needs no key of its own: it
+ *   lives on a catalog row, and every catalog relation above is `none`.
+ * - `locations: { every: ... }` — every location has no description, no
+ *   note (`notes`, notes plan PR 2), no stock row (`itemStocks`), no log
+ *   (`inventoryLogs`), and only carts with no row (`carts: { every: { items:
+ *   { none } } }`).
  *
  * NOT checked, on purpose, so they do not keep a household: the locations
  * themselves (first sign-in makes "Home"), the person's own location roles,
@@ -123,7 +127,7 @@ export function alreadyMember(): GraphQLError {
  *
  * The relation names are those of `prisma/schema.prisma`: `Household.members`,
  * `.items`, `.tags`, `.tagTypes`, `.vendors`, `.recipes`, `.shelves`,
- * `.locations`; `Location.itemStocks`, `.inventoryLogs`, `.carts`;
+ * `.locations`; `Location.notes`, `.itemStocks`, `.inventoryLogs`, `.carts`;
  * `Cart.items`. Prisma's types refuse a wrong name, so `tsc` checks them.
  *
  * A NEW model that belongs to a household or a location must be added here,
@@ -176,6 +180,9 @@ export function emptyHouseholdWhere(
   return {
     id: { in: householdIds },
     members: { every: { userId } },
+    // Descriptions and notes PR 1 (design 6.5): a description is text a
+    // person wrote. Catalog descriptions need no key: their rows are `none`.
+    description: null,
     items: { none: {} },
     tags: { none: {} },
     tagTypes: { none: {} },
@@ -184,6 +191,9 @@ export function emptyHouseholdWhere(
     shelves: { none: {} },
     locations: {
       every: {
+        description: null,
+        // Notes plan PR 2 (design 6.5): a note is text a person wrote too.
+        notes: { none: {} },
         itemStocks: { none: {} },
         inventoryLogs: { none: {} },
         carts: { every: { items: { none: {} } } },

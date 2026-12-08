@@ -19,11 +19,12 @@
  */
 
 /**
- * What changed. The same five values as the `ChangeKind` enum in
- * `schema/live.graphql`. `CART`, `STOCK` and `LOG` are at one location;
- * `LOCATION` and `CATALOG` are household-level (`locationId: null`).
+ * What changed. The same six values as the `ChangeKind` enum in
+ * `schema/live.graphql`. `CART`, `STOCK`, `LOG` and `NOTE` (notes plan PR 2)
+ * are at one location; `LOCATION` and `CATALOG` are household-level
+ * (`locationId: null`).
  */
-export type ChangeKind = 'CART' | 'STOCK' | 'LOG' | 'LOCATION' | 'CATALOG'
+export type ChangeKind = 'CART' | 'STOCK' | 'LOG' | 'LOCATION' | 'CATALOG' | 'NOTE'
 
 /** One change. */
 export type ChangeEvent = {

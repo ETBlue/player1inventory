@@ -63,7 +63,10 @@ export const HouseholdsLoading: Story = {
   args: { households: undefined },
 }
 
-/** After Create: the token, shown once, with Copy and the server URL. */
+/**
+ * After Create: the token, shown once, with Copy, the server URL, and the
+ * Claude Code command with its own Copy command.
+ */
 export const TokenShownOnce: Story = {
   play: async () => {
     const user = userEvent.setup()
@@ -74,5 +77,6 @@ export const TokenShownOnce: Story = {
     )
     await user.click(screen.getByRole('button', { name: /^(Create|建立)$/ }))
     await screen.findByLabelText(/^(Your token|你的權杖)$/)
+    await screen.findByLabelText(/^(Claude Code command|Claude Code 指令)$/)
   },
 }

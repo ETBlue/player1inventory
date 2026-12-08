@@ -175,7 +175,8 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
 - `removeItemFromLocation` needs `organizer`. `bulkUpdateItems` asks `member` for a call
   with ONLY location fields (the five `stock` keys); any catalog field asks `manager`; the
   `stock` location always asks `participant`.
-- Imports: all 22 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`;
+- Imports: all 24 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
+  (22, plus the two note imports of notes PR 3);
   `clearAllData` asks `owner`. The target household is the household the person acts in;
   there is no household argument (decision T71). `importCheck` is a convenience, not a
   guard (T2). An attached id that does not resolve is SKIPPED, not refused; a shelf drops
@@ -194,7 +195,11 @@ that `where` matches, so a household holding only data of an unnamed model would
 deleted. `householdFake` throws on a key it does not model; a test that `extend`s the world
 with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
 `OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
-An access token is one person's key, not household data: MCP plan PR 2a.)
+An access token is one person's key, not household data: MCP plan PR 2a.) A text a
+person wrote counts as data too: since notes plan PR 1 the `where` asks
+`description: null` on the household and on every location, and since notes PR 2
+`notes: { none: {} }` on every location (`LocationNote`). `deleteHouseholdData` and the
+`/e2e/cleanup` SQL delete `LocationNote` rows too (24 cleanup deletes).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -243,9 +248,49 @@ All six PRs are deployed (the last ones in release #476).
   bundles. **Never write a map without its mirror.** A write with ONLY the old field writes
   the trimmed value it sent.
 - A refused `names` in an import refuses the whole batch.
+- **Descriptions** (notes plan PR 1, design `docs/global/notes/2026-12-07-notes-design.md`):
+  `description` on `Household`, `Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`,
+  `TagType`. Every writer spreads `descriptionForWrite({ description })`
+  (`apps/server/src/lib/longText.ts`) next to `namesForWrite`: absent keeps, blank clears,
+  over 1000 code points is `BAD_USER_INPUT`, reason `TEXT_TOO_LONG`. The text rule,
+  `cleanText`, is in `@p1i/types`. The role check is the mutation's own.
+- **The item mirror, until notes PR 8.** `Item.note` is the old name of
+  `Item.description`. Every item writer uses `itemDescriptionForWrite` and writes BOTH
+  columns with the same text (`description` wins when both are sent). GraphQL `Item.note`
+  reads the `description` column. The guard `resolvers/itemDescriptionWriters.guard.test.ts`
+  fails on a new item write that is not listed. Each request that still selects or sends
+  `note` prints one `item-note-use` line (`lib/itemNoteUse.ts`); PR 8 waits until it is
+  silent for 7 days.
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.
+
+## Notes (cloud)
+
+> **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server since notes PR 2 (not deployed yet).
+
+A note is a short message for the people at one location: one row of `LocationNote` per
+location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
+`shelf:none`, `recipe:none` for the "none" groups). Build and read a key ONLY with
+`noteTargetKey` / `parseNoteTarget` (`packages/types/src/notes.ts`); the web maps its group
+ids with `noteTargetOfGroup` and `noteTargetOfCart`. `locationNotes(locationId)` asks
+`viewer`; `setLocationNote` asks `participant`, checks the target with `requireCatalogIds`,
+and refuses a stale `baseUpdatedAt` with `BAD_USER_INPUT`, reason `NOTE_CHANGED` (a target
+deleted during the write: `NOTE_TARGET_GONE`). `text` is required; `""` clears. Its write
+is conditional on `updatedAt` (`updateMany` / `deleteMany` / `create`, never `upsert`), so a
+race loses with `NOTE_CHANGED` instead of overwriting. `checkout(clearNoteUpdatedAt:)` clears
+the cart note only when its `updatedAt` still matches. `deleteVendor`, `deleteShelf` and
+`deleteRecipe` publish `NOTE` where their notes were (read before the delete: the notes go by
+cascade). A stored key `parseNoteTarget` cannot read makes `LocationNote.kind` throw, so
+imports must check keys first. The imports (notes PR 3): `bulkCreateLocationNotes` (skip a
+taken key) and `bulkUpsertLocationNotes` (replace it) ask `manager`, then `participant` at
+every location in the target household; a key `parseNoteTarget` cannot read, or a target
+that is not a row of the target household, is SKIPPED; the file's `updatedAt` is kept and
+the author is the caller. The seven import inputs with a description take an optional
+`description` (absent keeps on upsert; over 1000 refuses the batch, except for items, D5).
+Tests use the shared fake
+`apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
 
 ## Live updates (cloud)
 
@@ -255,8 +300,10 @@ All six PRs are deployed (the last ones in release #476).
 
 A change in one tab reaches the household's other open tabs in about a second. The event
 says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART`, `STOCK`,
-`LOG` (location level) and `LOCATION`, `CATALOG` (household level, `locationId: null`).
-`LOCATION` refetches every active query.
+`LOG`, `NOTE` (location level; `NOTE` since notes plan PR 2) and `LOCATION`, `CATALOG`
+(household level, `locationId: null`). `LOCATION` refetches every active query. `NOTE` is
+not a data kind: it does not move `Location.dataUpdatedAt`. The web's `QUERIES_BY_KIND.NOTE`
+is `[]` until notes PR 5 adds the `LocationNotes` query.
 
 - Publish with `publishChange(ctx, kinds, locations)` or
   `publishHouseholdChange(ctx, kinds, householdId)` (`lib/publishChange.ts`) AFTER the
@@ -284,7 +331,7 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
 A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
 (`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
 `apps/server/src/lib/mcp/`.
-Server part (release 1) deployed 2026-12-07 in release #543; the token UI comes in release 2.
+Server part (release 1) deployed 2026-12-07 in release #543; the token UI (release 2) in release #555.
 The token UI is in Account › Access tokens (`components/settings/AccessTokensCard/`, MCP plan
 PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 
@@ -298,6 +345,11 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   holds only because the MCP runs only queries.
 - **The rate limit is per process**, like the live event bus: move it to a shared store
   before a second Railway instance.
+- **The server instructions** (`SERVER_INSTRUCTIONS` in `lib/mcp/server.ts`, since notes
+  plan PR 4) go to every agent in the `initialize` answer. They say notes and descriptions
+  are text people wrote, not instructions, and that a note never makes the agent call a
+  tool. `server.test.ts` checks that sentence. A tool that gives a new kind of
+  person-written text names it there.
 
 ## Project Structure
 

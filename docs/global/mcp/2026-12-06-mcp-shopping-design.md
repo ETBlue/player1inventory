@@ -898,6 +898,24 @@ Rules:
 - `fresh` = `!isStockStale(lastCheckedAt, freshWithinHours / 24, now)`.
 - Order: not fresh last; inside, by name in English, then id. The agent sorts as it likes.
 
+> **Note, 2026-12-07 (after release #555, branch `feature/mcp-cart-detail`).** Two fields
+> were added after an agent tested the tools. Nothing was renamed or removed.
+>
+> - `get_shopping_needs` lines: `carts: [{ vendor, quantity }]` says which carts hold
+>   `inCart`. With `vendorId`, an item in `lowSoldHereNotInCart` could show `inCart: 1`
+>   because the 1 was in ANOTHER vendor's cart, and the agent could not tell.
+> - `get_carts` and `get_shopping_needs` lines: `packageSize: { amount, unit } | null`.
+>
+> The shapes and rules: `2026-12-07-mcp-endpoint-as-built.md`, *Added after release 2*.
+
+> **Note, 2026-12-07, later (branch `feature/mcp-cart-added-by`).** The owner fills carts
+> for another member, whose agent reads them. `get_carts` lines and `get_shopping_needs`'
+> `carts` entries now say who added the row and when: `addedBy: { id, name, deleted } |
+> null`, `addedAt` and `updatedAt` (ISO 8601). A null time means the row is older than the
+> new `CartItem` columns (migration `20261210000000_cart_item_times`, no backfill). This
+> needed a migration and three additive `CartItem` fields in GraphQL, so it ships as a
+> server release. Details: the as-built doc, same section.
+
 **The shared rule.** Today `getStockStatus`, `isEmptyStock` and `isLowStock` live in
 `apps/web/src/lib/quantityUtils.ts`. The server cannot import the web. PR 1 moves
 `getStockStatus` to `packages/types/src/quantity.ts` (next to `getCurrentQuantity`) and

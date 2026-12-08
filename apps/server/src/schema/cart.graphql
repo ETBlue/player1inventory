@@ -2,7 +2,7 @@
 A shopping cart, one per (location, vendor).
 
 Since PR 3b the id is `${locationId}:${vendorId | 'no-vendor'}`, the same shape
-local mode uses (`cartIdFor` in packages/types/src/index.ts). The id is a
+local mode uses (`cartIdFor` in packages/types/src/cartId.ts). The id is a
 cross-mode wire contract — backups round-trip by id — so it is denormalized on
 purpose alongside the `locationId` column the server queries by.
 """
@@ -16,6 +16,25 @@ type CartItem {
   cartId: ID!
   itemId: ID!
   quantity: Int!
+  """
+  The person who added the row ("added by", `CartItem.userId`). A later add
+  by another person merges into the row and does not change it. Null when
+  the person's `User` row is gone. Anyone who may read the cart may see the
+  name: everyone with a role on the location is in the household, whose
+  member list already shows names. Added 2026-12-07 for the MCP `get_carts`
+  tool; the web does not select it yet.
+  """
+  addedBy: PersonRef
+  """
+  When the row was made, ISO 8601. Null for a row older than 2026-12-07
+  (the cart_item_times migration): the time is unknown.
+  """
+  addedAt: String
+  """
+  When the row last changed (made, added to, amount changed, imported), ISO
+  8601. Null for a row not written since 2026-12-07: the time is unknown.
+  """
+  updatedAt: String
 }
 
 """
@@ -127,6 +146,14 @@ extend type Mutation {
   `items` must list exactly the rows being bought, with the amounts the screen
   showed. If the cart changed, the checkout is refused with `CART_CHANGED` and
   nothing is written. See `CheckoutItemInput` above.
+
+  `note` is the INVENTORY LOG note. It is not the cart note.
+
+  `clearNoteUpdatedAt` clears the cart note (the location × vendor note,
+  notes design 2026-12-07, decision L11): send the `updatedAt` of the note the
+  dialog showed. The note is deleted in the same transaction only when its
+  `updatedAt` still equals it. A note changed after the dialog opened is
+  kept, with no error. Left out: the note stays (the default).
   """
   checkout(
     cartId: ID!
@@ -134,6 +161,7 @@ extend type Mutation {
     note: String
     logKey: String
     logParams: JSON
+    clearNoteUpdatedAt: String
   ): Cart!
 
   "Empty one cart, pinned items included. The cart id names the location."

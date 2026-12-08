@@ -136,10 +136,20 @@ async function myOfferAfterLock(
 export function householdAnswer(row: {
   id: string
   name: string
+  // Required, so every answer reads the column: a missing one would answer
+  // null and overwrite the description in the web cache (descriptions and
+  // notes, D1).
+  description: string | null
   role: Household['role']
   stockFreshDays: number
 }): Household {
-  return { id: row.id, name: row.name, role: row.role, stockFreshDays: row.stockFreshDays } as Household
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    role: row.role,
+    stockFreshDays: row.stockFreshDays,
+  } as Household
 }
 
 export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Household'> = {
@@ -286,7 +296,7 @@ export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
         const saved = await tx.household.update({
           where: { id: householdId },
           data: { ownerId: callerId, ownerGoneAt: null },
-          select: { id: true, name: true, stockFreshDays: true },
+          select: { id: true, name: true, description: true, stockFreshDays: true },
         })
         // Every offer of the household goes: the first accept wins.
         await tx.ownershipOffer.deleteMany({ where: { householdId } })

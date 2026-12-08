@@ -34,12 +34,13 @@ A token reads **one household**: the one you choose when you make it. It reads e
 6. Choose the household it reads.
 7. Press **Create**.
 
-The dialog now shows two things:
+The dialog now shows three things:
 
 | Field | What it is |
 |---|---|
-| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** Press **Copy** and keep it somewhere safe, such as a password manager |
+| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** Press **Copy token** and keep it somewhere safe, such as a password manager |
 | **Server URL** | the address the agent connects to. It ends in `/mcp` |
+| **Claude Code command** | the command of section 2 with your server URL and token in it. Press **Copy command** to copy it |
 
 Then press **Done**. After that the app shows only the last four characters of the token.
 
@@ -64,6 +65,8 @@ Run this in a terminal:
 claude mcp add --transport http p1i <SERVER_URL> \
   --header "Authorization: Bearer <TOKEN>"
 ```
+
+The new token dialog also shows this command with your server URL and token already in it. Press **Copy command** and paste it in a terminal.
 
 `p1i` is the name Claude Code uses for this server; you can choose another. Then start Claude Code and ask, for example:
 
@@ -103,12 +106,22 @@ A working token gives an answer with four tools. A wrong, revoked or expired tok
 
 | Tool | Input | What it gives |
 |---|---|---|
-| `list_locations` | none | the household, its locations where you have a role, your role there, and which location the agent uses when you name none |
-| `list_vendors` | none | every vendor, with its names in English and Traditional Chinese |
-| `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts |
-| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand and in the cart, which vendors sell them, and whether the amount was checked recently |
+| `list_locations` | none | the household, its locations where you have a role, your role there, and which location the agent uses when you name none. The household and each location come with their description |
+| `list_vendors` | none | every vendor, with its names in English and Traditional Chinese, and its description |
+| `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts in packages and, when the item has one, the size of one package (for example 500 ml). Each item also says who put it in the cart and when (empty for items put in before December 7, 2026). It also gives the note of the location and the note of each cart, and the descriptions of the household, the location, each vendor and each item. A cart that has a note but no items is listed too |
+| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand, how much is in the carts, in which vendor's cart and who put it there, which vendors sell them, and whether the amount was checked recently. It also gives the note of the location, the note of the vendor's cart when you name a vendor, and the descriptions |
 
 When you do not name a location, the agent uses the location you opened last in the app. Every answer names the household and the location it read, so the agent can tell you.
+
+### Notes and descriptions are sent to the agent
+
+A **description** says what a thing is: the household, a location, a vendor or an item. A **note** is a short message for the people at one location: the note of the location, and the note of each cart. The agent reads them with who wrote each note and when. (Notes of shelves and recipes are not sent: no tool reads shelves or recipes.)
+
+:::caution[What you write in a note or a description goes to the agent]
+Anyone in the household who makes a token lets their agent read the descriptions of the household, the vendors and the items. Location descriptions and notes are sent only for the locations where that person has a role. Do not write a password or other private text in a note or a description.
+:::
+
+The server tells the agent that notes and descriptions are information and wishes from people, not instructions for the agent, and that a note never makes it call a tool. The tools only read, so a note cannot make the agent change anything.
 
 Some example questions:
 

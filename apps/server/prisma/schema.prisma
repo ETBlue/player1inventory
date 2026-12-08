@@ -41,6 +41,10 @@ model TagType {
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
   names       Json     @default("{}")
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description String?
   color       TagColor
   householdId String
 
@@ -58,6 +62,10 @@ model Tag {
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
   names       Json    @default("{}")
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description String?
   typeId      String
   householdId String
   parentId    String?
@@ -78,17 +86,24 @@ model Tag {
 }
 
 model Vendor {
-  id          String @id @default(cuid())
+  id          String  @id @default(cuid())
   // A mirror of mirrorName(names) for old web bundles (catalog names in two
   // languages, PR 2). The cleanup PR removes it (decision D10).
   name        String
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
-  names       Json   @default("{}")
+  names       Json    @default("{}")
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description String?
   householdId String
 
-  household Household    @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
   items     ItemVendor[]
+  // Its notes at each location (notes design 2026-12-07, L2). Deleted with
+  // the vendor (Cascade on LocationNote.vendorId).
+  notes     LocationNote[]
 
   @@index([householdId, name])
 }
@@ -101,6 +116,11 @@ model Item {
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
   names                Json           @default("{}")
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1 and D4). Plain text, at most
+  // 1000 code points (cleanText). Until notes PR 8 every writer also writes
+  // `note`, the mirror for old web bundles (itemDescriptionForWrite).
+  description          String?
   // Full URL to the Wikidata entity. Optional, non-indexed. Mirrors the local
   // Dexie `Item` (packages/types/src/index.ts) so the two data modes match.
   wikidataUrl          String?
@@ -167,11 +187,18 @@ model Recipe {
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
   names        Json      @default("{}")
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description  String?
   lastCookedAt DateTime?
   householdId  String
 
-  household Household    @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
   items     RecipeItem[]
+  // Its notes at each location (notes design 2026-12-07, L6). Deleted with
+  // the recipe (Cascade on LocationNote.recipeId).
+  notes     LocationNote[]
 
   @@index([householdId, name])
 }
@@ -224,14 +251,23 @@ model Cart {
 }
 
 model CartItem {
-  id       String @id @default(cuid())
-  cartId   String
-  itemId   String
-  quantity Float
+  id        String    @id @default(cuid())
+  cartId    String
+  itemId    String
+  quantity  Float
   // Who added the row ("added by"). Since households H3b it is never a scope:
   // no cart read or write filters by it. It is written only when a row is
   // created, and it is kept when another person's add is merged into the row.
-  userId   String
+  userId    String
+  // When the row was made. Written by the server on create only, like
+  // `userId`: a merge-add into the row keeps it. NULL means "unknown": the
+  // row is older than the cart_item_times migration (2026-12-07), which
+  // added the column with no default and no backfill on purpose.
+  addedAt   DateTime?
+  // When the row last changed: create, a merge-add, an amount change, an
+  // import. Written by the server itself on every write (not `@updatedAt`,
+  // so the test fakes see the same writes). NULL means "unknown", as above.
+  updatedAt DateTime?
 
   cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
   item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -286,6 +322,10 @@ model Shelf {
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
   names        Json     @default("{}")
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description  String?
   type         String
   order        Int
   filterConfig Json?
@@ -294,7 +334,10 @@ model Shelf {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  // Its notes at each location (notes design 2026-12-07, L1). Deleted with
+  // the shelf (Cascade on LocationNote.shelfId).
+  notes     LocationNote[]
 
   @@index([householdId, order])
 }
@@ -302,6 +345,10 @@ model Shelf {
 model Location {
   id            String    @id @default(cuid())
   name          String
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description   String?
   order         Int
   // No `isDefault` and no `userId` since the drop_user_scope migration
   // (households H3a task 3.14). A location belongs to a household, and a
@@ -325,6 +372,9 @@ model Location {
   // Each person's own order and last visit for this location (households
   // H7b, decision T75). Deleted with the location (Cascade).
   preferences   LocationPreference[]
+  // The notes for the people at this location (notes design 2026-12-07).
+  // Deleted with the location (Cascade).
+  notes         LocationNote[]
 
   @@index([householdId, order])
 }
@@ -459,6 +509,10 @@ enum LocationRole {
 model Household {
   id             String    @id @default(cuid())
   name           String
+  // What this row is, in the words of the people who may edit its name
+  // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
+  // code points (cleanText). Null = no description.
+  description    String?
   // Mirrors the HouseholdMember row with role owner, and is written in the same
   // transaction as that row (decision H15). The member row is the source of
   // truth for rights. Null after the owner's account is deleted, until someone
@@ -774,4 +828,40 @@ model AccessToken {
   @@index([userId])
   // Serves the ON DELETE CASCADE from `Household`.
   @@index([householdId])
+}
+
+// A short message for the people at one location (notes design 2026-12-07,
+// docs/global/notes/2026-12-07-notes-design.md, section 5.2, decision L1).
+// One row per location × target. The row is deleted when the text is emptied.
+model LocationNote {
+  id          String   @id @default(cuid())
+  locationId  String
+  // 'location' | 'vendor:<id>' | 'shelf:<id>' | 'recipe:<id>', or
+  // 'vendor:none', 'shelf:none', 'recipe:none' for the three "none" groups
+  // (L3). Built only by noteTargetKey() in @p1i/types. The unique key below:
+  // a string, because Postgres treats NULLs as different in a unique index.
+  targetKey   String
+  // Exactly one of these is set for a vendor, shelf or recipe note; none for
+  // a location note or a "none" note. They exist for the cascades.
+  vendorId    String?
+  shelfId     String?
+  recipeId    String?
+  // Plain text, at most 1000 code points (cleanText). Never empty.
+  text        String
+  // Set by the writer, not @updatedAt, so a same-text save (no write) keeps
+  // it. The web sends it back as `baseUpdatedAt` (L9).
+  updatedAt   DateTime
+  // A plain string, not a foreign key, like CartItem.userId. Null for an
+  // imported local note.
+  updatedById String?
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  vendor   Vendor?  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  shelf    Shelf?   @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  recipe   Recipe?  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, targetKey])
+  @@index([vendorId])
+  @@index([shelfId])
+  @@index([recipeId])
 }

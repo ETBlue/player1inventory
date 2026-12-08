@@ -4,6 +4,9 @@ type TagType {
   # Every name of the row, one per language, in NAME_LANGUAGES order.
   # `name` is the mirror of this list for old web bundles.
   names: [LocalizedName!]!
+  # What this tag type is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
   color: String!
 }
 
@@ -13,6 +16,9 @@ type Tag {
   # Every name of the row, one per language, in NAME_LANGUAGES order.
   # `name` is the mirror of this list for old web bundles.
   names: [LocalizedName!]!
+  # What this tag is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
   typeId: String!
   parentId: String
 }
@@ -25,10 +31,10 @@ extend type Query {
 }
 
 extend type Mutation {
-  createTagType(name: String!, names: [LocalizedNameInput!], color: String!): TagType!
-  updateTagType(id: ID!, name: String, names: [LocalizedNameInput!], color: String): TagType!
+  createTagType(name: String!, names: [LocalizedNameInput!], color: String!, description: String): TagType!
+  updateTagType(id: ID!, name: String, names: [LocalizedNameInput!], color: String, description: String): TagType!
   deleteTagType(id: ID!): Boolean!
-  createTag(name: String!, names: [LocalizedNameInput!], typeId: String!, parentId: String): Tag!
-  updateTag(id: ID!, name: String, names: [LocalizedNameInput!], typeId: String, parentId: String): Tag!
+  createTag(name: String!, names: [LocalizedNameInput!], typeId: String!, parentId: String, description: String): Tag!
+  updateTag(id: ID!, name: String, names: [LocalizedNameInput!], typeId: String, parentId: String, description: String): Tag!
   deleteTag(id: ID!, deleteChildren: Boolean): Boolean!
 }

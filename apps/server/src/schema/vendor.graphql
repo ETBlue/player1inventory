@@ -4,6 +4,9 @@ type Vendor {
   # Every name of the row, one per language, in NAME_LANGUAGES order.
   # `name` is the mirror of this list for old web bundles.
   names: [LocalizedName!]!
+  # What this vendor is (design 2026-12-07, descriptions and notes, D1). Plain
+  # text, at most 1000 code points. Null = no description.
+  description: String
 }
 
 extend type Query {
@@ -30,7 +33,7 @@ extend type Mutation {
   location must still be one the caller has a role on. An old web bundle
   always sends it, so the change is backwards compatible.
   """
-  createVendor(name: String!, names: [LocalizedNameInput!], locationId: ID): Vendor!
-  updateVendor(id: ID!, name: String, names: [LocalizedNameInput!]): Vendor!
+  createVendor(name: String!, names: [LocalizedNameInput!], locationId: ID, description: String): Vendor!
+  updateVendor(id: ID!, name: String, names: [LocalizedNameInput!], description: String): Vendor!
   deleteVendor(id: ID!): Boolean!
 }

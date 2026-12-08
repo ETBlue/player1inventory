@@ -96,6 +96,9 @@ export interface FakeLocation {
   // Nullable (households H7b, decision T79). `publishChange` sets it when a
   // location's stock, carts or logs change. A created row starts with null.
   dataUpdatedAt?: Date | null
+  // Nullable (descriptions and notes PR 1, design D1). A created row with no
+  // description starts with null, as in Postgres.
+  description?: string | null
 }
 
 export interface FakeStock {
@@ -208,6 +211,9 @@ export class UnknownLocationColumnError extends Error {
 const LOCATION_COLUMNS = new Set([
   'id',
   'name',
+  // Descriptions and notes PR 1 (design D1): createLocation and
+  // updateLocation write it.
+  'description',
   'order',
   'householdId',
   'createdAt',
@@ -627,6 +633,7 @@ export function createStockFake() {
       createdAt: (data.createdAt as Date | undefined) ?? now,
       updatedAt: (data.updatedAt as Date | undefined) ?? now,
       dataUpdatedAt: (data.dataUpdatedAt as Date | null | undefined) ?? null,
+      description: (data.description as string | null | undefined) ?? null,
     }
     state.locations.push(row)
     return row
@@ -650,6 +657,7 @@ export function createStockFake() {
     if ('createdAt' in data) row.createdAt = data.createdAt as Date
     if ('updatedAt' in data) row.updatedAt = data.updatedAt as Date
     if ('dataUpdatedAt' in data) row.dataUpdatedAt = data.dataUpdatedAt as Date | null
+    if ('description' in data) row.description = data.description as string | null
     return row
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ItemQueryRow } from '../shared.js'
+import type { ItemQueryRow, NoteQueryRow } from '../shared.js'
 import { type ShoppingData, shapeShoppingNeeds, type StockQueryRow } from './getShoppingNeeds.js'
 
 // `get_shopping_needs` (MCP plan PR 2b, task 2b.5; design 9.5).
@@ -103,11 +103,20 @@ function data(): ShoppingData {
       allCarts: [{ id: 'loc_home:costco' }, { id: 'loc_office:costco' }, { id: 'loc_home:no-vendor' }],
       allCartItems: [
         { id: 'c1', cartId: 'loc_home:costco', itemId: 'tea', quantity: 1 },
-        { id: 'c2', cartId: 'loc_home:no-vendor', itemId: 'milk', quantity: 2 },
+        {
+          id: 'c2',
+          cartId: 'loc_home:no-vendor',
+          itemId: 'milk',
+          quantity: 2,
+          addedAt: '2026-12-07T09:00:00.000Z',
+          updatedAt: '2026-12-07T10:00:00.000Z',
+          addedBy: { userId: 'user_mia', displayName: 'Mia', deleted: false },
+        },
         // Another location's cart: not counted in `inCart` here.
         { id: 'c3', cartId: 'loc_office:costco', itemId: 'milk', quantity: 7 },
       ],
     },
+    notes: [],
   }
 }
 
@@ -115,7 +124,7 @@ describe('get_shopping_needs, without vendorId', () => {
   it('lists the items low here, by the app stock rules', () => {
     const answer = shapeShoppingNeeds(data(), {}, NOW)
     if (!('needs' in answer)) throw new Error('expected the needs answer')
-    expect(answer.location).toEqual({ id: 'loc_home', name: 'Home' })
+    expect(answer.location).toEqual({ id: 'loc_home', name: 'Home', description: null })
     expect(answer.freshWithinHours).toBe(24)
     expect(answer.needs.map((n) => [n.itemId, n.status])).toEqual([
       ['eggs', 'at_refill'],
@@ -131,6 +140,7 @@ describe('get_shopping_needs, without vendorId', () => {
     expect(answer.needs.find((n) => n.itemId === 'milk')).toEqual({
       itemId: 'milk',
       names: { en: 'Milk' },
+      description: null,
       status: 'below_refill',
       onHand: 0,
       refillThreshold: 1,
@@ -138,6 +148,16 @@ describe('get_shopping_needs, without vendorId', () => {
       unit: { en: 'pack', tw: '包' },
       // Only this location's carts: 2, not 2 + 7.
       inCart: 2,
+      carts: [
+        {
+          vendor: null,
+          quantity: 2,
+          addedBy: { id: 'user_mia', name: 'Mia', deleted: false },
+          addedAt: '2026-12-07T09:00:00.000Z',
+          updatedAt: '2026-12-07T10:00:00.000Z',
+        },
+      ],
+      packageSize: null,
       vendors: [{ id: 'costco', names: { en: 'Costco' } }],
       lastCheckedAt: '2026-12-07T11:00:00.000Z',
       fresh: true,
@@ -209,7 +229,7 @@ describe('get_shopping_needs, with vendorId', () => {
   it('gives the three groups and leaves out items sold only elsewhere', () => {
     const answer = shapeShoppingNeeds(data(), { vendorId: 'costco' }, NOW)
     if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
-    expect(answer.vendor).toEqual({ id: 'costco', names: { en: 'Costco' } })
+    expect(answer.vendor).toEqual({ id: 'costco', names: { en: 'Costco' }, description: null })
     // tea is not low, but it is in the costco cart here: status ok
     expect(answer.inThisCart.map((n) => [n.itemId, n.status])).toEqual([['tea', 'ok']])
     expect(answer.lowSoldHereNotInCart.map((n) => n.itemId)).toEqual(['flour', 'milk'])
@@ -219,9 +239,150 @@ describe('get_shopping_needs, with vendorId', () => {
     expect(all.map((n) => n.itemId)).not.toContain('rice')
   })
 
+  it('says which carts hold inCart, so an item low here but in ANOTHER cart is not a puzzle', () => {
+    // `soy` is low and sold at costco. At loc_home it is in the pxmart cart
+    // (1), the "No vendor" cart (2), the aeon cart (3), split over two rows
+    // of the aeon cart, and PINNED at 0 in the costco cart. At the office it
+    // is in a cart of 9. So:
+    // - it is NOT in this (costco) cart: the pinned row does not count;
+    // - inCart = 1 + 2 + 3 = 6 (the 9 at the office does not count);
+    // - carts lists pxmart, aeon and "No vendor", never costco.
+    // Order: by English vendor name. `zz_aeon` is named "Aeon" and `pxmart`
+    // has only the name 全聯, so by name aeon comes first and by id pxmart
+    // does. "No vendor" is last.
+    const d = data()
+    d.vendors.push({ id: 'zz_aeon', names: [{ lang: 'en', value: 'Aeon' }] })
+    d.items.push(item('soy', ['costco']))
+    d.stocks.push(stock('soy', 0, 1))
+    d.carts.allCarts.push({ id: 'loc_home:pxmart' }, { id: 'loc_home:zz_aeon' })
+    d.carts.allCartItems.push(
+      { id: 's1', cartId: 'loc_home:pxmart', itemId: 'soy', quantity: 1 },
+      { id: 's2', cartId: 'loc_home:no-vendor', itemId: 'soy', quantity: 2 },
+      { id: 's3', cartId: 'loc_home:zz_aeon', itemId: 'soy', quantity: 1 },
+      { id: 's4', cartId: 'loc_home:zz_aeon', itemId: 'soy', quantity: 2 },
+      { id: 's5', cartId: 'loc_home:costco', itemId: 'soy', quantity: 0 },
+      { id: 's6', cartId: 'loc_office:costco', itemId: 'soy', quantity: 9 },
+    )
+    const answer = shapeShoppingNeeds(d, { vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    expect(answer.inThisCart.map((n) => n.itemId)).toEqual(['tea'])
+    const soy = answer.lowSoldHereNotInCart.find((n) => n.itemId === 'soy')
+    expect(soy?.inCart).toBe(6)
+    // The rows have no times and no "added by": every entry says null.
+    const none = { addedBy: null, addedAt: null, updatedAt: null }
+    expect(soy?.carts).toEqual([
+      { vendor: { id: 'zz_aeon', names: { en: 'Aeon' } }, quantity: 3, ...none },
+      { vendor: { id: 'pxmart', names: { tw: '全聯' } }, quantity: 1, ...none },
+      { vendor: null, quantity: 2, ...none },
+    ])
+    // The sum of carts is inCart, for every line.
+    for (const line of [...answer.inThisCart, ...answer.lowSoldHereNotInCart, ...answer.lowNoVendorSet]) {
+      expect(line.carts.reduce((sum, c) => sum + c.quantity, 0)).toBe(line.inCart)
+    }
+    // tea is in this cart: its carts name costco.
+    expect(answer.inThisCart[0]?.carts).toEqual([
+      { vendor: { id: 'costco', names: { en: 'Costco' } }, quantity: 1, ...none },
+    ])
+    // eggs is in no cart: an empty array.
+    expect(answer.lowNoVendorSet[0]?.carts).toEqual([])
+  })
+
+  it('gives the package size when the item has an amount per package and a measurement unit', () => {
+    const answer = shapeShoppingNeeds(data(), {}, NOW)
+    if (!('needs' in answer)) throw new Error('expected the needs answer')
+    const sizes = Object.fromEntries(answer.needs.map((n) => [n.itemId, n.packageSize]))
+    expect(sizes).toEqual({
+      eggs: null,
+      flour: { amount: 500, unit: { en: 'g', tw: '克' } },
+      milk: null,
+      rice: null,
+    })
+  })
+
   it('refuses an unknown vendor id', () => {
     expect(() => shapeShoppingNeeds(data(), { vendorId: 'nope' }, NOW)).toThrow(
       'No vendor of this household has that id.',
     )
+  })
+})
+
+// ── NOTES AND DESCRIPTIONS (notes plan PR 4, task 4.2; design 8.2) ──
+//
+// The fixture (trap T17): each note at Home has a twin at the Office with
+// the same target, and Home has notes of other targets too (pxmart, the No
+// vendor cart, a recipe).
+
+function note(locationId: string, kind: NoteQueryRow['kind'], targetId: string | null, text: string): NoteQueryRow {
+  return {
+    locationId,
+    kind,
+    targetId,
+    text,
+    updatedAt: '2026-12-08T10:00:00.000Z',
+    updatedBy: { userId: 'user_leo', displayName: 'Leo', deleted: true },
+  }
+}
+
+function withNotes(): ShoppingData {
+  const d = data()
+  d.household.description = 'Four people, two cats'
+  d.locations[0] = { ...d.locations[0]!, description: 'The flat on 3rd floor' }
+  d.vendors[0] = { ...d.vendors[0]!, description: 'Bulk only' }
+  d.items = d.items.map((i) => (i.id === 'milk' ? { ...i, description: 'Oat milk, not cow milk' } : i))
+  d.notes = [
+    note('loc_office', 'LOCATION', null, 'Office: lights off'),
+    note('loc_office', 'VENDOR', 'costco', 'Office: Costco card'),
+    note('loc_home', 'VENDOR', 'pxmart', 'Pxmart: closed Monday'),
+    note('loc_home', 'VENDOR', null, 'No vendor: ask Leo'),
+    note('loc_home', 'RECIPE', 'costco', 'Recipe: same id as the vendor'),
+    note('loc_home', 'VENDOR', 'costco', 'Use the member card'),
+    note('loc_home', 'LOCATION', null, 'Fridge is broken'),
+  ]
+  return d
+}
+
+describe('get_shopping_needs notes and descriptions', () => {
+  it('user sees the descriptions and the location note of THIS location, without vendorId', () => {
+    const answer = shapeShoppingNeeds(withNotes(), {}, NOW)
+    if (!('needs' in answer)) throw new Error('expected the needs answer')
+    expect(answer.household).toEqual({ id: 'hh_a', name: 'The Lin home', description: 'Four people, two cats' })
+    expect(answer.location.description).toBe('The flat on 3rd floor')
+    expect(answer.locationNote).toEqual({
+      text: 'Fridge is broken',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+      updatedBy: { id: 'user_leo', name: 'Leo', deleted: true },
+    })
+    expect(answer.needs.find((n) => n.itemId === 'milk')?.description).toBe('Oat milk, not cow milk')
+    // No cart note without vendorId
+    expect(Object.keys(answer)).not.toContain('cartNote')
+  })
+
+  it('user sees the cart note of the asked vendor at THIS location, and its description', () => {
+    const answer = shapeShoppingNeeds(withNotes(), { vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    expect(answer.vendor).toEqual({ id: 'costco', names: { en: 'Costco' }, description: 'Bulk only' })
+    expect(answer.cartNote?.text).toBe('Use the member card')
+    expect(answer.locationNote?.text).toBe('Fridge is broken')
+  })
+
+  it('reads the Office notes when asked for the Office', () => {
+    const d = withNotes()
+    d.stocks = []
+    const answer = shapeShoppingNeeds(d, { locationId: 'loc_office', vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    expect(answer.locationNote?.text).toBe('Office: lights off')
+    expect(answer.cartNote?.text).toBe('Office: Costco card')
+  })
+
+  it('gives null notes where none is written', () => {
+    const answer = shapeShoppingNeeds(withNotes(), { locationId: 'loc_home', vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    const d = withNotes()
+    d.notes = d.notes.filter((n) => n.locationId !== 'loc_home')
+    const empty = shapeShoppingNeeds(d, { vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in empty)) throw new Error('expected the vendor answer')
+    expect(answer.cartNote).not.toBeNull()
+    expect(empty.cartNote).toBeNull()
+    expect(empty.locationNote).toBeNull()
   })
 })

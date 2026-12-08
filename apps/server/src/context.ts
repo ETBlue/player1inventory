@@ -116,6 +116,33 @@ export interface RequestCache {
    * mutation is seen.
    */
   locationPreferences?: Promise<Map<string, LocationPreferenceValues>>
+  /**
+   * Account names asked for by field resolvers (`CartItem.addedBy`), by user
+   * id, plus the batch still collecting ids. Set by `accountNameOf`
+   * (lib/accountNameBatch.ts), so a list of N cart rows reads `User` once,
+   * not N times. Not cleared between mutation fields: a name does not change
+   * inside one request.
+   */
+  accountNames?: AccountNameCache
+  /**
+   * True once this request printed its `item-note-use` line
+   * (`logItemNoteUse`, lib/itemNoteUse.ts, notes plan PR 1). Not cleared
+   * between mutation fields: one line per request.
+   */
+  itemNoteUseLogged?: boolean
+}
+
+/** See `RequestCache.accountNames`. */
+export interface AccountNameCache {
+  byId: Map<string, Promise<AccountNameValues | undefined>>
+  /** The batch still collecting ids. Undefined once it is sent. */
+  batch?: { ids: Set<string>; read: Promise<Map<string, AccountNameValues>> }
+}
+
+/** A person's stored name, and whether the account is deleted (`AccountName` in lib/household.ts). */
+export interface AccountNameValues {
+  displayName: string
+  deleted: boolean
 }
 
 /** The values of one `LocationPreference` row the resolvers read. */

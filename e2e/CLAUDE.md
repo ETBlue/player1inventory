@@ -625,7 +625,9 @@ specs below run against real Postgres.
 ## `cleanup-endpoint.spec.ts` — the behavioural guard on `/e2e/cleanup`
 
 `e2e/tests/cleanup-endpoint.spec.ts` (added 2026-09-25, one cloud test) seeds **one row of
-every model `/e2e/cleanup` deletes** — all 23 since MCP plan PR 2a (the access token is
+every model `/e2e/cleanup` deletes** — all 24 since notes plan PR 2 (a location note
+written by the real `setLocationNote` on Home; the count `locationNotes` must be at least 1),
+23 since MCP plan PR 2a (the access token is
 made with the real `createAccessToken` for the user's own household, and the count
 `accessTokens` must be at least 1), 22 since households H7b task M.5 (the
 preference row is written by a real `markLocationVisited` on the user's own location, and
@@ -644,11 +646,12 @@ and asserts empty. It is cloud-only and has no browser: it is in the `cloud` pro
 
 **The route now returns per-model deleted counts.** `prisma.deleteMany` already returns
 `{ count }`; `index.ts` used to throw those away and answer `{ ok: true }`. It now answers
-`{ ok: true, deleted: { inventoryLogs, cartItems, carts, itemTags, itemVendors,
+`{ ok: true, deleted: { inventoryLogs, locationNotes, cartItems, carts, itemTags, itemVendors,
 recipeItems, itemStocks, items, tags, tagTypes, vendors, recipes, shelves,
 locationMembers, locationPreferences, locations, householdInvites, householdActivities,
-ownershipOffers, accessTokens, householdMembers, households, users } }` — 23 keys since MCP
-plan PR 2a (`accessTokens`), 22 since households H7b task M.1 (`locationPreferences`; this
+ownershipOffers, accessTokens, householdMembers, households, users } }` — 24 keys since notes
+plan PR 2 (`locationNotes`, right after the logs: before every table a note points at), 23
+keys since MCP plan PR 2a (`accessTokens`), 22 since households H7b task M.1 (`locationPreferences`; this
 list left it out until PR 2a), 21 keys since households H6b task K.1, 20 since
 households H6 task J.1, 19 since households H5b task G.6, 18 since households H3a task 3.10.
 Between K.1 and K.8 the spec reported `"ownershipOffers":0` and failed, because nothing
@@ -2021,7 +2024,7 @@ Proved by mutation, each run alone in `local` and in `cloud`, restored from a co
 
 Cloud only (in `CLOUD_SPECS` and `local`'s `testIgnore`; not in `NEON_SPECS`: one write at a
 time). 4 tests: a token made in the UI answers `tools/list` on `/mcp` (`mcpCall`,
-`e2e/helpers/mcpClient.ts`), the dialog's **Server URL** is `MCP_URL`, the token is not on
+`e2e/helpers/mcpClient.ts`), the dialog's **Server URL** is `MCP_URL` and its **Claude Code command** holds that URL and the token (since 2026-12-07), the token is not on
 the page after Done, and a revoke in the UI makes `/mcp` answer `401`; axe of the card, the
 form, the one-time token step and the revoke confirm, light and dark; the phone accordion
 (390 px, dark). The token is read from the page and used only inside the test; never print

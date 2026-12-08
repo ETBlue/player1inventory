@@ -1,0 +1,71 @@
+"""
+What a location note is about (notes design 2026-12-07,
+docs/global/notes/2026-12-07-notes-design.md, decision L1): the location
+itself, or one vendor (the cart note), shelf or recipe at that location.
+"""
+enum NoteTargetKind {
+  LOCATION
+  VENDOR
+  SHELF
+  RECIPE
+}
+
+input NoteTargetInput {
+  kind: NoteTargetKind!
+  """
+  The vendor, shelf or recipe id. Null for LOCATION. For VENDOR, SHELF or
+  RECIPE, null is the "none" group (No vendor, Unsorted, Not added to recipe;
+  decision L3).
+  """
+  id: ID
+}
+
+"A short message for the people at one location (notes design 2026-12-07)."
+type LocationNote {
+  locationId: ID!
+  kind: NoteTargetKind!
+  "Null for LOCATION and for a note of a \"none\" group."
+  targetId: ID
+  "Plain text, at most 1000 characters."
+  text: String!
+  "When the note was last written, ISO 8601. Send it back as `baseUpdatedAt`."
+  updatedAt: String!
+  "Who last wrote the note. Null when the person's User row is gone, or for an imported local note."
+  updatedBy: PersonRef
+}
+
+extend type Query {
+  """
+  Every note at one location. Needs location role `viewer` (decision L7). An
+  owner or manager with no role at the location is refused, as for the
+  location's carts and stock.
+  """
+  locationNotes(locationId: ID!): [LocationNote!]!
+}
+
+extend type Mutation {
+  """
+  Write or clear one note. Needs location role `participant` (decision L7).
+
+  - The target id must be a vendor, shelf or recipe of the location's
+    household: another household's id is FORBIDDEN, an id no row holds is
+    BAD_USER_INPUT.
+  - `text` is required, so a call that forgets it cannot clear a note. It is
+    cleaned (`cleanText`): an empty text (`""`) deletes the note and the
+    answer is null. Over 1000 characters is BAD_USER_INPUT, reason
+    TEXT_TOO_LONG.
+  - `baseUpdatedAt` is the `updatedAt` of the note the screen showed, or null
+    when it showed no note. When the stored note is not that note any more,
+    the write is refused with BAD_USER_INPUT, reason NOTE_CHANGED (decision
+    L9), and nothing is written.
+  - The same text as the stored note writes nothing and keeps `updatedAt`.
+  - A target deleted after the check (a race) is BAD_USER_INPUT, reason
+    NOTE_TARGET_GONE.
+  """
+  setLocationNote(
+    locationId: ID!
+    target: NoteTargetInput!
+    text: String!
+    baseUpdatedAt: String
+  ): LocationNote
+}

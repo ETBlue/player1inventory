@@ -467,6 +467,21 @@ describe('joinHousehold', () => {
 
 // ─── "is it empty" (decision T21) ────────────────────────────────────────────
 
+/** A location note row (notes plan PR 2). */
+function joinNote(id: string, locationId: string) {
+  return {
+    id,
+    locationId,
+    targetKey: 'location',
+    vendorId: null,
+    shelfId: null,
+    recipeId: null,
+    text: 'Back door sticks',
+    updatedAt: T0,
+    updatedById: PAT,
+  }
+}
+
 describe('joinHousehold keeps the joiner’s own household when it is not empty', () => {
   // Each test puts ONE thing into PAT's household hh_p. With only an item in
   // the fixture, a check that forgot `itemStocks` would still pass.
@@ -505,6 +520,26 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
       'a second member',
       () => world.households.state.householdMembers.push(householdMemberRow('hh_p', YUKI, 'member')),
     ],
+    // Descriptions and notes PR 1, task 1.5 (design 6.5): a description is
+    // text a person wrote, so it keeps the household too.
+    [
+      'a household description',
+      () => {
+        const row = world.households.state.households.find((h) => h.id === 'hh_p')
+        if (!row) throw new Error('no hh_p')
+        row.description = 'Our first flat'
+      },
+    ],
+    [
+      'a location description',
+      () => {
+        const row = world.stock.state.locations.find((l) => l.id === LOC_P)
+        if (!row) throw new Error('no LOC_P')
+        row.description = 'The shelf by the door'
+      },
+    ],
+    // Notes plan PR 2, task 2.8: a note is text a person wrote.
+    ['a location note', () => world.locationNotes.reset([joinNote('note_p', LOC_P)])],
   ]
 
   it.each(cases)('%s alone keeps it', async (_, add) => {
@@ -514,6 +549,18 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     expect(householdIds()).toContain('hh_p')
     expect(members()).toContain(`hh_p:${PAT}:owner`)
     expect(activeOf(PAT)).toBe('hh_h')
+  })
+
+  it("a note at another household's location does not keep it", async () => {
+    // Given the only note is at hh_h's location, not at PAT's
+    const otherLocation = world.stock.state.locations.find((l) => l.householdId === 'hh_h')
+    if (!otherLocation) throw new Error('no location of hh_h')
+    world.locationNotes.reset([joinNote('note_h', otherLocation.id)])
+
+    // When PAT joins, hh_p is deleted, and the other note stays
+    await join(MAIN, PAT)
+    expect(householdIds()).not.toContain('hh_p')
+    expect(world.locationNotes.state.rows.map((r) => r.id)).toEqual(['note_h'])
   })
 
   it('an empty cart does not keep it', async () => {
