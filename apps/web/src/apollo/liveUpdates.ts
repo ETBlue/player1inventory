@@ -188,6 +188,10 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'MyHouseholds',
     'MyAccessTokens',
   ],
+  // The location notes (notes plan PR 2). Empty until notes PR 5 adds the
+  // `LocationNotes` query: no web query reads a note yet. The key must exist
+  // because the map is a `Record<ChangeKind, …>`.
+  NOTE: [],
 }
 
 /**

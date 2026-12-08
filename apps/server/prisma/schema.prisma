@@ -99,8 +99,11 @@ model Vendor {
   description String?
   householdId String
 
-  household Household    @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
   items     ItemVendor[]
+  // Its notes at each location (notes design 2026-12-07, L2). Deleted with
+  // the vendor (Cascade on LocationNote.vendorId).
+  notes     LocationNote[]
 
   @@index([householdId, name])
 }
@@ -191,8 +194,11 @@ model Recipe {
   lastCookedAt DateTime?
   householdId  String
 
-  household Household    @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
   items     RecipeItem[]
+  // Its notes at each location (notes design 2026-12-07, L6). Deleted with
+  // the recipe (Cascade on LocationNote.recipeId).
+  notes     LocationNote[]
 
   @@index([householdId, name])
 }
@@ -328,7 +334,10 @@ model Shelf {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  // Its notes at each location (notes design 2026-12-07, L1). Deleted with
+  // the shelf (Cascade on LocationNote.shelfId).
+  notes     LocationNote[]
 
   @@index([householdId, order])
 }
@@ -363,6 +372,9 @@ model Location {
   // Each person's own order and last visit for this location (households
   // H7b, decision T75). Deleted with the location (Cascade).
   preferences   LocationPreference[]
+  // The notes for the people at this location (notes design 2026-12-07).
+  // Deleted with the location (Cascade).
+  notes         LocationNote[]
 
   @@index([householdId, order])
 }
@@ -816,4 +828,40 @@ model AccessToken {
   @@index([userId])
   // Serves the ON DELETE CASCADE from `Household`.
   @@index([householdId])
+}
+
+// A short message for the people at one location (notes design 2026-12-07,
+// docs/global/notes/2026-12-07-notes-design.md, section 5.2, decision L1).
+// One row per location × target. The row is deleted when the text is emptied.
+model LocationNote {
+  id          String   @id @default(cuid())
+  locationId  String
+  // 'location' | 'vendor:<id>' | 'shelf:<id>' | 'recipe:<id>', or
+  // 'vendor:none', 'shelf:none', 'recipe:none' for the three "none" groups
+  // (L3). Built only by noteTargetKey() in @p1i/types. The unique key below:
+  // a string, because Postgres treats NULLs as different in a unique index.
+  targetKey   String
+  // Exactly one of these is set for a vendor, shelf or recipe note; none for
+  // a location note or a "none" note. They exist for the cascades.
+  vendorId    String?
+  shelfId     String?
+  recipeId    String?
+  // Plain text, at most 1000 code points (cleanText). Never empty.
+  text        String
+  // Set by the writer, not @updatedAt, so a same-text save (no write) keeps
+  // it. The web sends it back as `baseUpdatedAt` (L9).
+  updatedAt   DateTime
+  // A plain string, not a foreign key, like CartItem.userId. Null for an
+  // imported local note.
+  updatedById String?
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  vendor   Vendor?  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  shelf    Shelf?   @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  recipe   Recipe?  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, targetKey])
+  @@index([vendorId])
+  @@index([shelfId])
+  @@index([recipeId])
 }

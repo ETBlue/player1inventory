@@ -122,7 +122,7 @@ reads them. Each `get_carts` line, and each entry of `get_shopping_needs`' `cart
 |---|---|
 | columns | `CartItem.addedAt`, `CartItem.updatedAt`, both `DateTime?`, no default (`schema.prisma`) |
 | writers | `addToCart`, `updateCartItem` (`cart.resolver.ts`), `bulkCreateCartItems`, `bulkUpsertCartItems` (`import.resolver.ts`). Each writes the times itself, not with `@updatedAt`, so the fakes see the same writes. A backup holds no times (`CartItemInput`), so an import gives a new row now |
-| GraphQL | `CartItem.addedBy: CartItemAdder` (`userId`, `displayName`, `deleted`, `isMe`), `addedAt: String`, `updatedAt: String`. Additive; the web does not select them yet |
+| GraphQL | `CartItem.addedBy: PersonRef` (named `CartItemAdder` until notes plan PR 2; `userId`, `displayName`, `deleted`, `isMe`), `addedAt: String`, `updatedAt: String`. Additive; the web does not select them yet |
 | one `User` read per list | `accountNameOf` (`lib/accountNameBatch.ts`): the field resolvers of one list share one `accountNamesOf` read, kept on `requestCache.accountNames` |
 | MCP | `McpCarts` selects the three fields; `cartRowOrigin` in `lib/mcp/shared.ts` shapes them |
 

@@ -2068,7 +2068,8 @@ async function assertHouseholdLock(): Promise<void> {
   //
   // The statements are clearAllData's, in its order, with the same Prisma
   // calls (src/resolvers/import.resolver.ts, `clearAllData`, the body of its
-  // `prisma.$transaction`). Since households H6 task J.4 the fourteen deletes
+  // `prisma.$transaction`). Since households H6 task J.4 the deletes (fifteen
+  // since notes plan PR 2)
   // live in `deleteHouseholdData` (src/lib/household.ts), which clearAllData
   // calls; the copy below is of that function's body, unchanged. Each line
   // below names the source line it mirrors.
@@ -2087,6 +2088,8 @@ async function assertHouseholdLock(): Promise<void> {
         if (role?.role !== 'owner') throw new Error(`FAIL: the fixture user is not the owner (read: ${role?.role})`)
         // `await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })`
         await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })
+        // `await tx.locationNote.deleteMany({ where: { location: { householdId } } })` (notes plan PR 2)
+        await tx.locationNote.deleteMany({ where: { location: { householdId } } })
         // `await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })`
         await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
         // `await tx.cart.deleteMany({ where: { location: { householdId } } })`
@@ -2168,6 +2171,7 @@ const HOUSEHOLD_STOCK_FRESH_DAYS_MIGRATION = '20261208000000_add_household_stock
 const ACCESS_TOKENS_MIGRATION = '20261209000000_add_access_tokens'
 const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
 const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
+const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4558,6 +4562,181 @@ async function assertAccessTokens(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "User" WHERE "id" LIKE 'at-%'`
 }
 
+// ══════════════════════════════════════════════════════════════════════════
+// add_location_notes (notes plan PR 2, task 2.2; design
+// docs/global/notes/2026-12-07-notes-design.md, section 5.2)
+// ══════════════════════════════════════════════════════════════════════════
+//
+// One new, empty table. No seed step: nothing is copied. Checks the columns,
+// the UNIQUE ("locationId", "targetKey") index (a string key, because NULLs
+// are different in a unique index), the three plain indexes, the four
+// CASCADE foreign keys, and the cascades themselves: a vendor delete takes
+// only its own note, and a location delete takes the rest.
+async function assertLocationNotes(): Promise<void> {
+  console.log('add_location_notes — the shape:')
+
+  // ── 1. The table, its columns, types and nullability ──
+  const expected: Record<string, { type: string; nullable: 'YES' | 'NO' }> = {
+    id: { type: 'text', nullable: 'NO' },
+    locationId: { type: 'text', nullable: 'NO' },
+    targetKey: { type: 'text', nullable: 'NO' },
+    vendorId: { type: 'text', nullable: 'YES' },
+    shelfId: { type: 'text', nullable: 'YES' },
+    recipeId: { type: 'text', nullable: 'YES' },
+    text: { type: 'text', nullable: 'NO' },
+    updatedAt: { type: 'timestamp without time zone', nullable: 'NO' },
+    updatedById: { type: 'text', nullable: 'YES' },
+  }
+  const columns = await columnNamesOf('LocationNote')
+  assert(
+    columns.size === Object.keys(expected).length,
+    `"LocationNote" has exactly ${Object.keys(expected).length} columns (read: ${[...columns].sort().join(', ') || 'no table'})`,
+  )
+  for (const [column, want] of Object.entries(expected)) {
+    const meta = await columnMetaOf('LocationNote', column)
+    assert(
+      meta?.dataType === want.type && meta.isNullable === want.nullable,
+      `"LocationNote"."${column}" is ${want.type}, nullable=${want.nullable} (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+  }
+
+  // ── 2. Foreign keys: exactly four, all CASCADE ──
+  // Read by COLUMN NAME, never with `LIKE '%Id%'` (prisma/CLAUDE.md).
+  const foreignKeys = await prisma.$queryRaw<
+    { column_name: string; foreign_table: string; delete_rule: string }[]
+  >`
+    SELECT kcu.column_name::text AS column_name,
+           ccu.table_name::text AS foreign_table,
+           rc.delete_rule::text AS delete_rule
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+    JOIN information_schema.referential_constraints rc
+      ON rc.constraint_name = tc.constraint_name AND rc.constraint_schema = tc.table_schema
+    JOIN information_schema.constraint_column_usage ccu
+      ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+    WHERE tc.table_schema = 'public'
+      AND tc.table_name::text = 'LocationNote'
+      AND tc.constraint_type = 'FOREIGN KEY'
+    ORDER BY kcu.column_name
+  `
+  const fkText = foreignKeys.map((f) => `${f.column_name}->${f.foreign_table} ${f.delete_rule}`).join(', ')
+  assert(
+    fkText ===
+      'locationId->Location CASCADE, recipeId->Recipe CASCADE, shelfId->Shelf CASCADE, vendorId->Vendor CASCADE',
+    `"LocationNote" has exactly four foreign keys, to "Location", "Recipe", "Shelf" and "Vendor", all ON DELETE CASCADE (read: ${fkText || 'none'})`,
+  )
+
+  // ── 3. The unique key, and the three plain indexes ──
+  const indexes = await prisma.$queryRaw<{ indexname: string; indexdef: string }[]>`
+    SELECT indexname::text AS indexname, indexdef
+    FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'LocationNote'
+  `
+  const keyIndex = indexes.find((i) => i.indexname === 'LocationNote_locationId_targetKey_key')?.indexdef
+  assert(
+    !!keyIndex && keyIndex.includes('UNIQUE') && keyIndex.includes('("locationId", "targetKey")'),
+    `"LocationNote_locationId_targetKey_key" is a UNIQUE index on ("locationId", "targetKey") (read: ${keyIndex ?? 'missing'})`,
+  )
+  for (const column of ['vendorId', 'shelfId', 'recipeId']) {
+    const def = indexes.find((i) => i.indexname === `LocationNote_${column}_idx`)?.indexdef
+    assert(
+      !!def && !def.includes('UNIQUE') && def.includes(`("${column}")`),
+      `"LocationNote_${column}_idx" is a plain index on ("${column}") (read: ${def ?? 'missing'})`,
+    )
+  }
+
+  // ── Fixture: one household, one location, a vendor, a shelf, a recipe ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('ln-house','Notes',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt")
+    VALUES ('ln-loc','Notes Home',0,'ln-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Vendor" ("id","name","householdId") VALUES ('ln-vendor','Notes Mart','ln-house')
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Shelf" ("id","name","type","order","householdId","createdAt","updatedAt")
+    VALUES ('ln-shelf','Notes Shelf','selection',0,'ln-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Recipe" ("id","name","householdId") VALUES ('ln-recipe','Notes Soup','ln-house')
+  `
+
+  console.log('add_location_notes — the writes and the deletes:')
+
+  // ── 4. Writes: a location note, a vendor note, a shelf, a recipe and a "none" note ──
+  await prisma.$executeRaw`
+    INSERT INTO "LocationNote" ("id","locationId","targetKey","vendorId","shelfId","recipeId","text","updatedAt","updatedById") VALUES
+      ('ln-n-loc','ln-loc','location',NULL,NULL,NULL,'Back door sticks',NOW(),'someone'),
+      ('ln-n-vendor','ln-loc','vendor:ln-vendor','ln-vendor',NULL,NULL,'Bring bags',NOW(),NULL),
+      ('ln-n-shelf','ln-loc','shelf:ln-shelf',NULL,'ln-shelf',NULL,'Top row first',NOW(),NULL),
+      ('ln-n-recipe','ln-loc','recipe:ln-recipe',NULL,NULL,'ln-recipe','Half salt',NOW(),NULL),
+      ('ln-n-none','ln-loc','vendor:none',NULL,NULL,NULL,'Any shop',NOW(),NULL)
+  `
+  const written = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%' ORDER BY "id"
+  `
+  assert(
+    written.length === 5,
+    `five notes at one location, with five different target keys, are written (read: ${written.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── 5. The refusals ──
+  const sameKey = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "LocationNote" ("id","locationId","targetKey","text","updatedAt")
+      VALUES ('ln-n-dup','ln-loc','location','Again',NOW())
+    `,
+  )
+  assert(
+    sameKey === '23505',
+    `a second note with the same ("locationId", "targetKey") is refused with 23505 (read: ${sameKey ?? 'no error'})`,
+  )
+  const noLocation = await postgresCodeOf(
+    () => prisma.$executeRaw`
+      INSERT INTO "LocationNote" ("id","locationId","targetKey","text","updatedAt")
+      VALUES ('ln-n-orphan','ln-no-such-loc','location','X',NOW())
+    `,
+  )
+  assert(
+    noLocation === '23503',
+    `a note at a location that does not exist is refused with 23503 (read: ${noLocation ?? 'no error'})`,
+  )
+
+  // ── 6. The cascades ──
+  await prisma.$executeRaw`DELETE FROM "Vendor" WHERE "id" = 'ln-vendor'`
+  const afterVendor = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%' ORDER BY "id"
+  `
+  assert(
+    afterVendor.map((r) => r.id).join(',') === 'ln-n-loc,ln-n-none,ln-n-recipe,ln-n-shelf',
+    `deleting a vendor deletes its note and keeps the location, "none", shelf and recipe notes (read: ${afterVendor.map((r) => r.id).join(', ') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Shelf" WHERE "id" = 'ln-shelf'`
+  await prisma.$executeRaw`DELETE FROM "Recipe" WHERE "id" = 'ln-recipe'`
+  const afterShelfRecipe = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%' ORDER BY "id"
+  `
+  assert(
+    afterShelfRecipe.map((r) => r.id).join(',') === 'ln-n-loc,ln-n-none',
+    `deleting a shelf and a recipe deletes their notes (read: ${afterShelfRecipe.map((r) => r.id).join(', ') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" = 'ln-loc'`
+  const afterLocation = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "LocationNote" WHERE "id" LIKE 'ln-n-%'
+  `
+  assert(
+    afterLocation.length === 0,
+    `deleting a location deletes the rest of its notes (read: ${afterLocation.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── Clean up every row this block wrote ──
+  await prisma.$executeRaw`DELETE FROM "LocationNote" WHERE "id" LIKE 'ln-n-%'`
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ln-house'`
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -4733,6 +4912,9 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${ACCESS_TOKENS_MIGRATION}...`)
   await assertAccessTokens()
+
+  console.log(`Asserting, after ${LOCATION_NOTES_MIGRATION}...`)
+  await assertLocationNotes()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

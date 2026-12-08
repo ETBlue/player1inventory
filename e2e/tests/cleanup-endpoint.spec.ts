@@ -21,7 +21,8 @@ import { makeGql } from '../utils/cloud'
 // households H5b task G.6 added `householdInvites`, 20 since households H6
 // task J.1 added `householdActivities`, 21 since households H6b task K.1
 // added `ownershipOffers`, 22 since households H7b task M.1 added
-// `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`). The seed
+// `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`, 24 since
+// notes plan PR 2 added `locationNotes`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -379,6 +380,20 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     )
     expect(markLocationVisited).toBe(true)
 
+    // LocationNote — one note at Home, written by the real `setLocationNote`
+    // mutation (notes plan PR 2). The delete runs before the location
+    // delete, which would take it by cascade, so this seed is what lets
+    // `locationNotes` read at least 1.
+    const { setLocationNote } = await gql<{
+      setLocationNote: { text: string } | null
+    }>(
+      `mutation ($locationId: ID!) {
+        setLocationNote(locationId: $locationId, target: { kind: LOCATION }, text: "Cleanup note") { text }
+      }`,
+      { locationId: home.id },
+    )
+    expect(setLocationNote?.text).toBe('Cleanup note')
+
     // AccessToken — one token for the user's own household, made with the
     // real `createAccessToken` mutation (MCP plan PR 2a). The delete runs
     // before the household and `User` deletes, which would take it by
@@ -454,6 +469,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.locationPreferences).toBeGreaterThanOrEqual(1)
     // And for the model MCP plan PR 2a added (the token seeded above).
     expect(deleted.accessTokens).toBeGreaterThanOrEqual(1)
+    // And for the model notes plan PR 2 added (the note seeded above).
+    expect(deleted.locationNotes).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

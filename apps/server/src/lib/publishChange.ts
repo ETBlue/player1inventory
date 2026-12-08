@@ -109,7 +109,13 @@ export async function publishChange(
   }
 }
 
-/** The kinds that change a location's own data (decision T79). */
+/**
+ * The kinds that change a location's own data (decision T79).
+ *
+ * NOT `NOTE` (notes design 2026-12-07, section 9): a note is a message
+ * about the location, not its stock, carts or logs, so writing one must not
+ * move the location up in the "Last updated" sort.
+ */
 const DATA_KINDS: ReadonlySet<ChangeKind> = new Set<ChangeKind>(['STOCK', 'CART', 'LOG'])
 
 /**

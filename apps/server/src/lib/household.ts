@@ -386,6 +386,10 @@ export async function deleteHouseholdData(
     throw new Error('deleteHouseholdData: no household id')
   }
   await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })
+  // The location notes (notes plan PR 2). They would also go by ON DELETE
+  // CASCADE with their location, vendor, shelf or recipe, but the explicit
+  // line lets `purge-coverage.test.ts` see the model.
+  await tx.locationNote.deleteMany({ where: { location: { householdId } } })
   await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
   await tx.cart.deleteMany({ where: { location: { householdId } } })
   await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })

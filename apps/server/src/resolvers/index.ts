@@ -17,6 +17,7 @@ import { liveResolvers } from './live.resolver.js'
 import { activityResolvers } from './activity.resolver.js'
 import { ownershipResolvers } from './ownership.resolver.js'
 import { accessTokenResolvers } from './accessToken.resolver.js'
+import { locationNoteResolvers } from './locationNote.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -37,6 +38,7 @@ const resolversObject: Resolvers = {
     ...activityResolvers.Query,
     ...ownershipResolvers.Query,
     ...accessTokenResolvers.Query,
+    ...locationNoteResolvers.Query,
   },
   // Every root mutation field forgets the role caches before and after it
   // runs (lib/mutationRoleCache.ts), so no resolver has to remember to.
@@ -56,6 +58,7 @@ const resolversObject: Resolvers = {
     ...inviteResolvers.Mutation,
     ...ownershipResolvers.Mutation,
     ...accessTokenResolvers.Mutation,
+    ...locationNoteResolvers.Mutation,
   }),
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps
@@ -74,6 +77,8 @@ const resolversObject: Resolvers = {
   Location: locationResolvers.Location,
   // `hasOwner` and `pendingTransfer` (households H6b task K.3).
   Household: ownershipResolvers.Household,
+  // `kind`, `targetId`, `updatedAt` (ISO) and `updatedBy` (notes plan PR 2).
+  LocationNote: locationNoteResolvers.LocationNote,
   Subscription: liveResolvers.Subscription,
 }
 

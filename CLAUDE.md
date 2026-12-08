@@ -196,7 +196,9 @@ with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
 `OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
 An access token is one person's key, not household data: MCP plan PR 2a.) A text a
 person wrote counts as data too: since notes plan PR 1 the `where` asks
-`description: null` on the household and on every location.
+`description: null` on the household and on every location, and since notes PR 2
+`notes: { none: {} }` on every location (`LocationNote`). `deleteHouseholdData` and the
+`/e2e/cleanup` SQL delete `LocationNote` rows too (24 cleanup deletes).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -262,6 +264,27 @@ All six PRs are deployed (the last ones in release #476).
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.
 
+## Notes (cloud)
+
+> **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server since notes PR 2 (not deployed yet).
+
+A note is a short message for the people at one location: one row of `LocationNote` per
+location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
+`shelf:none`, `recipe:none` for the "none" groups). Build and read a key ONLY with
+`noteTargetKey` / `parseNoteTarget` (`packages/types/src/notes.ts`); the web maps its group
+ids with `noteTargetOfGroup` and `noteTargetOfCart`. `locationNotes(locationId)` asks
+`viewer`; `setLocationNote` asks `participant`, checks the target with `requireCatalogIds`,
+and refuses a stale `baseUpdatedAt` with `BAD_USER_INPUT`, reason `NOTE_CHANGED` (a target
+deleted during the write: `NOTE_TARGET_GONE`). `text` is required; `""` clears. Its write
+is conditional on `updatedAt` (`updateMany` / `deleteMany` / `create`, never `upsert`), so a
+race loses with `NOTE_CHANGED` instead of overwriting. `checkout(clearNoteUpdatedAt:)` clears
+the cart note only when its `updatedAt` still matches. `deleteVendor`, `deleteShelf` and
+`deleteRecipe` publish `NOTE` where their notes were (read before the delete: the notes go by
+cascade). A stored key `parseNoteTarget` cannot read makes `LocationNote.kind` throw, so
+imports must check keys first. Tests use the shared fake
+`apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
+
 ## Live updates (cloud)
 
 > **Full text** (the kinds table, close codes, the E2E specs and traps, the history of the
@@ -270,8 +293,10 @@ All six PRs are deployed (the last ones in release #476).
 
 A change in one tab reaches the household's other open tabs in about a second. The event
 says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART`, `STOCK`,
-`LOG` (location level) and `LOCATION`, `CATALOG` (household level, `locationId: null`).
-`LOCATION` refetches every active query.
+`LOG`, `NOTE` (location level; `NOTE` since notes plan PR 2) and `LOCATION`, `CATALOG`
+(household level, `locationId: null`). `LOCATION` refetches every active query. `NOTE` is
+not a data kind: it does not move `Location.dataUpdatedAt`. The web's `QUERIES_BY_KIND.NOTE`
+is `[]` until notes PR 5 adds the `LocationNotes` query.
 
 - Publish with `publishChange(ctx, kinds, locations)` or
   `publishHouseholdChange(ctx, kinds, householdId)` (`lib/publishChange.ts`) AFTER the

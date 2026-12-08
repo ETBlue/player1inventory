@@ -3,7 +3,8 @@
 // `HouseholdInvite`, `HouseholdActivity` and `OwnershipOffer` (householdFake), and `Location` and `ItemStock` (stockFake), joined into one
 // client with one `$transaction` (households H3a, task 3.5). Since households
 // H7b task M.1 also `LocationPreference` (locationPreferenceFake), and since
-// MCP plan PR 2a also `AccessToken` (accessTokenFake).
+// MCP plan PR 2a also `AccessToken` (accessTokenFake), and since notes plan
+// PR 2 also `LocationNote` (locationNoteFake).
 //
 // `householdFake` reads the CURRENT location rows from `stockFake`, so a
 // location created in a test (or by the code under test) is at once visible
@@ -32,6 +33,7 @@ import {
   type HouseholdFakeOptions,
 } from './householdFake.js'
 import { createAccessTokenFake } from './accessTokenFake.js'
+import { createLocationNoteFake } from './locationNoteFake.js'
 import { createLocationPreferenceFake } from './locationPreferenceFake.js'
 import { createStockFake, runInTransaction, type RollbackStore } from './stockFake.js'
 import { createUserFake } from './userFake.js'
@@ -46,7 +48,9 @@ import { createUserFake } from './userFake.js'
  * the `item`, `cart`, ... models of a test that `extend`s the world: such a
  * model keeps its rows in its own store, and this check would not see them.
  */
-export type WorldContents = { [K in Exclude<keyof HouseholdContents, 'itemStocks'>]: HouseholdContents[K][number][] }
+export type WorldContents = {
+  [K in Exclude<keyof HouseholdContents, 'itemStocks' | 'locationNotes'>]: HouseholdContents[K][number][]
+}
 
 function emptyContents(): WorldContents {
   return {
@@ -68,7 +72,13 @@ export function createHouseholdWorld() {
   const contents: { rows: WorldContents } = { rows: emptyContents() }
   const households = createHouseholdFake({
     locations: () => stock.state.locations,
-    contents: () => ({ ...contents.rows, itemStocks: stock.state.itemStocks }),
+    // The notes live in their own store (notes plan PR 2). Read at call time,
+    // so `locationNotes`, made below, exists by then.
+    contents: () => ({
+      ...contents.rows,
+      itemStocks: stock.state.itemStocks,
+      locationNotes: locationNotes.state.rows,
+    }),
     // The `user: { deletedAt: null }` filter (households H6 task K.2). Read
     // at call time, so `users`, made just below, exists by then.
     users: () => users.readableRows(),
@@ -82,6 +92,13 @@ export function createHouseholdWorld() {
   // task M.1). Its foreign key reads the CURRENT location rows, and its
   // ON DELETE CASCADE from `Location` is modelled below, with the role rows.
   const locationPreferences = createLocationPreferenceFake({
+    locations: () => stock.state.locations,
+  })
+  // The notes at each location (notes plan PR 2, task 2.3). Its foreign key
+  // and its `location: { householdId }` filter read the CURRENT location
+  // rows, and its ON DELETE CASCADE from `Location` is modelled below, with
+  // the role rows.
+  const locationNotes = createLocationNoteFake({
     locations: () => stock.state.locations,
   })
   const users = createUserFake([], {
@@ -125,6 +142,9 @@ export function createHouseholdWorld() {
     // The access tokens (MCP plan PR 2a). Their store is registered with
     // `$transaction` below, so they roll back with the rest.
     accessToken: accessTokens.client,
+    // The location notes (notes plan PR 2). Their store is registered with
+    // `$transaction` below, so they roll back with the rest.
+    locationNote: locationNotes.client,
     location: {
       ...stock.client.location,
       delete: deleteLocation,
@@ -146,6 +166,8 @@ export function createHouseholdWorld() {
     )
     // The same cascade for the preference rows (households H7b, task M.1).
     locationPreferences.forgetLocations([row.id])
+    // And for the notes (notes plan PR 2).
+    locationNotes.forgetLocations([row.id])
     return row
   }
 
@@ -162,6 +184,7 @@ export function createHouseholdWorld() {
       (m) => !ids.includes(m.locationId),
     )
     locationPreferences.forgetLocations(ids)
+    locationNotes.forgetLocations(ids)
     return result
   }
 
@@ -188,6 +211,7 @@ export function createHouseholdWorld() {
     stock.state.locations = stock.state.locations.filter((l) => !locationIds.has(l.id))
     stock.state.itemStocks = stock.state.itemStocks.filter((s) => !locationIds.has(s.locationId))
     locationPreferences.forgetLocations(locationIds)
+    locationNotes.forgetLocations(locationIds)
     // `AccessToken.householdId` is ON DELETE CASCADE (MCP plan PR 2a).
     accessTokens.forgetHouseholds(gone)
     const c = contents.rows
@@ -221,6 +245,7 @@ export function createHouseholdWorld() {
           contents as unknown as RollbackStore,
           locationPreferences.state as unknown as RollbackStore,
           accessTokens.state as unknown as RollbackStore,
+          locationNotes.state as unknown as RollbackStore,
           ...extraStores,
         ],
         client,
@@ -265,6 +290,7 @@ export function createHouseholdWorld() {
     households.reset()
     locationPreferences.reset()
     accessTokens.reset()
+    locationNotes.reset()
     contents.rows = emptyContents()
     serialTransactions(false)
   }
@@ -313,6 +339,7 @@ export function createHouseholdWorld() {
     households,
     locationPreferences,
     accessTokens,
+    locationNotes,
     /** See `WorldContents`. Write to `contents.rows`; `reset` empties it. */
     contents,
     client,

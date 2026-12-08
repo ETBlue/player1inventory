@@ -22,6 +22,25 @@ input LocalizedNameInput {
   value: String!
 }
 
+"""
+A person who wrote something: who added a cart row (`CartItem.addedBy`), who
+last changed a note (`LocationNote.updatedBy`). No e-mail address, on
+purpose: the name is `User.displayName` only, as in `LocationPerson` and
+`HouseholdPerson`.
+
+Named `CartItemAdder` until notes plan PR 2 (design
+docs/global/notes/2026-12-07-notes-design.md, decision C5). The rename was
+safe: no deployed bundle and no web document names the type.
+"""
+type PersonRef {
+  userId: ID!
+  displayName: String!
+  "True when the account is deleted (`User.deletedAt` is set). The name is the stored one (owner decision O35-A)."
+  deleted: Boolean!
+  "True only when the caller is this person."
+  isMe: Boolean!
+}
+
 type Query
 type Mutation
 

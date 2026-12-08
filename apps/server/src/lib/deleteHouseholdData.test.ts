@@ -10,7 +10,8 @@ import type { Prisma } from '@prisma/client'
 //
 // ── THE TABLE FAKE ──
 //
-// A small stateful double for the 14 tables the helper deletes, with two
+// A small stateful double for the 15 tables the helper deletes (14 until
+// notes plan PR 2 added `locationNote`), with two
 // households of the same shape. It models what decides the result in
 // Postgres:
 //
@@ -45,6 +46,7 @@ const TABLES = [
   'cart',
   'cartItem',
   'inventoryLog',
+  'locationNote',
   'item',
   'itemTag',
   'itemVendor',
@@ -72,6 +74,7 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
     { table: 'itemStock', column: 'locationId' },
     { table: 'cart', column: 'locationId' },
     { table: 'inventoryLog', column: 'locationId' },
+    { table: 'locationNote', column: 'locationId' },
   ],
   cart: [{ table: 'cartItem', column: 'cartId' }],
   item: [
@@ -81,8 +84,15 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
     { table: 'recipeItem', column: 'itemId' },
   ],
   tag: [{ table: 'itemTag', column: 'tagId' }],
-  vendor: [{ table: 'itemVendor', column: 'vendorId' }],
-  recipe: [{ table: 'recipeItem', column: 'recipeId' }],
+  vendor: [
+    { table: 'itemVendor', column: 'vendorId' },
+    { table: 'locationNote', column: 'vendorId' },
+  ],
+  recipe: [
+    { table: 'recipeItem', column: 'recipeId' },
+    { table: 'locationNote', column: 'recipeId' },
+  ],
+  shelf: [{ table: 'locationNote', column: 'shelfId' }],
 }
 
 function seedTables(): Record<Table, Row[]> {
@@ -113,6 +123,11 @@ function seedTables(): Record<Table, Row[]> {
     rows.recipe.push({ id: `recipe-${n}`, householdId: h })
     rows.recipeItem.push({ id: `ri-${n}`, recipeId: `recipe-${n}`, itemId: `item-${n}` })
     rows.shelf.push({ id: `shelf-${n}`, householdId: h })
+    // A location note and a vendor note (notes plan PR 2).
+    rows.locationNote.push(
+      { id: `note-loc-${n}`, locationId: `loc-a${n}` },
+      { id: `note-vendor-${n}`, locationId: `loc-b${n}`, vendorId: `vendor-${n}` },
+    )
   }
   return rows
 }
@@ -210,6 +225,7 @@ describe('deleteHouseholdData (households H6 task J.4, decision T64)', () => {
     await deleteHouseholdData(fake.tx, 'hh-1')
     expect(fake.calls).toEqual([
       'inventoryLog',
+      'locationNote',
       'cartItem',
       'cart',
       'recipeItem',

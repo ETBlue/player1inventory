@@ -16,8 +16,9 @@ import { createExecutableSchema } from '../schema/executableSchema.js'
 // `publishChange` or `publishHouseholdChange`. The per-mutation tests in
 // `cart-live-publish.resolver.test.ts`,
 // `stock-live-publish.resolver.test.ts`,
-// `location-live-publish.resolver.test.ts` and
-// `catalog-live-publish.resolver.test.ts` check that.
+// `location-live-publish.resolver.test.ts`,
+// `catalog-live-publish.resolver.test.ts` and
+// `notes-live-publish.resolver.test.ts` check that.
 //
 // Until households H3c-2 task D.4 there was a third list, `waitingForH3c2`,
 // for the fields that did not publish yet. D.4 emptied it and deleted it.
@@ -56,7 +57,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   updateCartItem: { kinds: ['CART'] },
   removeFromCart: { kinds: ['CART'] },
   abandonCart: { kinds: ['CART'] },
-  checkout: { kinds: ['CART', 'STOCK', 'LOG'] },
+  // NOTE only when `clearNoteUpdatedAt` deleted the cart note (notes PR 2).
+  checkout: { kinds: ['CART', 'STOCK', 'LOG', 'NOTE'] },
   bootstrapCarts: { kinds: ['CART'] },
   bulkCreateShoppingCarts: { kinds: ['CART'] },
   bulkUpsertShoppingCarts: { kinds: ['CART'] },
@@ -122,7 +124,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // caller is `participant` or higher there (not for a viewer, since H5).
   createVendor: { kinds: ['CATALOG', 'CART'] },
   // It deletes the vendor's carts at every location of the household.
-  deleteVendor: { kinds: ['CATALOG', 'CART'] },
+  // NOTE at each location whose notes of it went by cascade (notes PR 2).
+  deleteVendor: { kinds: ['CATALOG', 'CART', 'NOTE'] },
   // The household name is in every member's sidebar.
   renameHousehold: { kinds: ['CATALOG'] },
   // MCP plan PR 1c, task 1c.3. The setting is on `GetHousehold`, which the
@@ -169,11 +172,13 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   updateRecipe: { kinds: ['CATALOG'] },
   // Only when the list changed something; the same list again publishes nothing.
   setItemRecipes: { kinds: ['CATALOG'] },
-  deleteRecipe: { kinds: ['CATALOG'] },
+  // NOTE at each location whose notes of it went by cascade (notes PR 2).
+  deleteRecipe: { kinds: ['CATALOG', 'NOTE'] },
   updateRecipeLastCookedAt: { kinds: ['CATALOG'] },
   createShelf: { kinds: ['CATALOG'] },
   updateShelf: { kinds: ['CATALOG'] },
-  deleteShelf: { kinds: ['CATALOG'] },
+  // NOTE at each location whose notes of it went by cascade (notes PR 2).
+  deleteShelf: { kinds: ['CATALOG', 'NOTE'] },
   // Not for an empty list, or ids that are not the household's.
   reorderShelves: { kinds: ['CATALOG'] },
   reorderShelfItems: { kinds: ['CATALOG'] },
@@ -200,6 +205,11 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   bulkUpsertRecipes: { kinds: ['CATALOG'] },
   bulkCreateShelves: { kinds: ['CATALOG'] },
   bulkUpsertShelves: { kinds: ['CATALOG'] },
+
+  // ── The location notes (notes plan PR 2) ──
+  // Location-level, at the note's location. Nothing for a same-text write
+  // or a refused one. Tested in notes-live-publish.resolver.test.ts.
+  setLocationNote: { kinds: ['NOTE'] },
 }
 
 /**

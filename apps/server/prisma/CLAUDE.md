@@ -505,6 +505,20 @@ than trusting a number here — it said **four** when there were seven.
   --script`, plus the backfill and the comments. **Not yet run against the test
   database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
   e2e:db:migrate` applied it to the local E2E database.
+  **Twenty-two** entries since notes plan PR 2, task 2.2 (2026-12-08,
+  `20261212000000_add_location_notes`, in the `last` group too: one new, empty table,
+  `"LocationNote"`, that names only `"Location"`, `"Vendor"`, `"Shelf"` and `"Recipe"`, no
+  seed step). So the fourth `migrate deploy` now applies fourteen migrations. The SQL is the
+  output of `prisma migrate diff --from-schema-datamodel <the schema before>
+  --to-schema-datamodel prisma/schema.prisma --script`, plus the comments. No P2022 trap: the
+  table is new and the four back-relations add no column. `assertLocationNotes` runs last
+  after the deploy: the 9 columns, exactly four `CASCADE` foreign keys, the UNIQUE
+  `("locationId", "targetKey")` and the three plain indexes, the `23505` and `23503`
+  refusals, and the cascades (a vendor delete takes only its own note; shelf, recipe, then
+  location take the rest). `assertHouseholdLock`'s copy of `deleteHouseholdData` gained the
+  `locationNote` line. **Not yet run against the test database**: the agent that wrote it
+  may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to the local
+  E2E database.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

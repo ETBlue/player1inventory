@@ -116,8 +116,9 @@ export function alreadyMember(): GraphQLError {
  *   PR 1, design 6.5). A catalog description needs no key of its own: it
  *   lives on a catalog row, and every catalog relation above is `none`.
  * - `locations: { every: ... }` — every location has no description, no
- *   stock row (`itemStocks`), no log (`inventoryLogs`), and only carts with
- *   no row (`carts: { every: { items: { none } } }`).
+ *   note (`notes`, notes plan PR 2), no stock row (`itemStocks`), no log
+ *   (`inventoryLogs`), and only carts with no row (`carts: { every: { items:
+ *   { none } } }`).
  *
  * NOT checked, on purpose, so they do not keep a household: the locations
  * themselves (first sign-in makes "Home"), the person's own location roles,
@@ -126,7 +127,7 @@ export function alreadyMember(): GraphQLError {
  *
  * The relation names are those of `prisma/schema.prisma`: `Household.members`,
  * `.items`, `.tags`, `.tagTypes`, `.vendors`, `.recipes`, `.shelves`,
- * `.locations`; `Location.itemStocks`, `.inventoryLogs`, `.carts`;
+ * `.locations`; `Location.notes`, `.itemStocks`, `.inventoryLogs`, `.carts`;
  * `Cart.items`. Prisma's types refuse a wrong name, so `tsc` checks them.
  *
  * A NEW model that belongs to a household or a location must be added here,
@@ -191,6 +192,8 @@ export function emptyHouseholdWhere(
     locations: {
       every: {
         description: null,
+        // Notes plan PR 2 (design 6.5): a note is text a person wrote too.
+        notes: { none: {} },
         itemStocks: { none: {} },
         inventoryLogs: { none: {} },
         carts: { every: { items: { none: {} } } },

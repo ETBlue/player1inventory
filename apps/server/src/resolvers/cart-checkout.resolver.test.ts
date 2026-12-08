@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApolloServer } from '@apollo/server'
 import { typeDefs } from '../schema/index.js'
 import { resolvers } from '../resolvers/index.js'
@@ -6,6 +6,7 @@ import type { Context } from '../context.js'
 import type { CartFake, CartItemRow, CartRow } from '../test/cartFake.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import type { InventoryLogFake } from '../test/inventoryLogFake.js'
+import { type ChangeEvent, liveEvents } from '../lib/liveEvents.js'
 
 // `checkout` in one transaction (households H3b task B.5, decision D1).
 //
@@ -205,8 +206,8 @@ function seed() {
 
 const server = new ApolloServer<Context>({ typeDefs, resolvers })
 
-const CHECKOUT = `mutation M($c: ID!, $items: [CheckoutItemInput!]!, $note: String, $logKey: String, $logParams: JSON) {
-  checkout(cartId: $c, items: $items, note: $note, logKey: $logKey, logParams: $logParams) { id lastPurchasedAt }
+const CHECKOUT = `mutation M($c: ID!, $items: [CheckoutItemInput!]!, $note: String, $logKey: String, $logParams: JSON, $clear: String) {
+  checkout(cartId: $c, items: $items, note: $note, logKey: $logKey, logParams: $logParams, clearNoteUpdatedAt: $clear) { id lastPurchasedAt }
 }`
 
 async function checkout(
@@ -837,5 +838,117 @@ describe('checkout input without a cartItemId', () => {
     expect(code(res)).toBe('BAD_USER_INPUT')
     expect(writable()).toEqual(before)
     expect(logs.state.logs).toHaveLength(0)
+  })
+})
+
+// ─── clearNoteUpdatedAt (notes plan PR 2, task 2.7; design 6.4, L11) ─────────
+//
+// The checkout dialog may clear the cart's note: the location × vendor note
+// (`noteTargetOfCart`). Only when the stored note's `updatedAt` still equals
+// the time the dialog showed. Fixture (trap T17), all three at the SAME time,
+// so a delete that ignores the location or the key would take the wrong one:
+//
+// | Note             | Location   | Key          |
+// |------------------|------------|--------------|
+// | the cart's note  | LOC_HOME   | vendor:none  |
+// | another location | LOC_GARAGE | vendor:none  |
+// | another target   | LOC_HOME   | vendor:ven_1 |
+
+describe('checkout can clear the cart note', () => {
+  const NOTE_TIME = new Date('2026-12-01T08:00:00.000Z')
+  let events: ChangeEvent[] = []
+  let unsubscribe: () => void = () => undefined
+
+  function noteRow(id: string, locationId: string, targetKey: string, vendorId: string | null) {
+    return {
+      id,
+      locationId,
+      targetKey,
+      vendorId,
+      shelfId: null,
+      recipeId: null,
+      text: `note ${id}`,
+      updatedAt: new Date(NOTE_TIME),
+      updatedById: ALICE,
+    }
+  }
+
+  function noteIds(): string[] {
+    return world.locationNotes.state.rows.map((r) => r.id).sort()
+  }
+
+  beforeEach(() => {
+    world.locationNotes.reset([
+      noteRow('n_home_none', LOC_HOME, 'vendor:none', null),
+      noteRow('n_garage_none', LOC_GARAGE, 'vendor:none', null),
+      noteRow('n_home_ven', LOC_HOME, 'vendor:ven_1', 'ven_1'),
+    ])
+    events = []
+    unsubscribe = liveEvents.subscribe((event) => {
+      events.push(event)
+    })
+  })
+
+  afterEach(() => {
+    unsubscribe()
+  })
+
+  it('user can clear the cart note at checkout when it did not change, and NOTE is sent', async () => {
+    const res = await checkout(HOME_INPUT, ALICE, HOME_CART, { clear: NOTE_TIME.toISOString() })
+
+    expect(res.errors).toBeUndefined()
+    expect(noteIds()).toEqual(['n_garage_none', 'n_home_ven'])
+    expect(events.map((e) => `${e.kind}@${e.locationId}`)).toEqual([
+      `CART@${LOC_HOME}`,
+      `STOCK@${LOC_HOME}`,
+      `LOG@${LOC_HOME}`,
+      `NOTE@${LOC_HOME}`,
+    ])
+  })
+
+  it('a note changed after the dialog opened is kept, with no error and no NOTE', async () => {
+    const res = await checkout(HOME_INPUT, ALICE, HOME_CART, { clear: '2026-11-30T00:00:00.000Z' })
+
+    expect(res.errors).toBeUndefined()
+    // The purchase still went through
+    expect(rowIds(HOME_CART)).toEqual(['ci_bob_eggs_pinned'])
+    expect(noteIds()).toEqual(['n_garage_none', 'n_home_none', 'n_home_ven'])
+    expect(events.map((e) => e.kind)).toEqual(['CART', 'STOCK', 'LOG'])
+  })
+
+  it('user keeps the note by default (no clearNoteUpdatedAt)', async () => {
+    const res = await checkout(HOME_INPUT, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(noteIds()).toEqual(['n_garage_none', 'n_home_none', 'n_home_ven'])
+    expect(events.map((e) => e.kind)).toEqual(['CART', 'STOCK', 'LOG'])
+  })
+
+  it('a refused checkout (CART_CHANGED) keeps the note', async () => {
+    const res = await checkout([{ cartItemId: 'ci_alice_milk', quantity: 1 }], ALICE, HOME_CART, {
+      clear: NOTE_TIME.toISOString(),
+    })
+
+    expect(code(res)).toBe('CART_CHANGED')
+    expect(noteIds()).toEqual(['n_garage_none', 'n_home_none', 'n_home_ven'])
+    expect(events).toEqual([])
+  })
+
+  it('a vendor cart clears its own vendor note only', async () => {
+    const res = await checkout([{ cartItemId: 'ci_bob_milk_vendor', quantity: 1 }], BOB, HOME_VENDOR_CART, {
+      clear: NOTE_TIME.toISOString(),
+    })
+
+    expect(res.errors).toBeUndefined()
+    expect(noteIds()).toEqual(['n_garage_none', 'n_home_none'])
+  })
+
+  it('a clearNoteUpdatedAt that is not a time is BAD_USER_INPUT, and nothing is written', async () => {
+    const before = writable()
+    const res = await checkout(HOME_INPUT, ALICE, HOME_CART, { clear: 'yesterday' })
+
+    expect(code(res)).toBe('BAD_USER_INPUT')
+    expect(writable()).toEqual(before)
+    expect(noteIds()).toEqual(['n_garage_none', 'n_home_none', 'n_home_ven'])
   })
 })
