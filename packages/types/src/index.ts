@@ -30,7 +30,14 @@ export interface Item {
   // Full URL to the Wikidata entity (e.g. https://www.wikidata.org/wiki/Q...);
   // future source for name internationalization. Optional, non-indexed.
   wikidataUrl?: string
-  // Free-text notes / links about the item. Optional, non-indexed.
+  // What this item is (notes design 2026-12-07, D1 and D4): plain text, at
+  // most 1000 code points. Optional, non-indexed. Until Dexie v24 and the
+  // notes plan PR 5 this text was `note`; the v24 upgrade moves it, and
+  // `withItemNames` (apps/web/src/lib/catalogRows.ts) still reads an old
+  // `note` from a seed or an old backup. The server keeps a `note` mirror
+  // for old bundles until notes PR 8. New code never writes `note`.
+  description?: string
+  /** @deprecated The old name of `description`. Removed from the web in notes PR 5, task 5.3. */
   note?: string
   tagIds: string[]
   vendorIds?: string[]
@@ -194,6 +201,9 @@ export interface Tag {
   // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
   names?: LocalizedNames
+  // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
+  // code points (`cleanText`). Optional: old rows have none.
+  description?: string
   typeId: string
   parentId?: string
 }
@@ -216,6 +226,9 @@ export interface TagType {
   // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
   names?: LocalizedNames
+  // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
+  // code points (`cleanText`). Optional: old rows have none.
+  description?: string
   color: TagColor
 }
 
@@ -294,6 +307,9 @@ export interface Vendor {
   // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
   names?: LocalizedNames
+  // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
+  // code points (`cleanText`). Optional: old rows have none.
+  description?: string
   createdAt: Date
 }
 
@@ -307,6 +323,9 @@ export interface Recipe {
   // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
   names?: LocalizedNames
+  // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
+  // code points (`cleanText`). Optional: old rows have none.
+  description?: string
   items: RecipeItem[]
   createdAt: Date
   updatedAt: Date
@@ -340,6 +359,9 @@ export interface Shelf {
   // A mirror of `names` for old bundles only. See `Item.name`.
   name: string
   names?: LocalizedNames
+  // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
+  // code points (`cleanText`). Optional: old rows have none.
+  description?: string
   type: 'filter' | 'selection' | 'system'
   order: number
   filterConfig?: FilterConfig
@@ -355,6 +377,9 @@ export const DEFAULT_LOCATION_ID = 'local'
 export interface Location {
   id: string
   name: string
+  // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
+  // code points (`cleanText`). Optional: old rows have none.
+  description?: string
   order: number
   // LOCAL MODE ONLY. The local user's single undeletable location ("My Home").
   // Exactly one local row carries `true`, and its id is DEFAULT_LOCATION_ID.
@@ -405,5 +430,6 @@ export * from './accessTokens'
 export * from './longText'
 
 // The note targets (design 2026-12-07, section 5.2): `noteTargetKey`,
-// `parseNoteTarget`, `noteTargetOfCart` and `noteTargetOfGroup`.
+// `parseNoteTarget`, `noteTargetOfCart` and `noteTargetOfGroup`, and the
+// local `LocationNote` row.
 export * from './notes'

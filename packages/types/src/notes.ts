@@ -83,3 +83,19 @@ export function noteTargetOfGroup(
     id: groupId === null || NONE_GROUP_IDS.includes(groupId) ? null : groupId,
   }
 }
+
+/**
+ * A location note as local mode stores it (Dexie store `locationNotes`, v24;
+ * design 5.4) and as the backup file writes it (`locationNotes`, without
+ * `id`). One row per `(locationId, targetKey)`. Local mode has one person, so
+ * there is no author. Cloud reads `LocationNote` from GraphQL instead.
+ */
+export interface LocationNote {
+  id: string
+  locationId: string
+  /** Built only by `noteTargetKey`. */
+  targetKey: string
+  /** Cleaned by `cleanText`; never empty (an empty text deletes the row). */
+  text: string
+  updatedAt: Date
+}
