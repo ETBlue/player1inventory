@@ -3,10 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
-import {
-  DescriptionField,
-  descriptionTooLong,
-} from '@/components/shared/DescriptionField'
+import { DescriptionField } from '@/components/shared/DescriptionField'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -16,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import {
   type CloudHousehold,
   HOUSEHOLD_NAME_MAX_LENGTH,
@@ -62,14 +60,14 @@ export function HouseholdNameCard() {
       </CardHeader>
       <CardContent className="ml-9 block">
         {data.role === 'owner' ? (
-          // Keyed on the stored name and description: when either changes
-          // on the server (this device's Save, or another device's), the
-          // form starts again from the new values, so Save is disabled until
-          // the next edit.
-          <HouseholdNameForm
-            key={`${data.name}\u0000${data.description ?? ''}`}
-            household={data}
-          />
+          // Keyed on the stored name, as before notes PR 6: when the name
+          // changes on the server (this device's Save, or another device's),
+          // the form starts again from the new name. NOT keyed on the
+          // description (review of #569): a description saved on another
+          // device would remount the form and drop what the owner is typing.
+          // The description follows the stored text by itself while it has
+          // no unsaved edit (`useDescriptionDraft`).
+          <HouseholdNameForm key={data.name} household={data} />
         ) : (
           <div className="space-y-3">
             <p className="break-words">{data.name}</p>
@@ -94,8 +92,8 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
   const { t } = useTranslation()
   const rename = useRenameHousehold()
   const [name, setName] = useState(household.name)
-  const storedDescription = household.description ?? ''
-  const [description, setDescription] = useState(storedDescription)
+  // Follows a newer stored text while it has no unsaved edit
+  const description = useDescriptionDraft(household.description ?? undefined)
 
   const trimmed = name.trim()
   // `maxLength` on the input stops a longer name being typed, but not every
@@ -112,22 +110,24 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
             max: HOUSEHOLD_NAME_MAX_LENGTH,
           })
         : undefined
-  const descriptionChanged = description !== storedDescription
-  const isDirty = trimmed !== household.name || descriptionChanged
+  const isDirty = trimmed !== household.name || description.changed
   // Over 1000 characters: the field shows why, and Save is off
-  const blocked = !!nameError || descriptionTooLong(description)
+  const blocked = !!nameError || description.tooLong
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (blocked || !isDirty || rename.isPending) return
+    // Sent only when it changed, so a rename alone keeps the stored text.
+    // A blank field clears it (the server reads blank as "none").
+    const descriptionSave = description.beginSave()
     rename.mutate(trimmed, {
-      // Sent only when it changed, so a rename alone keeps the stored text.
-      // A blank field clears it (the server reads blank as "none").
-      ...(descriptionChanged ? { description } : {}),
+      ...descriptionSave.patch,
       onSuccess: () => {
         toast.success(t('settings.household.name.saved'))
       },
       onError: (err) => {
+        // The description is an unsaved change again
+        descriptionSave.revert()
         // Offline, `offlineWriteLink` has already shown "You are offline".
         // One toast is enough.
         if (err instanceof OfflineWriteError) return
@@ -157,8 +157,8 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
       />
       <DescriptionField
         id="household-description"
-        value={description}
-        onChange={setDescription}
+        value={description.value}
+        onChange={description.setValue}
       />
       {/* One Save for both fields, at the end of the form */}
       <div className="flex justify-end">

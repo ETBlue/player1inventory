@@ -1,5 +1,5 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -335,5 +335,49 @@ describe('HouseholdNameCard - description (notes plan PR 6)', () => {
 
     expect(screen.getByText('Our Home')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull()
+  })
+
+  // Review of #569, finding 3: the form key held the description, so a
+  // description saved on another device remounted the owner's form and
+  // dropped what they were typing
+  it('household owner keeps a name they are typing when the description changes on the server', async () => {
+    const user = userEvent.setup()
+    mockQuery.mockReturnValue(household('owner', 'Our Home', 'Old text'))
+    const { rerender } = render(<HouseholdNameCard />)
+    await user.clear(nameField())
+    await user.type(nameField(), 'The Lab')
+
+    // Another device saves a new description
+    mockQuery.mockReturnValue(household('owner', 'Our Home', 'Newer text'))
+    rerender(<HouseholdNameCard />)
+
+    // The typed name stays, and the clean description shows the new text
+    expect(nameField()).toHaveValue('The Lab')
+    expect(descriptionField()).toHaveValue('Newer text')
+    expect(saveButton()).toBeEnabled()
+  })
+
+  it('household owner keeps a description they are typing when it changes on the server', async () => {
+    const user = userEvent.setup()
+    mockQuery.mockReturnValue(household('owner', 'Our Home', 'Old text'))
+    const { rerender } = render(<HouseholdNameCard />)
+    await user.type(descriptionField(), ' and mine')
+
+    mockQuery.mockReturnValue(household('owner', 'Our Home', 'Newer text'))
+    rerender(<HouseholdNameCard />)
+
+    expect(descriptionField()).toHaveValue('Old text and mine')
+  })
+
+  it('household owner sees a failed description save as unsaved again', async () => {
+    const user = userEvent.setup()
+    mockRename.mockRejectedValue(serverRefusal('INTERNAL_SERVER_ERROR'))
+    render(<HouseholdNameCard />)
+    await user.type(descriptionField(), 'Keys in the box')
+
+    await user.click(saveButton())
+
+    expect(descriptionField()).toHaveValue('Keys in the box')
+    await waitFor(() => expect(saveButton()).toBeEnabled())
   })
 })
