@@ -48,7 +48,9 @@ import { createUserFake } from './userFake.js'
  * the `item`, `cart`, ... models of a test that `extend`s the world: such a
  * model keeps its rows in its own store, and this check would not see them.
  */
-export type WorldContents = { [K in Exclude<keyof HouseholdContents, 'itemStocks'>]: HouseholdContents[K][number][] }
+export type WorldContents = {
+  [K in Exclude<keyof HouseholdContents, 'itemStocks' | 'locationNotes'>]: HouseholdContents[K][number][]
+}
 
 function emptyContents(): WorldContents {
   return {
@@ -70,7 +72,13 @@ export function createHouseholdWorld() {
   const contents: { rows: WorldContents } = { rows: emptyContents() }
   const households = createHouseholdFake({
     locations: () => stock.state.locations,
-    contents: () => ({ ...contents.rows, itemStocks: stock.state.itemStocks }),
+    // The notes live in their own store (notes plan PR 2). Read at call time,
+    // so `locationNotes`, made below, exists by then.
+    contents: () => ({
+      ...contents.rows,
+      itemStocks: stock.state.itemStocks,
+      locationNotes: locationNotes.state.rows,
+    }),
     // The `user: { deletedAt: null }` filter (households H6 task K.2). Read
     // at call time, so `users`, made just below, exists by then.
     users: () => users.readableRows(),

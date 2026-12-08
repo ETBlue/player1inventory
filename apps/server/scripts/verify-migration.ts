@@ -2068,7 +2068,8 @@ async function assertHouseholdLock(): Promise<void> {
   //
   // The statements are clearAllData's, in its order, with the same Prisma
   // calls (src/resolvers/import.resolver.ts, `clearAllData`, the body of its
-  // `prisma.$transaction`). Since households H6 task J.4 the fourteen deletes
+  // `prisma.$transaction`). Since households H6 task J.4 the deletes (fifteen
+  // since notes plan PR 2)
   // live in `deleteHouseholdData` (src/lib/household.ts), which clearAllData
   // calls; the copy below is of that function's body, unchanged. Each line
   // below names the source line it mirrors.
@@ -2087,6 +2088,8 @@ async function assertHouseholdLock(): Promise<void> {
         if (role?.role !== 'owner') throw new Error(`FAIL: the fixture user is not the owner (read: ${role?.role})`)
         // `await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })`
         await tx.inventoryLog.deleteMany({ where: { location: { householdId } } })
+        // `await tx.locationNote.deleteMany({ where: { location: { householdId } } })` (notes plan PR 2)
+        await tx.locationNote.deleteMany({ where: { location: { householdId } } })
         // `await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })`
         await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
         // `await tx.cart.deleteMany({ where: { location: { householdId } } })`

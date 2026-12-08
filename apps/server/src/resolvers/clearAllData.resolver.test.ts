@@ -56,6 +56,7 @@ vi.mock('../lib/prisma.js', async () => {
     itemStock: world.client.itemStock,
     location: world.client.location,
     householdActivity: world.client.householdActivity,
+    locationNote: world.client.locationNote,
   }
   const recorders: Record<string, unknown> = {}
   for (const model of shared.RECORDED) {
@@ -84,6 +85,15 @@ vi.mock('../lib/prisma.js', async () => {
       updateMany: async (args: Parameters<typeof base.household.updateMany>[0]) => {
         shared.events.push('lock')
         return base.household.updateMany(args)
+      },
+    },
+    // The location notes (notes plan PR 2): a real store, so a test can see
+    // which notes are left.
+    locationNote: {
+      ...base.locationNote,
+      deleteMany: async (args: Parameters<typeof base.locationNote.deleteMany>[0]) => {
+        shared.events.push('delete:locationNote')
+        return base.locationNote.deleteMany(args)
       },
     },
     itemStock: {
@@ -139,9 +149,10 @@ async function run(
 const CLEAR = 'mutation { clearAllData }'
 const LOCATIONS = 'query { locations { id name } }'
 
-/** The 14 deletes, in the order `clearAllData` runs them. */
+/** The 15 deletes, in the order `clearAllData` runs them. */
 const DELETE_ORDER = [
   'inventoryLog',
+  'locationNote',
   'cartItem',
   'cart',
   'recipeItem',
@@ -321,6 +332,41 @@ describe('clearAllData clears the household', () => {
     ])
     expect(world.households.state.locationMembers).toHaveLength(4)
     expect(world.stock.state.itemStocks).toHaveLength(3)
+  })
+})
+
+describe('clearAllData and the notes (notes plan PR 2, task 2.8; design 6.6)', () => {
+  function note(id: string, locationId: string) {
+    return {
+      id,
+      locationId,
+      targetKey: 'location',
+      vendorId: null,
+      shelfId: null,
+      recipeId: null,
+      text: `note ${id}`,
+      updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+      updatedById: 'caller',
+    }
+  }
+
+  it("household owner who clears deletes the household's notes and keeps the household description", async () => {
+    // Given notes at both hh-1 locations and at hh-2, and a household description
+    world.locationNotes.reset([note('n-kitchen', 'loc-kitchen'), note('n-pantry', 'loc-pantry'), note('n-theirs', 'loc-theirs')])
+    const hh1 = world.households.state.households.find((h) => h.id === 'hh-1')
+    if (!hh1) throw new Error('no hh-1')
+    hh1.description = 'Our flat'
+
+    // When the owner clears the household
+    const res = await run(CLEAR)
+
+    // Then hh-1's notes are gone, hh-2's stays, and the description stays
+    // like the name
+    expect(res.errors).toBeUndefined()
+    expect(world.locationNotes.state.rows.map((r) => r.id)).toEqual(['n-theirs'])
+    expect(world.households.state.households.find((h) => h.id === 'hh-1')?.description).toBe('Our flat')
+    // And the notes went by their own scoped delete, not only by the cascade
+    expect(events).toContain('delete:locationNote')
   })
 })
 

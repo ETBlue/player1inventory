@@ -152,7 +152,9 @@
 //     `{ none: {} }` — the household has no such row.
 //   - `description: null` — the household has no description (descriptions
 //     and notes PR 1). The `locations: { every }` filter takes
-//     `description: null` too.
+//     `description: null` too, and `notes: { none: {} }` (notes PR 2): no
+//     location note. The notes come from `contents().locationNotes`; a
+//     `where` that asks `notes` on contents with no `locationNotes` throws.
 //   - `locations: { every: { itemStocks: { none: {} }, inventoryLogs:
 //     { none: {} }, carts: { every: { items: { none: {} } } } } }` — every
 //     location of the household has no stock row, no log, and only empty
@@ -362,6 +364,8 @@ const HOUSEHOLD_WHERE: WhereSpec = {
         nested: {
           // "No location description" (descriptions and notes PR 1).
           description: 'null',
+          // "No location note" (notes plan PR 2).
+          notes: NONE,
           itemStocks: NONE,
           inventoryLogs: NONE,
           carts: { nested: { every: { nested: { items: NONE } } } },
@@ -701,6 +705,12 @@ export interface HouseholdContents {
   inventoryLogs: readonly { locationId: string }[]
   carts: readonly { id: string; locationId: string }[]
   cartItems: readonly { cartId: string }[]
+  /**
+   * The location notes (notes plan PR 2), read by `locations: { every: {
+   * notes: { none: {} } } }`. Optional, so older fixtures need no change; a
+   * `where` that asks `notes` when it is missing throws.
+   */
+  locationNotes?: readonly { locationId: string }[]
 }
 
 export interface HouseholdFakeOptions {
@@ -835,6 +845,16 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       // `description: null` (descriptions and notes PR 1): a fixture row
       // with no key reads as NULL, as a Postgres row with no value does.
       if ('description' in every && (location.description ?? null) !== null) return false
+      const notes = every.notes as Where | undefined
+      if (notes) {
+        if (!c.locationNotes) {
+          throw new HouseholdFakeUnsupportedError(
+            'Household',
+            'a `notes` filter, because its contents have no `locationNotes`',
+          )
+        }
+        if (!noneOf(notes, c.locationNotes, (n) => n.locationId === location.id)) return false
+      }
       const stocks = every.itemStocks as Where | undefined
       if (stocks && !noneOf(stocks, c.itemStocks, (s) => s.locationId === location.id)) {
         return false
