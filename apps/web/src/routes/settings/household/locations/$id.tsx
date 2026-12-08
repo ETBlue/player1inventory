@@ -252,7 +252,8 @@ function LocationPageFrame({
         {editable ? (
           <DescriptionField
             id={`location-description-${locationId}`}
-            className="px-4"
+            // -mt-4: the name field above ends with its own 16 px padding
+            className="-mt-4 px-4"
             value={descriptionValue}
             onChange={setDescriptionDraft}
           />
