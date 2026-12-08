@@ -6,6 +6,7 @@ import { notConsumableError } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
+import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
   checkStockConversions,
@@ -158,7 +159,12 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.shelf.findFirst({ where: { id, householdId } })
       if (!existing) return false
+      // Where the shelf's notes are, read BEFORE the delete: they go by
+      // ON DELETE CASCADE with it (notes plan PR 2). `NOTE` is location-level
+      // and `CATALOG` household-level, so two calls.
+      const notesDeletedAt = await locationsWithNotesOf({ shelfId: id }, householdId)
       await prisma.shelf.delete({ where: { id } })
+      await publishChange(ctx, ['NOTE'], notesDeletedAt)
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return true
     },

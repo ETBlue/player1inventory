@@ -190,7 +190,18 @@ vi.mock('../lib/prisma.js', async () => {
         })
       },
     },
-    recipe: recipes.client,
+    // `LocationNote.recipeId`, `.vendorId` and `.shelfId` are ON DELETE
+    // CASCADE (notes plan PR 2). The catalog stores do not know the note
+    // store, so each delete takes its notes here, the way Postgres would. A
+    // resolver that read the notes AFTER the delete then finds none.
+    recipe: {
+      ...recipes.client,
+      delete: async (args: { where: { id: string } }) => {
+        const row = await recipes.client.delete(args)
+        world.locationNotes.forgetTargets('recipeId', [args.where.id])
+        return row
+      },
+    },
     tag: tags.client,
     tagType: {
       ...tagTypes.client,
@@ -204,9 +215,21 @@ vi.mock('../lib/prisma.js', async () => {
         return tagTypes.client.delete(args)
       },
     },
-    vendor: vendors.client,
+    vendor: {
+      ...vendors.client,
+      delete: async (args: { where: { id: string } }) => {
+        const row = await vendors.client.delete(args)
+        world.locationNotes.forgetTargets('vendorId', [args.where.id])
+        return row
+      },
+    },
     shelf: {
       ...shelves.client,
+      delete: async (args: { where: { id: string } }) => {
+        const row = await shelves.client.delete(args)
+        world.locationNotes.forgetTargets('shelfId', [args.where.id])
+        return row
+      },
       count: async (args: { where?: Record<string, unknown> } = {}) =>
         (await shelves.client.findMany({ where: args.where })).length,
     },
@@ -903,6 +926,70 @@ describe('deleteVendor', () => {
 
     expect(res.data?.deleteVendor).toBe(true)
     expect(events()).toEqual([CATALOG_HOME])
+  })
+})
+
+// ─── the notes a catalog delete removes (notes plan PR 2, review fix 1) ──────
+//
+// A vendor, shelf or recipe delete removes its notes at EVERY location by
+// ON DELETE CASCADE (`LocationNote`). The resolver reads where those notes are
+// BEFORE the delete and publishes `NOTE` there. The fixture has the target's
+// note at TWO locations of hh_home, and a note of ANOTHER target at a third
+// place, so a resolver that read every note, or one location only, is seen.
+// `NOTE` is location-level and `CATALOG` household-level, so they are two
+// calls, as in `deleteItem` (root CLAUDE.md, *Live updates*).
+
+function noteRow(id: string, locationId: string, targetKey: string, column: 'vendorId' | 'shelfId' | 'recipeId' | null, targetId: string | null) {
+  return {
+    id,
+    locationId,
+    targetKey,
+    vendorId: column === 'vendorId' ? targetId : null,
+    shelfId: column === 'shelfId' ? targetId : null,
+    recipeId: column === 'recipeId' ? targetId : null,
+    text: `note ${id}`,
+    updatedAt: T0,
+    updatedById: ALICE,
+  }
+}
+
+const noteTargets: [name: string, query: string, column: 'vendorId' | 'shelfId' | 'recipeId', id: string, kind: string, extra: ChangeEvent[]][] = [
+  ['deleteVendor', 'mutation { deleteVendor(id: "ven_1") }', 'vendorId', 'ven_1', 'vendor', [change('CART', LOC_HOME, 'hh_home')]],
+  ['deleteShelf', 'mutation { deleteShelf(id: "sh_1") }', 'shelfId', 'sh_1', 'shelf', []],
+  ['deleteRecipe', 'mutation { deleteRecipe(id: "rec_1") }', 'recipeId', 'rec_1', 'recipe', []],
+]
+
+describe('a catalog delete that removes notes publishes NOTE where they were', () => {
+  it.each(noteTargets)('%s: a note at two locations gives NOTE at both', async (_name, query, column, id, kind, extra) => {
+    // Given the target's note at Home and at the Garage, and another note
+    world.locationNotes.reset([
+      noteRow('n_home', LOC_HOME, `${kind}:${id}`, column, id),
+      noteRow('n_garage', LOC_GARAGE, `${kind}:${id}`, column, id),
+      noteRow('n_other', LOC_HOME, 'location', null, null),
+    ])
+
+    // When ALICE deletes the target
+    const res = await run(query, ALICE)
+
+    // Then NOTE goes to both locations, once each, after the write
+    expect(Object.values(res.data ?? {})).toEqual([true])
+    expect(sortedEvents()).toEqual(
+      [CATALOG_HOME, ...extra, change('NOTE', LOC_GARAGE, 'hh_home'), change('NOTE', LOC_HOME, 'hh_home')].sort(
+        (a, b) => a.kind.localeCompare(b.kind) || (a.locationId ?? '').localeCompare(b.locationId ?? ''),
+      ),
+    )
+    expect(seen.every((s) => !s.inTransaction)).toBe(true)
+  })
+
+  it.each(noteTargets)('%s: no note of that target gives no NOTE', async (_name, query, _column, _id, _kind, extra) => {
+    // Given only a note of another target
+    world.locationNotes.reset([noteRow('n_other', LOC_HOME, 'location', null, null)])
+
+    const res = await run(query, ALICE)
+
+    expect(Object.values(res.data ?? {})).toEqual([true])
+    expect(events().map((e) => e.kind)).not.toContain('NOTE')
+    expect(sortedEvents()).toEqual([CATALOG_HOME, ...extra].sort((a, b) => a.kind.localeCompare(b.kind)))
   })
 })
 

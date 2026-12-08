@@ -124,7 +124,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // caller is `participant` or higher there (not for a viewer, since H5).
   createVendor: { kinds: ['CATALOG', 'CART'] },
   // It deletes the vendor's carts at every location of the household.
-  deleteVendor: { kinds: ['CATALOG', 'CART'] },
+  // NOTE at each location whose notes of it went by cascade (notes PR 2).
+  deleteVendor: { kinds: ['CATALOG', 'CART', 'NOTE'] },
   // The household name is in every member's sidebar.
   renameHousehold: { kinds: ['CATALOG'] },
   // MCP plan PR 1c, task 1c.3. The setting is on `GetHousehold`, which the
@@ -171,11 +172,13 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   updateRecipe: { kinds: ['CATALOG'] },
   // Only when the list changed something; the same list again publishes nothing.
   setItemRecipes: { kinds: ['CATALOG'] },
-  deleteRecipe: { kinds: ['CATALOG'] },
+  // NOTE at each location whose notes of it went by cascade (notes PR 2).
+  deleteRecipe: { kinds: ['CATALOG', 'NOTE'] },
   updateRecipeLastCookedAt: { kinds: ['CATALOG'] },
   createShelf: { kinds: ['CATALOG'] },
   updateShelf: { kinds: ['CATALOG'] },
-  deleteShelf: { kinds: ['CATALOG'] },
+  // NOTE at each location whose notes of it went by cascade (notes PR 2).
+  deleteShelf: { kinds: ['CATALOG', 'NOTE'] },
   // Not for an empty list, or ids that are not the household's.
   reorderShelves: { kinds: ['CATALOG'] },
   reorderShelfItems: { kinds: ['CATALOG'] },

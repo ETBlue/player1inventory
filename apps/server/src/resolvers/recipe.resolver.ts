@@ -12,6 +12,7 @@ import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { writeStock } from '../lib/itemStockWrite.js'
 import { notConsumableError, requireConsumableAttachments } from '../lib/consumable.js'
+import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { consumeItem, getPackedTotal } from '@p1i/types'
 import { requireAuth } from '../context.js'
@@ -374,8 +375,13 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.recipe.findFirst({ where: { id, householdId } })
       if (!existing) return false
+      // Where the recipe's notes are, read BEFORE the delete: they go by
+      // ON DELETE CASCADE with it (notes plan PR 2). `NOTE` is location-level
+      // and `CATALOG` household-level, so two calls.
+      const notesDeletedAt = await locationsWithNotesOf({ recipeId: id }, householdId)
       // RecipeItem rows cascade-delete via DB constraint
       await prisma.recipe.delete({ where: { id } })
+      await publishChange(ctx, ['NOTE'], notesDeletedAt)
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return true
     },

@@ -11,6 +11,7 @@ import { cartIdFor, parseCartId } from '@p1i/types'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
+import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
 import type { Resolvers, Vendor } from '../generated/graphql.js'
@@ -157,8 +158,12 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
       if ((await requireOwnRowOrUnclaimed(ctx, 'vendor', id, householdId)) === 'unclaimed') return false
       // ItemVendor rows cascade automatically (onDelete: Cascade on ItemVendor.vendor)
       let cartsDeletedAt: ChangedLocation[] = []
+      let notesDeletedAt: ChangedLocation[] = []
       let vendorDeleted = false
       try {
+        // Where the vendor's notes are, read BEFORE the delete: they go by
+        // ON DELETE CASCADE with the vendor (notes plan PR 2).
+        notesDeletedAt = await locationsWithNotesOf({ vendorId: id }, householdId)
         // A vendor has one cart PER LOCATION since PR 3b re-keyed Cart.id, so
         // there is no single `id` to delete any more. Before the re-key this
         // deleted `where: { id }`; after it, that matched nothing and every one
@@ -211,6 +216,11 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
         // from this household's locations. `CATALOG` only when the vendor
         // itself is gone (households H3c-2 task D.4).
         await publishChange(ctx, ['CART'], cartsDeletedAt)
+        // `NOTE` at each location that held a note of the vendor, only when
+        // the vendor (and so, by cascade, its notes) is gone. Its own call:
+        // the notes can be at other locations than the carts (the `deleteItem`
+        // exception of root CLAUDE.md, *Live updates*).
+        if (vendorDeleted) await publishChange(ctx, ['NOTE'], notesDeletedAt)
         if (vendorDeleted) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       }
     },
