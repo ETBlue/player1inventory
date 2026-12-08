@@ -292,17 +292,23 @@ the panel.
 - **Card marks**: the group cards (`GroupCard` `mark`, `ShelfList` `getMark`) and the cart
   cards (`VendorCartCard` `mark`) show `NoteMark` when the place has a note at THIS location
   (`useNotedTargets`). A note of another location never marks a card here (T17).
-- **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads, sees the button
-  only with a note, and the panel says `notes.readOnly`.
+- **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads and sees the
+  button only with a note. The panel says `notes.readOnly` only for a KNOWN viewer
+  (`isViewerHere`), never while the roles load or for a person with no role.
+- **A location switch closes the panel** and drops every draft (review of PR 7). The panel
+  remembers the location it was opened at (`openAt`), is keyed by it, and every save is
+  bound to it, so a draft typed at Home is never saved at Cabin.
 - **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is
   new when its `updatedAt` differs from the stored one and it is not `updatedBy.isMe`.
   Opening the panel marks the shown notes seen (also a note that changes while open); a
   save marks the saved note seen. Local notes have no author, so only an imported note
   can show the dot there.
 - **The checkout confirm** shows the cart note and **Clear the note**, unchecked each time
-  it opens; ticked, `checkout` gets `clearNoteUpdatedAt: note.updatedAt` (L11).
-- **Delete confirms** (Settings › Locations, Vendors, Recipes, Shelves, and the recipe and
-  shelf pages) add `notes.deletedToo` when a note is about the row (`useNotesAbout`).
+  it opens. Ticking keeps the `updatedAt` of the note shown then, and `checkout` gets it as
+  `clearNoteUpdatedAt` (L11). When another person changes or clears the note while the
+  dialog is open, the box unticks itself, so their note is never cleared by surprise.
+- **Delete confirms** (Settings › Locations, Vendors, Recipes, Shelves, and the vendor,
+  recipe and shelf pages) add `notes.deletedToo` when a note is about the row (`useNotesAbout`).
 - Tests: `components/pantry/pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
   `routes/shopping/$vendorId.checkout.test.tsx` (*the cart note*), `routes/cooking.notes.test.tsx`,
   `routes/settings/household/deleteNotes.test.tsx`; E2E `e2e/tests/notes.spec.ts` (local and

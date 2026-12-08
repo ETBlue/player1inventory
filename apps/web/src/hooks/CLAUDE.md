@@ -246,7 +246,9 @@ Info tab and the household card. The location page keeps its own draft, with the
   `{ button, panel, open }`: the `NotesButton` (or nothing for a viewer with no note) and
   the open `NotesPanel` (or `null`). Rights from `useActiveLocationRights().canEditHere`.
   The dot from `lib/noteSeen.ts`; opening marks the shown notes seen, a save marks the saved
-  note seen, and a toast says `notes.saved` / `notes.cleared`. `NotesPlaces` is the same as
+  note seen, and a toast says `notes.saved` / `notes.cleared`. The panel keeps the location
+  it was opened at (`openAt`): a change of the active location closes it and drops the
+  drafts, and every save goes to `openAt`, never to a later active location. `NotesPlaces` is the same as
   a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives
   `(target) => boolean` for the card marks, from the active location only.
 - `useNotesAbout()` (`useNotesAbout.ts`) - for the delete confirms: `aboutTarget(target)`

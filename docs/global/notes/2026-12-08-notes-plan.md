@@ -704,3 +704,14 @@ check that went red:
 | Design 10.7: `NoteMark` is "sr-only Has a note" | `GroupCard` names its button with `aria-labelledby` (the name only), so an sr-only text inside the card is not read | `GroupCard` got a `mark` prop; the mark has an id that the button names in `aria-describedby`. `VendorCartCard` has no `aria-labelledby`, so there the text joins the card's name |
 | Task 5.3 (PR 5): `src/test/setup.ts` stubs the two note hooks | Test files with their OWN `vi.mock('@/generated/graphql', …)` factory replace it, and every page with notes now calls them | `routes/shopping/index.cloud.test.tsx` and `routes/cooking.cloud.test.tsx` stub them. `routes/settings/household/vendors.test.tsx` (no `QueryClient`) mocks `useNotesAbout` |
 | E2E: "prove 'no event' by counting socket messages" | PR 7 adds no server event; the "no event for another household / no role" rule is the server's (`shouldDeliver`), already proved by `live-cart.spec.ts` and `live-pantry.spec.ts` | No new "no event" test. The live test proves a NOTE event reaches a participant's open Pantry list and shows the dot |
+
+**Review fixes of PR 7 (2026-12-09, main-session review of #570).**
+
+| The review found | Cause | Fix |
+|---|---|---|
+| A draft typed at Home was saved at Cabin after a location switch | `useNotesPanel` kept the panel open, the cards kept their drafts, and the save read the NEW active location | the panel keeps `openAt`, closes on a location change, is keyed by it, and saves go to `openAt` |
+| Checkout could clear a note another person had just changed | `clearNoteUpdatedAt` was read at Confirm time from the live note | the box keeps the `updatedAt` shown when it was ticked, and unticks itself when the shown note changes |
+| The vendor page's delete confirm did not mention notes | it was missed in task 7.4 | added, with a test |
+| The read-only line showed while the roles load and to a person with no role | the panel used `!canEdit` | `showReadOnlyNote={isViewerHere}` |
+| Two weak tests: the viewer absence waited only for an item; the shared-key test did not call `noteTargetOfGroup` | — | the absence test waits for a note mark from the same notes read; the key test calls `noteTargetOfGroup` with both group ids |
+

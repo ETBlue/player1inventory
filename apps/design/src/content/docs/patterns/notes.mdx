@@ -43,7 +43,10 @@ settings link stays the last control of the row.
 - A participant edits in place: ✎ (or **Add a note**), a labelled text field with a
   counter, then **Cancel** on the left and **Save** on the right. Escape is Cancel.
   1000 characters at most. An empty text clears the note.
+- Switching the location closes the panel, and a draft is dropped: a note typed for one
+  location is never saved at another.
 - A viewer reads only, and the panel says "You can read this note, but not change it."
+  The line does not show while the roles load.
 - When someone else changed the note while the person was typing, the save is refused,
   the person's text stays in the field, and the panel shows the new note above it with
   "Someone changed this note. Check it and save again."
@@ -59,7 +62,8 @@ group card in the card's description, after the counts; on a cart card in its na
 
 When the cart has a note, the checkout confirm shows it in a muted box (its own scroll
 above 8 lines) and a **Clear the note** checkbox, **unchecked**. The same note is also the
-Pantry vendor view's note, so keeping it is the safe default.
+Pantry vendor view's note, so keeping it is the safe default. When another person changes
+the note while the dialog is open, the dialog shows their note and the box unticks itself.
 
 ## Delete confirms
 
