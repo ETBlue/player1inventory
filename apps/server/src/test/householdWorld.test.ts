@@ -470,3 +470,78 @@ describe('householdWorld holds the access token store (MCP plan PR 2a, task 2a.3
     expect(world.accessTokens.state.rows).toEqual([])
   })
 })
+
+describe('householdWorld holds the location note store (notes plan PR 2, task 2.3)', () => {
+  /** Two households, three locations, and one note at each location. */
+  function noteWorld() {
+    const world = createHouseholdWorld()
+    world.stock.reset(
+      [
+        { id: 'loc-1', householdId: 'hh-1', name: 'A', order: 0 },
+        { id: 'loc-2', householdId: 'hh-1', name: 'B', order: 1 },
+        { id: 'loc-3', householdId: 'hh-2', name: 'C', order: 0 },
+      ],
+      [],
+    )
+    world.seedHouseholds({
+      households: [household('hh-1', 'u1'), household('hh-2', 'u2')],
+      householdMembers: [
+        { householdId: 'hh-1', userId: 'u1', role: 'owner', joinedAt: T },
+        { householdId: 'hh-2', userId: 'u2', role: 'owner', joinedAt: T },
+      ],
+    })
+    world.locationNotes.reset(
+      ['loc-1', 'loc-2', 'loc-3'].map((locationId) => ({
+        id: `n-${locationId}`,
+        locationId,
+        targetKey: 'location',
+        vendorId: null,
+        shelfId: null,
+        recipeId: null,
+        text: 'x',
+        updatedAt: T,
+        updatedById: null,
+      })),
+    )
+    return world
+  }
+
+  function noteIds(world: ReturnType<typeof noteWorld>): string[] {
+    return world.locationNotes.state.rows.map((r) => r.id).sort()
+  }
+
+  it('deleting a location deletes its notes, as the foreign key cascade does', async () => {
+    const world = noteWorld()
+    await world.client.location.delete({ where: { id: 'loc-2' } })
+    expect(noteIds(world)).toEqual(['n-loc-1', 'n-loc-3'])
+  })
+
+  it('deleteMany on locations deletes their notes too, and no others', async () => {
+    const world = noteWorld()
+    await world.client.location.deleteMany({ where: { householdId: 'hh-2' } })
+    expect(noteIds(world)).toEqual(['n-loc-1', 'n-loc-2'])
+  })
+
+  it('deleting a household deletes the notes of its locations', async () => {
+    const world = noteWorld()
+    await world.client.household.deleteMany({ where: { id: { in: ['hh-1'] } } })
+    expect(noteIds(world)).toEqual(['n-loc-3'])
+  })
+
+  it('its rows roll back with a transaction, and the tx client has the model', async () => {
+    const world = noteWorld()
+    await expect(
+      world.client.$transaction(async (tx: typeof world.client) => {
+        await tx.locationNote.deleteMany({ where: { locationId: 'loc-1' } })
+        throw new Error('boom')
+      }),
+    ).rejects.toThrow('boom')
+    expect(noteIds(world)).toEqual(['n-loc-1', 'n-loc-2', 'n-loc-3'])
+  })
+
+  it('reset empties the store', () => {
+    const world = noteWorld()
+    world.reset()
+    expect(world.locationNotes.state.rows).toEqual([])
+  })
+})
