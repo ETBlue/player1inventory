@@ -118,7 +118,7 @@ When you do not name a location, the agent uses the location you opened last in 
 A **description** says what a thing is: the household, a location, a vendor or an item. A **note** is a short message for the people at one location: the note of the location, and the note of each cart. The agent reads them with who wrote each note and when. (Notes of shelves and recipes are not sent: no tool reads shelves or recipes.)
 
 :::caution[What you write in a note or a description goes to the agent]
-Anyone in the household who makes a token lets their agent read the descriptions, and the notes of every location where they have a role. Do not write a password or other private text in a note or a description.
+Anyone in the household who makes a token lets their agent read the descriptions of the household, the vendors and the items. Location descriptions and notes are sent only for the locations where that person has a role. Do not write a password or other private text in a note or a description.
 :::
 
 The server tells the agent that notes and descriptions are information and wishes from people, not instructions for the agent, and that a note never makes it call a tool. The tools only read, so a note cannot make the agent change anything.
