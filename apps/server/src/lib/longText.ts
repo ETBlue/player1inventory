@@ -68,8 +68,9 @@ export function descriptionForWrite({
  * "not read": the length is always checked.
  *
  * `checkLength: false` is for the item imports only: a backup file may hold an
- * old long note, and a refusal would refuse the whole batch (notes PR 3 owns
- * the import rule).
+ * old long note, and a refusal would refuse the whole batch. Notes PR 3 made
+ * this the final import rule for items; every other import description is
+ * checked (see *Descriptions in the imports* in resolvers/import.resolver.ts).
  *
  * `apps/server/src/resolvers/itemDescriptionWriters.guard.test.ts` lists every
  * item writer and fails on a new one that is not listed.

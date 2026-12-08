@@ -24,7 +24,11 @@ input ItemInput {
   # Both optional, and both must be here or a cloud backup silently drops them
   # on restore (issue #335).
   wikidataUrl: String
+  # The old name of `description` (notes design 5.1a). An old backup sends
+  # only `note`; `description` wins when both are sent. Both columns get the
+  # text. No length check here (decision D5: an old note may be long).
   note: String
+  description: String
   tagIds: [String!]!
   vendorIds: [String!]
   packageUnit: String
@@ -51,6 +55,9 @@ input TagInput {
   names: [LocalizedNameInput!]
   typeId: String!
   parentId: String
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input TagTypeInput {
@@ -58,12 +65,18 @@ input TagTypeInput {
   name: String!
   names: [LocalizedNameInput!]
   color: String!
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input VendorInput {
   id: ID!
   name: String!
   names: [LocalizedNameInput!]
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input RecipeInput {
@@ -72,6 +85,9 @@ input RecipeInput {
   names: [LocalizedNameInput!]
   items: [RecipeItemInput!]!
   lastCookedAt: String
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input InventoryLogInput {
@@ -115,6 +131,9 @@ input LocationInput {
   order: Int!
   createdAt: String!
   updatedAt: String!
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
   # No `isDefault` field. Cloud locations have had no `isDefault` column since
   # households H3a task 3.14 (the drop_user_scope migration). A cloud backup's
   # first location is the one with the lowest `order`.
@@ -176,6 +195,28 @@ input ShelfInput {
   itemIds: [String!]
   createdAt: String!
   updatedAt: String!
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
+}
+
+# One location note from a backup (notes plan PR 3, design 7.3). A local
+# backup names its location 'local'; the web moves the row to the chosen
+# cloud location first, as it does for stock rows and logs.
+#
+# `targetKey` is the stored key: 'location', 'vendor:<id>', 'shelf:<id>',
+# 'recipe:<id>', or 'vendor:none', 'shelf:none', 'recipe:none'
+# (`noteTargetKey` in @p1i/types). A key `parseNoteTarget` cannot read, or a
+# vendor, shelf or recipe id that is not a row of the target household, is
+# SKIPPED, not refused (the import rule for an attached id).
+#
+# `updatedAt` is kept as the note's time (ISO 8601). Omitted: the time of
+# the import. The author is always the person who imports.
+input LocationNoteInput {
+  locationId: ID!
+  targetKey: String!
+  text: String!
+  updatedAt: String
 }
 
 extend type Mutation {
@@ -205,6 +246,19 @@ extend type Mutation {
   bulkUpsertLocations(locations: [LocationInput!]!): [Location!]!
   bulkUpsertItemStocks(itemStocks: [ItemStockImportInput!]!): [ItemStock!]!
 
+  # Location notes (notes plan PR 3). Household role `manager` first, like
+  # every import; then location role `participant` at every location named,
+  # which must be in the target household (else FORBIDDEN, nothing written).
+  # A text over 1000 characters, or an `updatedAt` that is not a time,
+  # refuses the whole batch with BAD_USER_INPUT. A blank text is skipped.
+  # Returns the notes written. Publishes `NOTE` per location written.
+  #
+  # Create (strategy `skip`): a `(locationId, targetKey)` that already has a
+  # note is skipped. Upsert (strategy `replace`): its text, time and author
+  # are replaced.
+  bulkCreateLocationNotes(notes: [LocationNoteInput!]!): [LocationNote!]!
+  bulkUpsertLocationNotes(notes: [LocationNoteInput!]!): [LocationNote!]!
+
   # Clear the caller's household — used for the "clear & import" strategy.
   # Household role `owner` only. Deletes the catalog and every location, with
   # everything in them, and keeps the household and its members. Then makes
@@ -214,7 +268,7 @@ extend type Mutation {
 
   # Write ONE activity row for an import that has finished (households H6
   # task J.2, owner decision O33-A). The web calls it once, after the last
-  # batch, with the number of rows of each kind it sent. An import is up to 22
+  # batch, with the number of rows of each kind it sent. An import is up to 24
   # mutations in batches of 50, so the server cannot tell where one ends; that
   # is why the web says so.
   #
@@ -240,6 +294,9 @@ input ImportCountsInput {
   inventoryLogs: Int!
   shoppingCarts: Int!
   cartItems: Int!
+  # Optional (notes plan PR 3), so a web bundle from before notes still
+  # records its imports. Null or omitted: no such key is stored.
+  locationNotes: Int
 }
 
 # The ids of an import file, per model, for `importCheck` (households H4 task

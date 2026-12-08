@@ -526,6 +526,10 @@ the copy and a cloud import are ONE path.
   resolve is skipped").
 - **Trap: an old file under `replace`.** A file with no `description` key must not clear a
   stored description: write the field only when the file has the key.
+- **The import record** (added in notes PR 3, review fix). `recordImport` takes an optional
+  `locationNotes` count, and the activity entry reads it back as
+  `ActivityImportCounts.locationNotes` (null for an import recorded before it). The web
+  sends it and shows it in the activity text in PR 5.
 
 ---
 

@@ -624,4 +624,22 @@ describe('recordImport', () => {
     expect(code(res)).toBe('BAD_USER_INPUT')
     expect(logRows()).toEqual([])
   })
+
+  // The note count (notes plan PR 3, review fix). Optional, so a web bundle
+  // from before notes still records its imports.
+  it('household manager who records an import with a note count stores it', async () => {
+    expect(ok(await run(RECORD_IMPORT, { c: { ...COUNTS, locationNotes: 4 } }, MIA)).recordImport).toBe(true)
+    expect(logRows().map((r) => r.details)).toEqual([{ counts: { ...COUNTS, locationNotes: 4 } }])
+  })
+
+  it('accepts a null note count, and stores no such key', async () => {
+    expect(ok(await run(RECORD_IMPORT, { c: { ...COUNTS, locationNotes: null } }, MIA)).recordImport).toBe(true)
+    expect(logRows().map((r) => r.details)).toEqual([{ counts: COUNTS }])
+  })
+
+  it('refuses a negative note count with BAD_USER_INPUT, and writes no row', async () => {
+    const res = await run(RECORD_IMPORT, { c: { ...COUNTS, locationNotes: -1 } }, MIA)
+    expect(code(res)).toBe('BAD_USER_INPUT')
+    expect(logRows()).toEqual([])
+  })
 })

@@ -9,7 +9,7 @@ import type { InventoryLogFake } from '../test/inventoryLogFake.js'
 
 // The server import rules of households H4 task E.3:
 //
-// - the ROLE GATE: every one of the 22 bulk import mutations asks household
+// - the ROLE GATE: every one of the 24 bulk import mutations asks household
 //   role `manager` first (decision T8), and refuses a `member` before any
 //   write;
 // - issue #381, gap 1: a stock or log row must be at a location of the
@@ -134,6 +134,9 @@ vi.mock('../lib/prisma.js', async () => {
     recipeItem.state,
     carts.state,
     logs.state,
+    // The note store (notes plan PR 3): in the snapshot, so a note import
+    // that writes shows up as a change.
+    world.locationNotes.state,
   ] as unknown as Record<string, unknown>[]
   client.$transaction = (arg: unknown) => runInTransaction(stores, client, arg)
 
@@ -145,7 +148,7 @@ vi.mock('../lib/prisma.js', async () => {
   const dataReads: string[] = []
   const DATA_MODELS = [
     'item', 'recipe', 'tag', 'tagType', 'vendor', 'shelf', 'itemTag', 'itemVendor',
-    'recipeItem', 'cart', 'cartItem', 'inventoryLog', 'itemStock', 'location',
+    'recipeItem', 'cart', 'cartItem', 'inventoryLog', 'itemStock', 'location', 'locationNote',
   ]
   const counted = (model: string, delegate: Record<string, unknown>) =>
     Object.fromEntries(
@@ -295,7 +298,7 @@ function errorOf(res: { errors?: ReadonlyArray<{ extensions?: Record<string, unk
   return res.errors?.[0]?.extensions
 }
 
-// ─── the 22 mutations, each with a payload of NEW rows ───────────────────────
+// ─── the 24 mutations, each with a payload of NEW rows ───────────────────────
 
 const stock = (id: string, itemId: string, locationId: string) => ({
   id,
@@ -330,6 +333,7 @@ const MUTATIONS: Array<{ field: string; arg: string; type: string; rows: () => u
   ['Shelves', 'shelves', 'ShelfInput', () => [{ id: 'sh_new', name: 'Fridge', type: 'selection', order: 0, itemIds: [], createdAt: ISO, updatedAt: ISO }]],
   ['Locations', 'locations', 'LocationInput', () => [location('loc_new')]],
   ['ItemStocks', 'itemStocks', 'ItemStockImportInput', () => [stock('st_new', ITEM_A, LOC_A)]],
+  ['LocationNotes', 'notes', 'LocationNoteInput', () => [{ locationId: LOC_A, targetKey: 'location', text: 'Hello' }]],
 ].flatMap(([name, arg, type, rows]) =>
   (['Create', 'Upsert'] as const).map((verb) => ({
     field: `bulk${verb}${name as string}`,
@@ -340,14 +344,16 @@ const MUTATIONS: Array<{ field: string; arg: string; type: string; rows: () => u
 )
 
 function mutationText(field: string, arg: string, type: string) {
-  return `mutation M($rows: [${type}!]!) { ${field}(${arg}: $rows) { id } }`
+  // `LocationNote` has no `id` field.
+  const selection = type === 'LocationNoteInput' ? 'locationId' : 'id'
+  return `mutation M($rows: [${type}!]!) { ${field}(${arg}: $rows) { ${selection} } }`
 }
 
 describe('the import role gate (households H4 task E.3, decision T8)', () => {
-  it('covers all 22 bulk import mutations', () => {
+  it('covers all 24 bulk import mutations', () => {
     // So a mutation added later without a row here is noticed.
-    expect(MUTATIONS).toHaveLength(22)
-    expect(new Set(MUTATIONS.map((m) => m.field)).size).toBe(22)
+    expect(MUTATIONS).toHaveLength(24)
+    expect(new Set(MUTATIONS.map((m) => m.field)).size).toBe(24)
   })
 
   for (const { field, arg, type, rows } of MUTATIONS) {

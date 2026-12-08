@@ -10,7 +10,7 @@ import {
   requireLocationRole,
   requireOwnRowOrUnclaimed,
 } from '../lib/authz.js'
-import { isStockActive, parseCartId } from '@p1i/types'
+import { isStockActive, type NoteTarget, noteTargetKey, parseCartId, parseNoteTarget } from '@p1i/types'
 import {
   createFirstLocation,
   deleteHouseholdData,
@@ -19,14 +19,14 @@ import {
 } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
-import { itemDescriptionForWrite } from '../lib/longText.js'
+import { cleanTextOrRefuse, descriptionForWrite, itemDescriptionForWrite } from '../lib/longText.js'
 import { logItemNoteUse } from '../lib/itemNoteUse.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
 import { toGraphQL as locationToGraphQL } from './location.resolver.js'
 import { toGraphQL as itemStockToGraphQL } from './itemStock.resolver.js'
-import type { Cart, CartItem, InventoryLog, Item, ItemInput, ItemStock, Location, Recipe, Resolvers, Shelf, Tag, TagType, Vendor } from '../generated/graphql.js'
+import type { Cart, CartItem, InventoryLog, Item, ItemInput, ItemStock, Location, LocationNote, Recipe, Resolvers, Shelf, Tag, TagType, Vendor } from '../generated/graphql.js'
 import type { ExpirationMode, Prisma, Location as PrismaLocation, TagColor, TargetUnit } from '@prisma/client'
 
 // Map a Prisma item (with junction rows) to the GraphQL Item shape.
@@ -117,9 +117,12 @@ async function resolveLogLocations(
   ctx: Context,
   logs: readonly { locationId?: string | null }[],
   householdId: string,
+  // What a row is, for the refusal message. The note imports (notes PR 3)
+  // use this helper too.
+  rowName: 'log' | 'location note' = 'log',
 ): Promise<(inputLocationId: string | null | undefined) => string> {
   if (logs.some((log) => !log.locationId)) {
-    throw new GraphQLError('Every imported log must name a location.', {
+    throw new GraphQLError(`Every imported ${rowName} must name a location.`, {
       extensions: { code: 'BAD_USER_INPUT', reason: 'IMPORT_NEEDS_LOCATION' },
     })
   }
@@ -359,6 +362,8 @@ async function createImportedLocation(
   userId: string,
   householdId: string,
   input: { id: string; name: string; order: number; createdAt: string; updatedAt: string },
+  // The `descriptionForWrite` answer, computed before the first write.
+  descriptionData: { description?: string | null },
 ): Promise<PrismaLocation> {
   const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const created = await tx.location.create({
@@ -366,6 +371,7 @@ async function createImportedLocation(
         id: input.id,
         name: input.name,
         order: input.order,
+        ...descriptionData,
         createdAt: new Date(input.createdAt),
         updatedAt: new Date(input.updatedAt),
         householdId,
@@ -1025,6 +1031,207 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
   } as ItemNameWrite
 }
 
+// ── Descriptions in the imports (notes plan PR 3, task 3.1; design
+// docs/global/notes/2026-12-07-notes-design.md, section 7.3) ──
+//
+// The seven models with a description (`Item`, `Tag`, `TagType`, `Vendor`,
+// `Recipe`, `Shelf`, `Location`) take an optional `description` in their
+// import input. Like the names, it is taken OUT of the payload row and
+// written from a helper (`descriptionForWrite`, lib/longText.ts), never
+// spread: a spread would store the raw text, not the cleaned one.
+//
+// | The row sends | create | upsert's `update` |
+// |---|---|---|
+// | a text | the cleaned text | the cleaned text |
+// | no `description` key (an old backup, trap T7) | null | the stored text STAYS |
+// | `null` or a blank text | null | the text is cleared |
+// | over 1000 code points | the WHOLE batch is refused, `TEXT_TOO_LONG` | the same |
+//
+// THE LENGTH RULE (decided in notes PR 3). Every description but an item's
+// is checked like a normal write, before the first write, so a long text
+// refuses the whole batch, as a refused `names` does. No file this app
+// writes holds one: the web and Dexie use the same `cleanText` limit. And a
+// long text that got in would be refused on the next save of that row's
+// Settings page, because `descriptionForWrite` checks every write.
+//
+// An ITEM is the exception (decision D5): an item note written before the
+// limit may be longer than 1000 characters, and a backup holds it as
+// `note`. So the item imports pass `checkLength: false` and keep the text.
+// The item writers compare with the stored text (`itemDescriptionForWrite`),
+// so a later save that sends the same long text back still works.
+//
+// An item takes `description` and the old `note`; `description` wins, and
+// both columns get the text (the mirror, design 5.1a).
+
+// ── Location notes in the imports (notes plan PR 3, task 3.2; design
+// docs/global/notes/2026-12-07-notes-design.md, section 7.3) ──
+//
+// `bulkCreateLocationNotes` (strategy `skip`) and `bulkUpsertLocationNotes`
+// (strategy `replace`) share `importLocationNotes`. The order of the checks:
+//
+// | Step | A row that fails it |
+// |---|---|
+// | 1. `requireCatalogRole(ctx, 'manager')` (the import role gate) | FORBIDDEN, before any read |
+// | 2. every `updatedAt` is a time; every text passes `cleanText`'s limit | the whole batch is BAD_USER_INPUT (no file this app writes holds one) |
+// | 3. every location: `participant` there, and in the target household (`resolveLogLocations`) | the whole batch is FORBIDDEN |
+// | 4. the key: `parseNoteTarget` | SKIPPED |
+// | 5. the target id: a vendor, shelf or recipe of the target household (one scoped read per kind) | SKIPPED |
+// | 6. the cleaned text is empty | SKIPPED: no text is no note |
+//
+// Steps 4 and 5 SKIP, they do not refuse: the import rule for an attached id
+// (a partial backup can name a vendor the person has since deleted, and "not
+// yours" must look the same as "not there"). Step 5 is NOT
+// `requireCatalogIds`: that throws FORBIDDEN for another household's id.
+// Step 4 matters: a stored key `parseNoteTarget` cannot read makes
+// `LocationNote.kind` throw on every later read of that location's notes.
+//
+// The writes are not one transaction, like every import here. Each row is a
+// read by `(locationId, targetKey)`, then a `create` or an `updateMany` by
+// id. A `create` that loses a race to another write (`P2002`) is skipped on
+// create and becomes an update on upsert. A `P2003` (the location or the
+// target was deleted after the checks) skips the row. An update by id that
+// matches 0 rows (the note was deleted after the read) skips the row too. The note keeps the
+// file's `updatedAt`; the author is the caller. `NOTE` is published for
+// every location written, in `finally`.
+
+type ImportedNote = {
+  locationId: string
+  targetKey: string
+  vendorId: string | null
+  shelfId: string | null
+  recipeId: string | null
+  text: string
+  updatedAt: Date
+}
+
+/** The three foreign key columns of a note target. */
+function noteForeignKeys(target: NoteTarget): Pick<ImportedNote, 'vendorId' | 'shelfId' | 'recipeId'> {
+  return {
+    vendorId: target.kind === 'vendor' ? target.id : null,
+    shelfId: target.kind === 'shelf' ? target.id : null,
+    recipeId: target.kind === 'recipe' ? target.id : null,
+  }
+}
+
+function prismaErrorCode(err: unknown): unknown {
+  return typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined
+}
+
+async function importLocationNotes(
+  ctx: Context,
+  notes: readonly { locationId: string; targetKey: string; text: string; updatedAt?: string | null }[],
+  strategy: 'skip' | 'replace',
+): Promise<LocationNote[]> {
+  const userId = requireAuth(ctx)
+  // 1. The role gate and the target household. See IMPORT ROLE GATE below.
+  const householdId = await requireCatalogRole(ctx, 'manager')
+  if (notes.length === 0) return []
+
+  // 2. The checks that read nothing, for every row, before any read.
+  const now = new Date()
+  const prepared = notes.map((note) => {
+    let updatedAt = now
+    if (note.updatedAt != null) {
+      updatedAt = new Date(note.updatedAt)
+      if (Number.isNaN(updatedAt.getTime())) {
+        throw new GraphQLError('A location note has an updatedAt that is not an ISO 8601 time.', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        })
+      }
+    }
+    return { note, updatedAt, text: cleanTextOrRefuse(note.text, 'text') }
+  })
+
+  // 3. Every location: `participant` there, and in the target household.
+  // The same check as the log import, so it is the same helper.
+  await resolveLogLocations(ctx, notes, householdId, 'location note')
+
+  // 4. The key.
+  const parsed = prepared.flatMap((p) => {
+    const target = parseNoteTarget(p.note.targetKey)
+    return target ? [{ ...p, target }] : []
+  })
+
+  // 5. The target ids, one scoped read per kind.
+  const idsOf = (kind: 'vendor' | 'shelf' | 'recipe') => [
+    ...new Set(parsed.flatMap(({ target }) => (target.kind === kind && target.id !== null ? [target.id] : []))),
+  ]
+  const ownIds = async (kind: 'vendor' | 'shelf' | 'recipe'): Promise<Set<string>> => {
+    const ids = idsOf(kind)
+    if (ids.length === 0) return new Set()
+    const where = { id: { in: ids }, householdId }
+    const select = { id: true } as const
+    const rows =
+      kind === 'vendor'
+        ? await prisma.vendor.findMany({ where, select })
+        : kind === 'shelf'
+          ? await prisma.shelf.findMany({ where, select })
+          : await prisma.recipe.findMany({ where, select })
+    return new Set(rows.map((r) => r.id))
+  }
+  const own = { vendor: await ownIds('vendor'), shelf: await ownIds('shelf'), recipe: await ownIds('recipe') }
+  const rows: ImportedNote[] = parsed.flatMap(({ note, target, text, updatedAt }) => {
+    if (target.kind !== 'location' && target.id !== null && !own[target.kind].has(target.id)) return []
+    // 6. No text is no note.
+    if (text === null) return []
+    return [
+      {
+        locationId: note.locationId,
+        targetKey: noteTargetKey(target),
+        ...noteForeignKeys(target),
+        text,
+        updatedAt,
+      },
+    ]
+  })
+
+  const results: LocationNote[] = []
+  const touched: ChangedLocation[] = []
+  try {
+    for (const row of rows) {
+      const key = { locationId_targetKey: { locationId: row.locationId, targetKey: row.targetKey } }
+      const existing = await prisma.locationNote.findUnique({ where: key })
+      if (existing && strategy === 'skip') continue
+      if (existing) {
+        if (existing.text === row.text && existing.updatedAt.getTime() === row.updatedAt.getTime()) continue
+        const { count } = await prisma.locationNote.updateMany({
+          where: { id: existing.id },
+          data: { text: row.text, updatedAt: row.updatedAt, updatedById: userId },
+        })
+        // 0: another write deleted the note after the read. Nothing was
+        // written, so nothing is answered or published (as in the P2002 branch).
+        if (count === 0) continue
+        results.push({ ...existing, text: row.text, updatedAt: row.updatedAt, updatedById: userId } as unknown as LocationNote)
+        touched.push({ locationId: row.locationId })
+        continue
+      }
+      try {
+        const created = await prisma.locationNote.create({ data: { ...row, updatedById: userId } })
+        results.push(created as unknown as LocationNote)
+        touched.push({ locationId: row.locationId })
+      } catch (err) {
+        const code = prismaErrorCode(err)
+        // The target or the location was deleted after the checks.
+        if (code === 'P2003') continue
+        if (code !== 'P2002') throw err
+        // Another write created the note after the read above.
+        if (strategy === 'skip') continue
+        const { count } = await prisma.locationNote.updateMany({
+          where: { locationId: row.locationId, targetKey: row.targetKey },
+          data: { text: row.text, updatedAt: row.updatedAt, updatedById: userId },
+        })
+        if (count === 0) continue
+        const stored = await prisma.locationNote.findUnique({ where: key })
+        if (stored) results.push(stored as unknown as LocationNote)
+        touched.push({ locationId: row.locationId })
+      }
+    }
+  } finally {
+    await publishChange(ctx, ['NOTE'], touched)
+  }
+  return results
+}
+
 // ── Households H3a, task 3.7: the catalog part only ──
 //
 // The six catalog models (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
@@ -1055,8 +1262,9 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
 //
 // ── IMPORT ROLE GATE (households H4 task E.3, decision T8) ──
 //
-// Every one of the 22 bulk mutations below starts with
-// `requireCatalogRole(ctx, 'manager')`, right after `requireAuth`: only a
+// Every one of the 24 bulk mutations starts with
+// `requireCatalogRole(ctx, 'manager')`, right after `requireAuth` (the two
+// note imports of notes PR 3 through `importLocationNotes` above): only a
 // household owner or manager may import (design, *Import: owner and manager
 // only*). A household `member` is refused with FORBIDDEN, even a member who
 // organizes a location (decision O7), and even for an empty batch, before
@@ -1105,7 +1313,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun, note,
+            measurementUnit: _mu, measurementUnitNames: _mun, note, description,
             ...rest
           } = item
           // Skip the caller's OWN existing row. The per-row
@@ -1128,13 +1336,15 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // item description, written to BOTH columns by
           // `itemDescriptionForWrite`. `checkLength: false`: a backup may hold
           // an old note over 1000 characters (D5), and a refusal would refuse
-          // the whole batch. Notes PR 3 adds `description` to `ItemInput`.
+          // the whole batch. `description` (notes PR 3) wins over `note`.
+          // `checkLength: false` is the final import rule for items: see
+          // *Descriptions in the imports* above.
           const created = await prisma.item.create({
             data: {
               id,
               ...rest,
               ...nameData,
-              ...itemDescriptionForWrite({ note, checkLength: false }),
+              ...itemDescriptionForWrite({ description, note, checkLength: false }),
               targetUnit: targetUnit as TargetUnit,
               expirationThreshold: expirationThreshold ?? undefined,
               // A backup written before this field existed has no
@@ -1243,8 +1453,14 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // `namesForWrite`, before the first write (a refused `names` refuses
       // the whole batch). See *Catalog names in two languages*.
       const docs = tags.map((tag): Record<string, unknown> & { id: string } => {
-        const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tag as unknown as Record<string, unknown>
-        return { id: id as string, ...rest, ...namesForWrite({ names: tag.names, name: tag.name }), householdId }
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = tag as unknown as Record<string, unknown>
+        return {
+          id: id as string,
+          ...rest,
+          ...namesForWrite({ names: tag.names, name: tag.name }),
+          ...descriptionForWrite({ description: tag.description }),
+          householdId,
+        }
       })
       // Filter out tags whose typeId references a TagType that doesn't exist
       // (orphaned tags from deleted TagTypes in the source data).
@@ -1313,11 +1529,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ids = tagTypes.map((t) => t.id)
       // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = tagTypes.map((tt) => {
-        const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tt as unknown as Record<string, unknown>
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = tt as unknown as Record<string, unknown>
         return {
           id: id as string,
           ...rest,
           ...namesForWrite({ names: tt.names, name: tt.name }),
+          ...descriptionForWrite({ description: tt.description }),
           color: (rest as { color: string }).color as TagColor,
           householdId,
         }
@@ -1344,8 +1561,14 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ids = vendors.map((v) => v.id)
       // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = vendors.map((v) => {
-        const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = v as unknown as Record<string, unknown>
-        return { id: id as string, ...rest, ...namesForWrite({ names: v.names, name: v.name }), householdId }
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = v as unknown as Record<string, unknown>
+        return {
+          id: id as string,
+          ...rest,
+          ...namesForWrite({ names: v.names, name: v.name }),
+          ...descriptionForWrite({ description: v.description }),
+          householdId,
+        }
       })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return withCatalogEvent(ctx, householdId, async (changed) => {
@@ -1368,10 +1591,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const prepared = recipes.map((recipe) => ({
         recipe,
         nameData: namesForWrite({ names: recipe.names, name: recipe.name }),
+        // Before the first write too: a long text refuses the whole batch.
+        descriptionData: descriptionForWrite({ description: recipe.description }),
       }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Recipe[] = []
-        for (const { recipe, nameData } of prepared) {
+        for (const { recipe, nameData, descriptionData } of prepared) {
           const { id, items, lastCookedAt } = recipe
           // Skip the caller's OWN existing row — same replacement and same
           // reason as `bulkCreateItems` above.
@@ -1380,6 +1605,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             data: {
               id,
               ...nameData,
+              ...descriptionData,
               householdId,
               lastCookedAt: lastCookedAt ? new Date(lastCookedAt) : undefined,
             },
@@ -1676,18 +1902,18 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun, note,
+            measurementUnit: _mu, measurementUnitNames: _mun, note, description,
             ...rest
           } = item
           const expirationMode = (rest as { expirationMode?: string }).expirationMode
           // CONFIGURATION only — same reason as `bulkCreateItems` above.
           // `wikidataUrl` (issue #335) rides in `...rest` here too. `note` is
           // the item description, written to both columns by the helper, as
-          // in `bulkCreateItems` above. A row with no `note` key gives `{}`,
-          // so a replace keeps both stored columns, as before.
+          // in `bulkCreateItems` above. A row with neither `description` nor
+          // `note` gives `{}`, so a replace keeps both stored columns (T7).
           const data = {
             ...rest,
-            ...itemDescriptionForWrite({ note, checkLength: false }),
+            ...itemDescriptionForWrite({ description, note, checkLength: false }),
             targetUnit: targetUnit as TargetUnit,
             expirationThreshold: expirationThreshold ?? undefined,
             // Same rule as `bulkCreateItems`. It is in `update` too: a replace
@@ -1817,6 +2043,8 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // type filter below skips: a refused `names` refuses the whole batch.
       const stored = await storedNamesOf('tag', tags, ownIds, householdId)
       const nameData = new Map(tags.map((tag) => [tag, upsertNames(tag, stored)]))
+      // The same for the descriptions: a long text refuses the whole batch.
+      const descriptionData = new Map(tags.map((tag) => [tag, descriptionForWrite({ description: tag.description })]))
       let remaining = tags.filter((t) => ownTypeIds.has(t.typeId))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         while (remaining.length > 0) {
@@ -1827,8 +2055,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           changed()
           await Promise.all(
             batch.map((tag) => {
-              const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tag as unknown as Record<string, unknown>
-              const data = { ...rest }
+              const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = tag as unknown as Record<string, unknown>
+              // Absent `description` is `{}`: the update keeps the stored text (T7).
+              const data = { ...rest, ...descriptionData.get(tag) }
               const names = namesOfRow(nameData, tag)
               // `householdId` is in `create` and NOT in `update` — the shape
               // `bulkUpsertLocations` uses. A row's owner is not something an
@@ -1863,14 +2092,15 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Every row's names BEFORE the first write (see bulkUpsertTags).
       const stored = await storedNamesOf('tagType', tagTypes, ownIds, householdId)
       const nameData = new Map(tagTypes.map((tt) => [tt, upsertNames(tt, stored)]))
+      const descriptionData = new Map(tagTypes.map((tt) => [tt, descriptionForWrite({ description: tt.description })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes: they run in parallel, so when one fails others
         // may already be saved. The list is not empty (see the top).
         changed()
         await Promise.all(
           tagTypes.map((tt) => {
-            const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = tt as unknown as Record<string, unknown>
-            const data = { ...rest, color: (rest as { color: string }).color as TagColor }
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = tt as unknown as Record<string, unknown>
+            const data = { ...rest, ...descriptionData.get(tt), color: (rest as { color: string }).color as TagColor }
             const names = namesOfRow(nameData, tt)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
@@ -1902,13 +2132,14 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Every row's names BEFORE the first write (see bulkUpsertTags).
       const stored = await storedNamesOf('vendor', vendors, ownIds, householdId)
       const nameData = new Map(vendors.map((v) => [v, upsertNames(v, stored)]))
+      const descriptionData = new Map(vendors.map((v) => [v, descriptionForWrite({ description: v.description })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes, for the same reason as `bulkUpsertTagTypes`.
         changed()
         await Promise.all(
           vendors.map((v) => {
-            const { id, userId: _u, familyId: _f, name: _n, names: _ns, ...rest } = v as unknown as Record<string, unknown>
-            const data = { ...rest }
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = v as unknown as Record<string, unknown>
+            const data = { ...rest, ...descriptionData.get(v) }
             const names = namesOfRow(nameData, v)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
@@ -1940,13 +2171,18 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'recipe', recipes, householdId)
       // Every row's names BEFORE the first write (see bulkUpsertTags).
       const stored = await storedNamesOf('recipe', recipes, ownIds, householdId)
-      const prepared = recipes.map((recipe) => ({ recipe, nameData: upsertNames(recipe, stored) }))
+      const prepared = recipes.map((recipe) => ({
+        recipe,
+        nameData: upsertNames(recipe, stored),
+        descriptionData: descriptionForWrite({ description: recipe.description }),
+      }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Recipe[] = []
-        for (const { recipe, nameData } of prepared) {
+        for (const { recipe, nameData, descriptionData } of prepared) {
           const { id, items, lastCookedAt } = recipe
           const data = {
             lastCookedAt: lastCookedAt ? new Date(lastCookedAt) : undefined,
+            ...descriptionData,
           }
           await prisma.recipe.upsert({
             where: { id },
@@ -2211,18 +2447,20 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Every row's names BEFORE the first write. All rows, also the ones
       // skipped as existing: a refused `names` refuses the whole batch.
       const nameData = new Map(shelves.map((shelf) => [shelf, namesForWrite({ names: shelf.names, name: shelf.name })]))
+      const descriptionData = new Map(shelves.map((shelf) => [shelf, descriptionForWrite({ description: shelf.description })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         if (toCreate.length > 0) {
           // Only the household's ids reach the row. See `householdShelfRefs`.
           const refsOf = await householdShelfRefs(householdId, toCreate)
           const { count } = await prisma.shelf.createMany({
             data: toCreate.map((shelf) => {
-              const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, ...rest } = shelf
+              const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, description: _d, ...rest } = shelf
               const { itemIds, filterConfig } = refsOf(shelf)
               return {
                 id,
                 ...rest,
                 ...namesOfRow(nameData, shelf),
+                ...descriptionData.get(shelf),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 filterConfig: filterConfig ? (filterConfig as any) : undefined,
                 itemIds,
@@ -2271,6 +2509,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // things: a location of the target household the caller holds a role
       // on, or free.
       const existing = await requireOwnLocationIdsOrUnclaimed(ctx, locations, 'participant', householdId)
+      // Every row's description BEFORE the first write: a long text refuses
+      // the whole batch and writes nothing.
+      const descriptionData = new Map(locations.map((l) => [l, descriptionForWrite({ description: l.description })]))
       const results: Location[] = []
       // ── THE LIVE EVENT (households H3c-2 task D.3) ──
       //
@@ -2293,7 +2534,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             if (row) results.push(locationToGraphQL(row as unknown as PrismaLocation))
             continue
           }
-          const row = await createImportedLocation(ctx, userId, householdId, location)
+          const row = await createImportedLocation(ctx, userId, householdId, location, descriptionData.get(location) ?? {})
           changed.add(row.householdId)
           // A second payload row with the same id is now a skip, not a P2002.
           existing.add(location.id)
@@ -2427,6 +2668,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Every row's names BEFORE the first write (see bulkUpsertTags).
       const stored = await storedNamesOf('shelf', shelves, ownIds, householdId)
       const nameData = new Map(shelves.map((shelf) => [shelf, upsertNames(shelf, stored)]))
+      const descriptionData = new Map(shelves.map((shelf) => [shelf, descriptionForWrite({ description: shelf.description })]))
       // Only the household's ids reach the row. See `householdShelfRefs`.
       const refsOf = await householdShelfRefs(householdId, shelves)
       return withCatalogEvent(ctx, householdId, async (changed) => {
@@ -2434,11 +2676,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         changed()
         await Promise.all(
           shelves.map((shelf) => {
-            const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, ...rest } = shelf
+            const { id, createdAt, updatedAt, filterConfig: _f, itemIds: _i, name: _n, names: _ns, description: _d, ...rest } = shelf
             const { itemIds, filterConfig } = refsOf(shelf)
             const names = namesOfRow(nameData, shelf)
             const data = {
               ...rest,
+              ...descriptionData.get(shelf),
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               filterConfig: filterConfig ? (filterConfig as any) : undefined,
               itemIds,
@@ -2494,6 +2737,8 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // write the same value again. If the pre-check is ever weakened, the
       // missing column is what stops an import from moving a location.
       const existing = await requireOwnLocationIdsOrUnclaimed(ctx, locations, 'organizer', householdId)
+      // Before the first write, as in `bulkCreateLocations`.
+      const descriptionData = new Map(locations.map((l) => [l, descriptionForWrite({ description: l.description })]))
       const results: Location[] = []
       // ── THE LIVE EVENT (households H3c-2 task D.3) ──
       //
@@ -2510,7 +2755,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             // A new id: the location, its `householdId` and the caller's
             // `organizer` row, in one transaction. Not an `upsert`: an upsert
             // cannot write the role row for its create branch only.
-            const row = await createImportedLocation(ctx, userId, householdId, location)
+            const row = await createImportedLocation(ctx, userId, householdId, location, descriptionData.get(location) ?? {})
             changed.add(row.householdId)
             // A second payload row with the same id is now an update.
             existing.add(id)
@@ -2532,6 +2777,8 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             data: {
               name,
               order,
+              // Absent keeps the stored text (an old backup, trap T7).
+              ...descriptionData.get(location),
               createdAt: new Date(createdAt),
               updatedAt: new Date(updatedAt),
             },
@@ -2641,6 +2888,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       return results
     },
 
+    // Location notes (notes plan PR 3). See *Location notes in the imports*
+    // above `importLocationNotes`.
+    bulkCreateLocationNotes: async (_, { notes }, ctx) => importLocationNotes(ctx, notes, 'skip'),
+    bulkUpsertLocationNotes: async (_, { notes }, ctx) => importLocationNotes(ctx, notes, 'replace'),
+
     // -------------------------------------------------------------------------
     // Clear the household (households H3a, task 3.10; design *Purge*)
     // -------------------------------------------------------------------------
@@ -2720,15 +2972,20 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     //
     // One `IMPORT` activity row with the counts the web sends. The same role
-    // as the 22 import mutations (`manager` or higher, decision O7), checked
+    // as the 24 import mutations (`manager` or higher, decision O7), checked
     // first. The counts are only shown in the log: every imported row was
     // already checked by the mutation that wrote it. It publishes nothing, so
     // it is in `publishesNothing` in `live-publish.guard.test.ts`.
-    recordImport: async (_, { counts }, ctx) => {
+    //
+    // `locationNotes` (notes plan PR 3) is optional: a `null` or a missing
+    // value is not checked and not stored, so an older web bundle still
+    // records its imports, and the stored row has no such key.
+    recordImport: async (_, { counts: sent }, ctx) => {
       const userId = requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
+      const counts = Object.fromEntries(Object.entries(sent).filter(([, value]) => value != null))
       for (const [key, value] of Object.entries(counts)) {
-        if (!Number.isInteger(value) || value < 0) {
+        if (!Number.isInteger(value) || (value as number) < 0) {
           throw new GraphQLError(`recordImport: the count "${key}" must be 0 or more.`, {
             extensions: { code: 'BAD_USER_INPUT' },
           })

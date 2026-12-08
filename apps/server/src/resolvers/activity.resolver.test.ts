@@ -203,7 +203,7 @@ const ACTIVITY = `query A($before: ID, $first: Int) {
     locationName fromRole toRole householdRole count
     importCounts {
       items tags tagTypes vendors recipes shelves locations
-      itemStocks inventoryLogs shoppingCarts cartItems
+      itemStocks inventoryLogs shoppingCarts cartItems locationNotes
     }
   }
 }`
@@ -479,7 +479,15 @@ describe('householdActivity: the fields of an entry', () => {
     const { cartItems: _dropped, ...partial } = COUNTS
     seed([row('act_imp', 'hh_h', at(1), MIA, 'IMPORT', { details: { counts: partial } })])
     const [entry] = await entries(OWEN)
-    expect(entry?.importCounts).toEqual({ ...COUNTS, cartItems: 0 })
+    // `locationNotes` (notes PR 3) is null, not 0, when the row has no
+    // such key: every import before notes PR 5 wrote none
+    expect(entry?.importCounts).toEqual({ ...COUNTS, cartItems: 0, locationNotes: null })
+  })
+
+  it('an import row with a note count shows it', async () => {
+    seed([row('act_imp', 'hh_h', at(1), MIA, 'IMPORT', { details: { counts: { ...COUNTS, locationNotes: 5 } } })])
+    const [entry] = await entries(OWEN)
+    expect(entry?.importCounts).toEqual({ ...COUNTS, locationNotes: 5 })
   })
 
   it('an actor with no User row shows an empty name, marked as deleted', async () => {
