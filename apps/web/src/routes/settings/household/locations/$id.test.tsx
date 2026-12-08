@@ -304,3 +304,88 @@ describe('location page — local mode', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('location page — description (local mode)', () => {
+  async function descriptionField() {
+    return await within(await main()).findByRole(
+      'textbox',
+      { name: 'Description' },
+      APP_LOAD_WAIT,
+    )
+  }
+
+  it('user can save a description with the top bar Save', async () => {
+    // Given a location with no description
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await descriptionField()
+    expect(field).toHaveValue('')
+
+    // When the user writes one and presses Save
+    const user = userEvent.setup()
+    await user.type(field, 'Second floor, room 204')
+    await user.click(await saveButton())
+
+    // Then the location stores it, the name stays, and Save is off again
+    await waitFor(async () =>
+      expect((await db.locations.get(office.id))?.description).toBe(
+        'Second floor, room 204',
+      ),
+    )
+    expect((await db.locations.get(office.id))?.name).toBe('Office')
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+    expect(await descriptionField()).toHaveValue('Second floor, room 204')
+  })
+
+  it('user can clear a description', async () => {
+    // Given a location with a description
+    const office = await createLocation('Office')
+    await db.locations.update(office.id, { description: 'Old text' })
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await descriptionField()
+    expect(field).toHaveValue('Old text')
+
+    // When the user empties it and saves
+    const user = userEvent.setup()
+    await user.clear(field)
+    await user.click(await saveButton())
+
+    // Then it is gone
+    await waitFor(async () =>
+      expect((await db.locations.get(office.id))?.description).toBeUndefined(),
+    )
+  })
+
+  it('user cannot save a description over 1000 characters', async () => {
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await descriptionField()
+
+    const user = userEvent.setup()
+    await user.click(field)
+    await user.paste('a'.repeat(1001))
+
+    expect(
+      screen.getByText('At most 1000 characters. Please shorten it to save.'),
+    ).toBeInTheDocument()
+    expect(await saveButton()).toBeDisabled()
+  })
+
+  it('user who presses Back with an unsaved description is asked first', async () => {
+    // Given the page of "Office", with the description changed and not saved
+    const office = await createLocation('Office')
+    const router = renderAt(`/settings/household/locations/${office.id}`)
+    const user = userEvent.setup()
+    await user.type(await descriptionField(), 'Room 204')
+
+    // When the user presses Back
+    await user.click(screen.getByRole('button', { name: 'Back to locations' }))
+
+    // Then the unsaved-changes dialog asks, and the page stays
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Unsaved changes')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(
+      `/settings/household/locations/${office.id}`,
+    )
+  })
+})

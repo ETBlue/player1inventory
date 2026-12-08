@@ -106,6 +106,8 @@ interface Server {
   peopleCalls: number
   /** Names saved by `UpdateLocation`, by location id (2026-12-07). */
   names: Record<string, string>
+  /** Descriptions, by location id (notes plan PR 6). */
+  descriptions: Record<string, string | null>
   /** `UpdateLocation` calls. */
   updateCalls: Record<string, unknown>[]
   /** When set, `UpdateLocation` is refused with this code. */
@@ -147,6 +149,7 @@ function locationRow(id: string, order: number) {
     __typename: 'Location' as const,
     id,
     name: server.names[id] ?? LOCATION_NAMES[id] ?? id,
+    description: server.descriptions[id] ?? null,
     order,
     myRole: roles[server.me] ?? null,
     hasOrganizer: Object.values(roles).includes('organizer'),
@@ -342,9 +345,11 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
           }
         const { id, input } = variables as {
           id: string
-          input: { name: string }
+          input: { name: string; description?: string | null }
         }
         server.names[id] = input.name
+        if ('description' in input)
+          server.descriptions[id] = input.description || null
         const ids = [KITCHEN, GARAGE]
         return {
           data: {
@@ -457,6 +462,7 @@ beforeEach(() => {
     removeAllCalls: [],
     peopleCalls: 0,
     names: {},
+    descriptions: {},
     updateCalls: [],
   }
 })
@@ -1212,6 +1218,83 @@ describe('location page — the name', () => {
       }),
     ).toBeInTheDocument()
     await rowOf('vic')
+    // And there is no name field and no Save
+    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+})
+
+describe('location page — description (cloud)', () => {
+  it('location organizer can save a description with the name', async () => {
+    // Given Ola, an organizer of the Kitchen, with no description there
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+    const page = await main()
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Description' },
+      APP_LOAD_WAIT,
+    )
+    expect(field).not.toHaveAttribute('readonly')
+
+    // When she writes a description and presses Save
+    const user = userEvent.setup()
+    await user.type(field, 'Under the stairs')
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then ONE updateLocation sends the name and the description
+    await waitFor(() =>
+      expect(server.updateCalls).toEqual([
+        {
+          id: KITCHEN,
+          input: { name: 'my Kitchen', description: 'Under the stairs' },
+        },
+      ]),
+    )
+  })
+
+  it('location organizer who only renames sends no description', async () => {
+    server.me = 'u-ola'
+    server.descriptions[KITCHEN] = 'Under the stairs'
+    renderPage(KITCHEN)
+    const page = await main()
+    const name = await within(page).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+
+    const user = userEvent.setup()
+    await user.type(name, '!')
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(server.updateCalls).toEqual([
+        { id: KITCHEN, input: { name: 'my Kitchen!' } },
+      ]),
+    )
+  })
+
+  it('location participant sees the description read only, with no Save', async () => {
+    // Given Pia, a participant of the Kitchen, which has a description
+    server.me = 'u-pia'
+    server.descriptions[KITCHEN] = 'Under the stairs'
+    renderPage(KITCHEN)
+    const page = await main()
+
+    // Then the description shows, read only, with who can change it
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Description' },
+      APP_LOAD_WAIT,
+    )
+    expect(field).toHaveValue('Under the stairs')
+    expect(field).toHaveAttribute('readonly')
+    expect(
+      within(page).getByText(
+        'Only the people who can change the name can change this.',
+      ),
+    ).toBeInTheDocument()
     // And there is no name field and no Save
     expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
     expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
