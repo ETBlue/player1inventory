@@ -296,9 +296,10 @@ Tests use the shared fake
 `description` (`apps/web/src/db/CLAUDE.md`, *v24*). `useLocationNotes` / `useSetLocationNote`
 work in both modes and throw `NoteChangedError` / `TextTooLongError` in both
 (`apps/web/src/hooks/CLAUDE.md`, *Descriptions and notes*). The web documents select item
-`description`, never item `note`. Backups carry `description` and a `locationNotes` key; an
-old file's item `note` imports as the description, and a row with no `description` key keeps
-the stored one on `replace`. Notes go through the location remap like stock rows.
+`description`, never item `note`. Backups carry `description` on every row (`null` for none,
+so a restore can clear a later one) and a `locationNotes` key; an old file's item `note`
+imports as the description, and a row with no `description` key (a file from before
+descriptions) keeps the stored one on `replace`. Notes go through the location remap like stock rows.
 
 ## Live updates (cloud)
 
