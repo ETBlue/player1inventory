@@ -369,6 +369,26 @@ describe('a race after the read', () => {
     expect(events.map((e) => e.locationId)).toEqual([LOC_A])
   })
 
+  it('upsert: a note deleted between the read and the update is not reported as written', async () => {
+    // Given another tab deletes the stored note right after the import read it
+    type UpdateMany = (args: { where: Record<string, unknown> }) => Promise<{ count: number }>
+    const client = (prisma as unknown as { locationNote: { updateMany: UpdateMany } }).locationNote
+    const real = client.updateMany.bind(client)
+    vi.spyOn(client, 'updateMany').mockImplementationOnce(async (args) => {
+      world.locationNotes.state.rows = world.locationNotes.state.rows.filter((n) => n.id !== 'n_a_ven')
+      return real(args)
+    })
+
+    // When the import replaces it
+    const res = await run(UPSERT, [row(LOC_A, `vendor:${VEN_1}`, 'From the file')])
+
+    // Then nothing is written, answered or published for it
+    expect(res.errors).toBeUndefined()
+    expect(noteAt(LOC_A, `vendor:${VEN_1}`)).toBeUndefined()
+    expect(res.data?.bulkUpsertLocationNotes).toEqual([])
+    expect(events).toEqual([])
+  })
+
   it('a target deleted after the checks is skipped (P2003), and the next row lands', async () => {
     raceOnCreate('P2003')
     const res = await run(UPSERT, [row(LOC_A, `vendor:${VEN_2}`, 'Gone'), row(LOC_B, 'location', 'Hello')])

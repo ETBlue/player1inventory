@@ -1086,7 +1086,8 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
 // read by `(locationId, targetKey)`, then a `create` or an `updateMany` by
 // id. A `create` that loses a race to another write (`P2002`) is skipped on
 // create and becomes an update on upsert. A `P2003` (the location or the
-// target was deleted after the checks) skips the row. The note keeps the
+// target was deleted after the checks) skips the row. An update by id that
+// matches 0 rows (the note was deleted after the read) skips the row too. The note keeps the
 // file's `updatedAt`; the author is the caller. `NOTE` is published for
 // every location written, in `finally`.
 
@@ -1190,10 +1191,13 @@ async function importLocationNotes(
       if (existing && strategy === 'skip') continue
       if (existing) {
         if (existing.text === row.text && existing.updatedAt.getTime() === row.updatedAt.getTime()) continue
-        await prisma.locationNote.updateMany({
+        const { count } = await prisma.locationNote.updateMany({
           where: { id: existing.id },
           data: { text: row.text, updatedAt: row.updatedAt, updatedById: userId },
         })
+        // 0: another write deleted the note after the read. Nothing was
+        // written, so nothing is answered or published (as in the P2002 branch).
+        if (count === 0) continue
         results.push({ ...existing, text: row.text, updatedAt: row.updatedAt, updatedById: userId } as unknown as LocationNote)
         touched.push({ locationId: row.locationId })
         continue
