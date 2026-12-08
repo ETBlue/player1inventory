@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { namePairsOf, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
+import { itemDescriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -85,11 +86,17 @@ function strOr(v: string | null | undefined): string | undefined {
   return v ?? undefined
 }
 
-/** The three stored name maps of an item, read for an old-style write. */
+/**
+ * The three stored name maps of an item, read for an old-style write, and
+ * its stored description, read for the D5 length rule (descriptions and
+ * notes PR 1: `itemDescriptionForWrite` skips the length check when the text
+ * did not change).
+ */
 export type StoredItemNames = {
   names: unknown
   packageUnitNames: unknown
   measurementUnitNames: unknown
+  description?: string | null
 }
 
 /**
@@ -101,7 +108,10 @@ export function needsStoredItemNames(input: UpdateItemInput): boolean {
   return (
     (input.names == null && input.name != null) ||
     (input.packageUnitNames == null && input.packageUnit != null) ||
-    (input.measurementUnitNames == null && input.measurementUnit != null)
+    (input.measurementUnitNames == null && input.measurementUnit != null) ||
+    // The description or its old name `note`: D5 compares with the stored text.
+    input.description !== undefined ||
+    input.note !== undefined
   )
 }
 
@@ -120,7 +130,7 @@ export async function readStoredItemNames(
   if (!needsStoredItemNames(input)) return null
   return db.item.findFirst({
     where: { id, householdId },
-    select: { names: true, packageUnitNames: true, measurementUnitNames: true },
+    select: { names: true, packageUnitNames: true, measurementUnitNames: true, description: true },
   })
 }
 
@@ -181,13 +191,20 @@ export function buildItemUpdateData(
     // NOT NULL column (default 'disabled', which is "no expiration"): `null`
     // means "leave it".
     ...(expirationMode !== undefined ? { expirationMode: toExpirationMode(expirationMode) } : {}),
-    // Issue #335. Both are nullable TEXT columns, so `strOr` turning an
-    // explicit null into `undefined` would mean "leave it alone" and the user
-    // could never clear a note. Pass the value through as it arrived: null
-    // clears the column, a string sets it, and an absent key is not listed
-    // here at all.
+    // Issue #335. A nullable TEXT column, so `strOr` turning an explicit null
+    // into `undefined` would mean "leave it alone" and the user could never
+    // clear it. Pass the value through as it arrived: null clears the column,
+    // a string sets it, and an absent key is not listed here at all.
     ...(rest.wikidataUrl !== undefined ? { wikidataUrl: rest.wikidataUrl } : {}),
-    ...(rest.note !== undefined ? { note: rest.note } : {}),
+    // The description and its `note` mirror (notes PR 1, design 5.1a): both
+    // columns get the same cleaned text, `description` wins over `note`, an
+    // absent pair leaves both alone, and null or blank clears both. D5: the
+    // 1000 limit is checked only when the text differs from `stored`.
+    ...itemDescriptionForWrite({
+      description: rest.description,
+      note: rest.note,
+      stored: stored?.description,
+    }),
     // NOT NULL column. An omitted key and an explicit null both mean "leave
     // it alone", so null can never reach Prisma (it would be refused).
     ...(rest.consumable !== undefined && rest.consumable !== null ? { consumable: rest.consumable } : {}),
@@ -198,6 +215,11 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
   // The three name maps are stored as `Json` objects and answered as lists
   // of pairs (catalog names in two languages).
   Item: {
+    // The old name of `description`, for old web bundles until notes PR 8
+    // (design 5.1a). It answers the DESCRIPTION column, so `note` and
+    // `description` always read the same text, even on a row whose two
+    // columns disagree.
+    note: (item) => (item as unknown as { description?: string | null }).description ?? null,
     names: (item) => namePairsOf((item as unknown as { names: unknown }).names),
     packageUnitNames: (item) =>
       namePairsOf((item as unknown as { packageUnitNames: unknown }).packageUnitNames),
@@ -289,6 +311,10 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
           name: rest.measurementUnit,
         }) ?? { measurementUnitNames: {} }),
       }
+      // Before any write too: a refused text writes nothing. Both columns get
+      // the same cleaned text; `description` wins over `note` (design 5.1a).
+      // A blank or absent text stores no text: null in both columns.
+      const descriptionData = itemDescriptionForWrite({ description: rest.description, note: rest.note })
 
       // Issue #273: every tag and vendor the new item points at must be the
       // household's. Checked BEFORE the item is created, so a refused call
@@ -323,12 +349,13 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
           expirationThreshold: numOr(rest.expirationThreshold),
           expirationMode: toExpirationMode(expirationMode),
           // Issue #335. `strOr` maps an absent or null input to `undefined`,
-          // which Prisma writes as NULL on these two nullable columns — the
+          // which Prisma writes as NULL on this nullable column — the
           // same "no value" the local Dexie `Item` stores by leaving the
           // optional field off. Never '' : an empty string is a different
           // stored value from "never set".
           wikidataUrl: strOr(rest.wikidataUrl),
-          note: strOr(rest.note),
+          // The description and its `note` mirror (notes PR 1, design 5.1a).
+          ...descriptionData,
           // Written out, not left to the column's DEFAULT true, so the value
           // a new item gets is visible here and in the tests' payloads.
           consumable: rest.consumable ?? true,

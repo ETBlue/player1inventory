@@ -580,6 +580,9 @@ describe('Item note and wikidataUrl', () => {
     const item = {
       ...makeItem({ name: 'Milk' }),
       note: 'buy the 500g pack',
+      // The mirror (notes PR 1): both columns hold the text, and GraphQL
+      // `note` reads `description`.
+      description: 'buy the 500g pack',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
     }
     mockPrisma.item.create.mockResolvedValue(item)
@@ -603,6 +606,7 @@ describe('Item note and wikidataUrl', () => {
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.create.mock.calls[0][0].data
     expect(data.note).toBe('buy the 500g pack')
+    expect(data.description).toBe('buy the 500g pack')
     expect(data.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
     expect(result?.data?.createItem).toMatchObject({
       note: 'buy the 500g pack',
@@ -640,6 +644,7 @@ describe('Item note and wikidataUrl', () => {
     const updated = {
       ...makeItem({ id: 'item_1', name: 'Oil' }),
       note: 'the glass bottle one',
+      description: 'the glass bottle one',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q37562',
     }
     mockPrisma.item.findFirst.mockResolvedValue(existing)
@@ -664,6 +669,7 @@ describe('Item note and wikidataUrl', () => {
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.update.mock.calls[0][0].data
     expect(data.note).toBe('the glass bottle one')
+    expect(data.description).toBe('the glass bottle one')
     expect(data.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q37562')
     expect(result?.data?.updateItem).toMatchObject({
       note: 'the glass bottle one',
