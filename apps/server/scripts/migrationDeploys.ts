@@ -90,6 +90,9 @@ export const MIGRATION_DEPLOYS = [
     // seedItemDescriptionBackfill writes three items (a note, an empty note,
     // no note) before this deploy, for its one backfill UPDATE of
     // "Item"."description" from "Item"."note".
+    // add_location_notes (notes plan PR 2, task 2.2) needs no seed step: one
+    // new, empty table that names only "Location", "Vendor", "Shelf" and
+    // "Recipe".
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -108,6 +111,7 @@ export const MIGRATION_DEPLOYS = [
       '20261209000000_add_access_tokens',
       '20261210000000_cart_item_times',
       '20261211000000_add_descriptions',
+      '20261212000000_add_location_notes',
     ],
   },
 ] as const
