@@ -179,7 +179,9 @@ function VendorCart() {
   // "Clear the note" in the checkout confirm: UNCHECKED each time it opens
   // (notes design L11, owner answer 19). The cart note is also the Pantry
   // vendor view's note, so keeping it is the safe default.
-  const [clearCartNote, setClearCartNote] = useState(false)
+  // Ticked: the `updatedAt` of the note shown when the box was ticked; the
+  // checkout clears the note only if it is still that one.
+  const [clearNoteAt, setClearNoteAt] = useState<Date | null>(null)
   const clearNoteId = useId()
 
   // The notes of the cart page (notes design 10.3, L2): the location note,
@@ -207,6 +209,15 @@ function VendorCart() {
     activeLocationId || undefined,
   )
   const cartNote = locationNotes?.get(noteTargetKey(cartNoteTarget))
+  // Another person changed (or cleared) the note while the box was ticked:
+  // the dialog now shows their note, so untick. The person must tick again
+  // to clear it (review of PR 7; L9, L11).
+  if (
+    clearNoteAt !== null &&
+    cartNote?.updatedAt.getTime() !== clearNoteAt.getTime()
+  ) {
+    setClearNoteAt(null)
+  }
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
   const [isCheckoutRefetching, setIsCheckoutRefetching] = useState(false)
   // The open `CartAmountDialog`, or null. It opens only for a row already in
@@ -638,7 +649,7 @@ function VendorCart() {
                     isCartLoading || !cartItems.some((ci) => ci.quantity > 0)
                   }
                   onClick={() => {
-                    setClearCartNote(false)
+                    setClearNoteAt(null)
                     setShowCheckoutDialog(true)
                   }}
                   icon={<Check />}
@@ -864,9 +875,11 @@ function VendorCart() {
               <div className="flex items-center gap-2">
                 <Checkbox
                   id={clearNoteId}
-                  checked={clearCartNote}
+                  checked={clearNoteAt !== null}
                   disabled={checkout.isPending}
-                  onCheckedChange={(v) => setClearCartNote(v === true)}
+                  onCheckedChange={(v) =>
+                    setClearNoteAt(v === true ? cartNote.updatedAt : null)
+                  }
                 />
                 <label htmlFor={clearNoteId} className="text-sm">
                   {t('shopping.checkoutDialog.clearNote')}
@@ -904,10 +917,10 @@ function VendorCart() {
                       items: checkoutRows,
                       logKey: PURCHASE_LOG_KEY,
                       logParams,
-                      // Only when ticked, with the time of the note the
-                      // dialog showed: a note changed since stays (L11)
-                      ...(clearCartNote && cartNote
-                        ? { clearNoteUpdatedAt: cartNote.updatedAt }
+                      // Only when ticked, with the time of the note shown
+                      // when it was ticked: a note changed since stays (L11)
+                      ...(clearNoteAt !== null
+                        ? { clearNoteUpdatedAt: clearNoteAt }
                         : {}),
                     })
                     navigate({
