@@ -180,6 +180,49 @@ check: its header lists what it cannot see.
 A row found by its other-language name shows its shown name with no highlight on the
 cooking page (decision D4: no hint).
 
+## Descriptions and notes
+
+Notes plan PR 5 (design `docs/global/notes/2026-12-07-notes-design.md`, section 10.1; plan
+`2026-12-08-notes-plan.md`). PR 5 is the data layer only: no screen reads these yet (PR 6
+adds the description fields and list lines, PR 7 the notes panel).
+
+**Descriptions ride on the rows.** `useVendors`, `useRecipes`, `useShelves`, `useTags`,
+`useTagTypes`, `useItems`, `useLocations` and `useHousehold` return `description` with each
+row. The cloud documents select it next to `names`; the deserializers
+(`withWireDescription`, `lib/deserialization.ts`) turn GraphQL's `null` into NO key, so a row
+says `description?: string` in both modes. **A `MockedProvider` mock of these documents must
+carry `description`**, or Apollo writes it as incomplete; the shared builders in
+`src/test/cloudFixtures.ts` carry `description: null`.
+
+**The item description is `description`, never `note`.** Every item document selects
+`description`; `toUpdateItemInput` sends `description` (`?? null` when the key is present,
+so a cleared field clears) and never `note`. The server keeps `Item.note` as a mirror for old
+bundles until notes PR 8, and logs each request that still uses it.
+
+**Writes.** The update hooks of vendors, tags, tag types, recipes, shelves and locations send
+`description` through `descriptionVar` (`lib/descriptionInput.ts`): absent when the update
+does not name it (the server keeps the stored text), `null` when it is set to `undefined`
+(clears). `useRenameHousehold().mutate(name, { description })` does the same. Local mode
+cleans it in `db/operations.ts` (`src/db/CLAUDE.md`, *v24*).
+
+**Notes: `useLocationNotes(locationId)` and `useSetLocationNote()`** (`useLocationNotes.ts`).
+
+| | Cloud | Local |
+|---|---|---|
+| read | `LocationNotes` (`cache-and-network`; live kind `NOTE` refetches it) | `getLocationNotes`, TanStack key `['locationNotes', id]` |
+| answer | a `ReadonlyMap` by `targetKey` of `PlaceNote = { target, text, updatedAt: Date, updatedBy? }` | the same, no `updatedBy` |
+| write | `SetLocationNote`, then this location's `LocationNotes` by variables (`refetchAfterWrite`) | `setLocationNote`, then the key is invalidated |
+
+- Skipped while `locationId` is `undefined`. A cloud note whose `locationId` is not the asked
+  one is dropped: the map is by target only, so another place's note must never stand in.
+- **One error class per refusal in both modes** (`noteWriteError`): `BAD_USER_INPUT` reason
+  `NOTE_CHANGED` becomes `NoteChangedError`, reason `TEXT_TOO_LONG` becomes
+  `TextTooLongError` (both from `@p1i/types`). Every other error passes through as it is.
+- `useCheckout` takes `clearNoteUpdatedAt?: Date` (the cart note's time the dialog showed): the
+  cloud sends it as ISO text and refetches `LocationNotes`; local passes it to `checkout`.
+- `src/test/setup.ts` stubs `useLocationNotesQuery` and `useSetLocationNoteMutation`, so a
+  local test can render a component that calls the hooks.
+
 **Unsaved-changes Save:**
 - `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the settings detail layouts) - `isDirty` / `registerDirtyState`, `saveControl` / `registerSaveControl`, and since 2026-12-07 (issue #540) `saveSlot` / `setSaveSlot`: the top bar element the Info tab portals its Save into, the same pair as `useItemLayout`. See `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*.
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).

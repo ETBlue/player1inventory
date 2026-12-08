@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **23**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **24**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -203,6 +203,42 @@ and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh data
 **No import cycle.** `index.ts` imports `lib/catalogNameFill.ts`, which imports
 `data/template.ts`, `data/units.ts` and `@/types` only. None of them imports `db/` or i18n.
 
+### v24 — descriptions and location notes
+
+Notes plan task 5.1 (`docs/global/notes/2026-12-07-notes-design.md`, sections 5.1a step 5
+and 5.4; plan `2026-12-08-notes-plan.md`). The stores of 23, plus one new store:
+
+| Store | Change |
+|---|---|
+| `locationNotes` (**new**) | `'id, locationId, &[locationId+targetKey]'`; rows `{ id, locationId, targetKey, text, updatedAt: Date }` (the `LocationNote` type in `packages/types/src/notes.ts`). The unique index is the cloud `@@unique([locationId, targetKey])`: one note per place |
+| `items` | the upgrade copies `note` to `description` where `description` is missing (an empty note copies as `''`, like the cloud backfill), then deletes `note` on every item |
+| `locations`, `vendors`, `recipes`, `shelves`, `tags`, `tagTypes` | rows may have `description?: string`. Not indexed, nothing to fill |
+
+**Idempotent.** An item that already has `description` keeps it, and `note` goes either way.
+`upgradeV24.test.ts` seeds four items (note only, empty note, no note, both fields with
+different text), so "copy always" and "leave `note`" each fail a test.
+
+**Readers do not rely on the upgrade.** `withItemNames` (`lib/catalogRows.ts`) reads an old
+`note` as the description and drops it, because E2E seeds and old backups still write `note`.
+The backup import reads `description ?? note` too (`lib/descriptionBackup.ts`).
+
+**`on('populate')` needed no change.** A fresh database has no items, notes or descriptions.
+
+**Descriptions in the local writers** (task 5.2). The update operations of locations, items,
+vendors, recipes, shelves, tags and tag types run `description` through `cleanText`
+(`withDescriptionUpdate` in `operations.ts`): absent keeps, blank deletes the key, over 1000
+code points throws `TextTooLongError`. Items keep an old long text (D5): the length is checked
+only when the cleaned text differs from the stored one. `createItem`, `createTag` and
+`createShelf` clean a `description` they are given. There is no `note` mirror in Dexie.
+
+**Notes** (task 5.2). `getLocationNotes(locationId)` and `setLocationNote(locationId, target,
+text, baseUpdatedAt)`, the local twin of the cloud mutation: one `rw` transaction reads the
+stored note and compares its `updatedAt` with `baseUpdatedAt` (`null` = there was no note),
+else `NoteChangedError` (`packages/types/src/notes.ts`) and nothing is written; the same text
+writes nothing and keeps the time; an empty text deletes the row and returns `null`.
+`checkout(cartId, log, { clearNoteUpdatedAt })` deletes the cart note (the location × vendor
+note) only when its time still equals the given one.
+
 ### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
 
 **Every read of the 6 catalog models goes through `withNames`** (or `withItemNames` for
@@ -279,12 +315,13 @@ An item is **"stocked at" a location iff an `ItemStock` row exists for the pair.
 - `deleteItem(id)` — removes the item everywhere: its stock rows, logs, cart entries, and recipe references.
 - `deleteLocation(id)` — refuses the default location, then removes that location's `itemStocks`, `inventoryLogs`, carts and cart items. Global `Item`s survive.
 - `removeItemFromLocation(itemId, locationId)` — the narrow one: that pair's `ItemStock`, that location's logs for the item, and its entries in that location's carts. The cart rows themselves, the other locations, and the global `Item` all survive.
+- **The note cascades (notes plan task 5.2, trap T9: Dexie has no foreign keys).** `deleteLocation` also deletes that location's `locationNotes`. `deleteVendor`, `deleteShelf` and `deleteRecipe` delete the notes that name the row (`vendor:<id>`, `shelf:<id>`, `recipe:<id>`) at every location, and nothing else (`deleteNotesOfTarget`). `removeItemFromLocation` and `abandonCart` keep notes (design 5.3).
 
-Cascades run as sequential awaits rather than one Dexie transaction, consistently across all three.
+Cascades run as sequential awaits rather than one Dexie transaction, consistently across all of them.
 
 ## Transactional batches
 
-Eleven operations wrap their writes in a single `db.transaction('rw', …)`: ten in `operations.ts` and one in `lib/importData.ts` (counted 2026-12-05 with `git grep -n '\.transaction(' -- apps/web/src ':!*.test.*'`; count again rather than quote this). The five described in the list below, plus:
+Fourteen operations wrap their writes in a single `db.transaction('rw', …)`: twelve in `operations.ts` and two in `lib/importData.ts` (counted 2026-12-09 with `git grep -n '\.transaction(' -- apps/web/src ':!*.test.*'`; count again rather than quote this). The five described in the list below, plus:
 
 | Operation | Tables | Since |
 |---|---|---|
@@ -293,6 +330,9 @@ Eleven operations wrap their writes in a single `db.transaction('rw', …)`: ten
 | `createRecipe` | `items`, `recipes` | 2026-11-26; see *Only consumable items in a recipe* below |
 | `updateRecipe` | `items`, `recipes` | 2026-11-26; the same section |
 | `removeNonConsumableRecipeLinks` | `items`, `recipes` | 2026-11-26; the same section (the import's last step) |
+| `setLocationNote` | `locationNotes` | notes plan task 5.2: read, compare `baseUpdatedAt`, write |
+| `checkout`'s note clear | `locationNotes` | notes plan task 5.2: read the cart note, delete it only when its time matches. The stock and cart writes before it are NOT in this transaction |
+| `importLocalNotes` (`lib/importData.ts`) | `locationNotes`, `locations`, `vendors`, `shelves`, `recipes` | notes plan task 5.4: the import's last step |
 
 All of them must declare **every** table they touch (touching an undeclared one throws at runtime, not compile time) and none may `await` a non-Dexie promise inside the body — a Dexie transaction is zone-scoped, and awaiting a foreign promise can detach the zone so later writes commit *outside* the transaction. **This does not force a caller to compute everything up front**: a plain Dexie read (`db.items.get`, `db.recipes.get`, …) is itself a Dexie promise, so it stays inside the zone and is safe to await mid-transaction — the hazard is specifically a *non*-Dexie await (a network call, a timer, another library's promise), and only `applyShelfFilterPicksBatch` and `setItemRecipesBatch` below actually need the distinction; `consumeRecipesBatch` and `applyUnitSwitchBatch` do compute their rows first, but that is a property of what they happen to need, not a rule the transaction imposes.
 

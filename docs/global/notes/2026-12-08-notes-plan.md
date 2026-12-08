@@ -40,7 +40,7 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | ✅ merged (#562, `d8b79af0`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); `verify:migration` passed 2026-12-09 |
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | ✅ merged (#564, `b88de108`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
 | 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | ✅ merged (#563, `f8b3000b`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
-| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔲 |
+| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔄 built on `feature/notes-5-web-data` (PR open, not merged); Dexie **v24** |
 | 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔲 |
 | 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔲 |
 | 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
@@ -377,7 +377,7 @@ that Railway deployed it.
 
 Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 
-**Task 5.1 — Dexie `vN`** 🔲
+**Task 5.1 — Dexie `vN`** ✅ (v24)
 
 | | |
 |---|---|
@@ -387,7 +387,7 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 | Test first | `apps/web/src/db/upgradeVN.test.ts`: a v23 database with four items (note only; empty note; no note; both fields with different text) → after open: `description` 'note text' / '' / absent / the stored description; `note` absent on all; the unique index refuses a second note for one `(locationId, targetKey)`; a fresh database is at `vN` with an empty `locationNotes` store and the default location seeded. The test of the previous newest version checks `verno` is AT LEAST its number |
 | Mutation | copy always (ignore a stored `description`) → the "both fields" item goes red; leave `note` in place → "note absent" goes red |
 
-**Task 5.2 — local operations and cascades** 🔲
+**Task 5.2 — local operations and cascades** ✅
 
 | | |
 |---|---|
@@ -395,7 +395,7 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 | Test first | `operations.test.ts`: each description save; the note rules (T17 fixture); each delete removes ONLY its notes (a vendor delete keeps the shelf note at the same location and the other vendor's note); checkout clear (equal / different / absent); `withItemNames` on a row with only `note` |
 | Mutation | drop the note step in `deleteVendor` → its test goes red; let `withItemNames` ignore `note` → its test goes red |
 
-**Task 5.3 — GraphQL documents and hooks** 🔲
+**Task 5.3 — GraphQL documents and hooks** ✅
 
 | | |
 |---|---|
@@ -404,7 +404,7 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 | Test first | `useLocationNotes.cloud.test.tsx` and `.test.tsx` (local): returns the map by `targetKey`; `NOTE_CHANGED` → `NoteChangedError`; `useItems` tests read `description` |
 | Mutation | map `NOTE_CHANGED` to a plain `Error` → red |
 
-**Task 5.4 — backups and the local → cloud copy** 🔲
+**Task 5.4 — backups and the local → cloud copy** ✅
 
 | | |
 |---|---|
@@ -642,3 +642,20 @@ server field, so the review added it to PR 3, in release 1: an optional
 `ImportCountsInput.locationNotes` and a nullable `ActivityImportCounts.locationNotes`.
 `recordImport` skips a `null` or missing count (it refused `null` before), and the stored row
 has no such key; an older row reads `null`, not 0. PR 5 sends it and shows it.
+
+## What the plan got wrong (found while building PR 5, 2026-12-09)
+
+| The plan said | What is true | What PR 5 did |
+|---|---|---|
+| Task 5.1: take "the next free version" | `develop` was still at v23; MCP plan PR 4a's v24 never merged | Dexie **v24**. If MCP PR 4a lands later, it takes v25 |
+| Task 5.2: the tests go in `operations.test.ts` | That file is 5000 lines; the consumable rules already have their own file | `db/operations.notes.test.ts`, like `operations.consumable.test.ts`. One old test in `operations.test.ts` moved from `note` to `description` |
+| Task 5.3: `export.graphql` and `import.graphql` stop selecting item `note` | Neither file selects an item `note`: the `note` in `export.graphql` and in the import log results is the INVENTORY LOG note, and the import item results leave it out on purpose. A cloud backup reads items through `GetItems` | Only their comments changed. The item selections that changed are in `items.graphql` (4) and `itemStocks.graphql` (2) |
+| Task 5.3: "`description` on the other rows" | A field added to a query makes every `MockedProvider` mock without it incomplete. The first full web run had **36 failing tests in 7 files** (`cloudFetchPolicy.cloud.test.tsx`, `useLocations.test.tsx`, …), all `Missing field 'description'` | `description: null` in the shared builders of `src/test/cloudFixtures.ts` and in the 7 files' own mocks. `hooks/CLAUDE.md` says so |
+| Task 5.3: the item mutations send `description` | `ItemForm` and its form values still call the field `note` (the label is "Note" until PR 6) | The routes map it: `itemToFormValues` reads `item.description`, `buildInfoUpdates` writes `updates.description`. PR 6 renames the form field |
+| Task 5.3 / design 10.1: `useSetLocationNote` maps `TEXT_TOO_LONG` to `TextTooLongError` | `TextTooLongError` takes the length, and the web reads only `extensions.reason`, never the message | The cloud error is `new TextTooLongError(1001)`: over the limit, the exact length unknown |
+| Task 5.3: new hooks only | `src/test/setup.ts` stubs every generated hook a local test can reach, and `useLocationNotes` calls both of its Apollo hooks in local mode too | `useLocationNotesQuery` and `useSetLocationNoteMutation` stubs in `setup.ts` (a shared file: the full gate tier) |
+| Task 5.4: send `locationNotes` in `recordImport` and "show it in the activity text" | The activity text for an import is one sentence, "{{actor}} imported data", with NO count for any kind. There is no count to add the notes count to | `recordImport` sends `locationNotes` (0 included). `HouseholdActivity` selects `importCounts.locationNotes` (null for an older row). Showing counts is new UI, not in this plan: a known gap |
+| Task 5.4: notes go through the location remap (T6) | Two more import steps read every row's location: the import check (`importCheckPairs`) and `withoutRefusedRows`. The note imports refuse their WHOLE batch for one row at a location the caller cannot write | Both read the notes' locations; a note at a blocked location is left out like a stock row. And `partitionPayload` puts no note on the `replace` create pass (create would skip a taken place) |
+| Task 5.4: "an old file under `replace` keeps a stored description" | The cloud side needs only "no key, no field". The LOCAL `replace` writes whole rows with `bulkPut`, so a row with no `description` key dropped the stored text | `withStoredDescriptions` in `importData.ts` keeps it for items, vendors, recipes, tags, tag types, shelves and locations |
+| Task 5.4: local notes import "in one transaction" | The cloud imports refuse a batch with a text over 1000; a local import has no batch, and half a restore is worse | `importLocalNotes` SKIPS a long or blank text, a key `parseNoteTarget` cannot read, and a place this database does not have |
+
