@@ -11,6 +11,7 @@ import type {
   GetTagTypesQuery,
   GetVendorsQuery,
   InventoryLogsQuery,
+  LocationNotesQuery,
   ShoppingCartsQuery,
 } from '@/generated/graphql'
 import {
@@ -24,8 +25,10 @@ import {
   GetTagTypesDocument,
   GetVendorsDocument,
   InventoryLogsDocument,
+  LocationNotesDocument,
   ShoppingCartsDocument,
 } from '@/generated/graphql'
+import { noteTargetKey } from '@/types'
 import { backupNamesOf, backupUnitNamesOf } from './catalogNameBackup'
 import { withItemNames, withNames } from './catalogRows'
 import {
@@ -34,6 +37,7 @@ import {
   toItemInput,
   toItemStockInput,
   toLocationInput,
+  toLocationNoteInput,
   toRecipeInput,
   toShelfInput,
   toShoppingCartInput,
@@ -73,6 +77,20 @@ export interface ExportPayload {
   // nothing else. Do not reintroduce a sniff test on these keys.
   itemStocks?: unknown[]
   locations?: unknown[]
+  // The location notes (notes design 2026-12-07, section 7.2; notes plan PR
+  // 5). One row per note: `{ locationId, targetKey, text, updatedAt }`, the
+  // time as ISO text. No author: a local note has none, and an import makes
+  // the importer the author. Optional: a file from before notes has none, and
+  // still imports. `version` stays 1.
+  locationNotes?: unknown[]
+}
+
+/** One note as the backup file stores it. */
+export interface BackupLocationNote {
+  locationId: string
+  targetKey: string
+  text: string
+  updatedAt: string
 }
 
 export function buildExportPayload(
@@ -177,6 +195,13 @@ export function sanitiseCloudPayload(payload: ExportPayload): ExportPayload {
           ),
         }
       : {}),
+    ...(payload.locationNotes != null
+      ? {
+          locationNotes: payload.locationNotes.map((n) =>
+            toLocationNoteInput(n as Record<string, unknown>),
+          ),
+        }
+      : {}),
   }
 }
 
@@ -193,6 +218,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     shelves,
     itemStocks,
     locations,
+    locationNotes,
   ] = await Promise.all([
     db.items.toArray(),
     db.tags.toArray(),
@@ -207,6 +233,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     // per (item × location) — without these the backup carries no stock at all.
     db.itemStocks.toArray(),
     db.locations.toArray(),
+    db.locationNotes.toArray(),
   ])
 
   // Permanent carts (v13+): every cart is exported. Scope cartItems to existing
@@ -229,6 +256,15 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     shelves: shelves.map(withNames),
     itemStocks,
     locations,
+    // The Dexie row's `id` stays out: the file names a note by its place.
+    locationNotes: locationNotes.map(
+      (n): BackupLocationNote => ({
+        locationId: n.locationId,
+        targetKey: n.targetKey,
+        text: n.text,
+        updatedAt: n.updatedAt.toISOString(),
+      }),
+    ),
   })
 }
 
@@ -315,6 +351,38 @@ export async function fetchCloudPayload(
     allCartIdSet.has(ci.cartId),
   )
 
+  // The notes of every location the caller can see (notes plan PR 5). There
+  // is no query for all of them, so one `LocationNotes` per location, after
+  // the locations are known. `GetLocations` lists only locations where the
+  // caller has a role, so every one of these reads is allowed (`viewer`).
+  const locationIds = (locationsResult.data?.locations ?? []).map((l) => l.id)
+  const notesResults = await Promise.all(
+    locationIds.map((locationId) =>
+      client.query<LocationNotesQuery>({
+        query: LocationNotesDocument,
+        variables: { locationId },
+        fetchPolicy,
+      }),
+    ),
+  )
+  const locationNotes = notesResults.flatMap((result) =>
+    (result.data?.locationNotes ?? []).map(
+      (n): BackupLocationNote => ({
+        locationId: n.locationId,
+        targetKey: noteTargetKey(
+          n.kind === 'LOCATION'
+            ? { kind: 'location' }
+            : {
+                kind: n.kind.toLowerCase() as 'vendor' | 'shelf' | 'recipe',
+                id: n.targetId ?? null,
+              },
+        ),
+        text: n.text,
+        updatedAt: n.updatedAt,
+      }),
+    ),
+  )
+
   const allShelves = (shelvesResult.data?.shelves ?? []) as Array<{
     type: string
   }>
@@ -348,6 +416,7 @@ export async function fetchCloudPayload(
     //     `userId` column at all, so it has nothing to disagree with.
     locations: locationsResult.data?.locations ?? [],
     itemStocks: itemStocksResult.data?.allItemStocks ?? [],
+    locationNotes,
   })
 
   return sanitiseCloudPayload(payload)

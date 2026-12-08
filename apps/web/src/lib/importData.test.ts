@@ -1689,14 +1689,14 @@ describe('cloud import input mappers — strip server-only fields', () => {
   // both keys are OPTIONAL on `ItemInput`, and a mapped type keeps an optional
   // key optional, so dropping either one still compiles. These two tests are
   // the only guard.
-  it("user can restore a cloud backup that keeps an item's note and wikidata URL", () => {
+  it("user can restore a cloud backup that keeps an item's description and wikidata URL", () => {
     // Given a backup item carrying both fields
     const rawItem = {
       __typename: 'Item',
       id: 'item-noted',
       name: 'Oat Milk',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q1125341',
-      note: 'barista edition, the blue carton',
+      description: 'barista edition, the blue carton',
       tagIds: [],
       targetUnit: 'package',
       consumeAmount: 1,
@@ -1709,10 +1709,25 @@ describe('cloud import input mappers — strip server-only fields', () => {
 
     // Then both fields are still there, so the restore writes them
     expect(result.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q1125341')
-    expect(result.note).toBe('barista edition, the blue carton')
+    expect(result.description).toBe('barista edition, the blue carton')
+    // And `note` is never sent (notes plan PR 5)
+    expect(Object.keys(result)).not.toContain('note')
   })
 
-  it('toItemInput leaves note and wikidataUrl undefined when the backup has neither', () => {
+  it('user can restore an old backup whose item has only a note: it goes up as the description (T8)', () => {
+    const result = toItemInput({
+      id: 'item-old',
+      name: 'Oat Milk',
+      note: 'old note text',
+      tagIds: [],
+      targetUnit: 'package',
+      consumeAmount: 1,
+    })
+    expect(result.description).toBe('old note text')
+    expect(Object.keys(result)).not.toContain('note')
+  })
+
+  it('toItemInput leaves wikidataUrl undefined, and sends no description, when the backup has neither', () => {
     // Given a backup item with no note and no URL — the shape every item
     // exported before issue #335 has
     const rawItem = {
@@ -1733,9 +1748,10 @@ describe('cloud import input mappers — strip server-only fields', () => {
     // field as absent and `createItem` writes NULL — the same thing local mode
     // stores for "no note".
     expect(result.wikidataUrl).toBeUndefined()
-    expect(result.note).toBeUndefined()
     expect(result).toHaveProperty('wikidataUrl')
-    expect(result).toHaveProperty('note')
+    // No `description` key at all (trap T7): on an upsert the server then
+    // keeps the stored description instead of clearing it.
+    expect(Object.keys(result)).not.toContain('description')
   })
 
   it('toItemInput carries consumable, and leaves it out when the backup has none', () => {
@@ -5810,8 +5826,80 @@ describe('importCloudData — the check before the first write (households H4 ta
         makeCartItem('ci-home', 'local:vendor_1', 'item-new'),
         makeCartItem('ci-garage', 'loc_garage:vendor_1', 'item-new'),
       ],
+      // Notes at both locations, the same target at each (T17)
+      locationNotes: [
+        {
+          locationId: 'local',
+          targetKey: 'location',
+          text: 'Home note',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          locationId: 'loc_garage',
+          targetKey: 'location',
+          text: 'Garage note',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ],
     })
   }
+
+  // Notes plan PR 5, trap T6: a local backup names its location 'local'. Its
+  // notes must land on the picked cloud location, like stock rows and logs.
+  for (const strategy of ['skip', 'replace', 'clear'] as const) {
+    it(`user's local notes land on the picked cloud location on ${strategy} (T6)`, async () => {
+      // Given a clean check
+      const client = makeClient()
+
+      // When the user imports a local file into 'cloud_home'
+      await importCloudData(localFile(), strategy, client as never, {
+        target: { locationId: 'cloud_home' },
+      })
+
+      // Then both notes were sent, the 'local' one at 'cloud_home'
+      const notes = sent(client, 'notes')
+      expect(
+        notes.map((n) => [n.locationId, n.targetKey, n.text]).sort(),
+      ).toEqual(
+        [
+          ['cloud_home', 'location', 'Home note'],
+          ['loc_garage', 'location', 'Garage note'],
+        ].sort(),
+      )
+      // And the file's time is kept, as ISO text
+      expect(notes[0]?.updatedAt).toBe('2026-12-01T10:00:00.000Z')
+      // And `replace` sends them to the upsert, the others to the create
+      const ops = mutations(client)
+      expect(ops).toContain(
+        strategy === 'replace'
+          ? 'BulkUpsertLocationNotes'
+          : 'BulkCreateLocationNotes',
+      )
+      expect(ops).not.toContain(
+        strategy === 'replace'
+          ? 'BulkCreateLocationNotes'
+          : 'BulkUpsertLocationNotes',
+      )
+    })
+  }
+
+  it('user importing notes at a location they cannot write has those notes left out', async () => {
+    // Given the check says the caller cannot write at the garage
+    const client = makeClient({
+      answer: { ...CLEAN_IMPORT_CHECK, blockedLocationIds: ['loc_garage'] },
+    })
+
+    // When the user imports
+    await importCloudData(localFile(), 'skip', client as never, {
+      target: { locationId: 'cloud_home' },
+    })
+
+    // Then only the Home note was sent: one row at the garage would make
+    // the server refuse the whole batch
+    expect(sent(client, 'notes').map((n) => n.locationId)).toEqual([
+      'cloud_home',
+    ])
+  })
 
   for (const strategy of ['skip', 'replace', 'clear'] as const) {
     it(`user importing a file with another household's row on ${strategy} has nothing written at all`, async () => {
@@ -6479,6 +6567,7 @@ describe('importCloudData — the check before the first write (households H4 ta
       inventoryLogs: 'logs',
       shoppingCarts: 'carts',
       cartItems: 'cartItems',
+      locationNotes: 'notes',
     }
 
     const recorded = (client: ReturnType<typeof makeClient>) =>

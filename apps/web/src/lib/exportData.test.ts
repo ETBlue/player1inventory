@@ -528,12 +528,22 @@ function makeCloudClient(
 // back through the document. A field the document does not select is therefore
 // dropped before `fetchCloudPayload` ever sees it. Issue #335.
 function makeRealCloudClient(
-  answers: Record<string, Record<string, unknown>>,
+  answers: Record<
+    string,
+    | Record<string, unknown>
+    | ((variables: Record<string, unknown>) => Record<string, unknown>)
+  >,
 ): ApolloClient {
   const link = new ApolloLink(
     (operation) =>
       new Observable<FetchResult>((observer) => {
-        observer.next({ data: answers[operation.operationName ?? ''] ?? {} })
+        const answer = answers[operation.operationName ?? '']
+        observer.next({
+          data:
+            typeof answer === 'function'
+              ? answer(operation.variables)
+              : (answer ?? {}),
+        })
         observer.complete()
       }),
   )
@@ -550,7 +560,7 @@ const NOTED_CLOUD_ITEM = {
   packageUnitNames: cloudNames(null),
   measurementUnitNames: cloudNames(null),
   wikidataUrl: 'https://www.wikidata.org/wiki/Q1125341',
-  note: 'barista edition, the blue carton',
+  description: 'barista edition, the blue carton',
   tagIds: [],
   vendorIds: [],
   packageUnit: null,
@@ -581,7 +591,7 @@ const EMPTY_CLOUD_ANSWERS = {
 }
 
 describe('fetchCloudPayload — item note and wikidata URL (issue #335)', () => {
-  it("user can export a cloud backup that keeps an item's note and wikidata URL", async () => {
+  it("user can export a cloud backup that keeps an item's description and wikidata URL", async () => {
     // Given a cloud account holding one item with both fields set
     const client = makeRealCloudClient({
       ...EMPTY_CLOUD_ANSWERS,
@@ -598,7 +608,80 @@ describe('fetchCloudPayload — item note and wikidata URL (issue #335)', () => 
     const items = (payload.items ?? []) as Array<Record<string, unknown>>
     expect(items).toHaveLength(1)
     expect(items[0]?.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q1125341')
-    expect(items[0]?.note).toBe('barista edition, the blue carton')
+    expect(items[0]?.description).toBe('barista edition, the blue carton')
+    // And the file has no item `note` any more (notes plan PR 5)
+    expect(Object.keys(items[0] ?? {})).not.toContain('note')
+  })
+})
+
+describe('fetchCloudPayload — location notes (notes plan PR 5)', () => {
+  const location = (id: string, order: number) => ({
+    __typename: 'Location',
+    id,
+    name: id,
+    description: null,
+    order,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    myRole: 'viewer',
+    dataUpdatedAt: null,
+    lastVisitedAt: null,
+  })
+  const note = (
+    locationId: string,
+    kind: string,
+    targetId: string | null,
+    text: string,
+  ) => ({
+    __typename: 'LocationNote',
+    locationId,
+    kind,
+    targetId,
+    text,
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    updatedBy: null,
+  })
+
+  it('user can export the notes of every location they can see', async () => {
+    // Given two locations, each with notes (the same target at both, T17)
+    const client = makeRealCloudClient({
+      ...EMPTY_CLOUD_ANSWERS,
+      GetLocations: { locations: [location('loc-a', 0), location('loc-b', 1)] },
+      LocationNotes: (vars) => ({
+        locationNotes:
+          vars.locationId === 'loc-a'
+            ? [
+                note('loc-a', 'LOCATION', null, 'A note'),
+                note('loc-a', 'VENDOR', 'v1', 'A cart'),
+              ]
+            : [note('loc-b', 'VENDOR', null, 'B no vendor')],
+      }),
+    })
+
+    // When the cloud export payload is fetched
+    const payload = await fetchCloudPayload(client)
+
+    // Then every note is in the file, by place, with its time and no author
+    expect(payload.locationNotes).toEqual([
+      {
+        locationId: 'loc-a',
+        targetKey: 'location',
+        text: 'A note',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        locationId: 'loc-a',
+        targetKey: 'vendor:v1',
+        text: 'A cart',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        locationId: 'loc-b',
+        targetKey: 'vendor:none',
+        text: 'B no vendor',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    ])
   })
 })
 
