@@ -11,6 +11,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -39,6 +40,7 @@ import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
+import { useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePantryShelfGroups } from '@/hooks/usePantryGroups'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -78,7 +80,12 @@ import {
 } from '@/lib/shelfUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
-import { consumableRuleOf, isConsumable, type PantryItem } from '@/types'
+import {
+  consumableRuleOf,
+  isConsumable,
+  noteTargetOfGroup,
+  type PantryItem,
+} from '@/types'
 
 interface ShelfDetailViewProps {
   shelfId: string
@@ -593,6 +600,29 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   const isLoading =
     isItemsLoading || isShelvesLoading || (!isUnsorted && isShelfLoading)
 
+  // The notes of this view (notes design 10.3, L5): the location note
+  // first, then the note for this shelf at this location. The "none" view
+  // ('unsorted') maps to the shelf:none note (L3, T13), so the vendor one is
+  // the same note as the No vendor cart's.
+  const narrowTarget = noteTargetOfGroup('shelf', shelfId)
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+    {
+      target: narrowTarget,
+      heading: (
+        <NoteHeading
+          target={narrowTarget}
+          name={
+            shelf ? displayName(shelf) : t('pantry.detail.fallbackTitle.shelf')
+          }
+        />
+      ),
+    },
+  ])
+
   if (isLoading) {
     return <LoadingSpinner />
   }
@@ -671,6 +701,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                 nameClassName="capitalize"
               />
             </h1>
+            {notes.button}
             {!isUnsorted && (
               <Link
                 to="/settings/household/shelves/$shelfId"
@@ -689,6 +720,8 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
             )}
           </>
         }
+        // The open notes panel, between row 1 and row 2 (design 10.3, T12)
+        note={notes.panel}
         selectBar={
           bulk.active ? (
             <SelectModeBar
