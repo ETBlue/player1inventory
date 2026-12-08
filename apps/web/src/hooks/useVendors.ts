@@ -15,6 +15,7 @@ import {
   useUpdateVendorMutation,
 } from '@/generated/graphql'
 import { namesVar, withNewNames } from '@/lib/catalogNameInput'
+import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeVendor } from '@/lib/deserialization'
 import { type LocalizedNames, mirrorName, type Vendor } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -168,6 +169,7 @@ export function useUpdateVendor() {
       id,
       ...(updates.name !== undefined && { name: updates.name }),
       ...namesVar(newNames),
+      ...descriptionVar(updates),
     })
     return {
       mutate: (

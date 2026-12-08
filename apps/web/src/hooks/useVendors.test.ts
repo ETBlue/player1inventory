@@ -181,6 +181,33 @@ describe('useUpdateVendor (cloud mode)', () => {
     })
     expect((updated as { name: string } | undefined)?.name).toBe('Walmart')
   })
+
+  it('user can save a vendor description in cloud mode (notes plan PR 5)', async () => {
+    // Given cloud mode and Apollo mutation resolves
+    localStorage.setItem('data-mode', 'cloud')
+    mockCloudUpdateVendor.mockResolvedValue({
+      data: { updateVendor: { id: 'v-1', name: 'Walmart' } },
+    })
+    mockUseGetVendorsQuery.mockReturnValue({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    })
+
+    // When the update names a description
+    const { result } = renderHook(() => useUpdateVendor(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      id: 'v-1',
+      updates: { description: 'Bulk store' },
+    })
+
+    // Then the description goes with the update
+    expect(mockCloudUpdateVendor).toHaveBeenCalledWith({
+      variables: { id: 'v-1', description: 'Bulk store' },
+    })
+  })
 })
 
 // ─── useDeleteVendor ──────────────────────────────────────────────────────────

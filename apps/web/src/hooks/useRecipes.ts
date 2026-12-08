@@ -25,6 +25,7 @@ import {
   useUpdateRecipeMutation,
 } from '@/generated/graphql'
 import { namesVar, withNewNames } from '@/lib/catalogNameInput'
+import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeRecipe } from '@/lib/deserialization'
 import { consumeItem, getPackedTotal } from '@/lib/quantityUtils'
 import type { LocalizedNames, NamePair, Recipe, RecipeItem } from '@/types'
@@ -217,7 +218,8 @@ export function useUpdateRecipe() {
         name?: string
         names?: NamePair[]
         items?: RecipeItem[]
-      } = { id, ...namesVar(newNames) }
+        description?: string | null
+      } = { id, ...namesVar(newNames), ...descriptionVar(updates) }
       if (updates.name !== undefined) vars.name = updates.name
       if (updates.items !== undefined) {
         vars.items = updates.items.map(({ itemId, defaultAmount }) => ({

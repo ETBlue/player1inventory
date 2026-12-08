@@ -280,6 +280,25 @@ interface CheckoutArgs {
   note?: string
   logKey?: string
   logParams?: Record<string, unknown>
+  /**
+   * Clear the cart note (notes design L11): the `updatedAt` of the note the
+   * confirm dialog showed. The note goes only when it still has that time.
+   * Left out: the note stays (the default).
+   */
+  clearNoteUpdatedAt?: Date
+}
+
+/**
+ * The cloud `checkout` variable for `clearNoteUpdatedAt`, and the notes query
+ * to read again when it is set (the cart note may be gone).
+ */
+function clearNoteVars(clearNoteUpdatedAt: Date | undefined) {
+  return clearNoteUpdatedAt
+    ? { clearNoteUpdatedAt: clearNoteUpdatedAt.toISOString() }
+    : {}
+}
+function clearNoteRefetches(clearNoteUpdatedAt: Date | undefined): string[] {
+  return clearNoteUpdatedAt ? ['LocationNotes'] : []
 }
 
 /**
@@ -305,12 +324,22 @@ export function useCheckout() {
     // `items` is destructured off nowhere here on purpose: local mode has one
     // user, and local `checkout` reads its own cart and stock rows. Only the
     // cloud branch, where the cart is shared, has to say what it showed.
-    mutationFn: ({ cartId, logKey, logParams }: CheckoutArgs) =>
-      checkout(cartId, {
-        ...(logKey ? { logKey } : {}),
-        ...(logParams ? { logParams } : {}),
-      }),
+    mutationFn: ({
+      cartId,
+      logKey,
+      logParams,
+      clearNoteUpdatedAt,
+    }: CheckoutArgs) =>
+      checkout(
+        cartId,
+        {
+          ...(logKey ? { logKey } : {}),
+          ...(logParams ? { logParams } : {}),
+        },
+        clearNoteUpdatedAt ? { clearNoteUpdatedAt } : {},
+      ),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['locationNotes'] })
       queryClient.invalidateQueries({ queryKey: ['cart'] })
       queryClient.invalidateQueries({ queryKey: ['items'], refetchType: 'all' })
       queryClient.invalidateQueries({ queryKey: ['sort', 'purchaseDates'] })
@@ -344,7 +373,14 @@ export function useCheckout() {
   if (mode === 'cloud') {
     return {
       mutate: (
-        { cartId, items, note, logKey, logParams }: CheckoutArgs,
+        {
+          cartId,
+          items,
+          note,
+          logKey,
+          logParams,
+          clearNoteUpdatedAt,
+        }: CheckoutArgs,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
         cloudCheckout({
@@ -357,6 +393,7 @@ export function useCheckout() {
             ...(note ? { note } : {}),
             ...(logKey ? { logKey } : {}),
             ...(logParams ? { logParams } : {}),
+            ...clearNoteVars(clearNoteUpdatedAt),
           },
           refetchQueries: [
             { query: CartItemsDocument, variables: { cartId } },
@@ -364,6 +401,7 @@ export function useCheckout() {
             'VendorCart',
             { query: AllCartsDocument },
             { query: AllCartItemsDocument },
+            ...clearNoteRefetches(clearNoteUpdatedAt),
           ],
         }).then(
           async () => {
@@ -393,6 +431,7 @@ export function useCheckout() {
         note,
         logKey,
         logParams,
+        clearNoteUpdatedAt,
       }: CheckoutArgs) => {
         let r: Awaited<ReturnType<typeof cloudCheckout>>
         try {
@@ -406,6 +445,7 @@ export function useCheckout() {
               ...(note ? { note } : {}),
               ...(logKey ? { logKey } : {}),
               ...(logParams ? { logParams } : {}),
+              ...clearNoteVars(clearNoteUpdatedAt),
             },
             refetchQueries: [
               { query: CartItemsDocument, variables: { cartId } },
@@ -413,6 +453,7 @@ export function useCheckout() {
               'VendorCart',
               { query: AllCartsDocument },
               { query: AllCartItemsDocument },
+              ...clearNoteRefetches(clearNoteUpdatedAt),
             ],
           })
         } catch (err) {

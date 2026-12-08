@@ -123,7 +123,7 @@ type ItemMutationInput = Omit<
 // validation** and the app could not add an item at all. It cost 23 cloud E2E
 // tests and no other check in the gate saw it.
 //
-// `wikidataUrl` and `note` are absent on purpose, and the reason changed on
+// `wikidataUrl` and `description` (the old `note`) are absent on purpose, and the reason changed on
 // 2026-10-08 (issue #335). Until then the cloud `Item` type declared neither.
 // It now declares both, on `Item`, `CreateItemInput` and `UpdateItemInput`, so
 // the old reason is gone. The remaining reason is narrower: NO CREATE CALL
@@ -222,15 +222,17 @@ export function toUpdateItemInput(
     createdAt: _c,
     updatedAt: _u,
     dueDate,
+    // Never sent: the old name of `description` (notes plan PR 5).
+    note: _note,
     ...rest
-  } = withoutNameMaps(updates)
+  } = withoutNameMaps(updates) as ItemUpdates & { note?: string }
   return {
     // Non-clearable fields (name, tagIds, quantities, etc.) pass through unchanged.
     // Guard assignments below MUST come after ...rest — they coerce optional fields that
     // rest may have written as undefined into explicit null, which the server reads as
     // an instruction to clear the field.
     ...rest,
-    // `wikidataUrl` and `note` need a guard of their own, exactly like the six
+    // `wikidataUrl` and `description` need a guard of their own, exactly like the six
     // below. `buildInfoUpdates` (routes/items/$id/index.tsx) sets the key to
     // `undefined` when the user empties the field, Apollo's JSON variables
     // DROP an undefined-valued key, and the server then reads the field as
@@ -240,7 +242,10 @@ export function toUpdateItemInput(
     // all — before that every such save failed outright, so the gap was
     // invisible.
     ...('wikidataUrl' in rest && { wikidataUrl: rest.wikidataUrl ?? null }),
-    ...('note' in rest && { note: rest.note ?? null }),
+    // The item description (notes plan PR 5, design D4): `description`, never
+    // the old `note` (the server keeps `note` only as a mirror for old
+    // bundles until notes PR 8, and logs each request that still sends it).
+    ...('description' in rest && { description: rest.description ?? null }),
     ...('packageUnit' in rest && { packageUnit: rest.packageUnit ?? null }),
     ...('measurementUnit' in rest && {
       measurementUnit: rest.measurementUnit ?? null,
@@ -364,7 +369,7 @@ function touchesStock(updates: Partial<Item> & Partial<StockFields>): boolean {
 // `docs/features/locations/2026-10-04-cloud-locations-plan-pr5.md`.
 //
 // The deletion is a DENY-list on purpose, not an allow-list of
-// `UpdateItemInput`'s own keys, and `wikidataUrl` and `note` are why.
+// `UpdateItemInput`'s own keys, and `wikidataUrl` and `description` are why.
 // `ItemForm` submits both, so an allow-list that forgot them would drop them
 // here with no error.
 //

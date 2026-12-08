@@ -37,8 +37,6 @@ export interface Item {
   // `note` from a seed or an old backup. The server keeps a `note` mirror
   // for old bundles until notes PR 8. New code never writes `note`.
   description?: string
-  /** @deprecated The old name of `description`. Removed from the web in notes PR 5, task 5.3. */
-  note?: string
   tagIds: string[]
   vendorIds?: string[]
 

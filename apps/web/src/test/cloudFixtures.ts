@@ -23,6 +23,8 @@ export const cloudLocation = (id: string, name: string, order: number) => ({
   __typename: 'Location' as const,
   id,
   name,
+  // Selected by every location query since notes plan PR 5.
+  description: null as string | null,
   order,
   createdAt: '2026-08-01T10:00:00.000Z',
   updatedAt: '2026-08-02T11:00:00.000Z',
@@ -118,7 +120,7 @@ export const cloudItem = (
   // `GetItem`, `GetItems` and `PantryData` all select these two since issue
   // #335, so a mock without them makes Apollo write a partial `Item` and warn.
   wikidataUrl: null,
-  note: null,
+  description: null,
   tagIds: [],
   vendorIds: [],
   packageUnit: null,
@@ -178,6 +180,8 @@ export const cloudTagType = (id: string, name: string, color = 'blue') => ({
   id,
   name,
   names: cloudNames(name),
+  // Selected by the catalog queries since notes plan PR 5.
+  description: null as string | null,
   color,
 })
 
@@ -191,6 +195,8 @@ export const cloudTag = (
   id,
   name,
   names: cloudNames(name),
+  // Selected by the catalog queries since notes plan PR 5.
+  description: null as string | null,
   typeId,
   parentId,
 })
@@ -200,6 +206,8 @@ export const cloudVendor = (id: string, name: string) => ({
   id,
   name,
   names: cloudNames(name),
+  // Selected by the catalog queries since notes plan PR 5.
+  description: null as string | null,
 })
 
 export const cloudRecipe = (
@@ -211,6 +219,8 @@ export const cloudRecipe = (
   id,
   name,
   names: cloudNames(name),
+  // Selected by the catalog queries since notes plan PR 5.
+  description: null as string | null,
   items: items.map((i) => ({ __typename: 'RecipeItem' as const, ...i })),
   lastCookedAt: null,
 })
@@ -224,6 +234,8 @@ export const cloudShelf = (
   id,
   name,
   names: cloudNames(overrides.name ?? name),
+  // Selected by the catalog queries since notes plan PR 5.
+  description: null as string | null,
   type: 'selection',
   order: 0,
   filterConfig: null,

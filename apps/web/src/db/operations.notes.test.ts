@@ -438,10 +438,7 @@ describe('reads fill an item description from an old note (T8)', () => {
   it('user sees an old seeded note as the item description', async () => {
     // Given an item row written with only `note` (an E2E seed, an old backup)
     const item = await createItem({ name: 'Milk', tagIds: [] })
-    await db.items.update(item.id, { note: 'old note' } as Record<
-      string,
-      unknown
-    >)
+    await db.table('items').update(item.id, { note: 'old note' })
 
     // When the item is read
     const read = defined(await getItem(item.id), 'item')

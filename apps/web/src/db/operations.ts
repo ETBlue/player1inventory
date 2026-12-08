@@ -453,9 +453,6 @@ export async function createItem(
     vendorIds,
     wikidataUrl,
     description,
-    // The old name of `description` (before Dexie v24). Never written: a
-    // caller that still sends it gets it as the description.
-    note,
     // Global stock configuration. The two units are written below, from
     // `input`, with their maps.
     packageUnit: _packageUnit,
@@ -497,7 +494,7 @@ export async function createItem(
     tagIds,
     ...(vendorIds !== undefined ? { vendorIds } : {}),
     ...(wikidataUrl !== undefined ? { wikidataUrl } : {}),
-    ...descriptionForCreate(description ?? note),
+    ...descriptionForCreate(description),
     ...units,
     ...(amountPerPackage !== undefined ? { amountPerPackage } : {}),
     targetUnit: targetUnit ?? 'package',

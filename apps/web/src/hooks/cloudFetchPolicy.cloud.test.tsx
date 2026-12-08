@@ -117,6 +117,7 @@ const NETWORK_DOWN = new Error('Failed to fetch')
 
 const tagType = (id: string, name: string) => ({
   __typename: 'TagType' as const,
+  description: null,
   id,
   name,
   names: cloudNames(name),
@@ -125,6 +126,7 @@ const tagType = (id: string, name: string) => ({
 
 const tag = (id: string, name: string) => ({
   __typename: 'Tag' as const,
+  description: null,
   id,
   name,
   names: cloudNames(name),
@@ -134,6 +136,7 @@ const tag = (id: string, name: string) => ({
 
 const vendor = (id: string, name: string) => ({
   __typename: 'Vendor' as const,
+  description: null,
   id,
   name,
   names: cloudNames(name),
@@ -141,6 +144,7 @@ const vendor = (id: string, name: string) => ({
 
 const shelf = (id: string, name: string) => ({
   __typename: 'Shelf' as const,
+  description: null,
   id,
   name,
   names: cloudNames(name),
@@ -152,6 +156,7 @@ const shelf = (id: string, name: string) => ({
 
 const recipe = (id: string, name: string) => ({
   __typename: 'Recipe' as const,
+  description: null,
   id,
   name,
   names: cloudNames(name),

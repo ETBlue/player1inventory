@@ -32,6 +32,7 @@ vi.mock('./useDataMode', () => ({ useDataMode: vi.fn() }))
 
 type CloudRecipe = {
   __typename: 'Recipe'
+  description: null
   id: string
   name: string
   names: ReturnType<typeof cloudNames>
@@ -118,6 +119,7 @@ describe('useUpdateRecipe (cloud) when the refresh after the save fails', () => 
     recipes = [
       {
         __typename: 'Recipe',
+        description: null,
         id: 'r-1',
         name: 'Pancakes',
         names: cloudNames('Pancakes'),

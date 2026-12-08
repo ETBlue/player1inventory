@@ -229,7 +229,12 @@ describe('cloud item writes and the name maps', () => {
     // When the user saves the TW name and the TW unit
     const saved = await result.current.mutateAsync({
       id: 'item-milk',
-      updates: { ...STORED_MILK, name: '牛奶', packageUnit: '瓶', note: 'x' },
+      updates: {
+        ...STORED_MILK,
+        name: '牛奶',
+        packageUnit: '瓶',
+        description: 'x',
+      },
     })
 
     // Then the request carries the TW values as the old fields, and NO map:

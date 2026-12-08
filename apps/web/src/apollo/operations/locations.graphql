@@ -5,6 +5,7 @@ query GetLocations {
   locations {
     id
     name
+    description
     order
     createdAt
     updatedAt
@@ -21,6 +22,7 @@ query GetHouseholdLocations {
   householdLocations {
     id
     name
+    description
     order
     myRole
     hasOrganizer
@@ -39,6 +41,7 @@ mutation CreateLocation($name: String!) {
   createLocation(name: $name) {
     id
     name
+    description
     order
     createdAt
     updatedAt
@@ -53,6 +56,7 @@ mutation UpdateLocation($id: ID!, $input: UpdateLocationInput!) {
   updateLocation(id: $id, input: $input) {
     id
     name
+    description
     order
     createdAt
     updatedAt
@@ -71,6 +75,7 @@ mutation ReorderLocations($orderedIds: [ID!]!) {
   reorderLocations(orderedIds: $orderedIds) {
     id
     name
+    description
     order
     createdAt
     updatedAt

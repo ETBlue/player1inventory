@@ -85,6 +85,7 @@ const loc = (
   myRole: LocationRole,
 ) => ({
   __typename: 'Location' as const,
+  description: null,
   id,
   name,
   order,
@@ -133,6 +134,7 @@ const householdMock = {
     data: {
       household: {
         __typename: 'Household' as const,
+        description: null,
         id: 'hh-lin',
         name: 'Lin',
         role: 'member' as const,

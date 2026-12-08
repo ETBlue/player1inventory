@@ -61,12 +61,16 @@ mutation RemoveFromCart($id: ID!) {
 # rows or refuses with `CART_CHANGED`, and computes every log total itself
 # (households H3b task B.5). See the doc string on `CheckoutItemInput` in
 # apps/server/src/schema/cart.graphql.
+#
+# `note` is the INVENTORY LOG note. `clearNoteUpdatedAt` clears the cart note
+# (the location × vendor note, notes design L11) when it still has that time.
 mutation Checkout(
   $cartId: ID!
   $items: [CheckoutItemInput!]!
   $note: String
   $logKey: String
   $logParams: JSON
+  $clearNoteUpdatedAt: String
 ) {
   checkout(
     cartId: $cartId
@@ -74,6 +78,7 @@ mutation Checkout(
     note: $note
     logKey: $logKey
     logParams: $logParams
+    clearNoteUpdatedAt: $clearNoteUpdatedAt
   ) {
     id
     lastPurchasedAt

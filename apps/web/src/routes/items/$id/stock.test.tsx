@@ -648,7 +648,7 @@ describe('Item stock tab', () => {
       name: 'Milk',
       packageUnit: 'bottle',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
-      note: 'Lactose-free preferred',
+      description: 'Lactose-free preferred',
       targetUnit: 'package',
       targetQuantity: 4,
       refillThreshold: 2,
@@ -678,7 +678,7 @@ describe('Item stock tab', () => {
     const updated = await db.items.get(item.id)
     expect(updated?.name).toBe('Milk')
     expect(updated?.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
-    expect(updated?.note).toBe('Lactose-free preferred')
+    expect(updated?.description).toBe('Lactose-free preferred')
   })
 
   it('renders no pager chrome when there is only one location', async () => {

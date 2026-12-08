@@ -7,6 +7,7 @@ query GetHousehold {
   household {
     id
     name
+    description
     role
     hasOwner
     pendingTransfer {
@@ -15,10 +16,11 @@ query GetHousehold {
   }
 }
 
-mutation RenameHousehold($name: String!) {
-  renameHousehold(name: $name) {
+mutation RenameHousehold($name: String!, $description: String) {
+  renameHousehold(name: $name, description: $description) {
     id
     name
+    description
     role
   }
 }

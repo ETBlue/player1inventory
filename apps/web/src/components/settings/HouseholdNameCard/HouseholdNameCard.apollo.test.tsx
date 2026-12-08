@@ -34,6 +34,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => importOriginal())
 
 const HOUSEHOLD = {
   __typename: 'Household' as const,
+  description: null,
   id: 'household-1',
   role: 'owner' as const,
   hasOwner: true,

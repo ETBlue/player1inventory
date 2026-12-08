@@ -266,11 +266,11 @@ describe('toUpdateItemInput', () => {
   // the server reads the field as absent and keeps the old text. These two
   // fields had no guard until #335, because until then the cloud `Item` type
   // declared neither and every such save failed outright.
-  it('user can clear a saved note and wikidata URL in cloud mode', () => {
+  it('user can clear a saved description and wikidata URL in cloud mode', () => {
     // Given an Info-tab save where the user emptied both fields
     const input = withClearedKeys<ItemUpdate>({ name: 'Oat Milk' }, [
       'wikidataUrl',
-      'note',
+      'description',
     ])
 
     // When converted to GraphQL input
@@ -279,14 +279,14 @@ describe('toUpdateItemInput', () => {
     // Then both are sent as null, which is the server's instruction to clear
     // the column. `undefined` would be dropped and change nothing.
     expect(result).toHaveProperty('wikidataUrl', null)
-    expect(result).toHaveProperty('note', null)
+    expect(result).toHaveProperty('description', null)
   })
 
-  it('passes a filled note and wikidata URL straight through', () => {
+  it('passes a filled description and wikidata URL straight through', () => {
     // Given an Info-tab save with both fields filled
     const input: ItemUpdate = {
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
-      note: 'Buy the 1L carton.',
+      description: 'Buy the 1L carton.',
     }
 
     // When converted to GraphQL input
@@ -294,7 +294,7 @@ describe('toUpdateItemInput', () => {
 
     // Then the values reach the server unchanged
     expect(result.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
-    expect(result.note).toBe('Buy the 1L carton.')
+    expect(result.description).toBe('Buy the 1L carton.')
   })
 
   it('serializes a full payload including all optional fields', () => {

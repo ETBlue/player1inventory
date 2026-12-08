@@ -253,6 +253,17 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // Location notes (notes plan PR 5): `useLocationNotes` calls both hooks
+    // in both modes, so a local test needs them stubbed too.
+    useLocationNotesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationNoteMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
     useItemCountByVendorQuery: () => ({
       data: undefined,
       loading: false,

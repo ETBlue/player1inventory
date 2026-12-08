@@ -73,6 +73,12 @@ export const LIVE_BATCH_MS = 300
  * | `MyOwnershipOffers`    | the caller's offers, with each `householdName` (households H6b) | LOCATION, CATALOG |
  * | `MyHouseholds`         | every household of the caller, its `name` and the caller's `role` (households H7) | LOCATION, CATALOG |
  * | `MyAccessTokens`       | the caller's own access tokens, each with its household `name` and `hasAccess` (MCP plan PR 3b) | LOCATION, CATALOG |
+ * | `LocationNotes`        | every note of one location (notes plan PR 5) | NOTE           |
+ *
+ * Descriptions add no row: each is read by the query of its row
+ * (`GetVendors`, `GetLocations`, `GetHousehold`, …), and is changed by the
+ * mutation that changes the name, which publishes that row's kind (notes
+ * design D10).
  *
  * Every `LOCATION` row above is covered by `'all'` anyway. A role change
  * (households H5b, H5c) must publish `LOCATION`, so `myRole` and
@@ -188,10 +194,9 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'MyHouseholds',
     'MyAccessTokens',
   ],
-  // The location notes (notes plan PR 2). Empty until notes PR 5 adds the
-  // `LocationNotes` query: no web query reads a note yet. The key must exist
-  // because the map is a `Record<ChangeKind, …>`.
-  NOTE: [],
+  // The location notes (notes plan PR 2 added the kind, PR 5 the query).
+  // Only the notes query: a note does not touch carts, stock or the catalog.
+  NOTE: ['LocationNotes'],
 }
 
 /**

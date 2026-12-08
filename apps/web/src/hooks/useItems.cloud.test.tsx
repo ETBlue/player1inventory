@@ -92,7 +92,7 @@ const cloudItem = (
   // Both selected by `GetItem` and by `PantryData`'s `items` since issue #335.
   // A fixture without them makes Apollo write a partial `Item` and warn.
   wikidataUrl: null,
-  note: null,
+  description: null,
   tagIds: [],
   vendorIds: [],
   packageUnit: null,
@@ -148,7 +148,7 @@ const MILK_WIKIDATA_URL = 'https://www.wikidata.org/wiki/Q8495'
 const MILK_NOTE = 'Buy the 1L carton; lactose-free preferred.'
 const MILK = cloudItem('item-milk', 'Milk', {
   wikidataUrl: MILK_WIKIDATA_URL,
-  note: MILK_NOTE,
+  description: MILK_NOTE,
 })
 const RICE = cloudItem('item-rice', 'Rice')
 const FLOUR = cloudItem('item-flour', 'Flour')
@@ -314,7 +314,7 @@ describe('cloud pantry data (PantryData join)', () => {
   // `GetItems`', which its own comment in `itemStocks.graphql` promises — and
   // `GetItems` is what `exportData.ts` reads to build a cloud backup. Drop
   // either field from `PantryData` and this goes red.
-  it("user in cloud mode sees each catalog item's note and wikidata URL", async () => {
+  it("user in cloud mode sees each catalog item's description and wikidata URL", async () => {
     // Given the same catalog, where only Milk carries both fields
     const { result } = renderHook(() => usePantry(), { wrapper: makeWrapper() })
 
@@ -322,12 +322,18 @@ describe('cloud pantry data (PantryData join)', () => {
     await waitFor(() => expect(result.current.items.data).toHaveLength(3))
 
     // Then Milk's own text comes through, and the other two stay empty
-    expect(byName(result.current.items.data, 'Milk')?.note).toBe(MILK_NOTE)
+    expect(byName(result.current.items.data, 'Milk')?.description).toBe(
+      MILK_NOTE,
+    )
     expect(byName(result.current.items.data, 'Milk')?.wikidataUrl).toBe(
       MILK_WIKIDATA_URL,
     )
-    expect(byName(result.current.items.data, 'Rice')?.note).toBeNull()
-    expect(byName(result.current.items.data, 'Flour')?.note).toBeNull()
+    expect(
+      byName(result.current.items.data, 'Rice')?.description,
+    ).toBeUndefined()
+    expect(
+      byName(result.current.items.data, 'Flour')?.description,
+    ).toBeUndefined()
   })
 
   it('user in cloud mode sees only the items stocked here in the pantry', async () => {
@@ -447,7 +453,7 @@ describe('cloud pantry data (PantryData join)', () => {
   // (routes/items/$id/index.tsx) fills the Wikidata URL and Note inputs from
   // exactly these two keys. Drop either from `GetItem`'s selection set and
   // Apollo returns the item without it, so this test goes red.
-  it('user opening an item sees its note and wikidata URL', async () => {
+  it('user opening an item sees its description and wikidata URL', async () => {
     // Given Milk, the only one of the three fixtures carrying both
     const { result } = renderHook(() => useItem('item-milk'), {
       wrapper: makeWrapper(),
@@ -458,10 +464,10 @@ describe('cloud pantry data (PantryData join)', () => {
 
     // Then both fields arrive, so the Info tab can show them
     expect(result.current.data?.wikidataUrl).toBe(MILK_WIKIDATA_URL)
-    expect(result.current.data?.note).toBe(MILK_NOTE)
+    expect(result.current.data?.description).toBe(MILK_NOTE)
   })
 
-  it('user opening an item sees no note when it has none', async () => {
+  it('user opening an item sees no description when it has none', async () => {
     // Given Rice, which carries neither field — the shape of every item
     // created before issue #335
     const { result } = renderHook(() => useItem('item-rice'), {
@@ -475,7 +481,7 @@ describe('cloud pantry data (PantryData join)', () => {
     // only Milk in the fixture, "the note arrives" and "some note arrives"
     // would be the same assertion.
     expect(result.current.data?.wikidataUrl).toBeNull()
-    expect(result.current.data?.note).toBeNull()
+    expect(result.current.data?.description).toBeUndefined()
   })
 
   it('user opening an item not stocked here sees no stock state on it', async () => {
