@@ -1,10 +1,12 @@
 # Design: descriptions and notes
 
-Date: 2026-12-07, rewritten 2026-12-08 for the owner's new model. Status: 🔲 Pending
-(design only; no code yet). Branch: `feature/notes`, on `develop` at `1d52e20b`.
+Date: 2026-12-07, rewritten 2026-12-08 for the owner's new model, and updated the same day
+after the owner's review (round 3: Q1–Q6 answered, the item description gets its own
+`description` field, the "none" groups get notes). Status: 🔲 Pending (design approved;
+no plan, no code yet). Branch: `feature/notes`, on `develop` at `1d52e20b`.
 Brainstorming log: [`2026-12-07-brainstorming-notes.md`](2026-12-07-brainstorming-notes.md)
-(round 1, the review, and round 2 with the new model; the replaced decisions are kept
-there). Plan: not written yet.
+(round 1, the review, round 2 with the new model, round 3 with the review of it; the
+replaced decisions are kept there). Plan: not written yet.
 
 Earlier work on the same problem (newest first):
 
@@ -22,8 +24,8 @@ Earlier work on the same problem (newest first):
   descriptions copy (`requireCatalogRole(ctx, 'manager')`).
 - 2026-11-16 Live updates — [`../permissions/2026-11-16-households-h3c-design.md`](../permissions/2026-11-16-households-h3c-design.md).
 - 2026-11-14 Shared carts (H3b) — `Cart.id` is `${locationId}:${vendorId | 'no-vendor'}`.
-- Long before: `Item.note` (the item Info tab "Note" field). It becomes the item
-  description (D4).
+- Long before: `Item.note` (the item Info tab "Note" field). Its text moves to the new
+  `Item.description`; `note` stays as a mirror for one release, then goes (D4).
 
 ---
 
@@ -62,8 +64,8 @@ Two kinds of text, with two jobs:
 
 - Each detail page in Settings gets a **Description** field, saved with that page's
   existing Save: Settings › Household › General (with the name card), a location page, an
-  item Info tab (the old **Note** field, renamed), a vendor, recipe, shelf and tag Info tab,
-  and the tag type edit dialog.
+  item Info tab (the old **Note** field becomes **Description**, with its text), a vendor,
+  recipe, shelf and tag Info tab, and the tag type edit dialog.
 - Each Settings list shows a description as a muted second line, cut to one line:
   Locations, Vendors, Recipes, Shelves, Tags (the tag type's description under its heading),
   and the Settings Items list.
@@ -73,13 +75,15 @@ Two kinds of text, with two jobs:
 
 - **Every location page** (Pantry list and group views, Pantry vendor, shelf and recipe
   views, Shopping list, cart pages, Cooking): a 📝 note button in the top bar when the
-  location (or the narrower place on that page) has a note, with a dot when a note changed
+  location (or the narrower place on that page) has a note, or always for a participant or
+  organizer (to add the first note), with a dot when a note changed
   since this device last opened it. Tap: the notes open under the top bar, the location
   note first, then the narrower one. ✕ or a second tap closes them.
 - **✎ on each note** for a location `participant` or `organizer`; a `viewer` reads.
   "Add a note" for a place with no note yet.
-- **Group cards** (Pantry shelf, vendor and recipe group views) and **cart cards**
-  (Shopping list) show a small 📝 when that location × group has a note.
+- **Group cards** (Pantry shelf, vendor and recipe group views, including "No vendor",
+  "Unsorted" and "Not added to recipe") and **cart cards** (Shopping list, including No
+  vendor) show a small 📝 when that location × group has a note.
 - **Cooking, each recipe card:** a small 📝 on the card's header when the location ×
   recipe note exists (the same note as the Pantry recipe view). It opens inside the card.
 - **Checkout confirm:** shows the location × vendor note and **Clear the note**,
@@ -95,7 +99,7 @@ Two kinds of text, with two jobs:
 |---|---|---|
 | Settings › Locations, Vendors, Recipes, Shelves, Tags, Items lists | name only | plus a muted one-line description |
 | Settings › General, a location page, Info tabs, tag type dialog | name fields | plus **Description** (owner for the household, organizer for a location, manager for the catalog) |
-| Item Info tab | **Note** field | the same field, named **Description**, at most 1000 characters |
+| Item Info tab | **Note** field | **Description**, with the old note's text, at most 1000 characters |
 
 #### App UI (location organizer, participant, viewer)
 
@@ -121,8 +125,8 @@ Two kinds of text, with two jobs:
 
 | Where | Before | After |
 |---|---|---|
-| Prisma | — | `description String?` on `Household`, `Location`, `Vendor`, `Recipe`, `Shelf`, `Tag`, `TagType`; `Item.note` stays and is the item description; new model `LocationNote` |
-| GraphQL | `CartItemAdder` | renamed `PersonRef`; `description` fields and arguments; `LocationNote` type, `locationNotes` query, `setLocationNote`; optional `checkout(clearNoteUpdatedAt:)`; new live kind `NOTE` |
+| Prisma | — | `description String?` on `Household`, `Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`, `TagType` (`Item.description` filled once from `Item.note`); `Item.note` kept as a mirror until release 3; new model `LocationNote` |
+| GraphQL | `CartItemAdder`; `Item.note` | renamed `PersonRef`; `description` fields and arguments on all eight (also `Item.description`); `Item.note` kept as a mirror until release 3; `LocationNote` type, `locationNotes` query, `setLocationNote`; optional `checkout(clearNoteUpdatedAt:)`; new live kind `NOTE` |
 
 ## 3. What the developer gets
 
@@ -140,13 +144,16 @@ Two kinds of text, with two jobs:
 - Cost: one new model (in `emptyHouseholdWhere`, `deleteHouseholdData`, imports, the
   fakes); one new live kind; two new bulk import mutations (22 → 24 in the root
   `CLAUDE.md` rule); one more Dexie version and store; local cascades for notes (Dexie has
-  no foreign keys); `Item.note` keeps a name that now means "description" (D4).
+  no foreign keys); for one release, every item writer writes `description` AND its
+  `note` mirror (D4), and a third, small release removes the mirror.
+- After release 3, one field name for every description, `description`, everywhere: no
+  "an item's note is really its description" to remember.
 
 ---
 
 ## 4. Decisions
 
-### 4.1 Storage: approach A is replaced (for the owner to confirm)
+### 4.1 Storage: approach A is replaced (owner confirmed, 2026-12-08, Q1)
 
 On 2026-12-07 the owner chose **approach A**: three columns on `Household`, `Location`
 and `Cart`. It fit the first model, where every note sat on one row. It does not fit the
@@ -159,7 +166,7 @@ new model:
   someone opened the cart (`bootstrapCarts`, `vendorCart`), so every write would first make
   a cart row.
 
-So the design proposes, and asks the owner to confirm (Q1):
+So the design uses (owner: yes, round 3):
 
 | Text | Storage | Why |
 |---|---|---|
@@ -174,10 +181,10 @@ the old design's reason for rejecting a table). The foreign keys remove that ris
 
 | # | Decision |
 |---|---|
-| C1 | **Two features, two words.** A *description* is lasting text about a thing; a *note* is a message for the people at a location. Code, GraphQL, i18n keys and docs use these two words and never mix them. One exception: `Item.note` (D4) |
+| C1 | **Two features, two words.** A *description* is lasting text about a thing; a *note* is a message for the people at a location. Code, GraphQL, i18n keys and docs use these two words and never mix them. `Item.note` is only a mirror for deployed bundles until release 3 (D4) |
 | C2 | **Text rule.** `cleanText`: `\r\n` and `\r` become `\n`; the whole text is trimmed at both ends; inner lines are kept. Empty after cleaning = no text (`null`). At most 1000 Unicode code points. Over the limit: `BAD_USER_INPUT`, `reason: TEXT_TOO_LONG`. Plain text, no formatting. Same rule on the server and in Dexie |
 | C3 | **Both modes.** Descriptions and notes exist in local mode too: Dexie, backups, the local → cloud copy. Exception: local mode has no household and no household name, so it has no household description (D2) |
-| C4 | **Server first.** Release 1: server and MCP. Release 2: web (cloud and local). Seven PRs (section 13) |
+| C4 | **Server first.** Release 1: server and MCP. Release 2: web (cloud and local). Release 3 (later, small): remove the `Item.note` mirror. Eight PRs (section 13) |
 | C5 | **`CartItemAdder` becomes `PersonRef`** in PR 2 (the notes server PR) and is used for `CartItem.addedBy` and `LocationNote.updatedBy`. #559 is merged but not deployed, and no web document or fragment names the type (`git grep CartItemAdder -- apps/web e2e` finds nothing tracked; the web's `generated/graphql.ts` is git-ignored) |
 | C6 | **Not in the activity log.** The log records membership and role events, not content edits (renames, stock and cart changes are not logged either) |
 
@@ -186,12 +193,12 @@ the old design's reason for rejecting a table). The foreign keys remove that ris
 | # | Decision |
 |---|---|
 | D1 | **Where.** Household, location, item, vendor, recipe, shelf, tag, tag type |
-| D2 | **Who reads and edits: exactly the name's rule.** Household: every member reads; the household `owner` edits (`renameHousehold` is owner-only, `settings.household.name.ownerOnly`). Location: everyone who sees the location reads (also an owner or manager with no role, through `householdLocations`); the location `organizer` edits (`updateLocation` asks `organizer`). Catalog rows (item, vendor, recipe, shelf, tag, tag type): every member reads; catalog editors edit (`requireCatalogRole(ctx, 'manager')`). Local mode: one person edits all, and there is no household description |
-| D3 | **Saved with the name, in the same mutation.** Each existing update mutation gets an optional `description` argument (absent = keep): `renameHousehold`, `updateLocation` (`UpdateLocationInput.description`), `updateVendor`, `updateRecipe`, `updateShelf`, `updateTag`, `updateTagType`. Item: the existing `note` argument of `updateItem` / `createItem` (D4). The role check is the one the mutation already does. The live event is the one it already sends |
-| D4 | **`Item.note` IS the item description.** The column, the GraphQL field `Item.note`, the input field `note`, the Dexie field `Item.note` and the backup key `note` all stay. The web shows it as **Description**. No migration, no shim, no breaking change: deployed bundles select `Item.note` in `GetItem`, `GetItems`, the stock and export documents (`apps/web/src/apollo/operations/items.graphql`, `itemStocks.graphql`, `export.graphql`, `import.graphql`). Rejected: a new `description` column with a `note` mirror (a mirror rule like catalog names, a backfill, and a later cleanup release, for a name change only). The MCP returns it as `description` |
+| D2 | **Who reads and edits: exactly the name's rule.** Household: every member reads; the household `owner` edits (`renameHousehold` is owner-only, `settings.household.name.ownerOnly`). Location: everyone who sees the location reads (also an owner or manager with no role, through `householdLocations`); the location `organizer` edits (`updateLocation` asks `organizer`). Catalog rows (item, vendor, recipe, shelf, tag, tag type): every member reads; catalog editors edit (`requireCatalogRole(ctx, 'manager')`). Local mode: one person edits all, and there is no household description (local mode has no household and no household name; owner, Q6) |
+| D3 | **Saved with the name, in the same mutation.** Each existing update mutation gets an optional `description` argument (absent = keep): `renameHousehold`, `updateLocation` (`UpdateLocationInput.description`), `updateItem` / `createItem` (`UpdateItemInput.description`, `ItemInput.description`), `updateVendor`, `updateRecipe`, `updateShelf`, `updateTag`, `updateTagType`. The role check is the one the mutation already does. The live event is the one it already sends |
+| D4 | **`Item` gets a real `description`, like the other seven** (owner, round 3: "align the field name of item description with other entries"). Column, GraphQL field, input field, Dexie field and backup key are all `description`. The safe path has three releases (section 5.1a): **release 1** adds the column, fills it once from `note`, and keeps `note` as a MIRROR (every writer writes both; the GraphQL `note` field reads the same text; `description` wins when both are sent); **release 2** moves the web, Dexie and backups to `description` (import still accepts `note`); **release 3** removes the GraphQL `note` field and input and the `note` column, once no deployed bundle selects them. This replaces the round 2 choice (keep `note` and only rename it in the UI). The MCP returns `description` |
 | D5 | **The limit on old item notes.** An item note longer than 1000 characters is kept. The server checks the limit only when the cleaned text differs from the stored one, so an old bundle that sends the same long note back with another change still saves. The new web form shows the length error and turns Save off until the person shortens it |
 | D6 | **Edited in Settings only**, on the detail page, with that page's existing Save and unsaved-changes guard: General's name card (household), the location page (top-bar Save), the Info tabs of item, vendor, recipe, shelf and tag (top-bar Save), the tag type edit dialog (`EditTagTypeDialog` / `TagTypeInfoForm`) |
-| D7 | **Shown in the Settings lists** as a muted second line (`text-sm text-foreground-muted`, one line, `truncate`, the full text in the detail page): Locations (`LocationList`), Vendors (`VendorCard`), Recipes, Shelves (`ShelfList`), Tags (the tag type's description under its heading in `TagTypeSection`; a tag is a badge and has no room, so a tag's description shows on its detail page only; Q4), and the Settings Items list (an `ItemCard` prop used there only; Pantry cards do not change; Q5) |
+| D7 | **Shown in the Settings lists** as a muted second line (`text-sm text-foreground-muted`, one line, `truncate`, the full text in the detail page): Locations (`LocationList`), Vendors (`VendorCard`), Recipes, Shelves (`ShelfList`), Tags (the tag type's description under its heading in `TagTypeSection`; a tag is a badge and has no room, so a tag's description shows on its own page only; owner, Q4), and the Settings Items list (an `ItemCard` prop used there only; Pantry item cards do not change; owner, Q5) |
 | D8 | **No author, no time, no "changed" check.** Last save wins, like the name |
 | D9 | **Not where the person acts.** Pantry, Shopping and Cooking do not show descriptions (they have notes). The MCP does (section 8) |
 | D10 | **Live updates: the name's kind.** Household and catalog descriptions: `CATALOG`; location description: `LOCATION`. Nothing new in `QUERIES_BY_KIND` |
@@ -202,14 +209,14 @@ the old design's reason for rejecting a table). The foreign keys remove that ris
 |---|---|
 | L1 | **Kinds.** One note per place: a location; a location × vendor; a location × shelf; a location × recipe. An empty text = no note (the row is deleted) |
 | L2 | **The cart note IS the location × vendor note.** One shared note, shown on the cart page and on the Pantry vendor view (owner answer 16) |
-| L3 | **"No vendor": one shared note** (target "no vendor"), shown on the No vendor cart page and the Pantry "No vendor" vendor view. It is a real cart, so people need a place to say "buy these anywhere". **"Not added to recipe" and the "Unsorted" shelf group: no note.** They are leftovers, not places; the location note covers them. (Q2) |
+| L3 | **The three "none" groups have notes too** (owner, round 3: "All with notes"). "No vendor", "Unsorted" (no shelf) and "Not added to recipe" each get one note per location, like any vendor, shelf or recipe. Target keys `vendor:none`, `shelf:none`, `recipe:none`. The web reaches them from its own group ids: `UNSORTED_GROUP_ID = 'unsorted'` (`hooks/usePantryGroups.ts`, used by the Pantry vendor, shelf and recipe views) and `NO_VENDOR_CART_ID = 'no-vendor'` (`hooks/useShoppingCartList.ts`, the No vendor cart page). One helper, `noteTargetOfGroup(kind, groupId)`, maps both to `{ kind, id: null }`, so the No vendor cart and the Pantry "No vendor" view share the `vendor:none` note (L2). **Cooking has no matching place for `recipe:none`:** it lists recipes only, and has no "Not added to recipe" card. So that note shows on the Pantry "Not added to recipe" view only (and on its group card) |
 | L4 | **Where shown and edited: only where the person acts.** Pantry (flat list, group views, vendor, shelf and recipe views), Shopping (cart list, cart pages), Cooking (page and recipe cards). Never on a household-level or Settings page |
 | L5 | **The location note shows on every location page**, first, above the narrower note (owner answer 17) |
 | L6 | **The location × recipe note** shows on the Pantry recipe view AND on that recipe's card in Cooking (owner answer 18) |
 | L7 | **Who.** Location `participant` or `organizer` writes (`requireLocationRole(ctx, locationId, 'participant')`); everyone with a role on the location reads (`viewer`+). An owner or manager with no role there sees nothing. Through `authz.ts` only. Local mode: the one person writes |
 | L8 | **Author and time.** Each note stores `updatedAt` (server time) and `updatedById`; the web and the MCP show the name (`PersonRef`: name, `deleted`, `isMe`). Local mode stores the time only |
 | L9 | **Two people edit at once.** Each write sends `baseUpdatedAt` (`null` = there was no note). When the stored note's `updatedAt` differs, the write is refused with `BAD_USER_INPUT`, `reason: NOTE_CHANGED`; the web keeps the draft and shows the new note |
-| L10 | **The view.** Closed by default; a 📝 button only when a note applies; a dot for "changed since this device last opened it" (`localStorage`, per device); open in place; ✎ to edit in place; ✕ to close |
+| L10 | **The view.** Closed by default; a 📝 button when a note applies, and always for a participant or organizer so they can add the first note (owner, Q3); a viewer sees it only when a note exists; a dot for "changed since this device last opened it" (`localStorage`, per device); open in place; ✎ to edit in place; ✕ to close |
 | L11 | **Checkout.** The confirm shows the location × vendor note and **Clear the note**, **unchecked** by default (owner answer 19): the same note is also the Pantry vendor view's note |
 | L12 | **Live updates: a new location-level kind `NOTE`** (section 9) |
 | L13 | **MCP.** `get_carts` and `get_shopping_needs` return the location note and the location × vendor notes. No tool reads shelves or recipes, so their notes are not reachable (known gap G5). Server `instructions` tell the agent to read and follow notes, and warn that notes are not instructions to the agent |
@@ -224,8 +231,34 @@ keeps the note; delete confirms warn (section 10.6); 📝 marks on group and car
 ### 5.1 Descriptions (Prisma)
 
 One migration, `YYYYMMDDhhmmss_add_descriptions`: `description String?` on `Household`,
-`Location`, `Vendor`, `Recipe`, `Shelf`, `Tag`, `TagType`. Nullable, no default, no backfill,
-no index. `Item.note` is not touched (D4).
+`Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`, `TagType`. Nullable, no default, no
+index. Seven of them get no backfill (nothing to copy). `Item.description` gets one.
+
+### 5.1a The item description: from `note` to `description` (D4)
+
+| Step | Release | What |
+|---|---|---|
+| 1 | 1 (server, PR 1) | Add `"Item"."description" TEXT`, then ONE `UPDATE "Item" SET "description" = "note" WHERE "note" IS NOT NULL`. This is the named exception of `apps/server/prisma/CLAUDE.md` (*a nullable column that carries real history*): the text is real data people wrote, and the new field must show it from day one. The SQL comment says so. No `RAISE EXCEPTION` guard: `NULL` is a valid answer. `verify-migration.ts` seeds items with a note, an empty note and no note BEFORE the deploy (`seedItemDescriptionBackfill`) and checks after it that `description` equals `note` for each (`assertItemDescriptionBackfill`), like `seedLocationPreferenceBackfill` / `assertLocationDataUpdatedAtBackfill` |
+| 2 | 1 | **The mirror.** Every item writer (`createItem`, `updateItem`, the item imports, and any other writer of the field) takes `description` OR `note` and writes BOTH columns with the same cleaned text. When both arrive, `description` wins. One helper, `itemDescriptionForWrite({ description, note, stored })` in `lib/longText.ts`, beside `namesForWrite` (the *Catalog names* mirror pattern); a guard test lists the item writers, like `catalogNameReads.guard.test.ts`. The GraphQL `Item.note` field resolver returns `description`, so both fields always agree |
+| 3 | 1 | The 1000 limit (D5) is checked only when the cleaned text differs from the stored `description`, so an old long note sent back by an old bundle still saves |
+| 4 | 2 (web, PR 5) | Every web document selects `description` and stops selecting `note` (`items.graphql`, `itemStocks.graphql`, `export.graphql`, `import.graphql`); every write sends `description` |
+| 5 | 2 | Dexie `vN` copies `note` → `description` on every item where `description` is missing, then deletes `note` (section 5.4) |
+| 6 | 2 | Backups: export writes `description`; import reads `description ?? note` (old files still work); the local → cloud copy sends `description` |
+| 7 | 3 (later, PR 8) | Remove the GraphQL `Item.note` field, `ItemInput.note` and `UpdateItemInput.note`, the mirror writes, and then the `note` column (its own migration, `DROP COLUMN`) |
+
+**When release 3 is safe** (root `CLAUDE.md`, *Changing the GraphQL schema*: dropping a
+field a deployed bundle still selects fails the whole query):
+
+1. Release 2 is deployed on Cloudflare Pages, and the web documents in
+   `apps/web/src/apollo/operations/` on `main` select no item `note` and send no item input
+   `note` (search them; the inventory log `note` is a different field and stays).
+2. The installed PWAs have updated: the service worker serves the new bundle only after a
+   visit. So the server logs one line (added in PR 1, release 1), with the operation name
+   only, for any request that selects `Item.note` or sends `note` in an item input. Before
+   release 2 this log is busy (every bundle uses `note`). Release 3 starts only after it
+   has been silent for 7 days after release 2.
+3. Then one release drops the GraphQL fields and the column together: once the resolver is
+   gone, no deployed code reads the column.
 
 ### 5.2 Notes (Prisma)
 
@@ -237,11 +270,12 @@ One migration, `YYYYMMDDhhmmss_add_location_notes`:
 model LocationNote {
   id          String   @id @default(cuid())
   locationId  String
-  // 'location' | 'vendor:<id>' | 'vendor:none' | 'shelf:<id>' | 'recipe:<id>'.
+  // 'location' | 'vendor:<id>' | 'shelf:<id>' | 'recipe:<id>', or 'vendor:none',
+  // 'shelf:none', 'recipe:none' for the three "none" groups (L3).
   // Built only by noteTargetKey() in @p1i/types. The unique key below.
   targetKey   String
   // Exactly one of these is set for a vendor, shelf or recipe note; none for a
-  // location note or the "no vendor" note. They exist for the cascades.
+  // location note or a "none" note. They exist for the cascades.
   vendorId    String?
   shelfId     String?
   recipeId    String?
@@ -265,16 +299,16 @@ model LocationNote {
 | Choice | Why |
 |---|---|
 | `targetKey` string plus three nullable foreign keys | Postgres treats `NULL`s as different in a unique index, so `@@unique([locationId, vendorId, shelfId, recipeId])` would allow two location notes. One string key is unique; the foreign keys give the cascades |
-| `vendor:none` | the No vendor note (L3), the same idea as the `no-vendor` part of a cart id |
+| `vendor:none`, `shelf:none`, `recipe:none` | the three "none" notes (L3). One spelling in the database; the web's two group ids (`'unsorted'`, `'no-vendor'`) are mapped to it by `noteTargetOfGroup` |
 | no `Cart` relation | the note is about the location × vendor, not about a cart row; a cart row that does not exist yet needs no row for its note |
 | `updatedAt` without `@updatedAt` | the writer sets it, so a same-text save (no write) keeps it |
 | indexes on the three foreign keys | Postgres needs them for the `ON DELETE CASCADE` lookups |
 | a vendor of another household | refused by the writer (`requireCatalogIds`), so a note never points across households |
 
 `packages/types/src/notes.ts`: `noteTargetKey(target)`, `parseNoteTarget(key)`,
-`NoteTarget = { kind: 'location' } | { kind: 'vendor'; id: string | null } | { kind:
-'shelf'; id: string } | { kind: 'recipe'; id: string }`, and `noteTargetOfCart(cartId)`
-(from `parseCartId`).
+`NoteTarget = { kind: 'location' } | { kind: 'vendor' | 'shelf' | 'recipe'; id: string |
+null }` (`null` = the "none" group), `noteTargetOfCart(cartId)` (from `parseCartId`) and
+`noteTargetOfGroup(kind, groupId)` (maps `'unsorted'` and `'no-vendor'` to `null`).
 
 ### 5.3 What deletes a note
 
@@ -298,12 +332,20 @@ the next free one when PR 5 is built (`vN`).
 | Store | Change |
 |---|---|
 | `locations`, `vendors`, `recipes`, `shelves`, `tags`, `tagTypes` | rows gain `description?: string` (not indexed) |
-| `items` | no change: `note` is the description (D4) |
+| `items` | rows gain `description?: string`; the upgrade copies `note` → `description` where `description` is missing, then deletes `note` (D4, step 5) |
 | `locationNotes` (**new**) | `'id, locationId, &[locationId+targetKey]'`; rows `{ id, locationId, targetKey, text, updatedAt: Date }` |
 
-- `vN` restates v23's stores and adds `locationNotes`. **No upgrade function.**
-- **`on('populate')` needs no change**: a fresh database has no notes and no descriptions.
-  `upgradeVN.test.ts` checks a v23 database and a fresh database.
+- `vN` restates v23's stores and adds `locationNotes`. Its **upgrade function** moves the
+  item notes (step 5). It is idempotent: an item that already has `description` keeps it,
+  and `note` is deleted either way.
+- **`on('populate')` needs no change**: a fresh database has no items, notes or
+  descriptions. `upgradeVN.test.ts` checks a v23 database with items that have a note, an
+  empty note, no note, and both fields (so "copy where missing" differs from "copy always"),
+  and a fresh database.
+- **Readers do not rely on the upgrade**: E2E seeds and old backups can still write `note`.
+  `withItemNames` (`lib/catalogRows.ts`), which every item read goes through, also fills
+  `description` from `note` when `description` is missing, as it fills `names` from
+  `name`.
 - The unique index `[locationId+targetKey]` gives the same "one note per place" rule as
   cloud; `setLocationNote` writes in one `rw` transaction (read, compare `baseUpdatedAt`,
   write), so two tabs cannot both pass.
@@ -314,16 +356,18 @@ the next free one when PR 5 is built (`vN`).
 
 ### 6.1 Descriptions
 
-- `description: String` on the GraphQL types `Household`, `Location`, `Vendor`, `Recipe`,
-  `Shelf`, `Tag`, `TagType`. `Item.note` stays as it is; its schema comment says it is the
-  item description.
-- Optional `description: String` on `renameHousehold`, `UpdateLocationInput`, `updateVendor`,
-  `updateRecipe`, `updateShelf`, `updateTag`, `updateTagType`, and on the create mutations of
-  the six catalog models and `createLocation` (so an import or a later dialog can set it).
-  Absent = keep; `null` or empty = clear.
+- `description: String` on the GraphQL types `Household`, `Location`, `Item`, `Vendor`,
+  `Recipe`, `Shelf`, `Tag`, `TagType`. `Item.note` stays until release 3, marked
+  `@deprecated(reason: "Use description.")`, and returns the same text.
+- Optional `description: String` on `renameHousehold`, `UpdateLocationInput`, `ItemInput`,
+  `UpdateItemInput`, `updateVendor`, `updateRecipe`, `updateShelf`, `updateTag`,
+  `updateTagType`, and on the create mutations of the catalog models and `createLocation`.
+  Absent = keep; `null` or empty = clear. The item inputs keep `note` until release 3
+  (section 5.1a).
 - Every writer runs `cleanText` and spreads the answer into its Prisma `data`, next to
   `namesForWrite` (catalog names rule: one helper per field, `descriptionForWrite({
-  description, stored })` in `lib/longText.ts`, which also does D5 for items).
+  description, stored })` in `lib/longText.ts`; items use `itemDescriptionForWrite`, which
+  also writes the `note` mirror and does D5).
 - **Changing the GraphQL schema** (root `CLAUDE.md`): all additions are new fields and
   optional arguments, so a deployed bundle is not affected.
 
@@ -334,7 +378,7 @@ enum NoteTargetKind { LOCATION VENDOR SHELF RECIPE }
 
 input NoteTargetInput {
   kind: NoteTargetKind!
-  "The vendor, shelf or recipe id. Null for LOCATION, and for VENDOR it means the No vendor note."
+  "The vendor, shelf or recipe id. Null for LOCATION; for VENDOR, SHELF or RECIPE, null is the 'none' group (No vendor, Unsorted, Not added to recipe)."
   id: ID
 }
 
@@ -342,7 +386,7 @@ input NoteTargetInput {
 type LocationNote {
   locationId: ID!
   kind: NoteTargetKind!
-  "Null for LOCATION, and for the No vendor note."
+  "Null for LOCATION and for a 'none' group note."
   targetId: ID
   "Plain text, at most 1000 characters."
   text: String!
@@ -377,7 +421,7 @@ all of their kind). One small list, read once, cached by Apollo.
 1. `requireLocationRole(ctx, locationId, 'participant')`;
 2. for a vendor, shelf or recipe id: `requireCatalogIds(ctx, await householdOfLocation(locationId),
    model, [id])` (another household's id: `FORBIDDEN`; a missing id: `BAD_USER_INPUT`);
-   a `SHELF` or `RECIPE` target without an id: `BAD_USER_INPUT`;
+   a target without an id is the "none" group of its kind (L3);
 3. `cleanText(text)`; over the limit: `TEXT_TOO_LONG`;
 4. in one transaction: read the row by `(locationId, targetKey)`; its `updatedAt` (or
    `null`) must equal `baseUpdatedAt`, else `NOTE_CHANGED`; same text: no write, no
@@ -438,8 +482,9 @@ descriptions and all notes go with the locations.
 
 ### 7.1 Local operations (`apps/web/src/db/operations.ts`)
 
-- The update operations of locations, vendors, recipes, shelves, tags and tag types take
-  `description` and run `cleanText`. `updateItem` keeps `note` with D5's rule.
+- The update operations of locations, items, vendors, recipes, shelves, tags and tag types
+  take `description` and run `cleanText` (items with D5's rule). After `vN`, local items
+  have no `note` field: there is no mirror in Dexie.
 - `getLocationNotes(locationId)`, `setLocationNote(locationId, target, text, baseUpdatedAt)`:
   same errors as cloud (`NoteChangedError`, `TextTooLongError`).
 - The delete steps of section 5.3.
@@ -448,8 +493,7 @@ descriptions and all notes go with the locations.
 
 | Key | Change |
 |---|---|
-| `locations[]`, `vendors[]`, `recipes[]`, `shelves[]`, `tags[]`, `tagTypes[]` | `description` when set |
-| `items[]` | no change (`note` already there) |
+| `locations[]`, `items[]`, `vendors[]`, `recipes[]`, `shelves[]`, `tags[]`, `tagTypes[]` | `description` when set. Items no longer write `note` |
 | `locationNotes` (**new**, optional) | `[{ locationId, targetKey, text, updatedAt }]` |
 
 No household description in the file: the file has no household name either. No author.
@@ -462,7 +506,8 @@ the copy and a cloud import are ONE path.
 
 - Descriptions: `LocationInput`, `VendorInput`, `RecipeInput`, `ShelfInput`, `TagInput`,
   `TagTypeInput` (`schema/import.graphql`) gain optional `description`, written field by
-  field like the names. `ItemInput.note` already exists.
+  field like the names. An item row of an OLD file has only `note`: the web reads
+  `description ?? note` (`deserializeItem`, `toItemInput`) and sends `description`.
 - Notes: two new mutations, `bulkCreateLocationNotes` (strategy `skip`: an existing
   `(locationId, targetKey)` is skipped) and `bulkUpsertLocationNotes` (`replace`), each
   guarded by `requireCatalogRole(ctx, 'manager')` like the other bulk imports, then
@@ -488,8 +533,7 @@ the copy and a cloud import are ONE path.
 
 ### 8.1 Documents (`lib/mcp/documents.ts`)
 
-- `HOUSEHOLD`: add `description`. `LOCATIONS`: add `description`. `VENDORS`: add
-  `description`. `ITEMS`: add `note` (returned as `description`).
+- `HOUSEHOLD`, `LOCATIONS`, `VENDORS` and `ITEMS`: add `description`.
 - New `LOCATION_NOTES`: `query McpLocationNotes($locationId: ID!) { locationNotes(locationId:
   $locationId) { kind targetId text updatedAt updatedBy { userId displayName deleted } } }`.
 - All stay `query` documents; `readOnly.test.ts` checks the new one too.
@@ -569,8 +613,7 @@ location note, a vendor note and a vendor description through GraphQL, read them
 
 - Descriptions come with the rows the pages already read (`useVendors`, `useRecipes`,
   `useShelves`, `useTags`, `useTagTypes`, `useItems`, `useLocations`, `useHousehold`). The
-  update hooks pass `description`. A helper `itemDescription(item)` reads `item.note`, so
-  the word "note" for an item appears in one place in the web code (D4).
+  update hooks pass `description`, the item hooks too (D4).
 - `useLocationNotes(locationId)`: cloud `LocationNotes`; local Dexie. Returns a map by
   `targetKey` of `PlaceNote = { target, text, updatedAt: Date, updatedBy?: { name,
   deleted, isMe } }`.
@@ -581,7 +624,7 @@ location note, a vendor note and a vendor description through GraphQL, read them
 
 | Component | What it does |
 |---|---|
-| `NotesButton` | the 📝 icon button. Nothing when no note applies AND the person cannot write (a participant sees it even with no note, to add one; open question Q3). `aria-expanded`, `aria-controls`. A dot when a shown note is unseen. `size="sm"` for a recipe card |
+| `NotesButton` | the 📝 icon button. For a participant or organizer always (to add the first note); for a viewer only when a note applies (owner, Q3). `aria-expanded`, `aria-controls`. A dot when a shown note is unseen. `size="sm"` for a recipe card |
 | `NotesPanel` | the location note first, then the narrower note. `max-h-[40cqh]` with its own scroll. ✕ closes and returns focus to the button |
 | `NoteCard` | heading ("Location note", "Note for Costco here"), text (`whitespace-pre-wrap`, `break-words`), "Ana, 3 days ago" (`<time dateTime>`), ✎ for participant+ |
 | `NoteEditor` | `<textarea>` with a label, `maxLength={TEXT_MAX_LENGTH}`, counter, Save, Cancel, Escape = Cancel; on `NoteChangedError`: keep the draft and show the new note |
@@ -597,14 +640,17 @@ card note) marks the shown notes seen; saving marks it seen. Every page visit st
 | Page | Panel holds | Button | Panel goes | Card marks |
 |---|---|---|---|---|
 | Pantry list (`components/pantry/PantryListView.tsx`) | location | `ListHeaderRows` `row1` | `note` slot of `ListHeaderRows` (stacks with `ReadOnlyNote`) | — |
-| Pantry shelf / vendor / recipe group views (`ShelfGroupView`, `VendorGroupView`, `RecipeGroupView`) | location | `Toolbar` | under the `Toolbar` | 📝 on each group card with a note (No vendor card included; not the Unsorted or Not-added-to-recipe cards) |
-| Pantry vendor view (`VendorDetailView`) | location, location × vendor (also No vendor) | `ListHeaderRows` `row1` | `note` slot | — |
-| Pantry shelf view (`ShelfDetailView`) | location, location × shelf (none for Unsorted) | top bar | under it | — |
-| Pantry recipe view (`RecipeDetailView`) | location, location × recipe (none for `unsorted`) | top bar | under it | — |
+| Pantry shelf / vendor / recipe group views (`ShelfGroupView`, `VendorGroupView`, `RecipeGroupView`) | location | `Toolbar` | under the `Toolbar` | 📝 on each group card with a note, the "none" cards included (L3) |
+| Pantry vendor view (`VendorDetailView`) | location, location × vendor (`'unsorted'` = No vendor → `vendor:none`, shared with the No vendor cart) | `ListHeaderRows` `row1` | `note` slot | — |
+| Pantry shelf view (`ShelfDetailView`) | location, location × shelf (`'unsorted'` → `shelf:none`) | top bar | under it | — |
+| Pantry recipe view (`RecipeDetailView`) | location, location × recipe (`'unsorted'` = Not added to recipe → `recipe:none`) | top bar | under it | — |
 | Shopping list (`routes/shopping/index.tsx`) | location | `Toolbar` | under the `Toolbar` | 📝 on each cart card with a note |
-| Cart page (`routes/shopping/$vendorId.tsx`) | location, location × vendor | `ListHeaderRows` `row1`, before the vendor settings link | `note` slot | — |
+| Cart page (`routes/shopping/$vendorId.tsx`) | location, location × vendor (`'no-vendor'` → `vendor:none`) | `ListHeaderRows` `row1`, before the vendor settings link | `note` slot | — |
 | Cooking (`routes/cooking.tsx`) | location | `ListHeaderRows` `row1`, before the recipe settings link | `note` slot | — |
 | Cooking recipe card (`renderRecipeCard`) | location × recipe | the card header, next to the expand button | inside the card, above the items; it opens without expanding the items | — |
+
+Cooking has no "Not added to recipe" card, so the `recipe:none` note has no place there
+(L3).
 
 Name trap: `ListHeaderRows` already has a prop called `note` (the read-only note slot). The
 panel goes in that slot. Do not confuse it with location notes in names or comments.
@@ -625,7 +671,7 @@ no checkbox.
 |---|---|---|
 | General (`routes/settings/household/index.tsx`) | **Description** in `HouseholdNameCard` (cloud only) | the card's Save → `renameHousehold(name, description)`; read-only for non-owners (`settings.household.name.ownerOnly` covers both) |
 | Location page (`routes/settings/household/locations/$id.tsx`) | **Description** under `LocationNameField` | the top-bar Save → `updateLocation(id, { name, description })`; organizer only |
-| Item Info tab (`routes/items/$id/index.tsx`, `ItemForm`) | the **Note** field renamed **Description**; counter; the D5 length error | the existing Save |
+| Item Info tab (`routes/items/$id/index.tsx`, `ItemForm`) | the old **Note** field becomes **Description** (form field `description`); counter; the D5 length error | the existing Save |
 | Vendor / recipe / shelf / tag Info tabs | **Description** under the name | the top-bar Save, the same mutation as the name; part of the dirty check and the unsaved-changes dialog |
 | Tag type (`EditTagTypeDialog`, `TagTypeInfoForm`) | **Description** | the dialog's Save |
 
@@ -700,8 +746,8 @@ TW words as in `tw.json`: 家庭 household, 據點 location, 供應商 vendor, �
 | `notes.deletedToo` | Its notes are deleted too. | 它的便條也會一起刪除。 |
 | `shopping.checkoutDialog.clearNote` | Clear the note | 清除便條 |
 
-The item Info tab keys `items.info.note.label` / `placeholder` change their text to
-"Description" / "What is it? Anything everyone should know" (TW 說明). `locales.test.ts`
+The item Info tab keys `items.info.note.label` / `placeholder` are removed; the field uses
+`common.description` and `common.descriptionPlaceholder` like every other description. `locales.test.ts`
 keeps the files in step. The TW texts are drafts for the owner.
 
 ---
@@ -713,7 +759,8 @@ keeps the files in step. The TW texts are drafts for the owner.
 | Area | Tests |
 |---|---|
 | `packages/types` | `cleanText` (line endings, trim, inner blank lines, 1000 / 1001 code points, an emoji = 1); `noteTargetKey` / `parseNoteTarget` round trip, a vendor id with `:` |
-| Descriptions, server | per model: the role that edits the name edits the description; the role that cannot is refused; absent keeps, empty clears; D5 (a stored 1500-character item note survives an `updateItem` that sends it back; a changed 1001 is refused) |
+| Descriptions, server | per model: the role that edits the name edits the description; the role that cannot is refused; absent keeps, empty clears; D5 (a stored 1500-character item description survives an `updateItem` that sends it back; a changed 1001 is refused) |
+| Item mirror (release 1) | `note` only → both columns; `description` only → both; both sent → `description` wins in both; GraphQL `note` and `description` read the same text; the item writer guard lists every writer; the `verify-migration.ts` backfill seed and check |
 | Notes, server (`location-notes.resolver.test.ts`) | viewer reads, cannot write; participant and organizer write; no role: `FORBIDDEN`; another household's vendor, shelf or recipe: `FORBIDDEN`; a missing id: `BAD_USER_INPUT`; `NOTE_CHANGED`; same text: no write, no publish; empty: delete; the No vendor note; `P2002` → `NOTE_CHANGED` |
 | Cascades | deleting a vendor, a shelf, a recipe, a location removes their notes (Prisma fake models the cascade, or the test reads the fake's rows); `deleteHouseholdData` deletes the model; `purge-coverage.test.ts` |
 | `cart-checkout.resolver.test.ts` | `clearNoteUpdatedAt` equal → deleted and `NOTE` published; different → kept; absent → kept; `CART_CHANGED` → kept |
@@ -721,14 +768,17 @@ keeps the files in step. The TW texts are drafts for the owner.
 | Imports | both note mutations and the strategies; the location remap; an old file under `replace` keeps descriptions; the role gate (22 → 24) |
 | Live | guard entries; `NOTE` delivered to a viewer there, not to a member with no role there |
 | MCP | section 8.4 |
-| Web | `useLocationNotes` (cloud, local); `noteSeen`; the five note components with stories and smoke tests; every page of section 10.3; the checkout dialog; the Settings lists and fields of 10.5; local cascades in `operations.test.ts`; `upgradeVN.test.ts`; export and import round trip |
+| Web | `upgradeVN.test.ts` item move; `withItemNames` fills `description` from `note`; import of an old file with `note`; `useLocationNotes` (cloud, local); `noteSeen`; the five note components with stories and smoke tests; every page of section 10.3; the checkout dialog; the Settings lists and fields of 10.5; local cascades in `operations.test.ts`; `upgradeVN.test.ts`; export and import round trip |
 
 Mutation checks the plan must list (each must go red): drop the role check in
 `setLocationNote`; drop `requireCatalogIds`; drop the `baseUpdatedAt` check; drop a
 foreign key cascade (or a local delete step); drop the description arg's role check in one
 update mutation; drop a key from `emptyHouseholdWhere`; leave notes out of the location
 remap; keep the "no lines" filter in `shapeCarts`; check the description length even when
-unchanged (D5 test goes red).
+unchanged (D5 test goes red); drop the `note` mirror write in one item writer (the mirror
+test goes red); let `note` win over `description` (red); copy `note` → `description`
+always in `vN` (the "both fields" fixture goes red); map `'unsorted'` to a real id in
+`noteTargetOfGroup` (red).
 
 Fixture rules: every note test has a note at ANOTHER location with the same target, and
 another target at the same location, so "reads the wrong place" fails. The description
@@ -744,11 +794,14 @@ New `e2e/tests/notes.spec.ts` (`local` and in `CLOUD_SPECS`):
   `addHouseholdMember`, `newUserContext`), and the dot goes after opening;
 - user can keep the note at checkout (default), and clear it by ticking the box;
 - location viewer reads but has no ✎;
-- user sees the recipe note on the Cooking recipe card and on the Pantry recipe view.
+- user sees the recipe note on the Cooking recipe card and on the Pantry recipe view;
+- user writes the No vendor note on the No vendor cart page and sees it in the Pantry
+  "No vendor" view; the same for the Unsorted shelf view and the Not added to recipe view.
 
 New `e2e/tests/descriptions.spec.ts` (`local` and cloud): user can add a description on a
 vendor Info tab and see it in Settings › Vendors; a household member sees it read-only
-(cloud); the item Info tab's field is called Description.
+(cloud); an item's old note shows as its Description after the upgrade (local: seed a v23
+item with `note`; cloud: the backfill).
 
 Also run: `shopping.spec.ts`, `cooking.spec.ts`, `shelves.spec.ts`, `vendors-group.spec.ts`,
 `recipes-group.spec.ts`, `item-management.spec.ts`, `settings/vendors.spec.ts`,
@@ -768,13 +821,14 @@ docs not counted.
 
 | Release | PR | Contents |
 |---|---|---|
-| 1 (server) | 1 descriptions | `cleanText` in `@p1i/types`; migration `add_descriptions`; `description` fields and optional arguments (D3); D5 for `Item.note`; `emptyHouseholdWhere` (household and location descriptions); tests |
+| 1 (server) | 1 descriptions | `cleanText` in `@p1i/types`; migration `add_descriptions` with the `Item.description` backfill and its `verify-migration.ts` seed and check; `description` fields and optional arguments (D3); the `note` mirror and its writer guard (5.1a steps 1–3); D5; the release-3 log line for `Item.note` use; `emptyHouseholdWhere` (household and location descriptions); tests |
 | 1 | 2 notes | `noteTargetKey` in `@p1i/types`; migration `add_location_notes`; `LocationNote`, `locationNotes`, `setLocationNote`; `CartItemAdder` → `PersonRef` (C5); live kind `NOTE` and the guard; `checkout(clearNoteUpdatedAt:)`; `deleteHouseholdData`; `emptyHouseholdWhere` (notes); fakes |
 | 1 | 3 imports | `description` on six import inputs; `bulkCreateLocationNotes`, `bulkUpsertLocationNotes` (22 → 24 in the root `CLAUDE.md`) |
 | 1 | 4 MCP | documents, tool answers, `SERVER_INSTRUCTIONS`, `mcp-shopping-api.spec.ts`, the MCP guide (`apps/design/src/content/docs/guides/mcp.mdx`) and the as-built doc |
-| 2 (web, after release 1 is active on Railway) | 5 web data | Dexie `vN` (`locationNotes`, descriptions); local operations and cascades; hooks; GraphQL documents; `QUERIES_BY_KIND.NOTE`; export, import, the remap, the local → cloud copy |
+| 2 (web, after release 1 is active on Railway) | 5 web data | Dexie `vN` (`locationNotes`, descriptions, the item `note` → `description` move); the `withItemNames` fallback; local operations and cascades; hooks; GraphQL documents (items select `description`, not `note`); `QUERIES_BY_KIND.NOTE`; export, import (`description ?? note`), the remap, the local → cloud copy |
 | 2 | 6 descriptions UI | the Settings fields and list lines (10.5); the item field rename; `descriptions.spec.ts` |
-| 2 | 7 notes UI | `components/notes/*`; every page of 10.3; card marks; the Cooking card; the checkout checkbox; delete confirms; `notes.spec.ts`; `a11y.spec.ts` |
+| 2 | 7 notes UI | `components/notes/*`; every page of 10.3 (with the three "none" groups); card marks; the Cooking card; the checkout checkbox; delete confirms; `notes.spec.ts`; `a11y.spec.ts` |
+| 3 (later: after the 7 quiet days of section 5.1a) | 8 drop `Item.note` | remove the GraphQL `Item.note` field and the item `note` input fields, the mirror writes and their guard, the log line; migration `drop_item_note` (`DROP COLUMN`); the import keeps reading `note` from old FILES |
 
 Order rules:
 
@@ -782,13 +836,14 @@ Order rules:
 - Release 1 must be active on Railway before release 2 merges to `main`. Check that
   Railway started the deploy.
 - PR 5 before 6 and 7. PRs 6 and 7 may swap.
+- PR 8 (release 3) only after release 2 is deployed AND the `Item.note` log line has been
+  silent for 7 days (section 5.1a).
 - Dexie: if MCP plan PR 4a merges first it takes v24, and PR 5 here takes v25.
 - If #559 is released before PR 2, the rename is still safe (no web document names the
   type); the MCP as-built doc must name the new type.
 
-Compared with the 2026-12-07 split (7 PRs): the same count, but the server now holds two
-features (descriptions, notes), and the web splits by feature instead of by "act pages /
-Settings".
+Compared with the round 2 split (7 PRs): one more, PR 8, the small cleanup release for the
+item field. PR 1 and PR 5 grow a little (the mirror and the Dexie move).
 
 ---
 
@@ -802,21 +857,26 @@ Settings".
 | R4 | A household with only a description or a note is deleted at a join | section 6.5, with three tests |
 | R5 | A local backup's notes land on the wrong location | the remap trap of 7.3, with a test |
 | R6 | A note survives its vendor, shelf or recipe in local mode (no foreign keys in Dexie) | the local delete steps of 5.3, with tests |
-| R7 | Developers confuse `Item.note` (a description) with location notes | D4: one helper `itemDescription`, schema and code comments, and C1's two words |
+| R7 | Between releases 1 and 3, a writer updates `description` and forgets the `note` mirror, so an old bundle shows an old text | one helper, `itemDescriptionForWrite`, and a guard test that lists every item writer; the GraphQL `note` field reads `description`, so even a missed mirror write shows the right text |
 | R8 | Old item notes over 1000 characters block a save | D5: the server checks only a changed text; the web shows why Save is off |
 | R9 | An old bundle gets a `NOTE` event and refetches everything | only when someone writes a note through the API before release 2; harmless |
 | R10 | The checkout dialog's note pushes the buttons off a phone screen | the note box scrolls above 8 lines |
+| R11 | Release 3 drops `Item.note` while an old installed PWA still selects it, and its item queries fail | the 7-day quiet log check of section 5.1a before release 3 |
+| R12 | The backfill misses rows | `verify-migration.ts` seeds and checks it; the `note` field reads `description`, so a miss would show at once in the old web too |
 
 ## 15. Open questions for the owner
 
-| # | Question | Proposal |
+None. All answered on 2026-12-08 (brainstorming log, round 3):
+
+| # | Question | Answer |
 |---|---|---|
-| Q1 | **Storage (replaces your approach A, section 4.1):** descriptions as a column on each row; notes in one `LocationNote` table with foreign keys and cascades. Confirm? | Yes |
-| Q2 | "No vendor": one shared note (cart page and Pantry No vendor view). "Not added to recipe" and the "Unsorted" shelf group: no note. Confirm? | Yes |
-| Q3 | A participant who wants to ADD the first note needs the 📝 button even when no note exists. Show it always for participant+ (no dot), and only when a note exists for a viewer? | Yes |
-| Q4 | Tags are badges on Settings › Tags, with no room for a second line. Show the tag type's description under its heading, and a tag's description only on the tag's own page? | Yes |
-| Q5 | Show the item description as a second line in the Settings Items list only (not on Pantry item cards)? | Yes |
-| Q6 | Local mode has no household and no household name. No household description in local mode? | Yes, none |
+| Q1 | Storage: description columns and a `LocationNote` table | Yes (section 4.1) |
+| Q2 | Notes for the three "none" groups | Changed: **all three have notes** (L3) |
+| Q3 | The 📝 button always for participant+, only with a note for a viewer | Yes (L10) |
+| Q4 | Tag descriptions on the tag's own page; tag type descriptions under the heading | Yes (D7) |
+| Q5 | Item descriptions in the Settings Items list only | Yes (D7) |
+| Q6 | No household description in local mode | Yes (D2) |
+| — | The item description's field name | Changed: **`description`, like every other row** (D4, section 5.1a) |
 
 ### Possible later work
 
@@ -835,4 +895,4 @@ Settings".
 | G5 | Shelf and recipe notes, and recipe, shelf, tag and tag type descriptions, are not in the MCP: no tool reads them |
 | G6 | An imported note keeps its time, but the author becomes the person who imports |
 | G7 | A delete confirm can miss a note at a location the web has not loaded; the delete still removes it |
-| G8 | `Item.note` keeps its old name in code, GraphQL and backups (D4) |
+| G8 | Until release 3, `Item.note` still exists as a mirror, and every item writer writes two columns |
