@@ -16,8 +16,9 @@ import { createExecutableSchema } from '../schema/executableSchema.js'
 // `publishChange` or `publishHouseholdChange`. The per-mutation tests in
 // `cart-live-publish.resolver.test.ts`,
 // `stock-live-publish.resolver.test.ts`,
-// `location-live-publish.resolver.test.ts` and
-// `catalog-live-publish.resolver.test.ts` check that.
+// `location-live-publish.resolver.test.ts`,
+// `catalog-live-publish.resolver.test.ts` and
+// `notes-live-publish.resolver.test.ts` check that.
 //
 // Until households H3c-2 task D.4 there was a third list, `waitingForH3c2`,
 // for the fields that did not publish yet. D.4 emptied it and deleted it.
@@ -200,6 +201,11 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   bulkUpsertRecipes: { kinds: ['CATALOG'] },
   bulkCreateShelves: { kinds: ['CATALOG'] },
   bulkUpsertShelves: { kinds: ['CATALOG'] },
+
+  // ── The location notes (notes plan PR 2) ──
+  // Location-level, at the note's location. Nothing for a same-text write
+  // or a refused one. Tested in notes-live-publish.resolver.test.ts.
+  setLocationNote: { kinds: ['NOTE'] },
 }
 
 /**
