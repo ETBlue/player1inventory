@@ -4382,6 +4382,10 @@ async function assertItemDescriptionBackfill(): Promise<void> {
     differ.length === 0,
     `every "Item" row has the same "description" and "note" (read: ${differ.map((r) => r.id).join(', ') || 'none differ'})`,
   )
+
+  // Clean up its own rows, like the other backfill blocks. Nothing names
+  // these items (no stock row, tag, vendor or recipe link).
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-desc-%'`
 }
 
 async function assertAccessTokens(): Promise<void> {
