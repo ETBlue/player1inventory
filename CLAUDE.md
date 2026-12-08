@@ -194,7 +194,9 @@ that `where` matches, so a household holding only data of an unnamed model would
 deleted. `householdFake` throws on a key it does not model; a test that `extend`s the world
 with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
 `OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
-An access token is one person's key, not household data: MCP plan PR 2a.)
+An access token is one person's key, not household data: MCP plan PR 2a.) A text a
+person wrote counts as data too: since notes plan PR 1 the `where` asks
+`description: null` on the household and on every location.
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -243,6 +245,19 @@ All six PRs are deployed (the last ones in release #476).
   bundles. **Never write a map without its mirror.** A write with ONLY the old field writes
   the trimmed value it sent.
 - A refused `names` in an import refuses the whole batch.
+- **Descriptions** (notes plan PR 1, design `docs/global/notes/2026-12-07-notes-design.md`):
+  `description` on `Household`, `Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`,
+  `TagType`. Every writer spreads `descriptionForWrite({ description })`
+  (`apps/server/src/lib/longText.ts`) next to `namesForWrite`: absent keeps, blank clears,
+  over 1000 code points is `BAD_USER_INPUT`, reason `TEXT_TOO_LONG`. The text rule,
+  `cleanText`, is in `@p1i/types`. The role check is the mutation's own.
+- **The item mirror, until notes PR 8.** `Item.note` is the old name of
+  `Item.description`. Every item writer uses `itemDescriptionForWrite` and writes BOTH
+  columns with the same text (`description` wins when both are sent). GraphQL `Item.note`
+  reads the `description` column. The guard `resolvers/itemDescriptionWriters.guard.test.ts`
+  fails on a new item write that is not listed. Each request that still selects or sends
+  `note` prints one `item-note-use` line (`lib/itemNoteUse.ts`); PR 8 waits until it is
+  silent for 7 days.
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.

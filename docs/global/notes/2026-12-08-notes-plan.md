@@ -36,7 +36,7 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | 🔲 |
+| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | 🔄 built, PR open (2026-12-08); `verify:migration` owed |
 | 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | 🔲 |
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | 🔲 |
 | 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | 🔲 |
@@ -148,7 +148,7 @@ From the design (sections 5–10, 14) and from planning. Each task that meets on
 
 Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part), 9.
 
-**Task 1.1 — `cleanText` in `@p1i/types`** 🔲
+**Task 1.1 — `cleanText` in `@p1i/types`** ✅
 
 | | |
 |---|---|
@@ -157,7 +157,7 @@ Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part)
 | Test first | `apps/server/src/lib/cleanText.test.ts` (`packages/types` has no test runner; the MCP plan put its shared-rule tests in `apps/server/src/lib/` too): `'a\r\nb'` → `'a\nb'`; `'  \n a \n\n b \n '` → `'a \n\n b'`; `'   '` → `null`; `null` → `null`; 1000 × `'😀'` passes; 1001 × `'a'` throws |
 | Mutation | count `.length` instead of code points → the emoji case goes red; drop the trim → the trim case goes red |
 
-**Task 1.2 — the migration `add_descriptions`** 🔲
+**Task 1.2 — the migration `add_descriptions`** ✅
 
 | | |
 |---|---|
@@ -167,7 +167,7 @@ Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part)
 | Run | `pnpm --filter server exec prisma generate`; `pnpm --filter server e2e:db:migrate`. **`verify:migration`: owed to the main session** |
 | Mutation (main session, with `verify:migration`) | remove the `UPDATE` → the first item reads `NULL`, red |
 
-**Task 1.3 — GraphQL fields and the description writers** 🔲
+**Task 1.3 — GraphQL fields and the description writers** ✅
 
 | | |
 |---|---|
@@ -177,7 +177,7 @@ Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part)
 | Test first | one test per model in its existing resolver test file, "user can save a description with the name": absent keeps a stored value; `''` clears to `null`; 1001 → `TEXT_TOO_LONG`. One role test per ladder: a household `member` calling `updateVendor({ id, description })` → `FORBIDDEN`; a location `participant` calling `updateLocation` with a description → `FORBIDDEN`; a `manager` calling `renameHousehold` with a description → `FORBIDDEN` |
 | Mutation | spread `description` before the role check returns (move it out of the guarded path) in `updateVendor` → the member test goes red; drop `descriptionForWrite` in `updateShelf` → its save test goes red |
 
-**Task 1.4 — the item mirror** 🔲
+**Task 1.4 — the item mirror** ✅
 
 | | |
 |---|---|
@@ -186,7 +186,7 @@ Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part)
 | Test first | `item.resolver.test.ts`: send `note` only → both columns hold it; `description` only → both; both → `description` in both; GraphQL `note` and `description` read the same text; D5: a stored 1500-character description, `updateItem({ note: <same text>, name: 'x' })` saves; `updateItem({ description: <1001 new> })` → `TEXT_TOO_LONG` |
 | Mutation | drop the `note` key from the helper's answer → "description only → both" goes red; let `note` win → "both" goes red; check the length always → the D5 case goes red; add a dummy `prisma.item.update({ data: { note } })` in a resolver → the guard goes red |
 
-**Task 1.5 — `emptyHouseholdWhere` (descriptions)** 🔲
+**Task 1.5 — `emptyHouseholdWhere` (descriptions)** ✅
 
 | | |
 |---|---|
@@ -194,7 +194,7 @@ Design: D1–D10, sections 5.1, 5.1a (steps 1–3), 6.1, 6.5 (descriptions part)
 | Test first | `invite-join.resolver.test.ts`: "a household description keeps it" and "a location description keeps it" (the joiner's one-person household with only that text is NOT deleted) |
 | Mutation | remove `description: null` at the top → the first goes red |
 
-**Task 1.6 — the `Item.note` use log (for release 3)** 🔲
+**Task 1.6 — the `Item.note` use log (for release 3)** ✅
 
 | | |
 |---|---|
@@ -584,3 +584,13 @@ the design's G8 and status; `docs/INDEX.md` (✅).
 | The `Item.note` use log is "release 2's server" (design 5.1a, first version) | Release 2 is web only; the log must exist before release 2 to see the change | Task 1.6 adds it in PR 1 (the design text was fixed in round 3) |
 | `deleteHouseholdData` gets one more `deleteMany` (design 5.3) | `scripts/verify-migration.ts` keeps a COPY of these statements (`assertHouseholdLock`) | Task 2.8 changes both |
 | The location note headings show the location name | `catalogNameReads.guard.test.ts` counts every `.name` read in web files | Task 7.3 raises the `NOT_CATALOG` counts with comments (T21) |
+
+## What the plan got wrong (found while building PR 1, 2026-12-08)
+
+| The plan said | What is true | What PR 1 did |
+|---|---|---|
+| Task 1.3: `item.graphql` gets `ItemInput.description` | `ItemInput` is the IMPORT input (`schema/import.graphql`). The create input in `item.graphql` is `CreateItemInput` | `CreateItemInput.description` and `UpdateItemInput.description` in PR 1. `ItemInput.description` stays for task 3.1 (PR 3), as the plan's PR 3 says |
+| Task 1.4: the writers are `createItem`, `updateItem` and "any other writer that takes `note`" | The two item imports (`bulkCreateItems`, `bulkUpsertItems`) write `note` inside a `...rest` spread. Once `Item.note` reads `description`, an import that wrote only `note` would show no text until PR 3 | Both imports take `note` out of `rest` and write it through `itemDescriptionForWrite({ note, checkLength: false })` in PR 1. `checkLength: false`: a backup may hold an old note over 1000 characters (D5), and a refusal refuses the whole batch. PR 3 decides the final import rule |
+| Task 1.3: "one test per model in its existing resolver test file" | Most of those files use call recorders (`vi.fn`), which cannot show "absent keeps the stored value" | One table-driven file, `descriptions.resolver.test.ts`, on the stateful fakes (`ownedRowFake`, `householdWorld`), like `catalog-names.resolver.test.ts`. The item mirror has its own file, `item-description.resolver.test.ts` |
+| Task 1.6: `logItemNoteUse(ctx, how)` prints the operation name | `ctx` has no operation name; it is on the resolver's `info` | `logItemNoteUse(ctx, how, info)`. `op=anonymous` when the operation has no name |
+| Task 1.3: the `Household` answer gets `description` | `householdAnswer` (`ownership.resolver.ts`) builds every `Household` answer from a fixed key list, and six resolvers select the row's columns by hand | `description` is a REQUIRED key of `householdAnswer`, so `tsc` makes every one of the six selects read it. Otherwise a `setStockFreshDays` answer would say `description: null` and overwrite the web cache |
