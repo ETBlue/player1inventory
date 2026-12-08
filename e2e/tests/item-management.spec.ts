@@ -204,7 +204,9 @@ test('user can persist a description and wikidata URL on the Info tab', async ({
 // field as absent and kept the old value. `toUpdateItemInput` (hooks/useItems.ts) now turns
 // each emptied field into an explicit `null`. The test above fills and reads back, so it
 // passes with or without that guard — only this test can fail on it.
-test('user can clear a saved description and wikidata URL', async ({ page }) => {
+test('user can clear a saved description and wikidata URL', async ({
+  page,
+}) => {
   const pantry = new PantryPage(page)
   const item = new ItemPage(page)
 
