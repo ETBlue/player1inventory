@@ -9,7 +9,7 @@ import {
   requireLocationRole,
   roleAtLeast,
 } from '../lib/authz.js'
-import { cartIdFor, getPackedTotal, parseCartId } from '@p1i/types'
+import { cartIdFor, getPackedTotal, noteTargetKey, noteTargetOfCart, parseCartId } from '@p1i/types'
 import { prisma } from '../lib/prisma.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { publishChange } from '../lib/publishChange.js'
@@ -369,11 +369,20 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
     //      the screen showed, and require exactly 1 deleted row;
     //   4. per row: stock the item at the cart's location if needed, add the
     //      amount, write the log;
-    //   5. stamp `Cart.lastPurchasedAt`.
+    //   5. stamp `Cart.lastPurchasedAt`;
+    //   6. with `clearNoteUpdatedAt`: delete the cart note (notes plan PR 2,
+    //      task 2.7), only when its `updatedAt` still equals that time.
     //
     // Pinned rows (`quantity` 0) are not read, not claimed and stay.
-    checkout: async (_, { cartId, items, note, logKey, logParams }, ctx) => {
+    checkout: async (_, { cartId, items, note, logKey, logParams, clearNoteUpdatedAt }, ctx) => {
       const userId = requireAuth(ctx)
+      // Checked before anything is read, so a bad value writes nothing.
+      const clearNoteTime = clearNoteUpdatedAt == null ? null : Date.parse(clearNoteUpdatedAt)
+      if (clearNoteTime !== null && Number.isNaN(clearNoteTime)) {
+        throw new GraphQLError('clearNoteUpdatedAt is not an ISO 8601 time.', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        })
+      }
       // The location the CART names (PR 3b Task 3). `requireCartLocation`
       // parses it out of the cart id and authorizes it in one step. A stranger,
       // and a cart id at a location that does not exist, both get the same
@@ -518,7 +527,24 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
             where: { id: cartId },
             data: { lastPurchasedAt: now },
           })) as unknown as Cart
-          return { cart, boughtCount: bought.length }
+
+          // Step 6. The cart note is the location × vendor note of THIS
+          // location (decision L2). The `where` names the location, the key
+          // and the time the dialog showed, so a note changed since then
+          // matches no row and stays, with no error (design 6.4). Inside the
+          // transaction: a refused checkout keeps the note.
+          let noteCleared = false
+          if (clearNoteTime !== null) {
+            const { count } = await tx.locationNote.deleteMany({
+              where: {
+                locationId: cartLocationId,
+                targetKey: noteTargetKey(noteTargetOfCart(cartId)),
+                updatedAt: new Date(clearNoteTime),
+              },
+            })
+            noteCleared = count > 0
+          }
+          return { cart, boughtCount: bought.length, noteCleared }
         },
         // Prisma's interactive transaction times out after 5 s by default.
         // A checkout makes about 4 queries per row (copy-on-add check, stock
@@ -534,9 +560,13 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
       // (`CART`), the stock it added to (`STOCK`) and the logs it wrote
       // (`LOG`). An empty cart writes only `lastPurchasedAt`, so it changes
       // no stock and no log, and sends `CART` alone.
+      // `NOTE` only when step 6 deleted the note.
       await publishChange(
         ctx,
-        purchased.boughtCount > 0 ? ['CART', 'STOCK', 'LOG'] : ['CART'],
+        [
+          ...(purchased.boughtCount > 0 ? (['CART', 'STOCK', 'LOG'] as const) : (['CART'] as const)),
+          ...(purchased.noteCleared ? (['NOTE'] as const) : []),
+        ],
         [{ locationId: cartLocationId }],
       )
       return purchased.cart

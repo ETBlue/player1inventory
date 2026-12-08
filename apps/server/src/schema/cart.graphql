@@ -146,6 +146,14 @@ extend type Mutation {
   `items` must list exactly the rows being bought, with the amounts the screen
   showed. If the cart changed, the checkout is refused with `CART_CHANGED` and
   nothing is written. See `CheckoutItemInput` above.
+
+  `note` is the INVENTORY LOG note. It is not the cart note.
+
+  `clearNoteUpdatedAt` clears the cart note (the location × vendor note,
+  notes design 2026-12-07, decision L11): send the `updatedAt` of the note the
+  dialog showed. The note is deleted in the same transaction only when its
+  `updatedAt` still equals it. A note changed after the dialog opened is
+  kept, with no error. Left out: the note stays (the default).
   """
   checkout(
     cartId: ID!
@@ -153,6 +161,7 @@ extend type Mutation {
     note: String
     logKey: String
     logParams: JSON
+    clearNoteUpdatedAt: String
   ): Cart!
 
   "Empty one cart, pinned items included. The cart id names the location."

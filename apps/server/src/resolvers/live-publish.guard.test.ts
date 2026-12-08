@@ -57,7 +57,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   updateCartItem: { kinds: ['CART'] },
   removeFromCart: { kinds: ['CART'] },
   abandonCart: { kinds: ['CART'] },
-  checkout: { kinds: ['CART', 'STOCK', 'LOG'] },
+  // NOTE only when `clearNoteUpdatedAt` deleted the cart note (notes PR 2).
+  checkout: { kinds: ['CART', 'STOCK', 'LOG', 'NOTE'] },
   bootstrapCarts: { kinds: ['CART'] },
   bulkCreateShoppingCarts: { kinds: ['CART'] },
   bulkUpsertShoppingCarts: { kinds: ['CART'] },
