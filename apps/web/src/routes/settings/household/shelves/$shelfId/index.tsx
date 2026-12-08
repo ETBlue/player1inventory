@@ -9,6 +9,7 @@ import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { useShelfLayout } from '@/hooks/useShelfLayout'
@@ -29,6 +30,7 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
 
 function ShelfInfoTab() {
   const { t } = useTranslation()
+  const notesAbout = useNotesAbout()
   const formId = useId()
   const displayName = useDisplayName()
   const language = useAppLanguage()
@@ -198,7 +200,12 @@ function ShelfInfoTab() {
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
             })}
-            dialogDescription={t('settings.shelves.deleteDescription')}
+            dialogDescription={`${t('settings.shelves.deleteDescription')}${
+              // Notes about this shelf go with it (notes design 10.6)
+              notesAbout.aboutTarget({ kind: 'shelf', id: shelf.id })
+                ? ` ${t('notes.deletedToo')}`
+                : ''
+            }`}
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {
               await deleteShelf.mutateAsync(shelf.id)

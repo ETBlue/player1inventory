@@ -16,9 +16,19 @@ interface VendorCardProps {
    */
   /** Return the delete's promise, so `DeleteButton` can show a failure */
   onDelete?: () => void | Promise<void>
+  /**
+   * A note at some location is about this vendor: the confirm says the notes
+   * go too (notes design 10.6).
+   */
+  hasNotes?: boolean
 }
 
-export function VendorCard({ vendor, itemCount, onDelete }: VendorCardProps) {
+export function VendorCard({
+  vendor,
+  itemCount,
+  onDelete,
+  hasNotes = false,
+}: VendorCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const name = displayName(vendor)
@@ -54,14 +64,14 @@ export function VendorCard({ vendor, itemCount, onDelete }: VendorCardProps) {
             name,
           })}
           dialogTitle={t('settings.vendors.deleteTitle')}
-          dialogDescription={
+          dialogDescription={`${
             (itemCount ?? 0) > 0
               ? t('settings.vendors.deleteWithItems', {
                   name,
                   count: itemCount ?? 0,
                 })
               : t('settings.vendors.deleteNoItems', { name })
-          }
+          }${hasNotes ? ` ${t('notes.deletedToo')}` : ''}`}
           onDelete={onDelete}
         />
       )}

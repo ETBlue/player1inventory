@@ -5,6 +5,7 @@ import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipeLayout } from '@/hooks/useRecipeLayout'
 import {
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/settings/household/recipes/$id/')({
 
 function RecipeInfoTab() {
   const { t } = useTranslation()
+  const notesAbout = useNotesAbout()
   const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: recipes = [] } = useRecipes()
@@ -97,7 +99,7 @@ function RecipeInfoTab() {
               trigger={t('common.delete')}
               buttonClassName="w-full mt-4"
               dialogTitle={t('settings.recipes.deleteTitle')}
-              dialogDescription={
+              dialogDescription={`${
                 recipe.items.length > 0
                   ? t('settings.recipes.deleteWithItems', {
                       name: displayName(recipe),
@@ -106,7 +108,12 @@ function RecipeInfoTab() {
                   : t('settings.recipes.deleteNoItems', {
                       name: displayName(recipe),
                     })
-              }
+              }${
+                // Notes about this recipe go with it (notes design 10.6)
+                notesAbout.aboutTarget({ kind: 'recipe', id: recipe.id })
+                  ? ` ${t('notes.deletedToo')}`
+                  : ''
+              }`}
               onDelete={handleDelete}
             />
           </div>

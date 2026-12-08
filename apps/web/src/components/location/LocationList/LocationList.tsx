@@ -64,6 +64,11 @@ interface LocationListProps {
    * needs the router in context.
    */
   canOpen?: (location: LocationListItem) => boolean
+  /**
+   * Whether a location has a note: its delete confirm then says the notes
+   * go too (notes design 10.6). Default: none.
+   */
+  hasNotes?: (locationId: string) => boolean
 }
 
 // ----- Sortable / static location row -----
@@ -76,6 +81,8 @@ interface LocationRowProps {
   showRoles: boolean
   canOpen: boolean
   onDelete: () => void
+  /** The location has a note: the delete confirm says so (notes design 10.6) */
+  hasNotes: boolean
 }
 
 function LocationRow({
@@ -86,6 +93,7 @@ function LocationRow({
   showRoles,
   canOpen,
   onDelete,
+  hasNotes,
 }: LocationRowProps) {
   const { t } = useTranslation()
   const canDrag = canReorder && !isDefault
@@ -204,7 +212,9 @@ function LocationRow({
             dialogTitle={t('settings.locations.deleteTitle', {
               name: location.name,
             })}
-            dialogDescription={t('settings.locations.deleteDescription')}
+            dialogDescription={`${t('settings.locations.deleteDescription')}${
+              hasNotes ? ` ${t('notes.deletedToo')}` : ''
+            }`}
             onDelete={onDelete}
           />
         )}
@@ -223,6 +233,7 @@ export function LocationList({
   canReorder = canManage,
   showRoles = false,
   canOpen = () => false,
+  hasNotes = () => false,
 }: LocationListProps) {
   const { t } = useTranslation()
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -293,6 +304,7 @@ export function LocationList({
               showRoles={showRoles}
               canOpen={canOpen(location)}
               onDelete={() => onDelete(location)}
+              hasNotes={hasNotes(location.id)}
             />
           ))}
         </ul>

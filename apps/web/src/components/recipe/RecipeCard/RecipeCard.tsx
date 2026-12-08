@@ -16,9 +16,19 @@ interface RecipeCardProps {
    */
   /** Return the delete's promise, so `DeleteButton` can show a failure */
   onDelete?: () => void | Promise<void>
+  /**
+   * A note at some location is about this recipe: the confirm says the notes
+   * go too (notes design 10.6).
+   */
+  hasNotes?: boolean
 }
 
-export function RecipeCard({ recipe, itemCount, onDelete }: RecipeCardProps) {
+export function RecipeCard({
+  recipe,
+  itemCount,
+  onDelete,
+  hasNotes = false,
+}: RecipeCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const name = displayName(recipe)
@@ -53,14 +63,14 @@ export function RecipeCard({ recipe, itemCount, onDelete }: RecipeCardProps) {
             name,
           })}
           dialogTitle={t('settings.recipes.deleteTitle')}
-          dialogDescription={
+          dialogDescription={`${
             (itemCount ?? 0) > 0
               ? t('settings.recipes.deleteWithItems', {
                   name,
                   count: itemCount ?? 0,
                 })
               : t('settings.recipes.deleteNoItems', { name })
-          }
+          }${hasNotes ? ` ${t('notes.deletedToo')}` : ''}`}
           onDelete={onDelete}
         />
       )}
