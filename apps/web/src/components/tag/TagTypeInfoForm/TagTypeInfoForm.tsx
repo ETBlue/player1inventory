@@ -20,7 +20,15 @@ interface TagTypeInfoFormProps {
   /** undefined = create mode; defined = edit mode */
   tagType?: TagType
   /** `description` is in `data` only when it changed (edit mode only) */
-  onSave: (data: NameSave & { color: TagColor; description?: string }) => void
+  /**
+   * May return a promise. When it rejects, the save failed: the caller has
+   * shown the message, and the form puts the description back as an unsaved
+   * change, so Save is on again (review of #569). The form swallows the
+   * rejection.
+   */
+  onSave: (
+    data: NameSave & { color: TagColor; description?: string },
+  ) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -100,14 +108,20 @@ export function TagTypeInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (blocked || !isDirty || isPending) return
-    onSave({
-      ...nameSave(names, language),
-      color,
-      ...description.beginSave().patch,
-    })
+    const descriptionSave = description.beginSave()
+    try {
+      await onSave({
+        ...nameSave(names, language),
+        color,
+        ...descriptionSave.patch,
+      })
+    } catch {
+      // A failed save: the description is unsaved again
+      descriptionSave.revert()
+    }
   }
 
   return (

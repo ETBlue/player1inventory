@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { TagType } from '@/types'
@@ -229,5 +229,24 @@ describe('TagTypeInfoForm - description (notes plan PR 6)', () => {
     ).toBeTruthy()
     await user.click(cancel)
     expect(onCancel).toHaveBeenCalledOnce()
+  })
+
+  // Review of #569, finding 1: before, a failed save left the form clean,
+  // Save off, and closing the dialog dropped the text.
+  it('a failed save keeps the description as an unsaved change', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue(new Error('refused'))
+    render(<TagTypeInfoForm tagType={baseTagType} onSave={onSave} />)
+    const field = screen.getByRole('textbox', { name: 'Description' })
+    await user.type(field, 'What kind of food it is')
+    const save = screen.getByRole('button', { name: /save/i })
+
+    await user.click(save)
+
+    // The save was sent, and refused
+    expect(onSave).toHaveBeenCalledOnce()
+    // The text is still there, and Save is on again, so the person can retry
+    expect(field).toHaveValue('What kind of food it is')
+    await waitFor(() => expect(save).toBeEnabled())
   })
 })

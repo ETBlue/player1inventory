@@ -682,12 +682,23 @@ export function TagSettings() {
         // Template names while typing; not for a household member (P.2)
         templateSuggestions={canEditCatalog}
         onSave={(data) =>
-          updateTagType.mutate(
+          updateTagType
             // The whole names map: the form edited one language of it
-            { id: editTagType?.id ?? '', updates: data, newNames: data.names },
-            // Before, a failed save showed nothing
-            { onError: (err) => showSaveError(err) },
-          )
+            .mutateAsync({
+              id: editTagType?.id ?? '',
+              updates: data,
+              newNames: data.names,
+            })
+            // A failed save shows a toast, and the error is passed on so
+            // the form puts the description back as unsaved (review of
+            // #569); the form catches it
+            .then(
+              () => {},
+              (err: unknown) => {
+                showSaveError(err)
+                throw err
+              },
+            )
         }
         onClose={() => setEditTagType(null)}
         isPending={updateTagType.isPending}

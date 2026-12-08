@@ -14,7 +14,9 @@ interface EditTagTypeDialogProps {
   tagType: TagType | null
   /** `names` is the whole map; the form edited the app language only */
   /** `description` only when it changed (notes plan PR 6) */
-  onSave: (data: NameSave & { color: TagColor; description?: string }) => void
+  onSave: (
+    data: NameSave & { color: TagColor; description?: string },
+  ) => void | Promise<void>
   onClose: () => void
   isPending?: boolean
   /**
