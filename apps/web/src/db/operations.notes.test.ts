@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   cartIdFor,
@@ -383,6 +384,36 @@ describe('the local note cascades (T9)', () => {
     ].sort()
     expect(await keysAt(HOME)).toEqual(expected)
     expect(await keysAt(OFFICE)).toEqual(expected)
+  })
+
+  // T9: the notes and the row go in ONE transaction. A row delete that fails
+  // must leave the notes in place.
+  it('a vendor delete that fails keeps the vendor notes', async () => {
+    const ids = await seed()
+    const before = await keysAt(HOME)
+    const spy = vi
+      .spyOn(db.vendors, 'delete')
+      .mockImplementation(() => Dexie.Promise.reject(new Error('disk full')))
+    try {
+      await expect(deleteVendor(ids.vendor)).rejects.toThrow('disk full')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await keysAt(HOME)).toEqual(before)
+  })
+
+  it('a shelf delete that fails keeps the shelf notes', async () => {
+    const ids = await seed()
+    const before = await keysAt(OFFICE)
+    const spy = vi
+      .spyOn(db.shelves, 'delete')
+      .mockImplementation(() => Dexie.Promise.reject(new Error('disk full')))
+    try {
+      await expect(deleteShelf(ids.shelf)).rejects.toThrow('disk full')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await keysAt(OFFICE)).toEqual(before)
   })
 
   it('deleting a location deletes only its notes', async () => {

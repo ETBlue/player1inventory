@@ -2004,28 +2004,36 @@ export async function updateVendor(
 }
 
 export async function deleteVendor(id: string): Promise<void> {
-  const items = await db.items
-    .filter((item) => item.vendorIds?.includes(id) ?? false)
-    .toArray()
-  const now = new Date()
-  for (const item of items) {
-    await db.items.update(item.id, {
-      vendorIds: item.vendorIds?.filter((vid) => vid !== id) ?? [],
-      updatedAt: now,
-    })
-  }
-  // Delete this vendor's carts + cart items across every location. Cart ids are
-  // `${locationId}:${vendorId}`, so match on the `:<vendorId>` suffix.
-  const suffix = `:${id}`
-  const vendorCarts = (await db.shoppingCarts.toArray()).filter((c) =>
-    c.id.endsWith(suffix),
+  // One `rw` transaction (notes plan T9): the notes and the row go
+  // together, or neither goes.
+  await db.transaction(
+    'rw',
+    [db.items, db.shoppingCarts, db.cartItems, db.locationNotes, db.vendors],
+    async () => {
+      const items = await db.items
+        .filter((item) => item.vendorIds?.includes(id) ?? false)
+        .toArray()
+      const now = new Date()
+      for (const item of items) {
+        await db.items.update(item.id, {
+          vendorIds: item.vendorIds?.filter((vid) => vid !== id) ?? [],
+          updatedAt: now,
+        })
+      }
+      // Delete this vendor's carts + cart items across every location. Cart ids are
+      // `${locationId}:${vendorId}`, so match on the `:<vendorId>` suffix.
+      const suffix = `:${id}`
+      const vendorCarts = (await db.shoppingCarts.toArray()).filter((c) =>
+        c.id.endsWith(suffix),
+      )
+      for (const cart of vendorCarts) {
+        await db.cartItems.where('cartId').equals(cart.id).delete()
+        await db.shoppingCarts.delete(cart.id)
+      }
+      await deleteNotesOfTarget({ kind: 'vendor', id })
+      await db.vendors.delete(id)
+    },
   )
-  for (const cart of vendorCarts) {
-    await db.cartItems.where('cartId').equals(cart.id).delete()
-    await db.shoppingCarts.delete(cart.id)
-  }
-  await deleteNotesOfTarget({ kind: 'vendor', id })
-  await db.vendors.delete(id)
 }
 
 // Recipe operations
@@ -2085,8 +2093,12 @@ export async function updateRecipeLastCookedAt(id: string): Promise<void> {
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
-  await deleteNotesOfTarget({ kind: 'recipe', id })
-  await db.recipes.delete(id)
+  // One `rw` transaction (notes plan T9): the notes and the row go
+  // together, or neither goes.
+  await db.transaction('rw', [db.locationNotes, db.recipes], async () => {
+    await deleteNotesOfTarget({ kind: 'recipe', id })
+    await db.recipes.delete(id)
+  })
 }
 
 type ConsumeRecipesBatchInput = {
@@ -2211,8 +2223,12 @@ export async function updateShelf(
 }
 
 export async function deleteShelf(id: string): Promise<void> {
-  await deleteNotesOfTarget({ kind: 'shelf', id })
-  await db.shelves.delete(id)
+  // One `rw` transaction (notes plan T9): the notes and the row go
+  // together, or neither goes.
+  await db.transaction('rw', [db.locationNotes, db.shelves], async () => {
+    await deleteNotesOfTarget({ kind: 'shelf', id })
+    await db.shelves.delete(id)
+  })
 }
 
 export async function reorderShelves(orderedIds: string[]): Promise<void> {
@@ -2281,27 +2297,42 @@ export async function updateLocation(
 }
 
 export async function deleteLocation(id: string): Promise<void> {
-  // The default location is undeletable. Identified by its flag, not its id —
-  // a cloud default's id is a server cuid, not DEFAULT_LOCATION_ID (v18).
-  const location = await db.locations.get(id)
-  if (location?.isDefault) {
-    throw new Error('The default location cannot be deleted.')
-  }
-  // Cascade: remove this location's ItemStock rows, its carts + cart items, and
-  // its inventory logs. (Added in PR D; was a plain delete in PR A.)
-  await db.itemStocks.where('locationId').equals(id).delete()
-  await db.inventoryLogs.where('locationId').equals(id).delete()
-  const prefix = `${id}:`
-  const carts = (await db.shoppingCarts.toArray()).filter((c) =>
-    c.id.startsWith(prefix),
+  // One `rw` transaction (notes plan T9): the notes and the row go
+  // together, or neither goes.
+  await db.transaction(
+    'rw',
+    [
+      db.locations,
+      db.itemStocks,
+      db.inventoryLogs,
+      db.shoppingCarts,
+      db.cartItems,
+      db.locationNotes,
+    ],
+    async () => {
+      // The default location is undeletable. Identified by its flag, not its id —
+      // a cloud default's id is a server cuid, not DEFAULT_LOCATION_ID (v18).
+      const location = await db.locations.get(id)
+      if (location?.isDefault) {
+        throw new Error('The default location cannot be deleted.')
+      }
+      // Cascade: remove this location's ItemStock rows, its carts + cart items, and
+      // its inventory logs. (Added in PR D; was a plain delete in PR A.)
+      await db.itemStocks.where('locationId').equals(id).delete()
+      await db.inventoryLogs.where('locationId').equals(id).delete()
+      const prefix = `${id}:`
+      const carts = (await db.shoppingCarts.toArray()).filter((c) =>
+        c.id.startsWith(prefix),
+      )
+      for (const cart of carts) {
+        await db.cartItems.where('cartId').equals(cart.id).delete()
+        await db.shoppingCarts.delete(cart.id)
+      }
+      // The location's notes (notes design 5.3, T9: Dexie has no foreign keys).
+      await db.locationNotes.where('locationId').equals(id).delete()
+      await db.locations.delete(id)
+    },
   )
-  for (const cart of carts) {
-    await db.cartItems.where('cartId').equals(cart.id).delete()
-    await db.shoppingCarts.delete(cart.id)
-  }
-  // The location's notes (notes design 5.3, T9: Dexie has no foreign keys).
-  await db.locationNotes.where('locationId').equals(id).delete()
-  await db.locations.delete(id)
 }
 
 // Location notes (notes design 2026-12-07, sections 5.4 and 7.1)

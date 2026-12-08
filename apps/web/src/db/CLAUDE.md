@@ -317,11 +317,11 @@ An item is **"stocked at" a location iff an `ItemStock` row exists for the pair.
 - `removeItemFromLocation(itemId, locationId)` — the narrow one: that pair's `ItemStock`, that location's logs for the item, and its entries in that location's carts. The cart rows themselves, the other locations, and the global `Item` all survive.
 - **The note cascades (notes plan task 5.2, trap T9: Dexie has no foreign keys).** `deleteLocation` also deletes that location's `locationNotes`. `deleteVendor`, `deleteShelf` and `deleteRecipe` delete the notes that name the row (`vendor:<id>`, `shelf:<id>`, `recipe:<id>`) at every location, and nothing else (`deleteNotesOfTarget`). `removeItemFromLocation` and `abandonCart` keep notes (design 5.3).
 
-Cascades run as sequential awaits rather than one Dexie transaction, consistently across all of them.
+`deleteItem` and `removeItemFromLocation` run as sequential awaits, not one Dexie transaction. Since notes plan PR 5 (review fix, T9) `deleteLocation`, `deleteVendor`, `deleteShelf` and `deleteRecipe` run in ONE `rw` transaction each, so the notes and the row go together. `operations.notes.test.ts` pins it for vendors and shelves: a row delete that fails keeps the notes.
 
 ## Transactional batches
 
-Fourteen operations wrap their writes in a single `db.transaction('rw', …)`: twelve in `operations.ts` and two in `lib/importData.ts` (counted 2026-12-09 with `git grep -n '\.transaction(' -- apps/web/src ':!*.test.*'`; count again rather than quote this). The five described in the list below, plus:
+Eighteen operations wrap their writes in a single `db.transaction('rw', …)`: sixteen in `operations.ts` and two in `lib/importData.ts` (counted 2026-12-09 with `git grep -n '\.transaction(' -- apps/web/src ':!*.test.*'`; count again rather than quote this). The five described in the list below, plus:
 
 | Operation | Tables | Since |
 |---|---|---|
@@ -331,6 +331,7 @@ Fourteen operations wrap their writes in a single `db.transaction('rw', …)`: t
 | `updateRecipe` | `items`, `recipes` | 2026-11-26; the same section |
 | `removeNonConsumableRecipeLinks` | `items`, `recipes` | 2026-11-26; the same section (the import's last step) |
 | `setLocationNote` | `locationNotes` | notes plan task 5.2: read, compare `baseUpdatedAt`, write |
+| `deleteLocation`, `deleteVendor`, `deleteShelf`, `deleteRecipe` | the row's table, `locationNotes`, and the other tables each one cascades into | notes plan PR 5 review fix (T9): the notes and the row go together |
 | `checkout`'s note clear | `locationNotes` | notes plan task 5.2: read the cart note, delete it only when its time matches. The stock and cart writes before it are NOT in this transaction |
 | `importLocalNotes` (`lib/importData.ts`) | `locationNotes`, `locations`, `vendors`, `shelves`, `recipes` | notes plan task 5.4: the import's last step |
 
