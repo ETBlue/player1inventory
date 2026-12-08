@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { namePairsOf, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { itemDescriptionForWrite } from '../lib/longText.js'
+import { logItemNoteUse } from '../lib/itemNoteUse.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -219,7 +220,12 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
     // (design 5.1a). It answers the DESCRIPTION column, so `note` and
     // `description` always read the same text, even on a row whose two
     // columns disagree.
-    note: (item) => (item as unknown as { description?: string | null }).description ?? null,
+    // Each read prints the `item-note-use` line (at most once per request,
+    // notes PR 1 task 1.6), for the release 3 decision.
+    note: (item, _args, ctx, info) => {
+      logItemNoteUse(ctx, 'select', info)
+      return (item as unknown as { description?: string | null }).description ?? null
+    },
     names: (item) => namePairsOf((item as unknown as { names: unknown }).names),
     packageUnitNames: (item) =>
       namePairsOf((item as unknown as { packageUnitNames: unknown }).packageUnitNames),
@@ -291,9 +297,11 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
   },
 
   Mutation: {
-    createItem: async (_, { input }, ctx) => {
+    createItem: async (_, { input }, ctx, info) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // An old bundle still sends `note` (notes PR 1, task 1.6).
+      if (input.note !== undefined) logItemNoteUse(ctx, 'input', info)
       const { tagIds, vendorIds, expirationMode, targetUnit, ...rest } = input
 
       // The names first: a refused `names` writes nothing. After the role
@@ -389,8 +397,10 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       }
     },
 
-    updateItem: async (_, { id, input }, ctx) => {
+    updateItem: async (_, { id, input }, ctx, info) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // An old bundle still sends `note` (notes PR 1, task 1.6).
+      if (input.note !== undefined) logItemNoteUse(ctx, 'input', info)
 
       // The item must be the household's. Another household's item gives the
       // same NOT_FOUND as a missing one.

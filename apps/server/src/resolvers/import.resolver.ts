@@ -20,6 +20,7 @@ import {
 import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { itemDescriptionForWrite } from '../lib/longText.js'
+import { logItemNoteUse } from '../lib/itemNoteUse.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
@@ -1082,10 +1083,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     // Bulk create — inserts records with original IDs, skips existing ones.
     // -------------------------------------------------------------------------
-    bulkCreateItems: async (_, { items }, ctx) => {
+    bulkCreateItems: async (_, { items }, ctx, info) => {
       requireAuth(ctx)
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // A backup row with `note` (notes PR 1, task 1.6).
+      if (items.some((item) => item.note !== undefined)) logItemNoteUse(ctx, 'input', info)
       if (items.length === 0) return []
       // Authorizes every id the payload names BEFORE the first write, and
       // returns the ids the caller ALREADY OWNS. A payload naming another
@@ -1647,10 +1650,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     // Bulk upsert — inserts or replaces records by their original ID
     // -------------------------------------------------------------------------
-    bulkUpsertItems: async (_, { items }, ctx) => {
+    bulkUpsertItems: async (_, { items }, ctx, info) => {
       requireAuth(ctx)
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
+      // A backup row with `note` (notes PR 1, task 1.6).
+      if (items.some((item) => item.note !== undefined)) logItemNoteUse(ctx, 'input', info)
       if (items.length === 0) return []
       // Authorizes every id the payload names BEFORE the first write. Without
       // it an `upsert` on a bare `{ id }` with `userId` inside `update`
