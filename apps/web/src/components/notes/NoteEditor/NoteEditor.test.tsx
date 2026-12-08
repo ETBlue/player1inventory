@@ -39,7 +39,7 @@ describe('NoteEditor', () => {
   })
 
   it('keeps the draft when the save is refused', async () => {
-    const onSave = vi.fn(async () => {
+    const onSave = vi.fn(async (_text: string) => {
       throw new Error('refused')
     })
     render(
