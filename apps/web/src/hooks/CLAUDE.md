@@ -218,6 +218,9 @@ cleans it in `db/operations.ts` (`src/db/CLAUDE.md`, *v24*).
 - **One error class per refusal in both modes** (`noteWriteError`): `BAD_USER_INPUT` reason
   `NOTE_CHANGED` becomes `NoteChangedError`, reason `TEXT_TOO_LONG` becomes
   `TextTooLongError` (both from `@p1i/types`). Every other error passes through as it is.
+- **On `NoteChangedError` the notes are read again** before the refusal reaches the caller
+  (design L9: keep the draft, show the new note). Cloud: `LocationNotes` for that location;
+  local: the `['locationNotes', id]` key is invalidated.
 - `useCheckout` takes `clearNoteUpdatedAt?: Date` (the cart note's time the dialog showed): the
   cloud sends it as ISO text and refetches `LocationNotes`; local passes it to `checkout`.
 - `src/test/setup.ts` stubs `useLocationNotesQuery` and `useSetLocationNoteMutation`, so a
