@@ -3,6 +3,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
+import { NoteHeading } from '@/components/notes/NoteHeading'
+import { NoteMark } from '@/components/notes/NoteMark'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -20,11 +22,12 @@ import { useAllActiveCarts, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
 import { useListScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useShoppingCartList } from '@/hooks/useShoppingCartList'
 import { useVendors } from '@/hooks/useVendors'
 import { parseShoppingListSearch } from '@/lib/shoppingListSort'
-import { cartIdFor, type Vendor } from '@/types'
+import { cartIdFor, noteTargetOfGroup, type Vendor } from '@/types'
 
 export const Route = createFileRoute('/shopping/')({
   component: ShoppingIndexRoute,
@@ -52,6 +55,18 @@ function ShoppingIndex() {
   const { activeLocationId } = useActiveLocation()
 
   const { data: allCarts = [] } = useAllActiveCarts()
+  // The location note (notes design 10.3): the button in the toolbar, the
+  // panel under it. A cart card shows the note mark when its cart note (the
+  // location x vendor note, L2) exists at THIS location (T17).
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+  ])
+  const hasNote = useNotedTargets()
+  const markFor = (vendorId: string | null) =>
+    hasNote(noteTargetOfGroup('vendor', vendorId)) ? <NoteMark /> : undefined
   const { data: items = [], isLoading: itemsLoading } = useItems()
   const { isLoading: vendorsLoading } = useVendors()
   // The cards, in the list order (`hooks/useShoppingCartList.ts`). The cart
@@ -150,6 +165,7 @@ function ShoppingIndex() {
         totalQuantity={totalQuantity}
         availableCount={availableCount}
         inactiveCount={vendorCartCounts.get(vendor.id)?.inactiveCount ?? 0}
+        mark={markFor(vendor.id)}
         onClick={() =>
           navigate(
             // biome-ignore lint/suspicious/noExplicitAny: TanStack Router requires this cast for dynamic routes
@@ -174,6 +190,7 @@ function ShoppingIndex() {
         totalQuantity={totalQuantity}
         availableCount={noVendorCount}
         inactiveCount={noVendorInactiveCount}
+        mark={markFor(null)}
         onClick={() =>
           navigate(
             // biome-ignore lint/suspicious/noExplicitAny: TanStack Router requires this cast for dynamic routes
@@ -189,89 +206,93 @@ function ShoppingIndex() {
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <Toolbar>
-        <LocationSwitcher className="lg:hidden" />
-        <div className="flex items-center">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="neutral-ghost" className="px-2 font-normal">
-                {t(`shopping.cartList.sort.${sort}`)}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem
-                className={sort === 'recent' ? 'bg-background-elevated' : ''}
-                onClick={() =>
-                  navigate({
-                    to: '/shopping',
-                    search: { sort: 'recent', dir },
-                    replace: true,
-                  })
-                }
-              >
-                {t('shopping.cartList.sort.recent')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className={sort === 'alpha' ? 'bg-background-elevated' : ''}
-                onClick={() =>
-                  navigate({
-                    to: '/shopping',
-                    search: { sort: 'alpha', dir },
-                    replace: true,
-                  })
-                }
-              >
-                {t('shopping.cartList.sort.alpha')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className={sort === 'count' ? 'bg-background-elevated' : ''}
-                onClick={() =>
-                  navigate({
-                    to: '/shopping',
-                    search: { sort: 'count', dir },
-                    replace: true,
-                  })
-                }
-              >
-                {t('shopping.cartList.sort.count')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            size="icon"
-            variant="neutral-ghost"
-            aria-label={dir === 'asc' ? t('common.asc') : t('common.desc')}
-            onClick={() =>
-              navigate({
-                to: '/shopping',
-                search: { sort, dir: dir === 'asc' ? 'desc' : 'asc' },
-                replace: true,
-              })
-            }
-          >
-            {dir === 'asc' ? <ArrowUp /> : <ArrowDown />}
-          </Button>
-        </div>
-        <div className="flex-1" />
-        {/* The vendor settings list: the same icon-only link as the cart's
+      <div>
+        <Toolbar>
+          <LocationSwitcher className="lg:hidden" />
+          <div className="flex items-center">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="neutral-ghost" className="px-2 font-normal">
+                  {t(`shopping.cartList.sort.${sort}`)}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem
+                  className={sort === 'recent' ? 'bg-background-elevated' : ''}
+                  onClick={() =>
+                    navigate({
+                      to: '/shopping',
+                      search: { sort: 'recent', dir },
+                      replace: true,
+                    })
+                  }
+                >
+                  {t('shopping.cartList.sort.recent')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={sort === 'alpha' ? 'bg-background-elevated' : ''}
+                  onClick={() =>
+                    navigate({
+                      to: '/shopping',
+                      search: { sort: 'alpha', dir },
+                      replace: true,
+                    })
+                  }
+                >
+                  {t('shopping.cartList.sort.alpha')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={sort === 'count' ? 'bg-background-elevated' : ''}
+                  onClick={() =>
+                    navigate({
+                      to: '/shopping',
+                      search: { sort: 'count', dir },
+                      replace: true,
+                    })
+                  }
+                >
+                  {t('shopping.cartList.sort.count')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              size="icon"
+              variant="neutral-ghost"
+              aria-label={dir === 'asc' ? t('common.asc') : t('common.desc')}
+              onClick={() =>
+                navigate({
+                  to: '/shopping',
+                  search: { sort, dir: dir === 'asc' ? 'desc' : 'asc' },
+                  replace: true,
+                })
+              }
+            >
+              {dir === 'asc' ? <ArrowUp /> : <ArrowDown />}
+            </Button>
+          </div>
+          <div className="flex-1" />
+          {notes.button}
+          {/* The vendor settings list: the same icon-only link as the cart's
             vendor settings link (owner request 2026-12-06). The LAST control
             of the row. The page lists every vendor's cart, so it links to the
             list, not one vendor. Every role sees it: the list is read-only for
             a household member. */}
-        <Link
-          to="/settings/household/vendors"
-          aria-label={t('settings.vendors.manage')}
-        >
-          <Button
-            variant="neutral-ghost"
-            size="icon"
-            tabIndex={-1}
-            aria-hidden={true}
+          <Link
+            to="/settings/household/vendors"
+            aria-label={t('settings.vendors.manage')}
           >
-            <Settings />
-          </Button>
-        </Link>
-      </Toolbar>
+            <Button
+              variant="neutral-ghost"
+              size="icon"
+              tabIndex={-1}
+              aria-hidden={true}
+            >
+              <Settings />
+            </Button>
+          </Link>
+        </Toolbar>
+        {notes.panel}
+      </div>
       <div
         ref={scrollRef}
         data-testid="shopping-list-scroll"

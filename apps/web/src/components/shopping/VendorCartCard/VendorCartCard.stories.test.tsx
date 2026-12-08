@@ -9,6 +9,7 @@ const {
   NoVendorCard,
   WithInactiveCount,
   WithoutInactiveCount,
+  WithNoteMark,
 } = composeStories(stories)
 
 describe('VendorCartCard stories smoke tests', () => {
@@ -39,5 +40,12 @@ describe('VendorCartCard stories smoke tests', () => {
   it('omits the inactive segment when inactiveCount is 0', () => {
     render(<WithoutInactiveCount />)
     expect(screen.queryByText(/inactive/)).not.toBeInTheDocument()
+  })
+
+  it('WithNoteMark says "Has a note" in the card name', () => {
+    render(<WithNoteMark />)
+    expect(
+      screen.getByRole('button', { name: /Costco.*Has a note/ }),
+    ).toBeInTheDocument()
   })
 })
