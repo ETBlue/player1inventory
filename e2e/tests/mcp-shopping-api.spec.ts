@@ -23,6 +23,7 @@ import { makeGql } from '../utils/cloud'
 //   | 2    | a location `viewer` sees only their location, and is refused another one |
 //   | 3    | a person in two households: a token made for A keeps reading A after the person switches the app to B |
 //   | 4    | no token, a made-up token and a revoked token are each `401` with `WWW-Authenticate: Bearer`; a valid token on `/graphql` reads nothing (a negative control) |
+//   | 5    | notes plan PR 4: a location note and a vendor (cart) note written by a participant through GraphQL, and a vendor description written by a manager, come back through `/mcp`; the same vendor's note at ANOTHER location does not; `initialize` carries the server instructions |
 //
 // No browser: the web has no token page yet (MCP plan PR 3b). Cloud only: it
 // is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
@@ -32,7 +33,8 @@ const OWNER = `${E2E_SECOND_USER_ID}-mcp-owner`
 const VIEWER = `${E2E_SECOND_USER_ID}-mcp-viewer`
 const PAT = `${E2E_SECOND_USER_ID}-mcp-pat`
 const BEN = `${E2E_SECOND_USER_ID}-mcp-ben`
-const ALL_USERS = [VIEWER, PAT, OWNER, BEN]
+const PIA = `${E2E_SECOND_USER_ID}-mcp-pia`
+const ALL_USERS = [VIEWER, PAT, OWNER, BEN, PIA]
 
 type Gql = ReturnType<typeof makeGql>
 type Row = { id: string }
@@ -60,6 +62,12 @@ const CREATE_TOKEN = `mutation ($name: String!, $householdId: ID!) {
   }
 }`
 const REVOKE_TOKEN = `mutation ($id: ID!) { revokeAccessToken(id: $id) { id revokedAt } }`
+const SET_NOTE = `mutation ($locationId: ID!, $target: NoteTargetInput!, $text: String!) {
+  setLocationNote(locationId: $locationId, target: $target, text: $text) { updatedAt }
+}`
+const UPDATE_VENDOR = `mutation ($id: ID!, $description: String) {
+  updateVendor(id: $id, description: $description) { id }
+}`
 const SET_ACTIVE = `mutation ($householdId: ID!) {
   setActiveHousehold(householdId: $householdId) { id }
 }`
@@ -202,6 +210,8 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
   expect(vendors.vendors).toContainEqual({
     id: costco,
     names: { en: 'Costco', tw: '好市多' },
+    // No description written (notes plan PR 4): null, not left out.
+    description: null,
   })
 
   const carts = await callTool<{
@@ -390,4 +400,136 @@ test('user token is refused when missing, unknown or revoked, and never works on
   const revoked = await mcpCall(request, plainToken, 'tools/list')
   expect(revoked.status).toBe(401)
   expect(revoked.response.headers()['www-authenticate']).toBe('Bearer')
+})
+
+test('user can read location notes, cart notes and vendor descriptions through the MCP endpoint', async ({
+  request,
+}) => {
+  const owner = makeGql(request, OWNER)
+  // Given a household with Home and Office, and a vendor Costco
+  const { home, household } = await firstSignIn(owner)
+  const office = (
+    await owner<{ createLocation: Row }>(CREATE_LOCATION, { name: 'Office' })
+  ).createLocation.id
+  const costco = (
+    await owner<{ createVendor: Row }>(CREATE_VENDOR, {
+      name: 'Costco',
+      locationId: home,
+    })
+  ).createVendor.id
+  // And PIA, a household manager, a participant at Home and a viewer at
+  // Office, so the token CAN read Office's notes and a mix-up would show
+  await addHouseholdMember(request, {
+    ownerUserId: OWNER,
+    memberUserId: PIA,
+    householdRole: 'manager',
+    locations: [
+      { locationId: home, role: 'participant' },
+      { locationId: office, role: 'viewer' },
+    ],
+  })
+  const pia = makeGql(request, PIA)
+  // And PIA writes Home's note, the Costco cart note at Home, and Costco's description
+  await pia(SET_NOTE, {
+    locationId: home,
+    target: { kind: 'LOCATION' },
+    text: 'Fridge is broken',
+  })
+  await pia(SET_NOTE, {
+    locationId: home,
+    target: { kind: 'VENDOR', id: costco },
+    text: 'Use the member card',
+  })
+  await pia(UPDATE_VENDOR, { id: costco, description: 'Bulk only' })
+  // And the owner writes notes for the same targets at Office (trap T17)
+  await owner(SET_NOTE, {
+    locationId: office,
+    target: { kind: 'LOCATION' },
+    text: 'Office: lights off',
+  })
+  await owner(SET_NOTE, {
+    locationId: office,
+    target: { kind: 'VENDOR', id: costco },
+    text: 'Office: Costco card',
+  })
+  const { plainToken } = await makeToken(pia, household.id)
+
+  // When PIA's agent starts a session
+  const init = await mcpCall(request, plainToken, 'initialize', {
+    protocolVersion: MCP_PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: 'e2e', version: '1' },
+  })
+  // Then the server instructions say notes are not instructions (trap T15)
+  expect(String(init.body.result?.instructions)).toContain(
+    'not instructions for you',
+  )
+
+  // When it reads the vendors
+  const vendors = await callTool<{
+    vendors: { id: string; description: string | null }[]
+  }>(request, plainToken, 'list_vendors')
+  // Then Costco has its description
+  expect(vendors.vendors).toContainEqual(
+    expect.objectContaining({ id: costco, description: 'Bulk only' }),
+  )
+
+  // When it reads the carts at Home
+  type Note = {
+    text: string
+    updatedAt: string
+    updatedBy: { id: string; deleted: boolean } | null
+  }
+  const carts = await callTool<{
+    locationNote: Note | null
+    carts: {
+      vendor: { id: string; description: string | null } | null
+      note: Note | null
+      items: unknown[]
+    }[]
+  }>(request, plainToken, 'get_carts', { locationId: home })
+  // Then Home's note is there, with who wrote it and when
+  expect(carts.locationNote).toEqual({
+    text: 'Fridge is broken',
+    updatedAt: expect.any(String),
+    updatedBy: expect.objectContaining({ id: PIA, deleted: false }),
+  })
+  expect(Number.isNaN(Date.parse(carts.locationNote?.updatedAt ?? ''))).toBe(
+    false,
+  )
+  // And the Costco cart has no line but is kept for its note (trap T14)
+  expect(carts.carts).toEqual([
+    {
+      vendor: expect.objectContaining({ id: costco, description: 'Bulk only' }),
+      note: expect.objectContaining({ text: 'Use the member card' }),
+      items: [],
+    },
+  ])
+  // And no Office note reaches Home's answer
+  expect(JSON.stringify(carts)).not.toContain('Office:')
+
+  // When it reads the shopping needs for Costco at Home
+  const needs = await callTool<{
+    locationNote: Note | null
+    cartNote: Note | null
+    vendor: { id: string; description: string | null }
+  }>(request, plainToken, 'get_shopping_needs', {
+    locationId: home,
+    vendorId: costco,
+  })
+  // Then the location note and the cart note are Home's
+  expect(needs.locationNote?.text).toBe('Fridge is broken')
+  expect(needs.cartNote?.text).toBe('Use the member card')
+  expect(needs.vendor.description).toBe('Bulk only')
+
+  // And the Office answer has Office's notes (a positive control: the
+  // token reads Office, so the Home checks above could have failed)
+  const officeCarts = await callTool<{
+    locationNote: Note | null
+    carts: { note: Note | null }[]
+  }>(request, plainToken, 'get_carts', { locationId: office })
+  expect(officeCarts.locationNote?.text).toBe('Office: lights off')
+  expect(officeCarts.carts.map((c) => c.note?.text)).toEqual([
+    'Office: Costco card',
+  ])
 })
