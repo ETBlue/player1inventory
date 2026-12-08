@@ -30,13 +30,18 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
   }
 })
 
-function household(role: 'owner' | 'manager' | 'member', name = 'Our Home') {
+function household(
+  role: 'owner' | 'manager' | 'member',
+  name = 'Our Home',
+  description: string | null = null,
+) {
   return {
     data: {
       household: {
         __typename: 'Household',
         id: 'h1',
         name,
+        description,
         role,
         hasOwner: true,
         pendingTransfer: null,
@@ -263,5 +268,72 @@ describe('HouseholdNameCard', () => {
 
     // Then nothing is sent
     expect(mockRename).not.toHaveBeenCalled()
+  })
+})
+
+describe('HouseholdNameCard - description (notes plan PR 6)', () => {
+  const descriptionField = () =>
+    screen.getByRole('textbox', { name: 'Description' })
+
+  it('household owner can save a description with the same Save', async () => {
+    const user = userEvent.setup()
+    render(<HouseholdNameCard />)
+
+    // When the owner writes a description and saves
+    await user.type(descriptionField(), 'The flat on the 3rd floor')
+    await user.click(saveButton())
+
+    // Then one rename sends the name and the description
+    expect(mockRename).toHaveBeenCalledWith({
+      variables: { name: 'Our Home', description: 'The flat on the 3rd floor' },
+    })
+  })
+
+  it('household owner can clear a description', async () => {
+    const user = userEvent.setup()
+    mockQuery.mockReturnValue(household('owner', 'Our Home', 'Old text'))
+    render(<HouseholdNameCard />)
+
+    expect(descriptionField()).toHaveValue('Old text')
+    await user.clear(descriptionField())
+    await user.click(saveButton())
+
+    expect(mockRename).toHaveBeenCalledWith({
+      variables: { name: 'Our Home', description: '' },
+    })
+  })
+
+  it('household owner cannot save a description over 1000 characters', () => {
+    render(<HouseholdNameCard />)
+
+    fireEvent.change(descriptionField(), {
+      target: { value: 'a'.repeat(1001) },
+    })
+
+    expect(
+      screen.getByText('At most 1000 characters. Please shorten it to save.'),
+    ).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+  })
+
+  it('household member sees the description read only, with no Save', () => {
+    mockQuery.mockReturnValue(
+      household('member', 'Our Home', 'Keys in the box'),
+    )
+    render(<HouseholdNameCard />)
+
+    // The name shows first, so the role has loaded
+    expect(screen.getByText('Our Home')).toBeInTheDocument()
+    expect(descriptionField()).toHaveValue('Keys in the box')
+    expect(descriptionField()).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+
+  it('household manager sees no description field when there is none', () => {
+    mockQuery.mockReturnValue(household('manager'))
+    render(<HouseholdNameCard />)
+
+    expect(screen.getByText('Our Home')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull()
   })
 })

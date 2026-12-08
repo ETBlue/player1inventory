@@ -3,6 +3,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
+import {
+  DescriptionField,
+  descriptionTooLong,
+} from '@/components/shared/DescriptionField'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -26,9 +30,12 @@ import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
  * card renders nothing there. It also renders nothing until the name has
  * loaded, so it never shows an empty field.
  *
- * - The `owner` gets a name field with Save.
- * - A `manager` or `member` sees the name as text. The server refuses a
- *   rename from them too (`renameHousehold` needs `owner`).
+ * - The `owner` gets a name field and a Description field (notes design
+ *   2026-12-07, D2, D6) with one Save: `renameHousehold(name, description)`.
+ * - A `manager` or `member` sees the name as text, and the description
+ *   read only when there is one. `settings.household.name.ownerOnly` says
+ *   why for both. The server refuses a rename from them too
+ *   (`renameHousehold` needs `owner`).
  *
  * The name is shown as stored, with no `capitalize` (root `CLAUDE.md`,
  * *Name Display Convention*).
@@ -55,12 +62,28 @@ export function HouseholdNameCard() {
       </CardHeader>
       <CardContent className="ml-9 block">
         {data.role === 'owner' ? (
-          // Keyed on the stored name: when the name changes on the server
-          // (this device's Save, or another device's), the form starts again
-          // from the new name, so Save is disabled until the next edit.
-          <HouseholdNameForm key={data.name} household={data} />
+          // Keyed on the stored name and description: when either changes
+          // on the server (this device's Save, or another device's), the
+          // form starts again from the new values, so Save is disabled until
+          // the next edit.
+          <HouseholdNameForm
+            key={`${data.name}\u0000${data.description ?? ''}`}
+            household={data}
+          />
         ) : (
-          <p className="break-words">{data.name}</p>
+          <div className="space-y-3">
+            <p className="break-words">{data.name}</p>
+            {data.description && (
+              <DescriptionField
+                id="household-description"
+                value={data.description}
+                onChange={() => {}}
+                readOnly
+                // `settings.household.name.ownerOnly` above covers both
+                readOnlyHint={false}
+              />
+            )}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -71,6 +94,8 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
   const { t } = useTranslation()
   const rename = useRenameHousehold()
   const [name, setName] = useState(household.name)
+  const storedDescription = household.description ?? ''
+  const [description, setDescription] = useState(storedDescription)
 
   const trimmed = name.trim()
   // `maxLength` on the input stops a longer name being typed, but not every
@@ -87,12 +112,18 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
             max: HOUSEHOLD_NAME_MAX_LENGTH,
           })
         : undefined
-  const isDirty = trimmed !== household.name
+  const descriptionChanged = description !== storedDescription
+  const isDirty = trimmed !== household.name || descriptionChanged
+  // Over 1000 characters: the field shows why, and Save is off
+  const blocked = !!nameError || descriptionTooLong(description)
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (nameError || !isDirty || rename.isPending) return
+    if (blocked || !isDirty || rename.isPending) return
     rename.mutate(trimmed, {
+      // Sent only when it changed, so a rename alone keeps the stored text.
+      // A blank field clears it (the server reads blank as "none").
+      ...(descriptionChanged ? { description } : {}),
       onSuccess: () => {
         toast.success(t('settings.household.name.saved'))
       },
@@ -116,23 +147,29 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
   }
 
   return (
-    <form className="flex items-start gap-2" onSubmit={onSubmit}>
-      <div className="min-w-0 flex-1">
-        <Input
-          aria-labelledby="household-name-title"
-          value={name}
-          maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
-          onChange={(e) => setName(e.target.value)}
-          error={nameError}
-        />
+    <form className="space-y-3" onSubmit={onSubmit}>
+      <Input
+        aria-labelledby="household-name-title"
+        value={name}
+        maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
+        onChange={(e) => setName(e.target.value)}
+        error={nameError}
+      />
+      <DescriptionField
+        id="household-description"
+        value={description}
+        onChange={setDescription}
+      />
+      {/* One Save for both fields, at the end of the form */}
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          disabled={blocked || !isDirty || rename.isPending}
+          isLoading={rename.isPending}
+        >
+          {t('common.save')}
+        </Button>
       </div>
-      <Button
-        type="submit"
-        disabled={!!nameError || !isDirty || rename.isPending}
-        isLoading={rename.isPending}
-      >
-        {t('common.save')}
-      </Button>
     </form>
   )
 }
