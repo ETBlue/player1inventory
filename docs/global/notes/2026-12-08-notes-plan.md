@@ -679,3 +679,13 @@ has no such key; an older row reads `null`, not 0. PR 5 sends it and shows it.
 | Design 12.2: local E2E seeds a **v23** item with `note` | Building a v23 database in Playwright needs native IndexedDB at the old version (as `catalog-names.spec.ts` test 4 does); the upgrade itself is pinned by `db/upgradeV24.test.ts` | `descriptions.spec.ts` seeds a v24 row with `note` and no `description` (the reader's fallback, T8); in cloud an old bundle's `updateItem(note:)` (the server mirror). The Dexie upgrade has no E2E |
 | Task 6.3 E2E: "add the a11y cases of design 10.7" to `a11y.spec.ts` | `a11y.spec.ts` does not run in `cloud` | The scans (the Vendors list with a line, the vendor Info tab with the field; light and dark; 390×844) are in `descriptions.spec.ts`, which runs in both projects |
 
+**Review fixes of #569 (2026-12-09).** Four findings, each fixed test first, with a mutation
+check that went red:
+
+| Finding | Fix |
+|---|---|
+| A refused tag type save left the form clean, so closing the dialog dropped the text | `TagTypeInfoForm`'s `onSave` may return a promise; the tags page uses `mutateAsync` and rethrows after its toast; the form calls `revert()` |
+| `useDescriptionDraft` read the row once, so a refetch never reached the field, and a small edit overwrote a newer text | it follows the stored text while the draft is clean; the shelf Info tab uses it instead of reading the row once. While dirty, the person's text is kept (known gap) |
+| `HouseholdNameCard`'s form key held the description, so another device's save dropped the owner's typing | the key is the name again (as before PR 6); the description follows the stored text while clean |
+| The "rename keeps the description" test could not fail | it checks the payload: a rename-only save writes no `description` key, for vendor, recipe, tag and shelf |
+

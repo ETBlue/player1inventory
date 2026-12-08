@@ -208,11 +208,14 @@ cleans it in `db/operations.ts` (`src/db/CLAUDE.md`, *v24*).
 **`useDescriptionDraft(stored)`** (`useDescriptionDraft.ts`, notes PR 6) is the draft of a
 catalog Info form's description: `value`, `setValue`, `changed` (add it to the form's
 `isDirty`), `tooLong` (turn Save off), `beginSave()` (the `{ description }` patch, only when it
-changed, plus a `revert` for a failed save; it moves the baseline to the cleaned text) and
-`reset(text)` (stable, for a page whose row loads after the first render: the shelf Info tab).
-Used by `VendorInfoForm`, `RecipeInfoForm`, `TagInfoForm`, `TagTypeInfoForm` and the shelf Info
-tab. The location page and the household card keep their own draft (they hold their name the
-same way).
+changed, plus a `revert` for a failed save; it moves the baseline to the cleaned text). **It
+follows the stored text while the draft is clean** (review of #569): the first load, a live
+`CATALOG` event, the network answer after a stale cache row. While the draft is dirty it keeps
+the person's text (known gap: they are not told, and their Save wins). Every caller must
+`revert()` when its save rejects: `TagTypeInfoForm`'s `onSave` returns a promise since the
+review. Used by `VendorInfoForm`, `RecipeInfoForm`, `TagInfoForm`, `TagTypeInfoForm`, the shelf
+Info tab and the household card. The location page keeps its own draft, with the same rule
+(it follows the stored text while nothing is typed). Tests: `useDescriptionDraft.test.ts`.
 
 **Notes: `useLocationNotes(locationId)` and `useSetLocationNote()`** (`useLocationNotes.ts`).
 

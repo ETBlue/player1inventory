@@ -395,6 +395,12 @@ line `DescriptionLine` (`components/CLAUDE.md`).
 - **Sent only when it changed** (`useDescriptionDraft`), so a rename alone keeps the stored text.
   An emptied field sends `""`, which clears it in both modes.
 - It is part of each page's dirty check, so the unsaved-changes dialog covers it.
+- **While there is no unsaved edit, the field follows a newer stored text** (a refetch, a live
+  event; review of #569). While the person is typing, their text is kept, and their Save
+  overwrites the newer text (known gap). The household card is keyed on the name only, so a
+  description saved on another device does not drop the owner's typing.
+- A failed save puts the description back as an unsaved change on every page (the tag type
+  dialog since the review: `onSave` returns `mutateAsync`'s promise).
 - Over 1000 characters (the cleaned text) Save is off and the field says why.
 - **List lines** (D7): Locations (row and drag overlay), Vendors, Recipes, Shelves
   (`SortableShelfRow`), the tag type heading in Settings › Tags (tags are badges and show
