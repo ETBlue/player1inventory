@@ -7,25 +7,31 @@ import {
   parseCartId,
   shoppingNeedOf,
 } from '@p1i/types'
-import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATIONS, VENDORS } from '../documents.js'
+import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATION_NOTES, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
   type CartRowOrigin,
   type CartsQueryResult,
   cartRowOrigin,
+  findNote,
   type HouseholdRow,
   type ItemQueryRow,
   type LocationRow,
+  type NoteAnswer,
+  type NoteQueryRow,
   namesMap,
   type PackageSize,
+  type PlaceRef,
   packageSize,
   pickLocation,
+  placeRef,
   type QueryRunner,
   ToolError,
   unitNames,
   type VendorRef,
+  type VendorWithDescription,
 } from '../shared.js'
-import { type VendorQueryRow, vendorRefs } from './listVendors.js'
+import { type VendorQueryRow, vendorRefs, vendorsWithDescription } from './listVendors.js'
 
 // The `get_shopping_needs` tool (MCP plan PR 2b, task 2b.5; design 9.5).
 // Input `{ locationId?, vendorId?, freshWithinHours? }`. What to buy for one
@@ -57,6 +63,12 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 // - `fresh` = `!isStockStale(lastCheckedAt, freshWithinHours / 24, now)`.
 //   Exactly `freshWithinHours` old is still fresh.
 // - Order: fresh first, not fresh last; inside, by English name, then id.
+// - Notes and descriptions (notes plan PR 4; design
+//   docs/global/notes/2026-12-07-notes-design.md, section 8.2):
+//   `locationNote` = the note of THIS location, or null. `description` of
+//   the household, the location and each line's item; null when none. The
+//   `vendors` and `carts` of each line stay `{ id, names }`, so a vendor's
+//   description is not repeated on every line.
 //
 // With `vendorId`, three groups, and items sold only at OTHER vendors left out:
 // - `inThisCart`: the rows being bought in this vendor's cart here. A row
@@ -64,6 +76,8 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 //   with `status: "ok"`.
 // - `lowSoldHereNotInCart`: low, sold at this vendor, not in this cart.
 // - `lowNoVendorSet`: low, with no vendor set, not in this cart.
+// - `vendor` has its `description`, and `cartNote` is the note of this
+//   location × vendor (the cart note), or null.
 
 export const FRESH_WITHIN_HOURS_MIN = 1
 export const FRESH_WITHIN_HOURS_MAX = 8760
@@ -101,6 +115,8 @@ export type NeedStatus = 'below_refill' | 'at_refill' | 'ok'
 export interface NeedLine {
   itemId: string
   names: LocalizedNames
+  /** The item's description, or null. */
+  description: string | null
   status: NeedStatus
   onHand: number
   refillThreshold: number
@@ -115,15 +131,17 @@ export interface NeedLine {
 }
 
 interface Common {
-  household: { id: string; name: string }
-  location: { id: string; name: string }
+  household: PlaceRef
+  location: PlaceRef
+  locationNote: NoteAnswer | null
   freshWithinHours: number
 }
 
 export type GetShoppingNeedsAnswer =
   | (Common & { needs: NeedLine[] })
   | (Common & {
-      vendor: VendorRef
+      vendor: VendorWithDescription
+      cartNote: NoteAnswer | null
       inThisCart: NeedLine[]
       lowSoldHereNotInCart: NeedLine[]
       lowNoVendorSet: NeedLine[]
@@ -136,6 +154,8 @@ export interface ShoppingData {
   items: ItemQueryRow[]
   vendors: VendorQueryRow[]
   carts: CartsQueryResult
+  /** The notes of the location read (`locationNotes`). */
+  notes: NoteQueryRow[]
 }
 
 /** The stock row of an item not stocked here: nothing on hand, inactive. */
@@ -220,6 +240,7 @@ export function shapeShoppingNeeds(
     return {
       itemId: item.id,
       names: namesMap(item.names),
+      description: item.description ?? null,
       status: shoppingNeedOf(joined) ?? 'ok',
       onHand: getCurrentQuantity(joined),
       refillThreshold: stock.refillThreshold,
@@ -242,13 +263,14 @@ export function shapeShoppingNeeds(
   const low = lines.filter((l) => l.status !== 'ok')
 
   const common: Common = {
-    household: { id: data.household.id, name: data.household.name },
-    location: { id: location.id, name: location.name },
+    household: placeRef(data.household),
+    location: placeRef(location),
+    locationNote: findNote(data.notes, location.id, 'LOCATION', null),
     freshWithinHours,
   }
   if (input.vendorId === undefined) return { ...common, needs: low.sort(byFreshThenName) }
 
-  const vendor = vendors.get(input.vendorId)
+  const vendor = vendorsWithDescription(data.vendors).find((v) => v.id === input.vendorId)
   if (!vendor) throw new ToolError('No vendor of this household has that id.')
   const inCartIds = new Set(cartRows.filter((row) => row.cart.vendorId === vendor.id).map((row) => row.itemId))
   const stockOf = new Map(data.stocks.map((s) => [s.itemId, s]))
@@ -262,6 +284,7 @@ export function shapeShoppingNeeds(
   return {
     ...common,
     vendor,
+    cartNote: findNote(data.notes, location.id, 'VENDOR', vendor.id),
     inThisCart: inThisCart.sort(byFreshThenName),
     lowSoldHereNotInCart: notInCart.filter((l) => l.vendors.some((v) => v.id === vendor.id)).sort(byFreshThenName),
     lowNoVendorSet: notInCart.filter((l) => l.vendors.length === 0).sort(byFreshThenName),
@@ -280,14 +303,15 @@ export async function getShoppingNeeds(
   // Pick the location before reading its stock: `itemStocks` checks the
   // location role on its own, but this gives the clearer message.
   const location = pickLocation(allowedLocations(locations), input.locationId, household)
-  const [{ itemStocks }, { items }, { vendors }, carts] = await Promise.all([
+  const [{ itemStocks }, { items }, { vendors }, carts, { locationNotes }] = await Promise.all([
     query<{ itemStocks: StockQueryRow[] }>(ITEM_STOCKS, { locationId: location.id }),
     query<{ items: ItemQueryRow[] }>(ITEMS),
     query<{ vendors: VendorQueryRow[] }>(VENDORS),
     query<CartsQueryResult>(CARTS),
+    query<{ locationNotes: NoteQueryRow[] }>(LOCATION_NOTES, { locationId: location.id }),
   ])
   return shapeShoppingNeeds(
-    { household, locations, stocks: itemStocks, items, vendors, carts },
+    { household, locations, stocks: itemStocks, items, vendors, carts, notes: locationNotes },
     { ...input, locationId: location.id },
     now,
   )

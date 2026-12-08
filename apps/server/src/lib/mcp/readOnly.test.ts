@@ -54,6 +54,12 @@ vi.mock('../prisma.js', async () => {
     locationMembers: [locationMemberRow('loc_home', 'user_mia', 'organizer')],
   })
   world.setActiveHousehold('user_mia', 'hh_a')
+  // Two notes at Home (notes plan PR 4): the location note and the Costco
+  // cart note, through the real `locationNotes` resolver.
+  world.locationNotes.state.rows.push(
+    { id: 'n_loc', locationId: 'loc_home', targetKey: 'location', vendorId: null, shelfId: null, recipeId: null, text: 'Fridge is broken', updatedAt: T, updatedById: 'user_mia' },
+    { id: 'n_costco', locationId: 'loc_home', targetKey: 'vendor:v_costco', vendorId: 'v_costco', shelfId: null, recipeId: null, text: 'Use the member card', updatedAt: T, updatedById: 'user_mia' },
+  )
 
   type Row = { id: string; householdId: string } & Record<string, unknown>
   const itemVendors = [{ itemId: 'milk', vendorId: 'v_costco' }]
@@ -84,7 +90,15 @@ vi.mock('../prisma.js', async () => {
   const vendor = createOwnedRowFake<Row>({
     model: 'Vendor',
     scope: 'householdId',
-    rows: [{ id: 'v_costco', householdId: 'hh_a', name: 'Costco', names: { en: 'Costco', tw: '好市多' } }],
+    rows: [
+      {
+        id: 'v_costco',
+        householdId: 'hh_a',
+        name: 'Costco',
+        names: { en: 'Costco', tw: '好市多' },
+        description: 'The big shop on the hill',
+      },
+    ],
   })
   const carts = createCartFake({
     carts: [{ id: 'loc_home:v_costco', locationId: 'loc_home', lastPurchasedAt: null }],
@@ -146,8 +160,10 @@ afterEach(() => {
 describe('every MCP document', () => {
   it('holds query operations only', () => {
     const all = Object.entries(documents)
-    // Six documents on 2026-12-07; the count only proves the loop ran.
-    expect(all.length).toBeGreaterThanOrEqual(6)
+    // Six documents on 2026-12-07, seven since notes PR 4; the count only
+    // proves the loop ran. The new notes document must be among them.
+    expect(all.length).toBeGreaterThanOrEqual(7)
+    expect(all.map(([name]) => name)).toContain('LOCATION_NOTES')
     for (const [name, document] of all) {
       const operations = document.definitions.filter((d) => d.kind === Kind.OPERATION_DEFINITION)
       expect(operations.length, name).toBeGreaterThan(0)
@@ -167,7 +183,9 @@ async function callTool(name: string, args: Record<string, unknown> = {}) {
 describe('each MCP tool, against a Prisma client whose writes throw', () => {
   it.each([
     ['list_locations', {}, (r: Record<string, unknown>) => expect(r.defaultLocationId).toBe('loc_home')],
-    ['list_vendors', {}, (r: Record<string, unknown>) => expect(r.vendors).toEqual([{ id: 'v_costco', names: { en: 'Costco', tw: '好市多' } }])],
+    ['list_vendors', {}, (r: Record<string, unknown>) => expect(r.vendors).toEqual([
+          { id: 'v_costco', names: { en: 'Costco', tw: '好市多' }, description: 'The big shop on the hill' },
+        ])],
     [
       'get_carts',
       {},
@@ -178,9 +196,22 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
         // resolvers (`setActiveHousehold` names the User row `user_mia`).
         expect(carts).toContain('"addedBy":{"id":"user_mia","name":"user_mia","deleted":false}')
         expect(carts).toContain('"addedAt":"2026-11-01T00:00:00.000Z"')
+        // The notes and the vendor description, through the real
+        // `locationNotes` and `Vendor.description` resolvers (notes PR 4).
+        expect(r.locationNote).toMatchObject({ text: 'Fridge is broken', updatedAt: '2026-11-01T00:00:00.000Z' })
+        expect(carts).toContain('"note":{"text":"Use the member card"')
+        expect(carts).toContain('"description":"The big shop on the hill"')
       },
     ],
-    ['get_shopping_needs', { vendorId: 'v_costco' }, (r: Record<string, unknown>) => expect(JSON.stringify(r.inThisCart)).toContain('"itemId":"milk"')],
+    [
+      'get_shopping_needs',
+      { vendorId: 'v_costco' },
+      (r: Record<string, unknown>) => {
+        expect(JSON.stringify(r.inThisCart)).toContain('"itemId":"milk"')
+        expect(r.locationNote).toMatchObject({ text: 'Fridge is broken' })
+        expect(r.cartNote).toMatchObject({ text: 'Use the member card' })
+      },
+    ],
   ])('%s answers and writes nothing', async (name, args, check) => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})

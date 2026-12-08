@@ -7,20 +7,35 @@ import { parse } from 'graphql'
 
 const NAMES = 'names { lang value }'
 
-/** The household the token reads. `stockFreshDays` for `get_shopping_needs`. */
-export const HOUSEHOLD = parse(`query McpHousehold { household { id name stockFreshDays } }`)
+const PERSON = 'userId displayName deleted'
 
-/** The locations of the household the person holds a role on. */
-export const LOCATIONS = parse(`query McpLocations { locations { id name myRole lastVisitedAt } }`)
+/**
+ * The household the token reads. `stockFreshDays` for `get_shopping_needs`.
+ * `description` (notes plan PR 4): what the household is.
+ */
+export const HOUSEHOLD = parse(`query McpHousehold { household { id name description stockFreshDays } }`)
 
-/** The vendors of the household, with both names. */
-export const VENDORS = parse(`query McpVendors { vendors { id ${NAMES} } }`)
+/** The locations of the household the person holds a role on, with their descriptions. */
+export const LOCATIONS = parse(`query McpLocations { locations { id name description myRole lastVisitedAt } }`)
 
-/** The items of the household: names, units and the stock settings. */
+/** The vendors of the household, with both names and their descriptions. */
+export const VENDORS = parse(`query McpVendors { vendors { id ${NAMES} description } }`)
+
+/**
+ * Every note at one location (notes plan PR 4; design
+ * docs/global/notes/2026-12-07-notes-design.md, section 8.1). The resolver
+ * asks location role `viewer`, so a location without a role gives no notes.
+ */
+export const LOCATION_NOTES = parse(`query McpLocationNotes($locationId: ID!) {
+  locationNotes(locationId: $locationId) { locationId kind targetId text updatedAt updatedBy { ${PERSON} } }
+}`)
+
+/** The items of the household: names, description, units and the stock settings. */
 export const ITEMS = parse(`query McpItems {
   items {
     id
     ${NAMES}
+    description
     vendorIds
     packageUnitNames { lang value }
     measurementUnitNames { lang value }
@@ -37,7 +52,7 @@ export const ITEMS = parse(`query McpItems {
  */
 export const CARTS = parse(`query McpCarts {
   allCarts { id }
-  allCartItems { id cartId itemId quantity addedAt updatedAt addedBy { userId displayName deleted } }
+  allCartItems { id cartId itemId quantity addedAt updatedAt addedBy { ${PERSON} } }
 }`)
 
 /** The stock rows of one location. */

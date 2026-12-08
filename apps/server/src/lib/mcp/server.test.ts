@@ -27,6 +27,7 @@ function stubRunner(fail?: unknown): QueryRunner {
     if (name === 'McpVendors') return { vendors: [{ id: 'v1', names: [{ lang: 'en', value: 'Costco' }] }] } as T
     if (name === 'McpCarts') return { allCarts: [], allCartItems: [] } as T
     if (name === 'McpItems') return { items: [] } as T
+    if (name === 'McpLocationNotes') return { locationNotes: [] } as T
     throw new Error(`unexpected query ${name}`)
   }
 }
@@ -76,8 +77,8 @@ describe('the MCP server', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const { body } = await rpc('tools/call', { name: 'list_vendors', arguments: {} })
     const expected = {
-      household: { id: 'hh_a', name: 'The Lin home' },
-      vendors: [{ id: 'v1', names: { en: 'Costco' } }],
+      household: { id: 'hh_a', name: 'The Lin home', description: null },
+      vendors: [{ id: 'v1', names: { en: 'Costco' }, description: null }],
     }
     expect(body.result.structuredContent).toEqual(expected)
     expect(JSON.parse(body.result.content[0].text)).toEqual(expected)

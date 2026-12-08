@@ -37,6 +37,9 @@ export function namesMap(pairs: readonly NamePair[] | null | undefined): Localiz
 export interface LocationRow {
   id: string
   name: string
+  // Optional in this type only so small test fixtures may leave it out; the
+  // query always selects it (notes plan PR 4). Missing reads as null.
+  description?: string | null
   myRole: string | null
   lastVisitedAt: string | null
 }
@@ -45,7 +48,22 @@ export interface LocationRow {
 export interface HouseholdRow {
   id: string
   name: string
+  /** Optional for small test fixtures, like `LocationRow.description`. */
+  description?: string | null
   stockFreshDays: number
+}
+
+/** `{ id, name, description }`: the household or a location in a tool answer. */
+export interface PlaceRef {
+  id: string
+  name: string
+  /** What it is, written by the people of the household. Null when none. */
+  description: string | null
+}
+
+/** The household or a location as a tool answers it (notes plan PR 4). */
+export function placeRef(row: { id: string; name: string; description?: string | null }): PlaceRef {
+  return { id: row.id, name: row.name, description: row.description ?? null }
 }
 
 /**
@@ -142,10 +160,22 @@ export interface VendorRef {
   names: LocalizedNames
 }
 
+/**
+ * A vendor with its description (notes plan PR 4): `list_vendors`, the
+ * carts of `get_carts`, and the vendor `get_shopping_needs` was asked about.
+ * The `vendors` and `carts` of each shopping line stay `VendorRef`, so a
+ * long description is not repeated on every line.
+ */
+export interface VendorWithDescription extends VendorRef {
+  description: string | null
+}
+
 /** An item as `documents.ts` selects it. */
 export interface ItemQueryRow extends UnitFields {
   id: string
   names: NamePair[]
+  /** Optional for small test fixtures; the query always selects it (notes plan PR 4). */
+  description?: string | null
   vendorIds: string[] | null
   consumeAmount: number
 }
@@ -160,7 +190,7 @@ export interface CartItemQueryRow {
   // the query always selects them. Missing reads as null.
   addedAt?: string | null
   updatedAt?: string | null
-  addedBy?: { userId: string; displayName: string; deleted: boolean } | null
+  addedBy?: PersonQueryRow | null
 }
 
 /** The carts and cart rows as `documents.ts` selects them. */
@@ -169,19 +199,32 @@ export interface CartsQueryResult {
   allCartItems: CartItemQueryRow[]
 }
 
+/** A GraphQL `PersonRef`, as `documents.ts` selects it. */
+export interface PersonQueryRow {
+  userId: string
+  displayName: string
+  deleted: boolean
+}
+
 /**
- * The person who added a cart row, in a tool answer. `deleted` is true when
- * the account is deleted; the name is then the stored one.
+ * A person in a tool answer: who added a cart row, or who last wrote a note.
+ * `deleted` is true when the account is deleted; the name is then the
+ * stored one.
  */
-export interface CartAdder {
+export interface Person {
   id: string
   name: string
   deleted: boolean
 }
 
+/** A `PersonRef` as a tool answers it. `null` when the account row is gone. */
+export function personOf(row: PersonQueryRow | null | undefined): Person | null {
+  return row ? { id: row.userId, name: row.displayName, deleted: row.deleted } : null
+}
+
 /** Who added a cart row and when (2026-12-07). Null times: the row is older than that. */
 export interface CartRowOrigin {
-  addedBy: CartAdder | null
+  addedBy: Person | null
   addedAt: string | null
   updatedAt: string | null
 }
@@ -192,10 +235,54 @@ export interface CartRowOrigin {
  * written since the times were added (2026-12-07).
  */
 export function cartRowOrigin(row: CartItemQueryRow): CartRowOrigin {
-  const by = row.addedBy ?? null
   return {
-    addedBy: by === null ? null : { id: by.userId, name: by.displayName, deleted: by.deleted },
+    addedBy: personOf(row.addedBy),
     addedAt: row.addedAt ?? null,
     updatedAt: row.updatedAt ?? null,
   }
+}
+
+/** The kinds of a `LocationNote` (`NoteTargetKind` in GraphQL). */
+export type NoteKind = 'LOCATION' | 'VENDOR' | 'SHELF' | 'RECIPE'
+
+/** One `LocationNote`, as `documents.ts` selects it. */
+export interface NoteQueryRow {
+  locationId: string
+  kind: NoteKind
+  /** Null for the location note and for a "none" group (the No vendor cart). */
+  targetId: string | null
+  text: string
+  updatedAt: string
+  updatedBy: PersonQueryRow | null
+}
+
+/**
+ * A note in a tool answer (notes plan PR 4; design 8.2): a short message
+ * from the people at a location. `updatedBy` is null when the account row
+ * is gone or the note came from a local backup.
+ */
+export interface NoteAnswer {
+  text: string
+  updatedAt: string
+  updatedBy: Person | null
+}
+
+export function noteOf(row: NoteQueryRow): NoteAnswer {
+  return { text: row.text, updatedAt: row.updatedAt, updatedBy: personOf(row.updatedBy) }
+}
+
+/**
+ * The note of one target at one location, or `null`. It checks the
+ * location too: the notes query reads one location, but a note of another
+ * location must never be given as this one's.
+ * `targetId: null` with kind `VENDOR` is the No vendor cart's note.
+ */
+export function findNote(
+  notes: readonly NoteQueryRow[],
+  locationId: string,
+  kind: NoteKind,
+  targetId: string | null,
+): NoteAnswer | null {
+  const row = notes.find((n) => n.locationId === locationId && n.kind === kind && n.targetId === targetId)
+  return row ? noteOf(row) : null
 }

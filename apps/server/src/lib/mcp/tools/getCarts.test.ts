@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ItemQueryRow } from '../shared.js'
+import type { ItemQueryRow, NoteQueryRow } from '../shared.js'
 import { type CartsData, shapeCarts } from './getCarts.js'
 
 // `get_carts` (MCP plan PR 2b, task 2b.5; design 9.5).
@@ -71,21 +71,25 @@ function data(): CartsData {
         { id: 'c5', cartId: 'loc_10:v:colon', itemId: 'eggs', quantity: 5 },
       ],
     },
+    notes: [],
   }
 }
 
 describe('get_carts', () => {
   it('lists only the rows being bought in the carts of the location', () => {
     expect(shapeCarts(data(), { locationId: 'loc_1' })).toEqual({
-      household: { id: 'hh_a', name: 'The Lin home' },
-      location: { id: 'loc_1', name: 'Home' },
+      household: { id: 'hh_a', name: 'The Lin home', description: null },
+      location: { id: 'loc_1', name: 'Home', description: null },
+      locationNote: null,
       carts: [
         {
-          vendor: { id: 'v:colon', names: { en: 'Costco', tw: '好市多' } },
+          vendor: { id: 'v:colon', names: { en: 'Costco', tw: '好市多' }, description: null },
+          note: null,
           items: [
             {
               itemId: 'milk',
               names: { en: 'Milk' },
+              description: null,
               quantity: 2,
               unit: { en: 'bottle' },
               packageSize: null,
@@ -97,10 +101,12 @@ describe('get_carts', () => {
         },
         {
           vendor: null,
+          note: null,
           items: [
             {
               itemId: 'rice',
               names: { en: 'Rice' },
+              description: null,
               quantity: 1,
               unit: { en: 'bag' },
               packageSize: null,
@@ -150,7 +156,7 @@ describe('get_carts', () => {
 
   it('reads the other location only when asked, never mixed in', () => {
     const answer = shapeCarts(data(), { locationId: 'loc_10' })
-    expect(answer.location).toEqual({ id: 'loc_10', name: 'Office' })
+    expect(answer.location).toEqual({ id: 'loc_10', name: 'Office', description: null })
     expect(answer.carts.map((c) => c.items.map((i) => i.itemId))).toEqual([['eggs']])
   })
 
@@ -213,5 +219,115 @@ describe('get_carts', () => {
 
   it('refuses an unknown vendor id with a tool error', () => {
     expect(() => shapeCarts(data(), { vendorId: 'v_unknown' })).toThrow('No vendor of this household has that id.')
+  })
+})
+
+// ── NOTES AND DESCRIPTIONS (notes plan PR 4, task 4.2; design 8.2) ──
+//
+// The fixture (trap T17): every note at Home (`loc_1`) has a twin at the
+// Office (`loc_10`) with the same target and other text, and Home also has
+// notes of other targets (a shelf, another vendor). So a pick that ignores
+// the location, or the kind, or the target id, gives the wrong text.
+
+const MIA = { userId: 'user_mia', displayName: 'Mia', deleted: false }
+
+function note(
+  locationId: string,
+  kind: NoteQueryRow['kind'],
+  targetId: string | null,
+  text: string,
+  updatedBy: NoteQueryRow['updatedBy'] = MIA,
+): NoteQueryRow {
+  return { locationId, kind, targetId, text, updatedAt: '2026-12-08T10:00:00.000Z', updatedBy }
+}
+
+function withNotes(): CartsData {
+  const d = data()
+  d.household.description = 'Four people, two cats'
+  d.locations[0] = { ...d.locations[0]!, description: 'The flat on 3rd floor' }
+  d.vendors[0] = { ...d.vendors[0]!, description: 'Bulk only' }
+  d.vendors.push({ id: 'v3', names: [{ lang: 'en', value: 'Bakery' }], description: null })
+  d.items[0] = { ...d.items[0]!, description: 'Oat milk, not cow milk' }
+  d.notes = [
+    // The Office twins: never given for Home.
+    note('loc_10', 'LOCATION', null, 'Office: lights off'),
+    note('loc_10', 'VENDOR', 'v:colon', 'Office: Costco card'),
+    note('loc_10', 'VENDOR', null, 'Office: no-vendor note'),
+    // Home.
+    note('loc_1', 'SHELF', 'shelf_1', 'Shelf: top is broken'),
+    note('loc_1', 'VENDOR', 'v:colon', 'Use the member card', null),
+    note('loc_1', 'VENDOR', null, 'Ask Leo first'),
+    // v2's cart holds only a pinned row; v3 has no cart row at all.
+    note('loc_1', 'VENDOR', 'v2', 'Closed on Monday'),
+    note('loc_1', 'VENDOR', 'v3', 'Bread on Friday'),
+    note('loc_1', 'LOCATION', null, 'Fridge is broken'),
+  ]
+  return d
+}
+
+describe('get_carts notes and descriptions', () => {
+  it('user sees the descriptions of the household, the location, each cart vendor and each item', () => {
+    const answer = shapeCarts(withNotes(), { locationId: 'loc_1' })
+    expect(answer.household).toEqual({ id: 'hh_a', name: 'The Lin home', description: 'Four people, two cats' })
+    expect(answer.location).toEqual({ id: 'loc_1', name: 'Home', description: 'The flat on 3rd floor' })
+    const costco = answer.carts.find((c) => c.vendor?.id === 'v:colon')
+    expect(costco?.vendor?.description).toBe('Bulk only')
+    expect(costco?.items.map((i) => [i.itemId, i.description])).toEqual([['milk', 'Oat milk, not cow milk']])
+  })
+
+  it('user sees the location note and each cart note of THIS location only', () => {
+    // When the agent reads Home's carts
+    const answer = shapeCarts(withNotes(), { locationId: 'loc_1' })
+    // Then the location note is Home's, with who wrote it and when
+    expect(answer.locationNote).toEqual({
+      text: 'Fridge is broken',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+      updatedBy: { id: 'user_mia', name: 'Mia', deleted: false },
+    })
+    // And each cart has its own note; the No vendor cart has the
+    // vendor-none note; a note whose writer is gone has updatedBy null
+    const notes = Object.fromEntries(answer.carts.map((c) => [c.vendor?.id ?? 'none', c.note]))
+    expect(notes['v:colon']).toEqual({ text: 'Use the member card', updatedAt: '2026-12-08T10:00:00.000Z', updatedBy: null })
+    expect(notes.none?.text).toBe('Ask Leo first')
+    expect(JSON.stringify(answer)).not.toContain('Office:')
+    expect(JSON.stringify(answer)).not.toContain('Shelf:')
+  })
+
+  it('reads the Office notes when asked for the Office', () => {
+    const answer = shapeCarts(withNotes(), { locationId: 'loc_10' })
+    expect(answer.locationNote?.text).toBe('Office: lights off')
+    expect(answer.carts.map((c) => [c.vendor?.id ?? 'none', c.note?.text, c.items.length])).toEqual([
+      ['v:colon', 'Office: Costco card', 1],
+      ['none', 'Office: no-vendor note', 0],
+    ])
+  })
+
+  it('user sees a cart that has a note but nothing being bought, with items []', () => {
+    // Given v2's cart holds only a pinned row, and v3 has no cart row; both have a note
+    const answer = shapeCarts(withNotes(), { locationId: 'loc_1' })
+    // Then both carts are kept, with no lines (trap T14)
+    expect(answer.carts.map((c) => [c.vendor?.id ?? 'none', c.note?.text ?? null, c.items.length])).toEqual([
+      ['v:colon', 'Use the member card', 1],
+      ['v2', 'Closed on Monday', 0],
+      ['none', 'Ask Leo first', 1],
+      ['v3', 'Bread on Friday', 0],
+    ])
+  })
+
+  it('with vendorId, gives only that cart, also when it has only a note', () => {
+    const answer = shapeCarts(withNotes(), { locationId: 'loc_1', vendorId: 'v3' })
+    expect(answer.carts).toEqual([
+      {
+        vendor: { id: 'v3', names: { en: 'Bakery' }, description: null },
+        note: { text: 'Bread on Friday', updatedAt: '2026-12-08T10:00:00.000Z', updatedBy: { id: 'user_mia', name: 'Mia', deleted: false } },
+        items: [],
+      },
+    ])
+  })
+
+  it('still leaves out a cart with no lines AND no note', () => {
+    // v2 has only a pinned row and, in the base fixture, no note
+    const answer = shapeCarts(data(), { locationId: 'loc_1' })
+    expect(answer.carts.map((c) => c.vendor?.id ?? 'none')).toEqual(['v:colon', 'none'])
   })
 })

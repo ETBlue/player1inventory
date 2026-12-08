@@ -1,22 +1,28 @@
 import { isBeingBought, type LocalizedNames, parseCartId } from '@p1i/types'
-import { CARTS, HOUSEHOLD, ITEMS, LOCATIONS, VENDORS } from '../documents.js'
+import { CARTS, HOUSEHOLD, ITEMS, LOCATION_NOTES, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
   type CartRowOrigin,
   type CartsQueryResult,
   cartRowOrigin,
+  findNote,
   type HouseholdRow,
   type ItemQueryRow,
   type LocationRow,
+  type NoteAnswer,
+  type NoteQueryRow,
   namesMap,
+  noteOf,
   type PackageSize,
+  type PlaceRef,
   packageSize,
   pickLocation,
+  placeRef,
   type QueryRunner,
   ToolError,
-  type VendorRef,
+  type VendorWithDescription,
 } from '../shared.js'
-import { type VendorQueryRow, vendorRefs } from './listVendors.js'
+import { type VendorQueryRow, vendorsWithDescription } from './listVendors.js'
 
 // The `get_carts` tool (MCP plan PR 2b, task 2b.5; design 9.5).
 // Input `{ locationId?, vendorId? }`. What is in the carts at one location.
@@ -24,7 +30,18 @@ import { type VendorQueryRow, vendorRefs } from './listVendors.js'
 // - The carts of the location, found by `parseCartId` (the location is the
 //   part before the FIRST colon; a vendor id may hold a colon).
 // - Only rows being bought (`isBeingBought`: `quantity > 0`). A row at 0 is
-//   pinned, not bought. A cart with no such row is left out.
+//   pinned, not bought. A cart with no such row is left out, UNLESS it has
+//   a note (notes plan PR 4, trap T14): then it is kept with `items: []`, so
+//   the agent reads the note. A note of a vendor that has no cart row at all
+//   gives a cart too, after the carts with rows.
+// - Notes and descriptions (notes plan PR 4; design
+//   docs/global/notes/2026-12-07-notes-design.md, section 8.2):
+//   `locationNote` is the note of the location; each cart's `note` is the
+//   note of that location × vendor (the No vendor cart: the vendor note with
+//   no id). Only notes of THIS location (`findNote` checks the location).
+//   Shelf and recipe notes are not given (no tool reads shelves or
+//   recipes). `description` of the household, the location, each cart's
+//   vendor and each line's item; null when none is written.
 // - `quantity` is the cart amount in packages, so `unit` is the package unit.
 // - `vendor: null` is the "No vendor" cart.
 // - `packageSize` = how big one package is (`amountPerPackage` in the
@@ -47,15 +64,18 @@ export interface GetCartsInput {
 export interface CartLine extends CartRowOrigin {
   itemId: string
   names: LocalizedNames
+  /** The item's description, or null. */
+  description: string | null
   quantity: number
   unit: LocalizedNames
   packageSize: PackageSize | null
 }
 
 export interface GetCartsAnswer {
-  household: { id: string; name: string }
-  location: { id: string; name: string }
-  carts: { vendor: VendorRef | null; items: CartLine[] }[]
+  household: PlaceRef
+  location: PlaceRef
+  locationNote: NoteAnswer | null
+  carts: { vendor: VendorWithDescription | null; note: NoteAnswer | null; items: CartLine[] }[]
 }
 
 export interface CartsData {
@@ -64,21 +84,28 @@ export interface CartsData {
   carts: CartsQueryResult
   items: ItemQueryRow[]
   vendors: VendorQueryRow[]
+  /** The notes of the location read (`locationNotes`). */
+  notes: NoteQueryRow[]
 }
 
 /** The answer from the query results. Pure. */
 export function shapeCarts(data: CartsData, input: GetCartsInput): GetCartsAnswer {
   const location = pickLocation(allowedLocations(data.locations), input.locationId, data.household)
-  const vendors = new Map(vendorRefs(data.vendors).map((v) => [v.id, v]))
+  const vendors = new Map(vendorsWithDescription(data.vendors).map((v) => [v.id, v]))
   if (input.vendorId !== undefined && !vendors.has(input.vendorId)) {
     throw new ToolError('No vendor of this household has that id.')
   }
   const items = new Map(data.items.map((item) => [item.id, item]))
+  const vendorOf = (vendorId: string | null): VendorWithDescription | null =>
+    vendorId === null ? null : (vendors.get(vendorId) ?? { id: vendorId, names: {}, description: null })
   const carts: GetCartsAnswer['carts'] = []
+  // The vendors whose cart is in the answer or was looked at ('' = No vendor).
+  const seen = new Set<string>()
   for (const cart of data.carts.allCarts) {
     const parsed = parseCartId(cart.id)
     if (parsed.locationId !== location.id) continue
     if (input.vendorId !== undefined && parsed.vendorId !== input.vendorId) continue
+    seen.add(parsed.vendorId ?? '')
     const lines: CartLine[] = []
     for (const row of data.carts.allCartItems) {
       if (row.cartId !== cart.id || !isBeingBought(row)) continue
@@ -86,31 +113,55 @@ export function shapeCarts(data: CartsData, input: GetCartsInput): GetCartsAnswe
       lines.push({
         itemId: row.itemId,
         names: namesMap(item?.names),
+        description: item?.description ?? null,
         quantity: row.quantity,
         unit: namesMap(item?.packageUnitNames),
         packageSize: item ? packageSize(item) : null,
         ...cartRowOrigin(row),
       })
     }
-    if (lines.length === 0) continue
-    const vendor =
-      parsed.vendorId === null ? null : (vendors.get(parsed.vendorId) ?? { id: parsed.vendorId, names: {} })
-    carts.push({ vendor, items: lines })
+    const note = findNote(data.notes, location.id, 'VENDOR', parsed.vendorId)
+    // A cart with no line is kept only for its note (trap T14).
+    if (lines.length === 0 && note === null) continue
+    carts.push({ vendor: vendorOf(parsed.vendorId), note, items: lines })
+  }
+  // A cart note of a vendor with no cart row at this location: the cart is
+  // empty, but the note is for the people who shop there.
+  for (const row of data.notes) {
+    if (row.locationId !== location.id || row.kind !== 'VENDOR') continue
+    if (input.vendorId !== undefined && row.targetId !== input.vendorId) continue
+    if (seen.has(row.targetId ?? '')) continue
+    seen.add(row.targetId ?? '')
+    carts.push({
+      vendor: vendorOf(row.targetId),
+      note: noteOf(row),
+      items: [],
+    })
   }
   return {
-    household: { id: data.household.id, name: data.household.name },
-    location: { id: location.id, name: location.name },
+    household: placeRef(data.household),
+    location: placeRef(location),
+    locationNote: findNote(data.notes, location.id, 'LOCATION', null),
     carts,
   }
 }
 
 export async function getCarts(query: QueryRunner, input: GetCartsInput): Promise<GetCartsAnswer> {
-  const [{ household }, { locations }, carts, { items }, { vendors }] = await Promise.all([
+  const [{ household }, { locations }] = await Promise.all([
     query<{ household: HouseholdRow }>(HOUSEHOLD),
     query<{ locations: LocationRow[] }>(LOCATIONS),
+  ])
+  // Pick the location before reading its notes: `locationNotes` checks the
+  // location role on its own, but this gives the clearer message.
+  const location = pickLocation(allowedLocations(locations), input.locationId, household)
+  const [carts, { items }, { vendors }, { locationNotes }] = await Promise.all([
     query<CartsQueryResult>(CARTS),
     query<{ items: ItemQueryRow[] }>(ITEMS),
     query<{ vendors: VendorQueryRow[] }>(VENDORS),
+    query<{ locationNotes: NoteQueryRow[] }>(LOCATION_NOTES, { locationId: location.id }),
   ])
-  return shapeCarts({ household, locations, carts, items, vendors }, input)
+  return shapeCarts(
+    { household, locations, carts, items, vendors, notes: locationNotes },
+    { ...input, locationId: location.id },
+  )
 }
