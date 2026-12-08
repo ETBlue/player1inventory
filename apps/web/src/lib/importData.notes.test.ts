@@ -343,6 +343,12 @@ describe('the local notes import', () => {
           { locationId: 'nowhere', targetKey: 'location', text: 'no place' },
           { locationId: HOME, targetKey: 'nonsense', text: 'bad key' },
           { locationId: HOME, targetKey: 'shelf:none', text: '   ' },
+          {
+            locationId: HOME,
+            targetKey: 'recipe:none',
+            text: 'bad time',
+            updatedAt: 'not a time',
+          },
         ],
       }),
       'skip',

@@ -5897,6 +5897,37 @@ describe('importCloudData — the check before the first write (households H4 ta
     expect(client.calls).toEqual([])
   })
 
+  it('user’s note rows the server would refuse are left out and counted as skipped (review fix)', async () => {
+    // Given a file with one good note and four the server would refuse, at
+    // the same location
+    const client = makeClient()
+    const good = {
+      locationId: 'loc_garage',
+      targetKey: 'location',
+      text: 'Good',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    }
+    const file = {
+      ...localFile(),
+      locationNotes: [
+        good,
+        { ...good, targetKey: 'vendor:v1', text: 'x'.repeat(1001) },
+        { ...good, targetKey: 'shelf:none', updatedAt: 'not a time' },
+        { locationId: 'loc_garage', targetKey: 'recipe:none' },
+        { ...good, targetKey: 'nonsense' },
+      ],
+    }
+
+    // When the user imports it
+    const result = await importCloudData(file, 'skip', client as never, {
+      target: { locationId: 'cloud_home' },
+    })
+
+    // Then only the good note was sent, and the four are counted as skipped
+    expect(sent(client, 'notes').map((n) => n.text)).toEqual(['Good'])
+    expect(result.skipped.rowCount).toBe(4)
+  })
+
   it('user importing notes at a location they cannot write has those notes left out', async () => {
     // Given the check says the caller cannot write at the garage
     const client = makeClient({

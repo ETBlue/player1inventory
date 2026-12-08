@@ -82,7 +82,6 @@ import type {
 } from '@/types'
 import {
   cartIdFor,
-  cleanText,
   consumableRuleOf,
   DEFAULT_LOCATION_ID,
   displayName,
@@ -117,6 +116,7 @@ import {
 } from './deserialization'
 import type { ExportPayload } from './exportData'
 import type { Language } from './language'
+import { usableBackupNote } from './noteBackup'
 import { expectLocationLoss } from './seenLocations'
 
 export type ImportStrategy = 'skip' | 'replace' | 'clear'
@@ -973,10 +973,19 @@ export function withoutRefusedRows(
 
   // A note at a location the caller cannot write: `bulkCreateLocationNotes`
   // and `bulkUpsertLocationNotes` refuse their WHOLE batch for one such row
-  // (FORBIDDEN), so it is left out here like a stock row.
+  // (FORBIDDEN), so it is left out here like a stock row. So is a row the
+  // shared check refuses (`usableBackupNote`, lib/noteBackup.ts): a text over
+  // 1000 characters or a bad `updatedAt` also refuses the whole batch, and a
+  // missing field fails the whole mutation. Both count in `rowCount`.
   const locationNotes = (
     (payload.locationNotes ?? []) as Array<Record<string, unknown>>
-  ).filter((row) => !leaveOut(row.locationId as string | undefined, false))
+  ).filter(
+    (row) =>
+      !leaveOut(
+        typeof row.locationId === 'string' ? row.locationId : undefined,
+        usableBackupNote(row) === null,
+      ),
+  )
 
   return {
     payload: {
@@ -1637,16 +1646,14 @@ export function toLocationInput(location: Record<string, unknown>) {
 // row, and SKIPS a row it cannot use. Shared by the export
 // (`sanitiseCloudPayload`) and the import, like the other mappers.
 export function toLocationNoteInput(note: Record<string, unknown>) {
-  const updatedAt =
-    note.updatedAt instanceof Date
-      ? note.updatedAt.toISOString()
-      : typeof note.updatedAt === 'string'
-        ? note.updatedAt
-        : undefined
+  // A row `usableBackupNote` refuses never gets here on an import
+  // (`withoutRefusedRows`); the export only maps rows the server wrote.
+  const usable = usableBackupNote(note)
+  const updatedAt = usable?.updatedAt?.toISOString()
   return {
     locationId: note.locationId as string,
     targetKey: note.targetKey as string,
-    text: note.text as string,
+    text: usable?.text ?? (note.text as string),
     ...(updatedAt !== undefined ? { updatedAt } : {}),
   }
 }
@@ -2445,9 +2452,8 @@ async function bootstrapCartsForAllLocations(): Promise<void> {
 //
 // | Row | What happens |
 // |---|---|
-// | a key `parseNoteTarget` cannot read | skipped |
+// | a row `usableBackupNote` (lib/noteBackup.ts) refuses: no location, key or text; a key `parseNoteTarget` cannot read; a blank text, or one over 1000 characters; an `updatedAt` that is not a time | skipped, the same rows the cloud import skips |
 // | a location, vendor, shelf or recipe this database does not have | skipped |
-// | a blank text, or a text over 1000 characters | skipped (the cloud refuses a long text; a local import has no batch to refuse, and half a restore is worse) |
 // | `skip`: a place that already has a note | skipped |
 // | `replace`, `clear`: a place that already has a note | its text and time are replaced |
 //
@@ -2476,11 +2482,10 @@ async function importLocalNotes(
         recipe: new Set(recipeIds),
       }
       for (const row of rows) {
-        const locationId = row.locationId
-        const targetKey = row.targetKey
-        if (typeof locationId !== 'string' || typeof targetKey !== 'string') {
-          continue
-        }
+        // The row checks shared with the cloud import (lib/noteBackup.ts)
+        const usable = usableBackupNote(row)
+        if (!usable) continue
+        const { locationId, targetKey, text } = usable
         if (!known.location.has(locationId)) continue
         const target = parseNoteTarget(targetKey)
         if (!target) continue
@@ -2491,16 +2496,9 @@ async function importLocalNotes(
         ) {
           continue
         }
-        let text: string | null
-        try {
-          text = cleanText(typeof row.text === 'string' ? row.text : '')
-        } catch {
-          continue
-        }
-        if (text === null) continue
         const stored = await db.locationNotes.get({ locationId, targetKey })
         if (stored && strategy === 'skip') continue
-        const updatedAt = parseWireDate(row.updatedAt) ?? new Date()
+        const updatedAt = usable.updatedAt ?? new Date()
         const note: LocationNote = {
           id: stored?.id ?? crypto.randomUUID(),
           locationId,
