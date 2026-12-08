@@ -294,6 +294,9 @@ input ImportCountsInput {
   inventoryLogs: Int!
   shoppingCarts: Int!
   cartItems: Int!
+  # Optional (notes plan PR 3), so a web bundle from before notes still
+  # records its imports. Null or omitted: no such key is stored.
+  locationNotes: Int
 }
 
 # The ids of an import file, per model, for `importCheck` (households H4 task

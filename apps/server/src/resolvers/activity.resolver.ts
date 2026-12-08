@@ -82,12 +82,17 @@ function wholeCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 }
 
-/** The 11 import counts, or null when `details.counts` is not an object. A missing count is 0. */
+/**
+ * The 11 import counts, or null when `details.counts` is not an object. A
+ * missing count is 0. The optional `locationNotes` (notes PR 3) is null when missing.
+ */
 function importCounts(details: Record<string, unknown>): ActivityImportCounts | null {
   const counts = details.counts
   if (!isObject(counts)) return null
   const out = {} as ActivityImportCounts
   for (const key of IMPORT_COUNT_KEYS) out[key] = wholeCount(counts[key]) ?? 0
+  // Notes plan PR 3: optional. A row without it reads null, not 0.
+  out.locationNotes = wholeCount(counts.locationNotes)
   return out
 }
 

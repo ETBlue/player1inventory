@@ -41,6 +41,9 @@ type ActivityImportCounts {
   inventoryLogs: Int!
   shoppingCarts: Int!
   cartItems: Int!
+  # Notes plan PR 3. Null when the stored row has no such key: an import
+  # recorded before the web sent it (notes PR 5), not "0 notes".
+  locationNotes: Int
 }
 
 # One row of the log, ready for one translated sentence on the web. Every
