@@ -39,6 +39,8 @@ import type {
   ItemStock,
   LocalizedNames,
   Location,
+  LocationNote,
+  NoteTarget,
   PantryItem,
   Recipe,
   RecipeItem,
@@ -51,8 +53,13 @@ import type {
 } from '@/types'
 import {
   cartIdFor,
+  cleanText,
   DEFAULT_LOCATION_ID,
   isConsumable,
+  NoteChangedError,
+  normalizeText,
+  noteTargetKey,
+  noteTargetOfCart,
   parseCartId,
   STOCK_COUNT_LOG_KEY,
   sameTrackingUnit,
@@ -348,7 +355,50 @@ async function withNameUpdate<T extends object>(
       if (unit) Object.assign(out, unit)
     }
   }
-  return out
+  // `units` is true only for items, and only items keep an old long text
+  // (D5), so it also picks the item length rule.
+  return withDescriptionUpdate(out, readStored, units)
+}
+
+// ── Descriptions on an update (notes design 2026-12-07, C2, D5) ──
+//
+// The local twin of the server's `descriptionForWrite` /
+// `itemDescriptionForWrite` (`apps/server/src/lib/longText.ts`):
+//
+// | `description` in the update | Stored |
+// |---|---|
+// | absent | kept |
+// | blank (after `cleanText`) | deleted (Dexie's `update` deletes a key set to `undefined`) |
+// | text | the cleaned text; over 1000 code points throws `TextTooLongError` |
+//
+// Items only (D5): an item may hold an old note longer than 1000. The length
+// is checked only when the cleaned text differs from the stored one, so a
+// save that sends the same long text back with another change still works.
+// `readStored` awaits only a Dexie promise, so this is safe in a transaction.
+async function withDescriptionUpdate(
+  fields: Record<string, unknown>,
+  readStored: () => Promise<object | undefined>,
+  item: boolean,
+): Promise<Record<string, unknown>> {
+  if (!('description' in fields)) return fields
+  const sent = fields.description as string | null | undefined
+  let text: string | null
+  if (item) {
+    const stored = (await readStored()) as { description?: string } | undefined
+    text = normalizeText(sent)
+    if (text !== normalizeText(stored?.description)) cleanText(text)
+  } else {
+    text = cleanText(sent)
+  }
+  return { ...fields, description: text ?? undefined }
+}
+
+/** A create's description: the cleaned text, or no key. */
+function descriptionForCreate(text: string | null | undefined): {
+  description?: string
+} {
+  const cleaned = cleanText(text)
+  return cleaned === null ? {} : { description: cleaned }
 }
 
 // Item operations
@@ -402,6 +452,9 @@ export async function createItem(
     tagIds,
     vendorIds,
     wikidataUrl,
+    description,
+    // The old name of `description` (before Dexie v24). Never written: a
+    // caller that still sends it gets it as the description.
     note,
     // Global stock configuration. The two units are written below, from
     // `input`, with their maps.
@@ -444,7 +497,7 @@ export async function createItem(
     tagIds,
     ...(vendorIds !== undefined ? { vendorIds } : {}),
     ...(wikidataUrl !== undefined ? { wikidataUrl } : {}),
-    ...(note !== undefined ? { note } : {}),
+    ...descriptionForCreate(description ?? note),
     ...units,
     ...(amountPerPackage !== undefined ? { amountPerPackage } : {}),
     targetUnit: targetUnit ?? 'package',
@@ -523,7 +576,7 @@ export async function getStockedItems(
 // Update global Item fields and/or the active-location stock state. The five
 // per-location state fields in `updates` are routed to the ItemStock for
 // `locationId`; everything else — identity (name, tagIds, vendorIds,
-// wikidataUrl, note) AND stock configuration (units, packaging, expiration
+// wikidataUrl, description) AND stock configuration (units, packaging, expiration
 // mode/threshold/days, consume amount) — stays on the Item, where it applies to
 // every location at once.
 //
@@ -1541,9 +1594,10 @@ export async function deleteTagType(id: string): Promise<void> {
 type CreateTagInput = Omit<Tag, 'id' | 'name' | 'names'> & NameInput
 
 export async function createTag(input: CreateTagInput): Promise<Tag> {
-  const { name: _name, names: _names, ...rest } = input
+  const { name: _name, names: _names, description, ...rest } = input
   const tag: Tag = {
     ...rest,
+    ...descriptionForCreate(description),
     ...namesForCreate(input),
     id: crypto.randomUUID(),
   }
@@ -1726,9 +1780,20 @@ export async function getCartItems(cartId: string): Promise<CartItem[]> {
   return db.cartItems.where('cartId').equals(cartId).toArray()
 }
 
+export interface CheckoutOptions {
+  /**
+   * Clear the cart note (the location × vendor note, decision L11): the
+   * `updatedAt` of the note the dialog showed. The note is deleted only when
+   * its time still equals it, so a note changed after the dialog opened is
+   * kept, with no error. Left out: the note stays (the default).
+   */
+  clearNoteUpdatedAt?: Date
+}
+
 export async function checkout(
   cartId: string,
   logDescriptor?: { logKey?: string; logParams?: Record<string, unknown> },
+  options: CheckoutOptions = {},
 ): Promise<void> {
   // The cart id encodes the location; stock writes + logs target that location.
   const { locationId } = parseCartId(cartId)
@@ -1788,6 +1853,17 @@ export async function checkout(
     .equals(cartId)
     .filter((ci) => ci.quantity > 0)
     .delete()
+
+  const clearAt = options.clearNoteUpdatedAt
+  if (clearAt) {
+    const targetKey = noteTargetKey(noteTargetOfCart(cartId))
+    await db.transaction('rw', db.locationNotes, async () => {
+      const note = await db.locationNotes.get({ locationId, targetKey })
+      if (note && note.updatedAt.getTime() === clearAt.getTime()) {
+        await db.locationNotes.delete(note.id)
+      }
+    })
+  }
 }
 
 export async function abandonCart(cartId: string): Promise<void> {
@@ -1951,6 +2027,7 @@ export async function deleteVendor(id: string): Promise<void> {
     await db.cartItems.where('cartId').equals(cart.id).delete()
     await db.shoppingCarts.delete(cart.id)
   }
+  await deleteNotesOfTarget({ kind: 'vendor', id })
   await db.vendors.delete(id)
 }
 
@@ -2011,6 +2088,7 @@ export async function updateRecipeLastCookedAt(id: string): Promise<void> {
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
+  await deleteNotesOfTarget({ kind: 'recipe', id })
   await db.recipes.delete(id)
 }
 
@@ -2111,9 +2189,10 @@ export async function createShelf(
     NameInput,
 ): Promise<Shelf> {
   const now = new Date()
-  const { name: _name, names: _names, ...rest } = data
+  const { name: _name, names: _names, description, ...rest } = data
   const shelf: Shelf = {
     ...rest,
+    ...descriptionForCreate(description),
     ...namesForCreate(data),
     id: crypto.randomUUID(),
     createdAt: now,
@@ -2135,6 +2214,7 @@ export async function updateShelf(
 }
 
 export async function deleteShelf(id: string): Promise<void> {
+  await deleteNotesOfTarget({ kind: 'shelf', id })
   await db.shelves.delete(id)
 }
 
@@ -2188,7 +2268,14 @@ export async function updateLocation(
   id: string,
   updates: Partial<Omit<Location, 'id' | 'createdAt'>>,
 ): Promise<Location> {
-  const patch = { ...updates, updatedAt: new Date() }
+  const patch = {
+    ...(await withDescriptionUpdate(
+      updates as Record<string, unknown>,
+      () => db.locations.get(id),
+      false,
+    )),
+    updatedAt: new Date(),
+  } as Partial<Location>
   if (typeof patch.name === 'string') patch.name = patch.name.trim()
   await db.locations.update(id, patch)
   const updated = await db.locations.get(id)
@@ -2215,7 +2302,73 @@ export async function deleteLocation(id: string): Promise<void> {
     await db.cartItems.where('cartId').equals(cart.id).delete()
     await db.shoppingCarts.delete(cart.id)
   }
+  // The location's notes (notes design 5.3, T9: Dexie has no foreign keys).
+  await db.locationNotes.where('locationId').equals(id).delete()
   await db.locations.delete(id)
+}
+
+// Location notes (notes design 2026-12-07, sections 5.4 and 7.1)
+//
+// One row per `(locationId, targetKey)`; the unique index
+// `&[locationId+targetKey]` (Dexie v24) holds that rule. Local mode has one
+// person, so no role checks and no author. The errors are the cloud ones:
+// `NoteChangedError` (L9) and `TextTooLongError` (C2).
+
+/** Every note at one location. */
+export async function getLocationNotes(
+  locationId: string,
+): Promise<LocationNote[]> {
+  return db.locationNotes.where('locationId').equals(locationId).toArray()
+}
+
+/**
+ * Write or clear one note, like the cloud `setLocationNote`:
+ *
+ * 1. `cleanText(text)`; over 1000 code points throws `TextTooLongError`.
+ * 2. In ONE `rw` transaction: read the stored note. Its `updatedAt` (or
+ *    `null` when there is none) must equal `baseUpdatedAt`, else
+ *    `NoteChangedError` and nothing is written. Two tabs cannot both pass:
+ *    IndexedDB runs two `rw` transactions on one store one after the other.
+ * 3. The same text: no write, the stored note is returned (its time kept).
+ *    An empty text: the note is deleted and `null` is returned. Else the
+ *    note is written with `updatedAt: now`.
+ */
+export async function setLocationNote(
+  locationId: string,
+  target: NoteTarget,
+  text: string,
+  baseUpdatedAt: Date | null,
+): Promise<LocationNote | null> {
+  const cleaned = cleanText(text)
+  const targetKey = noteTargetKey(target)
+  return db.transaction('rw', db.locationNotes, async () => {
+    const stored = await db.locationNotes.get({ locationId, targetKey })
+    const storedTime = stored ? stored.updatedAt.getTime() : null
+    const baseTime = baseUpdatedAt ? baseUpdatedAt.getTime() : null
+    if (storedTime !== baseTime) throw new NoteChangedError()
+    if (cleaned === null) {
+      if (stored) await db.locationNotes.delete(stored.id)
+      return null
+    }
+    if (stored && stored.text === cleaned) return stored
+    const note: LocationNote = {
+      id: stored?.id ?? crypto.randomUUID(),
+      locationId,
+      targetKey,
+      text: cleaned,
+      updatedAt: new Date(),
+    }
+    await db.locationNotes.put(note)
+    return note
+  })
+}
+
+// The notes that name one vendor, shelf or recipe, at every location (T9:
+// Dexie has no foreign keys, so the delete of the target runs this). There
+// is no index on `targetKey` alone; a household has few notes.
+async function deleteNotesOfTarget(target: NoteTarget): Promise<void> {
+  const targetKey = noteTargetKey(target)
+  await db.locationNotes.filter((n) => n.targetKey === targetKey).delete()
 }
 
 export async function reorderLocations(orderedIds: string[]): Promise<void> {

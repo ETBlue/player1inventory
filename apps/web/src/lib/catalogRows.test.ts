@@ -65,6 +65,27 @@ describe('withNames', () => {
 })
 
 describe('withItemNames', () => {
+  it('reads an old note as the description, and drops note (T8)', () => {
+    const out = withItemNames({
+      ...item(),
+      note: 'old note',
+    } as Item)
+    expect(out.description).toBe('old note')
+    expect(Object.keys(out)).not.toContain('note')
+  })
+
+  it('keeps a stored description over an old note', () => {
+    const out = withItemNames({
+      ...item({ description: 'new text' }),
+      note: 'old note',
+    } as Item)
+    expect(out.description).toBe('new text')
+  })
+
+  it('adds no description key to a row with neither field', () => {
+    expect(Object.keys(withItemNames(item()))).not.toContain('description')
+  })
+
   it('builds the name and both unit maps from the old fields', () => {
     const out = withItemNames(
       item({ name: 'Milk', packageUnit: '瓶', measurementUnit: 'ml' }),

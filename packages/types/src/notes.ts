@@ -99,3 +99,17 @@ export interface LocationNote {
   text: string
   updatedAt: Date
 }
+
+/**
+ * The thrown error when a note write names a `baseUpdatedAt` that is not the
+ * stored note's time (decision L9): someone else changed the note since the
+ * screen read it. Local `setLocationNote` throws it; the cloud hook maps the
+ * server's `BAD_USER_INPUT` reason `NOTE_CHANGED` to it, so a component has
+ * one error to catch in both modes.
+ */
+export class NoteChangedError extends Error {
+  constructor() {
+    super('The note was changed by someone else.')
+    this.name = 'NoteChangedError'
+  }
+}
