@@ -45,9 +45,10 @@ function ShelfInfoTab() {
   // fold both edit it (catalog names, plan task F.2)
   const [names, setNames] = useState<LocalizedNames>({})
   // The description (notes plan PR 6): saved with the name by the same Save,
-  // part of the dirty check, Save off over 1000 characters
-  const description = useDescriptionDraft(undefined)
-  const resetDescription = description.reset
+  // part of the dirty check, Save off over 1000 characters. It follows the
+  // stored text while there is no unsaved edit: the first load AND every
+  // later refetch (review of #569; the name below still reads the row once)
+  const description = useDescriptionDraft(shelf?.description)
 
   // Track whether the form has been initialized from shelf data
   const initializedRef = useRef(false)
@@ -57,8 +58,7 @@ function ShelfInfoTab() {
     if (!shelf || initializedRef.current) return
     initializedRef.current = true
     setNames(rowNames(shelf))
-    resetDescription(shelf.description)
-  }, [shelf, resetDescription])
+  }, [shelf])
 
   // nameError — required only when no language has a name (decision D5)
   const nameError = hasAnyName(names) ? undefined : t('validation.required')

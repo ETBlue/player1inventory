@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { descriptionTooLong } from '@/components/shared/DescriptionField'
 import { normalizeText } from '@/types'
 
@@ -15,13 +15,33 @@ import { normalizeText } from '@/types'
  *   changed (so a rename alone keeps the stored text), and a `revert` for a
  *   failed save. It moves the baseline at once to the CLEANED text (the
  *   text the server and Dexie store), so the form is clean after Save.
- * - `reset(text)`: sets the text and the baseline, for a page whose row
- *   loads after the first render (the shelf Info tab).
+ *
+ * **It follows the stored text while the draft is clean** (review of #569,
+ * finding 2). The row can change after the form mounted: the first load (a
+ * page whose row arrives after the first render, like the shelf Info tab), a
+ * live `CATALOG` event, or the network answer after a stale cache row. While
+ * the person has no unsaved edit, the field and its baseline take the new
+ * text, so a later small edit does not overwrite someone else's newer text.
+ * While the draft is dirty, the person's text is kept (known gap: they are
+ * not told the stored text changed, and their Save wins).
  */
 export function useDescriptionDraft(stored: string | undefined) {
   const [value, setValue] = useState(stored ?? '')
   const [saved, setSaved] = useState(stored ?? '')
+  // The stored text this draft last saw, to notice a change
+  const [seen, setSeen] = useState(stored ?? '')
   const changed = value !== saved
+
+  const storedText = stored ?? ''
+  if (storedText !== seen) {
+    // Adjusting state during render: React renders again at once, before
+    // the screen shows the old text
+    setSeen(storedText)
+    if (!changed) {
+      setValue(storedText)
+      setSaved(storedText)
+    }
+  }
 
   const beginSave = (): {
     patch: { description?: string }
@@ -36,15 +56,8 @@ export function useDescriptionDraft(stored: string | undefined) {
     return { patch, revert: () => setSaved(previous) }
   }
 
-  // Stable, so a page can list it in an effect's dependencies
-  const reset = useCallback((text: string | undefined) => {
-    setValue(text ?? '')
-    setSaved(text ?? '')
-  }, [])
-
   return {
     value,
-    reset,
     setValue,
     changed,
     tooLong: descriptionTooLong(value),

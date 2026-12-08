@@ -11,9 +11,9 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import {
   createRecipe,
@@ -51,6 +51,8 @@ type Page = {
   storedName: () => Promise<string | undefined>
   /** The id of the name input (`LocalizedNameField`'s `id`). */
   nameId: string
+  /** The Dexie table the page's update writes to (its `update` is spied on). */
+  table: () => { update: (...args: never[]) => unknown }
 }
 
 const PAGES: Page[] = [
@@ -64,6 +66,7 @@ const PAGES: Page[] = [
     stored: async () => (await db.vendors.toArray())[0]?.description,
     storedName: async () => (await db.vendors.toArray())[0]?.name,
     nameId: 'vendor-name',
+    table: () => db.vendors,
   },
   {
     what: 'recipe',
@@ -75,6 +78,7 @@ const PAGES: Page[] = [
     stored: async () => (await db.recipes.toArray())[0]?.description,
     storedName: async () => (await db.recipes.toArray())[0]?.name,
     nameId: 'recipe-name',
+    table: () => db.recipes,
   },
   {
     what: 'shelf',
@@ -91,6 +95,7 @@ const PAGES: Page[] = [
     stored: async () => (await db.shelves.toArray())[0]?.description,
     storedName: async () => (await db.shelves.toArray())[0]?.name,
     nameId: 'shelf-name',
+    table: () => db.shelves,
   },
   {
     what: 'tag',
@@ -103,6 +108,7 @@ const PAGES: Page[] = [
     stored: async () => (await db.tags.toArray())[0]?.description,
     storedName: async () => (await db.tags.toArray())[0]?.name,
     nameId: 'tag-name',
+    table: () => db.tags,
   },
 ]
 
@@ -165,18 +171,28 @@ describe.each(PAGES)(
       await waitFor(async () => expect(await page.stored()).toBeUndefined())
     })
 
-    it(`user who renames a ${page.what} keeps its description`, async () => {
+    // The check is on the PAYLOAD (review of #569, finding 4): a form that
+    // always sent the unchanged description would store the same text, so
+    // reading the stored text back could not fail.
+    it(`user who renames a ${page.what} sends no description`, async () => {
       renderAt(await page.make('Keep me'))
       await descriptionField()
       const name = document.getElementById(page.nameId)
       if (!name) throw new Error('no name field')
+      const update = vi.spyOn(page.table(), 'update')
 
       const user = userEvent.setup()
       await user.type(name, 'X')
       await user.click(saveButton())
 
       await waitFor(async () => expect(await page.storedName()).toMatch(/X$/))
+      expect(update).toHaveBeenCalled()
+      for (const call of update.mock.calls) {
+        const changes = (call as unknown[])[1]
+        expect(Object.keys(changes as object)).not.toContain('description')
+      }
       expect(await page.stored()).toBe('Keep me')
+      update.mockRestore()
     })
 
     it(`user cannot save a ${page.what} description over 1000 characters`, async () => {
@@ -238,5 +254,65 @@ describe('the vendor Info page description and the unsaved dialog', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`${path}/items`),
     )
+  })
+})
+
+// Review of #569, finding 2: a refetch must reach a CLEAN field. The shelf
+// page read the row only once (`initializedRef`), so a newer text saved
+// elsewhere never showed, and a later small edit overwrote it.
+describe('the shelf Info page follows a newer stored description', () => {
+  beforeEach(async () => {
+    await db.shelves.clear()
+    sessionStorage.clear()
+  })
+
+  async function setUp() {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const path = await PAGES[2]?.make('Old text')
+    if (!path) throw new Error('no shelf page')
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({
+        initialEntries: ['/settings/household', path],
+      }),
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    const field = await descriptionField()
+    expect(field).toHaveValue('Old text')
+    const id = (await db.shelves.toArray())[0]?.id ?? ''
+    // Another device (or tab) saves a newer text, and the list is read again
+    const refetchWith = async (text: string) => {
+      await db.shelves.update(id, { description: text })
+      await act(() => queryClient.invalidateQueries())
+    }
+    return { field, refetchWith }
+  }
+
+  it('user sees a newer description while they have not edited it', async () => {
+    const { field, refetchWith } = await setUp()
+    await refetchWith('Newer text')
+    await waitFor(() => expect(field).toHaveValue('Newer text'))
+    // And the page is still clean: Save is off
+    expect(saveButton()).toBeDisabled()
+  })
+
+  it('user keeps their own unsaved edit when a newer description arrives', async () => {
+    const { field, refetchWith } = await setUp()
+    const user = userEvent.setup()
+    await user.type(field, ' and mine')
+
+    await refetchWith('Newer text')
+    // The read has landed: the stored row says so, and the field keeps the edit
+    await waitFor(async () =>
+      expect((await db.shelves.toArray())[0]?.description).toBe('Newer text'),
+    )
+    expect(field).toHaveValue('Old text and mine')
+    expect(saveButton()).toBeEnabled()
   })
 })
