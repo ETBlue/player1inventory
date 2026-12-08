@@ -1,5 +1,5 @@
 // Behaviour tests for the cart id rules in `@p1i/types` (`cartIdFor` and
-// `parseCartId`, in `packages/types/src/index.ts`).
+// `parseCartId`, in `packages/types/src/cartId.ts`).
 //
 // The server's resolvers (`cart`, `vendor`, `import`) and the web app both
 // import these two functions. There is one copy. These tests pin the exact id

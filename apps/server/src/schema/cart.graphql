@@ -2,7 +2,7 @@
 A shopping cart, one per (location, vendor).
 
 Since PR 3b the id is `${locationId}:${vendorId | 'no-vendor'}`, the same shape
-local mode uses (`cartIdFor` in packages/types/src/index.ts). The id is a
+local mode uses (`cartIdFor` in packages/types/src/cartId.ts). The id is a
 cross-mode wire contract — backups round-trip by id — so it is denormalized on
 purpose alongside the `locationId` column the server queries by.
 """
