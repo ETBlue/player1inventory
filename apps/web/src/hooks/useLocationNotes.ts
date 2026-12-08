@@ -210,6 +210,7 @@ export function useSetLocationNote(): {
           queryKey: ['locationNotes', vars.locationId],
         })
       }
+      return undefined
     },
   })
 
