@@ -202,6 +202,15 @@ export function useSetLocationNote(): {
       queryClient.invalidateQueries({
         queryKey: ['locationNotes', vars.locationId],
       }),
+    // Someone else changed the note (L9): read the notes again, so the
+    // screen can show the new note while it keeps the person's draft.
+    onError: (err, vars) => {
+      if (err instanceof NoteChangedError) {
+        return queryClient.invalidateQueries({
+          queryKey: ['locationNotes', vars.locationId],
+        })
+      }
+    },
   })
 
   if (mode === 'cloud') {
@@ -223,16 +232,16 @@ export function useSetLocationNote(): {
             },
           })
         } catch (err) {
-          throw noteWriteError(err)
+          const error = noteWriteError(err)
+          // Someone else changed the note (L9): read the notes again before
+          // the refusal reaches the screen, so it can show the new note while
+          // it keeps the person's draft. Any other refusal reads nothing.
+          if (error instanceof NoteChangedError) {
+            await refetchAfterWrite(notesOf(vars.locationId))
+          }
+          throw error
         }
-        // This location's notes only, by variables: a refetch by document
-        // would also read every other mounted location's notes.
-        await refetchAfterWrite([
-          {
-            query: LocationNotesDocument,
-            variables: { locationId: vars.locationId },
-          },
-        ])
+        await refetchAfterWrite(notesOf(vars.locationId))
         const note = result.data?.setLocationNote
         return note ? placeNoteFromWire(note) : null
       },
@@ -243,6 +252,12 @@ export function useSetLocationNote(): {
     setNote: (vars) => local.mutateAsync(vars),
     isPending: local.isPending,
   }
+}
+
+// This location's notes only, by variables: a refetch by document would also
+// read every other mounted location's notes.
+function notesOf(locationId: string) {
+  return [{ query: LocationNotesDocument, variables: { locationId } }]
 }
 
 /**

@@ -202,7 +202,7 @@ describe('useSetLocationNote (cloud)', () => {
     await waitFor(() => expect(reads).toBe(1))
   })
 
-  it('a stale note is refused with NoteChangedError', async () => {
+  it('a stale note is refused with NoteChangedError, after the notes are read again (L9)', async () => {
     writeAnswer = 'changed'
     const { result } = renderHook(() => useSetLocationNote(), { wrapper })
 
@@ -214,6 +214,23 @@ describe('useSetLocationNote (cloud)', () => {
         baseUpdatedAt: null,
       }),
     ).rejects.toBeInstanceOf(NoteChangedError)
+    // The notes were read again before the refusal arrived, so the screen
+    // can show the other person's note beside the draft
+    expect(reads).toBe(1)
+  })
+
+  it('any other refusal does not read the notes again', async () => {
+    writeAnswer = 'tooLong'
+    const { result } = renderHook(() => useSetLocationNote(), { wrapper })
+    await result.current
+      .setNote({
+        locationId: HOME,
+        target: { kind: 'location' },
+        text: 'x',
+        baseUpdatedAt: null,
+      })
+      .catch(() => {})
+    expect(reads).toBe(0)
   })
 
   it('a text over the limit is refused with TextTooLongError', async () => {

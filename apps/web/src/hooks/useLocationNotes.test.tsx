@@ -68,6 +68,45 @@ describe('useLocationNotes (local)', () => {
     )
   })
 
+  it('user whose note was changed by someone else sees the new note after the refusal (L9)', async () => {
+    const wrapper = makeWrapper()
+    const { result } = renderHook(
+      () => ({ notes: useLocationNotes(HOME), set: useSetLocationNote() }),
+      { wrapper },
+    )
+    await waitFor(() =>
+      expect(result.current.notes.data?.get('location')?.text).toBe(
+        'Home note',
+      ),
+    )
+    const base = result.current.notes.data?.get('location')?.updatedAt ?? null
+
+    // Given another tab changed the note after this screen read it
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await setLocationNote(HOME, { kind: 'location' }, 'Other tab', base)
+
+    // When this screen saves its draft with the old time
+    let error: unknown
+    await act(async () => {
+      error = await result.current.set
+        .setNote({
+          locationId: HOME,
+          target: { kind: 'location' },
+          text: 'My draft',
+          baseUpdatedAt: base,
+        })
+        .catch((err: unknown) => err)
+    })
+
+    // Then the save is refused, and the notes show the other tab's note
+    expect(error).toBeInstanceOf(NoteChangedError)
+    await waitFor(() =>
+      expect(result.current.notes.data?.get('location')?.text).toBe(
+        'Other tab',
+      ),
+    )
+  })
+
   it('a stale write is refused with NoteChangedError', async () => {
     const { result } = renderHook(() => useSetLocationNote(), {
       wrapper: makeWrapper(),
