@@ -245,7 +245,7 @@ for the people at one location, written where they act.
 |---|---|
 | Where | the detail page only, under the name: General's name card, the location page, the Info tab of an item, vendor, recipe, shelf and tag, the tag type edit dialog. Never on Pantry, Shopping or Cooking, and never in a create dialog |
 | The field | `DescriptionField` (`components/shared/DescriptionField`): a labelled `<textarea>` ("Description" / 說明), the placeholder "What is it? Anything everyone should know" |
-| The counter | "{n} / 1000" under the field, the cleaned text in code points (an emoji is one, the ends are trimmed). It becomes a polite live region from 900, so a screen reader hears it only near the limit |
+| The counter | "12 / 1000" (the number of characters) under the field, the cleaned text in code points (an emoji is one, the ends are trimmed). It becomes a polite live region from 900, so a screen reader hears it only near the limit |
 | Too long | over 1000: the error "At most 1000 characters. Please shorten it to save." and Save is off. An old item note longer than 1000 is kept until the person changes something; then Save stays off until it is shortened |
 | Saving | the page's own Save, in the same write as the name. The description is part of the dirty check, so the unsaved changes dialog covers it. It is sent only when it changed |
 | Read only | the same people who can change the name can change it. Others see it read only. The line "Only the people who can change the name can change this." shows when the page has no read-only note of its own (the location page) |
