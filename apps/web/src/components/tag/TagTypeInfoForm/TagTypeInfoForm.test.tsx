@@ -161,3 +161,73 @@ describe('TagTypeInfoForm template fill (F.6)', () => {
     expect(screen.getByText('Was: Storage')).toBeInTheDocument()
   })
 })
+
+describe('TagTypeInfoForm - description (notes plan PR 6)', () => {
+  it('user can save a tag type description in the edit dialog', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<TagTypeInfoForm tagType={baseTagType} onSave={onSave} />)
+
+    // Save is off until something changes
+    const save = screen.getByRole('button', { name: /save/i })
+    expect(save).toBeDisabled()
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Description' }),
+      'What kind of food it is',
+    )
+    await user.click(save)
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'What kind of food it is' }),
+    )
+  })
+
+  it('a rename alone sends no description', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <TagTypeInfoForm
+        tagType={{ ...baseTagType, description: 'Keep me' }}
+        onSave={onSave}
+      />,
+    )
+
+    const name = document.getElementById('tag-type-name')
+    if (!name) throw new Error('no name field')
+    await user.type(name, 'X')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(Object.keys(onSave.mock.calls[0]?.[0] ?? {})).not.toContain(
+      'description',
+    )
+  })
+
+  it('the New Tag Type form shows no description', () => {
+    render(<TagTypeInfoForm onSave={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull()
+  })
+
+  it('with onCancel, Cancel is on the left and Save on the right', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    render(
+      <TagTypeInfoForm
+        tagType={baseTagType}
+        onSave={vi.fn()}
+        onCancel={onCancel}
+      />,
+    )
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    const save = screen.getByRole('button', { name: 'Save' })
+    // Cancel comes first in the DOM, so it is on the left
+    expect(
+      cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await user.click(cancel)
+    expect(onCancel).toHaveBeenCalledOnce()
+  })
+})

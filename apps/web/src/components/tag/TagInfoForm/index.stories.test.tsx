@@ -19,6 +19,10 @@ describe('TagInfoForm stories smoke tests', () => {
   it('Default renders name input', () => {
     render(<Default />)
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
+    // The description field (notes plan PR 6)
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+      'Milk, cheese and yogurt. Keep cold.',
+    )
   })
 
   it('WithParentOptions renders parent select', () => {

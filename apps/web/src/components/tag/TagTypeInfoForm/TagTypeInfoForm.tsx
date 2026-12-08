@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -8,6 +9,7 @@ import {
 import { ColorSelect } from '@/components/tag/ColorSelect'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
@@ -17,7 +19,8 @@ import { TagColor } from '@/types'
 interface TagTypeInfoFormProps {
   /** undefined = create mode; defined = edit mode */
   tagType?: TagType
-  onSave: (data: NameSave & { color: TagColor }) => void
+  /** `description` is in `data` only when it changed (edit mode only) */
+  onSave: (data: NameSave & { color: TagColor; description?: string }) => void
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -29,6 +32,13 @@ interface TagTypeInfoFormProps {
    * so both names show (T12).
    */
   templateSuggestions?: boolean
+  /**
+   * The edit dialog's way out. When given, the form ends with Cancel on the
+   * left and Save on the right (the dialog button rule, design guide
+   * *Components › Dialog*). Left out (the New Tag Type dialog): a
+   * full-width Save, as before.
+   */
+  onCancel?: () => void
 }
 
 export function TagTypeInfoForm({
@@ -37,6 +47,7 @@ export function TagTypeInfoForm({
   isPending,
   onDirtyChange,
   templateSuggestions = false,
+  onCancel,
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
 
@@ -73,9 +84,16 @@ export function TagTypeInfoForm({
   // Dirty tracking:
   // Edit mode: changed from original tagType values
   // Create mode: name filled in or non-default color selected
+  // The description (notes plan PR 6, design D6): edit mode only. A tag
+  // type is described in this dialog; a new one gets its description here
+  // after it is made.
+  const description = useDescriptionDraft(tagType?.description)
   const isDirty = tagType
-    ? !sameNames(names, stored) || color !== tagType.color
+    ? !sameNames(names, stored) ||
+      color !== tagType.color ||
+      description.changed
     : hasAnyName(names) || color !== TagColor.blue
+  const blocked = !!nameError || description.tooLong
 
   // Notify parent when dirty state changes
   useEffect(() => {
@@ -84,8 +102,12 @@ export function TagTypeInfoForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (nameError || !isDirty || isPending) return
-    onSave({ ...nameSave(names, language), color })
+    if (blocked || !isDirty || isPending) return
+    onSave({
+      ...nameSave(names, language),
+      color,
+      ...description.beginSave().patch,
+    })
   }
 
   return (
@@ -116,14 +138,38 @@ export function TagTypeInfoForm({
         <ColorSelect id="tag-type-color" value={color} onChange={setColor} />
       </div>
 
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={!!nameError || !isDirty || !!isPending}
-        isLoading={!!isPending}
-      >
-        {t('common.save')}
-      </Button>
+      {tagType && (
+        <DescriptionField
+          id="tag-type-description"
+          value={description.value}
+          onChange={description.setValue}
+        />
+      )}
+
+      {onCancel ? (
+        // Cancel on the left, Save (the main action) on the right
+        <div className="flex justify-between gap-2">
+          <Button type="button" variant="neutral-outline" onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            disabled={blocked || !isDirty || !!isPending}
+            isLoading={!!isPending}
+          >
+            {t('common.save')}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={blocked || !isDirty || !!isPending}
+          isLoading={!!isPending}
+        >
+          {t('common.save')}
+        </Button>
+      )}
     </form>
   )
 }

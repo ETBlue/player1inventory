@@ -99,7 +99,12 @@ function expectDetailControls(
   const save = within(main).queryByRole('button', { name: /^save$/i })
   const del = within(main).queryByRole('button', { name: deleteName })
   const note = within(main).queryByText(DETAIL_NOTE)
+  // The description (notes plan PR 6): the same rule as the name
+  const description = within(main).getByRole('textbox', {
+    name: 'Description',
+  })
   if (canEdit) {
+    expect(description).not.toHaveAttribute('readonly')
     expect(save).toBeInTheDocument()
     expect(del).toBeInTheDocument()
     expect(note).toBeNull()
@@ -111,6 +116,7 @@ function expectDetailControls(
     // readOnly, not disabled: the text can still be selected and copied
     expect(nameInput).toHaveAttribute('readonly')
     expect(nameInput).not.toBeDisabled()
+    expect(description).toHaveAttribute('readonly')
   }
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -15,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
@@ -47,6 +49,8 @@ interface TagInfoFormProps {
     data: NameSave & {
       typeId: string
       parentId?: string
+      // Only when it changed (notes plan PR 6)
+      description?: string
     },
   ) => void | Promise<void>
   isPending?: boolean
@@ -97,6 +101,12 @@ interface TagInfoFormProps {
    * - `null`: the top bar has not mounted yet, so no Save shows.
    */
   saveSlot?: HTMLElement | null
+  /**
+   * Show the Description field (notes plan PR 6, design D6). The tag's
+   * detail page passes it; the Add Tag dialog does not (a description is
+   * edited on the detail page only).
+   */
+  showDescription?: boolean
 }
 
 export function TagInfoForm({
@@ -113,6 +123,7 @@ export function TagInfoForm({
   readOnly = false,
   templateSuggestions = false,
   saveSlot,
+  showDescription = false,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
   const formId = useId()
@@ -156,11 +167,15 @@ export function TagInfoForm({
     tag.parentId ?? NO_PARENT,
   )
 
+  // The description: saved with the name, part of the dirty check, Save off
+  // over 1000 characters. Without `showDescription` it never changes.
+  const description = useDescriptionDraft(tag.description)
   const isDirty =
     // Every language counts, so a change in the fold alone is unsaved too
     !sameNames(names, committedNames) ||
     typeId !== committedTypeId ||
-    parentId !== committedParentId
+    parentId !== committedParentId ||
+    description.changed
 
   // Required only when no language has a name (decision D5)
   const nameError = hasAnyName(names) ? undefined : t('validation.required')
@@ -177,7 +192,8 @@ export function TagInfoForm({
   // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
   const [saving, setSaving] = useState(false)
   const busy = !!isPending || saving
-  const canSave = !readOnly && !nameError && isDirty && !busy
+  const canSave =
+    !readOnly && !nameError && !description.tooLong && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked.
@@ -188,8 +204,10 @@ export function TagInfoForm({
     const previousNames = committedNames
     const previousTypeId = committedTypeId
     const previousParentId = committedParentId
+    const descriptionSave = description.beginSave()
     const result = onSave({
       ...nameSave(names, language),
+      ...descriptionSave.patch,
       typeId,
       ...(resolvedParentId !== undefined ? { parentId: resolvedParentId } : {}),
     })
@@ -209,6 +227,7 @@ export function TagInfoForm({
       setCommittedNames(previousNames)
       setCommittedTypeId(previousTypeId)
       setCommittedParentId(previousParentId)
+      descriptionSave.revert()
       return false
     } finally {
       setSaving(false)
@@ -296,6 +315,17 @@ export function TagInfoForm({
         </Select>
       </div>
 
+      {showDescription && (
+        <DescriptionField
+          id="tag-description"
+          value={description.value}
+          onChange={description.setValue}
+          readOnly={readOnly}
+          // The page's read-only note says who can change it
+          readOnlyHint={false}
+        />
+      )}
+
       {!readOnly && saveSlot !== undefined && (
         <TopBarSaveButton
           saveSlot={saveSlot}
@@ -311,7 +341,7 @@ export function TagInfoForm({
         <Button
           type="submit"
           className="w-full"
-          disabled={!!nameError || !isDirty || busy}
+          disabled={!canSave}
           isLoading={busy}
         >
           {t('common.save')}
