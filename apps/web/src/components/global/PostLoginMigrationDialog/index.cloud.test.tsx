@@ -119,8 +119,12 @@ describe('PostLoginMigrationDialog — cloud, the copy question reads the real h
       screen.queryByRole('button', { name: 'Copy into this household' }),
     ).toBeNull()
 
+    // Done is the one button, at the right of the footer
+    const done = screen.getByRole('button', { name: 'Done' })
+    expect(done.parentElement).toHaveClass('justify-end')
+
     // When the member presses Done
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(done)
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })

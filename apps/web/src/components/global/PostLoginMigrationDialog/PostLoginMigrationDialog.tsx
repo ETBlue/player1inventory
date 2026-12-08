@@ -412,7 +412,9 @@ function MigrationDialogs({
             </AlertDialogDescription>
           )}
           {canCopy && choiceBlock}
-          <AlertDialogFooter>
+          {/* With no copy, Done is the one button: on the right (design
+              guide, *Components › Dialog*). */}
+          <AlertDialogFooter className={canCopy ? undefined : 'justify-end'}>
             {canCopy ? (
               <>
                 <AlertDialogCancel onClick={declineCopy} disabled={moving}>
@@ -538,7 +540,9 @@ function MigrationDialogs({
               : t('settings.postLoginMigration.cannotCopyMember')}
           </AlertDialogDescription>
           {canPromptCopy && choiceBlock}
-          <AlertDialogFooter>
+          <AlertDialogFooter
+            className={canPromptCopy ? undefined : 'justify-end'}
+          >
             {canPromptCopy ? (
               <>
                 <AlertDialogCancel onClick={dismiss} disabled={moving}>
@@ -584,7 +588,7 @@ function MigrationDialogs({
                     message: error?.message ?? '',
                   })}
           </AlertDialogDescription>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="justify-end">
             <AlertDialogAction onClick={dismiss}>
               {t('common.done')}
             </AlertDialogAction>
