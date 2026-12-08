@@ -13,7 +13,7 @@ import {
   updateItem,
   updateVendor,
 } from '@/db/operations'
-import { DEFAULT_LOCATION_ID } from '@/types'
+import { DEFAULT_LOCATION_ID, TextTooLongError } from '@/types'
 import { type ExportPayload, fetchLocalPayload } from './exportData'
 import { importLocalData, toItemInput } from './importData'
 
@@ -246,6 +246,59 @@ describe('an old backup file (from before notes)', () => {
 
     const stored = (await db.vendors.get(vendor.id)) ?? {}
     expect(Object.keys(stored)).not.toContain('description')
+  })
+})
+
+describe('a backup description over 1000 characters (review fix)', () => {
+  beforeEach(clearAll)
+
+  it('user’s file with a vendor description over 1000 is refused, and nothing is written', async () => {
+    const payload = payloadOf({
+      vendors: [
+        { id: 'v-ok', name: 'Fine' },
+        { id: 'v-long', name: 'Long', description: 'x'.repeat(1001) },
+      ],
+      tags: [{ id: 't1', name: 'Fridge', typeId: 'tt1' }],
+    })
+    await expect(importLocalData(payload, 'skip')).rejects.toBeInstanceOf(
+      TextTooLongError,
+    )
+    expect(await db.vendors.count()).toBe(0)
+    expect(await db.tags.count()).toBe(0)
+  })
+
+  it('an item keeps an old long description (D5)', async () => {
+    const long = 'y'.repeat(1500)
+    await importLocalData(
+      payloadOf({
+        items: [
+          {
+            id: 'item-long',
+            name: 'Milk',
+            description: long,
+            tagIds: [],
+            targetUnit: 'package',
+            consumeAmount: 1,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      }),
+      'skip',
+    )
+    expect((await db.items.get('item-long'))?.description).toBe(long)
+  })
+
+  it('a stored description is cleaned like the server cleans it', async () => {
+    await importLocalData(
+      payloadOf({
+        vendors: [
+          { id: 'v1', name: 'Costco', description: '  Bulk\r\nstore \n' },
+        ],
+      }),
+      'skip',
+    )
+    expect((await db.vendors.get('v1'))?.description).toBe('Bulk\nstore')
   })
 })
 

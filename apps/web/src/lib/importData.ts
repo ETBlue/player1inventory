@@ -101,6 +101,7 @@ import {
 } from './catalogNameBackup'
 import { withItemNames, withNames } from './catalogRows'
 import {
+  checkBackupDescriptions,
   descriptionImportField,
   hasDescriptionKey,
   withBackupDescription,
@@ -2548,6 +2549,10 @@ export async function importLocalData(
   // upgrade them to the split shape before writing, into the caller's target
   // location (the active one, for the UI paths). Since PR 4b task 2 a cloud
   // export is already split, so this is a no-op for one.
+  // A non-item description over 1000 characters refuses the whole file,
+  // before anything is written, as the cloud import does
+  // (`checkBackupDescriptions`, lib/descriptionBackup.ts).
+  checkBackupDescriptions(rawPayload)
   const upgraded = upgradeLegacyPayload(rawPayload, activeLocationId)
 
   // THE REMAP RULE, cloud -> local direction (design §1): the payload's own
@@ -3862,6 +3867,11 @@ export async function importCloudData(
     completedBatchKeys: new Set(),
     ...(options?.target !== undefined ? { target: options.target } : {}),
   }
+
+  // A non-item description over 1000 characters: the server would refuse its
+  // whole batch, after the batches before it were written. Refuse the file
+  // here, before the first request, as the local import does.
+  checkBackupDescriptions(rawPayload)
 
   try {
     // ── 1. Place the default location, as far as it is known now ──

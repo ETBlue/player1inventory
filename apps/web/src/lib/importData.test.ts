@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
 import { addItemToLocation, getStockedItems } from '@/db/operations'
 import { ClearAllDataDocument } from '@/generated/graphql'
-import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
+import { DEFAULT_LOCATION_ID, TagColor, TextTooLongError } from '@/types'
 import type { ExportPayload } from './exportData'
 import {
   applyLocationRemap,
@@ -5882,6 +5882,20 @@ describe('importCloudData — the check before the first write (households H4 ta
       )
     })
   }
+
+  it('user’s file with a vendor description over 1000 is refused before any request (review fix)', async () => {
+    const client = makeClient()
+    const file = {
+      ...localFile(),
+      vendors: [{ id: 'v-long', name: 'Long', description: 'x'.repeat(1001) }],
+    }
+    await expect(
+      importCloudData(file, 'skip', client as never, {
+        target: { locationId: 'cloud_home' },
+      }),
+    ).rejects.toBeInstanceOf(TextTooLongError)
+    expect(client.calls).toEqual([])
+  })
 
   it('user importing notes at a location they cannot write has those notes left out', async () => {
     // Given the check says the caller cannot write at the garage

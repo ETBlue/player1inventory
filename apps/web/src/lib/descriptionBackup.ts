@@ -1,3 +1,6 @@
+import { cleanText, normalizeText } from '@/types'
+import type { ExportPayload } from './exportData'
+
 // Descriptions in a backup file (notes design 2026-12-07, sections 5.1a step
 // 6 and 7.3; notes plan task 5.4). Three traps:
 //
@@ -51,8 +54,10 @@ export function descriptionImportField(
 }
 
 /**
- * A backup row as Dexie stores it: `description` when it has text, else no
- * key; an item has no `note` any more (Dexie v24).
+ * A backup row as Dexie stores it: the CLEANED description (`normalizeText`,
+ * the server's rule) when it has text, else no key; an item has no `note` any
+ * more (Dexie v24). The length is not checked here: `checkBackupDescriptions`
+ * refuses a long non-item text before the import writes anything.
  */
 export function withBackupDescription<T extends object>(
   row: T,
@@ -62,9 +67,39 @@ export function withBackupDescription<T extends object>(
   const value = descriptionOf(raw, item)
   const { description: _d, ...rest } = raw
   if (item) delete rest.note
-  return (
-    typeof value === 'string' && value !== ''
-      ? { ...rest, description: value }
-      : rest
-  ) as T
+  const text = typeof value === 'string' ? normalizeText(value) : null
+  return (text === null ? rest : { ...rest, description: text }) as T
+}
+
+/** The payload keys whose rows have a description, items left out (D5). */
+const NON_ITEM_KEYS = [
+  'tags',
+  'tagTypes',
+  'vendors',
+  'recipes',
+  'shelves',
+  'locations',
+] as const
+
+/**
+ * Refuse a backup that holds a NON-item description over 1000 code points,
+ * before the import writes anything. Throws `TextTooLongError`.
+ *
+ * The same file sent to the cloud is refused too: the server's import
+ * mutations refuse a whole batch for one such text (`TEXT_TOO_LONG`, notes
+ * plan PR 3), after the earlier batches were written. Both import paths call
+ * this first, so in both modes NOTHING is written. Without it, a local
+ * import would store the long text, and the later local → cloud copy would
+ * fail on it.
+ *
+ * Items are not checked (D5): an item may keep an old long note, and the
+ * server imports it with `checkLength: false`.
+ */
+export function checkBackupDescriptions(payload: ExportPayload): void {
+  for (const key of NON_ITEM_KEYS) {
+    for (const row of (payload[key] ?? []) as Array<Record<string, unknown>>) {
+      const value = descriptionOf(row, false)
+      if (typeof value === 'string') cleanText(value)
+    }
+  }
 }
