@@ -24,7 +24,11 @@ input ItemInput {
   # Both optional, and both must be here or a cloud backup silently drops them
   # on restore (issue #335).
   wikidataUrl: String
+  # The old name of `description` (notes design 5.1a). An old backup sends
+  # only `note`; `description` wins when both are sent. Both columns get the
+  # text. No length check here (decision D5: an old note may be long).
   note: String
+  description: String
   tagIds: [String!]!
   vendorIds: [String!]
   packageUnit: String
@@ -51,6 +55,9 @@ input TagInput {
   names: [LocalizedNameInput!]
   typeId: String!
   parentId: String
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input TagTypeInput {
@@ -58,12 +65,18 @@ input TagTypeInput {
   name: String!
   names: [LocalizedNameInput!]
   color: String!
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input VendorInput {
   id: ID!
   name: String!
   names: [LocalizedNameInput!]
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input RecipeInput {
@@ -72,6 +85,9 @@ input RecipeInput {
   names: [LocalizedNameInput!]
   items: [RecipeItemInput!]!
   lastCookedAt: String
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 input InventoryLogInput {
@@ -115,6 +131,9 @@ input LocationInput {
   order: Int!
   createdAt: String!
   updatedAt: String!
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
   # No `isDefault` field. Cloud locations have had no `isDefault` column since
   # households H3a task 3.14 (the drop_user_scope migration). A cloud backup's
   # first location is the one with the lowest `order`.
@@ -176,6 +195,9 @@ input ShelfInput {
   itemIds: [String!]
   createdAt: String!
   updatedAt: String!
+  # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
+  # upsert (an old backup has no such key); `null` or blank clears it.
+  description: String
 }
 
 extend type Mutation {
