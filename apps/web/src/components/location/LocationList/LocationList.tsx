@@ -22,6 +22,7 @@ import { GripVertical, Lock, MapPin, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Card, CardTitle } from '@/components/ui/card'
 import type { LocationRole } from '@/generated/graphql'
 import type { Location } from '@/types'
@@ -127,53 +128,59 @@ function LocationRow({
           </button>
         )}
 
-        <CardTitle className="flex items-center gap-2 truncate">
-          <MapPin className="h-4 w-4 shrink-0 text-foreground-muted" />
-          {/* The name only is the link, never the whole row: the drag
+        {/* The name row, then the description as a muted second line
+            (notes plan PR 6, design D7). `pl-6` lines it up with the name,
+            after the map pin. */}
+        <div className="min-w-0">
+          <CardTitle className="flex items-center gap-2 truncate">
+            <MapPin className="h-4 w-4 shrink-0 text-foreground-muted" />
+            {/* The name only is the link, never the whole row: the drag
               handle keeps its own listeners, so a click on the link never
               starts a drag, and Delete stays a separate button.
               The link is named "Open Kitchen", which holds the visible
               name (WCAG 2.5.3). It is underlined at rest, like the links
               in `MemberList`, so it reads as a link without a hover. */}
-          {canOpen ? (
-            <Link
-              to="/settings/household/locations/$id"
-              params={{ id: location.id }}
-              aria-label={t('settings.locations.open', {
-                name: location.name,
-              })}
-              // `underline-offset-2`, not 4: `truncate` clips the link to
-              // its line box (17.5 px), and a 4 px offset drew the line
-              // outside it, so no underline showed (measured 2026-12-07).
-              className="font-medium truncate underline underline-offset-2"
-            >
-              {location.name}
-            </Link>
-          ) : (
-            <span className="font-medium truncate">{location.name}</span>
-          )}
-          {isDefault && (
-            <span className="text-xs font-normal text-foreground-muted">
-              {t('settings.locations.defaultHint')}
-            </span>
-          )}
-          {showRoles && (
-            <span className="text-xs font-normal text-foreground-muted">
-              {/* Read as "Kitchen, Your role: Viewer", not "Kitchen Viewer". */}
-              <span className="sr-only">
-                {t('settings.locations.yourRole')}{' '}
+            {canOpen ? (
+              <Link
+                to="/settings/household/locations/$id"
+                params={{ id: location.id }}
+                aria-label={t('settings.locations.open', {
+                  name: location.name,
+                })}
+                // `underline-offset-2`, not 4: `truncate` clips the link to
+                // its line box (17.5 px), and a 4 px offset drew the line
+                // outside it, so no underline showed (measured 2026-12-07).
+                className="font-medium truncate underline underline-offset-2"
+              >
+                {location.name}
+              </Link>
+            ) : (
+              <span className="font-medium truncate">{location.name}</span>
+            )}
+            {isDefault && (
+              <span className="text-xs font-normal text-foreground-muted">
+                {t('settings.locations.defaultHint')}
               </span>
-              {location.myRole
-                ? t(`roles.location.${location.myRole}`)
-                : t('settings.locations.noAccess')}
-            </span>
-          )}
-          {showRoles && location.hasOrganizer === false && (
-            <span className="text-xs font-normal text-importance-destructive-foreground">
-              {t('settings.locations.noOrganizer')}
-            </span>
-          )}
-        </CardTitle>
+            )}
+            {showRoles && (
+              <span className="text-xs font-normal text-foreground-muted">
+                {/* Read as "Kitchen, Your role: Viewer", not "Kitchen Viewer". */}
+                <span className="sr-only">
+                  {t('settings.locations.yourRole')}{' '}
+                </span>
+                {location.myRole
+                  ? t(`roles.location.${location.myRole}`)
+                  : t('settings.locations.noAccess')}
+              </span>
+            )}
+            {showRoles && location.hasOrganizer === false && (
+              <span className="text-xs font-normal text-importance-destructive-foreground">
+                {t('settings.locations.noOrganizer')}
+              </span>
+            )}
+          </CardTitle>
+          <DescriptionLine text={location.description} className="pl-6" />
+        </div>
 
         {/* Delete — hidden for the default location, and without the
             household role to delete. The spacer has the size of the icon
@@ -295,7 +302,10 @@ export function LocationList({
         {activeLocation && (
           <div className="flex items-center gap-2 px-3 py-2 bg-background-surface border border-border rounded-md shadow-lg opacity-90">
             <GripVertical className="h-4 w-4 text-foreground-muted" />
-            <span className="text-sm font-medium">{activeLocation.name}</span>
+            <div className="min-w-0">
+              <span className="text-sm font-medium">{activeLocation.name}</span>
+              <DescriptionLine text={activeLocation.description} />
+            </div>
           </div>
         )}
       </DragOverlay>

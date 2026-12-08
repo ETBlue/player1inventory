@@ -227,3 +227,18 @@ export const ManagerWithPeopleLinks: Story = {
     ],
   },
 }
+
+// The description as a muted second line under the name (notes plan PR 6,
+// design D7). Office has one; the others have none, so no empty line.
+export const WithDescriptions: Story = {
+  args: {
+    locations: [
+      defaultLocation,
+      {
+        ...office,
+        description: 'Second floor, room 204. The fridge is shared.',
+      },
+      beachHouse,
+    ],
+  },
+}

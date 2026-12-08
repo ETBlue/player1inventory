@@ -11,6 +11,7 @@ const {
   RecipeAssignedMinusPending,
   TagAssignmentNoStock,
   InactiveNoStock,
+  WithDescription,
 } = composeStories(stories)
 
 describe('ItemCard assignment stories smoke tests', () => {
@@ -67,5 +68,20 @@ describe('ItemCard assignment stories smoke tests', () => {
     )
     expect(container.querySelectorAll('.opacity-80').length).toBe(0)
     expect(screen.queryByText('Inactive')).not.toBeInTheDocument()
+  })
+
+  it('WithDescription shows the description line under the name', async () => {
+    render(<WithDescription />)
+    expect(
+      await screen.findByText('Plain, no sugar. The 500 g tub.'),
+    ).toHaveClass('truncate')
+  })
+
+  it('TagChecked shows no description line (showDescription is off)', async () => {
+    render(<TagChecked />)
+    await waitFor(() =>
+      expect(screen.getByText('Yogurt (plain)')).toBeInTheDocument(),
+    )
+    expect(document.querySelector('[data-description-line]')).toBeNull()
   })
 })

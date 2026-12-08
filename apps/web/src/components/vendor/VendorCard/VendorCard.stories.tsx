@@ -91,3 +91,17 @@ export const ReadOnly: Story = {
     itemCount: 3,
   },
 }
+
+// The description as a muted second line (notes plan PR 6, design D7). A
+// long text is cut to one line; the full text is on the vendor page.
+export const WithDescription: Story = {
+  args: {
+    vendor: {
+      ...vendor,
+      description:
+        'Bulk buys only. Bring the member card.\nParking is behind the shop, next to the gas station.',
+    },
+    itemCount: 5,
+    onDelete: () => console.log('Delete Costco'),
+  },
+}

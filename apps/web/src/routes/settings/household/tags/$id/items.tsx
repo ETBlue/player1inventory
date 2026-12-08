@@ -292,6 +292,9 @@ function TagItemsTab() {
                     // location's stock (quantity, unit, bar, severity tint,
                     // inactive dimming).
                     showStock={false}
+                    // The description line, on the Settings Items tabs only (notes
+                    // plan PR 6, design D7)
+                    showDescription
                     vendors={vendorMap.get(item.id) ?? []}
                     recipes={recipeMap.get(item.id) ?? []}
                     onTagClick={handleTagClick}
