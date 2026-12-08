@@ -1,6 +1,6 @@
 # Brainstorming: descriptions and notes
 
-Date: 2026-12-07 (round 1 and the review), 2026-12-08 (round 2: the new model). Owner: ETBlue. Design: [`2026-12-07-notes-design.md`](2026-12-07-notes-design.md)
+Date: 2026-12-07 (round 1 and the review), 2026-12-08 (round 2: the new model; round 3: its review). Owner: ETBlue. Design: [`2026-12-07-notes-design.md`](2026-12-07-notes-design.md)
 (same folder).
 
 ## The request
@@ -107,7 +107,29 @@ the old N-ids above. In short:
 |---|---|
 | Two features in one design: **descriptions** (lasting text about a thing, Settings only) and **notes** (short messages for the people at a location, where they act only) | Answers 14 to 19 and the owner's words |
 | Descriptions: same view and edit rights as the name; no author, no time; shown in Settings lists as a muted second line and on the detail page | The owner's words, answer 15 |
-| `Item.note` becomes the item description, keeping its column and field name | The GraphQL field `note` is selected by deployed web bundles; keeping it needs no migration and no shim |
+| `Item.note` becomes the item description, keeping its column and field name | The GraphQL field `note` is selected by deployed web bundles; keeping it needs no migration and no shim. **Replaced on 2026-12-08 (round 3, answer 25):** the item gets a real `description` field |
 | Notes: location, location × vendor (= the cart note), location × shelf, location × recipe; participant+ writes; viewer reads | The owner's words, answers 16 to 18 |
 | Notes in a `LocationNote` table; descriptions in columns | Answer 23 (to confirm) |
 | Checkout "Clear the note" unchecked | Answer 19 |
+
+## Round 3 (2026-12-08): review of "Design: descriptions and notes"
+
+| # | Question (design section 15) | Owner's answer |
+|---|---|---|
+| 24 | Q1 storage, Q3 the 📝 button for participant+, Q4 tag descriptions, Q5 item descriptions in the Settings Items list only, Q6 no household description in local mode | **Yes** to all five, as proposed |
+| 25 | (Owner's own change) The item description kept the field name `note` (D4 of round 2) | "can we align the field name of item description with other entries? to avoid confusion in the future". So `Item` gets a real `description` column, GraphQL field, input field, Dexie field and backup key, like the other seven |
+| 26 | Q2: notes for "No vendor" (proposed: yes), "Unsorted" and "Not added to recipe" (proposed: none) | **Changed: "All with notes".** Each of the three gets one note per location, like any vendor, shelf or recipe |
+| 27 | The other main choices | Approved as written |
+
+### Decisions of round 3
+
+| Decision | Why |
+|---|---|
+| Storage confirmed: description columns, and the `LocationNote` table for notes (approach A replaced) | Answer 24 |
+| The 📝 button shows always for a participant or organizer, and for a viewer only when a note exists | Answer 24 (Q3) |
+| A tag's description shows on its own page; a tag type's under its heading on Settings › Tags | Answer 24 (Q4) |
+| The item description shows as a second line in the Settings Items list only | Answer 24 (Q5) |
+| No household description in local mode | Answer 24 (Q6) |
+| `Item.description` in three releases: release 1 adds the column with one backfill `UPDATE` from `note` and keeps `note` as a mirror (both written, `description` wins, the GraphQL `note` reads the same text); release 2 moves the web, Dexie (a new version copies and deletes `note`) and backups (import accepts both keys); release 3 drops `note` after a server log of its use has been silent for 7 days | Answer 25, made safe by the root `CLAUDE.md` rule *Changing the GraphQL schema* (deployed bundles select `Item.note`) and the *Catalog names* mirror pattern |
+| Target keys `vendor:none`, `shelf:none`, `recipe:none`. The No vendor cart and the Pantry "No vendor" view share `vendor:none`. The `recipe:none` note shows on the Pantry "Not added to recipe" view only: Cooking has no matching card | Answer 26 |
+| No open question is left | — |
