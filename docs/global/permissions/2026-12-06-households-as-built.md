@@ -326,8 +326,21 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > grep -c 'requireOwnRowIdsOrUnclaimed(ctx' apps/server/src/resolvers/import.resolver.ts      # 18
 > grep -c 'requireOwnLocationIdsOrUnclaimed(ctx' apps/server/src/resolvers/import.resolver.ts # 2
 > grep -c 'requireOwnItemStockRefs(ctx' apps/server/src/resolvers/import.resolver.ts          # 2
-> grep -c "await requireCatalogRole(ctx, 'manager')" apps/server/src/resolvers/import.resolver.ts  # 23 since H6a: the 22 above, plus recordImport
+> grep -c "await requireCatalogRole(ctx, 'manager')" apps/server/src/resolvers/import.resolver.ts  # 24 since notes PR 3 (23 since H6a: the 22 above, plus recordImport)
+> grep -c 'resolveLogLocations(ctx' apps/server/src/resolvers/import.resolver.ts               # 3 since notes PR 3: the 2 log mutations and importLocationNotes
 > ```
+>
+> **24 since notes plan PR 3 (2026-12-08).** Two more bulk import mutations,
+> `bulkCreateLocationNotes` and `bulkUpsertLocationNotes`
+> (`docs/global/notes/2026-12-08-notes-plan.md`, task 3.2). Both run ONE helper,
+> `importLocationNotes`, so the `requireCatalogRole` count above grows by one (23 → 24), not
+> two. `import-role-gate.resolver.test.ts` lists all 24. A note has no id of its own that the
+> file chooses (the key is `(locationId, targetKey)`), so it needs no row-id guard. Its
+> checks, in order: the role gate; every `updatedAt` is a time and every text is at most
+> 1000 code points (else `BAD_USER_INPUT` for the batch); `resolveLogLocations` (`participant`
+> at every location, in the target household, else `FORBIDDEN` for the batch); then per row,
+> SKIPPED when `parseNoteTarget` cannot read the key, when the vendor, shelf or recipe id is
+> not a row of the target household, or when the cleaned text is empty.
 >
 > **Six catalog mutations call it directly too — since 2026-11-04.** `updateVendor` and `deleteVendor` in `vendor.resolver.ts`; `updateTagType`, `deleteTagType`, `updateTag` and `deleteTag` in `tag.resolver.ts`. Before that date they wrote with `where: { id }` alone, so any signed-in user who knew another account's id could rename or delete the row. See `docs/global/bugs/2026-11-04-bug-unscoped-catalog-writes.md`. (This said seven until households H3a task 3.7, when `createTag` and `updateTag`'s `typeId` / `parentId` checks moved to `requireCatalogIds`, with the same three answers.) What each does with the three answers:
 >
@@ -364,6 +377,7 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 > | `cartId` | both cart item mutations | the cart must be at a location of the TARGET household where the caller is `participant` or higher (the target only since H4 task E.3, any household before; by location role since H3b task B.7; by `Cart.userId` before task B.3) | the row is skipped, a viewer's included (until task B.7 a viewer got `FORBIDDEN` for the whole batch) |
 > | `itemId` | both cart item mutations | the target household, which is the cart's household since H4 task E.3 (the household of the CART's location since 3.9) | the row is skipped |
 > | `itemIds` and the tag, vendor and recipe ids in `filterConfig` | both shelf mutations, since 3.9 | see below | that id is dropped; the shelf lands |
+> | the vendor, shelf or recipe id in `targetKey` | both note mutations, since notes PR 3 | the target household (one scoped read per kind; NOT `requireCatalogIds`, which would refuse another household's id) | the note is skipped |
 >
 > **The shelf rule is different from the others.** Only an id that is a row of ANOTHER household is dropped. An id no row holds is KEPT, the same as `createShelf`'s `missing: 'allow'`. The reason: on `replace` the web client writes new shelves in its first pass, and rows that conflict with a cloud row by name only in its second pass, so a shelf names rows that do not exist yet. Task 3.9 first dropped those ids too; `03e32094` fixed it. So for shelves a stranger's id and a free id give different answers, which `requireOwnRowOrUnclaimed` also does; the ids are `cuid()` or `crypto.randomUUID()`, unless a hand-edited file chose them.
 >

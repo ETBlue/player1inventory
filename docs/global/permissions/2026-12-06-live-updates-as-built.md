@@ -29,7 +29,7 @@
 > | `LOG` | location | `addInventoryLog`, `checkout`, `consumeRecipes`, `upsertItemStock` (only when it wrote a stock count row, since 2026-11-25), `bulkUpdateItems` (only when an amount write wrote a stock count row, since bulk edit polish PR A), log imports, `deleteItem` | `ItemLogs`, `InventoryLogCountByItem`, `LastPurchaseDates` |
 > | `LOCATION` | household (`locationId: null`) | the location mutations and imports (not `reorderLocations` since H7b: the order is personal), `clearAllData`, `deleteAllLocations` (H6a), the household and member mutations (H5b, H5c), the four offer writes and the `user.deleted` hand-over (H6b) | **every active query** (`'all'`) |
 > | `CATALOG` | household (`locationId: null`) | every catalog mutation and import, `renameHousehold`, `setStockFreshDays` (MCP plan PR 1c), `clearAllData` | `PantryData` and the 15 catalog queries |
-> | `NOTE` | location | `setLocationNote`; `checkout` only when `clearNoteUpdatedAt` deleted the cart note; `deleteVendor`, `deleteShelf`, `deleteRecipe` at each location that held a note of the row (read before the delete; the notes go by cascade) (notes plan PR 2) | nothing yet: `QUERIES_BY_KIND.NOTE` is `[]` until notes PR 5 adds `LocationNotes`. NOT in `DATA_KINDS`: a note does not move `Location.dataUpdatedAt` |
+> | `NOTE` | location | `setLocationNote`; `bulkCreateLocationNotes` and `bulkUpsertLocationNotes` at each location written, in `finally` (notes plan PR 3); `checkout` only when `clearNoteUpdatedAt` deleted the cart note; `deleteVendor`, `deleteShelf`, `deleteRecipe` at each location that held a note of the row (read before the delete; the notes go by cascade) (notes plan PR 2) | nothing yet: `QUERIES_BY_KIND.NOTE` is `[]` until notes PR 5 adds `LocationNotes`. NOT in `DATA_KINDS`: a note does not move `Location.dataUpdatedAt` |
 >
 > **Why `LOCATION` and `CATALOG` are household-level:** a deleted location cannot pass
 > `requireLocationRole`, so a location-level event about a delete would never be delivered.
@@ -66,10 +66,12 @@
 >
 > **Every `Mutation` field must be in one of two lists** in
 > `apps/server/src/resolvers/live-publish.guard.test.ts`: `publishes` (with its kinds) or
-> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 91
-> fields, 82 in `publishes` and 9 in `publishesNothing` (measured 2026-12-08 on
+> `publishesNothing` (with a reason). A new mutation in no list fails the test. Today: 93
+> fields, 84 in `publishes` and 9 in `publishesNothing` (measured 2026-12-08 on
+> `feature/notes-3-imports`: notes plan PR 3 added `bulkCreateLocationNotes` and
+> `bulkUpsertLocationNotes`, both `['NOTE']`). Before it: 91, 82 and 9 (measured 2026-12-08 on
 > `feature/notes-2-location-notes`: notes plan PR 2 added `setLocationNote` with `['NOTE']`,
-> and `checkout` gained `NOTE` in its list). Before it: 90, 81 and 9 (measured 2026-12-07 on
+> and `checkout` gained `NOTE` in its list). Before that: 90, 81 and 9 (measured 2026-12-07 on
 > `feature/mcp-2a-access-tokens`; the guard test reads the schema and failed with
 > `expected 88 to be 90` until the two entries were added). MCP plan PR 2a added two to
 > `publishesNothing`: `createAccessToken` and `revokeAccessToken`, with the reason "a

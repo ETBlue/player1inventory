@@ -175,7 +175,8 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
 - `removeItemFromLocation` needs `organizer`. `bulkUpdateItems` asks `member` for a call
   with ONLY location fields (the five `stock` keys); any catalog field asks `manager`; the
   `stock` location always asks `participant`.
-- Imports: all 22 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`;
+- Imports: all 24 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
+  (22, plus the two note imports of notes PR 3);
   `clearAllData` asks `owner`. The target household is the household the person acts in;
   there is no household argument (decision T71). `importCheck` is a convenience, not a
   guard (T2). An attached id that does not resolve is SKIPPED, not refused; a shelf drops
@@ -282,7 +283,13 @@ race loses with `NOTE_CHANGED` instead of overwriting. `checkout(clearNoteUpdate
 the cart note only when its `updatedAt` still matches. `deleteVendor`, `deleteShelf` and
 `deleteRecipe` publish `NOTE` where their notes were (read before the delete: the notes go by
 cascade). A stored key `parseNoteTarget` cannot read makes `LocationNote.kind` throw, so
-imports must check keys first. Tests use the shared fake
+imports must check keys first. The imports (notes PR 3): `bulkCreateLocationNotes` (skip a
+taken key) and `bulkUpsertLocationNotes` (replace it) ask `manager`, then `participant` at
+every location in the target household; a key `parseNoteTarget` cannot read, or a target
+that is not a row of the target household, is SKIPPED; the file's `updatedAt` is kept and
+the author is the caller. The seven import inputs with a description take an optional
+`description` (absent keeps on upsert; over 1000 refuses the batch, except for items, D5).
+Tests use the shared fake
 `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
 
 ## Live updates (cloud)
