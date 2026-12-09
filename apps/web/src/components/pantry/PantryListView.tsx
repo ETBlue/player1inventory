@@ -339,8 +339,9 @@ export function PantryListView() {
             />
           ) : undefined
         }
-        // The open notes panel, between row 1 and row 2 (design 10.3, T12)
-        note={notes.panel}
+        // The open notes panel lies over the list, right under row 1: it
+        // does not push the list down (follow-ups after #570)
+        overlay={notes.panel}
         row2={
           <ItemListToolbar
             variant="row2"

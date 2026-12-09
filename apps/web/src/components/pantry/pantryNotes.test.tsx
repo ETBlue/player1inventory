@@ -191,7 +191,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     const headings = within(panel)
       .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent)
-    expect(headings).toEqual(['Location note', 'Note for Costco here'])
+    expect(headings).toEqual(['Note for My Home', 'Note for Costco at My Home'])
     expect(within(panel).getByText('Home note')).toBeInTheDocument()
     expect(within(panel).getByText('Costco at home')).toBeInTheDocument()
     expect(within(panel).queryByText('Costco at cabin')).toBeNull()
@@ -212,7 +212,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     const { panel } = await openNotes()
     expect(
       within(panel).getByRole('heading', {
-        name: 'Note for items with no vendor here',
+        name: 'Note for items with no vendor at My Home',
       }),
     ).toBeInTheDocument()
     expect(within(panel).getByText('No vendor at home')).toBeInTheDocument()
@@ -247,7 +247,9 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
 
     const { panel } = await openNotes()
     expect(
-      within(panel).getByRole('heading', { name: 'Note for Fridge here' }),
+      within(panel).getByRole('heading', {
+        name: 'Note for Fridge at My Home',
+      }),
     ).toBeInTheDocument()
     expect(within(panel).getByText('Fridge at home')).toBeInTheDocument()
     expect(within(panel).queryByText('Fridge at cabin')).toBeNull()
@@ -308,9 +310,37 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
 
     // Then the button says "new" until the panel opens
     const { user } = await openNotes('Notes, new')
-    await user.click(screen.getByRole('button', { name: 'Close notes' }))
+    // The button toggles: pressing it again closes the panel
+    await user.click(screen.getByRole('button', { name: 'Notes' }))
+    expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Notes' })).toBeInTheDocument()
     expect(localStorage.getItem(NOTES_SEEN_KEY)).toContain(`${HOME}|location`)
+  })
+
+  it('user can close the notes with the top bar button, and the list does not move while they are open', async () => {
+    // Given a note at My Home
+    await stockItem('Milk')
+    await note(HOME, { kind: 'location' }, 'Fridge is full')
+    await markAllSeen()
+    renderAt('/')
+
+    // When the user opens the notes from the top bar
+    const { user, panel } = await openNotes('Notes')
+    const button = screen.getByRole('button', { name: 'Notes' })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveAttribute('aria-controls', panel.id)
+
+    // Then the panel lies over the list: it is outside the flow, and the
+    // list behind it is inert, so nothing behind it takes a click or a Tab
+    expect(panel).toHaveAttribute('data-notes-placement', 'overlay')
+    const milk = screen.getByText('Milk')
+    expect(milk.closest('[inert]')).not.toBeNull()
+
+    // And pressing the button again closes it, and the list is usable again
+    await user.click(button)
+    expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Milk').closest('[inert]')).toBeNull()
   })
 
   it('location viewer reads the note but has no Edit', async () => {

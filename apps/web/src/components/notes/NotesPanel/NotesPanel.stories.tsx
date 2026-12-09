@@ -10,6 +10,27 @@ const meta = {
   title: 'Components/Notes/NotesPanel',
   component: NotesPanel,
   parameters: { layout: 'fullscreen' },
+  // A page like the app's: a top bar, then the panel, then the list. The
+  // top bar panel (`overlay`) lies over the list and makes it inert.
+  decorators: [
+    (Story) => (
+      <main className="h-[600px] [container-type:size] overflow-hidden bg-background-base">
+        <div className="flex items-center gap-2 border-b-2 border-accessory-default bg-background-surface px-3 py-2">
+          <span className="flex-1 text-sm">Top bar</span>
+        </div>
+        <Story />
+        <ul className="space-y-px">
+          {['Apples', 'Bread', 'Butter', 'Coffee', 'Eggs', 'Milk'].map(
+            (name) => (
+              <li key={name} className="bg-background-surface px-4 py-3">
+                {name}
+              </li>
+            ),
+          )}
+        </ul>
+      </main>
+    ),
+  ],
   args: {
     id: 'notes-panel',
     canEdit: true,
@@ -17,7 +38,7 @@ const meta = {
     entries: [
       {
         key: 'location',
-        heading: <NoteHeading target={{ kind: 'location' }} />,
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
         onSave: save,
       },
     ],
@@ -36,7 +57,7 @@ export const OneNote: Story = {
     entries: [
       {
         key: 'location',
-        heading: <NoteHeading target={{ kind: 'location' }} />,
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
         note: locationNote,
         onSave: save,
       },
@@ -50,7 +71,7 @@ export const TwoNotes: Story = {
     entries: [
       {
         key: 'location',
-        heading: <NoteHeading target={{ kind: 'location' }} />,
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
         note: locationNote,
         onSave: save,
       },
@@ -60,6 +81,7 @@ export const TwoNotes: Story = {
           <NoteHeading
             target={{ kind: 'vendor', id: 'vendor-costco' }}
             name="Costco"
+            location="Home"
           />
         ),
         note: vendorNote,
@@ -77,7 +99,7 @@ export const Viewer: Story = {
     entries: [
       {
         key: 'location',
-        heading: <NoteHeading target={{ kind: 'location' }} />,
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
       },
       {
         key: 'vendor:vendor-costco',
@@ -85,6 +107,7 @@ export const Viewer: Story = {
           <NoteHeading
             target={{ kind: 'vendor', id: 'vendor-costco' }}
             name="Costco"
+            location="Home"
           />
         ),
         note: vendorNote,
@@ -99,8 +122,31 @@ export const LongNote: Story = {
     entries: [
       {
         key: 'location',
-        heading: <NoteHeading target={{ kind: 'location' }} />,
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
         note: longNote,
+        onSave: save,
+      },
+    ],
+  },
+}
+
+// Opened from a list item (a Cooking recipe card): in the flow, so it pushes
+// the list down. No dimmed page, nothing inert
+export const InList: Story = {
+  args: {
+    placement: 'inline',
+    title: 'Notes for Curry',
+    entries: [
+      {
+        key: 'recipe:curry',
+        heading: (
+          <NoteHeading
+            target={{ kind: 'recipe', id: 'curry' }}
+            name="curry"
+            location="Home"
+          />
+        ),
+        note: locationNote,
         onSave: save,
       },
     ],

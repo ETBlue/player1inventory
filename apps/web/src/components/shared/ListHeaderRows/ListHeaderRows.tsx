@@ -29,6 +29,13 @@ interface ListHeaderRowsProps
    */
   note?: ReactNode
   /**
+   * Something that lies OVER the page right under row 1 (or the Select mode
+   * bar), and takes no room in the flow: the notes panel opened from the top
+   * bar (`NotesPanel`, placement `overlay`). No line is drawn for it, so
+   * nothing under it moves when it opens.
+   */
+  overlay?: ReactNode
+  /**
    * Row 2: the list controls (`ItemListToolbar` with `variant="row2"`), plus
    * its filter and search rows. No background and no border of its own.
    */
@@ -66,6 +73,7 @@ export function ListHeaderRows({
   selectBar,
   title,
   note,
+  overlay,
   row2,
   selectAll,
   sticky = false,
@@ -88,6 +96,7 @@ export function ListHeaderRows({
       ) : (
         row1 !== undefined && <Toolbar>{row1}</Toolbar>
       )}
+      {overlay}
       {note && (
         <>
           {note}

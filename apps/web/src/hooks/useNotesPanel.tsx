@@ -34,6 +34,13 @@ export interface NotesPanelOptions {
   placeName?: string
   /** The region's name and heading. Default "Notes". */
   title?: string
+  /**
+   * `overlay` (default): a panel opened from the top bar; it lies over the
+   * page and does not push it down. `inline`: a panel opened from a list
+   * item (a Cooking recipe card); it pushes the content below it down.
+   * See `NotesPanel`.
+   */
+  placement?: 'overlay' | 'inline'
 }
 
 export interface NotesPanelParts {
@@ -146,6 +153,7 @@ export function useNotesPanel(
         returnFocusRef={buttonRef}
         onClose={() => setOpenAt(null)}
         {...(options.title !== undefined ? { title: options.title } : {})}
+        {...(options.placement ? { placement: options.placement } : {})}
         entries={entries.map((e) => ({
           key: e.key,
           heading: e.place.heading,

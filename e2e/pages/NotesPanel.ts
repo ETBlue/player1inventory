@@ -4,7 +4,9 @@ import { expect, type Locator, type Page } from '@playwright/test'
 // apps/web/src/components/notes/: NotesButton (aria-label "Notes",
 // "Notes, new", "Notes for {name}"), NotesPanel (a region named "Notes" or
 // "Notes for {name}"), NoteCard (an <article> named by its h3 heading),
-// NoteEditor (a <textarea> labelled "Add a note" / "Edit note").
+// NoteEditor (a <textarea> labelled "Add a note" / "Edit note", the label
+// for screen readers only). The panel has no heading row and no close
+// button: the notes button toggles it, and Escape closes it.
 export class NotesPanel {
   constructor(readonly page: Page) {}
 
@@ -56,8 +58,22 @@ export class NotesPanel {
     await expect(card.getByText(text)).toBeVisible()
   }
 
+  /** The button that opened `region` (it names the region in `aria-controls`). */
+  async toggleFor(region: Locator): Promise<Locator> {
+    // NotesButton.tsx: aria-controls={panel id} while the panel is open
+    const id = await region.getAttribute('id')
+    if (!id) throw new Error('the notes panel has no id')
+    return this.page.locator(`button[aria-controls="${id}"]`)
+  }
+
+  /**
+   * Close the panel the way a person does: press the notes button again.
+   * The panel has no close button since the follow-ups after #570.
+   */
   async close(region: Locator) {
-    await region.getByRole('button', { name: 'Close notes' }).click()
+    const button = await this.toggleFor(region)
+    await button.click()
     await expect(region).toBeHidden()
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
   }
 }

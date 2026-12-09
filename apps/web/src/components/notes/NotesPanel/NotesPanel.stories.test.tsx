@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NotesPanel.stories'
 
-const { NoNoteParticipant, OneNote, TwoNotes, Viewer, LongNote } =
+const { NoNoteParticipant, OneNote, TwoNotes, Viewer, LongNote, InList } =
   composeStories(stories)
 
 describe('NotesPanel stories smoke tests', () => {
@@ -15,9 +15,11 @@ describe('NotesPanel stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('OneNote shows the location note', () => {
+  it('OneNote shows the location note, over the list', () => {
     render(<OneNote />)
     expect(screen.getByText(/freezer door/)).toBeInTheDocument()
+    // The list behind the top bar panel is inert
+    expect(screen.getByText('Apples').closest('ul')).toHaveAttribute('inert')
   })
 
   it('TwoNotes puts the location note first', () => {
@@ -25,13 +27,13 @@ describe('NotesPanel stories smoke tests', () => {
     const headings = screen
       .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent)
-    expect(headings).toEqual(['Location note', 'Note for Costco here'])
+    expect(headings).toEqual(['Note for Home', 'Note for Costco at Home'])
   })
 
   it('Viewer shows only the note that exists, and the read-only line', () => {
     render(<Viewer />)
     expect(screen.getByText(/big bags/)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Location note' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Note for Home' })).toBeNull()
     expect(
       screen.getByText('You can read this note, but not change it.'),
     ).toBeInTheDocument()
@@ -41,6 +43,17 @@ describe('NotesPanel stories smoke tests', () => {
     render(<LongNote />)
     expect(screen.getByRole('region', { name: 'Notes' })).toHaveClass(
       'overflow-y-auto',
+    )
+  })
+
+  it('InList is in the list: no dimmed page, nothing inert', () => {
+    render(<InList />)
+    expect(
+      screen.getByRole('region', { name: 'Notes for Curry' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('notes-backdrop')).toBeNull()
+    expect(screen.getByText('Apples').closest('ul')).not.toHaveAttribute(
+      'inert',
     )
   })
 })
