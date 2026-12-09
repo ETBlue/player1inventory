@@ -31,6 +31,7 @@ import {
   useTagTypes,
 } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import {
   useAppLanguage,
   useDisplayName,
@@ -155,6 +156,7 @@ export function NewItemDialog({
   context,
 }: NewItemDialogProps) {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const displayName = useDisplayName()
   const language = useAppLanguage()
   const navigate = useNavigate()
@@ -1026,7 +1028,9 @@ export function NewItemDialog({
                             <Check className="h-3 w-3" />
                             {createOnly
                               ? t('items.addDialog.alreadyInCatalog')
-                              : t('items.addDialog.alreadyStocked')}
+                              : t('items.addDialog.alreadyStocked', {
+                                  location: locationName,
+                                })}
                           </span>
                         )}
                       </div>

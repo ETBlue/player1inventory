@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useActiveLocation } from './useActiveLocation'
+import { useActiveLocationName } from './useActiveLocationName'
 import { usePermissions } from './usePermissions'
 
 /**
@@ -51,12 +52,13 @@ export function useCreateHere(): {
   const { t } = useTranslation()
   const { canEditCatalog, roleKnown } = usePermissions()
   const { canEditHere, isViewerHere } = useActiveLocationRights()
+  const locationName = useActiveLocationName()
 
   const createReadOnlyNote =
     roleKnown && !canEditCatalog
       ? t('items.createReadOnly')
       : isViewerHere
-        ? t('common.locationViewOnly')
+        ? t('common.locationViewOnly', { location: locationName })
         : undefined
 
   return { canCreate: canEditCatalog && canEditHere, createReadOnlyNote }

@@ -23,7 +23,7 @@ import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import { TagColor } from '@/types'
 
-const divider = () => screen.getByText(/not stocked at this location/i)
+const divider = () => screen.getByText(/not stocked at My Home/i)
 
 const isBefore = (a: Element, b: Element) =>
   !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -1912,9 +1912,7 @@ describe('Use (Cooking) Page', () => {
     // Then the unavailable item shows an "unavailable" note
     await waitFor(() => {
       expect(screen.getByText('Saffron')).toBeInTheDocument()
-      expect(
-        screen.getByText(/not stocked in this location/i),
-      ).toBeInTheDocument()
+      expect(screen.getByText(/not stocked at My Home/i)).toBeInTheDocument()
     })
     expect(router).toBeDefined()
   })
@@ -1995,7 +1993,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then the card reports 2 of the 3 items as stocked here
     await waitFor(() => {
-      expect(screen.getByText('2 / 3 at this location')).toBeInTheDocument()
+      expect(screen.getByText('2 / 3 at My Home')).toBeInTheDocument()
     })
   })
 
@@ -2016,7 +2014,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then the card reports none stocked here and its checkbox is disabled
     await waitFor(() => {
-      expect(screen.getByText('0 / 2 at this location')).toBeInTheDocument()
+      expect(screen.getByText('0 / 2 at My Home')).toBeInTheDocument()
     })
     expect(screen.getByLabelText('Thai Curry')).toBeDisabled()
 
@@ -2061,7 +2059,7 @@ describe('Use (Cooking) Page', () => {
     expect(describedBy).toBeTruthy()
     const description = document.getElementById(describedBy as string)
     expect(description).not.toBeNull()
-    expect(description).toHaveTextContent('0 / 2 at this location')
+    expect(description).toHaveTextContent('0 / 2 at My Home')
 
     // And each recipe carries its own description id
     const pastaDescribedBy = screen
@@ -2071,7 +2069,7 @@ describe('Use (Cooking) Page', () => {
     expect(pastaDescribedBy).not.toBe(describedBy)
     expect(
       document.getElementById(pastaDescribedBy as string),
-    ).toHaveTextContent('1 / 1 at this location')
+    ).toHaveTextContent('1 / 1 at My Home')
   })
 
   it('recipe card counts empty and low stock among the items stocked here', async () => {
@@ -2128,7 +2126,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then 5 of the 6 items are stocked here, with one empty and one low stock
     await waitFor(() => {
-      expect(screen.getByText('5 / 6 at this location')).toBeInTheDocument()
+      expect(screen.getByText('5 / 6 at My Home')).toBeInTheDocument()
     })
     expect(screen.getByText('1 empty')).toBeInTheDocument()
     expect(screen.getByText('1 low stock')).toBeInTheDocument()
@@ -2166,7 +2164,7 @@ describe('Use (Cooking) Page', () => {
     // remounted when it moves between sections, so an element captured earlier
     // can already be detached.
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('2 not stocked at this location'),
+      expect(divider()).toHaveTextContent('2 not stocked at My Home'),
     )
 
     // Then the two recipes stocked here sit above the divider...
@@ -2178,7 +2176,7 @@ describe('Use (Cooking) Page', () => {
     expect(isBefore(divider(), screen.getByLabelText('Ramen'))).toBe(true)
 
     // And the divider counts exactly the below-the-line recipes
-    expect(divider()).toHaveTextContent('2 not stocked at this location')
+    expect(divider()).toHaveTextContent('2 not stocked at My Home')
   })
 
   it('user sees no divider when every recipe has something stocked here', async () => {
@@ -2203,7 +2201,7 @@ describe('Use (Cooking) Page', () => {
     // divider is briefly present while the item query is still pending)
     await waitFor(() =>
       expect(
-        screen.queryByText(/not stocked at this location/i),
+        screen.queryByText(/not stocked at My Home/i),
       ).not.toBeInTheDocument(),
     )
   })
@@ -2235,7 +2233,7 @@ describe('Use (Cooking) Page', () => {
     // When the list is sorted by name ascending
     renderPageWithUrl('/cooking?sort=name&dir=asc')
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('2 not stocked at this location'),
+      expect(divider()).toHaveTextContent('2 not stocked at My Home'),
     )
 
     // Then each section is alphabetised on its own — the partition groups but
@@ -2279,7 +2277,7 @@ describe('Use (Cooking) Page', () => {
 
     renderPage()
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('1 not stocked at this location'),
+      expect(divider()).toHaveTextContent('1 not stocked at My Home'),
     )
 
     // Then it sits below the divider...
@@ -2291,7 +2289,7 @@ describe('Use (Cooking) Page', () => {
     const describedBy = curry.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
     expect(document.getElementById(describedBy as string)).toHaveTextContent(
-      '0 / 2 at this location',
+      '0 / 2 at My Home',
     )
   })
 
@@ -2319,7 +2317,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then only the availability clause is shown
     await waitFor(() => {
-      expect(screen.getByText('2 / 2 at this location')).toBeInTheDocument()
+      expect(screen.getByText('2 / 2 at My Home')).toBeInTheDocument()
     })
     expect(screen.queryByText(/empty/)).not.toBeInTheDocument()
     expect(screen.queryByText(/low stock/)).not.toBeInTheDocument()
@@ -2373,7 +2371,7 @@ describe('Use (Cooking) Page', () => {
       expect(await screen.findByText('Tea Leaves')).toBeInTheDocument()
       expect(screen.queryByText('Cup')).not.toBeInTheDocument()
       // And the counts leave the non-consumable item out
-      expect(screen.getByText('1 / 1 at this location')).toBeInTheDocument()
+      expect(screen.getByText('1 / 1 at My Home')).toBeInTheDocument()
     })
 
     it('user cooks a recipe with a non-consumable item and only the consumable item is used', async () => {
@@ -2431,7 +2429,7 @@ describe('Use (Cooking) Page', () => {
       // And the user has checked the recipe, with both items
       await user.click(await screen.findByLabelText('Tea'))
       await waitFor(() =>
-        expect(screen.getByText('2 / 2 at this location')).toBeInTheDocument(),
+        expect(screen.getByText('2 / 2 at My Home')).toBeInTheDocument(),
       )
 
       // When the Cup turns non-consumable (another tab, or a live update)
@@ -2440,7 +2438,7 @@ describe('Use (Cooking) Page', () => {
         await queryClient.invalidateQueries()
       })
       await waitFor(() =>
-        expect(screen.getByText('1 / 1 at this location')).toBeInTheDocument(),
+        expect(screen.getByText('1 / 1 at My Home')).toBeInTheDocument(),
       )
 
       // And the user confirms Done
@@ -2471,7 +2469,7 @@ describe('Use (Cooking) Page', () => {
       await waitFor(() => {
         expect(screen.getByLabelText('Table Setting')).toBeDisabled()
       })
-      expect(screen.getByText('0 / 0 at this location')).toBeInTheDocument()
+      expect(screen.getByText('0 / 0 at My Home')).toBeInTheDocument()
     })
   })
 })

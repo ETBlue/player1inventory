@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ActiveHereSwitch } from './ActiveHereSwitch'
 
 const HINT =
-  'Off: the item shows as inactive at this location. Its target and refill stay.'
+  'Off: the item shows as inactive at my Garage. Its target and refill stay.'
 
 describe('ActiveHereSwitch', () => {
   it('user sees "Mixed" after the label, and hears it as the switch description', () => {
@@ -11,6 +11,7 @@ describe('ActiveHereSwitch', () => {
     render(
       <ActiveHereSwitch
         id="isActive"
+        locationName="my Garage"
         checked={false}
         onCheckedChange={vi.fn()}
         mixed
@@ -20,7 +21,7 @@ describe('ActiveHereSwitch', () => {
     // Then "Mixed" is visible text, linked to the switch
     expect(screen.getByText('Mixed')).toBeInTheDocument()
     const control = screen.getByRole('switch', {
-      name: 'Active at this location',
+      name: 'Active at my Garage',
     })
     expect(control).toHaveAccessibleDescription('Mixed')
   })
@@ -29,6 +30,7 @@ describe('ActiveHereSwitch', () => {
     render(
       <ActiveHereSwitch
         id="isActive"
+        locationName="my Garage"
         checked={false}
         onCheckedChange={vi.fn()}
         showHint
@@ -36,15 +38,22 @@ describe('ActiveHereSwitch', () => {
       />,
     )
     expect(
-      screen.getByRole('switch', { name: 'Active at this location' }),
+      screen.getByRole('switch', { name: 'Active at my Garage' }),
     ).toHaveAccessibleDescription(`${HINT} Mixed`)
   })
 
   it('user sees no "Mixed" without the prop', () => {
-    render(<ActiveHereSwitch id="isActive" checked onCheckedChange={vi.fn()} />)
+    render(
+      <ActiveHereSwitch
+        id="isActive"
+        locationName="my Garage"
+        checked
+        onCheckedChange={vi.fn()}
+      />,
+    )
     expect(screen.queryByText('Mixed')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('switch', { name: 'Active at this location' }),
+      screen.getByRole('switch', { name: 'Active at my Garage' }),
     ).not.toHaveAccessibleDescription()
   })
 })

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { Button } from '@/components/ui/button'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import type { PantryItem } from '@/types'
 
@@ -90,6 +91,7 @@ export function ItemSearchTail(props: ItemSearchTailProps) {
     notStockedHereReadOnly,
   } = props
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const displayName = useDisplayName()
 
   if (!hasVisibleTail(props)) return null
@@ -174,7 +176,10 @@ export function ItemSearchTail(props: ItemSearchTailProps) {
       {(notStockedHereAction || showNotStockedHereReadOnly) && (
         <>
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: notStockedHereItems.length })}
+            {t('common.notStockedHere', {
+              count: notStockedHereItems.length,
+              location: locationName,
+            })}
           </ListSectionDivider>
           {notStockedHereItems.map((item) =>
             renderRow(

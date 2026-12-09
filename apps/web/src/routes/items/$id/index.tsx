@@ -529,7 +529,7 @@ function ItemInfoTab() {
               errors={editErrors}
               lockedLocationIds={lockedLocationIds}
               {...(lockedReason
-                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                ? { lockedNoteKey: CONVERSION_LOCK_NOTE_KEY[lockedReason] }
                 : {})}
             />
           )}

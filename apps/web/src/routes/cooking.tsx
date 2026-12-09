@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useItems, useTags, useTagTypes } from '@/hooks'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -101,6 +102,7 @@ function CookingRoute() {
 
 function CookingPage() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   // The location note (notes design 10.3): the button in row 1, the panel in
   // the header's note slot
   const notes = useNotesPanel([
@@ -736,6 +738,7 @@ function CookingPage() {
                       {t('cooking.recipe.availableHere', {
                         count: availableRecipeItems.length,
                         total: totalItemCount,
+                        location: locationName,
                       })}
                     </span>
                     {emptyCount > 0 && (
@@ -833,7 +836,9 @@ function CookingPage() {
                     </div>
                     {!available && (
                       <p className="px-4 pb-1 text-xs text-foreground-muted">
-                        {t('cooking.recipe.unavailable')}
+                        {t('cooking.recipe.unavailable', {
+                          location: locationName,
+                        })}
                       </p>
                     )}
                   </div>
@@ -909,7 +914,7 @@ function CookingPage() {
           isViewerHere && (
             <ReadOnlyNote
               id={viewOnlyNoteId}
-              text={t('common.locationViewOnly')}
+              text={t('common.locationViewOnly', { location: locationName })}
             />
           )
         }
@@ -990,6 +995,7 @@ function CookingPage() {
               <ListSectionDivider>
                 {t('common.notStockedHere', {
                   count: unstockedRecipes.length,
+                  location: locationName,
                 })}
               </ListSectionDivider>
             )}

@@ -125,7 +125,7 @@ describe('Item detail stock tab stories smoke tests', () => {
       await screen.findByRole('spinbutton', { name: /target quantity/i }),
     ).toHaveValue(4)
     expect(
-      screen.getByRole('switch', { name: 'Active at this location' }),
+      screen.getByRole('switch', { name: 'Active at My Home' }),
     ).not.toBeChecked()
   })
 
@@ -187,11 +187,9 @@ describe('Item detail stock tab stories smoke tests', () => {
     await user.click(await screen.findByRole('tab', { name: 'Cabin' }))
 
     expect(
-      await screen.findByRole('button', { name: /add to location/i }),
+      await screen.findByRole('button', { name: /^add to /i }),
     ).toBeInTheDocument()
-    expect(
-      await screen.findByText(/not stocked at this location/i),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/not stocked at Cabin/i)).toBeInTheDocument()
   })
 
   it('RemoveFromLocationConfirmation opens a dialog naming the item and the location', async () => {
@@ -201,7 +199,7 @@ describe('Item detail stock tab stories smoke tests', () => {
     await screen.findByLabelText(/^packed/i)
     await user.click(await screen.findByRole('tab', { name: 'Cabin' }))
     await user.click(
-      await screen.findByRole('button', { name: /remove from location/i }),
+      await screen.findByRole('button', { name: /^remove from /i }),
     )
 
     const dialog = await screen.findByRole('alertdialog')
@@ -237,14 +235,14 @@ describe('Item detail stock tab stories smoke tests', () => {
       })
       expect(within(tablist).getAllByRole('tab')).toHaveLength(2)
       expect(
-        await screen.findByRole('button', { name: /add to location/i }),
+        await screen.findByRole('button', { name: /^add to /i }),
       ).toBeInTheDocument()
 
       await user.click(screen.getByRole('tab', { name: 'Cloud Garage' }))
 
       expect(await screen.findByLabelText(/^packed/i)).toHaveValue(2)
       expect(
-        screen.getByRole('button', { name: /remove from location/i }),
+        screen.getByRole('button', { name: /^remove from /i }),
       ).toBeInTheDocument()
     })
   })

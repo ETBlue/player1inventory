@@ -42,7 +42,7 @@ describe('QuickUpdateDialog — rendering', () => {
   it('shows the location scope above the stock numbers', () => {
     render(<Default />)
     expect(
-      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+      screen.getByRole('heading', { name: 'At Home only' }),
     ).toBeInTheDocument()
   })
 
@@ -261,7 +261,7 @@ describe('QuickUpdateDialog — stock settings row', () => {
   it('InactiveWithTarget shows the Active here switch off and the target kept', () => {
     render(<InactiveWithTarget />)
     expect(
-      screen.getByRole('switch', { name: 'Active at this location' }),
+      screen.getByRole('switch', { name: 'Active at Home' }),
     ).not.toBeChecked()
     expect(
       screen.getByRole('spinbutton', { name: 'Target quantity (gallon)' }),
@@ -270,9 +270,7 @@ describe('QuickUpdateDialog — stock settings row', () => {
 
   it('Default shows the Active here switch on', () => {
     render(<Default />)
-    expect(
-      screen.getByRole('switch', { name: 'Active at this location' }),
-    ).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Active at Home' })).toBeChecked()
   })
 
   it('hints explain what each stock setting does', () => {
@@ -491,9 +489,7 @@ describe('QuickUpdateDialog — confirm stories', () => {
       }),
     ).not.toBeInTheDocument()
     expect(
-      within(confirm).getByText(
-        'You can view this location, but not change it.',
-      ),
+      within(confirm).getByText('You can view my Garage, but not change it.'),
     ).toBeInTheDocument()
     expect(
       within(confirm).getByRole('button', { name: 'Apply' }),

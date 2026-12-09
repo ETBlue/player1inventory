@@ -614,7 +614,7 @@ test.describe('household ownership', () => {
     await expect(
       people
         .main()
-        .getByText('Nobody has a role at this location yet.', { exact: true }),
+        .getByText('Nobody has a role at Garage yet.', { exact: true }),
     ).toBeVisible()
     await expect(people.personRow(BEN_NAME)).toHaveCount(0)
     // The owner still owns the household: BEN was a member

@@ -94,7 +94,7 @@ describe('BulkEditDialog', () => {
       screen.getByRole('heading', { name: 'Edit 3 items' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+      screen.getByRole('heading', { name: 'At Home only' }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Only at Home.')).toBeNull()
     expect(
@@ -139,7 +139,7 @@ describe('BulkEditDialog', () => {
     const heading = (name: string) =>
       screen.getByRole('heading', { level: 3, name })
     // The first heading has nothing above it: no line
-    const first = heading('At Home (only this location)')
+    const first = heading('At Home only')
     expect(first).toHaveClass('text-left')
     expect(first).not.toHaveClass('border-t')
     // The later headings follow the fields above them: a line each
@@ -275,7 +275,7 @@ describe('BulkEditDialog', () => {
 
     // Something present first: the location section and its fields
     expect(
-      screen.getByRole('heading', { name: 'At Home (only this location)' }),
+      screen.getByRole('heading', { name: 'At Home only' }),
     ).toBeInTheDocument()
     expect(refillField()).toBeInTheDocument()
     expect(
@@ -475,9 +475,7 @@ describe('BulkEditDialog', () => {
         name: 'Converted amounts',
       })
       expect(
-        within(step).getByText(
-          'You can view this location, but not change it.',
-        ),
+        within(step).getByText('You can view Office, but not change it.'),
       ).toBeInTheDocument()
       expect(within(step).getByRole('button', { name: 'Next' })).toBeDisabled()
     })
@@ -492,9 +490,7 @@ describe('BulkEditDialog', () => {
 
     // Given a location field and a catalog field changed (not Refill: a
     // Consumable change drops a typed number, B12)
-    await user.click(
-      screen.getByRole('switch', { name: 'Active at this location' }),
-    )
+    await user.click(screen.getByRole('switch', { name: 'Active at Home' }))
     await user.click(screen.getByRole('switch', { name: 'Consumable' }))
     await user.click(updateButton())
 
@@ -506,7 +502,7 @@ describe('BulkEditDialog', () => {
     // The "Changes at Home" heading says it is only this location; the
     // catalog heading says every location. No separate line says it
     const atHome = within(confirm).getByRole('heading', {
-      name: 'Changes at Home (only this location)',
+      name: 'Changes at Home only',
     })
     expect(within(confirm).queryByText('Only at Home.')).toBeNull()
     const stockSettings = within(confirm).getByRole('heading', {
@@ -621,7 +617,7 @@ describe('BulkEditDialog', () => {
 
     // Then the confirm still names Home, where Apply writes
     expect(
-      within(confirm).getByText('Changes at Home (only this location)'),
+      within(confirm).getByText('Changes at Home only'),
     ).toBeInTheDocument()
     expect(within(confirm).queryByText('Only at Home.')).toBeNull()
     expect(within(confirm).queryByText(/Office/)).toBeNull()
@@ -1147,7 +1143,7 @@ describe('BulkEditDialog amounts', () => {
 
     const confirm = await screen.findByRole('alertdialog')
     const group = within(confirm)
-      .getByRole('heading', { name: 'Changes at Home (only this location)' })
+      .getByRole('heading', { name: 'Changes at Home only' })
       .closest('div') as HTMLElement
     expect(within(group).getByRole('listitem')).toHaveTextContent('Packed')
     expect(
@@ -1183,9 +1179,7 @@ describe('BulkEditDialog amounts', () => {
     // Given the confirm with a location group and a settings group
     const user = userEvent.setup()
     renderDialog({ items: [bulkItem('rice'), bulkItem('beans')] })
-    await user.click(
-      screen.getByRole('switch', { name: 'Active at this location' }),
-    )
+    await user.click(screen.getByRole('switch', { name: 'Active at Home' }))
     await user.click(screen.getByRole('switch', { name: 'Consumable' }))
     await user.click(updateButton())
     const confirm = await screen.findByRole('alertdialog')
@@ -1196,7 +1190,7 @@ describe('BulkEditDialog amounts', () => {
 
       // Then the three headings use the TW text
       for (const name of [
-        '在Home的變更（只套用到此據點）',
+        '只套用到Home的變更',
         '在所有據點的變更',
         '要變更的品項',
       ]) {
@@ -1220,7 +1214,7 @@ describe('BulkEditDialog amounts', () => {
     // Something present first: the location group
     expect(
       within(confirm).getByRole('heading', {
-        name: 'Changes at Home (only this location)',
+        name: 'Changes at Home only',
       }),
     ).toBeInTheDocument()
     expect(

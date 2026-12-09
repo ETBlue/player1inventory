@@ -20,6 +20,7 @@ import { getCartItems } from '@/db/operations'
 import { useAllCartItemsQuery } from '@/generated/graphql'
 import { useAllActiveCarts, useItems } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
@@ -46,6 +47,7 @@ function ShoppingIndexRoute() {
 
 function ShoppingIndex() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const displayName = useDisplayName()
   const navigate = useNavigate()
   const { sort, dir } = Route.useSearch()
@@ -303,7 +305,10 @@ function ShoppingIndex() {
         )}
         {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedHalf.length })}
+            {t('common.notStockedHere', {
+              count: unstockedHalf.length,
+              location: locationName,
+            })}
           </ListSectionDivider>
         )}
         {unstockedHalf.map((e) =>

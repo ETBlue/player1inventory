@@ -407,7 +407,11 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
   // the FORBIDDEN, so `isError` stays false (`useLocationPeople`).
   if (people.errorCode === 'FORBIDDEN') {
     body = (
-      <p className="px-4 py-4">{t('settings.locations.people.noAccess')}</p>
+      <p className="px-4 py-4">
+        {location?.name
+          ? t('settings.locations.people.noAccess', { location: name })
+          : t('settings.locations.people.noAccessUnnamed')}
+      </p>
     )
   } else if (people.isLoading || (locations.isLoading && !location)) {
     body = <LoadingSpinner />
@@ -430,7 +434,11 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
               <p className="font-medium text-foreground">
                 {t('settings.locations.noOrganizer')}
               </p>
-              <p>{t('settings.locations.people.noOrganizerNote')}</p>
+              <p>
+                {t('settings.locations.people.noOrganizerNote', {
+                  location: name,
+                })}
+              </p>
               {canManageLocations && (
                 <p>{t('settings.locations.people.noOrganizerAction')}</p>
               )}
@@ -448,7 +456,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
               {t('settings.locations.people.title')}
             </h2>
             <p className="text-xs text-foreground-muted">
-              {t('settings.locations.people.description')}
+              {t('settings.locations.people.description', { location: name })}
             </p>
           </div>
           <LocationPeopleList
@@ -465,6 +473,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
         {givableRoles.length > 0 && (
           <AddPersonSection
             locationId={locationId}
+            locationName={name}
             people={rows}
             roles={givableRoles}
             onAdd={setRole}
@@ -492,7 +501,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
                   onlyOrganizer
                     ? `${t('settings.locations.people.leaveConfirm', {
                         location: name,
-                      })} ${t('settings.locations.people.leaveOnlyOrganizer')}`
+                      })} ${t('settings.locations.people.leaveOnlyOrganizer', { location: name })}`
                     : t('settings.locations.people.leaveConfirm', {
                         location: name,
                       })
@@ -539,12 +548,15 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
  */
 function AddPersonSection({
   locationId,
+  locationName,
   people,
   roles,
   onAdd,
   errorText,
 }: {
   locationId: string
+  /** As stored: the "everyone has a role" line names it. */
+  locationName: string
   people: LocationPersonRow[]
   roles: LocationRole[]
   onAdd: (
@@ -592,7 +604,9 @@ function AddPersonSection({
     <div className="px-4 py-2">
       {candidates.length === 0 ? (
         <p className="text-sm text-foreground-muted">
-          {t('settings.locations.people.noOneToAdd')}
+          {t('settings.locations.people.noOneToAdd', {
+            location: locationName,
+          })}
         </p>
       ) : (
         <Button variant="neutral-outline" onClick={() => setOpen(true)}>

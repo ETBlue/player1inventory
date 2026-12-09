@@ -999,7 +999,9 @@ export function QuickUpdateDialog({
                   }
                   end={
                     <span className="text-xs text-foreground-muted">
-                      {t('common.expiresOnHint')}
+                      {t('common.expiresOnHint', {
+                        location: settingsAccess.locationName,
+                      })}
                     </span>
                   }
                 />
@@ -1152,6 +1154,7 @@ export function QuickUpdateDialog({
               keep their values (owner answer 2 of 2026-11-27). */}
             <ActiveHereSwitch
               id="quickUpdateIsActive"
+              locationName={settingsAccess.locationName}
               checked={localActive}
               onCheckedChange={setLocalActive}
               disabled={isPending}
@@ -1443,7 +1446,7 @@ export function QuickUpdateDialog({
               errors={editErrors}
               lockedLocationIds={lockedLocationIds}
               {...(lockedReason
-                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                ? { lockedNoteKey: CONVERSION_LOCK_NOTE_KEY[lockedReason] }
                 : {})}
               {...(activeLocationId && activeRowAfter
                 ? {

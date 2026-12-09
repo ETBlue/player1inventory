@@ -65,20 +65,20 @@ export class LocationPeoplePage {
   }
 
   /**
-   * The Remove button of a row: `aria-label` "Remove {name} from this
-   * location" (`settings.locations.people.removeLabel`, LocationPeopleList.tsx).
+   * The Remove button of a row: `aria-label` "Remove {name} from {location}"
+   * (`settings.locations.people.removeLabel`, LocationPeopleList.tsx).
    */
   removeButton(name: string): Locator {
     return this.main().getByRole('button', {
-      name: `Remove ${name} from this location`,
-      exact: true,
+      name: new RegExp(`^Remove ${name} from `),
     })
   }
 
   /** The "No organizer" note (`settings.locations.people.noOrganizerNote`). */
   noOrganizerNote(): Locator {
+    // "{location} has no organizer. …": the sentence names the location
     return this.main().getByText(
-      'This location has no organizer. Only a household owner or manager can rename it or add people.',
+      / has no organizer\. Only a household owner or manager can rename it or add people\.$/,
     )
   }
 

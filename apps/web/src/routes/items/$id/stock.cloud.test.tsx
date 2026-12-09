@@ -166,10 +166,10 @@ describe('Item stock tab — cloud mode', () => {
       'true',
     )
     expect(
-      await screen.findByText(/not stocked at this location/i),
+      await screen.findByText(/not stocked at Cloud Kitchen/i),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /add to location/i }),
+      screen.getByRole('button', { name: /^add to /i }),
     ).toBeInTheDocument()
 
     // When the user pages to the location it IS stocked in
@@ -178,7 +178,7 @@ describe('Item stock tab — cloud mode', () => {
     // Then that location's own stock is on screen, with the un-stock action
     expect(await screen.findByLabelText(/^packed/i)).toHaveValue(4)
     expect(
-      screen.getByRole('button', { name: /remove from location/i }),
+      screen.getByRole('button', { name: /^remove from /i }),
     ).toBeInTheDocument()
   })
 
@@ -187,10 +187,10 @@ describe('Item stock tab — cloud mode', () => {
 
     // Given the tab open on Cloud Kitchen, where Rice has no stock row
     renderStockTab()
-    await screen.findByText(/not stocked at this location/i)
+    await screen.findByText(/not stocked at Cloud Kitchen/i)
 
     // When the user presses "Add to location"
-    await user.click(screen.getByRole('button', { name: /add to location/i }))
+    await user.click(screen.getByRole('button', { name: /^add to /i }))
 
     // Then the cloud mutation ran and the page becomes that location's form —
     // copy-on-add inherits the target but starts the on-hand count at 0
@@ -201,7 +201,7 @@ describe('Item stock tab — cloud mode', () => {
       screen.getByRole('spinbutton', { name: /target quantity/i }),
     ).toHaveValue(5)
     expect(
-      screen.queryByRole('button', { name: /add to location/i }),
+      screen.queryByRole('button', { name: /^add to /i }),
     ).not.toBeInTheDocument()
   })
 })

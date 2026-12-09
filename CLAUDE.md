@@ -316,9 +316,11 @@ delete confirms. See `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping
 Cooking*, and the design guide, *Patterns › Notes*. Since the follow-ups after #570: a panel
 opened from the top bar lies OVER the page (the page behind is dimmed and inert), one
 opened from a list item (a Cooking recipe card) pushes the content down; the notes button
-toggles; note headings name the location. **Never write "here" for a location in a text:
-name it** (design guide *Voice & Tone › Copy Guidelines*; guarded in
-`apps/web/src/i18n/locales/locales.test.ts`).
+toggles; note headings name the location. **Never write "here" or "this location" in a text:
+name the location** (design guide *Voice & Tone › Copy Guidelines*; guarded in
+`apps/web/src/i18n/locales/locales.test.ts`). **Never customise a colour: use design
+tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
+`apps/web/src/lib/colorTokens.guard.test.ts`).
 
 ## Live updates (cloud)
 

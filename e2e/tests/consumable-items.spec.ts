@@ -549,7 +549,7 @@ test('user cooks a recipe with a non-consumable item and only the consumable ite
   await expect(
     main.getByRole('heading', { name: 'Cups', level: 3 }),
   ).toHaveCount(0)
-  await expect(main.getByText('1 / 1 at this location')).toBeVisible()
+  await expect(main.getByText('1 / 1 at My Home')).toBeVisible()
 
   // When the user cooks it
   await cooking.checkRecipe('Tea Time')

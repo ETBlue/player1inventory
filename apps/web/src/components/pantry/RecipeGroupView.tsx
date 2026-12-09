@@ -11,6 +11,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
 import {
@@ -30,6 +31,7 @@ import { noteTargetOfGroup, type Recipe } from '@/types'
 
 export function RecipeGroupView() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const displayName = useDisplayName()
   const navigate = useNavigate()
   const { isLoading, entries, getItems } = usePantryRecipeGroups()
@@ -209,7 +211,10 @@ export function RecipeGroupView() {
         {renderHalf(stockedHalf)}
         {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedHalf.length })}
+            {t('common.notStockedHere', {
+              count: unstockedHalf.length,
+              location: locationName,
+            })}
           </ListSectionDivider>
         )}
         {renderHalf(unstockedHalf)}

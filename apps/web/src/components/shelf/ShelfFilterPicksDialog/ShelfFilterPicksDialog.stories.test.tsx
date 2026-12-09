@@ -98,7 +98,7 @@ describe('ShelfFilterPicksDialog stories smoke tests', () => {
     render(<MarkNotConsumableViewOnlyLocation />)
     const office = screen.getAllByRole('row')[2] as HTMLElement
     expect(rowCells(office)).toEqual([
-      'OfficeYou can view this location, but not change it.',
+      'OfficeYou can view Office, but not change it.',
       '0.25 → 0',
       '1.5 → 2',
       '0 → 0',

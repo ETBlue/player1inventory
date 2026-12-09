@@ -254,11 +254,11 @@ describe('Quick edit stock settings, local', APP_TEST_TIMEOUT, () => {
       )
       const dialog = await screen.findByRole('dialog')
 
-      // Then the stock numbers are under "At Cabin (only this location)"
+      // Then the stock numbers are under "At Cabin only"
       expect(
         await within(dialog).findByRole('heading', {
           level: 3,
-          name: 'At Cabin (only this location)',
+          name: 'At Cabin only',
         }),
       ).toBeInTheDocument()
     })

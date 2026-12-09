@@ -295,7 +295,7 @@ test('user can change the package unit in the quick edit dialog and see it on th
   // 2026-12-06)
   await expect(
     dialog.getByRole('heading', {
-      name: 'At My Home (only this location)',
+      name: 'At My Home only',
       exact: true,
     }),
   ).toBeVisible()
@@ -507,7 +507,7 @@ test('location viewer sees that location read only in the confirm, and Apply is 
   const confirm = pantry.getSettingsConfirmDialog()
   const officeRow = confirm.getByRole('row').filter({ hasText: 'Office' })
   await expect(officeRow).toContainText(
-    'You can view this location, but not change it.',
+    'You can view Office, but not change it.',
   )
   await expect(officeRow).toContainText('3.5 → 4')
   await expect(

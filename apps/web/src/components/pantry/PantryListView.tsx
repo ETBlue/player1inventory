@@ -19,6 +19,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems } from '@/hooks'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -50,6 +51,7 @@ import type { PantryItem, Recipe, Vendor } from '@/types'
 
 export function PantryListView() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
@@ -387,7 +389,7 @@ export function PantryListView() {
               <p>{t('pantry.empty.title')}</p>
               <p className="text-sm mt-1">
                 {isViewerHere
-                  ? t('common.locationViewOnly')
+                  ? t('common.locationViewOnly', { location: locationName })
                   : t('pantry.empty.description')}
               </p>
             </div>

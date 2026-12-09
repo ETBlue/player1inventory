@@ -719,9 +719,7 @@ describe('ShelfFilterPicksDialog consumable axis', () => {
 
     const office = within(dialog).getAllByRole('row')[2] as HTMLElement
     expect(within(office).queryByRole('spinbutton')).not.toBeInTheDocument()
-    expect(office).toHaveTextContent(
-      'You can view this location, but not change it.',
-    )
+    expect(office).toHaveTextContent('You can view Office, but not change it.')
     expect(office).toHaveTextContent('1.5 → 2')
     expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
   })
@@ -736,7 +734,7 @@ describe('ShelfFilterPicksDialog consumable axis', () => {
 
     const home = within(dialog).getAllByRole('row')[1] as HTMLElement
     expect(home).toHaveTextContent('Loading data…')
-    expect(dialog).not.toHaveTextContent('You can view this location')
+    expect(dialog).not.toHaveTextContent(/You can view/)
     expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 

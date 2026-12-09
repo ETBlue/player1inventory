@@ -87,19 +87,19 @@ export class StockPagerPage {
 
   getNotStockedEmptyState(): Locator {
     // EmptyState title: items.detail.locationPager.notStockedTitle
-    // → "Not stocked here" (stock.tsx:572-578)
-    return this.page.getByText('Not stocked at this location')
+    // → "Not stocked at {location}", the viewed page's location (stock.tsx)
+    return this.page.getByText(/^Not stocked at /)
   }
 
   getAddToLocationButton(): Locator {
-    // items.detail.locationPager.addToLocation → "Add to location" (stock.tsx:585)
-    return this.page.getByRole('button', { name: 'Add to location' })
+    // items.detail.locationPager.addToLocation → "Add to {location}" (stock.tsx)
+    return this.page.getByRole('button', { name: /^Add to / })
   }
 
   getRemoveFromLocationButton(): Locator {
     // DeleteButton trigger: items.detail.locationPager.removeFromLocation
-    // → "Remove from location" (stock.tsx:425, via RemoveFromLocationButton)
-    return this.page.getByRole('button', { name: 'Remove from location' })
+    // → "Remove from {location}" (stock.tsx, via RemoveFromLocationButton)
+    return this.page.getByRole('button', { name: /^Remove from / })
   }
 
   async addToLocation() {

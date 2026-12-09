@@ -170,8 +170,7 @@ describe('QuickUpdateDialog — phone scroll (Q1)', () => {
 // Q2, changed later on 2026-12-04: the control is a switch, the same as on
 // the item Stock tab (`ActiveHereSwitch`), not a checkbox.
 describe('QuickUpdateDialog — Active here switch (Q2)', () => {
-  const activeBox = () =>
-    screen.getByRole('switch', { name: 'Active at this location' })
+  const activeBox = () => screen.getByRole('switch', { name: 'Active at Home' })
 
   it('user sees a switch, with no description, below the refill threshold', () => {
     // Given an active item
@@ -181,13 +180,13 @@ describe('QuickUpdateDialog — Active here switch (Q2)', () => {
     expect(activeBox()).toBeChecked()
     expect(activeBox()).not.toHaveAccessibleDescription()
     expect(
-      screen.queryByRole('checkbox', { name: 'Active at this location' }),
+      screen.queryByRole('checkbox', { name: 'Active at Home' }),
     ).not.toBeInTheDocument()
     // And it comes after the refill threshold, outside the steppers' grid
     expectDocumentOrder([
       ['Target', targetInput('bag')],
       ['Refill', refillInput('bag')],
-      ['Active at this location', activeBox()],
+      ['Active at Home', activeBox()],
     ])
     // (start at the switch's parent, as the control may carry its own
     // layout classes)
@@ -201,7 +200,7 @@ describe('QuickUpdateDialog — Active here switch (Q2)', () => {
     renderDialog(makeItem({ isActive: true }), onSubmit)
 
     // When the user clicks the label and presses Update
-    await user.click(screen.getByText('Active at this location'))
+    await user.click(screen.getByText('Active at Home'))
     await user.click(updateButton())
 
     // Then the save carries isActive false
@@ -530,7 +529,7 @@ describe('QuickUpdateDialog — the headings say the settings apply to every loc
 // had no heading. They are kept per location, so their heading names the
 // location the dialog edits (`settingsAccess.locationName`).
 describe('QuickUpdateDialog — the stock numbers say they apply to this location only', () => {
-  it('user reads "At {location} (only this location)" above the stock numbers', () => {
+  it('user reads "At {location} only" above the stock numbers', () => {
     // Given the dialog for an item at Cabin
     renderDialog(makeItem(), submitSpy(), {
       ...EDITABLE_SETTINGS,
@@ -540,7 +539,7 @@ describe('QuickUpdateDialog — the stock numbers say they apply to this locatio
     // Then a heading names Cabin and the scope
     const heading = screen.getByRole('heading', {
       level: 3,
-      name: 'At Cabin (only this location)',
+      name: 'At Cabin only',
     })
     // And it comes before the stock numbers and before the Stock settings
     // heading
@@ -565,7 +564,7 @@ describe('QuickUpdateDialog — the section headings look alike', () => {
     // Then the first heading is left-aligned with no line above it
     const atHere = screen.getByRole('heading', {
       level: 3,
-      name: 'At Home (only this location)',
+      name: 'At Home only',
     })
     expect(atHere).toHaveClass('text-left', 'text-sm', 'font-medium')
     expect(atHere).not.toHaveClass('border-t')

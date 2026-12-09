@@ -8,6 +8,9 @@ interface ActiveHereSwitchProps {
   // The switch's id. Its `Label` uses it in `htmlFor`, so the switch's
   // accessible name is the label text, "Active here".
   id: string
+  // The location this switch is for, as stored. The label and the hint name
+  // it ("Active at My Home"), never "this location".
+  locationName: string
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   disabled?: boolean
@@ -28,6 +31,7 @@ interface ActiveHereSwitchProps {
 // look the same: a switch, then its label, below the Refill field.
 export function ActiveHereSwitch({
   id,
+  locationName,
   checked,
   onCheckedChange,
   disabled = false,
@@ -53,7 +57,7 @@ export function ActiveHereSwitch({
           {...(describedBy ? { 'aria-describedby': describedBy } : {})}
         />
         <Label htmlFor={id} className="cursor-pointer">
-          {t('items.form.isActive.label')}
+          {t('items.form.isActive.label', { location: locationName })}
         </Label>
         {mixed && (
           <span id={mixedId} className="text-xs text-foreground-muted">
@@ -63,7 +67,7 @@ export function ActiveHereSwitch({
       </div>
       {showHint && (
         <p id={hintId} className="text-xs text-foreground-muted">
-          {t('items.form.isActive.hint')}
+          {t('items.form.isActive.hint', { location: locationName })}
         </p>
       )}
     </div>

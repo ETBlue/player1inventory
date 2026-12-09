@@ -121,7 +121,7 @@ async function search(query: string) {
   return user
 }
 
-const VIEW_ONLY_NOTE = 'You can view this location, but not change it.'
+const VIEW_ONLY_NOTE = 'You can view My Home, but not change it.'
 
 const people = [
   { who: 'location viewer', role: 'viewer', canEdit: false },
@@ -160,9 +160,7 @@ describe.each(people)('$who on the pantry', (person) => {
     // 2026-11-17), but only a participant gets Add to location
     await search('Bread')
     expect(await screen.findByText('Bread')).toBeInTheDocument()
-    expect(
-      screen.getByText('1 not stocked at this location'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('1 not stocked at My Home')).toBeInTheDocument()
     expectFor(
       person.canEdit,
       screen.queryByRole('button', { name: /^Add to .*: Bread$/ }),

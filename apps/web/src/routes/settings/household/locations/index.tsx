@@ -88,7 +88,9 @@ export function LocationSettingsPage() {
     deleteLocation.mutate(location.id, {
       onError: (err: unknown) => {
         if (err instanceof OfflineWriteError) return
-        toast.error(t('settings.locations.deleteError'))
+        toast.error(
+          t('settings.locations.deleteError', { location: location.name }),
+        )
       },
     })
   }
