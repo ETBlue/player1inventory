@@ -266,7 +266,10 @@ Info tab and the household card. The location page keeps its own draft, with the
   answered in this mount, its count decides. While it loads, or after ANY error (an old
   server that does not know the field, an offline device, a refusal), the answer is "a
   cached count above 0, or `useNotesAbout()` found a note". Delete is never blocked.
-  `src/test/setup.ts` stubs `useNotesDeletedWithQuery`. Tests:
+  `src/test/setup.ts` stubs `useNotesDeletedWithQuery`; a test file with its OWN
+  `vi.mock('@/generated/graphql', …)` factory that opens a delete confirm must stub it too
+  (`routes/settings/household/locations/index.cloud.test.tsx`: without it the real hook ran
+  with no client and the page showed "Something went wrong!"). Tests:
   `useNotesDeletedWith.cloud.test.tsx` (real Apollo, `MockedProvider`).
 - `useNotesAbout()` (`useNotesAbout.ts`) - the cache answer of the delete confirms, and the
   fallback of `useNotesDeletedWith`: `aboutTarget(target)` and `atLocation(locationId)`.
