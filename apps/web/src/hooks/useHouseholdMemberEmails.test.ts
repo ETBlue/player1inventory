@@ -1,22 +1,20 @@
-import type { DocumentNode, FieldNode, OperationDefinitionNode } from 'graphql'
+import type { DocumentNode } from '@apollo/client'
 import { describe, expect, it } from 'vitest'
 import {
   HouseholdMemberEmailsDocument,
   HouseholdMembersDocument,
 } from '@/generated/graphql'
 
-/** The field names `householdMembers { … }` selects in a document. */
+/**
+ * The field names `householdMembers { … }` selects in a document, read from
+ * the document's own query text (`loc.source.body`). The web app has no
+ * `graphql` types package, so the AST node types are not imported. The
+ * selection has no nested object, so the first `}` closes it.
+ */
 function personFields(document: DocumentNode): string[] {
-  const operation = document.definitions.find(
-    (d): d is OperationDefinitionNode => d.kind === 'OperationDefinition',
-  )
-  const root = operation?.selectionSet.selections.find(
-    (s): s is FieldNode =>
-      s.kind === 'Field' && s.name.value === 'householdMembers',
-  )
-  return (root?.selectionSet?.selections ?? [])
-    .filter((s): s is FieldNode => s.kind === 'Field')
-    .map((s) => s.name.value)
+  const body = document.loc?.source.body ?? ''
+  const match = /householdMembers\s*\{([^}]*)\}/.exec(body)
+  return (match?.[1] ?? '').split(/\s+/).filter((name) => name !== '')
 }
 
 // Deploy safety (2026-12-09). A server from before that date has no
