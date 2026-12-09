@@ -170,7 +170,7 @@ describe('household manager: the template list on each name field (P.2)', () => 
     await closeDialog(user)
 
     // Edit Tag Type
-    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: /^Edit / }))
     await expectTemplateRow(await dialogNameField(), '類別', 'Category · 類別')
   })
 
