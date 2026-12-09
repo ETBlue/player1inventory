@@ -1977,6 +1977,61 @@ describe('Use (Cooking) Page', () => {
     expect(router).toBeDefined()
   })
 
+  it('user sees an unavailable recipe and an unavailable recipe item dimmed like an inactive pantry card', async () => {
+    // Given a recipe with one stocked item and one item stocked elsewhere,
+    // and a recipe whose only item is stocked elsewhere
+    const stocked = await makeItem('Flour', 1)
+    const elsewhere = await makeUnstockedItem('Saffron')
+    const truffle = await makeUnstockedItem('Truffle')
+    await createRecipe({
+      name: 'Pasta',
+      items: [
+        { itemId: stocked.id, defaultAmount: 2 },
+        { itemId: elsewhere.id, defaultAmount: 2 },
+      ],
+    })
+    await createRecipe({
+      name: 'Thai Curry',
+      items: [{ itemId: truffle.id, defaultAmount: 1 }],
+    })
+
+    renderPage()
+    const user = userEvent.setup()
+
+    // When the recipe with a stocked item is expanded
+    await user.click(
+      await screen.findByRole('button', { name: /Expand Pasta/i }),
+    )
+    await screen.findByText('Saffron')
+
+    // Then the unavailable item and the unavailable recipe card both use
+    // `opacity-muted`, the token of an inactive Pantry card (ItemCard's
+    // `showsInactive`). One token, so the three cannot drift apart.
+    // Exactly one dimmed layer above the item: a second one would stack
+    // (0.8 × 0.8) and the item would look fainter than the Pantry card
+    const saffron = screen.getByText('Saffron')
+    const dimmedAncestors = (el: Element) => {
+      let count = 0
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (/\bopacity-/.test(node.className)) count += 1
+      }
+      return count
+    }
+    expect(saffron.closest('.opacity-muted')).not.toBeNull()
+    expect(dimmedAncestors(saffron)).toBe(1)
+    const curryCard = screen
+      .getByLabelText('Thai Curry')
+      .closest('[data-recipe-card]')
+    expect(curryCard).toHaveClass('opacity-muted')
+    // And the stocked item and the recipe with stock are not dimmed
+    expect(screen.getByText('Flour').closest('.opacity-muted')).toBeNull()
+    const pastaCard = screen
+      .getByLabelText('Pasta')
+      .closest('[data-recipe-card]')
+    expect(pastaCard).not.toBeNull()
+    expect(pastaCard).not.toHaveClass('opacity-muted')
+  })
+
   it('checking a recipe does not consume an unavailable item', async () => {
     // Given a recipe with one available item and one unavailable item, both with defaults
     const stocked = await makeItem('Flour', 1)

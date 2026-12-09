@@ -808,7 +808,13 @@ function CookingPage() {
                     key={ri.itemId}
                     className={isItemChecked ? 'bg-background-surface' : ''}
                   >
-                    <div className={available ? '' : 'opacity-50'}>
+                    {/* No opacity of its own: ItemCard already dims an
+                        item not stocked here with `opacity-muted` (its
+                        `showsInactive`: a not-stocked row reads inactive),
+                        the same as an inactive Pantry card. A second
+                        opacity here would stack (it was 0.5 × 0.8 = 0.4
+                        until 2026-12-10). */}
+                    <div>
                       <ItemCard
                         lastPurchaseDate={purchaseDates?.get(item.id)}
                         item={item}
