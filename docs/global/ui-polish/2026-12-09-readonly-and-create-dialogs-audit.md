@@ -45,11 +45,11 @@ needs a server change or an owner decision: not changed, proposed below.
 | General › household name card | `components/settings/HouseholdNameCard/` | manager, member | the name as plain text; the description only when it has text | ❌ | a read-only Name field and the Description field, empty too |
 | Members › "No location roles" | `components/household/MemberList/`, `routes/settings/household/members.tsx` | member | the mark is hidden (`showLocationRoleMarks={canManageMembers}`); the server sends `hasLocationRole` to every role | ❌ | the text shows to everyone; the **Give a location role** link only to an owner or manager. Was owner decision O28-A ("a member sees no mark"); rule 1 replaces it |
 | Settings › Tags › a tag type (name, colour, full description) | `routes/settings/household/tags/index.tsx`, `components/tag/EditTagTypeDialog/` | member | no way to open the tag type; the description shows as one cut-off line | ❌ | a **View** button opens the same dialog read only, with Close |
-| Settings › Activity (page and link) | `routes/settings/household/activity.tsx`, `routes/settings/index.tsx`, `HouseholdSidebar.tsx` | member | no link; the page says no access | ⏸ | the server's `householdActivity` asks `manager`. Needs a server change and an owner yes |
-| Members › Open invites | `routes/settings/household/members.tsx` | member | the section is hidden | ⏸ | `householdInvites` asks `manager` (owner decision O13-A). An invite link is a key to join, so the owner should decide |
-| Members › e-mail of each person | server `householdMembers` | member | no e-mail | ⏸ | the server leaves it out for a member (O13-A). Personal data: owner decision |
-| Members › "Waiting for {name} to accept" | `MemberList` | manager, member | not shown | ⏸ | the server sends `Household.pendingTransfer` to the owner only |
-| Settings › Locations, a location where a member has no role | `components/location/LocationList/` | member with no role there | the row is text, not a link; the description is one cut-off line | ⏸ | the location page reads `locationPeople`, which the server refuses here (scoping). Showing the name and description needs a page that works without the people list. Proposed follow-up |
+| Settings › Activity (page and link) | `routes/settings/household/activity.tsx`, `routes/settings/index.tsx`, `HouseholdSidebar.tsx` | member | no link; the page says no access | ❌ → fixed in the follow-up (`fix/readonly-followups`) | the server's `householdActivity` asks `member`; the link and the page show for every role. A refused read still shows the no-access text |
+| Members › Open invites | `routes/settings/household/members.tsx` | member | the section is hidden | ✅ kept hidden (owner decision, 2026-12-09) | an invite link is a key to join the household |
+| Members › e-mail of each person | server `householdMembers` | every role (the owner too: no role could see it) | no e-mail | ❌ → fixed in the follow-up | the new field `HouseholdPerson.email`, asked in its own query `HouseholdMemberEmails` |
+| Members › "Waiting for {name} to accept" | `MemberList` | manager, member | not shown | ❌ → fixed in the follow-up | the server sends `Household.pendingTransfer` to every role; only the owner gets Cancel |
+| Settings › Locations, a location where a member has no role | `components/location/LocationList/` | member with no role there | the row is text, not a link; the description is one cut-off line | ✅ kept as is (owner decision, 2026-12-09) | scoping: the location page reads `locationPeople`, which the server refuses here |
 | Access tokens | `components/settings/AccessTokensCard/` | everyone | each person sees only their own tokens | ✅ | a token is one person's key, not household data |
 | Item › Info tab | `routes/items/$id/index.tsx`, `ItemForm` | member | every field read only, the note says why | ✅ | |
 | Item › Stock tab | `routes/items/$id/stock.tsx` | viewer | numbers read only, steppers off | ✅ | |
@@ -76,11 +76,11 @@ needs a server change or an owner decision: not changed, proposed below.
 | Add Location | `routes/settings/household/locations/index.tsx` (`AddNameDialog`) | name | no | ✅ | |
 | New Vendor | `components/vendor/NewVendorDialog/` | name | no | ✅ | |
 | New Recipe | `components/recipe/NewRecipeDialog/` | name | no | ✅ | |
-| New Tag Type (Settings › Tags) | `TagTypeInfoForm`, create mode | name, colour | no (edit mode only) | ⚠️ | the colour has a default, so it is not needed. Reported, not changed: the colour is how a tag looks from the first moment |
-| Add Tag (Settings › Tags) | `TagInfoForm fold={false}` | name, type (preset, read only), parent | no (`showDescription` off) | ⚠️ | the parent is optional. Reported, not changed: it places the tag in the tree |
+| New Tag Type (Settings › Tags) | `TagTypeInfoForm`, create mode | name, colour | no (edit mode only) | ✅ | the colour is a fundamental setting (the rule reworded, 2026-12-09) |
+| Add Tag (Settings › Tags) | `TagInfoForm fold={false}` | name, type (preset, read only), parent | no (`showDescription` off) | ✅ | the parent is a fundamental setting: it places the tag in the tree |
 | New Tag / New Tag Type / New Vendor (item tabs) | `AddNameDialog` | name | no | ✅ | |
-| Add Shelf | `components/shelf/AddShelfDialog/` | name, type, and for a filter shelf the filters | no | ⚠️ | reported, not changed: a filter shelf with no filter shows nothing, so the filters are part of creating it |
-| Add Item | `components/item/NewItemDialog/` | name, Stock Settings, Tags | no | ⚠️ | reported, not changed: the sections were an owner decision (template fill form, F.9) and are filled by a template pick |
+| Add Shelf | `components/shelf/AddShelfDialog/` | name, type, and for a filter shelf the filters | no | ✅ | the type and filters are fundamental settings: a filter shelf with no filter shows nothing |
+| Add Item | `components/item/NewItemDialog/` | name, Stock Settings, Tags | no | ✅ | the stock settings and tags are fundamental settings (template fill form, F.9) |
 | Invite someone | `components/household/InviteDialog/` | household role, location roles | — | ✅ | all are needed for the invite |
 | Add person (location) | `components/location/AddLocationPersonDialog/` | person, role | — | ✅ | |
 | New access token | `components/settings/AccessTokensCard/NewAccessTokenDialog.tsx` | name, expiry, household | — | ✅ | the expiry and household are part of the token |
@@ -102,7 +102,18 @@ A survived mutation: the location page's `showFields` (no field on the no-access
 can be removed with every test green. In the tests the location is never in the list on
 that screen, so no field shows either way. It is kept as a safe default.
 
-## Proposed follow-ups (need the owner)
+## The follow-up (owner decisions, 2026-12-09; branch `fix/readonly-followups`)
+
+| Proposal | Owner decision | Done |
+|---|---|---|
+| 1. Activity for a member | yes | `householdActivity` asks `member`; the link and the page for every role |
+| 2. Open invites for a member | no: a link is a key to join | kept hidden |
+| 3. E-mail of each person | yes, for every role (the owner could not see it either) | the new field `HouseholdPerson.email` in its own query document |
+| 4. "Waiting for {name} to accept" | yes | `pendingTransfer` for every role; Cancel for the owner only |
+| 5. The page of a location with no role | no: scoping | kept as is |
+| Rule 2's ⚠️ rows | the rule is reworded: a create dialog leaves out descriptions but keeps the fundamental settings | all ✅ |
+
+## Proposed follow-ups (as written before the owner decided)
 
 1. Activity for a member: the server would need `householdActivity` to ask `member`.
 2. Open invites for a member: read only (no Copy link?) — an invite link lets anyone
