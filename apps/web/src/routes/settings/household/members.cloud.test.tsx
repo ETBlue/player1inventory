@@ -12,6 +12,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -178,6 +179,8 @@ interface Server {
    * no `HouseholdPerson.email`.
    */
   emails: Record<string, string | null> | 'OLD_SERVER'
+  /** How many times `HouseholdMemberEmails` was answered. */
+  emailsCalls: number
   /** When set, `HouseholdMembers` / `HouseholdInvites` answer an error. */
   membersFail?: boolean
   invitesFail?: boolean
@@ -244,6 +247,7 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
       request: { query: HouseholdMemberEmailsDocument },
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: () => {
+        server.emailsCalls += 1
         if (server.emails === 'OLD_SERVER')
           return {
             errors: [
@@ -400,6 +404,7 @@ beforeEach(() => {
     hasOwner: true,
     pendingTransfer: null,
     emails: {},
+    emailsCalls: 0,
     offers: [],
     offersCalls: 0,
   }
@@ -1996,6 +2001,13 @@ describe('Members page — e-mail addresses', () => {
     server.members = people('u-olive')
     server.emails = 'OLD_SERVER'
     renderPage('owner')
+
+    // When the e-mail query has been refused (wait for the answer, then let
+    // Apollo hand the error to the page), not only when the list is drawn
+    await waitFor(() => expect(server.emailsCalls).toBeGreaterThan(0))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
 
     // Then the list still shows every person, and no error
     expect(await rowOf('Milo')).toHaveTextContent('Member')
