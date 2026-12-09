@@ -99,7 +99,20 @@ the list, the second Save would drop the first person's row, even after the aler
 draft keeps only what this person added and removed (as `useRelationDraft` does on the item
 page), and a new stored list is merged into what the page shows.
 
+## Round 3: the owner's answers to Q13 and Q14 (2026-12-09)
+
+| # | Answer | What changed |
+|---|---|---|
+| Q13 | Vendor › Items becomes a draft with Save too, like the other four list tabs. A new design guide rule: **"A list of choices you edit (ticking items, filters) is a draft with a Save in the top bar, like a form. It never saves on each tap."** | `setItemVendor` (round 2) is **dropped**: the draft's Save sends `updateItem(vendorIds, base)` per changed item, the server refuses a stale list, and the merge rule U12 keeps the other person's vendor. No new mutation, nothing new in release R1. The old PR 5b ("vendor tap and tag drag") is gone; the tag drag moved to PR 5a; the list tabs PR is now 5b. Design 4.6 lists every place that saves on a tap today and whether it follows the rule |
+| Q14 | Every place that creates an item from a search opens the SAME Add Item dialog as the other ways to create an item; no separate quick-create path. The link to the list is added to the draft and saved with the tab's Save; the dialog says "It will be added to this list when you save." | design 5.6a; plan task 5b.7. A separate branch adds the rule to the design guide and fixes today's app; PR 5b builds on it |
+
+Why `setItemVendor` was kept in the log: a one-row write is still the smallest safe API if a
+one-tap list is ever wanted again. Its rules (round 2) are: write one `(itemId, vendorId)`
+row with `createMany({ skipDuplicates: true })` or `deleteMany`, send the wanted state
+(`assigned`) and never "toggle", publish only when the count is above 0.
+
 ## Open questions for the owner
 
-Q13 and Q14, raised by the Q6 answer, are in the design, section 16.2, with
-recommendations.
+Q15 (the Pantry search tail's Add to shelf / Apply vendor / Add to recipe buttons) and Q16
+(Settings › Shelves drag-to-reorder), raised by the list rule, are in the design, section
+16.3, with recommendations.

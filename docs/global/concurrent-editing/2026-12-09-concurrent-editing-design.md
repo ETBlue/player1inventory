@@ -1,9 +1,10 @@
 # Design: editing together (concurrent editing)
 
-Date: 2026-12-09. Status: 🔲 Pending (design written; the owner answered Q1–Q12 on
-2026-12-09, section 16; Q6 changed the design: four instant lists get a Save, and the
-Vendor › Items tap becomes a one-row write). New questions Q13–Q14 wait for the owner.
-Branch: `feature/concurrent-editing`, rebased on `develop` at `2c056e6d`.
+Date: 2026-12-09. Status: 🔲 Pending (design written; the owner answered Q1–Q14 on
+2026-12-09, section 16; Q6 and Q13 changed the design: all five list tabs (I1–I5) become
+drafts with a Save, and a new rule says a list of choices never saves on each tap). New
+questions Q15–Q16 wait for the owner. Branch: `feature/concurrent-editing`, rebased on
+`develop` at `788fecec`.
 Brainstorming log: [`2026-12-09-brainstorming-concurrent-editing.md`](2026-12-09-brainstorming-concurrent-editing.md).
 Plan: [`2026-12-09-concurrent-editing-plan.md`](2026-12-09-concurrent-editing-plan.md).
 
@@ -61,8 +62,7 @@ Cloud only. Local mode keeps "last save wins" (owner answer 3).
 | Every Settings edit page (household card, location page, item Info / Stock / Tags / Vendors / Recipes tabs, vendor, recipe, shelf, tag Info tabs, tag type dialog) | no sign that anyone else is editing | a line under the top bar: "Ana is also editing this vendor." while Ana has unsaved changes on the same page (Q1) |
 | The same pages, after Ana saves | a clean field quietly shows Ana's value; a field I am typing in keeps my text, and my Save erases Ana's value with no warning | a clean field still follows. A field I changed keeps my text and shows "Ana saved: Costco Wholesale" under it, with **Use theirs** |
 | The same pages, Save | always writes | refused once when a field I send was changed by someone else since I started: my draft stays, an alert says so, and the second Save replaces their value on purpose |
-| Tag › Items, Recipe › Items, Shelf › Items, Shelf › Filters | each press saves at once and writes the whole list the screen holds, so a press by another person a moment before can be lost with no sign | presses change a draft; **Save** in the top bar (like the Info tabs) writes it; leaving with changes opens the unsaved-changes dialog; the changed check, "Ana saved: …" and the presence line work as on the Info tabs (Q6) |
-| Vendor › Items | a tap writes the item's whole vendor list, so it can erase a vendor another person just gave the item | a tap still saves at once, but it adds or removes ONLY this vendor on ONLY this item, so it can never erase another person's change (Q6, design 5.3a) |
+| Vendor › Items, Tag › Items, Recipe › Items, Shelf › Items, Shelf › Filters | each press saves at once and writes the whole list the screen holds, so a press by another person a moment before can be lost with no sign | presses change a draft; **Save** in the top bar (like the Info tabs) writes it; leaving with changes opens the unsaved-changes dialog; the changed check, "Ana saved: …" and the presence line work as on the Info tabs; a Save never drops another person's row (U12) (Q6, Q13) |
 | Settings › Tags, dragging a tag to another type | the move is written with no check | the move is refused when the tag's type changed meanwhile; the list reloads and a toast says "This list was changed by someone else…" |
 | Item Stock tab | a Save writes back the quantities it loaded, even when a checkout or a cook changed them since | a Save is refused when a quantity it sends changed; the new quantity shows under the field |
 | Notes panel (PR #570) | the changed check exists; no hint | "Ana is also editing this note." over the editor |
@@ -113,11 +113,11 @@ Measured on `develop` at `24f853f2` by reading the route files, hooks and resolv
 | D12 | Settings › Tags › tag type edit dialog | `EditTagTypeDialog`, `TagTypeInfoForm` | `useUpdateTagType` (`hooks/useTags.ts`) | `updateTagType(id, name, names, color, description)` | `tag.resolver.ts` | names, color, description | none |
 | N1 | Notes panel (PR #570) | `NoteEditor` in `NoteCard` | `useSetLocationNote` | `setLocationNote(…, baseUpdatedAt)` | `locationNote.resolver.ts` | text | **yes**: `NOTE_CHANGED` |
 
-### 4.2 Instant lists (each press saves at once, today)
+### 4.2 List tabs and a drag that save on each press today
 
 | # | Page | Web hook | Mutation | What one press sends today | Check today | After this design (owner answer Q6, 2026-12-09) |
 |---|---|---|---|---|---|---|
-| I1 | Vendor › Items tab (`routes/settings/household/vendors/$id/items.tsx`, `handleToggle`) | `useUpdateItem` | `updateItem(input: { vendorIds })` | the item's whole `vendorIds` list, from the screen's copy | none | stays instant; a tap sends a **one-row write**, `setItemVendor(itemId, vendorId, assigned)` (5.3a) |
+| I1 | Vendor › Items tab (`routes/settings/household/vendors/$id/items.tsx`, `handleToggle`) | `useUpdateItem` | `updateItem(input: { vendorIds })` | the item's whole `vendorIds` list, from the screen's copy | none | **a draft with Save** (owner answer Q13); Save sends one `updateItem(vendorIds, base)` per changed item (5.6a) |
 | I2 | Tag › Items tab | `useUpdateItem` | `updateItem(input: { tagIds })` | the item's whole `tagIds` list | none | **a draft with Save** in the top bar; Save sends one `updateItem(tagIds, base)` per changed item (5.6a) |
 | I3 | Recipe › Items tab | `useUpdateRecipe` | `updateRecipe(items)` | the recipe's whole `items` list | none | **a draft with Save**; one `updateRecipe(items, base)` |
 | I4 | Shelf › Items tab | `useUpdateShelfMutation` | `updateShelf(itemIds)` | the shelf's whole `itemIds` list | none | **a draft with Save**; one `updateShelf(itemIds, base)` |
@@ -128,18 +128,20 @@ Measured on `develop` at `24f853f2` by reading the route files, hooks and resolv
 inside its transaction it runs `tx.itemVendor.deleteMany({ where: { itemId } })`, then
 `tx.itemVendor.createMany(…)` with the list it got. So the list REPLACES every vendor link
 of the item. A tap computed from an old copy drops a vendor another person added a moment
-before. `tagIds` and the item's recipes (`setItemRecipes`) work the same way.
+before. `tagIds` and the item's recipes (`setItemRecipes`) work the same way. With a draft,
+`base` and the merge rule U12, a Save based on such a list is refused once instead, and the
+merged list keeps the other person's vendor.
 
 ### 4.3 Counts
 
 | What | Count |
 |---|---|
-| Draft forms in scope | 12 (D1–D12) + 4 that become drafts (I2–I5) + 1 note editor (N1) = 17 |
-| Instant lists left | 2: I1 (one-row write) and I6 (`base`, refuse and reload) |
+| Draft forms in scope | 12 (D1–D12) + 5 list tabs that become drafts (I1–I5) + 1 note editor (N1) = 18 |
+| Presses that still save at once, in scope | 1: I6, the tag drag (`base`, refuse and reload) |
 | Distinct update mutations those use today | 11: `renameHousehold`, `updateLocation`, `updateItem`, `applyUnitSwitch`, `upsertItemStock`, `setItemRecipes`, `updateVendor`, `updateRecipe`, `updateShelf`, `updateTag`, `updateTagType` |
 | Mutations with a changed check today | 2: `setLocationNote` (`NOTE_CHANGED`) and `checkout` (`CART_CHANGED`, not an edit form) |
 | Mutations that get `base` in this design | the 11 above |
-| New mutations | 1: `setItemVendor` (5.3a). It needs no `base`: it cannot erase another change |
+| New mutations | none (the one-row `setItemVendor` of the first Q6 answer was dropped after Q13: the draft does not need it; see 5.3a) |
 
 ### 4.4 Out of scope (and why)
 
@@ -168,6 +170,29 @@ before. `tagIds` and the item's recipes (`setItemRecipes`) work the same way.
 
 So `baseUpdatedAt` (the notes shape) does not fit here: four models have no column, and on
 the other four a side write moves it. That decides C1.
+
+### 4.6 Every place that saves on a tap today, against the new list rule
+
+The owner's rule (answer Q13, 2026-12-09), for the design guide: **"A list of choices you
+edit (ticking items, filters) is a draft with a Save in the top bar, like a form. It never
+saves on each tap."** Found by reading every route and component that calls `mutate` or
+`mutateAsync` on `develop` at `788fecec`.
+
+| Place | What one tap or press writes today | Follows the rule? |
+|---|---|---|
+| Vendor, Tag, Recipe, Shelf › Items; Shelf › Filters (I1–I5) | the whole list | **Not today; follows after PR 5b** (5.6a) |
+| Item › Tags, Vendors, Recipes tabs (D5–D7) | nothing: `useRelationDraft` and a top-bar Save already | **Follows** (the model the rule copies) |
+| Cooking: recipe and item checkboxes, amounts | nothing until **Done** | **Follows** (Done is its Save) |
+| Pantry Select mode and bulk edit | nothing until the dialog's Save | **Follows** |
+| Settings › Tags, drag a tag to another type (I6), and its Undo | `updateTag(typeId)` | **Exception** (a move, not a list of choices): refuse, reload, toast (U8) |
+| Settings › Shelves, drag to reorder | `reorderShelves` (the household's shelf order) | **Exception** (an order, not choices). No check today; see Q16 |
+| Settings › Locations, drag to reorder | `reorderLocations` (each person's own order, H7b) | **Exception**: personal, nobody else edits it |
+| Pantry shelf, vendor and recipe views: the search tail's **Add to shelf / Apply vendor / Add to recipe** (`ShelfDetailView`, `VendorDetailView`, `RecipeDetailView`) | the whole `itemIds` / `vendorIds` / recipe `items` list, from the screen's copy | **Exception** (one action button on a Pantry page, not a list you edit), but it has the same lost-update risk as I1–I5. See Q15 |
+| Cart page: tick a row, the amount dialog | `addToCart`, `removeFromCart`, `updateCartItem` (owner request 2026-11-30: a tick adds one pack at once) | **Exception**: shopping actions, not settings; `addToCart` adds to the stored amount, so it erases nothing |
+| Item › Stock tab: **Add to {location}**, **Remove from {location}** | `addItemToLocation`, `removeItemFromLocation` | **Exception**: actions, not choices |
+| Location people and Members pages: role menus, remove, leave | `setLocationRole`, `setHouseholdRole`, … | **Exception**: single actions, checked against the current role |
+| Settings › Preferences: theme, language | local storage of this device | **Exception**: personal |
+| Every Delete button | `delete…` after a confirm | **Exception**: an action |
 
 ---
 
@@ -246,40 +271,16 @@ sends the old form with a base; the server does not need a `name` base).
 optional arguments and new input types. Nothing is removed or made required, so every
 deployed bundle keeps validating.
 
-### 5.3a The Vendor › Items tap: a one-row write (owner answer Q6, 2026-12-09)
+### 5.3a Dropped: the one-row `setItemVendor` (owner answer Q13, 2026-12-09)
 
-The owner asked whether a tap can send only the ticked item instead of the full list.
-Yes. Today `updateItem(vendorIds)` REPLACES every vendor link of the item (4.2). The
-smallest safe change is one new mutation that touches exactly one `ItemVendor` row:
-
-```graphql
-extend type Mutation {
-  """
-  Give one item one vendor (assigned: true) or take it away (assigned: false).
-  Household role manager. Writes only the (itemId, vendorId) link: every other
-  vendor of the item, and every other field, stays as stored. The same call twice
-  changes nothing the second time. Returns the item.
-  """
-  setItemVendor(itemId: ID!, vendorId: ID!, assigned: Boolean!): Item!
-}
-```
-
-| Rule | Detail |
-|---|---|
-| Role | `requireCatalogRole(ctx, 'manager')`, then `requireOwnRowOrUnclaimed(ctx, 'item', itemId, householdId)` (`'unclaimed'` → `NOT_FOUND`), then `requireCatalogIds(ctx, householdId, 'vendor', [vendorId])` (another household's vendor: `FORBIDDEN`; a deleted vendor: `BAD_USER_INPUT`) |
-| Write | one transaction: `lockEditRow(tx, 'item', itemId)` (C9, so a checked `updateItem` next to it stays atomic); `assigned: true` → `tx.itemVendor.createMany({ data: [{ itemId, vendorId }], skipDuplicates: true })`; `assigned: false` → `tx.itemVendor.deleteMany({ where: { itemId, vendorId } })`. The `count` says whether anything changed |
-| Publish | `CATALOG` (household level) only when `count > 0`, after the commit; the same kind `updateItem` publishes today. Then `presence.saved` for `item:<id>` and `vendor:<id>` |
-| No `base` | not needed: it writes one link and can never erase another person's change. Two people who tick the same box both end with the box ticked |
-| Not a toggle | the web sends the state the person wants (`assigned`), never "flip it". A "flip" mutation would undo the other person's tap when both tap at once |
-| Breaking change? | none: a new mutation. `updateItem(vendorIds)` stays (the item Vendors tab, D6, sends the whole list with `base`; old bundles still send it) |
-| Guards | `live-publish.guard.test.ts`: `setItemVendor` in `publishes` with `['CATALOG']` (one more `Mutation` field; measure the counts, do not add to a number in a doc). `editBase.guard.test.ts`: in `noBase`, reason "one-row write; cannot erase another change" |
-| Old bundles | they keep sending `updateItem(vendorIds)`: the lost update stays for them until they update (G1) |
-| Local mode | the web hook `useSetItemVendor` runs the same one-row change in Dexie (`vendorIds` of one item, in a `rw` transaction), so both modes behave alike |
-| Rejected | (a) optional `addVendorIds` / `removeVendorIds` on `UpdateItemInput`: more rules inside an already large input (it then must refuse `vendorIds` together with them); (b) `base` on the full list: it still refuses a tap that would be safe, and the owner asked for a tap that only sends the ticked item |
-
-The tap on the page stays instant (no Save): one tap, one write, a spinner on that row
-while it runs (as today). On an error the usual `showSaveError` toast shows; the row
-reloads through the `CATALOG` refetch.
+After the first Q6 answer this design proposed a new mutation,
+`setItemVendor(itemId, vendorId, assigned)`, so a Vendor › Items tap would write one link
+instead of the whole list. The owner then chose a draft with Save for Vendor › Items too
+(Q13). The draft does not need the mutation: its Save sends `updateItem(vendorIds, base)`
+per changed item, the server refuses a stale list (C1), and the merge rule U12 keeps the
+other person's vendor in the list the person saves. So the mutation is **dropped**: no new
+`Mutation` field, no change to the guard counts, not in release R1. The reasons are kept in
+the brainstorming log, round 3, in case a one-tap list is ever wanted again.
 
 ### 5.4 Server helper
 
@@ -333,7 +334,7 @@ read filter, not an authorization check (root `CLAUDE.md`, *Authorization*).
 | U5 | **The field hint.** Under a conflicting field: "Ana saved: Costco Wholesale" (or "Someone saved: …" when the saver is unknown, P8), and a **Use theirs** button. Use theirs sets `draft = base = stored`; the field is clean again. For a list (tags, vendors, recipes) the hint names what is added and removed: "Ana saved: + Organic, − Frozen" |
 | U6 | **Refused once, then on purpose.** On `ROW_CHANGED` the page keeps every draft, reads the row again (`network-only`), and moves `base` to `stored` for the fields in `fields`. An alert at the top of the form (`role="alert"`) says: "Someone else saved this vendor while you were editing. Their values are shown under your changes. Save again to replace them, or choose Use theirs." The next Save sends the new base and goes through. So a value is only replaced after its hint was on screen. No extra dialog (Q3) |
 | U7 | **A live update alone does not move `base`.** Only a refusal (U6) or Use theirs (U5) does. So the first Save after a hint appeared is still refused once, and the alert names the change. The person never replaces a value they may have scrolled past |
-| U8 | **The tag drag (I6), the only press left that sends `base`.** The move sends `base: { typeId }` (the type the screen showed). On `ROW_CHANGED`: no draft to keep; read the list again and show the toast `editing.listChanged` ("This list was changed by someone else. It now shows their change. Please try again."). The move is not sent again by itself. Its Undo sends the type it moved to as `base`. (Owner answer Q6, 2026-12-09.) The Vendor › Items tap (I1) needs no `base` (5.3a); I2–I5 are drafts (5.6a) |
+| U8 | **The tag drag (I6), the only press left that sends `base`.** The move sends `base: { typeId }` (the type the screen showed). On `ROW_CHANGED`: no draft to keep; read the list again and show the toast `editing.listChanged` ("This list was changed by someone else. It now shows their change. Please try again."). The move is not sent again by itself. Its Undo sends the type it moved to as `base`. (Owner answer Q6, 2026-12-09.) The five list tabs I1–I5 are drafts (5.6a) |
 | U9 | **A row deleted while editing.** The existing `NOT_FOUND` (or `FORBIDDEN` from `requireOwnRowOrUnclaimed`) shows `editing.deleted`: "This vendor was deleted by someone else. Your changes were not saved." The page keeps its draft until the person leaves (they may want to copy the text) |
 | U10 | **The unsaved-changes dialog** (`UnsavedChangesDialog`) is unchanged. Its Save runs the same `submit()`, so it can get the same refusal; the dialog then stays open and the alert shows on the form behind it, as for any failed save today |
 | U12 | **A list field keeps the person's changes, not a copy of the list.** For `tagIds`, `vendorIds`, an item's recipes, a recipe's `items` and a shelf's `itemIds`, the draft is "added" and "removed" ids (and changed amounts), as `useRelationDraft` already does. A new stored list is merged: shown = (stored ∪ added) − removed. So another person's added row is never dropped by this person's Save. A conflict is only an element both people changed in different ways (the same recipe item with two different amounts; an id one added and the other removed after this person removed it). The refusal (U6) still happens once, so the person sees "Ana saved: + Organic" before their Save goes through |
@@ -348,21 +349,21 @@ the page already uses, so the refetch reaches it. Trap: `ItemForm` copies its
 `initialValues` into `useState` once; it must move to `useEditBase`, or it never sees a new
 `stored` (plan PR 6).
 
-### 5.6a Four list tabs get a Save (owner answer Q6, 2026-12-09)
+### 5.6a Five list tabs get a Save (owner answers Q6 and Q13, 2026-12-09)
 
-Tag › Items (I2), Recipe › Items (I3), Shelf › Items (I4) and Shelf › Filters (I5) stop
-saving on each press. They work like the Info tabs:
+Vendor › Items (I1), Tag › Items (I2), Recipe › Items (I3), Shelf › Items (I4) and Shelf ›
+Filters (I5) stop saving on each press. They work like the Info tabs:
 
 | Rule | Detail |
 |---|---|
 | Draft | each press changes a draft on the page, not the server. The list shows the draft (a ticked row is ticked at once) |
-| Save | `TopBarSaveButton` in the layout's save slot (`saveSlot` of `useTagLayout`, `useRecipeLayout`, `useShelfLayout`), as on the Info tab (`routes/settings/CLAUDE.md`, *Save in the top bar*). Off when nothing changed or a save runs; spins while it runs |
+| Save | `TopBarSaveButton` in the layout's save slot (`saveSlot` of `useVendorLayout`, `useTagLayout`, `useRecipeLayout`, `useShelfLayout`), as on the Info tab (`routes/settings/CLAUDE.md`, *Save in the top bar*). Off when nothing changed or a save runs; spins while it runs |
 | Leave with changes | `useDetailLeaveGuard` and `UnsavedChangesDialog` (Cancel, Discard, Save), as on the Info tab. Switching from Items to Info with a draft opens the dialog too |
-| What Save sends | Recipe › Items: ONE `updateRecipe(items, base: { items })`. Shelf › Items: ONE `updateShelf(itemIds, base: { itemIds })`. Shelf › Filters: ONE `updateShelf(filterConfig, base: { filterConfig })`. Tag › Items: one `updateItem(tagIds, base: { tagIds })` PER CHANGED ITEM (the tag link lives on the item) |
-| Tag › Items, many items | the saves run one after another. A refusal on one item does not stop the others; the page then shows the alert, and every refused item shows its hint ("Ana saved: + Organic"). The draft keeps only the refused items; the saved ones are clean. Q13 asks whether a one-row write like 5.3a (`setItemTag`) should replace this |
+| What Save sends | Recipe › Items: ONE `updateRecipe(items, base: { items })`. Shelf › Items: ONE `updateShelf(itemIds, base: { itemIds })`. Shelf › Filters: ONE `updateShelf(filterConfig, base: { filterConfig })`. Vendor › Items and Tag › Items: one `updateItem(vendorIds or tagIds, base)` PER CHANGED ITEM (the link lives on the item) |
+| Vendor › Items and Tag › Items, many items | the saves run one after another. A refusal on one item does not stop the others; the page then shows the alert, and every refused item shows its hint ("Ana saved: + Organic"). The draft keeps only the refused items; the saved ones are clean |
 | The draft hook | `useEditBase` with one list field (U1). For Recipe › Items the field is the `itemId` → `defaultAmount` map; for Shelf › Items the ordered `itemIds` |
 | Changed check, hint, presence | the normal rules: U2 to U7, `FieldChangedHint` in list form above the list, presence `editing` while the draft is dirty |
-| Create from search | `NewItemDialog` still creates the item AT ONCE (it is a new row, not a draft). Its follow-up "attach to this recipe / shelf / tag" goes into the draft, so it is saved with the next Save. Today the recipe and shelf tabs write that follow-up at once (`routes/settings/CLAUDE.md`, *The Items tabs are global assignment pages*, rule 3) |
+| Create from search (owner answer Q14, 2026-12-09) | every place that creates an item from a search opens the SAME Add Item dialog (`NewItemDialog`) as the other ways to create an item; there is no separate quick-create path (a separate change adds this rule to the design guide and fixes today's app; this design builds on it). The dialog creates the item AT ONCE (a new row, not a draft). The LINK to this list (vendor, tag, recipe, shelf) goes into the tab's draft and is saved with the tab's Save. The dialog says so: `editing.linkOnSave`, "It will be added to this list when you save." Today the four tabs attach at once (`routes/settings/CLAUDE.md`, *The Items tabs are global assignment pages*, rule 3) |
 | Read only | a household `member` sees no Save and no checkbox, as today |
 | Local mode | the same draft and Save (the UI is not cloud only); only the check and presence are cloud only |
 
@@ -377,7 +378,7 @@ saving on each press. They work like the Info tabs:
 | P5 | **Who may watch, who may announce.** Checked on subscribe, from the row's household found on the SERVER (never from the client): see the table below. A person who may watch but not edit is registered with `editing` forced to `false` |
 | P6 | **Delivery check on every message**, with a fresh context, like `shouldDeliver`: the watch role again. A refused check sends nothing (the subscription stays, silent). Presence changes are rare (join, leave, flag, save), so this is cheap |
 | P7 | **Separate registry, not a `ChangeKind`.** `lib/presence.ts`, in memory, keyed by `${householdId}|${target}`. It never calls `publishChange` or `publishHouseholdChange`, never moves `Location.dataUpdatedAt`, never refetches anything on the web. `live-publish.guard.test.ts` does not change (no new `Mutation` field) |
-| P8 | **The "saved" signal.** After a checked save commits (the 11 mutations, with or without `base`, and `setItemVendor`), the resolver calls `presence.saved(ctx, { householdId, target })`. Watchers of the target get `lastSave` with the saver's name. The web pairs it with the `CATALOG` / `LOCATION` refetch that follows: a conflict hint that appears within 5 s of a `lastSave` says "Ana saved: …"; otherwise "Someone saved: …". A save from an import, an old bundle or MCP-free paths gives no signal, so the hint says "Someone" (Q4) |
+| P8 | **The "saved" signal.** After a checked save commits (the 11 mutations, with or without `base`), the resolver calls `presence.saved(ctx, { householdId, target })`. Watchers of the target get `lastSave` with the saver's name. The web pairs it with the `CATALOG` / `LOCATION` refetch that follows: a conflict hint that appears within 5 s of a `lastSave` says "Ana saved: …"; otherwise "Someone saved: …". A save from an import, an old bundle or MCP-free paths gives no signal, so the hint says "Someone" (Q4) |
 | P9 | **Tab close, sleep, offline.** Close or sign-out: the socket closes, the server ends the subscription, the others get an update at once. Sleep or a lost network: the server pings every socket every 30 s (`ws` ping frames; browsers answer by themselves) and ends a socket with no pong by the next ping, so the entry goes in at most about 60 s. While this tab's socket is closed, the web hides the hint (it cannot know) and shows it again after the reconnect, when `graphql-ws` subscribes again by itself. A hidden tab with unsaved changes stays "editing": it does have unsaved changes (Q8) |
 | P10 | **Limits** (per process, like the MCP rate limit): at most 8 open `editors` subscriptions per socket; at most 60 `editors` subscribes per socket per minute; target at most 200 characters and parseable; at most 50 entries per target. Over a limit: the subscription ends with a GraphQL error, `code: BAD_USER_INPUT`, `reason: RATE_LIMITED` (or `TARGET_INVALID`), and the web stops asking for 60 s and shows no hint |
 | P11 | **One process only.** The registry lives in this process, like the live event bus (`lib/liveEvents.ts`) and the MCP rate limit. Before a second Railway instance, it must move to a shared store (for example Redis keys with a 60 s expiry, refreshed by the ping). Added to the list in the root `CLAUDE.md` |
@@ -438,6 +439,7 @@ part of the rule:
 |---|---|---|
 | 1. Who else is here | A page that edits a shared row shows who else is editing it, under the top bar, as a muted line. Names, never values. Read-only people see it too | `EditingPresenceHint` with one, two, three people, and "you in another tab" |
 | 2. Their save shows next to your draft | A field you did not touch follows the saved value. A field you changed keeps your text and shows "Ana saved: …" with **Use theirs** | `FieldChangedHint` under a text field, a name field and a list |
+| 0. A list of choices is a draft (owner rule, Q13, 2026-12-09) | "A list of choices you edit (ticking items, filters) is a draft with a Save in the top bar, like a form. It never saves on each tap." Exceptions, named on the page: moves and orders (drag a tag to another type, drag to reorder), actions (Add to cart, Add to location, role changes, Delete), and personal settings. Item create from a search always opens Add Item; the link waits for the tab's Save | a list with ticked rows, a dirty Save in a fake top bar |
 | 3. Save never erases what you have not seen | A save based on old values is refused once, with an alert; the second Save replaces on purpose. A list tab has a Save like a form. A one-tap list writes only the tapped row. A drag that must send a value reloads and says so | `EditConflictAlert`, the toast text |
 
 The page also has a **Consistency checklist** for a new edit form: uses `useEditBase`;
@@ -503,7 +505,6 @@ sentences (`editing.presence.noteOne`) to say 這則便條.
 - `EditConflictAlert`: `role="alert"`, shown once per refusal. Focus stays on Save (the
   person will likely press it again); the alert is read out.
 - The tag-drag toast (U8) uses the existing `sonner` toast (announced by its live region).
-- The Vendor › Items tap keeps its per-row spinner; an error uses the usual `showSaveError` toast.
 - Colors: the hint uses `text-foreground-muted` and the existing warning tokens for the
   conflict box; no new tokens. Checked with axe in light and dark at 390×844.
 - `a11y.spec.ts` does not run in `cloud`. The new cloud spec runs `checkA11y` from
@@ -561,7 +562,7 @@ the member sends any request; two browsers with `newUserContext(browser, userId)
 | 4 clean field follows | A changes Description only; B changes Name and saves | A's Name field shows B's name with no hint; A saves → stored has B's name and A's description |
 | 5 Use theirs | as 3, A presses Use theirs | A's field shows B's value, Save is off |
 | 6 list tab with Save | A and B on Shelf › Items; B adds item X and saves; A adds item Y and saves | A gets the alert and the hint "B saved: + X"; stored `itemIds` has X only (read back); A's list shows X and Y (U12); A saves again → stored has X and Y |
-| 6b vendor tap | A and B on Vendor › Items of two different vendors V and W; both tick the same item at the same time | stored vendor links of the item hold V AND W (read back with `makeGql` and `expect.poll`); neither person saw an error |
+| 6b vendor tab | A on Vendor › Items of vendor V, B on Vendor › Items of vendor W; both tick the same item; B saves, then A saves | A gets the alert ("B saved: + W" on that item); stored links hold W only; A saves again → V AND W (read back with `makeGql` and `expect.poll`) |
 | 7 Stock tab | A edits the target on the Stock tab; B's checkout changes the packed quantity | A's Save is refused only if A sent the quantity; with the narrowed patch (Q5) it goes through and the quantity is B's |
 | 8 note | A opens the editor of a note; B opens the same | each sees the other (presence only; `NOTE_CHANGED` is already covered by `notes.spec.ts`) |
 | 9 never across households | C in another household watches their own vendor | counting socket messages with `routeLiveSocket`: C gets no `editors` message naming A or B (an ORDER check, not a fixed wait, as in `live-cart.spec.ts` test 2) |
@@ -576,7 +577,7 @@ PRESENT before an absence.
 
 | Release | Contents | Must be ACTIVE on Railway before the next release merges to `main` |
 |---|---|---|
-| R1 server | `base` arguments and input types on the 11 mutations; `ROW_CHANGED`; the new `setItemVendor` (5.3a); the edit locks (also in `bulkUpdateItems`, `applyShelfFilterPicks`); the `editors` subscription, `lib/presence.ts`, the limits; the socket ping; the `saved` signal | all of it. A web bundle that sends `base` to a server without the argument fails GraphQL validation for the WHOLE mutation: every save would fail. A web bundle that subscribes to `editors` on an old server gets a validation error on that subscription only (the hint would be missing, no harm) |
+| R1 server | `base` arguments and input types on the 11 mutations; `ROW_CHANGED`; the edit locks (also in `bulkUpdateItems`, `applyShelfFilterPicks`); the `editors` subscription, `lib/presence.ts`, the limits; the socket ping; the `saved` signal | all of it. A web bundle that sends `base` to a server without the argument fails GraphQL validation for the WHOLE mutation: every save would fail. A web bundle that subscribes to `editors` on an old server gets a validation error on that subscription only (the hint would be missing, no harm) |
 | R2 web | documents send `base`; `useEditBase`; the field hints, the alert, the toast; `useEditingPresence` and the line on every page; the design guide page; the E2E spec | — |
 
 Order rules:
@@ -635,7 +636,7 @@ Order rules:
 
 ## 15. Size
 
-About 6,400 changed lines of code across 9 PRs (3 server, 6 web), tests, stories and docs
+About 6,200 changed lines of code across 8 PRs (3 server, 5 web), tests, stories and docs
 not counted. See the plan's status table.
 
 ## 16. Questions for the owner
@@ -649,7 +650,7 @@ not counted. See the plan's status table.
 | Q3 | After a refusal, "Save again", or a confirm dialog? | Save again, with the alert (U6) | **As recommended** |
 | Q4 | Author columns so the hint always names who saved? | No columns; the "saved" signal (P8) | **As recommended** |
 | Q5 | Send only the fields the person changed? | Only changed fields, with their base | **As recommended** |
-| Q6 | Instant lists (the four Items tabs, Filters, tag drag): refuse and reload with a toast? | Yes (old U8) | **Changed.** Tag › Items, Recipe › Items, Shelf › Items and Shelf › Filters (I2–I5) get a Save in the top bar with a draft, so the normal rules apply (5.6a). Vendor › Items (I1): can a tap send only the ticked item? Yes, a one-row write (5.3a). The tag drag (I6): refuse, reload, toast (U8) |
+| Q6 | Instant lists (the four Items tabs, Filters, tag drag): refuse and reload with a toast? | Yes (old U8) | **Changed.** Tag › Items, Recipe › Items, Shelf › Items and Shelf › Filters (I2–I5) get a Save in the top bar with a draft, so the normal rules apply (5.6a). Vendor › Items (I1): can a tap send only the ticked item? Yes, a one-row write (5.3a; replaced the same day by Q13: a draft with Save). The tag drag (I6): refuse, reload, toast (U8) |
 | Q7 | "You are also editing this vendor in another tab"? | Yes | **As recommended** |
 | Q8 | An idle rule? | No idle rule now | **As recommended** |
 | Q9 | Read-only people see the presence line? | Yes | **As recommended** |
@@ -657,9 +658,16 @@ not counted. See the plan's status table.
 | Q11 | Local mode with two tabs: no hint, no check? | Yes | **As recommended** |
 | Q12 | A server ping every 30 s for every socket? | Yes | **As recommended** |
 
-### 16.2 New questions (raised by the Q6 answer)
+### 16.2 Raised by the Q6 answer, answered on 2026-12-09
+
+| # | Question | Recommendation | Owner answer (2026-12-09) |
+|---|---|---|---|
+| Q13 | Vendor › Items stays one tap = one save while Tag › Items gets a Save: keep the difference? | Keep the difference; or the one-row tap for both | **Vendor › Items is a draft with Save too**, like the other four list tabs. New design guide rule: a list of choices is a draft, never a save per tap (4.6, section 6). `setItemVendor` dropped (5.3a) |
+| Q14 | A new item created from a list tab's search: its link waits for the tab's Save? | Yes, with a note in Add Item | **Yes, and more:** every place that creates an item from a search opens the SAME Add Item dialog as the other ways to create an item; no quick-create path. The link goes into the draft; the dialog says "It will be added to this list when you save." (5.6a) |
+
+### 16.3 New questions (raised by the list rule, 4.6)
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q13 | Vendor › Items stays one tap = one save, but Tag › Items now has a Save. The two tabs look the same and behave differently. Keep the difference, or give Tag › Items the same one-row tap (a `setItemTag(itemId, tagId, assigned)` like 5.3a) instead of a Save? Or give Vendor › Items a Save too? | **Keep what you asked for** (Vendor tap, Tag Save) for now; the plan builds the Tag Save as one PR, so it can be swapped later. If you prefer one rule for both, choose the one-row tap for both: it needs no draft, no Save and no unsaved-changes dialog, and it cannot erase another change |
-| Q14 | With a draft, a new item created from the search on Recipe › Items or Shelf › Items is attached only when the person presses Save (today it is attached at once). Is that right? | **Yes.** The item itself is created at once; only the link waits for Save, like every other press on the tab. The Add Item dialog's note line says "It will be added when you save." |
+| Q15 | The Pantry search tail's **Add to shelf / Apply vendor / Add to recipe** buttons write the whole list at once, so they can drop another person's change like I1–I5 did. They are one action button on a Pantry page, not a list you edit. Exception to the rule, or a draft? | **Exception** (keep one press = one action), but make it safe: send `base` with the list (the hooks get it in PR 4), and on `ROW_CHANGED` reload and show `editing.listChanged`, like the tag drag. Small; add it to PR 5a. Listed in the plan's *Later* only if you say "not now" |
+| Q16 | Settings › Shelves drag-to-reorder writes the household's shelf order at once, with no check. Two people reordering at once: the last one wins. Exception, add a check, or a Save? | **Exception, no change now**: an order is easy to see and fix, and a Save for a drag list is heavy. Put it in the plan's *Later* list |
