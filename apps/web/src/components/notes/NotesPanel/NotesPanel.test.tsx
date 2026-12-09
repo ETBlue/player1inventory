@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { locationNote } from '@/test/noteFixtures'
 import { NotesPanel } from './NotesPanel'
 
@@ -134,5 +135,31 @@ describe('NotesPanel', () => {
     expect(
       screen.getByText('You can read this note, but not change it.'),
     ).toBeInTheDocument()
+  })
+
+  it('dims the page with the same backdrop token as a dialog', async () => {
+    // Given the top bar panel open, and a dialog open
+    render(<Harness />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open notes' }))
+    // (the dialog second: an open modal dialog hides the rest of the page)
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Some dialog</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    )
+
+    // Then both backdrops are `bg-overlay`: one token, its alpha built in,
+    // and no opacity added by either caller (design-tokens/CLAUDE.md)
+    const notesBackdrop = screen.getByTestId('notes-backdrop')
+    const dialogBackdrop = document.querySelector(
+      '[data-state="open"].fixed.inset-0',
+    )
+    expect(notesBackdrop).toHaveClass('bg-overlay')
+    expect(dialogBackdrop).toHaveClass('bg-overlay')
+    for (const el of [notesBackdrop, dialogBackdrop]) {
+      expect(el?.className).not.toMatch(/bg-overlay\/\d+/)
+    }
   })
 })

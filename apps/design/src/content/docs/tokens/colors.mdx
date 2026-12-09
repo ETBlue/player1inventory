@@ -105,6 +105,34 @@ Always reach for **semantic tokens** when building components. Semantic tokens c
 
 Never use raw OKLCH values or Tailwind's built-in color scale (e.g. `bg-blue-500`) — those bypass the token system and will not respond to theme changes.
 
+## Always use design tokens
+
+**Always use design tokens and follow the design guide. Never customise a colour.**
+
+| Do not write | Why | Write |
+|---|---|---|
+| `#1a2b3c`, `rgb(…)`, `hsl(…)`, `oklch(…)` in a component | a raw value has no dark mode and no meaning | a token class: `bg-background-surface`, `text-status-error-foreground` |
+| `bg-gray-500`, `text-yellow-800`, `bg-white`, `text-black` | Tailwind's palette is outside the token system | the token for that intent |
+| `bg-overlay/50`, `bg-background-surface/50` | an opacity added by one caller makes a new colour that no one else uses, and it can differ between two places that should match | a token with its alpha built in: `bg-overlay` |
+
+- A new need gets a new token in `apps/web/src/design-tokens/theme.css`, with a light AND
+  a dark value, before any component uses it.
+- `bg-transparent` and `text-current` are not colours, and are fine.
+- A test guards it: `apps/web/src/lib/colorTokens.guard.test.ts` reads every source file
+  and fails on a raw value, a palette class or an opacity modifier on a colour. A known
+  exception is listed there with its reason; an entry that is no longer in the source
+  fails too.
+
+## Backdrop
+
+`bg-overlay` dims the page under a modal: every `Dialog`, every `AlertDialog`, and the notes
+panel opened from a top bar. One token, its alpha built in, so all three look the same.
+
+| Mode | Value | Looks |
+|---|---|---|
+| Light | `oklch(60% 4% 85 / 50%)` | a grey veil that darkens the light page |
+| Dark | `oklch(5% 2% 85 / 60%)` | a near-black veil that darkens the dark page further (until 2026-12-09 it was a light grey, `oklch(90% 4% 85)` at 50%, which washed the dark page out) |
+
 ## Dark mode
 
 All tokens are defined in both `:root` (light) and `.dark` (dark) selectors.
