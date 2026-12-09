@@ -229,7 +229,9 @@ async function seedHousehold(
   options: { ben?: boolean; max?: boolean } = {},
 ): Promise<Seed> {
   const { ben = true, max = false } = options
-  await createCloudUser(request, OWNER, OWNER_NAME)
+  // An e-mail for the owner: since 2026-12-09 every household role reads
+  // it on the Members page (test 1)
+  await createCloudUser(request, OWNER, OWNER_NAME, OWNER_EMAIL)
   await createCloudUser(request, MIA, MIA_NAME)
   if (ben) await createCloudUser(request, BEN, BEN_NAME)
   if (max) await createCloudUser(request, MAX, MAX_NAME)
@@ -355,6 +357,7 @@ const BANNER_QUERIES = ['MyOwnershipOffers']
 /** The `CATALOG` queries of the Members page: the banner, and the
  * household's `hasOwner` and `pendingTransfer` (`useHousehold`). */
 const MEMBERS_QUERIES = ['MyOwnershipOffers', 'GetHousehold']
+const OWNER_EMAIL = 'olivia.owner@example.com'
 const MEMBERS_PATH = '/settings/household/members'
 
 /**
@@ -459,6 +462,17 @@ test.describe('household ownership', () => {
       banner.transferText(OWNER_NAME, seed.household.name),
     ).toBeVisible({ timeout: 15_000 })
     await stillSameDocument(miaPage)
+
+    // And on the Members page MIA, a manager, reads the waiting offer and the
+    // owner's e-mail, read only: no Cancel (since 2026-12-09, design guide
+    // *Read only, never hidden*). First real-SQL run of both
+    await miaPage.goto(MEMBERS_PATH)
+    const miaMembers = new MembersPage(miaPage)
+    await expect(miaMembers.waitingNote(MIA_NAME)).toBeVisible()
+    await expect(miaMembers.cancelOfferButton(MIA_NAME)).toHaveCount(0)
+    await expect(
+      miaMembers.main().getByText(OWNER_EMAIL, { exact: true }),
+    ).toBeVisible()
 
     // When MIA accepts
     await banner.accept()
