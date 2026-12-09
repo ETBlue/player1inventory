@@ -73,7 +73,7 @@ renamed a location in a dialog.)
 | Look | the filled primary button, a `Check` icon. On a phone the icon only, named "Save"; from `lg` up the icon and the text ([Top bar actions on a phone](/components/button/#top-bar-actions-on-a-phone)) |
 | Off (disabled) | the rule of [When Save can be pressed](#when-save-can-be-pressed): nothing changed, a field has an error, or a save runs (then it spins). "Nothing changed" compares what would be SAVED: a name is trimmed first, so typing a space after it is no change |
 | Enter | Enter in a field saves, the same as Save |
-| No right to change | no Save, and no field. The page shows the value as text (in the title) |
+| No right to change | no Save. Every field shows read only, the empty ones too ([Read only, never hidden](/patterns/permissions/#read-only-never-hidden)). Until 2026-12-09 the location page showed no field, only the name in the title |
 | After a Save | the page stays, and Save is off again until the next change |
 | Leave with unsaved changes | Back, a tab or another page of the same kind opens [the unsaved changes dialog](#the-unsaved-changes-dialog). Its Save runs the same save |
 | A failed save | the usual error toast. The typed values stay, and Save can be pressed again |
@@ -82,7 +82,7 @@ renamed a location in a dialog.)
 |---|---|---|
 | Item › Info and Stock (`ItemForm`) | the item | stays |
 | Item › Tags, Vendors and Recipes | the pressed badges | stays |
-| Settings › Locations › a location | the location name (organizer only; every location in local mode) | stays |
+| Settings › Locations › a location | the location name and description (organizer only; every location in local mode). Anyone else sees both read only | stays |
 | Settings › Tags, Vendors, Recipes, Shelves › Info tab | the name (a tag also its type and parent) | stays |
 
 The settings Info pages of a tag, vendor, recipe and shelf moved to this pattern on
@@ -243,11 +243,43 @@ for the people at one location, written where they act.
 
 | Rule | What |
 |---|---|
-| Where | the detail page only, under the name: General's name card, the location page, the Info tab of an item, vendor, recipe, shelf and tag, the tag type edit dialog. Never on Pantry, Shopping or Cooking, and never in a create dialog |
+| Where | the detail page only, under the name: General's name card, the location page, the Info tab of an item, vendor, recipe, shelf and tag, the tag type edit dialog. Never on Pantry, Shopping or Cooking, and never in a create dialog ([A create dialog is a quick action](#a-create-dialog-is-a-quick-action)) |
 | The field | `DescriptionField` (`components/shared/DescriptionField`): a labelled `<textarea>` ("Description" / 說明), the placeholder "What is it? Anything everyone should know" |
 | The counter | "12 / 1000" (the number of characters) under the field, the cleaned text in code points (an emoji is one, the ends are trimmed). It becomes a polite live region from 900, so a screen reader hears it only near the limit |
 | Too long | over 1000: the error "At most 1000 characters. Please shorten it to save." and Save is off. An old item note longer than 1000 is kept until the person changes something; then Save stays off until it is shortened |
 | Saving | the page's own Save, in the same write as the name. The description is part of the dirty check, so the unsaved changes dialog covers it. It is sent only when it changed |
-| Read only | the same people who can change the name can change it. Others see it read only. The line "Only the people who can change the name can change this." shows when the page has no read-only note of its own (the location page) |
+| Read only | the same people who can change the name can change it. Others see it read only, also when it is empty (a read-only form shows every field; [Read only, never hidden](/patterns/permissions/#read-only-never-hidden)). The line "Only the people who can change the name can change this." shows when the page has no read-only note of its own (the location page). A tag type has no page: a household member opens it with **View** |
 | In a list | `DescriptionLine`: a muted second line under the name (`text-sm text-foreground-muted truncate`), one line, line breaks as spaces; nothing for a row with none. Locations, Vendors, Recipes, Shelves, the tag type heading in Tags, and the four Settings Items tabs (`ItemCard`'s `showDescription`) |
 | Casing | as written: no `capitalize`, also next to a capitalized name |
+
+## A create dialog is a quick action
+
+**A create dialog asks only for what is needed to make the row, usually the name**
+(owner rule, 2026-12-09). The person creates the row fast, then adds the rest on the
+row's own page.
+
+| In a create dialog | Not in a create dialog |
+|---|---|
+| the name | the description |
+| a field the new row cannot work without (an invite's roles, a token's expiry and household) | other secondary fields: add them later on the row's page |
+
+- A description is added on the row's page, never in a create dialog. `DescriptionField`
+  shows only in edit mode (the tag type dialog) or on a detail page.
+- A new field goes on the row's page first. Put it in a create dialog only when the row is
+  useless without it.
+
+Today (audit 2026-12-09, `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`):
+
+| Dialog | Asks for | Why more than the name |
+|---|---|---|
+| Add Location, New Vendor, New Recipe, New Tag, the item tabs' New Tag Type and New Vendor | the name | — |
+| Create household | an optional name | — |
+| Invite someone | household role, location roles | the invite is made of them |
+| Add person (location) | person, role | the same |
+| New access token | name, expiry, household | the token is made of them |
+| New Tag Type (Settings › Tags) | name, colour | the colour has a default; kept, the tag shows in it at once |
+| Add Tag (Settings › Tags) | name, type (preset), parent | the parent is optional; kept, it places the tag in the tree |
+| Add Shelf | name, type, the filters of a filter shelf | a filter shelf with no filter shows nothing |
+| Add Item | name, Stock Settings, Tags | owner decision (template fill form, F.9): a template pick fills them |
+
+No create dialog asks for a description.

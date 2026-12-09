@@ -3,9 +3,48 @@ title: Permissions and read-only
 description: How a screen looks when the person may see something but not change it.
 ---
 
-**A person sees what they may read. A control they may not use is hidden, or turned off when it also shows data. A short note says why.**
+**A person sees what they may read, read only, never hidden. A control they may not use is hidden, or turned off when it also shows data. A short note says why.**
 
 This page is for people who design screens. It gives the rules and a few real examples. The full list, page by page, is in [`apps/web/src/routes/CLAUDE.md`](https://github.com/ETBlue/player1inventory/blob/develop/apps/web/src/routes/CLAUDE.md), section *Read-only views by role*. The item Stock tab is in [`apps/web/src/routes/items/CLAUDE.md`](https://github.com/ETBlue/player1inventory/blob/develop/apps/web/src/routes/items/CLAUDE.md).
+
+---
+
+## Read only, never hidden
+
+**This is the first rule** (owner rule, 2026-12-09).
+
+The app is for close friends and family, in one circle of trust. So a person who may
+not change something can still **see** it, read only. Do not hide data from a person
+only because they cannot edit it.
+
+| Hide | Show read only |
+|---|---|
+| a button that only starts a change: Add, Delete, Invite, Save | every value: a name, a description, a note, a role, a mark such as "No location roles" |
+| a menu item that only changes something | a field, a list row, a card, a dialog that holds data. If the data has no page of its own, give a **View** button that opens it read only (the tag type, since 2026-12-09) |
+
+**Scoping is not this rule.** A person with no role at a location does not read that
+location's stock, carts, notes or people at all. The server decides who may read what.
+This rule is about the screen: what the server lets a person read, the screen shows.
+
+### An empty value
+
+One way, everywhere:
+
+| Where the value shows | An empty value |
+|---|---|
+| a read-only **form** (a detail page, a dialog with fields) | the field still shows, empty. A read-only field has no placeholder and no counter, so an empty box already says "nothing here" |
+| outside a form (a note, a line in a list, a card text) | left out. Do not write "No description" |
+
+| Example | Who | What they see |
+|---|---|---|
+| Settings › Locations › a location | participant, viewer, an owner or manager with no role there | the Name and the Description, read only, the empty Description too, and "Only the people who can change the name can change this." |
+| General › household name card | manager, member | the name and the Description, read only, the empty Description too |
+| Settings › Members | member | "No location roles" on a person with no location role. Only an owner or manager also gets the **Give a location role** link |
+| Settings › Tags | member | a **View** button on each tag type. It opens the tag type read only: name, colour, the full description, and a lone **Done** |
+| Pantry, Shopping, Cooking › notes | viewer | every note that has text, read only. No notes button where there is no note: outside a form, empty is left out |
+
+The full audit, with the places that still hide data because the server does not send
+it (Activity, invites, e-mail for a member): `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`.
 
 ---
 
@@ -130,6 +169,8 @@ A disabled control is out of the Tab order, so a keyboard user does not land on 
 
 ## Checklist for a new screen
 
+- [ ] Can a person who may not edit still see every value the server sends them, read only?
+- [ ] In a read-only form, do empty fields still show? Outside a form, is an empty value left out?
 - [ ] Which role kind decides each control: household, location, or both?
 - [ ] Does the control also show data? Then disable it. Else hide it.
 - [ ] Is there one line of text that says why? Use the existing keys above when they fit.
