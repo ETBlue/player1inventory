@@ -266,16 +266,15 @@ describe('householdActivity: who may read it', () => {
     expect(await ids(MIA)).toEqual(HH_H_NEWEST_FIRST)
   })
 
-  it('household member cannot read the activity, even as the organizer of a location', async () => {
-    // BEA is a member of hh_h and organizes its kitchen
-    const res = await run(BEA)
-    expect(code(res)).toBe('FORBIDDEN')
-    expect(res.data?.householdActivity ?? null).toBeNull()
+  it("user sees the household's activity, newest first (household member)", async () => {
+    // BEA is a member of hh_h. Since 2026-12-09 every household role reads
+    // the log, read only (design guide, *Read only, never hidden*)
+    expect(await ids(BEA)).toEqual(HH_H_NEWEST_FIRST)
   })
 
-  it('household member who owns another household reads only that one, when acting in it', async () => {
-    // Acting in hh_h, BEA is a member there: refused, although she owns hh_b
-    expect(code(await run(BEA))).toBe('FORBIDDEN')
+  it('household member who owns another household reads only the one they act in', async () => {
+    // Acting in hh_h, BEA is a member there: she reads hh_h's rows only
+    expect(await ids(BEA)).toEqual(HH_H_NEWEST_FIRST)
 
     // Acting in hh_b, she is its owner: she sees hh_b's row only
     world.setActiveHousehold(BEA, 'hh_b')

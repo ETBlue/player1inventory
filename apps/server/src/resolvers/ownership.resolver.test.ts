@@ -979,10 +979,13 @@ describe('Household.hasOwner and Household.pendingTransfer (decision T65)', () =
   it.each([
     ['manager', MIA],
     ['member, the person the offer is for', BOB],
-  ])('household %s gets null for pendingTransfer', async (_name, actor) => {
+  ])('household %s sees the open transfer offer too, read only', async (_name, actor) => {
+    // Since 2026-12-09 every household role reads it (design guide, *Read
+    // only, never hidden*). Only the owner may cancel it: that is the
+    // mutation's own check
     ok(await offerTo(OWEN, BOB), 'offerOwnership')
     const hh = ok<Record<string, unknown>>(await household(actor), 'household')
-    expect(hh.pendingTransfer).toBeNull()
+    expect(hh.pendingTransfer).toMatchObject({ toUserId: BOB, toName: 'Bob', kind: 'transfer' })
   })
 
   it('the owner gets null when there is no transfer offer, even when another household has one', async () => {

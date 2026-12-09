@@ -15,10 +15,12 @@ import type {
 //
 // ── WHO MAY READ IT ──
 //
-// The owner and the managers of the household the caller acts in
-// (`requireHousehold`). A household `member` gets FORBIDDEN, also when they
-// organize a location: the log names people and locations the member may not
-// see (Review Focus 6).
+// Every household role of the household the caller acts in
+// (`requireHousehold`), read only. Since 2026-12-09 (design guide, *Read only,
+// never hidden*) a household `member` reads it too. Until then a member got
+// FORBIDDEN (Review Focus 6: the log names people and locations). A member
+// already reads every person (`householdMembers`) and every location's name
+// (`householdLocations`), so the log shows them nothing new.
 //
 // ── THE ORDER AND THE CURSOR ──
 //
@@ -138,7 +140,7 @@ export const activityResolvers: Resolvers = {
     householdActivity: async (_, { before, first }, ctx) => {
       const userId = requireAuth(ctx)
       const householdId = await requireHousehold(ctx)
-      await requireHouseholdRole(ctx, householdId, 'manager')
+      await requireHouseholdRole(ctx, householdId, 'member')
 
       if (first !== null && first !== undefined && first < 1) {
         throw badInput('householdActivity: first must be 1 or more.')

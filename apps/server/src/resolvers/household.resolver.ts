@@ -113,7 +113,26 @@ async function peopleWithLocationRole(
   return new Set(rows.map((row) => row.userId))
 }
 
-export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
+export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'HouseholdPerson'> = {
+  // A `HouseholdPerson` reaches a caller only through a field that already
+  // checked their household role (`householdMembers` asks `member`, the
+  // lowest; `setHouseholdRole` asks `owner`), and only for people of the
+  // household they act in. So the e-mail needs no check of its own (design
+  // guide, *Read only, never hidden*, 2026-12-09).
+  //
+  // One read per person, and only when a query asks for `email`: the list is
+  // a household (a few people), and the Members page asks for it in a
+  // separate query, so the main list stays one read of the `User` table.
+  HouseholdPerson: {
+    email: async (parent) => {
+      const row = await prisma.user.findUnique({
+        where: { id: parent.userId },
+        select: { email: true },
+      })
+      return row?.email ?? null
+    },
+  },
+
   Query: {
     // Any household role may read the name: `member` is the lowest. First
     // sign-in happens in `requireHousehold` for a new person.
