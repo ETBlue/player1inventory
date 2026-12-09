@@ -41,7 +41,7 @@ already has. Pick an existing word before you make a new one.
 | importance | `--importance-<level>-<role>` | levels `primary`, `secondary`, `destructive`, `neutral`; roles `background`, `foreground`, `accessory` |
 | status | `--status-<level>-<role>[-muted\|-inverse]` | levels `ok`, `warning`, `error`, `inactive` |
 | tag | `--tag-<hue>-<role>[-inverse]` | 10 hues |
-| opacity | `--opacity-<state>` | `disabled`, `muted`, `dragging` |
+| opacity | `--opacity-<state>`, or `--opacity-<role>-<context>` | states `disabled`, `muted`, `dragging`; `icon-actionable` (role `icon`, context `actionable`) |
 
 - `--overlay` and `--outline` are the only bare names (one token each, no family).
 - The Tailwind mappings add the `--color-` prefix (`--color-background-highlight`), plus
@@ -63,14 +63,41 @@ utilities: `opacity-disabled`, `disabled:opacity-disabled`, `opacity-muted`,
 | `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:`, `data-[disabled]:`), a badge that cannot be pressed |
 | `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
 | `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
+| `--opacity-icon-actionable` | 75% | an icon inside an actionable element (rule below) |
+
+**Icons in actionable elements (owner rule, 2026-12-10).** Every icon inside a button, an
+icon button, a link styled as a button, a toggle badge, a `<summary>`, a nav link or a
+clickable expand/collapse heading shows at `--opacity-icon-actionable` (75%). **It is set in
+two places only, never on the icon:**
+
+- `components/ui/button.tsx`: `[&_svg]:opacity-icon-actionable` in `buttonVariants`, so a
+  link built with `buttonVariants` or `<Button asChild>` gets it too.
+- `index.css`, `@layer base`: `:where(button:not([role='checkbox'], [role='radio'],
+  [role='switch']), [role='button'][aria-pressed], summary, nav a) svg`. A checkbox, radio
+  or switch mark is the control's state, not an icon. A clickable card (`role="button"`
+  with no `aria-pressed`: `GroupCard`, `VendorCartCard`) is left out: its icons describe the
+  content. `:where()` and the base layer keep the rule weak, so a class on the icon wins.
+
+**There is no app-wide icon opacity.** An icon outside an actionable element keeps the
+level its context needs (or none). Menu items (`DropdownMenuItem`, `SelectItem`) are not in
+the rule. `lib/iconOpacity.guard.test.ts` checks the token, the base rule, and that no
+component sets the token by hand. A raw `opacity-75` on an icon fails
+`colorTokens.guard.test.ts`, like any opacity number.
+
+**Dimmed cards: one level (owner rule, 2026-12-10).** An inactive Pantry card
+(`ItemCard`'s `showsInactive`: header and content), a Cooking recipe card with nothing
+stocked here (the whole card), and a Cooking recipe item not stocked here all use
+`opacity-muted` (80%). The Cooking item gets it from `ItemCard` itself (a row not stocked
+here reads inactive), so `cooking.tsx` adds no opacity of its own: a second layer would
+stack (it was `opacity-50` × `opacity-muted` = 0.4 until 2026-12-10).
 
 - `opacity-0` and `opacity-100` are fine: they show or hide a thing (a check mark), they
   choose no level.
 - The guard checks it: `colorTokens.guard.test.ts` fails on `opacity-<number>` (with its
   variant prefix kept, so `disabled:opacity-50` is judged on its own). Its
   `OPACITY_ALLOWED` list holds the places with no token yet, each with its reason (the
-  button at rest, icon levels, the disabled label, Cooking's unstocked item). The audit doc
-  lists them as known gaps.
+  button at rest, the menu shortcut text, the disabled label). The audit doc lists them as
+  known gaps.
 
 ## Design Tokens
 

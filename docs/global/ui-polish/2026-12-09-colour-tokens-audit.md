@@ -115,3 +115,62 @@ draws `<mark>` text black. The `<mark>` now has `text-foreground-emphasized`.
 A possible next step: one icon token (`--opacity-icon`, about 70%) for the four chevrons,
 the close icon and the shortcut text. Not done: the values differ (50 to 75), so it would
 change how they look.
+
+## Follow-up after #582 (branch `fix/icon-and-card-opacity`, 2026-12-10)
+
+The owner's words:
+
+1. "let's give all icons in buttons (or actionable element like expandable/collapsible
+   heading) the same opacity-75. for icons elsewhere, the opacity may be different depends
+   on the context. so there shouldn't be an universal icon opacity across the app. add this
+   rule to design guide"
+2. "cooking page recipe card with no stock should share the same opacity as item card. and
+   the opacity should be the same as inactive item card in pantry page"
+
+### Icons in actionable elements
+
+A new token, `--opacity-icon-actionable` (75%), named by the rule: group `opacity`, role
+`icon`, context `actionable`. Not `--opacity-icon`: that name would read as one icon level
+for the whole app, which the owner ruled out. Not the Tailwind `opacity-75`: the rule since
+#582 is no opacity numbers in a component, and a token keeps the value in one place.
+
+It is set in two places, never on an icon:
+
+| Place | Covers |
+|---|---|
+| `components/ui/button.tsx`, `[&_svg]:opacity-icon-actionable` | every `Button`, and every link built with `buttonVariants` or `asChild` |
+| `index.css`, `@layer base`, `:where(…) svg` | a plain `<button>` (Radix triggers, the dialog close, the accordion heading, drag handles), a toggle badge (`role="button"` with `aria-pressed`), a `<summary>`, a link in a `<nav>` (the sidebar and the bottom bar) |
+
+Left out on purpose: a checkbox, radio or switch (their mark is the state), a clickable
+card (`role="button"` with no `aria-pressed`: `GroupCard`, `VendorCartCard`; its icons
+describe the content), menu items.
+
+| Gap in the list above | Was | Now |
+|---|---|---|
+| `components/ui/dialog.tsx`, the close button | the whole button `opacity-75`, `hover:opacity-100` | the icon at 75% by the base rule; no hover change |
+| `components/ui/select.tsx`, the chevron | `opacity-50` | 75% by the base rule (the trigger is a button) |
+| `EntitySwitcher`, `LocationSwitcher`, `HouseholdSwitcher` chevrons | `opacity-70` | 75% by the base rule or by `Button` |
+| `components/ui/dropdown-menu.tsx`, the shortcut text | `opacity-60` | unchanged: text, not an icon, in a menu item. Still allowed in the guard |
+
+New guard: `lib/iconOpacity.guard.test.ts` (the token value, the base rule's selector, the
+`Button` class, and no component sets the token by hand). A raw opacity number on an icon
+already fails `colorTokens.guard.test.ts`.
+
+### Dimmed cards
+
+The Pantry inactive card uses `opacity-muted` (0.8) on its header and content. The Cooking
+recipe card with nothing stocked here already used `opacity-muted` (0.8) since #582. The
+Cooking recipe item not stocked here was the odd one: its wrapper added `opacity-50`, and
+`ItemCard` dims a row not stocked here with `opacity-muted` too (such a row reads
+inactive), so it showed at 0.5 × 0.8 = 0.4. Pantry's value wins: the wrapper now adds no
+opacity, and the item shows exactly like the Pantry inactive card. A test in
+`routes/cooking.test.tsx` checks one dimmed layer only.
+
+### Known gaps left
+
+| Place | Value | Why |
+|---|---|---|
+| `components/ui/button.tsx`, a button at rest | `opacity-90` | the known contrast defect, its own fix plan. An icon in a button at rest is 0.9 × 0.75 ≈ 0.68 until it is fixed |
+| `components/ui/label.tsx`, a label next to a disabled control | `peer-disabled:opacity-70` | needs a visual check before it moves to `opacity-disabled` |
+| `components/ui/dropdown-menu.tsx`, the shortcut text | `opacity-60` | text, not an icon |
+| the recipe card dims the WHOLE card, the item cards only their text and bar | 0.8 both | the same value; the recipe card's background fades too |
