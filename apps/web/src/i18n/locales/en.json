@@ -233,8 +233,7 @@
     },
     "empty": {
       "title": "Your pantry is empty",
-      "description": "Come build your pantry!",
-      "createButton": "Create item"
+      "description": "Come build your pantry!"
     },
     "emptyFiltered": {
       "title": "No items match the current filters",

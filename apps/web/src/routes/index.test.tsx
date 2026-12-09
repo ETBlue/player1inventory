@@ -1128,10 +1128,37 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByText(/your pantry is empty/i, {}, APP_LOAD_WAIT),
       ).toBeInTheDocument()
+      // Its name is "Add item", the same as the Add button in row 1: both
+      // open the same empty Add Item dialog (bug doc
+      // docs/global/bugs/2026-12-09-bug-cooking-ime-and-create-item-names.md)
       expect(
-        screen.getByRole('button', { name: 'Create item' }),
-      ).toBeInTheDocument()
+        screen.getAllByRole('button', { name: 'Add item' }).length,
+      ).toBeGreaterThanOrEqual(2)
       expect(screen.queryByText('Milk')).not.toBeInTheDocument()
+    })
+
+    it('user sees only one "Create item" button on an empty pantry while searching', async () => {
+      // Given nothing is stocked at the active location and nothing in the
+      // catalog matches the search (an empty catalog would send the app to
+      // onboarding, so that redirect is turned off)
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      renderApp()
+      const user = userEvent.setup()
+      await screen.findByText(/your pantry is empty/i, {}, APP_LOAD_WAIT)
+
+      // When the user searches a new name
+      await openSearch(user, 'milk')
+
+      // Then the search row's Create is the only "Create item": it opens Add
+      // Item with "milk". The empty state's button opens it empty, so it has
+      // the Add button's name instead
+      expect(
+        await screen.findAllByRole('button', { name: 'Create item' }),
+      ).toHaveLength(1)
+      expect(screen.getByText(/your pantry is empty/i)).toBeInTheDocument()
+      expect(
+        screen.getAllByRole('button', { name: 'Add item' }).length,
+      ).toBeGreaterThanOrEqual(2)
     })
 
     it('an active tag filter that excludes a stocked-here item does not push it into the tail', async () => {

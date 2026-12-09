@@ -400,7 +400,11 @@ export function PantryListView() {
                 onClick={() => setNewItemOpen(true)}
               >
                 <Plus />
-                {t('pantry.empty.createButton')}
+                {/* The Add button's name: it opens the same empty Add Item.
+                    "Create item" belongs to the search row's Create, which
+                    opens Add Item with the typed name (bug doc
+                    2026-12-09-bug-cooking-ime-and-create-item-names) */}
+                {t('pantry.addItem')}
               </Button>
             )}
           </div>

@@ -15,9 +15,14 @@ export class PantryPage {
 
   async clickAddItem() {
     // The add-item button's name is t('pantry.addItem'): "Add item" or, in a
-    // TW app, 加入品項 (src/components/pantry/PantryListView.tsx)
+    // TW app, 加入品項 (src/components/pantry/PantryListView.tsx). On an empty
+    // pantry the empty state's button has the same name, because it opens
+    // the same empty Add Item dialog (bug doc
+    // docs/global/bugs/2026-12-09-bug-cooking-ime-and-create-item-names.md).
+    // `first()` is the row 1 button, which is always there.
     await this.page
       .getByRole('button', { name: /^(Add item|加入品項)$/ })
+      .first()
       .click()
   }
 
