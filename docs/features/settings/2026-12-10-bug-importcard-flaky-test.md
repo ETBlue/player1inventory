@@ -86,4 +86,4 @@ No new test. The proof is a delay put into the source on purpose:
 
 - Fix: `test(import): wait for the real local import to finish in ImportCard tests`
   on branch `fix/importcard-flaky-test`.
-- PR: *TBD*
+- PR: #588
