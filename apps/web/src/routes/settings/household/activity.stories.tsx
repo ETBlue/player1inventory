@@ -54,6 +54,23 @@ export const Owner: Story = {
   ),
 }
 
+/**
+ * A household member reads the log, read only (since 2026-12-09, design
+ * guide *Read only, never hidden*; until then a member got no access).
+ */
+export const Member: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path={PATH}
+      householdRole="member"
+      mocks={activityMock({
+        data: { householdActivity: everyActivityAction() },
+      })}
+    />
+  ),
+}
+
 /** A manager with an empty log. */
 export const Empty: Story = {
   beforeEach: cloudRoleStorySetup,
