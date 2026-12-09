@@ -2307,10 +2307,11 @@ test.describe('mobile viewport a11y', () => {
     ).toBeVisible()
 
     // The tag badge fails colour contrast in light mode: the known tag palette
-    // defect (see `checkA11yAllowingKnownTagBadgeDefects`). Every other rule,
-    // `button-name` included, still checks the whole page
+    // defect (`KNOWN_TAG_BADGE_DEFECTS`, axe.ts). Here the badge is not a
+    // `role="button"`, so it is matched by its tag colour class. Every other
+    // rule, `button-name` included, still checks the whole page
     await injectAxe(page)
-    await checkA11yAllowingKnownTagBadgeDefects(page)
+    await checkDialogA11y(page, 'body', [['[class*="bg-tag-"]']])
   })
 
   test('user can view settings shelves list without accessibility violations on mobile', async ({
