@@ -11,10 +11,15 @@
 // `pageHeightRule.test.ts`. It walks `apps/web/src` and skips tests, stories,
 // `generated/`, `test/` and `design-tokens/` (where the values live).
 //
-// What it cannot see: a colour built in a template string from parts, a
-// colour in a `style={{ … }}` object read from a variable, and element
-// opacity (`opacity-50`), which is not a colour (see the audit doc,
-// `docs/global/ui-polish/2026-12-09-colour-tokens-audit.md`).
+// Element opacity follows the same rule (owner rule 2026-12-09, the
+// follow-up PR after #577): `opacity-disabled`, `opacity-muted` and
+// `opacity-dragging` come from the `--opacity-*` tokens; never a number
+// such as `opacity-50`. `opacity-0` and `opacity-100` are allowed: they
+// show or hide a thing, they choose no level.
+//
+// What it cannot see: a colour built in a template string from parts, and a
+// colour in a `style={{ … }}` object read from a variable. The audit:
+// `docs/global/ui-polish/2026-12-09-colour-tokens-audit.md`.
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,16 +29,49 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 // Known breaks, each with the reason it stays. An entry that is no longer
 // in the source fails too, so this list cannot rot.
-const ALLOWED: Record<string, { matches: string[]; reason: string }> = {
-  'routes/cooking.tsx': {
-    matches: ['bg-yellow-100', 'bg-yellow-800'],
+const ALLOWED: Record<string, { matches: string[]; reason: string }> = {}
+
+// Element opacities with no token yet, each with its reason (the audit doc,
+// *Element opacity*). The same "still in the source" check runs on them.
+const OPACITY_ALLOWED: Record<string, { matches: string[]; reason: string }> = {
+  'components/ui/button.tsx': {
+    matches: ['opacity-90'],
     reason:
-      'the search match <mark>: no highlight token yet (audit doc, gap 1: proposed --highlight-background)',
+      'a button at rest: the known contrast defect, with its own fix plan (e2e/helpers/axe.ts, REMOVAL CONDITION)',
   },
-  'routes/shopping/$vendorId.tsx': {
-    matches: ['bg-background-surface/50'],
+  'components/ui/dialog.tsx': {
+    matches: ['opacity-75'],
+    reason: 'the close icon at rest: an icon level, no token yet',
+  },
+  'components/ui/dropdown-menu.tsx': {
+    matches: ['opacity-60'],
+    reason: 'the shortcut text of a menu item: an icon level, no token yet',
+  },
+  'components/ui/select.tsx': {
+    matches: ['opacity-50'],
+    reason: 'the chevron of a select at rest (not disabled): an icon level',
+  },
+  'components/ui/label.tsx': {
+    matches: ['peer-disabled:opacity-70'],
     reason:
-      'the veil over the cart while checkout reads it again: no veil token yet (audit doc, gap 2: proposed --veil)',
+      'a label next to a disabled control: 0.7, not the 0.5 of opacity-disabled; it needs a visual check before it moves',
+  },
+  'components/shared/EntitySwitcher/EntitySwitcher.tsx': {
+    matches: ['opacity-70'],
+    reason: 'a chevron icon: an icon level, no token yet',
+  },
+  'components/shared/LocationSwitcher/LocationSwitcher.tsx': {
+    matches: ['opacity-70'],
+    reason: 'a chevron icon: an icon level, no token yet',
+  },
+  'components/household/HouseholdSwitcher/HouseholdSwitcher.tsx': {
+    matches: ['opacity-70'],
+    reason: 'a chevron icon: an icon level, no token yet',
+  },
+  'routes/cooking.tsx': {
+    matches: ['opacity-50'],
+    reason:
+      'an item of an open recipe that is not stocked: 0.5, not the 0.8 of opacity-muted on the recipe card; it needs an owner decision',
   },
 }
 
@@ -61,6 +99,21 @@ const RULES: RegExp[] = [
   // A raw colour value anywhere (a style object, a CSS file)
   /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{8}\b|\b(?:rgba?|hsla?|oklch)\(/g,
 ]
+
+// Element opacity as a number, with its variant prefix kept, so an allowed
+// `opacity-50` (an icon) cannot hide a `disabled:opacity-50` in the same
+// file. `opacity-0` and `opacity-100` show or hide; they are not a level.
+const OPACITY_NUMBER =
+  /(?<![\w\]:-])((?:[\w-]*(?:\[[^\]]*\])?:)*)opacity-(\d+)(?![\w-])/g
+
+function findOpacities(source: string): string[] {
+  const text = withoutComments(source)
+  const found: string[] = []
+  for (const match of text.matchAll(OPACITY_NUMBER)) {
+    if (match[2] !== '0' && match[2] !== '100') found.push(match[0])
+  }
+  return found
+}
 
 function sourceFiles(): string[] {
   const entries = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
@@ -120,6 +173,52 @@ describe('colour token rule', () => {
         'className="opacity-50 bg-transparent text-current text-[10px] w-1/2" // #405',
       ),
     ).toEqual([])
+  })
+
+  it('finds an element opacity number when one is there', () => {
+    // A rule that matches nothing would pass every file
+    expect(
+      findOpacities(
+        'className="opacity-80 disabled:opacity-50 data-[disabled]:opacity-50"',
+      ),
+    ).toEqual([
+      'opacity-80',
+      'disabled:opacity-50',
+      'data-[disabled]:opacity-50',
+    ])
+    // Tokens, show and hide, and the transition utility are not numbers
+    expect(
+      findOpacities(
+        'className="opacity-disabled opacity-muted opacity-0 opacity-100 transition-opacity"',
+      ),
+    ).toEqual([])
+  })
+
+  it('no component picks its own opacity: it uses an --opacity-* token', () => {
+    const breaks: string[] = []
+    for (const path of sourceFiles()) {
+      const allowed = OPACITY_ALLOWED[path]?.matches ?? []
+      for (const level of findOpacities(
+        readFileSync(join(SRC, path), 'utf8'),
+      )) {
+        if (!allowed.includes(level)) breaks.push(`${path}: ${level}`)
+      }
+    }
+    expect(
+      breaks,
+      'use opacity-disabled, opacity-muted or opacity-dragging',
+    ).toEqual([])
+  })
+
+  it('every allowed opacity is still in the source', () => {
+    const gone: string[] = []
+    for (const [path, { matches }] of Object.entries(OPACITY_ALLOWED)) {
+      const found = findOpacities(readFileSync(join(SRC, path), 'utf8'))
+      for (const level of matches) {
+        if (!found.includes(level)) gone.push(`${path}: ${level}`)
+      }
+    }
+    expect(gone, 'remove these from OPACITY_ALLOWED').toEqual([])
   })
 
   it('no component customises a colour: it uses a design token', () => {

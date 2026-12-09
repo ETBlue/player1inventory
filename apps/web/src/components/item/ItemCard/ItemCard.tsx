@@ -321,7 +321,7 @@ export function ItemCard({
       <CardHeader
         className={cn(
           'flex flex-row items-start justify-between gap-2',
-          showsInactive ? 'opacity-80' : '',
+          showsInactive ? 'opacity-muted' : '',
         )}
       >
         {selectMode ? (
@@ -370,7 +370,7 @@ export function ItemCard({
       </CardHeader>
       {/* Outside the name link, so the link's name stays the item's */}
       {showDescription && <DescriptionLine text={item.description} />}
-      <CardContent className={`mt-1 ${showsInactive ? 'opacity-80' : ''}`}>
+      <CardContent className={`mt-1 ${showsInactive ? 'opacity-muted' : ''}`}>
         <div className="flex items-center gap-1">
           {[
             // A non-consumable item shows no expiry (design, PR 2). Its

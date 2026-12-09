@@ -12,7 +12,7 @@ const Switch = React.forwardRef<
       `peer h-6 w-11 rounded-full cursor-pointer 
       inline-flex shrink-0 items-center 
       border-2 border-transparent transition-colors 
-      disabled:cursor-not-allowed disabled:opacity-50 
+      disabled:cursor-not-allowed disabled:opacity-disabled 
       data-[state=checked]:bg-importance-primary-background data-[state=unchecked]:bg-accessory-default`,
       className,
     )}

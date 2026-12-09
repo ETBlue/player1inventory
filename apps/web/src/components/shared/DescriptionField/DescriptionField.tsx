@@ -91,7 +91,7 @@ export function DescriptionField({
         className={cn(
           `flex min-h-16 w-full px-2 py-1
           placeholder:text-accessory-emphasized
-          disabled:cursor-not-allowed disabled:opacity-50 md:text-sm
+          disabled:cursor-not-allowed disabled:opacity-disabled md:text-sm
           border border-accessory bg-background-surface
           rounded-sm`,
           tooLong && 'border-importance-destructive-foreground',

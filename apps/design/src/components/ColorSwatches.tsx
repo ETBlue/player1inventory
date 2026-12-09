@@ -75,6 +75,7 @@ const backgroundSwatches: SwatchEntry[] = [
   { token: "--background-base", label: "Base" },
   { token: "--background-surface", label: "Surface" },
   { token: "--background-elevated", label: "Elevated" },
+  { token: "--background-highlight", label: "Highlight" },
 ];
 
 const foregroundSwatches: SwatchEntry[] = [

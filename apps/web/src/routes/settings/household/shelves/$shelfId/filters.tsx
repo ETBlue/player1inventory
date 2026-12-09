@@ -385,7 +385,9 @@ function ShelfFiltersTab() {
                     canPress ? 'cursor-pointer' : 'cursor-default',
                     // Faded only for the Not consumable rule. A member
                     // sees the same badges as the tags and vendors.
-                    rule === 'notConsumable' && !isSelected && 'opacity-50',
+                    rule === 'notConsumable' &&
+                      !isSelected &&
+                      'opacity-disabled',
                     'capitalize',
                   )}
                   tabIndex={badgeTabIndex}
