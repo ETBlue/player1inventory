@@ -147,10 +147,13 @@ export function InviteDialog({
                     type="button"
                     variant="neutral-outline"
                     className="shrink-0"
+                    // Visible "Copy": the row shows the link. The name says
+                    // "Copy link".
+                    aria-label={t('settings.household.members.copyLink')}
                     onClick={handleCopy}
                   >
                     <Copy />
-                    {t('settings.household.members.copyLink')}
+                    {t('common.copy')}
                   </Button>
                 </div>
                 <p className="text-sm text-foreground-muted">

@@ -62,9 +62,9 @@ export interface NewAccessTokenDialogProps {
  * choice too, so the person always sees which household it reads. It starts
  * on the household the person acts in (`isActive`).
  *
- * Step 2, the token, shown ONCE: a read-only field with **Copy token**
- * (`copyText`) in the same row, the server URL an agent connects to with
- * **Copy server URL** in its row, the Claude Code command that adds the
+ * Step 2, the token, shown ONCE: a read-only field with **Copy** (named
+ * "Copy token"; `copyText`) in the same row, the server URL an agent connects
+ * to with **Copy** (named "Copy server URL") in its row, the Claude Code command that adds the
  * server (`claudeCodeCommand`) with **Copy command** under it, and **Done**
  * at the right of the footer (design guide, *Components › Dialog*). Each copy
  * button has its own polite status line under its field. Only the status
@@ -191,10 +191,13 @@ export function NewAccessTokenDialog({
                       type="button"
                       variant="neutral-outline"
                       className="shrink-0"
+                      // Visible "Copy": the row shows what is copied. The
+                      // name says it, so screen readers tell them apart.
+                      aria-label={t('settings.account.tokens.dialog.copy')}
                       onClick={handleCopy}
                     >
                       <Copy />
-                      {t('settings.account.tokens.dialog.copy')}
+                      {t('common.copy')}
                     </Button>
                   </div>
                   {/* An `<output>` has the role `status`, so it is announced. */}
@@ -226,10 +229,15 @@ export function NewAccessTokenDialog({
                       type="button"
                       variant="neutral-outline"
                       className="shrink-0"
+                      // Visible "Copy": the row shows what is copied. The
+                      // name says it, so screen readers tell them apart.
+                      aria-label={t(
+                        'settings.account.tokens.dialog.copyServerUrl',
+                      )}
                       onClick={handleCopyUrl}
                     >
                       <Copy />
-                      {t('settings.account.tokens.dialog.copyServerUrl')}
+                      {t('common.copy')}
                     </Button>
                   </div>
                   <output className="block text-sm empty:hidden">

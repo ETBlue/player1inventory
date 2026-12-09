@@ -5,6 +5,7 @@
     "positiveNumber": "必須大於 0。"
   },
   "common": {
+    "copy": "複製",
     "headingEveryLocation": "{{heading}}（套用到所有據點）",
     "headingAtLocation": "在{{location}}（只套用到此據點）",
     "locationViewOnly": "你只能檢視這個據點，不能修改。",
