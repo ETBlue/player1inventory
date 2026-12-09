@@ -100,6 +100,18 @@ app has none; Tailwind v4 reads `@theme`), not in the design guide.
 | `components/ui/label.tsx`, a label next to a disabled control | `peer-disabled:opacity-70` | 0.7, not 0.5: moving it changes how it looks; needs a visual check |
 | `routes/cooking.tsx`, an item of an open recipe that is not stocked | `opacity-50` | 0.5, but the recipe card uses 0.8 for the same meaning; needs an owner decision |
 
+### A bug the screenshots found: `dark:` never followed the app theme
+
+The app has no `@custom-variant dark`, so Tailwind's `dark:` follows the operating
+system's colour scheme, not the app's `.dark` class. The before screenshot of Cooking in
+the app's dark mode (on a light system) shows the light `bg-yellow-100`, not
+`dark:bg-yellow-800`. That was the only `dark:` in `apps/web/src`. Now there are none, and
+the guard fails on a new one. The design guide (*Tokens › Theming*) said `dark:` was fine
+for one-off cases; it now says never.
+
+The new dark highlight first showed black text on the dark background, because a browser
+draws `<mark>` text black. The `<mark>` now has `text-foreground-emphasized`.
+
 A possible next step: one icon token (`--opacity-icon`, about 70%) for the four chevrons,
 the close icon and the shortcut text. Not done: the values differ (50 to 75), so it would
 change how they look.

@@ -21,7 +21,9 @@ Design guide: *Tokens › Colors*, *Always use design tokens*.
   was a light grey (`oklch(90% 4% 85)`), which washed the dark page out.
 - **The search highlight** (since the follow-up PR after #577): `--background-highlight`
   (`bg-background-highlight`), light `oklch(92% 16% 95)`, dark `oklch(40% 14% 85)`, on
-  Cooking's search `<mark>`. It replaced `bg-yellow-100 dark:bg-yellow-800`.
+  Cooking's search `<mark>`, with `text-foreground-emphasized` (the browser draws `<mark>`
+  text black, which is dark on dark). It replaced `bg-yellow-100 dark:bg-yellow-800`, whose
+  `dark:` half never followed the app theme (see the rule on `dark:` below).
 - **The checkout veil** on the cart page uses `bg-overlay` (it was
   `bg-background-surface/50`): it does the same job as the dialog backdrop, a see-through
   layer that says the content under it cannot be used now.
@@ -226,4 +228,4 @@ function MyComponent() {
 - Use semantic Tailwind colors (`bg-background-base`, `text-foreground`, etc.) that adapt to theme
 - Avoid hardcoded colors like `bg-white` or `bg-gray-900`
 - Test components in both light and dark modes
-- Use `dark:` prefix for dark-mode-specific styles only when necessary
+- **Never use the `dark:` prefix.** The app has no `@custom-variant dark`, so `dark:` follows the OS colour scheme, not the app theme (`.dark`). Make a token with a dark value instead. `colorTokens.guard.test.ts` fails on `dark:`
