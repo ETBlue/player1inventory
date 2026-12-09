@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ImportLocationDialog } from '.'
@@ -86,6 +86,28 @@ describe('ImportLocationDialog', () => {
     expect(button).toBeDisabled()
     await userEvent.click(button)
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('user typing a new location name with an IME does not import on the Enter that picks the characters', async () => {
+    // Given "New location" with a name typed through an IME
+    const { onConfirm } = renderDialog({ defaultNewName: '' })
+    await userEvent.click(screen.getByRole('radio', { name: 'New location' }))
+    const field = screen.getByRole('textbox', {
+      name: 'Name of the new location',
+    })
+    fireEvent.change(field, { target: { value: '小屋' } })
+
+    // When Enter comes while the IME composes (isComposing, or Safari's
+    // keyCode 229)
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+
+    // Then nothing is imported
+    expect(onConfirm).not.toHaveBeenCalled()
+
+    // And a plain Enter after the composition imports (the positive control)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onConfirm).toHaveBeenCalledWith({ newLocationName: '小屋' })
   })
 
   it('user can cancel', async () => {

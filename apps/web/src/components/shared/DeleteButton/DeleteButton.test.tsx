@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
@@ -290,6 +297,30 @@ describe('DeleteButton — typed-name confirm', () => {
 
     expect(onDelete).not.toHaveBeenCalled()
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it('the Enter that ends an IME composition does not confirm, even when the field already holds the name', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn().mockResolvedValue(undefined)
+    renderTyped(onDelete)
+
+    // Given the field holds the name while the IME still composes (an IME
+    // puts the characters in the field before the person picks them)
+    const { field } = await openDialog(user)
+    fireEvent.change(field, { target: { value: NAME } })
+
+    // When Enter comes while the IME composes (isComposing, or Safari's
+    // keyCode 229)
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+
+    // Then nothing is deleted, and the confirm stays open
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    // And a plain Enter after the composition confirms (the positive control)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
   it('Enter confirms when the name matches', async () => {

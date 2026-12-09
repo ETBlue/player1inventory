@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { PantryItem } from '@/types'
@@ -146,6 +152,27 @@ describe('CartAmountDialog', () => {
     await user.type(field, '7{Enter}')
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith(7)
+  })
+
+  it('the Enter that ends an IME composition in the field does not save', async () => {
+    // Given the field, with a Zhuyin or Pinyin IME still on (it can compose
+    // full-width digits), and a new amount typed (Save is off while the
+    // amount is unchanged)
+    const { field, onSubmit } = setup()
+    fireEvent.change(field, { target: { value: '7' } })
+
+    // When Enter comes while the IME composes (isComposing, or Safari's
+    // keyCode 229)
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+
+    // Then nothing is saved (the save is async, so give it time to start)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // And a plain Enter saves (the positive control)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(7))
   })
 
   it('user sees the buy-next-time note only when the amount is 0', async () => {

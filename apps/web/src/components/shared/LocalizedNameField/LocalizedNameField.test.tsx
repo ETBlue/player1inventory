@@ -3,7 +3,7 @@
 //
 // Most tests run in a TW app, so a field that edits the wrong language, or
 // that shows the EN name as a value, fails.
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { createRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -434,6 +434,32 @@ describe('LocalizedNameField: review fixes', () => {
     expect(onKeyDown).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'Enter' }),
     )
+  })
+
+  it('does not pass on a key pressed while an IME composes', () => {
+    // Given a create dialog that saves on Enter (New recipe, Add shelf)
+    const onKeyDown = vi.fn()
+    render(
+      <Host
+        initial={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        fold={false}
+        extra={{ onKeyDown }}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: '名稱' })
+
+    // When Enter comes while the IME composes (isComposing; Safari sends
+    // keyCode 229 instead): the Enter that picks the characters
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+
+    // Then the dialog's handler never sees it
+    expect(onKeyDown).not.toHaveBeenCalled()
+
+    // And a plain Enter still reaches it (the positive control)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
   })
 })
 

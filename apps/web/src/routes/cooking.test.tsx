@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -1241,6 +1241,39 @@ describe('Use (Cooking) Page', () => {
       expect(
         screen.queryByPlaceholderText(/search recipes/i),
       ).not.toBeInTheDocument()
+    })
+
+    it('user typing with an IME does not open New recipe or clear the search', async () => {
+      // Given a recipe, and the search opened with 披薩 typed (no recipe has it)
+      await createRecipe({ name: 'Pasta Dinner' })
+      renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      const search = screen.getByPlaceholderText(/search recipes/i)
+      fireEvent.change(search, { target: { value: '披薩' } })
+      // Present first: Create shows, so a plain Enter would open the dialog
+      expect(
+        await screen.findByRole('button', { name: /^create$/i }),
+      ).toBeInTheDocument()
+
+      // When Enter comes while the IME composes (isComposing; Safari sends
+      // keyCode 229 instead): the Enter that picks the characters
+      fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+      fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+      // And Escape while the IME composes, which only cancels the composition
+      fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+
+      // Then no dialog opens, and the search text stays
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(search).toHaveValue('披薩')
+
+      // And a plain Enter after the composition still opens New recipe with
+      // the name (the positive control: the same locator, the same handler)
+      fireEvent.keyDown(search, { key: 'Enter' })
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
     })
 
     it('user can filter recipes by title', async () => {
