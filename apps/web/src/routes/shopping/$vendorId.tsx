@@ -57,6 +57,7 @@ import {
   useVendors,
 } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -124,6 +125,7 @@ function VendorCartRoute() {
 
 function VendorCart() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const displayName = useDisplayName()
   // A cart row's unit in the app language; with none, "pack" / 包
   const { packageUnit: packageUnitOf } = useUnitName()
@@ -690,7 +692,7 @@ function VendorCart() {
           isViewerHere && (
             <ReadOnlyNote
               id={viewOnlyNoteId}
-              text={t('common.locationViewOnly')}
+              text={t('common.locationViewOnly', { location: locationName })}
             />
           )
         }

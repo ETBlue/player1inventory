@@ -227,7 +227,7 @@ describe('ItemSettingsChangeTables', () => {
       }),
     ).not.toBeInTheDocument()
     expect(rowCells('Office')).toEqual([
-      'OfficeYou can view this location, but not change it.',
+      'OfficeYou can view Office, but not change it.',
       '0.3 → 0',
       '1 → 1',
       '0.5 → 1',
@@ -244,12 +244,12 @@ describe('ItemSettingsChangeTables', () => {
       <ItemSettingsChangeTables
         plan={nonConsumablePlan}
         lockedLocationIds={['loc-office']}
-        lockedNote="Loading data…"
+        lockedNoteKey="common.loadingData"
       />,
     )
     expect(screen.getByText('Loading data…')).toBeInTheDocument()
     expect(
-      screen.queryByText('You can view this location, but not change it.'),
+      screen.queryByText('You can view Office, but not change it.'),
     ).not.toBeInTheDocument()
   })
 
@@ -261,7 +261,7 @@ describe('ItemSettingsChangeTables', () => {
       />,
     )
     expect(
-      screen.getByText('You can view this location, but not change it.'),
+      screen.getByText('You can view Home, but not change it.'),
     ).toBeInTheDocument()
   })
 

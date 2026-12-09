@@ -212,7 +212,7 @@ function LocationRow({
             dialogTitle={t('settings.locations.deleteTitle', {
               name: location.name,
             })}
-            dialogDescription={`${t('settings.locations.deleteDescription')}${
+            dialogDescription={`${t('settings.locations.deleteDescription', { location: location.name })}${
               hasNotes ? ` ${t('notes.deletedToo')}` : ''
             }`}
             onDelete={onDelete}

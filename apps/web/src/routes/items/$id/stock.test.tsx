@@ -751,7 +751,7 @@ describe('Item stock tab', () => {
   })
 
   // Owner request 2026-12-06: the pager above the form names the location,
-  // so the form has no "At {location} (only this location)" heading.
+  // so the form has no "At {location} only" heading.
   it('user sees the location named by the pager, with no location heading in the form', async () => {
     const user = userEvent.setup()
 
@@ -1092,18 +1092,16 @@ describe('Item stock tab', () => {
     const packedInput = screen.getByLabelText(/^packed/i)
     await user.clear(packedInput)
     await user.type(packedInput, '5')
-    await user.click(
-      screen.getByRole('button', { name: /remove from location/i }),
-    )
+    await user.click(screen.getByRole('button', { name: /^remove from /i }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: /remove/i }))
-    await screen.findByRole('button', { name: /add to location/i })
+    await screen.findByRole('button', { name: /^add to /i })
 
     // Then leaving the tab is not blocked by edits that no longer exist
     await user.click(screen.getByRole('link', { name: /^info$/i }))
     await waitFor(() => {
       expect(
-        screen.queryByRole('button', { name: /add to location/i }),
+        screen.queryByRole('button', { name: /^add to /i }),
       ).not.toBeInTheDocument()
     })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -1280,7 +1278,7 @@ describe('Item stock tab', () => {
     // Then there is no stock form to edit — an empty state and an explicit
     // "Add to location" call to action instead
     const addButton = await screen.findByRole('button', {
-      name: /add to location/i,
+      name: /^add to /i,
     })
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
     expect(await getItemStock(item.id, cabin.id)).toBeUndefined()
@@ -1309,11 +1307,9 @@ describe('Item stock tab', () => {
     // Then the active location's page offers to add it, with no stock form
     // that Save could silently create a row from
     expect(
-      await screen.findByRole('button', { name: /add to location/i }),
+      await screen.findByRole('button', { name: /^add to /i }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText(/not stocked at this location/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/not stocked at My Home/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^packed/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /save/i }),
@@ -1328,7 +1324,7 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
     await screen.findByLabelText(/^packed/i)
-    await screen.findByRole('button', { name: /remove from location/i })
+    await screen.findByRole('button', { name: /^remove from /i })
 
     // Then every count query the tab ran names a location. Declared before
     // `useLocations()` resolves they would each fire once with
@@ -1356,7 +1352,7 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
     const addButton = await screen.findByRole('button', {
-      name: /add to location/i,
+      name: /^add to /i,
     })
     expect(addButton).toBeEnabled()
     expect(addButton.querySelector('.animate-spin')).toBeNull()
@@ -1366,7 +1362,7 @@ describe('Item stock tab', () => {
 
     // Then the button shows a spinner, keeps its name, and is disabled
     await waitFor(() => expect(addSpy).toHaveBeenCalledTimes(1))
-    const pending = screen.getByRole('button', { name: /add to location/i })
+    const pending = screen.getByRole('button', { name: /^add to /i })
     expect(pending).toBeDisabled()
     expect(pending.querySelector('.animate-spin')).not.toBeNull()
 
@@ -1374,7 +1370,7 @@ describe('Item stock tab', () => {
     release()
     expect(await screen.findByLabelText(/^packed/i)).toHaveValue(0)
     expect(
-      screen.queryByRole('button', { name: /add to location/i }),
+      screen.queryByRole('button', { name: /^add to /i }),
     ).not.toBeInTheDocument()
     addSpy.mockRestore()
   })
@@ -1390,13 +1386,13 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
     const addButton = await screen.findByRole('button', {
-      name: /add to location/i,
+      name: /^add to /i,
     })
 
     // When the user clicks twice before the first write finishes
     await user.click(addButton)
     await waitFor(() => expect(addSpy).toHaveBeenCalledTimes(1))
-    await user.click(screen.getByRole('button', { name: /add to location/i }))
+    await user.click(screen.getByRole('button', { name: /^add to /i }))
 
     // Then only one row is written
     release()
@@ -1424,7 +1420,7 @@ describe('Item stock tab', () => {
 
     renderStockTab(item.id)
     const addButton = await screen.findByRole('button', {
-      name: /add to location/i,
+      name: /^add to /i,
     })
 
     // When the user tries to add it
@@ -1435,7 +1431,7 @@ describe('Item stock tab', () => {
     expect(
       await screen.findByText(/could not add butter to my home/i),
     ).toBeInTheDocument()
-    const retry = screen.getByRole('button', { name: /add to location/i })
+    const retry = screen.getByRole('button', { name: /^add to /i })
     expect(retry).toBeEnabled()
     expect(retry.querySelector('.animate-spin')).toBeNull()
     addSpy.mockRestore()
@@ -1480,7 +1476,7 @@ describe('Item stock tab', () => {
     // When the user pages to that location and asks to remove it
     await user.click(screen.getByRole('tab', { name: 'Cabin' }))
     await user.click(
-      await screen.findByRole('button', { name: /remove from location/i }),
+      await screen.findByRole('button', { name: /^remove from /i }),
     )
 
     // Then a confirmation names the item and the location, and spells out what
@@ -1503,7 +1499,7 @@ describe('Item stock tab', () => {
     expect(await db.items.get(item.id)).toBeDefined()
     // The page it was removed from turns into the not-stocked empty state
     expect(
-      await screen.findByRole('button', { name: /add to location/i }),
+      await screen.findByRole('button', { name: /^add to /i }),
     ).toBeInTheDocument()
   })
 
@@ -1579,7 +1575,7 @@ describe('Item stock tab', () => {
 
     // When the user asks to remove the item from the cloud location
     await user.click(
-      await screen.findByRole('button', { name: /remove from location/i }),
+      await screen.findByRole('button', { name: /^remove from /i }),
     )
 
     // Then the confirmation shows the CLOUD numbers. Before PR 3c this line
@@ -1634,11 +1630,11 @@ describe('Item stock tab', () => {
       screen.queryByRole('button', { name: /next location/i }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /remove from location/i }),
+      screen.getByRole('button', { name: /^remove from /i }),
     ).toBeInTheDocument()
     // ...and no "add" action, because the item IS stocked in the page's location
     expect(
-      screen.queryByRole('button', { name: /add to location/i }),
+      screen.queryByRole('button', { name: /^add to /i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1727,7 +1723,7 @@ describe('Item stock tab', () => {
   // answers: a test that passed by reading the target would fail here.
   describe('the Active here switch', () => {
     const activeSwitch = () =>
-      screen.getByRole('switch', { name: 'Active at this location' })
+      screen.getByRole('switch', { name: /^Active at / })
     const barIsInactive = () =>
       document.body.querySelector('.bg-status-inactive-background-muted') !==
       null

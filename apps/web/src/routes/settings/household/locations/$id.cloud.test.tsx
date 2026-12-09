@@ -521,9 +521,7 @@ describe('location people page — who sees what', () => {
       await within(page).findByRole('textbox', { name: 'Name' }),
     ).toHaveAttribute('readonly')
     expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
-    expect(
-      within(page).queryByText(/already has a role at this location/),
-    ).toBeNull()
+    expect(within(page).queryByText(/already has a role at/)).toBeNull()
   })
 
   it('location organizer sees only participant and viewer as choices', async () => {
@@ -541,7 +539,7 @@ describe('location people page — who sees what', () => {
     // And the viewer's row has Remove
     expect(
       within(await rowOf('vic')).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     ).toBeInTheDocument()
     // And the participant's picker offers participant and viewer only
@@ -611,7 +609,7 @@ describe('location people page — who sees what', () => {
     expect(await within(page).findByText('No organizer')).toBeInTheDocument()
     expect(
       within(page).getByText(
-        'This location has no organizer. Only a household owner or manager can rename it or add people.',
+        'Garage has no organizer. Only a household owner or manager can rename it or add people.',
       ),
     ).toBeInTheDocument()
     // And no action sentence for a participant
@@ -666,7 +664,7 @@ describe('location people page — Add person', () => {
     const page = await main()
     expect(
       await within(page).findByText(
-        'Everyone in this household already has a role at this location.',
+        'Everyone in this household already has a role at my Kitchen.',
       ),
     ).toBeInTheDocument()
     expect(
@@ -734,7 +732,7 @@ describe('location people page — Remove and Leave', () => {
     const row = await rowOf('vic')
     await user.click(
       within(row).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     const confirm = await screen.findByRole('alertdialog')
@@ -747,7 +745,7 @@ describe('location people page — Remove and Leave', () => {
     expect(within(row).getByRole('status')).toHaveTextContent('Removing…')
     expect(
       within(row).queryByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     ).toBeNull()
     // And vic leaves the list; one remove was sent
@@ -772,7 +770,7 @@ describe('location people page — Remove and Leave', () => {
     delete server.roles[KITCHEN]?.['u-vic']
     await user.click(
       within(row).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     await user.click(
@@ -879,7 +877,9 @@ describe('location people page — states', () => {
     renderPage(KITCHEN)
     const page = await main()
     expect(
-      await within(page).findByText('You do not have access to this location.'),
+      await within(page).findByText(
+        'You do not have access to the location of this page.',
+      ),
     ).toBeInTheDocument()
     expect(
       within(page).getByRole('button', { name: 'Back to locations' }),
@@ -897,7 +897,9 @@ describe('location people page — states', () => {
     ).toBeInTheDocument()
     // Not the no-access text: this is not FORBIDDEN
     expect(
-      within(page).queryByText('You do not have access to this location.'),
+      within(page).queryByText(
+        'You do not have access to the location of this page.',
+      ),
     ).toBeNull()
 
     server.peopleFail = undefined
@@ -980,7 +982,9 @@ describe('location people page — review fixes', () => {
     // old rows next to the FORBIDDEN, so only `errorCode` can tell.
     const page = await main()
     expect(
-      await within(page).findByText('You do not have access to this location.'),
+      await within(page).findByText(
+        'You do not have access to the location of this page.',
+      ),
     ).toBeInTheDocument()
     expect(within(page).queryByText('vic')).toBeNull()
     expect(within(page).queryByText('oz Lin')).toBeNull()
@@ -995,7 +999,7 @@ describe('location people page — review fixes', () => {
     const row = await rowOf('vic')
     await user.click(
       within(row).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     await user.click(
@@ -1043,7 +1047,9 @@ describe('location people page — review fixes', () => {
     server.me = 'u-max'
     renderPage(KITCHEN)
     const page = await main()
-    await within(page).findByText('You do not have access to this location.')
+    await within(page).findByText(
+      'You do not have access to the location of this page.',
+    )
     expect(
       within(page).getByRole('heading', { level: 1, name: 'Location' }),
     ).toBeInTheDocument()

@@ -128,9 +128,7 @@ describe('Cooking stories smoke tests', () => {
 
   it('NonConsumableIgnored counts only the consumable item', async () => {
     render(<NonConsumableIgnored />)
-    expect(
-      await screen.findByText('1 / 1 at this location'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('1 / 1 at My Home')).toBeInTheDocument()
   })
 
   it('WithActiveToolbar renders without error', async () => {
@@ -149,18 +147,14 @@ describe('Cooking stories smoke tests', () => {
 
   it('StockStatusHealthy shows every item stocked here and no health counts', async () => {
     render(<StockStatusHealthy />)
-    expect(
-      await screen.findByText('2 / 2 at this location'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('2 / 2 at My Home')).toBeInTheDocument()
     expect(screen.queryByText(/empty/)).not.toBeInTheDocument()
     expect(screen.queryByText(/low stock/)).not.toBeInTheDocument()
   })
 
   it('StockStatusPartial shows the availability split with health counts', async () => {
     render(<StockStatusPartial />)
-    expect(
-      await screen.findByText('3 / 5 at this location'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('3 / 5 at My Home')).toBeInTheDocument()
     expect(screen.getByText('1 empty')).toBeInTheDocument()
     expect(screen.getByText('1 low stock')).toBeInTheDocument()
   })
@@ -170,9 +164,9 @@ describe('Cooking stories smoke tests', () => {
     // Re-query inside waitFor: a recipe card is remounted when it moves
     // between the two sections as the item query resolves.
     await waitFor(() =>
-      expect(
-        screen.getByText(/not stocked at this location/i),
-      ).toHaveTextContent('1 not stocked at this location'),
+      expect(screen.getByText(/not stocked at My Home/i)).toHaveTextContent(
+        '1 not stocked at My Home',
+      ),
     )
     expect(screen.getByLabelText('Beef Stew')).toBeInTheDocument()
     expect(screen.getByLabelText('Thai Curry')).toBeDisabled()
@@ -181,7 +175,7 @@ describe('Cooking stories smoke tests', () => {
   it('StockStatusUnavailable shows a disabled recipe with nothing stocked here', async () => {
     render(<StockStatusUnavailable />)
     await waitFor(() =>
-      expect(screen.getByText('0 / 2 at this location')).toBeInTheDocument(),
+      expect(screen.getByText('0 / 2 at My Home')).toBeInTheDocument(),
     )
     expect(screen.getByLabelText('Thai Curry')).toBeDisabled()
   })

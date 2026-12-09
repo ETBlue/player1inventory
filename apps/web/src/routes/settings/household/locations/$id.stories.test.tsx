@@ -105,7 +105,7 @@ describe('Location people page stories smoke tests', () => {
     render(<NobodyToAdd />)
     expect(
       await within(await main()).findByText(
-        'Everyone in this household already has a role at this location.',
+        'Everyone in this household already has a role at my Kitchen.',
       ),
     ).toBeInTheDocument()
   })

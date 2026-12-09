@@ -1003,8 +1003,8 @@ describe('ItemForm — stock tab field order', () => {
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
       [
-        'Active at this location',
-        screen.getByRole('switch', { name: 'Active at this location' }),
+        'Active at your current location',
+        screen.getByRole('switch', { name: 'Active at your current location' }),
       ],
     ])
   })
@@ -1041,8 +1041,8 @@ describe('ItemForm — stock tab field order', () => {
         screen.getByRole('spinbutton', { name: /refill when below/i }),
       ],
       [
-        'Active at this location',
-        screen.getByRole('switch', { name: 'Active at this location' }),
+        'Active at your current location',
+        screen.getByRole('switch', { name: 'Active at your current location' }),
       ],
     ])
   })

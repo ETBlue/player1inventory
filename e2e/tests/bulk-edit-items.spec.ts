@@ -532,7 +532,7 @@ test('user sees Mixed and changes only Refill, and the other fields stay', async
 
   // Then the confirm lists Refill only, at My Home
   const confirm = pantry.getBulkConfirmDialog()
-  await expect(confirm).toContainText('Changes at My Home (only this location)')
+  await expect(confirm).toContainText('Changes at My Home only')
   await expect(confirm).toContainText('Refill threshold')
   await expect(confirm).not.toContainText('Target quantity')
   await pantry.applyBulkEdit()
@@ -589,13 +589,11 @@ test('user can bulk edit from a shelf, with the item toolbar in the second row',
   await pantry.getSelectCheckbox('Tea').check()
   await pantry.getBulkEditButton().click()
   const dialog = pantry.getBulkEditDialog()
-  const active = dialog.getByRole('switch', { name: 'Active at this location' })
+  const active = dialog.getByRole('switch', { name: 'Active at My Home' })
   await expect(active).toBeChecked()
   await active.click()
   await pantry.submitBulkEdit()
-  await expect(pantry.getBulkConfirmDialog()).toContainText(
-    'Active at this location',
-  )
+  await expect(pantry.getBulkConfirmDialog()).toContainText('Active at My Home')
   await pantry.applyBulkEdit()
 
   // Then both items are inactive at My Home, with their numbers kept
@@ -695,7 +693,7 @@ test('household member changes only the numbers at their location', async ({
   })
   await expect(target).toBeEnabled()
   await expect(
-    dialog.getByRole('heading', { name: 'At My Home (only this location)' }),
+    dialog.getByRole('heading', { name: 'At My Home only' }),
   ).toBeVisible()
   await expect(
     dialog.getByText(
@@ -703,7 +701,7 @@ test('household member changes only the numbers at their location', async ({
     ),
   ).toBeVisible()
   await expect(
-    dialog.getByRole('switch', { name: 'Active at this location' }),
+    dialog.getByRole('switch', { name: 'Active at My Home' }),
   ).toBeVisible()
   await expect(dialog.getByRole('switch', { name: 'Consumable' })).toHaveCount(
     0,
@@ -1172,7 +1170,7 @@ test('user can set Packed for 3 items, and each changed item gets one stock coun
 
   // Then the confirm lists Packed at My Home, with the log note
   const confirm = pantry.getBulkConfirmDialog()
-  await expect(confirm).toContainText('Changes at My Home (only this location)')
+  await expect(confirm).toContainText('Changes at My Home only')
   await expect(confirm).toContainText('Packed')
   await expect(confirm).toContainText(
     'Each item whose amount changes gets a stock count entry in its log.',

@@ -12,6 +12,7 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { ShelfList } from '@/components/shelf/ShelfList'
 import { Button } from '@/components/ui/button'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
 import {
   type PantryGroupEntry,
@@ -30,6 +31,7 @@ import { noteTargetOfGroup, type Shelf } from '@/types'
 
 export function ShelfGroupView() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const navigate = useNavigate()
 
   const { isLoading, entries, getItems } = usePantryShelfGroups()
@@ -200,7 +202,10 @@ export function ShelfGroupView() {
         {renderHalf(stockedHalf)}
         {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedHalf.length })}
+            {t('common.notStockedHere', {
+              count: unstockedHalf.length,
+              location: locationName,
+            })}
           </ListSectionDivider>
         )}
         {renderHalf(unstockedHalf)}

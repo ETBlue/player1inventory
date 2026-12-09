@@ -116,7 +116,8 @@ function renderStock(itemId: string) {
   )
 }
 
-const VIEW_ONLY_NOTE = 'You can view this location, but not change it.'
+// The view-only note names the page's location ("You can view Cabin, …")
+const VIEW_ONLY_NOTE = /^You can view .+, but not change it\.$/
 
 /** Milk stocked here (3 packs) and at the Cabin. */
 async function makeMilk() {
@@ -179,7 +180,7 @@ describe.each(people)('$who on the Stock tab', ({ who, role }) => {
     // Present first: this location's packed quantity
     expect(await screen.findByLabelText(/^packed/i)).toHaveValue(3)
     const activeSwitch = screen.getByRole('switch', {
-      name: 'Active at this location',
+      name: 'Active at My Home',
     })
 
     // Then the switch shows the stored value, and only an editor can flip it
@@ -195,7 +196,7 @@ describe.each(people)('$who on the Stock tab', ({ who, role }) => {
 
     expect(await screen.findByLabelText(/^packed/i)).toBeInTheDocument()
     const remove = screen.queryByRole('button', {
-      name: /remove from location/i,
+      name: /^remove from /i,
     })
     if (isOrganizer) expect(remove).toBeInTheDocument()
     else expect(remove).toBeNull()
@@ -234,7 +235,7 @@ describe('the Stock tab follows the role of the page being viewed', () => {
       'readonly',
     )
     expect(
-      screen.getByRole('button', { name: /remove from location/i }),
+      screen.getByRole('button', { name: /^remove from /i }),
     ).toBeInTheDocument()
     expect(screen.queryByText(VIEW_ONLY_NOTE)).toBeNull()
 
@@ -246,9 +247,7 @@ describe('the Stock tab follows the role of the page being viewed', () => {
       expect(screen.getByLabelText(/^packed/i)).toHaveAttribute('readonly'),
     )
     expect(screen.getByText(VIEW_ONLY_NOTE)).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /remove from location/i }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: /^remove from /i })).toBeNull()
   })
 
   it('location viewer of the active location sees the note here and not on a page where they are a participant', async () => {
@@ -284,9 +283,7 @@ describe('the Stock tab follows the role of the page being viewed', () => {
     expect(
       await screen.findByText(/not stocked/i, { selector: 'h2, h3, p' }),
     ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /add to location/i }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: /^add to /i })).toBeNull()
   })
 
   it('location participant sees Add to location on a page where the item is not stocked', async () => {
@@ -298,7 +295,7 @@ describe('the Stock tab follows the role of the page being viewed', () => {
     asLocationRole('participant')
     renderStock(bread.id)
     expect(
-      await screen.findByRole('button', { name: /add to location/i }),
+      await screen.findByRole('button', { name: /^add to /i }),
     ).toBeInTheDocument()
   })
 })
@@ -316,7 +313,7 @@ describe('a refused removal', () => {
 
     // When the organizer removes Milk from here and confirms
     await user.click(
-      await screen.findByRole('button', { name: /remove from location/i }),
+      await screen.findByRole('button', { name: /^remove from /i }),
     )
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: /remove/i }))
@@ -339,7 +336,7 @@ describe('a refused removal', () => {
     const user = userEvent.setup()
 
     await user.click(
-      await screen.findByRole('button', { name: /remove from location/i }),
+      await screen.findByRole('button', { name: /^remove from /i }),
     )
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: /remove/i }))

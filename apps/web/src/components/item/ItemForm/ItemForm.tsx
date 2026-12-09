@@ -159,6 +159,12 @@ interface ItemFormProps {
    */
   readOnly?: boolean
   /**
+   * The stock section's location, as stored (the Stock tab's viewed page).
+   * The "Active at …" switch and the "Expires on" hint name it. Left out:
+   * `common.currentLocation` ("your current location").
+   */
+  stockLocationName?: string
+  /**
    * Where Save goes (owner decision 2026-11-25). Left out: Save is the last
    * row of the form, full width. An element: Save is rendered into it with a
    * React portal, as a `<button type="submit" form={id}>` linked to this form
@@ -197,11 +203,13 @@ export function ItemForm({
   isPending = false,
   submitBlocked = false,
   readOnly = false,
+  stockLocationName,
   submitSlot,
   onSaveControlChange,
   templateSuggestions = false,
 }: ItemFormProps) {
   const { t } = useTranslation()
+  const stockLocation = stockLocationName || t('common.currentLocation')
   const { unit: unitName, defaultPackageUnit } = useUnitName()
   const language = useAppLanguage()
   const formId = useId()
@@ -1060,7 +1068,7 @@ export function ItemForm({
                 onChange={(e) => setDueDate(e.target.value)}
               />
               <p className="text-xs text-foreground-muted">
-                {t('common.expiresOnHint')}
+                {t('common.expiresOnHint', { location: stockLocation })}
               </p>
             </div>
           )}
@@ -1173,6 +1181,7 @@ export function ItemForm({
               (owner answer 2). A location viewer sees it disabled. */}
           <ActiveHereSwitch
             id="isActive"
+            locationName={stockLocation}
             checked={isActive}
             onCheckedChange={setIsActive}
             disabled={readOnly}

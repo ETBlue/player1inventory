@@ -6,27 +6,37 @@ description: Rules for the words the app shows, in English and Traditional Chine
 The rules for the words on screen. They apply to both languages: English (`en.json`) and
 Traditional Chinese (`tw.json`).
 
-## Do not write "here"; name the location
+## Be specific: name the location; never "here" or "this location"
 
-A person can have several locations (My Home, the Cabin, the office). "Here" does not say
-which one. Write the location's name instead.
+A person can have several locations (My Home, the Cabin, the office). "Here" and "this
+location" do not say which one. Write the location's name instead.
 
 | Do not write | Write |
 |---|---|
 | Note for Costco here | Note for Costco at My Home |
 | No note here yet | No note for My Home yet |
+| 1 not stocked at this location | 1 not stocked at My Home |
+| You can view this location, but not change it. | You can view My Home, but not change it. |
+| Active at this location | Active at My Home |
 | 這裡給 Costco 的便條 | 在 My Home 給 Costco 的便條 |
+| 此據點無庫存的 1 項 | My Home無庫存的 1 項 |
+| 你只能檢視這個據點，不能修改。 | 你只能檢視My Home，不能修改。 |
 
 - Show the location name as the person stored it. Add no capital letters (see the root
   `CLAUDE.md`, *Name Display Convention*): "my Garage" stays "my Garage".
-- Put the name in its own part of the translated sentence, not glued into the text, so
-  each language can put it where it belongs (`i18n/CLAUDE.md`, *Entity names stay out of
-  the translated string*).
+- Give the name to the text as a value (`{{location}}`), so each language can put it where
+  it belongs. A location name has no `capitalize`, so it may sit inside the sentence.
+- **Which location** is the one the text is about: the active location on Pantry,
+  Shopping and Cooking; the location of the page being viewed on the item Stock tab and on
+  a location's settings page; the location of the row in a table of locations.
+- **While the name is not known yet** (the location list still loads), the text says
+  "your current location" / 「你目前的據點」 (`common.currentLocation`, through
+  `useActiveLocationName()`), or leaves the location out (the note headings). A page whose
+  location the person may not see says "the location of this page"
+  (`settings.locations.people.noAccessUnnamed`).
 - A "here" that does not mean a location (for example "click here") is not covered by
   this rule. The app has none today.
 - **A test guards it.** `apps/web/src/i18n/locales/locales.test.ts` fails on an English
-  text with the word "here", and on a Traditional Chinese text with 這裡, 此處, 這邊 or
-  這個地點. An exception needs its own entry there, with a reason.
-
-"This location" (此據點, 這個據點) is not "here" and is not covered by the test. It still
-does not name the location, so prefer the name where the page knows it.
+  text with the word "here" or "this location", and on a Traditional Chinese text with
+  這裡, 此處, 這邊, 這個地點, 此據點 or 這個據點. An exception needs its own entry there,
+  with a reason.

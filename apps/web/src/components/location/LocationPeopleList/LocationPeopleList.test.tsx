@@ -161,7 +161,7 @@ describe('LocationPeopleList', () => {
     const { onRemove } = renderList()
     await user.click(
       within(rowOf('vic')).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     expect(onRemove).not.toHaveBeenCalled()
@@ -182,7 +182,7 @@ describe('LocationPeopleList', () => {
     })
     expect(
       within(rowOf('Pia')).queryByRole('button', {
-        name: 'Remove Pia from this location',
+        name: 'Remove Pia from my Kitchen',
       }),
     ).toBeNull()
     // The owner may still change their own role
@@ -197,7 +197,7 @@ describe('LocationPeopleList', () => {
     renderList({ removingUserIds: new Set(['u-vic']) })
     expect(
       within(rowOf('vic')).queryByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     ).toBeNull()
     expect(within(rowOf('vic')).getByRole('status')).toHaveTextContent(
@@ -208,7 +208,7 @@ describe('LocationPeopleList', () => {
   it('says so when nobody has a role', () => {
     renderList({ people: [] })
     expect(
-      screen.getByText('Nobody has a role at this location yet.'),
+      screen.getByText('Nobody has a role at my Kitchen yet.'),
     ).toBeInTheDocument()
   })
 })

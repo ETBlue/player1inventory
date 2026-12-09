@@ -166,7 +166,7 @@ export function NotesPanel({
       <div
         aria-hidden="true"
         data-testid="notes-backdrop"
-        className="absolute inset-x-0 top-0 bg-overlay/50"
+        className="absolute inset-x-0 top-0 bg-overlay"
         style={{ height: room ?? '100cqh' }}
         onClick={close}
       />

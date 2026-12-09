@@ -6,6 +6,7 @@ const meta: Meta<typeof ActiveHereSwitch> = {
   component: ActiveHereSwitch,
   args: {
     id: 'storyIsActive',
+    locationName: 'my Garage',
     onCheckedChange: () => {},
   },
   parameters: {

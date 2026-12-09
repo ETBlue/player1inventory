@@ -35,7 +35,9 @@ export function LocationDangerZone({
   if (!canRemoveAllItems(locationId)) return null
 
   const label = t('settings.locations.danger.removeAll')
-  const description = t('settings.locations.danger.removeAllDescription')
+  const description = t('settings.locations.danger.removeAllDescription', {
+    location: locationName,
+  })
 
   return (
     <section aria-labelledby={titleId} className="space-y-2 px-4 py-2">

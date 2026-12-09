@@ -1,5 +1,27 @@
 # Design Tokens & Theme System
 
+## Always use design tokens (owner rule, 2026-12-09)
+
+**Always use design tokens and follow the design guide. Never customise a colour.** No raw
+value (`#hex`, `rgb(…)`, `hsl(…)`, `oklch(…)`) outside this folder, no Tailwind palette
+colour (`bg-gray-500`, `text-yellow-800`, `bg-white`, `text-black`), and no one-off opacity
+on a colour (`bg-overlay/50`, `bg-background-surface/50`). A see-through colour is a token
+with its alpha built in. A new need gets a new token here, with a light and a dark value.
+Design guide: *Tokens › Colors*, *Always use design tokens*.
+
+- **Guard:** `src/lib/colorTokens.guard.test.ts` reads every source file outside this
+  folder (not tests, stories, `test/`, `generated/`; comments are skipped) and fails on a
+  raw value, a palette class or an opacity modifier on a colour utility. Its `ALLOWED`
+  list holds the known exceptions with their reasons; an entry no longer in the source
+  fails too.
+- **Audit and the known exceptions:** `docs/global/ui-polish/2026-12-09-colour-tokens-audit.md`.
+- **The backdrop:** `--overlay` (`bg-overlay`) carries its alpha (light `oklch(60% 4% 85 /
+  50%)`, dark `oklch(5% 2% 85 / 60%)`). `Dialog`, `AlertDialog` and the top bar notes panel
+  all use `bg-overlay` with no `/50`. Until 2026-12-09 each added `/50`, and the dark value
+  was a light grey (`oklch(90% 4% 85)`), which washed the dark page out.
+- Element opacity (`opacity-50` on a disabled control, `opacity-80` on a dimmed card) is
+  not a colour and is not checked. The audit lists it as a gap with a proposed token.
+
 ## Design Tokens
 
 Token system for theme, colors, shadows, and borders:
@@ -38,7 +60,7 @@ Dark mode: L=10% → L=20% → L=30% (progressively lighter in OKLCH)
 - `--background-base/surface/elevated` — three elevation layers
 - `--foreground-muted/default/emphasized/colorless/colorless-inverse` — text hierarchy
 - `--accessory-muted/default/emphasized` — borders and decorative elements
-- `--overlay`, `--outline` — overlays and focus rings
+- `--overlay`, `--outline` — the modal backdrop (alpha built in: `bg-overlay`, never `bg-overlay/50`) and focus rings
 
 ### Importance tokens (semantic CTA colors)
 Five importance levels, each with three sub-variants:

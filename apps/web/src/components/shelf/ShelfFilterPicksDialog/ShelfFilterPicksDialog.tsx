@@ -410,11 +410,10 @@ export function ShelfFilterPicksDialog({
                           lockedLocationIds={editState?.lockedLocationIds ?? []}
                           {...(editState?.lockedReason
                             ? {
-                                lockedNote: t(
+                                lockedNoteKey:
                                   CONVERSION_LOCK_NOTE_KEY[
                                     editState.lockedReason
                                   ],
-                                ),
                               }
                             : {})}
                         />

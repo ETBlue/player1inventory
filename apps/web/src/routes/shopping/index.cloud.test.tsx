@@ -344,7 +344,7 @@ describe('Shopping index page — cloud mode', () => {
     const bodega = screen.getByText(/bodega/i)
 
     // And the divider counts exactly the one that sank
-    const divider = screen.getByText(/1 not stocked at this location/i)
+    const divider = screen.getByText(/1 not stocked at Cloud Kitchen/i)
 
     // And Costco is above it while Bodega is below
     expect(costco.compareDocumentPosition(divider)).toBe(

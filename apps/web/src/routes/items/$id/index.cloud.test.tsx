@@ -563,9 +563,7 @@ describe('Item info tab "Mark as not consumable?" with a view-only location — 
 
     // Then the LOC_B row is text with the reason, and the save is off
     expect(
-      within(dialog).getByText(
-        'You can view this location, but not change it.',
-      ),
+      within(dialog).getByText('You can view Cloud Garage, but not change it.'),
     ).toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: /update & save/i })
     expect(save).toBeDisabled()
@@ -605,7 +603,7 @@ describe('Item info tab "Mark as not consumable?" with a view-only location — 
     expect(within(dialog).getAllByText(text).length).toBeGreaterThan(0)
     expect(
       within(dialog).queryByText(
-        'You can view this location, but not change it.',
+        'You can view Cloud Garage, but not change it.',
       ),
     ).not.toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: /update & save/i })
@@ -628,9 +626,7 @@ describe('Item info tab "Mark as not consumable?" with a view-only location — 
 
     // Then the LOC_B row is text with the reason, and the save is off
     expect(
-      within(dialog).getByText(
-        'You can view this location, but not change it.',
-      ),
+      within(dialog).getByText('You can view Cloud Garage, but not change it.'),
     ).toBeInTheDocument()
     expect(
       within(dialog).queryByRole('spinbutton', {
