@@ -180,10 +180,11 @@ export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
       })
       return row?.ownerId != null
     },
-    // Owner only (decision T65). The role is the one the parent resolver
-    // read for this caller in this request.
+    // Every household role (since 2026-12-09, design guide *Read only, never
+    // hidden*; owner only until then, decision T65). The parent resolver has
+    // already checked the caller's household role. Only the owner may cancel
+    // the offer: `cancelOwnershipOffer` checks that itself.
     pendingTransfer: async (parent) => {
-      if (parent.role !== 'owner') return null
       const row = await prisma.ownershipOffer.findFirst({
         where: { householdId: parent.id, kind: 'transfer' },
         select: OFFER_SELECT,

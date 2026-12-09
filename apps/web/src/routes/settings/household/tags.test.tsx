@@ -291,7 +291,7 @@ describe('Tag settings page - a failed save', () => {
       const user = userEvent.setup()
 
       // When the user renames it to "Fruit"
-      await user.click(await screen.findByRole('button', { name: /^edit$/i }))
+      await user.click(await screen.findByRole('button', { name: /^edit /i }))
       const dialog = await screen.findByRole('dialog')
       const input = within(dialog).getByLabelText(/^name$/i)
       await user.clear(input)

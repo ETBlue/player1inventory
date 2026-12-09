@@ -77,6 +77,8 @@ const resolversObject: Resolvers = {
   Location: locationResolvers.Location,
   // `hasOwner` and `pendingTransfer` (households H6b task K.3).
   Household: ownershipResolvers.Household,
+  // `email`, read only by any household role (2026-12-09)
+  HouseholdPerson: householdResolvers.HouseholdPerson,
   // `kind`, `targetId`, `updatedAt` (ISO) and `updatedBy` (notes plan PR 2).
   LocationNote: locationNoteResolvers.LocationNote,
   Subscription: liveResolvers.Subscription,

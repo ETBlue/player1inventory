@@ -1819,6 +1819,39 @@ describe('householdFake models HouseholdActivity (households H6, task J.1, decis
     ])
   })
 
+  it('applies locationId as null or { in }, and AND as every branch (a member reads their own locations, 2026-12-09)', async () => {
+    // Given a row at the kitchen, a row at another location, and the four
+    // household rows with no location
+    const fake = await seeded()
+    await fake.client.householdActivity.create({
+      data: { id: 'act_k', householdId: OURS, actorId: CALLER, action: 'LOCATION_ROLE_SET', locationId: KITCHEN, createdAt: C },
+    })
+    await fake.client.householdActivity.create({
+      data: { id: 'act_g', householdId: OURS, actorId: CALLER, action: 'LOCATION_ROLE_SET', locationId: 'loc_garage', createdAt: C },
+    })
+    const ours = { householdId: OURS }
+
+    // Then `null` and `{ in }` match the column, and AND keeps a row only
+    // when every branch matches
+    expect((await ids(fake, { where: { ...ours, locationId: { in: [KITCHEN] } } }))).toEqual(['act_k'])
+    expect((await ids(fake, { where: { ...ours, locationId: null } })).sort()).toEqual([
+      'act_a', 'act_b1', 'act_b2', 'act_c',
+    ])
+    expect(
+      (
+        await ids(fake, {
+          where: {
+            ...ours,
+            AND: [
+              { OR: [{ locationId: null }, { locationId: { in: [KITCHEN] } }] },
+              { OR: [{ createdAt: { lt: C } }, { createdAt: C, id: { lt: 'act_g' } }] },
+            ],
+          },
+        })
+      ).sort(),
+    ).toEqual(['act_a', 'act_b1', 'act_b2', 'act_c'])
+  })
+
   it('applies id as a value, { in } and { lt }', async () => {
     const fake = await seeded()
     expect(await ids(fake, { where: { id: 'act_c' } })).toEqual(['act_c'])
@@ -1882,8 +1915,9 @@ describe('householdFake models HouseholdActivity (households H6, task J.1, decis
   it.each([
     ['actorId', { actorId: CALLER }],
     ['action', { action: 'MEMBER_JOINED' }],
-    ['locationId', { locationId: KITCHEN }],
+    ['targetUserId', { targetUserId: CALLER }],
     ['a key inside OR', { OR: [{ actorId: CALLER }] }],
+    ['a key inside AND', { AND: [{ actorId: CALLER }] }],
   ])('throws on the where key %s it does not model, even on an empty store', async (_, where) => {
     // An empty store never calls a per-row matcher, so the check must run
     // once per call.

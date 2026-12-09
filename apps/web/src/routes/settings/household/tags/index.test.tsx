@@ -344,7 +344,7 @@ describe('TagSettings — tag creation dialog (cloud mode bug)', () => {
     render(<TagSettings />)
 
     // When the user opens Edit Tag Type and changes the name
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: /^Edit / }))
     const dialog = screen.getByRole('dialog')
     expectFooterButtons(dialog)
     const name = within(dialog).getByLabelText(/^name$/i)

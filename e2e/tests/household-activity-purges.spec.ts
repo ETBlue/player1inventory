@@ -39,7 +39,8 @@ import { makeGql } from '../utils/cloud'
 // |------|-------------------------------------------------------------------|
 // | 1    | the owner gives BEA a role on the people page; a SECOND tab of    |
 // |      | the owner shows the new log row live, with no reload              |
-// | 2    | BEA, a member, has no Activity link, and the URL says no access   |
+// | 2    | BEA, a member, has the Activity link and reads the log (since     |
+// |      | 2026-12-09, design guide *Read only, never hidden*)                |
 // | 3    | the owner clears the household: the confirm is off until the name |
 // |      | is typed exactly; then the catalog is empty and a new Home exists |
 // | 4    | BEA, a member who organizes Home, removes all items: the pantry   |
@@ -280,7 +281,7 @@ test.describe('the activity log and the danger zones', () => {
     await stillSameDocument(activityTab)
   })
 
-  test('household member cannot open the activity page', async ({
+  test('household member can read the activity log', async ({
     browser,
     request,
   }) => {
@@ -292,30 +293,28 @@ test.describe('the activity log and the danger zones', () => {
     // When BEA opens the household settings
     await page.goto('/settings/household')
 
-    // Then the sidebar lists the household pages, but not Activity
-    const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' })
-    await expect(
-      sidebar.getByRole('link', { name: 'Tags', exact: true }),
-    ).toBeVisible()
-    // The Activity link is also hidden while the household role LOADS
-    // (`canReadActivity` is false then), so its absence proves nothing until
-    // the role is known. The import card's member line ("Only the owner or a
-    // manager can import data.", `settings.import.memberNotice`,
-    // ImportCard.tsx:430-435) shows only once `GetHousehold` has answered
-    // `member`. Without this wait the check below passed with
-    // `canReadActivity` given to every known role (J.8 review).
+    // Then the sidebar lists Activity too (since 2026-12-09 every household
+    // role reads the log, read only). The import card's member line shows
+    // that the role is known as `member`
     await expect(
       page.getByText('Only the owner or a manager can import data.', {
         exact: true,
       }),
     ).toBeVisible()
-    await expect(activity.sidebarLink()).toHaveCount(0)
+    await expect(activity.sidebarLink()).toBeVisible()
 
-    // And the Activity URL shows the no-access text and no row
-    await activity.navigateTo()
+    // And the page shows the log (or its empty text), never the no-access
+    // text: the server answers a member now (`householdActivity` asks
+    // `member`)
+    await activity.sidebarLink().click()
     await expect(activity.heading()).toBeVisible()
-    await expect(activity.noAccess()).toBeVisible()
-    await expect(activity.entries()).toHaveCount(0)
+    await expect(
+      activity
+        .main()
+        .getByText('Nothing has happened in this household yet.')
+        .or(activity.entries().first()),
+    ).toBeVisible()
+    await expect(activity.noAccess()).toHaveCount(0)
   })
 
   test('household owner can clear the household after typing its name', async ({

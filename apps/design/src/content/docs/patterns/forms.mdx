@@ -254,33 +254,34 @@ for the people at one location, written where they act.
 
 ## A create dialog is a quick action
 
-**A create dialog asks only for what is needed to make the row, usually the name**
-(owner rule, 2026-12-09). The person creates the row fast, then adds the rest on the
-row's own page.
+**A create dialog leaves out descriptions, but keeps the fundamental settings of the
+row** (owner rule, 2026-12-09; reworded the same day). For example: a tag type's colour, a
+tag's parent, a shelf's type and filters, an item's stock settings and tags. The person
+creates the row fast, then adds the description on the row's own page.
 
 | In a create dialog | Not in a create dialog |
 |---|---|
 | the name | the description |
-| a field the new row cannot work without (an invite's roles, a token's expiry and household) | other secondary fields: add them later on the row's page |
+| the fundamental settings of the row: what it is and how it works from the first moment (a tag type's colour, a tag's parent, a shelf's type and filters, an item's stock settings and tags, an invite's roles, a token's expiry and household) | other text about the row: add it later on the row's page |
 
 - A description is added on the row's page, never in a create dialog. `DescriptionField`
   shows only in edit mode (the tag type dialog) or on a detail page.
-- A new field goes on the row's page first. Put it in a create dialog only when the row is
-  useless without it.
+- A new field goes on the row's page first. Put it in a create dialog only when it is a
+  fundamental setting of the row.
 
 Today (audit 2026-12-09, `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`):
 
-| Dialog | Asks for | Why more than the name |
+| Dialog | Asks for | The fundamental settings |
 |---|---|---|
 | Add Location, New Vendor, New Recipe, New Tag, the item tabs' New Tag Type and New Vendor | the name | — |
 | Create household | an optional name | — |
 | Invite someone | household role, location roles | the invite is made of them |
 | Add person (location) | person, role | the same |
 | New access token | name, expiry, household | the token is made of them |
-| New Tag Type (Settings › Tags) | name, colour | the colour has a default; kept, the tag shows in it at once |
-| Add Tag (Settings › Tags) | name, type (preset), parent | the parent is optional; kept, it places the tag in the tree |
-| Add Shelf | name, type, the filters of a filter shelf | a filter shelf with no filter shows nothing |
-| Add Item | name, Stock Settings, Tags | owner decision (template fill form, F.9): a template pick fills them |
+| New Tag Type (Settings › Tags) | name, colour | the colour: every tag of the type shows in it at once |
+| Add Tag (Settings › Tags) | name, type (preset), parent | the parent: it places the tag in the tree |
+| Add Shelf | name, type, the filters of a filter shelf | the type and filters: a filter shelf with no filter shows nothing |
+| Add Item | name, Stock Settings, Tags | the stock settings and tags (template fill form, F.9: a template pick fills them) |
 
 No create dialog asks for a description.
 

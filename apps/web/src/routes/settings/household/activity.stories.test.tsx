@@ -12,7 +12,8 @@ vi.mock(
   async (importOriginal) => await importOriginal(),
 )
 
-const { Owner, Empty, Loading, NoAccess, LoadError } = composeStories(stories)
+const { Owner, Member, Empty, Loading, NoAccess, LoadError } =
+  composeStories(stories)
 
 // composeStories does not run a story's `beforeEach`, so each test runs it.
 
@@ -29,6 +30,19 @@ describe('Activity page stories smoke tests', () => {
     expect(
       screen.getByText("Ben (deleted account)'s account was deleted"),
     ).toBeInTheDocument()
+  })
+
+  it('Member reads the log, with no no-access text', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<Member />)
+    expect(
+      await screen.findByText(
+        'Olive Lin gave mia the Organizer role on my Kitchen',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Only the owner and managers can see the activity.'),
+    ).toBeNull()
   })
 
   it('Empty says nothing has happened yet', async () => {

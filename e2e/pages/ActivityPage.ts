@@ -70,7 +70,7 @@ export class ActivityPage {
    * The Activity link of the household sidebar ("Activity",
    * `settings.household.activity.title`, in `HOUSEHOLD_LINKS` of
    * apps/web/src/components/global/Sidebar/HouseholdSidebar.tsx:88-93). It is
-   * listed for an owner or a manager only (`readsActivity`).
+   * listed for every household role since 2026-12-09 (`readsActivity`).
    */
   sidebarLink(): Locator {
     return this.page

@@ -195,6 +195,9 @@ export function TemplateItemsBrowser({
           variant="neutral-ghost"
           size="icon"
           className="lg:w-auto lg:mr-3"
+          // Below `lg` the text is hidden, so the icon button needs its own
+          // name (2026-12-09)
+          aria-label={t('onboarding.templateOverview.back')}
           onClick={onBack}
         >
           <ArrowLeft className="h-4 w-4" />

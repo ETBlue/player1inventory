@@ -501,6 +501,12 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // The Members page's e-mail read (2026-12-09). No answer: no e-mail shows
+    useHouseholdMemberEmailsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useCreateAccessTokenMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),
       {},

@@ -144,8 +144,7 @@ extend type Mutation {
 
 # One person of the caller's household. Named `HouseholdPerson`, not
 # `HouseholdMember`, so it is not mixed up with the Prisma model in generated
-# code. It has no e-mail address, on purpose: every member reads this list
-# (owner decision O13-A).
+# code. Every member reads this list (owner decision O13-A).
 type HouseholdPerson {
   userId: ID!
   displayName: String!
@@ -158,6 +157,13 @@ type HouseholdPerson {
   # not say which location. Roles in another household do not count. The
   # Members page shows "No location roles" when it is false.
   hasLocationRole: Boolean!
+  # The person's e-mail address, or null when their account has none. Every
+  # household role may read it, read only (since 2026-12-09, design guide
+  # *Read only, never hidden*; until then no role could, O13-A). Read only
+  # when a query asks for it. The web asks in its own query document
+  # (`HouseholdMemberEmails`), so a server without this field fails only that
+  # query, and the Members page shows no e-mail, as before.
+  email: String
 }
 
 extend type Query {

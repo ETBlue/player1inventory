@@ -133,6 +133,33 @@ describe('MemberList', () => {
   })
 
   // Households H5c task H.6, owner decision O28-A.
+  describe('e-mail addresses', () => {
+    it('shows each person’s e-mail as read-only text, and nothing for none', () => {
+      render(
+        <MemberList
+          members={[
+            {
+              userId: 'u1',
+              displayName: 'Olive',
+              role: 'owner',
+              isMe: false,
+              email: 'olive@example.com',
+            },
+            { userId: 'u2', displayName: 'Bob', role: 'member', isMe: true },
+          ]}
+          callerRole="member"
+          onSetRole={vi.fn()}
+          onRemove={vi.fn(async () => {})}
+          onLeave={vi.fn(async () => {})}
+        />,
+      )
+      const olive = screen.getByText('Olive').closest('li') as HTMLElement
+      expect(olive).toHaveTextContent('olive@example.com')
+      const bob = screen.getByText('Bob').closest('li') as HTMLElement
+      expect(bob).not.toHaveTextContent('@')
+    })
+  })
+
   describe('No location roles', () => {
     const members: MemberRow[] = [
       {
@@ -423,6 +450,29 @@ describe('MemberList', () => {
       )
       // Only on the owner's own row
       expect(rowOf('Max')).not.toHaveTextContent('cannot leave')
+    })
+
+    it.each([
+      'manager',
+      'member',
+    ] as const)('household %s sees the waiting offer, read only, with no Cancel', (callerRole) => {
+      // Since 2026-12-09 every household role reads the open offer (design
+      // guide, *Read only, never hidden*). Only the owner may cancel it, so
+      // the page passes `onCancelTransfer` to the owner only
+      render(
+        <MemberList
+          members={members.map((p) => ({ ...p, isMe: p.userId === 'u3' }))}
+          callerRole={callerRole}
+          onSetRole={vi.fn()}
+          onRemove={vi.fn(async () => {})}
+          onLeave={vi.fn(async () => {})}
+          pendingTransfer={{ toUserId: 'u2', toName: 'Max' }}
+        />,
+      )
+      expect(rowOf('Max')).toHaveTextContent('Waiting for Max to accept')
+      expect(
+        screen.queryByRole('button', { name: 'Cancel the offer to Max' }),
+      ).toBeNull()
     })
 
     it('a manager sees no Transfer ownership and no owner note', () => {

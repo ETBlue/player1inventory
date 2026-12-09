@@ -43,8 +43,9 @@ extend type Household {
   # False while nobody owns the household: after the owner's account was
   # deleted, until someone accepts the hand-over.
   hasOwner: Boolean!
-  # The open transfer offer of this household. Only the owner sees it;
-  # anyone else gets null.
+  # The open transfer offer of this household. Every household role reads it,
+  # read only (since 2026-12-09; only the owner until then, and anyone else
+  # got null). Only the owner may cancel it.
   pendingTransfer: OwnershipOffer
 }
 

@@ -5,6 +5,7 @@ import {
   GetHouseholdLocationsDocument,
   HouseholdInvitesDocument,
   type HouseholdInvitesQuery,
+  HouseholdMemberEmailsDocument,
   HouseholdMembersDocument,
   type HouseholdMembersQuery,
   type HouseholdRole,
@@ -111,6 +112,21 @@ function pageMocks(
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: {
         data: { householdMembers: members },
+      },
+    },
+    // Each person's e-mail, read only for every role (2026-12-09). Demo
+    // addresses only
+    {
+      request: { query: HouseholdMemberEmailsDocument },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: {
+        data: {
+          householdMembers: members.map((p) => ({
+            __typename: 'HouseholdPerson',
+            userId: p.userId,
+            email: `${p.userId.replace('u-', '')}@example.com`,
+          })),
+        },
       },
     },
     {
@@ -234,6 +250,24 @@ export const MemberSeesNoLocationRoles: Story = {
       path={PATH}
       householdRole="member"
       mocks={pageMocks('u-mia', [], ['u-mona'])}
+    />
+  ),
+}
+
+/**
+ * A member, and the owner has offered the household to Mona. Since
+ * 2026-12-09 every role sees the waiting offer and each person's e-mail,
+ * read only; only the owner may cancel the offer (design guide, *Read only,
+ * never hidden*).
+ */
+export const MemberSeesWaitingOffer: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path={PATH}
+      householdRole="member"
+      ownership={{ pendingTransfer: storyOffer('transfer', 'u-mona', 'Mona') }}
+      mocks={pageMocks('u-mia', [])}
     />
   ),
 }

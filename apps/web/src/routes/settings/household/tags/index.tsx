@@ -325,6 +325,11 @@ function DroppableTagTypeCard({
               variant="neutral-ghost"
               size="icon"
               className="lg:w-auto lg:px-3"
+              // Below `lg` the text is hidden, so the button needs its own
+              // name. It names the tag type, like View (2026-12-09)
+              aria-label={t('settings.tags.tagType.editLabel', {
+                name: displayName(tagType),
+              })}
               onClick={onEdit}
             >
               <Pencil />

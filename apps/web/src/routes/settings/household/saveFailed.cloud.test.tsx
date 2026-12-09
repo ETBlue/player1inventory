@@ -445,7 +445,7 @@ describe('Household settings - a failed cloud save', () => {
       renderPage('/settings/household/tags')
 
       // When the user renames the tag type "Food" to "Fruit"
-      await user.click(await screen.findByRole('button', { name: /^edit$/i }))
+      await user.click(await screen.findByRole('button', { name: /^edit /i }))
       const dialog = await screen.findByRole('dialog')
       const input = within(dialog).getByLabelText(/^name$/i)
       await user.clear(input)
@@ -465,7 +465,7 @@ describe('Household settings - a failed cloud save', () => {
       renderPage('/settings/household/tags')
 
       // When the user writes a description and saves
-      await user.click(await screen.findByRole('button', { name: /^edit$/i }))
+      await user.click(await screen.findByRole('button', { name: /^edit /i }))
       const dialog = await screen.findByRole('dialog')
       const field = within(dialog).getByRole('textbox', { name: 'Description' })
       await user.type(field, 'What kind of food it is')

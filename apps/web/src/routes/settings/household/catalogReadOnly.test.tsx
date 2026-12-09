@@ -121,7 +121,7 @@ describe.each(people)('$who on the catalog list pages', (person) => {
     // Then the add, edit and delete controls follow the household role
     const controls = [
       within(main).queryByRole('button', { name: 'New Tag Type' }),
-      within(main).queryByRole('button', { name: 'Edit' }),
+      within(main).queryByRole('button', { name: 'Edit Storage' }),
       within(main).queryByRole('button', { name: 'Delete Storage' }),
       within(main).queryByRole('button', { name: 'New Tag' }),
       within(main).queryByRole('button', { name: 'Delete "Dairy"' }),
@@ -240,9 +240,11 @@ describe.each(people)('$who and a tag type', (person) => {
     await within(main).findByRole('heading', { name: 'Storage' })
 
     if (person.canEdit) {
-      // A manager edits it; there is no View
+      // A manager edits it; there is no View. The Edit button is named by
+      // its tag type: below `lg` its text is hidden, so the name must not
+      // depend on it (2026-12-09)
       expect(
-        within(main).getByRole('button', { name: 'Edit' }),
+        within(main).getByRole('button', { name: 'Edit Storage' }),
       ).toBeInTheDocument()
       expect(
         within(main).queryByRole('button', { name: 'View Storage' }),
