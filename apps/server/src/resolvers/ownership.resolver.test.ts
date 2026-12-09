@@ -453,6 +453,23 @@ describe('cancelOwnershipOffer', () => {
     expect(code(await cancel(MIA))).toBe('FORBIDDEN')
     expect(offers()).toContain(`hh_1:${BOB}:transfer:${OWEN}`)
   })
+
+  it.each([
+    ['the person the offer is for', BOB],
+    ['not the person the offer is for', BEA],
+  ])('household member (%s) cannot cancel, and nothing changes', async (_name, actor) => {
+    // Since 2026-12-09 every household role SEES the offer; only the owner
+    // may take it back
+    ok(await offerTo(OWEN, BOB), 'offerOwnership')
+    seen = []
+    const before = snapshot()
+
+    expect(code(await cancel(actor))).toBe('FORBIDDEN')
+
+    expect(snapshot()).toEqual(before)
+    expect(offers()).toContain(`hh_1:${BOB}:transfer:${OWEN}`)
+    expect(seen).toEqual([])
+  })
 })
 
 // ─── acceptOwnershipOffer ────────────────────────────────────────────────────
@@ -979,6 +996,7 @@ describe('Household.hasOwner and Household.pendingTransfer (decision T65)', () =
   it.each([
     ['manager', MIA],
     ['member, the person the offer is for', BOB],
+    ['member, not the person the offer is for', BEA],
   ])('household %s sees the open transfer offer too, read only', async (_name, actor) => {
     // Since 2026-12-09 every household role reads it (design guide, *Read
     // only, never hidden*). Only the owner may cancel it: that is the
@@ -986,6 +1004,19 @@ describe('Household.hasOwner and Household.pendingTransfer (decision T65)', () =
     ok(await offerTo(OWEN, BOB), 'offerOwnership')
     const hh = ok<Record<string, unknown>>(await household(actor), 'household')
     expect(hh.pendingTransfer).toMatchObject({ toUserId: BOB, toName: 'Bob', kind: 'transfer' })
+  })
+
+  it('an offer carries no token or secret a reader could use', async () => {
+    // The offer is answered by id, and only the person it is for may answer
+    // (the mutations check it). So showing it to every role gives nothing
+    // away: the type has no token field
+    const res = ok<{ fields: { name: string }[] }>(
+      await run('{ __type(name: "OwnershipOffer") { fields { name } } }', {}, BEA),
+      '__type',
+    )
+    const names = res.fields.map((f) => f.name)
+    expect(names).toContain('toUserId')
+    expect(names.filter((n) => /token|secret|code/i.test(n))).toEqual([])
   })
 
   it('the owner gets null when there is no transfer offer, even when another household has one', async () => {
