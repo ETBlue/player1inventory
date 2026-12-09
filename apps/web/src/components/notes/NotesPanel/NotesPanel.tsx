@@ -82,7 +82,10 @@ export function NotesPanel({
   const overlay = placement === 'overlay'
 
   useEffect(() => {
-    sectionRef.current?.focus()
+    // `preventScroll`: this runs before the panel's height limit is set, and
+    // a plain focus() of a tall panel scrolled <main>, so the top bar (and
+    // the button that closes the panel) went out of view
+    sectionRef.current?.focus({ preventScroll: true })
   }, [])
 
   // The overlay: the page after it is inert, and the panel is at most as
