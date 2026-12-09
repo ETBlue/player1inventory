@@ -22,7 +22,7 @@ dialog states (41 footers) in `apps/web/src` on 2026-12-09.
 | **The main action is on the right.** | The button that does the work is last: Create, Save, Update, Apply, Confirm, Delete. It is filled: `primary` (the default), or `destructive` when it deletes or throws data away. |
 | **Other actions sit next to the main action.** | A second action (Discard, Skip, Start fresh) goes between the way out and the main action, as an outline button. Group it with the main action in a `div className="flex gap-2"` when the footer must keep the way out alone on the left (see `UnsavedChangesDialog`). |
 | **A lone Done is on the right.** | When the work is already done and one button only closes the dialog (Done, after a token or an invite link is made), it is filled and on the right. The footer needs `className="justify-end"`: with `justify-between` one button sits on the left. |
-| **A copy button is next to what it copies.** | Copy token, Copy server URL, Copy link: in the same row as the read-only field, on its right, `neutral-outline`, with a `Copy` icon. Its own `<output>` status line ("Token copied.") sits under the field. A copy button is never in the footer. |
+| **A copy button is next to what it copies.** | In the same row as the read-only field, on its right, `neutral-outline`, with a `Copy` icon. Its visible text is only **Copy** / 「複製」 (`common.copy`): the row already shows what is copied. Its `aria-label` names it ("Copy token", "Copy server URL", "Copy link"), so a screen reader and a test can tell the buttons apart. Its own `<output>` status line ("Token copied.") sits under the field. A copy button is never in the footer. |
 | **Not full width on a phone.** | Footer buttons keep their own width at 390 px. A footer with three or more buttons adds `flex-wrap`, so a long label goes to a second line instead of out of the dialog. |
 
 ```tsx
@@ -54,10 +54,11 @@ dialog states (41 footers) in `apps/web/src` on 2026-12-09.
     type="button"
     variant="neutral-outline"
     className="shrink-0"
+    aria-label={t('settings.account.tokens.dialog.copyServerUrl')}
     onClick={handleCopyUrl}
   >
     <Copy />
-    {t('settings.account.tokens.dialog.copyServerUrl')}
+    {t('common.copy')}
   </Button>
 </div>
 <output className="block text-sm empty:hidden">{/* status */}</output>
@@ -65,7 +66,9 @@ dialog states (41 footers) in `apps/web/src` on 2026-12-09.
 
 The field shrinks (`min-w-0 flex-1` on a wrapper: `Input` puts its own
 `w-full` wrapper around the `<input>`), and the button does not (`shrink-0`).
-So the row fits at 390 px. A long value is cut at the edge of the field. It is
+So the row fits at 390 px. A copy button under a multi-line value (the
+Claude Code command) is not in a row, so it keeps its full text, **Copy
+command**. A long value is cut at the edge of the field. It is
 still all there: the field selects all of it on focus.
 
 ## Confirms

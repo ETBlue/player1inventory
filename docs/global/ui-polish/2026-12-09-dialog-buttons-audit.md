@@ -87,6 +87,7 @@ dialogs with no footer.)
 | 20 | Copy token moved into the row of the token field, `neutral-outline`. New **Copy server URL** in the row of the Server URL field, with its own status line. Done is the one footer button, filled, `justify-end` |
 | 8 | Copy link moved into the row of the link field, `neutral-outline`. Done is the one footer button, filled, `justify-end` |
 | 2, 4, 5 | The lone Done gets `justify-end` |
+| 8, 20 | Owner feedback on the PR, 2026-12-09: the in-row copy buttons show only "Copy" / 「複製」 (`common.copy`), to make them narrower. Their `aria-label` keeps the full name ("Copy token", "Copy server URL", "Copy link"). Copy command sits under its text area, not in a row, so it keeps its text |
 
 ## Known gap: the three tag dialogs (rows 43 to 45)
 
