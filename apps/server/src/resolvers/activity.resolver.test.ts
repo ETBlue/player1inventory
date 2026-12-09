@@ -266,15 +266,17 @@ describe('householdActivity: who may read it', () => {
     expect(await ids(MIA)).toEqual(HH_H_NEWEST_FIRST)
   })
 
-  it("user sees the household's activity, newest first (household member)", async () => {
+  it("user sees the household's activity of their own locations (household member)", async () => {
     // BEA is a member of hh_h. Since 2026-12-09 every household role reads
-    // the log, read only (design guide, *Read only, never hidden*)
-    expect(await ids(BEA)).toEqual(HH_H_NEWEST_FIRST)
+    // the log, read only (design guide, *Read only, never hidden*). A member
+    // reads the entries of their own locations only: BEA has no role on the
+    // shed, so act_03 is left out
+    expect(await ids(BEA)).toEqual(HH_H_NEWEST_FIRST.filter((id) => id !== 'act_03'))
   })
 
   it('household member who owns another household reads only the one they act in', async () => {
     // Acting in hh_h, BEA is a member there: she reads hh_h's rows only
-    expect(await ids(BEA)).toEqual(HH_H_NEWEST_FIRST)
+    expect(await ids(BEA)).toEqual(HH_H_NEWEST_FIRST.filter((id) => id !== 'act_03'))
 
     // Acting in hh_b, she is its owner: she sees hh_b's row only
     world.setActiveHousehold(BEA, 'hh_b')
@@ -292,6 +294,98 @@ describe('householdActivity: who may read it', () => {
     const res = await server.executeOperation({ query: ACTIVITY }, { contextValue })
     if (res.body.kind !== 'single') throw new Error('expected a single result')
     expect(res.body.singleResult.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED')
+  })
+})
+
+// ─── a member reads the log of their own locations ───────────────────────────
+
+describe('householdActivity: a member reads the entries of their own locations only', () => {
+  // Owner answer, review of #580. BEA has a role on the kitchen only. The
+  // garage is a location of hh_h where she has no role. Rows, oldest first:
+  // a household-level row, then kitchen and garage rows in turn, so a filter
+  // applied AFTER `take` would give BEA short pages.
+  const LOC_G = 'loc_garage'
+
+  function roleRow(id: string, minute: number, locationId: string, name: string) {
+    return row(id, 'hh_h', at(minute), OWEN, 'LOCATION_ROLE_SET', {
+      targetUserId: MIA,
+      locationId,
+      details: { locationName: name, from: null, to: 'viewer' },
+    })
+  }
+
+  function seedGarage() {
+    seed([
+      row('g_00', 'hh_h', at(0), OWEN, 'INVITE_CREATED', { details: { householdRole: 'member' } }),
+      roleRow('g_01', 1, LOC_K, 'Kitchen'),
+      roleRow('g_02', 2, LOC_G, 'Garage'),
+      roleRow('g_03', 3, LOC_G, 'Garage'),
+      roleRow('g_04', 4, LOC_K, 'Kitchen'),
+      roleRow('g_05', 5, LOC_G, 'Garage'),
+      roleRow('g_06', 6, LOC_G, 'Garage'),
+      roleRow('g_07', 7, LOC_K, 'Kitchen'),
+      row('g_08', 'hh_h', at(8), MIA, 'INVITE_REVOKED'),
+    ])
+    world.stock.reset(
+      [loc(LOC_K, 'hh_h', 'Kitchen', 0), loc(LOC_G, 'hh_h', 'Garage', 1)],
+      [],
+    )
+  }
+
+  beforeEach(() => {
+    seedGarage()
+  })
+
+  it('user sees the kitchen and household entries but not the garage ones (household member)', async () => {
+    // Given BEA, a household member with a role on the kitchen only
+    // When she reads the log
+    const seen = await entries(BEA)
+
+    // Then she gets the household-level rows and the kitchen rows
+    expect(seen.map((e) => e.id)).toEqual(['g_08', 'g_07', 'g_04', 'g_01', 'g_00'])
+    // And no entry names the garage
+    expect(seen.map((e) => e.locationName)).not.toContain('Garage')
+  })
+
+  it('user sees every entry, the garage ones too (household manager)', async () => {
+    expect(await ids(MIA)).toEqual([
+      'g_08', 'g_07', 'g_06', 'g_05', 'g_04', 'g_03', 'g_02', 'g_01', 'g_00',
+    ])
+  })
+
+  it('user sees every entry, the garage ones too (household owner)', async () => {
+    expect(await ids(OWEN)).toHaveLength(9)
+  })
+
+  it('a member gets full pages and the cursor goes on after the left-out rows', async () => {
+    // Pages of 2. A filter after `take` would give ['g_08', 'g_07'], then
+    // ['g_04'] only (g_06 and g_05 dropped from a page of two), then ...
+    const page1 = await ids(BEA, { first: 2 })
+    expect(page1).toEqual(['g_08', 'g_07'])
+    const page2 = await ids(BEA, { first: 2, before: 'g_07' })
+    expect(page2).toEqual(['g_04', 'g_01'])
+    const page3 = await ids(BEA, { first: 2, before: 'g_01' })
+    expect(page3).toEqual(['g_00'])
+  })
+
+  it('a member who gains a role on the garage reads its entries too', async () => {
+    // Given BEA becomes a viewer of the garage
+    world.seedHouseholds({
+      households: [householdRow('hh_h', OWEN)],
+      householdMembers: [
+        householdMemberRow('hh_h', OWEN, 'owner'),
+        householdMemberRow('hh_h', MIA, 'manager'),
+        householdMemberRow('hh_h', BEA, 'member'),
+      ],
+      locationMembers: [
+        locationMemberRow(LOC_K, BEA, 'organizer'),
+        locationMemberRow(LOC_G, BEA, 'viewer'),
+      ],
+      householdActivities: world.households.state.householdActivities,
+    })
+
+    // Then she reads every entry
+    expect(await ids(BEA)).toHaveLength(9)
   })
 })
 
