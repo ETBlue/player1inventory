@@ -13,6 +13,7 @@ const {
   Unsorted,
   ActiveNoTarget,
   AllInactive,
+  WithNoteMark,
 } = composeStories(stories)
 
 describe('GroupCard stories smoke tests', () => {
@@ -65,5 +66,11 @@ describe('GroupCard stories smoke tests', () => {
     expect(
       container.querySelector('.bg-status-inactive-background-muted'),
     ).toBeInTheDocument()
+  })
+
+  it('WithNoteMark keeps the name and says "Has a note" in the description', () => {
+    render(<WithNoteMark />)
+    const card = screen.getByRole('button', { name: 'Costco' })
+    expect(card).toHaveAccessibleDescription(/Has a note/)
   })
 })

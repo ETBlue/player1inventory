@@ -90,7 +90,7 @@ function WithInfoFieldsStory() {
         name: 'Organic Whole Milk',
         tagIds: [],
         wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
-        note: 'Buy the lactose-free variant for guests.',
+        description: 'Buy the lactose-free variant for guests.',
         targetUnit: 'package',
         targetQuantity: 4,
         refillThreshold: 2,

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { RecipeInfoForm } from '@/components/recipe/RecipeInfoForm'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
@@ -98,14 +99,18 @@ function RecipeInfoTab() {
               buttonClassName="w-full mt-4"
               dialogTitle={t('settings.recipes.deleteTitle')}
               dialogDescription={
-                recipe.items.length > 0
-                  ? t('settings.recipes.deleteWithItems', {
-                      name: displayName(recipe),
-                      count: recipe.items.length,
-                    })
-                  : t('settings.recipes.deleteNoItems', {
-                      name: displayName(recipe),
-                    })
+                <>
+                  {recipe.items.length > 0
+                    ? t('settings.recipes.deleteWithItems', {
+                        name: displayName(recipe),
+                        count: recipe.items.length,
+                      })
+                    : t('settings.recipes.deleteNoItems', {
+                        name: displayName(recipe),
+                      })}
+                  {/* Notes about this recipe go with it (notes design 10.6, G7) */}
+                  <NotesDeletedToo target={{ kind: 'recipe', id: recipe.id }} />
+                </>
               }
               onDelete={handleDelete}
             />

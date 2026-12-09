@@ -64,6 +64,7 @@ const CLOUD_OTHER_ID = 'clw3k1q2b0001s9f8h7g6d5e5'
 
 const cloudLocation = (id: string, name: string, order: number) => ({
   __typename: 'Location' as const,
+  description: null,
   id,
   name,
   order,
@@ -391,6 +392,7 @@ const settingsRow = (
   hasOrganizer = true,
 ) => ({
   __typename: 'Location' as const,
+  description: null,
   id,
   name,
   order,
@@ -758,6 +760,7 @@ describe('the settings list is fetched again after a write', () => {
         data: {
           household: {
             __typename: 'Household' as const,
+            description: null,
             id: 'hh-1',
             name: 'Home',
             role: 'owner' as const,
@@ -774,6 +777,7 @@ describe('the settings list is fetched again after a write', () => {
         data: {
           household: {
             __typename: 'Household' as const,
+            description: null,
             id: 'hh-1',
             name: 'Home',
             role: 'member' as const,

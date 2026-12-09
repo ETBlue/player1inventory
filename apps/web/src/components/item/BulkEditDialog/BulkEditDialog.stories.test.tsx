@@ -76,7 +76,7 @@ describe('BulkEditDialog stories', () => {
     const confirm = await screen.findByRole('alertdialog')
     expect(
       within(confirm).getByRole('heading', {
-        name: 'Changes at Home (only this location)',
+        name: 'Changes at Home only',
       }),
     ).toBeInTheDocument()
     expect(within(confirm).getByText('and 2 more')).toBeInTheDocument()

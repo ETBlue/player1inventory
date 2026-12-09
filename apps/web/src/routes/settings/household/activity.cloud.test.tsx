@@ -219,8 +219,10 @@ describe('Activity page', () => {
     expect(document.activeElement).toBe(items[1])
   })
 
-  it('household member sees the no-access text with a link back, not a spinner', () => {
-    // Given the server answers FORBIDDEN
+  it('user sees the no-access text with a link back when the server refuses, not a spinner', () => {
+    // Given the server answers FORBIDDEN (a server from before 2026-12-09,
+    // which let only an owner or manager read the log: the few minutes of a
+    // deploy)
     setHook({ isError: true, errorCode: 'FORBIDDEN' })
     renderPage()
     expect(
@@ -249,20 +251,17 @@ describe('Activity page', () => {
     expect(screen.queryByText('Olive left the household')).toBeNull()
   })
 
-  it('household member never sees rows still in the cache, before or without an answer from the server', () => {
-    // Given the cache still holds rows from when this person was a manager,
-    // the household role already says member, and the server has not
-    // answered (still on the way, or the device is offline)
+  it('household member sees the activity log, read only', () => {
+    // Since 2026-12-09 every household role reads it (design guide, *Read
+    // only, never hidden*). Until then the page hid it from a member
     setRole('member')
     setHook({ data: [entry('a1', 'MEMBER_LEFT')], errorCode: undefined })
     renderPage()
 
-    // Then the page shows the no-access text, not the old rows
+    expect(screen.getByText('Olive left the household')).toBeInTheDocument()
     expect(
-      screen.getByText('Only the owner and managers can see the activity.'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Olive left the household')).toBeNull()
-    expect(screen.queryByRole('list')).toBeNull()
+      screen.queryByText('Only the owner and managers can see the activity.'),
+    ).toBeNull()
   })
 
   it('user sees the rows while the household role is still loading', () => {

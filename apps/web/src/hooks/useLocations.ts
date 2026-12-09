@@ -21,6 +21,7 @@ import {
   useReorderLocationsMutation as useReorderLocationsMutationGql,
   useUpdateLocationMutation as useUpdateLocationMutationGql,
 } from '@/generated/graphql'
+import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeLocation } from '@/lib/deserialization'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { expectLocationLoss } from '@/lib/seenLocations'
@@ -275,18 +276,22 @@ export function useCreateLocation() {
 export const CLOUD_LOCATION_ORDER_NOT_UPDATABLE =
   'updateLocation cannot change `order` in cloud mode — UpdateLocationInput is name-only; use useReorderLocations()'
 
-// `UpdateLocationInput` carries ONLY `name` (apps/server/src/schema/location.graphql)
+// `UpdateLocationInput` carries ONLY `name` and, since notes PR 1, `description`
+// (apps/server/src/schema/location.graphql)
 // — unlike `updateShelf`, which this hook otherwise mirrors, there is no `order`
 // field to write. Ordering goes through `reorderLocations`. Silently dropping an
 // `order` would let a caller believe a reorder had been persisted, so refuse it
 // loudly instead.
 function toUpdateLocationInput(
   updates: Partial<Omit<Location, 'id' | 'createdAt'>>,
-): { name?: string } {
+): { name?: string; description?: string | null } {
   if (updates.order !== undefined) {
     throw new Error(CLOUD_LOCATION_ORDER_NOT_UPDATABLE)
   }
-  return updates.name !== undefined ? { name: updates.name } : {}
+  return {
+    ...(updates.name !== undefined ? { name: updates.name } : {}),
+    ...descriptionVar(updates),
+  }
 }
 
 export function useUpdateLocation() {

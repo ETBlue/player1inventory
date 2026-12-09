@@ -19,6 +19,7 @@ import type { HouseholdRole } from '@/generated/graphql'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useHousehold } from '@/hooks/useHousehold'
+import { useHouseholdMemberEmails } from '@/hooks/useHouseholdMemberEmails'
 import {
   useCreateInvite,
   useHouseholdInvites,
@@ -99,6 +100,9 @@ export function MembersPage() {
         : undefined
 
   const members = useHouseholdMembers()
+  // Each person's e-mail, read only, from its own query: an older server
+  // refuses only that query, and the list shows no e-mail, as before
+  const emails = useHouseholdMemberEmails()
   const invites = useHouseholdInvites({ enabled: canManageMembers })
   // Only for the invite form, so only asked while the form is open.
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -199,7 +203,10 @@ export function MembersPage() {
     }
   }
 
-  const rows = members.data ?? []
+  const rows = (members.data ?? []).map((person) => ({
+    ...person,
+    email: emails.get(person.userId),
+  }))
   const me = rows.find((p) => p.isMe)
   const ownerAlone = rows.length === 1 && me?.role === 'owner'
   // The server deletes the household when no OTHER live person is left
@@ -277,10 +284,11 @@ export function MembersPage() {
                 onLeave={handleLeave}
                 leaving={leaving}
                 removingUserIds={removingIds}
-                // "No location roles" and its link, for an owner or manager
-                // only: they are the ones who can give the role (households
-                // H5c, task H.6, owner decision O28-A).
-                showLocationRoleMarks={canManageMembers}
+                // "No location roles" shows to everyone (design guide, *Read
+                // only, never hidden*, 2026-12-09). Its link is for an owner
+                // or manager only: they are the ones who can give the role
+                // (households H5c, task H.6, owner decision O28-A).
+                canGiveLocationRole={canManageMembers}
                 householdName={household.data?.name}
                 // Transfer ownership is for the owner only; the server asks
                 // the owner role too.

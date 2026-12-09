@@ -104,7 +104,7 @@ describe('Pantry quick update - the Active here switch in cloud mode', () => {
     // When the user turns the switch off and presses Update
     const { user, dialog } = await openDialog()
     const activeSwitch = within(dialog).getByRole('switch', {
-      name: 'Active at this location',
+      name: 'Active at Cloud Kitchen',
     })
     expect(activeSwitch).toBeChecked()
     await user.click(activeSwitch)
@@ -135,7 +135,7 @@ describe('Pantry quick update - the Active here switch in cloud mode', () => {
     // When the user turns the switch on and presses Update
     const { user, dialog } = await openDialog()
     const activeSwitch = within(dialog).getByRole('switch', {
-      name: 'Active at this location',
+      name: 'Active at Cloud Kitchen',
     })
     expect(activeSwitch).not.toBeChecked()
     await user.click(activeSwitch)

@@ -10,6 +10,10 @@ import {
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import {
+  DescriptionField,
+  descriptionTooLong,
+} from '@/components/shared/DescriptionField'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
@@ -33,6 +37,7 @@ import {
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { showSaveError } from '@/lib/saveError'
+import { normalizeText } from '@/types'
 
 // The page of one location: its name (both modes, since 2026-12-07) and, in
 // cloud, its people (households H5c, task H.5).
@@ -41,9 +46,10 @@ import { showSaveError } from '@/lib/saveError'
 // 2026-12-07; design guide, *Patterns › Forms*, *Save in the top bar*). Until
 // then a Rename dialog did it, from a pencil on each row of the Locations list
 // and in this page's top bar. Only an organizer of the location may rename it
-// (`isOrganizerAt`; the server asks `organizer`). Anyone else sees the name in
-// the heading only: no field and no Save. Local mode has one person, who may
-// rename every location, the default one too.
+// (`isOrganizerAt`; the server asks `organizer`). Anyone else sees the name
+// and the description read only, with no Save (design guide, *Read only, never
+// hidden*; before 2026-12-09 they saw the name in the heading only). Local mode
+// has one person, who may rename every location, the default one too.
 //
 // | Who | Sees |
 // |---|---|
@@ -88,6 +94,7 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
     <LocationPageFrame
       locationId={locationId}
       storedName={location.name}
+      storedDescription={location.description}
       canRename
     />
   )
@@ -105,6 +112,13 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
  *   while a save runs.
  * - Save, and Enter in the field, send the trimmed name. A failed save shows
  *   the usual toast (`showSaveError`) and keeps what was typed.
+ * - The description (notes design 2026-12-07, D2, D6, 10.5) is under the
+ *   name and saved by the same Save, in the same `updateLocation`. It is sent
+ *   only when it changed. Over 1000 characters turns Save off.
+ * - A person who cannot rename the location sees the name and the
+ *   description read only, the empty description too, with the line that
+ *   says who can change them (design guide, *Read only, never hidden*,
+ *   2026-12-09). Not on the no-access screen (`showFields` false).
  * - Back with a change asks first (`UnsavedChangesDialog` with
  *   `useDetailLeaveGuard`, the same as the tag, vendor, recipe and shelf
  *   pages). After a Save on the page the person stays: the people are on the
@@ -113,16 +127,22 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
 function LocationPageFrame({
   locationId,
   storedName,
+  storedDescription,
   title,
   canRename,
+  showFields = true,
   children,
 }: {
   locationId: string
   /** The stored name; `undefined` while the page does not know it. */
   storedName: string | undefined
+  /** The stored description; `undefined` when there is none. */
+  storedDescription: string | undefined
   /** The heading when the stored name is not known. */
   title?: string
   canRename: boolean
+  /** `false` on the no-access screen: no field at all, not even read only. */
+  showFields?: boolean
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -135,6 +155,17 @@ function LocationPageFrame({
   const [savedName, setSavedName] = useState<string | null>(null)
   if (savedName !== null && storedName === savedName) setSavedName(null)
   const baseName = savedName ?? storedName
+  // The description: the same draft rule as the name. `savedDescription`
+  // holds the text just saved until the stored one shows it.
+  const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null)
+  const [savedDescription, setSavedDescription] = useState<string | null>(null)
+  if (
+    savedDescription !== null &&
+    (storedDescription ?? '') === savedDescription
+  )
+    setSavedDescription(null)
+  const baseDescription = savedDescription ?? storedDescription ?? ''
+  const descriptionValue = descriptionDraft ?? baseDescription
 
   const editable = canRename && baseName !== undefined
   const value = draft ?? baseName ?? ''
@@ -143,18 +174,37 @@ function LocationPageFrame({
     editable && draft !== null && trimmed === ''
       ? t('validation.required')
       : undefined
-  const isDirty = editable && draft !== null && trimmed !== baseName
-  const canSave = isDirty && !nameError && !updateLocation.isPending
+  const nameChanged = editable && draft !== null && trimmed !== baseName
+  const descriptionChanged =
+    editable &&
+    descriptionDraft !== null &&
+    descriptionDraft !== baseDescription
+  const isDirty = nameChanged || descriptionChanged
+  const canSave =
+    isDirty &&
+    !nameError &&
+    !descriptionTooLong(descriptionValue) &&
+    !updateLocation.isPending
 
   const save = async (): Promise<boolean> => {
     if (!canSave) return false
     try {
       await updateLocation.mutateAsync({
         id: locationId,
-        updates: { name: trimmed },
+        // The name is always sent (as before); the description only when it
+        // changed, so a rename keeps the stored text. Blank clears it.
+        updates: {
+          name: trimmed,
+          ...(descriptionChanged ? { description: descriptionValue } : {}),
+        },
       })
       setSavedName(trimmed)
       setDraft(null)
+      if (descriptionChanged) {
+        // What the stored text will be: the cleaned one (`cleanText`)
+        setSavedDescription(normalizeText(descriptionValue) ?? '')
+        setDescriptionDraft(null)
+      }
       return true
     } catch (err) {
       showSaveError(err)
@@ -196,7 +246,11 @@ function LocationPageFrame({
       </Toolbar>
 
       <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">
-        {editable && (
+        {/* A person who may not rename still sees both fields, read only,
+            the empty Description too (design guide, *Patterns › Permissions
+            and read-only*, *Read only, never hidden*). Nothing shows until
+            the name is known. */}
+        {editable ? (
           <LocationNameField
             id={`location-name-${locationId}`}
             value={value}
@@ -204,6 +258,37 @@ function LocationPageFrame({
             onSubmit={save}
             error={nameError}
           />
+        ) : (
+          showFields &&
+          baseName !== undefined && (
+            <LocationNameField
+              id={`location-name-${locationId}`}
+              value={baseName}
+              onChange={() => {}}
+              onSubmit={() => {}}
+              readOnly
+            />
+          )
+        )}
+        {editable ? (
+          <DescriptionField
+            id={`location-description-${locationId}`}
+            // -mt-4: the name field above ends with its own 16 px padding
+            className="-mt-4 px-4"
+            value={descriptionValue}
+            onChange={setDescriptionDraft}
+          />
+        ) : (
+          showFields &&
+          baseName !== undefined && (
+            <DescriptionField
+              id={`location-description-${locationId}`}
+              className="-mt-4 px-4"
+              value={baseDescription}
+              onChange={() => {}}
+              readOnly
+            />
+          )
         )}
         {children}
       </div>
@@ -322,7 +407,11 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
   // the FORBIDDEN, so `isError` stays false (`useLocationPeople`).
   if (people.errorCode === 'FORBIDDEN') {
     body = (
-      <p className="px-4 py-4">{t('settings.locations.people.noAccess')}</p>
+      <p className="px-4 py-4">
+        {location?.name
+          ? t('settings.locations.people.noAccess', { location: name })
+          : t('settings.locations.people.noAccessUnnamed')}
+      </p>
     )
   } else if (people.isLoading || (locations.isLoading && !location)) {
     body = <LoadingSpinner />
@@ -345,7 +434,11 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
               <p className="font-medium text-foreground">
                 {t('settings.locations.noOrganizer')}
               </p>
-              <p>{t('settings.locations.people.noOrganizerNote')}</p>
+              <p>
+                {t('settings.locations.people.noOrganizerNote', {
+                  location: name,
+                })}
+              </p>
               {canManageLocations && (
                 <p>{t('settings.locations.people.noOrganizerAction')}</p>
               )}
@@ -363,7 +456,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
               {t('settings.locations.people.title')}
             </h2>
             <p className="text-xs text-foreground-muted">
-              {t('settings.locations.people.description')}
+              {t('settings.locations.people.description', { location: name })}
             </p>
           </div>
           <LocationPeopleList
@@ -380,6 +473,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
         {givableRoles.length > 0 && (
           <AddPersonSection
             locationId={locationId}
+            locationName={name}
             people={rows}
             roles={givableRoles}
             onAdd={setRole}
@@ -407,7 +501,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
                   onlyOrganizer
                     ? `${t('settings.locations.people.leaveConfirm', {
                         location: name,
-                      })} ${t('settings.locations.people.leaveOnlyOrganizer')}`
+                      })} ${t('settings.locations.people.leaveOnlyOrganizer', { location: name })}`
                     : t('settings.locations.people.leaveConfirm', {
                         location: name,
                       })
@@ -434,10 +528,12 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
     <LocationPageFrame
       locationId={locationId}
       storedName={location?.name}
+      storedDescription={location?.description}
       title={name}
       // Only an organizer of this location. Not on the no-access screen: an
       // organizer always has access, so this is only a safe default.
       canRename={isOrganizerAt(locationId) && people.errorCode !== 'FORBIDDEN'}
+      showFields={people.errorCode !== 'FORBIDDEN'}
     >
       {body}
     </LocationPageFrame>
@@ -452,12 +548,15 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
  */
 function AddPersonSection({
   locationId,
+  locationName,
   people,
   roles,
   onAdd,
   errorText,
 }: {
   locationId: string
+  /** As stored: the "everyone has a role" line names it. */
+  locationName: string
   people: LocationPersonRow[]
   roles: LocationRole[]
   onAdd: (
@@ -505,7 +604,9 @@ function AddPersonSection({
     <div className="px-4 py-2">
       {candidates.length === 0 ? (
         <p className="text-sm text-foreground-muted">
-          {t('settings.locations.people.noOneToAdd')}
+          {t('settings.locations.people.noOneToAdd', {
+            location: locationName,
+          })}
         </p>
       ) : (
         <Button variant="neutral-outline" onClick={() => setOpen(true)}>

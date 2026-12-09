@@ -1,0 +1,112 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { NoteEditor } from './NoteEditor'
+
+describe('NoteEditor', () => {
+  it('user can save the text they typed', async () => {
+    const onSave = vi.fn(async () => {})
+    render(
+      <NoteEditor
+        label="Add a note"
+        initialText=""
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    )
+    await userEvent.type(screen.getByLabelText('Add a note'), 'Buy milk')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledWith('Buy milk')
+  })
+
+  it('shows no text that explains editing: the field and Save say it', () => {
+    render(
+      <NoteEditor
+        label="Add a note"
+        initialText=""
+        onSave={vi.fn(async () => {})}
+        onCancel={vi.fn()}
+      />,
+    )
+    // The field keeps its name for a screen reader…
+    const field = screen.getByRole('textbox', { name: 'Add a note' })
+    // …but the label is not shown, and there is no hint in the field
+    expect(screen.getByText('Add a note')).toHaveClass('sr-only')
+    expect(field).not.toHaveAttribute('placeholder')
+  })
+
+  it('Escape is Cancel, and does not reach a parent', async () => {
+    const onCancel = vi.fn()
+    const parentKey = vi.fn()
+    document.addEventListener('keydown', parentKey)
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText="x"
+        onSave={vi.fn(async () => {})}
+        onCancel={onCancel}
+      />,
+    )
+    screen.getByLabelText('Edit note').focus()
+    await userEvent.keyboard('{Escape}')
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(parentKey).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', parentKey)
+  })
+
+  it('an Escape while an IME composes is not Cancel, and does not reach the panel', () => {
+    // Given a note being typed with an IME, and a key listener above the
+    // editor (a stand-in for the panel, whose own Escape closes it)
+    const onCancel = vi.fn()
+    const panelKey = vi.fn()
+    document.addEventListener('keydown', panelKey)
+    render(
+      <NoteEditor
+        label="Add a note"
+        initialText=""
+        onSave={vi.fn(async () => {})}
+        onCancel={onCancel}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Add a note' })
+    fireEvent.change(field, { target: { value: '買牛奶' } })
+
+    // When Escape comes while the IME composes (it only cancels the
+    // composition), also as Safari's keyCode 229
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Escape', keyCode: 229 })
+
+    // Then the editor stays with the draft, and the panel does not close
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(panelKey).not.toHaveBeenCalled()
+    expect(field).toHaveValue('買牛奶')
+
+    // And a plain Escape after the composition is Cancel (the positive
+    // control)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', panelKey)
+  })
+
+  it('keeps the draft when the save is refused', async () => {
+    const onSave = vi.fn(async (_text: string) => {
+      throw new Error('refused')
+    })
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText="Old"
+        onSave={async (t) => {
+          await onSave(t).catch(() => {})
+        }}
+        onCancel={vi.fn()}
+      />,
+    )
+    const field = screen.getByLabelText('Edit note')
+    await userEvent.clear(field)
+    await userEvent.type(field, 'New draft')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledWith('New draft')
+    expect(field).toHaveValue('New draft')
+  })
+})

@@ -1,0 +1,683 @@
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test'
+import { checkA11y, injectAxe } from 'axe-playwright'
+import { CLOUD_WEB_URL, E2E_SECOND_USER_ID, E2E_USER_ID } from '../constants'
+import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
+import { seedCloudFixture } from '../helpers/cloudSeed'
+import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { addHouseholdMember } from '../helpers/cloudUsers'
+import type { Fixture } from '../helpers/fixture'
+import {
+  connects,
+  operationResponse,
+  routeLiveSocket,
+  warmUpLiveSocket,
+} from '../helpers/liveSocket'
+import { seedLocalFixture } from '../helpers/localSeed'
+import { readRows } from '../helpers/locationSeed'
+import { newUserContext } from '../helpers/userContext'
+import { NotesPanel } from '../pages/NotesPanel'
+import { makeGql } from '../utils/cloud'
+
+// Location notes on the pages where people act (notes design 12.2; plan
+// PR 7). Runs in `local` and `cloud`; the dot and the viewer tests are cloud
+// only (local mode has one person and no roles).
+//
+// | Test | What it proves |
+// |---|---|
+// | 1 | a location note written on the Pantry list shows on Shopping and Cooking |
+// | 1b | a location switch closes the panel and drops the draft (review fix) |
+// | 1c | the top bar panel lies over the list (it does not move; it is inert), a long one scrolls inside the screen; the button, Escape and a click on the dimmed page close it (follow-ups after #570) |
+// | 2 | the cart note written on the cart page shows in the Pantry vendor view (L2) |
+// | 3 | the checkout keeps the cart note by default, and clears it when ticked (L11) |
+// | 4 | the recipe note shows on the Cooking card and on the Pantry recipe view (L6) |
+// | 5 | the "none" notes: No vendor cart = Pantry No vendor view; Unsorted; Not added to recipe (L3) |
+// | 6 | cloud: another person's change shows the dot, live, and opening clears it |
+// | 7 | cloud: a location viewer reads the note and has no Edit |
+// | 7b | cloud: a note at a location this browser never opened makes the delete confirms say "Its notes are deleted too." (gap G7) |
+// | 8, 9 | axe, light and dark, 390 x 844: the panel, a card mark, a recipe card note, the checkout dialog |
+//
+// Every note is read back from the BACKEND (IndexedDB or GraphQL), because a
+// note shows on the page before its write lands too.
+
+const COSTCO = 'aaaaaaaa-0000-0000-0000-00000000c0c0'
+const MILK = 'bbbbbbbb-0000-0000-0000-0000000000f1'
+const RICE = 'bbbbbbbb-0000-0000-0000-0000000000f2'
+const SALT = 'bbbbbbbb-0000-0000-0000-0000000000f3'
+const CURRY = 'dddddddd-0000-0000-0000-0000000000f1'
+
+const FIXTURE: Fixture = {
+  locations: [
+    { key: 'HOME', name: 'My Home', isDefault: true },
+    { key: 'CABIN', name: 'Cabin' },
+  ],
+  vendors: [{ id: COSTCO, name: 'Costco' }],
+  items: [
+    { id: MILK, name: 'Notes Milk', vendorIds: [COSTCO] },
+    { id: RICE, name: 'Notes Rice' },
+    { id: SALT, name: 'Notes Salt' },
+  ],
+  stocks: [
+    {
+      itemId: MILK,
+      location: 'HOME',
+      packedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    },
+    {
+      itemId: RICE,
+      location: 'HOME',
+      packedQuantity: 1,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    },
+    {
+      itemId: SALT,
+      location: 'HOME',
+      packedQuantity: 1,
+      targetQuantity: 2,
+      refillThreshold: 1,
+    },
+  ],
+  shelves: [],
+  recipes: [
+    {
+      id: CURRY,
+      name: 'Notes Curry',
+      items: [{ itemId: RICE, defaultAmount: 1 }],
+    },
+  ],
+}
+
+const NOTES_QUERY = `query ($locationId: ID!) {
+  locationNotes(locationId: $locationId) { kind targetId text updatedAt }
+}`
+const SET_NOTE = `mutation ($locationId: ID!, $target: NoteTargetInput!, $text: String!, $baseUpdatedAt: String) {
+  setLocationNote(locationId: $locationId, target: $target, text: $text, baseUpdatedAt: $baseUpdatedAt) { updatedAt }
+}`
+
+type StoredNote = { targetKey: string; text: string }
+
+/** Every note at `locationId`, as `{ targetKey, text }`, from the backend. */
+async function readNotes(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  locationId: string,
+): Promise<StoredNote[]> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { locationNotes } = await makeGql(request)<{
+      locationNotes: { kind: string; targetId: string | null; text: string }[]
+    }>(NOTES_QUERY, { locationId })
+    return locationNotes
+      .map((n) => ({
+        targetKey:
+          n.kind === 'LOCATION'
+            ? 'location'
+            : `${n.kind.toLowerCase()}:${n.targetId ?? 'none'}`,
+        text: n.text,
+      }))
+      .sort((a, b) => a.targetKey.localeCompare(b.targetKey))
+  }
+  const rows = await readRows(page, 'locationNotes')
+  return rows
+    .filter((r) => r.locationId === locationId)
+    .map((r) => ({ targetKey: String(r.targetKey), text: String(r.text) }))
+    .sort((a, b) => a.targetKey.localeCompare(b.targetKey))
+}
+
+/**
+ * A whole-page axe scan, nothing left out. It waits until the save toast
+ * has gone: a toast fading in or out has half its contrast.
+ */
+async function scanPage(page: Page) {
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, {
+    timeout: 10_000,
+  })
+  await injectAxe(page)
+  await checkA11y(page, undefined, {
+    ...AXE_OPTIONS,
+    detailedReport: true,
+    detailedReportOptions: { html: true },
+  })
+}
+
+async function seed(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+) {
+  return baseURL === CLOUD_WEB_URL
+    ? seedCloudFixture(request, FIXTURE)
+    : seedLocalFixture(page, FIXTURE)
+}
+
+test.beforeEach(async ({ page, request, baseURL }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('e2e-skip-onboarding', 'true')
+  })
+  if (baseURL === CLOUD_WEB_URL) {
+    await cleanupCloudData(request, [
+      E2E_USER_ID,
+      `${E2E_SECOND_USER_ID}-notes`,
+    ])
+  }
+})
+
+test.afterEach(async ({ page, baseURL }) => {
+  if (baseURL === CLOUD_WEB_URL) return
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const dbs = await indexedDB.databases()
+    await Promise.all(
+      dbs.map(
+        ({ name }) =>
+          new Promise<void>((resolve) => {
+            if (!name) return resolve()
+            const req = indexedDB.deleteDatabase(name)
+            req.onsuccess = () => resolve()
+            req.onerror = () => resolve()
+            req.onblocked = () => resolve()
+          }),
+      ),
+    )
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+})
+
+test('user can add a location note on the Pantry list and see it on Shopping and Cooking', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // When the user writes the location note on the Pantry list
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  await notes.write(panel, 'Note for My Home', 'Freezer door sticks')
+
+  // Then it is stored for Home, and only there
+  await expect
+    .poll(() => readNotes(page, request, baseURL, ids.HOME))
+    .toEqual([{ targetKey: 'location', text: 'Freezer door sticks' }])
+  expect(await readNotes(page, request, baseURL, ids.CABIN)).toEqual([])
+
+  // And Shopping and Cooking show it
+  for (const path of ['/shopping', '/cooking']) {
+    await page.goto(path)
+    const region = await notes.open()
+    await expect(region.getByText('Freezer door sticks')).toBeVisible()
+  }
+})
+
+test('user switching the location loses an unsaved draft, and nothing is written at the new location', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // Given a draft typed for My Home (desktop: the sidebar switcher)
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  const card = notes.card(panel, 'Note for My Home')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  await card.getByRole('textbox').fill('Typed at home')
+
+  // When the user switches to Cabin
+  await page
+    .getByRole('button', { name: /^Switch location \(current: My Home/ })
+    .click()
+  await page.getByRole('menuitem', { name: /Cabin/ }).click()
+  await expect(
+    page.getByRole('button', { name: /^Switch location \(current: Cabin/ }),
+  ).toBeVisible()
+
+  // Then the panel is closed, and no note was written anywhere
+  await expect(panel).toBeHidden()
+  expect(await readNotes(page, request, baseURL, ids.CABIN)).toEqual([])
+  expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
+})
+
+test('user sees the top bar notes panel lie over the list, and closes it with the same button', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // Given the Pantry list
+  await page.goto('/')
+  const milk = page.getByText('Notes Milk').first()
+  await expect(milk).toBeVisible()
+  const before = await milk.boundingBox()
+
+  // A click on the dimmed page under a short panel closes it
+  const first = await notes.open()
+  const firstBox = await first.boundingBox()
+  await page
+    .getByTestId('notes-backdrop')
+    .click({ position: { x: 20, y: (firstBox?.height ?? 0) + 40 } })
+  await expect(first).toBeHidden()
+
+  // Escape closes it too, and gives the focus back to the button
+  const second = await notes.open()
+  await second.press('Escape')
+  await expect(second).toBeHidden()
+  await expect(notes.button()).toBeFocused()
+
+  // When the user opens the notes from the top bar and writes a long note
+  const panel = await notes.open()
+  await notes.write(
+    panel,
+    'Note for My Home',
+    Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join('\n'),
+  )
+
+  // Then the list did not move: the panel lies over it
+  expect(await milk.boundingBox()).toEqual(before)
+  // And the list behind it is inert, so it takes no click and no Tab
+  expect(await milk.evaluate((el) => el.closest('[inert]') !== null)).toBe(true)
+  // And the long panel scrolls on its own, and ends above the bottom of the
+  // screen
+  const box = await panel.boundingBox()
+  expect(box).not.toBeNull()
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844)
+  expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+    true,
+  )
+
+  // When the user presses the notes button again
+  await notes.close(panel)
+
+  // Then the list is usable again
+  expect(await milk.evaluate((el) => el.closest('[inert]') !== null)).toBe(
+    false,
+  )
+})
+
+test('user can write a note on the cart page and see the same note in the Pantry vendor view', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  await page.goto(`/shopping/${COSTCO}`)
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  await notes.write(panel, 'Note for Costco at My Home', 'Use the member card')
+  await expect
+    .poll(() => readNotes(page, request, baseURL, ids.HOME))
+    .toEqual([{ targetKey: `vendor:${COSTCO}`, text: 'Use the member card' }])
+
+  await page.goto(`/?groupBy=vendor&id=${COSTCO}`)
+  const vendorPanel = await notes.open()
+  await expect(
+    notes
+      .card(vendorPanel, 'Note for Costco at My Home')
+      .getByText('Use the member card'),
+  ).toBeVisible()
+})
+
+test('user keeps the cart note at checkout by default, and can clear it by ticking the box', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+  await page.goto(`/shopping/${COSTCO}`)
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  await notes.write(panel, 'Note for Costco at My Home', 'Big bags')
+  await notes.close(panel)
+
+  // Checkout 1: the box is unchecked, the note stays
+  await page.getByLabel('Add Notes Milk').click()
+  await expect(page.getByLabel('Remove Notes Milk')).toBeVisible()
+  await page.getByRole('button', { name: 'Done' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByText('Big bags')).toBeVisible()
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Clear the note' }),
+  ).not.toBeChecked()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(/\/shopping\?/)
+  expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([
+    { targetKey: `vendor:${COSTCO}`, text: 'Big bags' },
+  ])
+
+  // Checkout 2: ticked, the note goes with the checkout
+  await page.goto(`/shopping/${COSTCO}`)
+  await page.getByLabel('Add Notes Milk').click()
+  await expect(page.getByLabel('Remove Notes Milk')).toBeVisible()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await dialog.getByRole('checkbox', { name: 'Clear the note' }).click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(/\/shopping\?/)
+  await expect
+    .poll(() => readNotes(page, request, baseURL, ids.HOME))
+    .toEqual([])
+})
+
+test('user sees the recipe note on the Cooking recipe card and on the Pantry recipe view', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  await page.goto('/cooking')
+  const card = await notes.open(notes.recipeButton('Notes Curry'))
+  await notes.write(card, 'Note for Notes Curry at My Home', 'Use the big pot')
+  // The items stay collapsed
+  await expect(
+    page.getByRole('button', { name: 'Expand Notes Curry' }),
+  ).toHaveAttribute('aria-expanded', 'false')
+  await expect
+    .poll(() => readNotes(page, request, baseURL, ids.HOME))
+    .toEqual([{ targetKey: `recipe:${CURRY}`, text: 'Use the big pot' }])
+
+  await page.goto(`/?groupBy=recipe&id=${CURRY}`)
+  const panel = await notes.open()
+  await expect(panel.getByText('Use the big pot')).toBeVisible()
+})
+
+test('user sees the "none" notes where they belong', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // The No vendor cart page and the Pantry "No vendor" view share a note
+  await page.goto('/shopping/no-vendor')
+  await expect(page.getByText('Notes Rice').first()).toBeVisible()
+  let panel = await notes.open()
+  await notes.write(
+    panel,
+    'Note for items with no vendor at My Home',
+    'No vendor note',
+  )
+  await page.goto('/?groupBy=vendor&id=unsorted')
+  panel = await notes.open()
+  await expect(panel.getByText('No vendor note')).toBeVisible()
+
+  // Unsorted (no shelf) and Not added to recipe have their own notes
+  await page.goto('/?groupBy=shelf&id=unsorted')
+  panel = await notes.open()
+  await notes.write(
+    panel,
+    'Note for unsorted items at My Home',
+    'Unsorted note',
+  )
+  await page.goto('/?groupBy=recipe&id=unsorted')
+  panel = await notes.open()
+  await notes.write(
+    panel,
+    'Note for items not in a recipe at My Home',
+    'No recipe note',
+  )
+
+  await expect
+    .poll(() => readNotes(page, request, baseURL, ids.HOME))
+    .toEqual([
+      { targetKey: 'recipe:none', text: 'No recipe note' },
+      { targetKey: 'shelf:none', text: 'Unsorted note' },
+      { targetKey: 'vendor:none', text: 'No vendor note' },
+    ])
+
+  // The group cards show the mark (the none cards too)
+  await page.goto('/?groupBy=vendor')
+  await expect(
+    page.getByRole('button', { name: 'No vendor', exact: true }),
+  ).toHaveAccessibleDescription(/Has a note/)
+})
+
+test('user sees the dot when another person changes a note, live, and it goes when opened', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.skip(baseURL !== CLOUD_WEB_URL, 'two people: cloud only')
+  test.setTimeout(90_000)
+  const ids = await seed(page, request, baseURL)
+  const bea = `${E2E_SECOND_USER_ID}-notes`
+  await addHouseholdMember(request, {
+    ownerUserId: E2E_USER_ID,
+    memberUserId: bea,
+    householdRole: 'member',
+    locations: [{ locationId: ids.HOME, role: 'participant' }],
+  })
+  const beaGql = makeGql(request, bea)
+  const notes = new NotesPanel(page)
+
+  // Given the owner's Pantry list, with its live socket warmed up by Bea's
+  // shelf:none note (a NOTE event; the list reads the notes again)
+  const socket = await routeLiveSocket(page)
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  await expect.poll(() => connects(page), { timeout: 15_000 }).toBe(1)
+  let warmAt: string | null = null
+  await warmUpLiveSocket(socket, {
+    key: ids.HOME,
+    change: async (attempt) => {
+      const { setLocationNote } = await beaGql<{
+        setLocationNote: { updatedAt: string } | null
+      }>(SET_NOTE, {
+        locationId: ids.HOME,
+        target: { kind: 'SHELF', id: null },
+        text: `warm up ${attempt}`,
+        baseUpdatedAt: warmAt,
+      })
+      warmAt = setLocationNote?.updatedAt ?? null
+    },
+    refetch: () => operationResponse(page, 'LocationNotes', 10_000),
+  })
+  // No location note yet: the owner (a participant) sees a plain button
+  await expect(
+    page.getByRole('button', { name: 'Notes', exact: true }),
+  ).toBeVisible()
+
+  // When Bea writes the location note
+  const refetched = operationResponse(page, 'LocationNotes', 15_000)
+  await beaGql(SET_NOTE, {
+    locationId: ids.HOME,
+    target: { kind: 'LOCATION', id: null },
+    text: 'Bea was here',
+    baseUpdatedAt: null,
+  })
+  await refetched
+
+  // Then the owner's button says "new", with no reload
+  await expect(page.getByRole('button', { name: 'Notes, new' })).toBeVisible()
+  const panel = await notes.open()
+  await expect(panel.getByText('Bea was here')).toBeVisible()
+  // The author and the time show under the note
+  await expect(panel.locator('time')).toBeVisible()
+  await notes.close(panel)
+  await expect(
+    page.getByRole('button', { name: 'Notes', exact: true }),
+  ).toBeVisible()
+
+  // And after a reload it is still seen on this device
+  await page.reload()
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Notes', exact: true }),
+  ).toBeVisible()
+})
+
+test('location viewer reads the note but has no Edit', async ({
+  page,
+  request,
+  baseURL,
+  browser,
+}) => {
+  test.skip(baseURL !== CLOUD_WEB_URL, 'roles: cloud only')
+  test.setTimeout(60_000)
+  const ids = await seed(page, request, baseURL)
+  const vic = `${E2E_SECOND_USER_ID}-notes`
+  await addHouseholdMember(request, {
+    ownerUserId: E2E_USER_ID,
+    memberUserId: vic,
+    householdRole: 'member',
+    locations: [{ locationId: ids.HOME, role: 'viewer' }],
+  })
+  await makeGql(request)(SET_NOTE, {
+    locationId: ids.HOME,
+    target: { kind: 'LOCATION', id: null },
+    text: 'Owner note',
+    baseUpdatedAt: null,
+  })
+
+  const context = await newUserContext(browser, vic)
+  try {
+    const viewerPage = await context.newPage()
+    await viewerPage.goto('/')
+    await expect(viewerPage.getByText('Notes Milk').first()).toBeVisible()
+    const notes = new NotesPanel(viewerPage)
+    const panel = await notes.open()
+    await expect(panel.getByText('Owner note')).toBeVisible()
+    await expect(
+      panel.getByText('You can read this note, but not change it.'),
+    ).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Edit note' })).toHaveCount(
+      0,
+    )
+    await expect(panel.getByRole('button', { name: 'Add a note' })).toHaveCount(
+      0,
+    )
+
+    // On the cart page (no cart note), the viewer sees the location note only
+    await viewerPage.goto(`/shopping/${COSTCO}`)
+    const cartPanel = await notes.open()
+    await expect(cartPanel.getByText('Owner note')).toBeVisible()
+    await expect(
+      cartPanel.getByRole('heading', { name: 'Note for Costco at My Home' }),
+    ).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
+})
+
+test('user is told the notes go too when the only note is at a location they never opened', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Gap G7: before, the cloud confirm read only the notes this device had
+  // loaded, so a note at Cabin (never opened here) was missed.
+  test.skip(baseURL !== CLOUD_WEB_URL, 'the server count: cloud only')
+  test.setTimeout(60_000)
+  const ids = await seed(page, request, baseURL)
+  const DELETED_TOO = 'Its notes are deleted too.'
+
+  // Given a note about Costco, and a location note, at Cabin, written on
+  // another device. This browser opens only My Home
+  await makeGql(request)(SET_NOTE, {
+    locationId: ids.CABIN,
+    target: { kind: 'VENDOR', id: COSTCO },
+    text: 'Cabin needs bags',
+    baseUpdatedAt: null,
+  })
+  await makeGql(request)(SET_NOTE, {
+    locationId: ids.CABIN,
+    target: { kind: 'LOCATION', id: null },
+    text: 'Cabin key under the mat',
+    baseUpdatedAt: null,
+  })
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+
+  // When the user opens the delete confirm of Costco
+  await page.goto('/settings/household/vendors')
+  await page.getByRole('button', { name: 'Delete "Costco"' }).click()
+  const vendorConfirm = page.getByRole('alertdialog')
+
+  // Then it says the notes go too, once the server counted them
+  await expect(vendorConfirm).toContainText(DELETED_TOO)
+  await vendorConfirm.getByRole('button', { name: 'Cancel' }).click()
+
+  // And the same for the Cabin location, but not for My Home (no note there)
+  await page.goto('/settings/household/locations')
+  const homeCount = operationResponse(page, 'NotesDeletedWith', 15_000)
+  await page.getByRole('button', { name: 'Delete My Home' }).click()
+  const homeConfirm = page.getByRole('alertdialog')
+  await expect(homeConfirm).toContainText('My Home will be removed.')
+  await homeCount
+  await expect(homeConfirm).not.toContainText(DELETED_TOO)
+  await homeConfirm.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.getByRole('button', { name: 'Delete Cabin' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText(DELETED_TOO)
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can use the notes without accessibility violations (${theme})`, async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    await seed(page, request, baseURL)
+    const notes = new NotesPanel(page)
+
+    // The Pantry list with the panel open and a note in it
+    await page.goto('/')
+    await expect(page.getByText('Notes Milk').first()).toBeVisible()
+    let panel = await notes.open()
+    await notes.write(panel, 'Note for My Home', 'Freezer door sticks')
+    await scanPage(page)
+
+    // A group view with a card mark
+    await page.goto(`/shopping/${COSTCO}`)
+    panel = await notes.open()
+    await notes.write(panel, 'Note for Costco at My Home', 'Big bags')
+    await page.goto('/?groupBy=vendor')
+    await expect(
+      page.getByRole('button', { name: 'Costco', exact: true }),
+    ).toHaveAccessibleDescription(/Has a note/)
+    await scanPage(page)
+
+    // A Cooking card with its note open
+    await page.goto('/cooking')
+    const card = await notes.open(notes.recipeButton('Notes Curry'))
+    await notes.write(card, 'Note for Notes Curry at My Home', 'Big pot')
+    await scanPage(page)
+
+    // The checkout dialog with the cart note
+    await page.goto(`/shopping/${COSTCO}`)
+    await page.getByLabel('Add Notes Milk').click()
+    await expect(page.getByLabel('Remove Notes Milk')).toBeVisible()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(
+      page.getByRole('alertdialog').getByText('Big bags'),
+    ).toBeVisible()
+    await injectAxe(page)
+    await checkDialogA11y(page, '[role="alertdialog"]')
+  })
+}

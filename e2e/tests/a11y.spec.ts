@@ -264,7 +264,7 @@ test('user can view cooking page without accessibility violations', async ({
   // an empty page
   await page.goto('/cooking')
   await page.waitForLoadState('networkidle')
-  await expect(page.getByText('0 / 2 at this location')).toBeVisible()
+  await expect(page.getByText('0 / 2 at My Home')).toBeVisible()
 
   // When axe scans the page for accessibility violations
   await injectAxe(page)
@@ -988,7 +988,9 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   const itemId = await seedItem(page)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.getByRole('button', { name: 'Add item' }).click()
+  // The seeded item has no stock row, so the pantry is empty and its empty
+  // state has a second "Add item" button
+  await new PantryPage(page).clickAddItem()
   const addDialog = page.getByRole('dialog')
   await new PantryPage(page).getAddItemNameInput().fill('milk')
   await expect(
@@ -1498,7 +1500,7 @@ test.describe('dark mode a11y', () => {
     // unavailable card has rendered
     await page.goto('/cooking')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByText('0 / 2 at this location')).toBeVisible()
+    await expect(page.getByText('0 / 2 at My Home')).toBeVisible()
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)
@@ -2166,7 +2168,7 @@ test.describe('mobile viewport a11y', () => {
     // unavailable card has rendered
     await page.goto('/cooking')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByText('0 / 2 at this location')).toBeVisible()
+    await expect(page.getByText('0 / 2 at My Home')).toBeVisible()
 
     // When axe scans the page for accessibility violations
     await injectAxe(page)
@@ -2292,6 +2294,26 @@ test.describe('mobile viewport a11y', () => {
 
     // Then there should be no violations (including the bottom Navigation component)
     await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // 2026-12-09: below `lg` the tag type card's Edit button showed only its
+  // icon, and its text (`hidden lg:inline`) was its only name, so axe's
+  // `button-name` failed. The desktop scan above could not see it.
+  test('user can view settings tags list without accessibility violations on mobile', async ({
+    page,
+  }) => {
+    await seedTag(page)
+    await page.goto('/settings/household/tags')
+    await expect(
+      page.getByRole('button', { name: 'Edit test type' }),
+    ).toBeVisible()
+
+    // The tag badge fails colour contrast in light mode: the known tag palette
+    // defect (`KNOWN_TAG_BADGE_DEFECTS`, axe.ts). Here the badge is not a
+    // `role="button"`, so it is matched by its tag colour class. Every other
+    // rule, `button-name` included, still checks the whole page
+    await injectAxe(page)
+    await checkDialogA11y(page, 'body', [['[class*="bg-tag-"]']])
   })
 
   test('user can view settings shelves list without accessibility violations on mobile', async ({

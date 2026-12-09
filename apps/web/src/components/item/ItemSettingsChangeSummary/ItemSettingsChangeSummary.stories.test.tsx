@@ -116,7 +116,7 @@ describe('ItemSettingsChangeSummary stories smoke tests', () => {
       }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByText('You can view this location, but not change it.'),
+      screen.getByText('You can view office, but not change it.'),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('spinbutton', { name: 'New target quantity at home' }),

@@ -479,8 +479,9 @@ describe('PostLoginMigrationDialog — signing in copies the local pantry', () =
       ),
     ).toBeInTheDocument()
 
-    // And there is one button to close it
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    // And there is one button to close it, at the right of the footer
+    const done = screen.getByRole('button', { name: 'Done' })
+    expect(done.parentElement).toHaveClass('justify-end')
 
     // And the progress dialog it replaced is gone, so two are never up at once
     expect(
@@ -712,8 +713,12 @@ describe('PostLoginMigrationDialog — a stored copy asks first', () => {
       screen.queryByRole('button', { name: 'Copy into this household' }),
     ).toBeNull()
 
+    // Done is the one button, at the right of the footer
+    const done = screen.getByRole('button', { name: 'Done' })
+    expect(done.parentElement).toHaveClass('justify-end')
+
     // When the user presses Done
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(done)
 
     // Then nothing is copied and the stored copy is removed
     await drain()

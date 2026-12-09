@@ -824,7 +824,7 @@ describe('Vendor cart page', () => {
       // Then it is offered under the not-stocked-here divider rather than
       // vanishing behind an empty state
       expect(
-        await screen.findByText('1 not stocked at this location'),
+        await screen.findByText('1 not stocked at My Home'),
       ).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
       expect(screen.queryByText('No items yet')).not.toBeInTheDocument()
@@ -844,7 +844,7 @@ describe('Vendor cart page', () => {
 
       // Then Create is suppressed — pressing it would mint a second global
       // Item that then follows the user to every location
-      await screen.findByText('1 not stocked at this location')
+      await screen.findByText('1 not stocked at My Home')
       expect(
         screen.queryByRole('button', { name: 'Create item' }),
       ).not.toBeInTheDocument()
@@ -918,7 +918,7 @@ describe('Vendor cart page', () => {
       // still not carrying this vendor. Applying the vendor is a SECOND press.
       expect(await screen.findByText('1 not in this list')).toBeInTheDocument()
       expect(
-        screen.queryByText(/not stocked at this location/),
+        screen.queryByText(/not stocked at My Home/),
       ).not.toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Apply Costco: Bread' }),
@@ -990,7 +990,7 @@ describe('Vendor cart page', () => {
       expect(await screen.findByText('1 not in this list')).toBeInTheDocument()
       expect(screen.getByText('In Costco')).toBeInTheDocument()
       expect(
-        screen.queryByText(/not stocked at this location/),
+        screen.queryByText(/not stocked at My Home/),
       ).not.toBeInTheDocument()
     })
 
@@ -1014,7 +1014,7 @@ describe('Vendor cart page', () => {
         await screen.findByRole('checkbox', { name: /salt/i }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText(/not stocked at this location/),
+        screen.queryByText(/not stocked at My Home/),
       ).not.toBeInTheDocument()
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
     })
@@ -1040,7 +1040,7 @@ describe('Vendor cart page', () => {
 
       // Then bucket 3 still renders normally
       expect(
-        await screen.findByText('1 not stocked at this location'),
+        await screen.findByText('1 not stocked at My Home'),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: 'Add to My Home: Wheat Crackers' }),

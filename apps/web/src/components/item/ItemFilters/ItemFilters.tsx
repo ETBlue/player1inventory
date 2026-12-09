@@ -161,7 +161,7 @@ function ItemFiltersRenderer({
     <div
       className={cn(
         'flex flex-wrap items-center gap-1 mx-1 py-1',
-        disabled ? 'opacity-50 pointer-events-none' : '',
+        disabled ? 'opacity-disabled pointer-events-none' : '',
       )}
     >
       {consumable && (

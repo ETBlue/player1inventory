@@ -116,6 +116,23 @@ function setupDefaultMocks() {
   })
 }
 
+// The three tag dialogs end the same way (design guide, Components › Dialog):
+// Cancel and Save in the dialog footer, Cancel first, Save not inside the
+// form and not full width.
+function expectFooterButtons(dialog: HTMLElement) {
+  const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+  const save = within(dialog).getByRole('button', { name: 'Save' })
+  const footer = cancel.parentElement as HTMLElement
+  expect(footer).toContainElement(save)
+  expect(footer.querySelector('form')).toBeNull()
+  expect(save.closest('form')).toBeNull()
+  expect(
+    cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(save).not.toHaveClass('w-full')
+  expect(cancel).toHaveAttribute('type', 'button')
+}
+
 describe('TagSettings — tag type creation (cloud mode bug)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -182,6 +199,42 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
       expect.objectContaining({ name: 'Dairy' }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     )
+  })
+
+  it('user sees Cancel on the left and Save on the right in the footer of the New Tag Type dialog, and Cancel closes it', async () => {
+    // Given the tags page
+    setupDefaultMocks()
+    const mutateSpy = vi.fn()
+    vi.spyOn(useTagsModule, 'useCreateTagType').mockReturnValue({
+      mutate: mutateSpy,
+      mutateAsync: vi.fn(),
+      isPending: false,
+    })
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+
+    // When the user opens the New Tag Type dialog
+    await user.click(screen.getByRole('button', { name: /new tag type/i }))
+    const dialog = screen.getByRole('dialog')
+
+    // Then both buttons are in the footer, Cancel first, and Save is not
+    // in the form body (design guide, Components › Dialog)
+    expectFooterButtons(dialog)
+
+    // And the footer Save submits the form
+    await user.type(within(dialog).getByLabelText(/^name$/i), 'Dairy')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(mutateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Dairy' }),
+      expect.anything(),
+    )
+
+    // When the user presses Cancel, the dialog closes
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('form resets only after mutate calls onSuccess (dialog closes on success)', async () => {
@@ -251,6 +304,58 @@ describe('TagSettings — tag creation dialog (cloud mode bug)', () => {
 
     // Then the dialog opens
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user sees Cancel and Save in the footer of the Add Tag dialog, and Cancel closes it', async () => {
+    // Given the tags page with one existing tag type
+    setupDefaultMocks()
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+
+    // When the user opens Add Tag
+    await user.click(screen.getByRole('button', { name: /^New Tag$/i }))
+    const dialog = screen.getByRole('dialog')
+
+    // Then Cancel and Save are in the footer, Cancel first. Until
+    // 2026-12-09 the dialog had a full-width Save in the form and no Cancel
+    expectFooterButtons(dialog)
+
+    // When the user presses Cancel, the dialog closes
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('user sees Cancel and Save in the footer of the Edit Tag Type dialog, and the footer Save saves', async () => {
+    // Given the tags page with one existing tag type
+    setupDefaultMocks()
+    const mutateAsync = vi.fn().mockResolvedValue(undefined)
+    vi.spyOn(useTagsModule, 'useUpdateTagType').mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync,
+      isPending: false,
+    })
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+
+    // When the user opens Edit Tag Type and changes the name
+    await user.click(screen.getByRole('button', { name: /^Edit / }))
+    const dialog = screen.getByRole('dialog')
+    expectFooterButtons(dialog)
+    const name = within(dialog).getByLabelText(/^name$/i)
+    await user.clear(name)
+    await user.type(name, 'Fruit')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    // Then the footer Save sent the form
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ id: existingTagType.id }),
+    )
   })
 
   it('user can submit the Add Tag form and the create is called with name and typeId', async () => {

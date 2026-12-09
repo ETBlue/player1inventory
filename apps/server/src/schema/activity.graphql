@@ -83,8 +83,11 @@ type HouseholdActivityEntry {
 
 extend type Query {
   # The caller's household's log, newest first: by `createdAt`, then by `id`
-  # when two rows have the same time. Household owner or manager only; anyone
-  # else gets FORBIDDEN, also an organizer of a location (decision T54).
+  # when two rows have the same time. Every household role, read only (since
+  # 2026-12-09, design guide *Read only, never hidden*; owner or manager only
+  # until then, decision T54). A household `member` gets only the entries with
+  # no location and the entries of locations where they hold a role; an owner
+  # or a manager gets every entry.
   #
   # `first` is how many rows to give: 50 when not given, at most 200 (a
   # larger number is cut to 200). 0 or less is BAD_USER_INPUT.

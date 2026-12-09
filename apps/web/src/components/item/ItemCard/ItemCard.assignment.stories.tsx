@@ -105,3 +105,18 @@ export const InactiveNoStock: Story = {
     item: { ...mockItem, targetQuantity: 0, refillThreshold: 0 },
   },
 }
+
+// The Settings Items tabs show the item's description as a muted line
+// (notes plan PR 6, design D7). Only they pass `showDescription`.
+export const WithDescription: Story = {
+  name: 'Tag assignment — with the description line',
+  args: {
+    ...baseArgs,
+    item: { ...mockItem, description: 'Plain, no sugar. The 500 g tub.' },
+    mode: 'tag-assignment',
+    isChecked: true,
+    showStock: false,
+    showDescription: true,
+    onCheckboxToggle: () => console.log('Toggle assignment'),
+  },
+}

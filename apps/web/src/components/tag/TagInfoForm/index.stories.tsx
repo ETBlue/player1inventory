@@ -19,6 +19,8 @@ const baseTag: Tag = {
   id: 'tag-1',
   name: 'Dairy',
   typeId: 'type-1',
+  // Demo text (notes plan PR 6); shows only with `showDescription`
+  description: 'Milk, cheese and yogurt. Keep cold.',
 }
 
 const parentOptions: Array<Tag & { depth: number }> = [
@@ -76,6 +78,8 @@ type Story = StoryObj<typeof TagInfoForm>
 export const Default: Story = {
   args: {
     tag: baseTag,
+    // As on the tag's detail page
+    showDescription: true,
     tagTypes,
     parentOptions: [],
   },

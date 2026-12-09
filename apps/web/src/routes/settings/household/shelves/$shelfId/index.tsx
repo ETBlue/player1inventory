@@ -1,11 +1,14 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
@@ -42,6 +45,11 @@ function ShelfInfoTab() {
   // The whole name map: the app-language field and the "Other languages"
   // fold both edit it (catalog names, plan task F.2)
   const [names, setNames] = useState<LocalizedNames>({})
+  // The description (notes plan PR 6): saved with the name by the same Save,
+  // part of the dirty check, Save off over 1000 characters. It follows the
+  // stored text while there is no unsaved edit: the first load AND every
+  // later refetch (review of #569; the name below still reads the row once)
+  const description = useDescriptionDraft(shelf?.description)
 
   // Track whether the form has been initialized from shelf data
   const initializedRef = useRef(false)
@@ -68,8 +76,10 @@ function ShelfInfoTab() {
   // counts, so a change in the fold alone is unsaved too.
   const isDirty = useMemo(() => {
     if (!shelf) return false
-    return !sameNames(names, savedNames ?? rowNames(shelf))
-  }, [names, shelf, savedNames])
+    return (
+      !sameNames(names, savedNames ?? rowNames(shelf)) || description.changed
+    )
+  }, [names, shelf, savedNames, description.changed])
 
   // Notify parent layout of dirty state
   useEffect(() => {
@@ -77,7 +87,12 @@ function ShelfInfoTab() {
   }, [isDirty, registerDirtyState])
 
   const canSave =
-    !!shelf && canEditCatalog && !nameError && isDirty && !updateShelf.isPending
+    !!shelf &&
+    canEditCatalog &&
+    !nameError &&
+    !description.tooLong &&
+    isDirty &&
+    !updateShelf.isPending
 
   // The one save, for Save, Enter and the unsaved-changes dialog. Answers
   // whether it worked; a failure has shown its toast. It does not navigate:
@@ -87,18 +102,20 @@ function ShelfInfoTab() {
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
     const saved = nameSave(names, language)
+    const descriptionSave = description.beginSave()
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
       data = {
         // The hook sends `saved.names` from `newNames` only
         ...saved,
+        ...descriptionSave.patch,
         // The stored config, unchanged, through the one builder (shelf
         // consumable decision C21). A hand-made copy dropped the Consumable
         // rule, and in cloud the hook then sent `consumable: null`.
         filterConfig: buildFilterConfig(shelf.filterConfig, {}),
       }
     } else {
-      data = saved
+      data = { ...saved, ...descriptionSave.patch }
     }
     try {
       await updateShelf.mutateAsync({
@@ -110,6 +127,7 @@ function ShelfInfoTab() {
       // Before, a failed save showed nothing. The page stays, so the user
       // can try again.
       showSaveError(err)
+      descriptionSave.revert()
       return false
     }
     setSavedNames(saved.names)
@@ -152,6 +170,15 @@ function ShelfInfoTab() {
         inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
       />
 
+      <DescriptionField
+        id="shelf-description"
+        value={description.value}
+        onChange={description.setValue}
+        readOnly={!canEditCatalog}
+        // The read-only note above says who can change it
+        readOnlyHint={false}
+      />
+
       {/* Save (in the top bar) and Delete: not for a household member */}
       {canEditCatalog && (
         <>
@@ -172,7 +199,13 @@ function ShelfInfoTab() {
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
             })}
-            dialogDescription={t('settings.shelves.deleteDescription')}
+            dialogDescription={
+              <>
+                {t('settings.shelves.deleteDescription')}
+                {/* Notes about this shelf go with it (notes design 10.6, G7) */}
+                <NotesDeletedToo target={{ kind: 'shelf', id: shelf.id }} />
+              </>
+            }
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {
               await deleteShelf.mutateAsync(shelf.id)

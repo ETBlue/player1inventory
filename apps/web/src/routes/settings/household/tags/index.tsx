@@ -23,11 +23,12 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Eye, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { EditTagTypeDialog } from '@/components/tag/EditTagTypeDialog'
@@ -39,6 +40,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogMain,
   DialogTitle,
@@ -268,6 +270,7 @@ function DroppableTagTypeCard({
   tagCount,
   itemCounts,
   onEdit,
+  onView,
   onDelete,
   onAddTag,
   onDeleteTag,
@@ -283,6 +286,13 @@ function DroppableTagTypeCard({
    * tag" control, and its tags cannot be deleted or dragged.
    */
   onEdit?: () => void
+  /**
+   * Instead of `onEdit`, for a household member: open the tag type read only
+   * (design guide, *Read only, never hidden*, 2026-12-09). A tag type has no
+   * page of its own, so without it the member read the description only as
+   * one cut-off line.
+   */
+  onView?: () => void
   onDelete?: () => void | Promise<void>
   onAddTag?: () => void
   onDeleteTag?: (tagId: string) => void | Promise<void>
@@ -315,10 +325,31 @@ function DroppableTagTypeCard({
               variant="neutral-ghost"
               size="icon"
               className="lg:w-auto lg:px-3"
+              // Below `lg` the text is hidden, so the button needs its own
+              // name. It names the tag type, like View (2026-12-09)
+              aria-label={t('settings.tags.tagType.editLabel', {
+                name: displayName(tagType),
+              })}
               onClick={onEdit}
             >
               <Pencil />
               <span className="hidden lg:inline">{t('common.edit')}</span>
+            </Button>
+          )}
+          {onView && (
+            <Button
+              variant="neutral-ghost"
+              size="icon"
+              className="lg:w-auto lg:px-3"
+              aria-label={t('settings.tags.tagType.viewLabel', {
+                name: displayName(tagType),
+              })}
+              onClick={onView}
+            >
+              <Eye />
+              <span className="hidden lg:inline">
+                {t('settings.tags.tagType.viewButton')}
+              </span>
             </Button>
           )}
           {onDelete && (
@@ -344,6 +375,9 @@ function DroppableTagTypeCard({
             />
           )}
         </div>
+        {/* The tag type's description, a muted line under its heading
+            (notes plan PR 6, design D7). Tags are badges and show none. */}
+        <DescriptionLine text={tagType.description} className="pl-6" />
       </CardHeader>
       <CardContent ref={setNodeRef} className="pl-6">
         <p className="sr-only" id={instructionsId}>
@@ -418,6 +452,11 @@ export function TagSettings() {
 
   const [newTagTypeDialog, setNewTagTypeDialog] = useState(false)
   const [addTagDialog, setAddTagDialog] = useState<string | null>(null)
+  // The dialog footers the forms' Save goes into
+  const [newTagTypeFooter, setNewTagTypeFooter] = useState<HTMLElement | null>(
+    null,
+  )
+  const [addTagFooter, setAddTagFooter] = useState<HTMLElement | null>(null)
   const [editTagType, setEditTagType] = useState<TagType | null>(null)
 
   // Drag and drop state
@@ -582,6 +621,11 @@ export function TagSettings() {
                   sortedTypeTags={sortedTypeTags}
                   tagCount={tagCount}
                   itemCounts={itemCounts}
+                  // Only once the role is known, so an owner never sees
+                  // View for a moment while the role loads
+                  {...(showReadOnlyNote && {
+                    onView: () => setEditTagType(tagType),
+                  })}
                   {...(canEditCatalog && {
                     onEdit: () => setEditTagType(tagType),
                     onDelete: async () => {
@@ -619,8 +663,21 @@ export function TagSettings() {
                 })
               }}
               isPending={createTagType.isPending}
+              // Save goes into the footer, after Cancel (design guide,
+              // *Components › Dialog*)
+              footerSlot={newTagTypeFooter}
             />
           </DialogMain>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="neutral-outline"
+              onClick={() => setNewTagTypeDialog(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <div ref={setNewTagTypeFooter} className="contents" />
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -666,24 +723,51 @@ export function TagSettings() {
                     )
                 }
                 isPending={createTag.isPending}
+                // Save goes into the footer, after Cancel (design guide,
+                // *Components › Dialog*). Until 2026-12-09 it was a
+                // full-width Save in the form, with no Cancel
+                footerSlot={addTagFooter}
               />
             )}
           </DialogMain>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="neutral-outline"
+              onClick={() => setAddTagDialog(null)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <div ref={setAddTagFooter} className="contents" />
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Edit TagType Dialog */}
       <EditTagTypeDialog
         tagType={editTagType}
+        // A household member opens it with View: read only, only Close
+        readOnly={!canEditCatalog}
         // Template names while typing; not for a household member (P.2)
         templateSuggestions={canEditCatalog}
         onSave={(data) =>
-          updateTagType.mutate(
+          updateTagType
             // The whole names map: the form edited one language of it
-            { id: editTagType?.id ?? '', updates: data, newNames: data.names },
-            // Before, a failed save showed nothing
-            { onError: (err) => showSaveError(err) },
-          )
+            .mutateAsync({
+              id: editTagType?.id ?? '',
+              updates: data,
+              newNames: data.names,
+            })
+            // A failed save shows a toast, and the error is passed on so
+            // the form puts the description back as unsaved (review of
+            // #569); the form catches it
+            .then(
+              () => {},
+              (err: unknown) => {
+                showSaveError(err)
+                throw err
+              },
+            )
         }
         onClose={() => setEditTagType(null)}
         isPending={updateTagType.isPending}

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { CookingControlBar } from '@/components/recipe/CookingControlBar'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -38,9 +39,11 @@ import {
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useItems, useTags, useTagTypes } from '@/hooks'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { NotesPlaces, useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
 import { compareRowsByName, rowNameIncludes } from '@/lib/catalogNameRows'
@@ -66,7 +69,7 @@ function highlight(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-yellow-100 dark:bg-yellow-800 rounded-sm not-italic">
+      <mark className="bg-background-highlight text-foreground-emphasized rounded-sm not-italic">
         {text.slice(idx, idx + query.length)}
       </mark>
       {text.slice(idx + query.length)}
@@ -99,6 +102,15 @@ function CookingRoute() {
 
 function CookingPage() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
+  // The location note (notes design 10.3): the button in row 1, the panel in
+  // the header's note slot
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+  ])
   const displayName = useDisplayName()
   const language = useAppLanguage()
   // Creating a recipe is a catalog write: not for a household member
@@ -584,144 +596,185 @@ function CookingPage() {
 
     return (
       <React.Fragment key={recipe.id}>
-        <div className={recipeCheckState ? 'bg-background-surface' : ''}>
-          <Card
-            className={`relative mr-28 ${isRecipeUnavailable ? 'opacity-80' : ''}`}
-          >
-            <CardContent>
-              {/* Row 1: checkbox | [name button] | [chevron button] | [serving stepper] */}
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id={`recipe-${recipe.id}`}
-                  checked={recipeCheckState}
-                  // A location viewer cannot cook (households H5 task F.6,
-                  // decision O10): nothing can be checked
-                  disabled={isRecipeUnavailable || !canEditHere}
-                  // Points at the Row 3 status line ("0 / 2 here"), so
-                  // a screen reader announces the stock status, which
-                  // is WHY a recipe with nothing stocked here is
-                  // disabled. For a location viewer the checkbox is
-                  // disabled for another reason, so it also points at
-                  // the view-only note (households H5). No axe or
-                  // Biome rule covers this, so it is wired by hand.
-                  aria-describedby={
-                    isViewerHere
-                      ? `recipe-status-${recipe.id} ${viewOnlyNoteId}`
-                      : `recipe-status-${recipe.id}`
-                  }
-                  onCheckedChange={() => handleToggleRecipeCheckbox(recipe.id)}
-                  aria-label={displayName(recipe)}
+        {/* The recipe's note at this location (notes design L6, 10.3): a
+            small button in the card header and the panel BELOW the card (full
+            width, in the list), above the items. It opens without expanding
+            the items. Cooking
+            has no "Not added to recipe" card, so the recipe:none note has no
+            place here (L3). */}
+        <NotesPlaces
+          places={[
+            {
+              target: { kind: 'recipe', id: recipe.id },
+              heading: (
+                <NoteHeading
+                  target={{ kind: 'recipe', id: recipe.id }}
+                  name={displayName(recipe)}
                 />
-                {/* Name: navigates to recipe detail */}
-                <CardTitle className="truncate flex-1">
-                  <Link
-                    to="/settings/household/recipes/$id"
-                    params={{ id: recipe.id }}
-                    className="font-medium hover:underline capitalize"
-                  >
-                    {highlight(displayName(recipe), q)}
-                  </Link>
-                </CardTitle>
-                {/* Chevron: toggles expand/collapse. `aria-expanded` says
+              ),
+            },
+          ]}
+          options={{
+            size: 'sm',
+            placeName: displayName(recipe),
+            title: t('notes.buttonFor', { name: displayName(recipe) }),
+            placement: 'inline',
+          }}
+        >
+          {(recipeNotes) => (
+            <div className={recipeCheckState ? 'bg-background-surface' : ''}>
+              <Card className="relative mr-28" data-recipe-card={recipe.id}>
+                {/* Dim the content, not the card (owner rule 2026-12-10):
+                    the background stays, the same as an inactive Pantry
+                    card and a Cooking item not stocked here (ItemCard dims
+                    its header and content). */}
+                <CardContent
+                  className={isRecipeUnavailable ? 'opacity-muted' : undefined}
+                >
+                  {/* Row 1: checkbox | [name button] | [chevron button] | [serving stepper] */}
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id={`recipe-${recipe.id}`}
+                      checked={recipeCheckState}
+                      // A location viewer cannot cook (households H5 task F.6,
+                      // decision O10): nothing can be checked
+                      disabled={isRecipeUnavailable || !canEditHere}
+                      // Points at the Row 3 status line ("0 / 2 here"), so
+                      // a screen reader announces the stock status, which
+                      // is WHY a recipe with nothing stocked here is
+                      // disabled. For a location viewer the checkbox is
+                      // disabled for another reason, so it also points at
+                      // the view-only note (households H5). No axe or
+                      // Biome rule covers this, so it is wired by hand.
+                      aria-describedby={
+                        isViewerHere
+                          ? `recipe-status-${recipe.id} ${viewOnlyNoteId}`
+                          : `recipe-status-${recipe.id}`
+                      }
+                      onCheckedChange={() =>
+                        handleToggleRecipeCheckbox(recipe.id)
+                      }
+                      aria-label={displayName(recipe)}
+                    />
+                    {/* Name: navigates to recipe detail */}
+                    <CardTitle className="truncate flex-1">
+                      <Link
+                        to="/settings/household/recipes/$id"
+                        params={{ id: recipe.id }}
+                        className="font-medium hover:underline capitalize"
+                      >
+                        {highlight(displayName(recipe), q)}
+                      </Link>
+                    </CardTitle>
+                    {recipeNotes.button}
+                    {/* Chevron: toggles expand/collapse. `aria-expanded` says
                     the state; the label alone ("Expand" / "Collapse") does
                     not say that a region opens. `aria-controls` names the
                     item list only while it is rendered: an id of an element
                     that is not there is not a valid reference. */}
-                <Button
-                  size="icon-sm"
-                  variant="neutral-ghost"
-                  className="shrink-0 -m-2"
-                  aria-expanded={isExpanded}
-                  aria-controls={
-                    isExpanded ? `recipe-items-${recipe.id}` : undefined
-                  }
-                  aria-label={t(
-                    isExpanded
-                      ? 'cooking.recipe.collapseName'
-                      : 'cooking.recipe.expandName',
-                    { name: displayName(recipe) },
+                    <Button
+                      size="icon-sm"
+                      variant="neutral-ghost"
+                      className="shrink-0 -m-2"
+                      aria-expanded={isExpanded}
+                      aria-controls={
+                        isExpanded ? `recipe-items-${recipe.id}` : undefined
+                      }
+                      aria-label={t(
+                        isExpanded
+                          ? 'cooking.recipe.collapseName'
+                          : 'cooking.recipe.expandName',
+                        { name: displayName(recipe) },
+                      )}
+                      onClick={() => handleToggleExpand(recipe.id)}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronLeft className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                  {/* Serving stepper — always reserved, empty when no items checked */}
+                  {recipeCheckState !== false && (
+                    <div className="flex items-center items-stretch absolute -right-26 top-1.5">
+                      <Button
+                        variant="neutral-outline"
+                        className="rounded-tr-none rounded-br-none"
+                        size="icon"
+                        aria-label={t('cooking.recipe.decreaseServings')}
+                        onClick={() => handleAdjustServings(recipe.id, -1)}
+                        disabled={(sessionServings.get(recipe.id) ?? 1) <= 1}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                      <span className="flex items-center justify-center text-sm text-center w-[2rem] border-b border-t border-accessory-emphasized">
+                        {sessionServings.get(recipe.id) ?? 1}
+                      </span>
+                      <Button
+                        variant="neutral-outline"
+                        className="rounded-tl-none rounded-bl-none"
+                        size="icon"
+                        aria-label={t('cooking.recipe.increaseServings')}
+                        onClick={() => handleAdjustServings(recipe.id, 1)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
                   )}
-                  onClick={() => handleToggleExpand(recipe.id)}
-                >
-                  {isExpanded ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronLeft className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
-              {/* Serving stepper — always reserved, empty when no items checked */}
-              {recipeCheckState !== false && (
-                <div className="flex items-center items-stretch absolute -right-26 top-1.5">
-                  <Button
-                    variant="neutral-outline"
-                    className="rounded-tr-none rounded-br-none"
-                    size="icon"
-                    aria-label={t('cooking.recipe.decreaseServings')}
-                    onClick={() => handleAdjustServings(recipe.id, -1)}
-                    disabled={(sessionServings.get(recipe.id) ?? 1) <= 1}
-                  >
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <span className="flex items-center justify-center text-sm text-center w-[2rem] border-b border-t border-accessory-emphasized">
-                    {sessionServings.get(recipe.id) ?? 1}
-                  </span>
-                  <Button
-                    variant="neutral-outline"
-                    className="rounded-tl-none rounded-bl-none"
-                    size="icon"
-                    aria-label={t('cooking.recipe.increaseServings')}
-                    onClick={() => handleAdjustServings(recipe.id, 1)}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
 
-              {/* Row 2: subtitle */}
-              <CardMetadata className="mx-6">
-                {t('cooking.recipe.itemCount', {
-                  count: checkedCount,
-                  total: totalItemCount,
-                })}
-              </CardMetadata>
-              {/* Row 3: stock status — availability here, then health.
+                  {/* Row 2: subtitle */}
+                  <CardMetadata className="mx-6">
+                    {t('cooking.recipe.itemCount', {
+                      count: checkedCount,
+                      total: totalItemCount,
+                    })}
+                  </CardMetadata>
+                  {/* Row 3: stock status — availability here, then health.
                             The id is referenced by the row-1 checkbox's
                             aria-describedby; it must stay unique per recipe. */}
-              <div
-                id={`recipe-status-${recipe.id}`}
-                className="mx-6 flex items-center gap-1 flex-wrap"
-              >
-                <span className="text-xs text-foreground-muted">
-                  {t('cooking.recipe.availableHere', {
-                    count: availableRecipeItems.length,
-                    total: totalItemCount,
-                  })}
-                </span>
-                {emptyCount > 0 && (
-                  <>
-                    <span className="text-xs text-foreground-muted">·</span>
-                    <span className="text-xs text-status-error-foreground">
-                      {t('cooking.recipe.emptyCount', {
-                        count: emptyCount,
+                  <div
+                    id={`recipe-status-${recipe.id}`}
+                    className="mx-6 flex items-center gap-1 flex-wrap"
+                  >
+                    <span className="text-xs text-foreground-muted">
+                      {t('cooking.recipe.availableHere', {
+                        count: availableRecipeItems.length,
+                        total: totalItemCount,
+                        location: locationName,
                       })}
                     </span>
-                  </>
-                )}
-                {lowStockCount > 0 && (
-                  <>
-                    <span className="text-xs text-foreground-muted">·</span>
-                    <span className="text-xs text-status-warning-foreground">
-                      {t('cooking.recipe.lowStockCount', {
-                        count: lowStockCount,
-                      })}
-                    </span>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                    {emptyCount > 0 && (
+                      <>
+                        <span className="text-xs text-foreground-muted">·</span>
+                        <span className="text-xs text-status-error-foreground">
+                          {t('cooking.recipe.emptyCount', {
+                            count: emptyCount,
+                          })}
+                        </span>
+                      </>
+                    )}
+                    {lowStockCount > 0 && (
+                      <>
+                        <span className="text-xs text-foreground-muted">·</span>
+                        <span className="text-xs text-status-warning-foreground">
+                          {t('cooking.recipe.lowStockCount', {
+                            count: lowStockCount,
+                          })}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+              {/* The recipe's note panel: BELOW the card, full width, in the
+                  list, so it pushes the items and the next recipes down
+                  (follow-ups after #570; a panel opened from a list item
+                  pushes content, one opened from the top bar covers it) */}
+              {recipeNotes.panel}
+            </div>
+          )}
+        </NotesPlaces>
         {isExpanded && (
           <div id={`recipe-items-${recipe.id}`} className="space-y-px">
             {recipe.items.length === 0 && (
@@ -758,7 +811,13 @@ function CookingPage() {
                     key={ri.itemId}
                     className={isItemChecked ? 'bg-background-surface' : ''}
                   >
-                    <div className={available ? '' : 'opacity-50'}>
+                    {/* No opacity of its own: ItemCard already dims an
+                        item not stocked here with `opacity-muted` (its
+                        `showsInactive`: a not-stocked row reads inactive),
+                        the same as an inactive Pantry card. A second
+                        opacity here would stack (it was 0.5 × 0.8 = 0.4
+                        until 2026-12-10). */}
+                    <div>
                       <ItemCard
                         lastPurchaseDate={purchaseDates?.get(item.id)}
                         item={item}
@@ -786,7 +845,9 @@ function CookingPage() {
                     </div>
                     {!available && (
                       <p className="px-4 pb-1 text-xs text-foreground-muted">
-                        {t('cooking.recipe.unavailable')}
+                        {t('cooking.recipe.unavailable', {
+                          location: locationName,
+                        })}
                       </p>
                     )}
                   </div>
@@ -837,6 +898,7 @@ function CookingPage() {
                 <span className="hidden lg:inline">{t('common.done')}</span>
               </Button>
             )}
+            {notes.button}
             {/* The recipe settings list: the same icon link as the Pantry
                 vendor and recipe views (owner request 2026-12-06). The LAST
                 control of the row, after Cancel and Done (owner request, the
@@ -861,10 +923,13 @@ function CookingPage() {
           isViewerHere && (
             <ReadOnlyNote
               id={viewOnlyNoteId}
-              text={t('common.locationViewOnly')}
+              text={t('common.locationViewOnly', { location: locationName })}
             />
           )
         }
+        // The open location notes panel lies over the page, right under
+        // row 1: it does not push the recipes down (follow-ups after #570)
+        overlay={notes.panel}
         row2={
           <CookingControlBar
             allExpanded={
@@ -939,6 +1004,7 @@ function CookingPage() {
               <ListSectionDivider>
                 {t('common.notStockedHere', {
                   count: unstockedRecipes.length,
+                  location: locationName,
                 })}
               </ListSectionDivider>
             )}

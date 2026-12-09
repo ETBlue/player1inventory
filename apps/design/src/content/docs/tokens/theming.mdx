@@ -117,4 +117,4 @@ Because all tokens already switch via CSS custom properties, the `dark:` Tailwin
 <div className="bg-background-surface" />
 ```
 
-The only legitimate use of `dark:` is for one-off non-token properties that genuinely differ between modes and don't warrant a new token (e.g. a specific icon opacity tweak).
+**Never use `dark:` in the app.** The app has no `@custom-variant dark`, so `dark:` follows the operating system's colour scheme, not the theme the person picked in the app (the `.dark` class). A person who picks Dark on a light system never sees a `dark:` style. Cooking's old `dark:bg-yellow-800` was such a case (found 2026-12-09). When a value must differ between modes, make a token with a light and a dark value. The guard test `colorTokens.guard.test.ts` fails on `dark:`.

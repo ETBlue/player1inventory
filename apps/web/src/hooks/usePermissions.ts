@@ -80,9 +80,10 @@ export interface Permissions {
     to: LocationRole | null,
   ): boolean
   /**
-   * Cloud: household role `owner` or `manager`. Read the household activity
-   * log (households H6, decision T54). Local: `false`, local mode has no
-   * log.
+   * Cloud: any household role, once it is known. Read the household activity
+   * log, read only (since 2026-12-09, design guide *Read only, never hidden*;
+   * owner or manager until then, households H6 decision T54). Local:
+   * `false`, local mode has no log.
    */
   canReadActivity: boolean
   /**
@@ -246,7 +247,7 @@ export function permissionsFor({
         from,
         to,
       }),
-    canReadActivity: canManage,
+    canReadActivity: !isLoading && householdRole != null,
     canPurgeHousehold: !isLoading && householdRole === 'owner',
     canRemoveAllItems: (id) => atLeast(id, 'organizer'),
     canTransferOwnership: !isLoading && householdRole === 'owner',

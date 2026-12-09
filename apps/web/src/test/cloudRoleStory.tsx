@@ -60,6 +60,7 @@ export function cloudRoleBaseMocks(
         data: {
           household: {
             __typename: 'Household',
+            description: null,
             id: ROLE_STORY_HOUSEHOLD,
             name: 'The Lin home',
             role: householdRole,
@@ -77,6 +78,7 @@ export function cloudRoleBaseMocks(
           locations: [
             {
               __typename: 'Location',
+              description: null,
               id: ROLE_STORY_LOCATION,
               name: 'Kitchen',
               order: 0,

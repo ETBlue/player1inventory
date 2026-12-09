@@ -5,7 +5,7 @@ Since households phase H1, every settings page except `/settings` itself lives u
 
 | Route | File | What it shows |
 |---|---|---|
-| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: the bottom bar (Settings tab active) and a top bar with the title only, no Back (since 2026-12-05, owner request: it is one of the four bottom bar tab pages; from 2026-11-23 to then it was full-screen with a **Back** icon), then an accordion with three items: household, `account`, `preferences` (since MCP plan PR 3a; two items before, household and "Preferences"). All items start open (`defaultValue={['household', 'account', 'preferences']}`; since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with all three open. The household item, labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). An owner or manager in cloud mode gets an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. The account item (👤, labelled by `AccountLabel`: the Clerk name in real cloud mode, else "Account") holds `AccountPanel`: the account details card and the access tokens card in cloud mode (MCP plan PR 3b), then the data mode card. The preferences item (⚙ `Settings2`, "Preferences") holds `PreferencesPanel`: theme and language. |
+| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: the bottom bar (Settings tab active) and a top bar with the title only, no Back (since 2026-12-05, owner request: it is one of the four bottom bar tab pages; from 2026-11-23 to then it was full-screen with a **Back** icon), then an accordion with three items: household, `account`, `preferences` (since MCP plan PR 3a; two items before, household and "Preferences"). All items start open (`defaultValue={['household', 'account', 'preferences']}`; since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with all three open. The household item, labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). Cloud mode has an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`; for every household role since 2026-12-09, owner or manager before). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a menu, not a link. The account item (👤, labelled by `AccountLabel`: the Clerk name in real cloud mode, else "Account") holds `AccountPanel`: the account details card and the access tokens card in cloud mode (MCP plan PR 3b), then the data mode card. The preferences item (⚙ `Settings2`, "Preferences") holds `PreferencesPanel`: theme and language. |
 | `/settings/household` | `settings/household/index.tsx` | A **Go back** icon on mobile only (`lg:hidden`, `useAppNavigation('/settings')`, since 2026-11-23), title "General" (`settings.household.general.label`, the label of its own sidebar link, in both modes, since 2026-11-23; it was `HouseholdLabel` before), then `HouseholdNameCard` (cloud only), `ExportCard`, `ImportCard` and, for the cloud owner only, `HouseholdDangerZone` (households H6 task J.7: Clear household, Delete all locations, Delete household, each confirmed by typing the household name exactly as stored) |
 
 **The household name (households H3a task 3.13).** In cloud mode the 🏠 sidebar link, the
@@ -21,7 +21,7 @@ Tests: `settings/household/index.cloud.test.tsx` (the page title is "General", n
 name; the name card and the sidebar heading show the name with no `capitalize`); the local
 tests stay in `index.test.tsx` and `settings/index.test.tsx`.
 | `/settings/household/members` | `settings/household/members.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). Every person and their household role; Invite, open invites, role control, Remove and Leave by role. See *The Members page* below. |
-| `/settings/household/activity` | `settings/household/activity.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). The household activity log, for an owner or manager. See *The Activity page* below. |
+| `/settings/household/activity` | `settings/household/activity.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). The household activity log, read only for every household role (since 2026-12-09; owner or manager before). See *The Activity page* below. |
 | `/settings/household/{locations,shelves,vendors,recipes,tags}` | `settings/household/<section>/index.tsx` | The five list pages. Each has its own Back button on mobile only (`lg:hidden`). |
 | `/settings/household/<section>/<id>…` | detail pages | Full-screen on every screen size |
 
@@ -44,7 +44,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 |---|---|
 | owner | every person; on every other row the role menu (`member` ↔ `manager`, and **Transfer ownership…** as its last option since issue #542) and Remove; **Invite someone** (member or manager); every open invite with Copy link and Revoke; `ownerCannotLeave` on their own row instead of Leave |
 | manager | every person; Remove on `member` rows; Leave on their own row; Invite (member only, O3-A); the `member` invites, Copy link and Revoke |
-| member | every person and role, no e-mail; Leave on their own row; no invites (O13-A) |
+| member | every person and role, each person's e-mail and "Waiting for {name} to accept" with no Cancel (both since 2026-12-09, read only); "No location roles" without the link (since 2026-12-09); Leave on their own row; no invites (O13-A, kept: an invite link is a key to join) |
 
 - The rights come from `usePermissions()` (`canManageMembers`, `isHouseholdOwner`); which ROW gets which button is `memberActions` in `components/household/MemberList`. The server checks every write.
 - An owner who is the only person sees the `alone` note: joining another household through an invite deletes this one when it holds no data (decision T21). The page cannot see whether the household holds data.
@@ -52,7 +52,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 - A revoke that answers `false` refetches the list and shows no message.
 - Leave and Remove cannot be confirmed twice while one runs: "Leaving…" / "Removing…" replace the button (review of G.9). After a Remove focus moves to the page heading, after a Revoke to the **Open invites** heading, because the button that had focus goes away.
 - A failed invites read shows `invitesLoadError`, not "No open invites.".
-- **"No location roles"** (households H5c task H.6, owner decision O28-A): an owner or manager (`canManageMembers`) sees `noLocationRoles` and a link, **Give a location role** (`giveLocationRole`), on the row of a person with `hasLocationRole: false` (a person who joined with no location role, O14-A). The link goes to Settings › Locations; the role is given on a location's page with **Add person**. A member sees no mark: they cannot give a location role.
+- **"No location roles"** (households H5c task H.6, owner decision O28-A): every caller sees `noLocationRoles` on the row of a person with `hasLocationRole: false` (a person who joined with no location role, O14-A). Only an owner or manager (`canManageMembers`, passed as `MemberList`'s `canGiveLocationRole`) also gets the link **Give a location role** (`giveLocationRole`) to Settings › Locations; the role is given on a location's page with **Add person**. Until 2026-12-09 a member saw no mark; the design guide rule *Read only, never hidden* changed it (audit `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`).
 - Leave: see `useLeaveHousehold` in `hooks/CLAUDE.md`.
 - **Ownership (households H6b task K.7).** Hooks: `hooks/useOwnershipOffers.ts`. Components: `MemberList` (`components/CLAUDE.md`).
 
@@ -68,7 +68,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 - Mobile: full-screen (no bottom bar) since 2026-11-23, like every settings page; the page has its own Back button (`lg:hidden`).
 - **Section headings (owner request 2026-12-07).** Two `h2` sections, each a region named by its heading, in the form section heading look (design guide *Forms › Section headings*): **Current members** (`settings.household.members.currentMembers`, 「目前的成員」), a `SectionHeading` with `lineAbove={false}` because it is first, shown while the list loads too; then **Open invites**, with the dashed line above. The invites heading is a plain `h2` with `sectionHeadingClassName()`, not `SectionHeading`, because focus moves to it after a Revoke and `SectionHeading` takes no ref. Tests: `members.cloud.test.tsx`, *section headings*.
 - **Row layout (owner request 2026-12-07).** Each `MemberList` row has two rows below `lg`, the same in EN and TW: row 1 the name and the role (text or the role control), row 2 the notes ("cannot leave", "No location roles", "Waiting for …") and the buttons. See `MemberList` in `components/CLAUDE.md`.
-- Tests: `members.cloud.test.tsx` (the real route tree, real Apollo hooks, `MockedProvider`; every fixture holds all three roles), `members.test.tsx` (local mode), `components/household/MemberList/MemberList.test.tsx` (every caller × row pair), `lib/copyText.test.ts`. Stories: `Owner`, `Manager`, `Member`, `WithOpenInvites`, `InviteDialogOpen`, `OwnerSeesNoLocationRoles`, and since K.7 `OwnerWaitingForAccept`, `NoOwnerBecomeOwner`, `LastPersonLeaves` (`CloudRolePage`'s `ownership` prop sets `hasOwner` and `pendingTransfer`). The axe scans (light and dark) belong to G.10's cloud spec, because `a11y.spec.ts` does not run in cloud. Since households H6b task K.8, `household-ownership.spec.ts` scans the waiting row and the transfer confirm (light and dark). The "no owner" note with **Become the owner** is not scanned yet.
+- Tests: `members.cloud.test.tsx` (the real route tree, real Apollo hooks, `MockedProvider`; every fixture holds all three roles), `members.test.tsx` (local mode), `components/household/MemberList/MemberList.test.tsx` (every caller × row pair), `lib/copyText.test.ts`. Stories: `Owner`, `Manager`, `Member`, `WithOpenInvites`, `InviteDialogOpen`, `OwnerSeesNoLocationRoles`, `MemberSeesNoLocationRoles` (since 2026-12-09), and since K.7 `OwnerWaitingForAccept`, `NoOwnerBecomeOwner`, `LastPersonLeaves` (`CloudRolePage`'s `ownership` prop sets `hasOwner` and `pendingTransfer`). The axe scans (light and dark) belong to G.10's cloud spec, because `a11y.spec.ts` does not run in cloud. Since households H6b task K.8, `household-ownership.spec.ts` scans the waiting row and the transfer confirm (light and dark). The "no owner" note with **Become the owner** is not scanned yet.
 
 ### The Activity page (cloud, households H6 task J.6)
 
@@ -76,7 +76,7 @@ Plan: `docs/global/permissions/2026-11-20-households-plan-h6.md`, Task J.6. Hook
 
 | State | What shows |
 |---|---|
-| `errorCode === 'FORBIDDEN'` (a member, or a manager demoted in another tab), OR the household role is known and below manager (`usePermissions()`: `roleKnown && !canReadActivity`) | `noAccess` and a link back to `/settings/household`. The old rows are NOT shown. Read from `errorCode`, never `isError`: after a demote Apollo keeps the old rows and `isError` stays `false`. The role check was added in the J.6 review: rows from an earlier manager session can stay in the Apollo cache (stored in IndexedDB), and `cache-and-network` showed them until the FORBIDDEN arrived, or for good when offline. A role still loading does not hide the rows; the server decides |
+| `errorCode === 'FORBIDDEN'` (since 2026-12-09 only a server from before that date refuses, for the few minutes of a deploy; a member or a demoted manager until then), OR `roleKnown && !canReadActivity` (never true in cloud since 2026-12-09) | `noAccess` and a link back to `/settings/household`. The old rows are NOT shown. Read from `errorCode`, never `isError`: after a demote Apollo keeps the old rows and `isError` stays `false`. The role check was added in the J.6 review: rows from an earlier manager session can stay in the Apollo cache (stored in IndexedDB), and `cache-and-network` showed them until the FORBIDDEN arrived, or for good when offline. A role still loading does not hide the rows; the server decides |
 | loading | the spinner |
 | any other error, or no data | `loadError` and **Retry** (`refetch`) |
 | rows | `ActivityList`, then **Load more** while `hasMore`, off while `isLoadingMore`. A failed page shows `loadMoreError` (role `status`) and the rows stay; **Load more** tries again |
@@ -378,3 +378,41 @@ Deleting a tag, tag type, or vendor automatically cleans up all item references:
 **Cloud mode:** Cascade is handled server-side in the GraphQL resolvers (`apps/server/src/resolvers/tag.resolver.ts`, `vendor.resolver.ts`) using Prisma `deleteMany` / `updateMany` — no extra client-side cleanup needed.
 
 **Count helpers** for confirmation dialogs: `getItemCountByTag`, `getItemCountByVendor`, `getTagCountByType` in `src/db/operations.ts`; corresponding hooks `useItemCountByTag`, `useItemCountByVendor`, `useTagCountByType`.
+
+### Descriptions (notes plan PR 6)
+
+Design `docs/global/notes/2026-12-07-notes-design.md` (D2, D5 to D9, 10.5); plan
+`docs/global/notes/2026-12-08-notes-plan.md`, PR 6. The field is `DescriptionField`, the list
+line `DescriptionLine` (`components/CLAUDE.md`).
+
+| Page | Field | Saved by | Read only for |
+|---|---|---|---|
+| General (`HouseholdNameCard`, cloud) | under the name | the card's Save, now at the end of the card: `renameHousehold(name, { description })` | a manager or member: the name and the description read only, the empty description too (since 2026-12-09); the `ownerOnly` line covers both |
+| location page | under `LocationNameField` | the top bar Save, in `updateLocation` | anyone who cannot rename (participant, viewer, an owner with no role): the name and the description read only, the empty description too (since 2026-12-09), with `common.descriptionReadOnly` |
+| vendor, recipe, tag, shelf Info tabs | under the name (tag: after the parent) | the top bar Save, in the update mutation | a household `member` (`readOnlyHint={false}`: the page note says why) |
+| tag type edit dialog | edit mode only (not New Tag Type) | the dialog's Save | a household `member` opens it with **View** (since 2026-12-09): title "Tag Type", every field read only, the `settings.catalogReadOnlyItem` note, a lone **Done** |
+
+- **Sent only when it changed** (`useDescriptionDraft`), so a rename alone keeps the stored text.
+  An emptied field sends `""`, which clears it in both modes.
+- It is part of each page's dirty check, so the unsaved-changes dialog covers it.
+- **While there is no unsaved edit, the field follows a newer stored text** (a refetch, a live
+  event; review of #569). While the person is typing, their text is kept, and their Save
+  overwrites the newer text (known gap). The household card is keyed on the name only, so a
+  description saved on another device does not drop the owner's typing.
+- A failed save puts the description back as an unsaved change on every page (the tag type
+  dialog since the review: `onSave` returns `mutateAsync`'s promise).
+- Over 1000 characters (the cleaned text) Save is off and the field says why.
+- **List lines** (D7): Locations (row and drag overlay), Vendors, Recipes, Shelves
+  (`SortableShelfRow`), the tag type heading in Settings › Tags (tags are badges and show
+  none), and the four Items tabs (`ItemCard showDescription`). Pantry, Shopping and Cooking show
+  no description (D9): the pantry `ShelfList` and `TagTypeSection` (the item Tags tab) are
+  unchanged.
+- **The empty value** (design guide *Read only, never hidden*, 2026-12-09): a read-only form shows every field, the empty description too; a list line leaves an empty description out.
+- **The tag type edit dialog** has Cancel on the left and Save on the right, in the dialog footer
+  (the dialog button rule; since #573 the form puts Save in the footer through `footerSlot`,
+  and `onCancel` is gone). Read only (a member, View): a lone filled **Done** on the right,
+  no Save.
+- Tests: `catalogDescriptions.test.tsx` (4 pages), `catalogDetailReadOnly.test.tsx` (member),
+  `descriptionLines.test.tsx` (the lists), `locations/$id.test.tsx` and `$id.cloud.test.tsx`,
+  `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
+  (local and cloud, with axe scans light and dark at 390×844).

@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
 import { RecipeCard } from '@/components/recipe/RecipeCard'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -83,6 +84,9 @@ function RecipeSettings() {
               key={recipe.id}
               recipe={recipe}
               itemCount={recipe.items.length}
+              deleteNote={
+                <NotesDeletedToo target={{ kind: 'recipe', id: recipe.id }} />
+              }
               {...(canEditCatalog && {
                 onDelete: async () => {
                   await deleteRecipe.mutateAsync(recipe.id)

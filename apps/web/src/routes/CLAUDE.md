@@ -80,6 +80,8 @@ decision O34-A). The catalog stays, so **Create a location** starts again with i
 
 Local mode has no roles, so none of this applies there. Every check reads `usePermissions()` (`src/hooks/usePermissions.ts`). It only hides what the server would refuse; the server checks every write.
 
+**Read only, never hidden** (owner rule, 2026-12-09; design guide *Patterns › Permissions and read-only*). A person who may not edit still sees every value the server sends them, read only. Only controls that start a change are hidden. In a read-only form every field shows, empty ones too; outside a form an empty value is left out. Audit of every role check: `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`.
+
 **A household `member` (task F.5) may not change the catalog.** On these pages:
 
 | Page | What a member does not get | What says why |
@@ -99,12 +101,12 @@ The search notes show with the same trigger as the button they replace: a search
 
 | Page | What a viewer does not get | What stays |
 | --- | --- | --- |
-| Pantry list, shelf, vendor and recipe views | the quick-update button; the Add button; the empty pantry's Create item; `Create item` from search; the search tail's `Add to {location}` | every row and its numbers; a search still lists the items stocked only at another location, in the "not stocked here" section, with no action (owner decision 2026-11-17) |
+| Pantry list, shelf, vendor and recipe views | the quick-update button; the Add button; the empty pantry's Add item ("Create item" until 2026-12-09); `Create item` from search; the search tail's `Add to {location}` | every row and its numbers; a search still lists the items stocked only at another location, in the "not stocked here" section, with no action (owner decision 2026-11-17) |
 | Cart page (`/shopping/$vendorId`) | Cancel and Done; the checkboxes and amount buttons are DISABLED, not hidden, so they still show what is in the cart and how much; `Create item` and `Add to {location}` from search | the rows, the amounts, a catalog group action such as Apply vendor for a household manager, the "not stocked here" rows with no action |
 | Cooking | Cancel and Done (the cook button, H5 decision O10); the recipe and item checkboxes are disabled | the list, the stock status, Create recipe for a household manager |
 | Item Stock tab | see `items/CLAUDE.md` | |
 
-The cart page, the cooking page and the empty pantry say why: `common.locationViewOnly` ("You can view this location, but not change it."). On the pantry list and shelf view the same text shows under the search row where Create would have been. The `LocationSwitcher` badge "View only" (task F.4) is on every one of these pages too.
+The cart page, the cooking page and the empty pantry say why: `common.locationViewOnly` ("You can view {location}, but not change it."). On the pantry list and shelf view the same text shows under the search row where Create would have been. The `LocationSwitcher` badge "View only" (task F.4) is on every one of these pages too.
 
 `ActiveLocationProvider` sends `bootstrapCarts` only where the caller is `participant` or higher (Review Focus 2). A viewer still reads the carts: `vendorCart` gives a viewer an unsaved empty cart (task F.2).
 
@@ -116,7 +118,7 @@ The pantry home page (`src/routes/index.tsx`) supports two display modes and thr
 
 **Active-location scoping (PR D):** All seven pantry views read `useStockedItems()` (not `useItems()`), so the pantry shows **only items stocked in the active location** (those with an `ItemStock` row there); switching the active location via the `LocationSwitcher` re-scopes the list, and sorting/filtering operate on that scoped set. The **Add button** opens `NewItemDialog`, a combobox over the **full** catalog (`useItems()`) — selecting an existing item stocks it here via copy-on-add, creating a new one stocks it here. Since 2026-12-04 every item search's Create opens the same dialog too (search Create design, `docs/features/items/2026-12-04-search-create-add-item-design.md`): the pantry shelf view, the vendor cart and the four Settings Items tabs pass a `context` (see `components/CLAUDE.md`, `NewItemDialog`). Shopping carts and cooking are likewise active-location-scoped (see their sections).
 
-**Groups with nothing stocked here sink below a divider (they are never hidden).** In all three group views a group whose item count is 0 — nothing stocked in the active location — still renders, but below a `ListSectionDivider` labelled `common.notStockedHere` ("N not stocked at this location"). It replaces an earlier "hide at zero" behaviour on the same branch: a group that vanished gave no way to tell "empty *here*" from "gone". The shopping vendor list and the cooking recipe list apply the same rule (see their sections).
+**Groups with nothing stocked here sink below a divider (they are never hidden).** In all three group views a group whose item count is 0 — nothing stocked in the active location — still renders, but below a `ListSectionDivider` labelled `common.notStockedHere` ("N not stocked at {location}"). It replaces an earlier "hide at zero" behaviour on the same branch: a group that vanished gave no way to tell "empty *here*" from "gone". The shopping vendor list and the cooking recipe list apply the same rule (see their sections).
 
 The partition runs **after** the existing sort, as two `.filter` passes, so order is preserved *within* each half and never overridden by a stocked-ness primary key — the shelf `order` sort in particular.
 
@@ -268,6 +270,64 @@ Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`; design gui
 
 A switch REPLACES the history entry. The tracker then replaces the last entry (rule R6 on `/`, R4 on a cart), so the cart's Back (`backTarget`) and the browser's Back still go to the list. The Pantry views' **Go back** is a fixed link anyway. A location viewer or a household member may switch: it is navigation.
 
+### Notes on Pantry, Shopping and Cooking (notes plan PR 7)
+
+Design `docs/global/notes/2026-12-07-notes-design.md` (L2 to L11, 10.2 to 10.7); design
+guide *Patterns › Notes*. A note is a short message for the people at the ACTIVE location.
+Every page reads the notes of the active location only (`useLocationNotes`), and builds its
+places with `useNotesPanel(places)` (`hooks/useNotesPanel.tsx`), which gives the button and
+the panel.
+
+| Page | Places, in order | Button | Panel |
+|---|---|---|---|
+| Pantry list (`PantryListView`) | location | row 1, before Add | `ListHeaderRows` `overlay` slot (over the list) |
+| Pantry shelf / vendor / recipe group views | location | `Toolbar`, before the settings link | under the `Toolbar` |
+| Pantry vendor / shelf / recipe view (`?id=`) | location, then `noteTargetOfGroup(kind, id)` (`unsorted` → `kind:none`) | row 1, after the title | `overlay` slot |
+| Shopping list (`shopping/index.tsx`) | location | `Toolbar`, before the settings link | under the `Toolbar` |
+| Cart page (`shopping/$vendorId.tsx`) | location, then `noteTargetOfGroup('vendor', vendorId)` (`no-vendor` → `vendor:none`) | row 1, before the settings link | `overlay` slot; the viewer's `ReadOnlyNote` stays in `note` |
+| Cooking | location | row 1, before the settings link | `overlay` slot; the viewer's note stays in `note` |
+| Cooking recipe card | `recipe:<id>` | the card header, before the chevron (`NotesPlaces`, a render prop, because the cards are a list) | BELOW the card, full width, in the list (`placement: 'inline'`), so it pushes the items and the next recipes down; the items stay collapsed |
+
+- **Top bar panels cover, list panels push** (follow-ups after #570, owner 2026-12-09;
+  design guide *Patterns › Notes*, *Where the panel opens*). Every panel opened from a top
+  bar (all rows above but the last) is `NotesPanel placement="overlay"`: it lies over the
+  page under row 1 with no height limit of its own (it stops at the bottom of `<main>` and
+  scrolls), the page behind is dimmed and `inert`, and a click on the dimmed part closes
+  it. The notes button toggles; the panel has no close button and no heading row. The
+  Cooking recipe card's panel is `inline`.
+- **Headings name the location** ("Note for Costco at My Home"), never "here".
+- **The Pantry "No vendor" view and the No vendor cart share `vendor:none`** (L2, L3, T13):
+  both group ids go through `noteTargetOfGroup` (`@p1i/types`). Cooking has no
+  "Not added to recipe" card, so `recipe:none` shows on the Pantry view only.
+- **Card marks**: the group cards (`GroupCard` `mark`, `ShelfList` `getMark`) and the cart
+  cards (`VendorCartCard` `mark`) show `NoteMark` when the place has a note at THIS location
+  (`useNotedTargets`). A note of another location never marks a card here (T17).
+- **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads and sees the
+  button only with a note. The panel says `notes.readOnly` only for a KNOWN viewer
+  (`isViewerHere`), never while the roles load or for a person with no role.
+- **A location switch closes the panel** and drops every draft (review of PR 7). The panel
+  remembers the location it was opened at (`openAt`), is keyed by it, and every save is
+  bound to it, so a draft typed at Home is never saved at Cabin.
+- **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is
+  new when its `updatedAt` differs from the stored one and it is not `updatedBy.isMe`.
+  Opening the panel marks the shown notes seen (also a note that changes while open); a
+  save marks the saved note seen. Local notes have no author, so only an imported note
+  can show the dot there.
+- **The checkout confirm** shows the cart note and **Clear the note**, unchecked each time
+  it opens. Ticking keeps the `updatedAt` of the note shown then, and `checkout` gets it as
+  `clearNoteUpdatedAt` (L11). When another person changes or clears the note while the
+  dialog is open, the box unticks itself, so their note is never cleared by surprise.
+- **Delete confirms** (Settings › Locations, Vendors, Recipes, Shelves, and the vendor,
+  recipe and shelf pages) add `notes.deletedToo` when the delete removes a note, at ANY
+  location (`NotesDeletedToo` inside the dialog, `useNotesDeletedWith`; in cloud the server
+  counts, so a note at a location this device never opened counts too, gap G7 closed
+  2026-12-09). The line can appear a moment after the dialog opens; Delete is never blocked.
+  `VendorCard`, `RecipeCard` and `LocationList` take it as a `deleteNote` slot.
+- Tests: `components/pantry/pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
+  `routes/shopping/$vendorId.checkout.test.tsx` (*the cart note*), `routes/cooking.notes.test.tsx`,
+  `routes/settings/household/deleteNotes.test.tsx`; E2E `e2e/tests/notes.spec.ts` (local and
+  cloud).
+
 ### Item List Filter Pipeline
 
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:
@@ -350,7 +410,7 @@ Shows all vendors as clickable `VendorCartCard` cards. Includes a sort DropdownM
 
 **"No vendor" card:** Shown only when at least one item has no vendors assigned **anywhere**. Always renders last within its section. Its zero is ambiguous and is split: hidden when nothing is unfiled anywhere (the bucket is genuinely empty), rendered below the divider when unfiled items exist but none are stocked in the active location.
 
-**Groups with nothing stocked here sink below a divider (they are never hidden).** A vendor whose `useVendorCartCounts()` count is 0 — nothing stocked in the active location — still renders, but below a `ListSectionDivider` labelled `common.notStockedHere` ("N not stocked at this location"), together with the no-vendor bucket when that one sinks too. This is the same rule the three pantry group views apply, and it replaces the earlier "hide at zero" behaviour: a vendor that vanished gave no way to tell "empty *here*" from "gone". Interactivity is unchanged — the card still opens its cart, which is the path to adding items at this location.
+**Groups with nothing stocked here sink below a divider (they are never hidden).** A vendor whose `useVendorCartCounts()` count is 0 — nothing stocked in the active location — still renders, but below a `ListSectionDivider` labelled `common.notStockedHere` ("N not stocked at {location}"), together with the no-vendor bucket when that one sinks too. This is the same rule the three pantry group views apply, and it replaces the earlier "hide at zero" behaviour: a vendor that vanished gave no way to tell "empty *here*" from "gone". Interactivity is unchanged — the card still opens its cart, which is the path to adding items at this location.
 
 The partition runs **after** the sort, as two `.filter` passes, so the chosen sort (`recent` / `alpha` / `count` × direction) is preserved *within* each section and never overridden by a stocked-ness primary key. **It runs in cloud too since PR 3b.** Cloud used to skip it (`!isCloud && …`) because `useVendorCartCounts()` kept a global tally there, a cloud `Cart` having no `locationId`; both are fixed, and the E2E case that proves it (`e2e/tests/location-not-stocked-here.spec.ts`) no longer carries a cloud `test.skip`.
 
@@ -440,7 +500,7 @@ Row 2 (ItemListToolbar):
 
 **Create from search opens Add Item** (since 2026-12-04, search Create design `docs/features/items/2026-12-04-search-create-add-item-design.md`). The dialog gets the typed name and `context.vendorIds: [cartVendorId]` (none on the no-vendor cart), and a line "It will get this vendor: …". As before, the item is stocked here, carries the vendor and is not put into the cart. Until that date the page created the item at once with no dialog.
 
-**Search grows a two-section tail (unified item search, PR A; rewired onto `useItemSearchTailWiring` in PR B — see `hooks/CLAUDE.md`).** While `?q=` is non-empty the cart page renders `ItemSearchTail` below its own list: "N not in this list" (stocked in the active location, does not carry this vendor → `Apply {vendor}`, which appends the vendor id and drops the item into the cart's pending list) then "N not stocked at this location" (exists in the global catalog with no `ItemStock` here → `Add to {location}`, which stocks it via `useAddItemToLocation` and **nothing else**). The second action deliberately does not also apply the vendor: the row relocates into the section above, where the vendor is a separate press — stocking an item at a location is meant to be prudent and explicit rather than accidental. The empty state is suppressed whenever the tail has rows (`!hasTail` from the wiring hook), so a search that used to look empty now shows what actually exists. **`hasExactMatch` on the toolbar reads the GLOBAL catalog** (`useItemSearchTail`'s `hasExactGlobalMatch`, passed through by the wiring hook), not the vendor∩location-filtered visible set — that is the #245 fix: create-from-search keyed off the visible set would mint a second global `Item` for a name that already existed elsewhere, and a duplicate global `Item` follows the user to every location.
+**Search grows a two-section tail (unified item search, PR A; rewired onto `useItemSearchTailWiring` in PR B — see `hooks/CLAUDE.md`).** While `?q=` is non-empty the cart page renders `ItemSearchTail` below its own list: "N not in this list" (stocked in the active location, does not carry this vendor → `Apply {vendor}`, which appends the vendor id and drops the item into the cart's pending list) then "N not stocked at {location}" (exists in the global catalog with no `ItemStock` here → `Add to {location}`, which stocks it via `useAddItemToLocation` and **nothing else**). The second action deliberately does not also apply the vendor: the row relocates into the section above, where the vendor is a separate press — stocking an item at a location is meant to be prudent and explicit rather than accidental. The empty state is suppressed whenever the tail has rows (`!hasTail` from the wiring hook), so a search that used to look empty now shows what actually exists. **`hasExactMatch` on the toolbar reads the GLOBAL catalog** (`useItemSearchTail`'s `hasExactGlobalMatch`, passed through by the wiring hook), not the vendor∩location-filtered visible set — that is the #245 fix: create-from-search keyed off the visible set would mint a second global `Item` for a name that already existed elsewhere, and a duplicate global `Item` follows the user to every location.
 
 **The `no-vendor` cart renders all three sections, and its middle one is inert.** Its group is "items with no vendor at all", so a group action there would have to *strip* every vendor from the item — destructive, not additive. Section 2 therefore passes `groupNote` instead of `groupAction`: each row renders `t('items.searchTail.inVendors')` naming the vendor groups that already hold the item (`normal-case`, per the vendor-name display rule) rather than a button. Section 3 is unrestricted — `Add to {location}` is group-agnostic — and after that press the item lands in section 1 if it is vendorless or section 2 if it carries vendors, which falls out of the existing predicates with no extra branch. **The route itself decides between `groupNote` and `groupAction`** — that choice is view-specific and stays out of `useItemSearchTailWiring`: `groupNote` for the no-vendor cart, `groupAction` once `vendor` has resolved, and **neither** when `cartVendorId` is set but `vendor` has not resolved (or was deleted) — the URL points at a vendor id no longer in `useVendors()`. That last case leaves section 2 entirely absent rather than rendering a broken "Apply " button with no vendor name, and is covered by a regression test in `$vendorId.test.tsx`.
 
@@ -483,7 +543,7 @@ Row 3 (search input, inside `CookingControlBar`, conditional; one 1px `SubrowLin
 ```
 - `+ Create` button (primary): shown when query is non-empty AND no exact recipe title match; opens `NewRecipeDialog` with the query as its initial name. After save the dialog navigates to `/settings/household/recipes/$id`
 - `× clear` button (neutral-ghost, icon): shown whenever query is non-empty (always alongside Create when both conditions apply)
-- Pressing Escape clears query (keeps row open); pressing Enter with no exact match opens the same dialog
+- Pressing Escape clears query (keeps row open); pressing Enter with no exact match opens the same dialog. A key pressed while an IME composes is left to the IME: no dialog, no clear (since 2026-12-09)
 
 **Search filtering:**
 - Recipe visible if title or any item name partially matches the query
@@ -513,9 +573,9 @@ Row 3:            [A / T here · N empty · N low stock]
 
 **Only consumable items (owner decision 2026-11-26).** Cooking is only for consumable items. The page reads every recipe through `cookingRecipe(recipe, nonConsumableItemIds(items))` (`lib/recipeConsumables.ts`), in ONE `useMemo` at the top of `CookingPage` (`allRecipes` is the raw list, `recipes` the filtered one). So a non-consumable item is never listed, never counted ("A / T at this location", empty, low stock, the sort by item count), never matched by search, and never sent to `consumeRecipes` (local or cloud). Since `feature/recipes-consumable-only` no write can make such a link and turning an item off deletes its links, so the filter is a safety net for old data; `consumeRecipes` refuses a non-consumable item in both modes (`NOT_CONSUMABLE`), and the Done dialog then shows `common.notConsumable`. A recipe whose only items are non-consumable reads "0 / 0 at this location", is disabled and sinks below the divider. `totalByItemId` also requires each item to be in the recipe's current filtered items, so an item that turns non-consumable while the page is open is not consumed even when it was already checked. Do not add a second filter for this rule elsewhere on the page. The pantry recipe group view (`RecipeGroupView`) and the recipe page (`RecipeDetailView`) read recipes through the same two helpers. Tests: the `non-consumable items` describe in `cooking.test.tsx`, one cloud test in `cooking.cloud.test.tsx` (the mutation payload), E2E in `e2e/tests/consumable-items.spec.ts`. Design: `docs/features/items/2026-11-26-non-consumable-amount-design.md`, *Cooking is only for consumable items*.
 
-**Unavailable items (active-location scoping, PR D):** Cooking reads `useItems()` (the full catalog joined with active-location stock). A recipe item **not stocked in the active location** has `stockId === undefined` and is treated as **unavailable**: rendered greyed (`opacity-50`) with a "Not stocked in this location" note (`cooking.recipe.unavailable`), its checkbox disabled (`ItemCard disabled`), excluded from the recipe checkbox's auto-check / tri-state, and excluded from `totalByItemId` so it is never consumed. The set of available item ids is `availableItemIds`; `isItemAvailable(itemId)` gates `handleToggleItem`, `getDefaultCheckedItems`, and the toggle-all logic.
+**Unavailable items (active-location scoping, PR D):** Cooking reads `useItems()` (the full catalog joined with active-location stock). A recipe item **not stocked in the active location** has `stockId === undefined` and is treated as **unavailable**: rendered greyed by `ItemCard` itself (`opacity-muted`, 0.8, on its header and content: a row not stocked here reads inactive, so it looks like an inactive Pantry card; since 2026-12-10 `cooking.tsx` adds no opacity of its own, before that it added `opacity-50` and the item showed at 0.4) with a "Not stocked at {location}" note (`cooking.recipe.unavailable`), its checkbox disabled (`ItemCard disabled`), excluded from the recipe checkbox's auto-check / tri-state, and excluded from `totalByItemId` so it is never consumed. The set of available item ids is `availableItemIds`; `isItemAvailable(itemId)` gates `handleToggleItem`, `getDefaultCheckedItems`, and the toggle-all logic.
 
-**Fully unavailable recipes are disabled.** When `availableRecipeItems.length === 0` (nothing in the recipe is stocked in the active location) the recipe `Checkbox` is `disabled` and the card is dimmed `opacity-80`, matching how `ItemCard` dims an inactive item. Before this the checkbox looked enabled but was inert — `handleToggleRecipeCheckbox` computed an empty `effectiveItemIds` set and did nothing. The chevron and the name link stay live so the user can still open the recipe and see *why* it is unavailable, and the checkbox's `aria-describedby` gives non-visual users the same reason (see Row 3 above). A recipe with no items at all falls into the same branch, which is correct: it has nothing to consume either.
+**Fully unavailable recipes are disabled.** When `availableRecipeItems.length === 0` (nothing in the recipe is stocked in the active location) the recipe `Checkbox` is `disabled` and the card's content (`CardContent`, not the `Card`: the background stays) is dimmed `opacity-muted` (0.8), the same way `ItemCard` dims an inactive item (owner rule 2026-12-10). Before this the checkbox looked enabled but was inert — `handleToggleRecipeCheckbox` computed an empty `effectiveItemIds` set and did nothing. The chevron and the name link stay live so the user can still open the recipe and see *why* it is unavailable, and the checkbox's `aria-describedby` gives non-visual users the same reason (see Row 3 above). A recipe with no items at all falls into the same branch, which is correct: it has nothing to consume either.
 
 **…and sink below a divider.** The recipe list is partitioned the same way the shopping vendor list is: recipes with something stocked here first, then a `ListSectionDivider` labelled `common.notStockedHere`, then the rest. Visibility/order and interactivity are **independent axes** — a sunk recipe is still `disabled`, still dimmed, and still carries its `aria-describedby` wiring; only its position changes. The partition runs after the sort as two `.filter` passes (order preserved within each section), in both data modes since PR 3b — see the cloud note below.
 

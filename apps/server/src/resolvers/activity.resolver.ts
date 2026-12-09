@@ -1,7 +1,7 @@
 import { GraphQLError } from 'graphql'
 import type { HouseholdActivity, HouseholdRole, Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
-import { requireHousehold, requireHouseholdRole } from '../lib/authz.js'
+import { locationIdsWithRole, requireHousehold, requireHouseholdRole } from '../lib/authz.js'
 import { type AccountName, accountNamesOf } from '../lib/household.js'
 import { prisma } from '../lib/prisma.js'
 import type {
@@ -15,10 +15,21 @@ import type {
 //
 // ── WHO MAY READ IT ──
 //
-// The owner and the managers of the household the caller acts in
-// (`requireHousehold`). A household `member` gets FORBIDDEN, also when they
-// organize a location: the log names people and locations the member may not
-// see (Review Focus 6).
+// Every household role of the household the caller acts in
+// (`requireHousehold`), read only. Since 2026-12-09 (design guide, *Read only,
+// never hidden*) a household `member` reads it too. Until then a member got
+// FORBIDDEN (Review Focus 6: the log names people and locations).
+//
+// A member reads the log of their OWN locations only (owner answer, review of
+// #580): every entry with no location, and the entries whose `locationId` is a
+// location where they hold a counted role (`locationIdsWithRole(ctx,
+// 'viewer', { householdId })`). A member reads every person
+// (`householdMembers`), but not every location's name: `householdLocations`
+// gives a member only their own locations (`visibleLocations`, decisions T4,
+// T78), so the log must not name the others either. An owner or a manager
+// reads every entry. The filter is in the query's `where`, before `take`, so a
+// page is never short or empty because rows were dropped after the read, and
+// the cursor and "Load more" work as before.
 //
 // ── THE ORDER AND THE CURSOR ──
 //
@@ -138,14 +149,18 @@ export const activityResolvers: Resolvers = {
     householdActivity: async (_, { before, first }, ctx) => {
       const userId = requireAuth(ctx)
       const householdId = await requireHousehold(ctx)
-      await requireHouseholdRole(ctx, householdId, 'manager')
+      const role = await requireHouseholdRole(ctx, householdId, 'member')
 
       if (first !== null && first !== undefined && first < 1) {
         throw badInput('householdActivity: first must be 1 or more.')
       }
       const take = Math.min(first ?? DEFAULT_FIRST, MAX_FIRST)
 
-      const where: Prisma.HouseholdActivityWhereInput = { householdId }
+      const and: Prisma.HouseholdActivityWhereInput[] = []
+      if (role === 'member') {
+        const mine = await locationIdsWithRole(ctx, 'viewer', { householdId })
+        and.push({ OR: [{ locationId: null }, { locationId: { in: mine } }] })
+      }
       if (before !== null && before !== undefined) {
         // The cursor row must be in THIS household. An unknown id and an id
         // of another household get the same answer.
@@ -154,11 +169,15 @@ export const activityResolvers: Resolvers = {
           select: { id: true, createdAt: true },
         })
         if (!cursor) throw badInput('householdActivity: before is not an entry of this household.')
-        where.OR = [
-          { createdAt: { lt: cursor.createdAt } },
-          { createdAt: cursor.createdAt, id: { lt: cursor.id } },
-        ]
+        and.push({
+          OR: [
+            { createdAt: { lt: cursor.createdAt } },
+            { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+          ],
+        })
       }
+      const where: Prisma.HouseholdActivityWhereInput =
+        and.length === 0 ? { householdId } : { householdId, AND: and }
 
       const rows = await prisma.householdActivity.findMany({
         where,

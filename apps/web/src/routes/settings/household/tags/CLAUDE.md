@@ -45,8 +45,8 @@ dnd-kit's keyboard sensor starts a drag on Enter AND Space. `DraggableTagBadge` 
 - `src/routes/settings/household/tags/$id/items.tsx` - Items tab
 - `src/routes/settings/household/tags/index.tsx` - Tags list page with drag-and-drop and nested hierarchy
 - `src/hooks/useTagLayout.tsx` - Dirty state, `SaveControl` and the top bar Save slot (`saveSlot`)
-- `src/components/tag/TagInfoForm/index.tsx` - Presentational form (name, type, parent; owns local state; onSave(data), onDirtyChange, typeReadonly?, saveSlot?). With `saveSlot` its Save goes to the top bar; without it (the Add Tag dialog on the list page) the full-width Save stays at the end of the form
-- `src/components/tag/TagTypeInfoForm/index.tsx` - Shared form for tag type create/edit (name, color; owns local state; onSave(data))
+- `src/components/tag/TagInfoForm/index.tsx` - Presentational form (name, type, parent; owns local state; onSave(data), onDirtyChange, typeReadonly?, saveSlot?, footerSlot?). With `saveSlot` its Save goes to the top bar (the tag page); with `footerSlot` to the dialog footer, after the dialog's Cancel (the Add Tag dialog, since 2026-12-09); with neither, a full-width Save at the end of the form
+- `src/components/tag/TagTypeInfoForm/index.tsx` - Shared form for tag type create/edit (name, color; owns local state; onSave(data), footerSlot?). Both tag type dialogs pass `footerSlot`, so Save sits in the dialog footer after the dialog's Cancel (since 2026-12-09)
 
 ### What a household member sees (cloud, households H5 task F.5)
 
@@ -56,6 +56,7 @@ A household `member` may read the catalog but not change it. The server checks e
 - **Info tab:** the name is `readOnly`, the type and parent selects are disabled, no Save, no Delete, and the note "Only a household owner or manager can change this." (`settings.catalogReadOnlyItem`).
 - **Items tab:** the checkboxes are disabled. They still show which items carry the tag.
 - **Add Tag dialog:** it opens only from New Tag, which a member does not see, so its form is never read only.
+- **View a tag type** (since 2026-12-09, design guide *Read only, never hidden*): instead of the pencil, a member gets a **View** button on each tag type card (`Eye` icon, named `settings.tags.tagType.viewLabel`, "View {name}"; only once `roleKnown`). It opens `EditTagTypeDialog readOnly`: title `settings.tags.tagType.viewTitle` ("Tag Type"), the `settings.catalogReadOnlyItem` note, the name read only, the colour select disabled (`ColorSelect disabled`), the full description read only, and a lone filled **Done** on the right (not "Close": the dialog's ✕ has that name). A tag type has no page, so before this a member read its description only as one cut-off line. Tests: `catalogReadOnly.test.tsx` (*and a tag type*, member and manager), `EditTagTypeDialog.stories.test.tsx` (`ReadOnly`).
 
 - **While the role is not known** (`usePermissions().roleKnown` is `false`: `GetHousehold` is loading, or it failed with nothing cached), the write controls are hidden too, but no note shows. The note would be untrue for an owner.
 - **The Info form waits for the role before it mounts** (`isLoading`). Its name field has `autoFocus={!readOnly}`, and React focuses only on mount, so a form mounted read-only while the role loads would never take the focus for an owner. If the role cannot be read, the form shows read only, with no note.
@@ -63,3 +64,7 @@ A household `member` may read the catalog but not change it. The server checks e
 - **Tests:** `routes/settings/household/catalogReadOnly.test.tsx` (list), `catalogDetailReadOnly.test.tsx` and `catalogInfoRoleArrives.test.tsx` (Info tab), `catalogItemsReadOnly.test.tsx` (Items tab). Each role test has a member and a manager who differ only in the household role.
 
 **Names in two languages** (catalog names PR 5): the tag and tag type name field is a `LocalizedNameField` with an **Other languages** fold, and a create stores the typed name under the app language. See `routes/settings/CLAUDE.md`, *The name field on the detail pages*.
+
+**Description** (notes plan PR 6): the tag (and tag type, in its edit dialog) Info tab has a Description field under the
+name, saved by the top bar Save, read only for a household member; the list shows it as a
+muted line. See `routes/settings/CLAUDE.md`, *Descriptions*.

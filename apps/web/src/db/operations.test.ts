@@ -301,12 +301,12 @@ describe('Item operations', () => {
     expect(updated?.name).toBe('Whole Milk')
   })
 
-  it('user can persist wikidataUrl and note on an item', async () => {
-    // Given item data with wikidataUrl and note
+  it('user can persist wikidataUrl and description on an item', async () => {
+    // Given item data with wikidataUrl and description
     const created = await createItem({
       name: 'Milk',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
-      note: 'Prefer organic; see https://example.com',
+      description: 'Prefer organic; see https://example.com',
       packageUnit: 'gallon',
       targetUnit: 'package',
       tagIds: [],
@@ -322,16 +322,16 @@ describe('Item operations', () => {
 
     // Then both fields persist and read back unchanged
     expect(fetched?.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
-    expect(fetched?.note).toBe('Prefer organic; see https://example.com')
+    expect(fetched?.description).toBe('Prefer organic; see https://example.com')
 
     // And updating them round-trips as well
     await updateItem(created.id, {
       wikidataUrl: 'https://www.wikidata.org/wiki/Q11002',
-      note: 'Updated note',
+      description: 'Updated description',
     })
     const reFetched = await getItem(created.id)
     expect(reFetched?.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q11002')
-    expect(reFetched?.note).toBe('Updated note')
+    expect(reFetched?.description).toBe('Updated description')
   })
 
   it('deletes an item', async () => {

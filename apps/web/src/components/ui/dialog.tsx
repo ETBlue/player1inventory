@@ -23,7 +23,7 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       `fixed inset-0 z-50 
-      bg-overlay/50`,
+      bg-overlay`,
       className,
     )}
     {...props}
@@ -69,7 +69,7 @@ const DialogHeader = ({
     >
       {children}
       <div className="flex-1" />
-      <DialogPrimitive.Close className="opacity-75 transition-opacity hover:opacity-100 cursor-pointer rounded-sm p-2 -m-2 ">
+      <DialogPrimitive.Close className="cursor-pointer rounded-sm p-2 -m-2">
         <X className="h-4 w-4" />
         <span className="sr-only">{t('common.close')}</span>
       </DialogPrimitive.Close>

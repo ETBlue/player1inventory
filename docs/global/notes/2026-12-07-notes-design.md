@@ -493,7 +493,7 @@ descriptions and all notes go with the locations.
 
 | Key | Change |
 |---|---|
-| `locations[]`, `items[]`, `vendors[]`, `recipes[]`, `shelves[]`, `tags[]`, `tagTypes[]` | `description` when set. Items no longer write `note` |
+| `locations[]`, `items[]`, `vendors[]`, `recipes[]`, `shelves[]`, `tags[]`, `tagTypes[]` | `description` on EVERY row: the text, or `null` when the row has none (changed in the review of notes PR 5: a row with no key means "a file from before descriptions", and `replace` keeps the stored text, so a new file must say "none" out loud). Items no longer write `note` |
 | `locationNotes` (**new**, optional) | `[{ locationId, targetKey, text, updatedAt }]` |
 
 No household description in the file: the file has no household name either. No author.
@@ -700,6 +700,18 @@ web counts from `LocationNotes` of the locations it has read; it may miss notes 
 locations it has not loaded, so the text says "Notes about it are deleted too" only when
 it found one (known gap G7).
 
+**Since 2026-12-09 (G7 closed, owner request).** The confirm asks the server when it opens:
+`notesDeletedWith(kind: NoteTargetKind!, id: ID!): Int!`, the number of notes the delete
+would remove at every location of the household. `LOCATION` with a location id counts every
+note at that location; `VENDOR`, `SHELF`, `RECIPE` count the notes about that row (the
+columns the delete cascades through). It needs household `manager`, the role of each
+delete, and checks the id like the delete does. It answers a number only: no text, author or
+location, so it tells a manager no more than the delete itself does (a manager with no role
+at a location learns only that notes exist there, which the delete removes anyway). The web
+shows the line when the count is above 0. While the count loads, and after any error (an
+old server during the deploy, offline), it uses the cache answer above. The query is its own
+document, so an old server fails only it. Local mode is unchanged: it reads every note.
+
 ### 10.7 A11y
 
 - `NotesButton`: `aria-label` "Notes" / "Notes, new"; on a recipe card "Notes for Curry".
@@ -899,5 +911,5 @@ None. All answered on 2026-12-08 (brainstorming log, round 3):
 | G4 | Local mode shows no note author |
 | G5 | Shelf and recipe notes, and recipe, shelf, tag and tag type descriptions, are not in the MCP: no tool reads them |
 | G6 | An imported note keeps its time, but the author becomes the person who imports |
-| G7 | A delete confirm can miss a note at a location the web has not loaded; the delete still removes it |
+| G7 | ~~A delete confirm can miss a note at a location the web has not loaded; the delete still removes it~~ **Closed 2026-12-09**: the confirm asks the server (`notesDeletedWith`), see 10.6. Left: while the count loads, and against an old server during a deploy, the confirm still uses the cache answer |
 | G8 | Until release 3, `Item.note` still exists as a mirror, and every item writer writes two columns |

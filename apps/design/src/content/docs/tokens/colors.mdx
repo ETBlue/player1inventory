@@ -105,6 +105,103 @@ Always reach for **semantic tokens** when building components. Semantic tokens c
 
 Never use raw OKLCH values or Tailwind's built-in color scale (e.g. `bg-blue-500`) — those bypass the token system and will not respond to theme changes.
 
+## Always use design tokens
+
+**Always use design tokens and follow the design guide. Never customise a colour.**
+
+| Do not write | Why | Write |
+|---|---|---|
+| `#1a2b3c`, `rgb(…)`, `hsl(…)`, `oklch(…)` in a component | a raw value has no dark mode and no meaning | a token class: `bg-background-surface`, `text-status-error-foreground` |
+| `bg-gray-500`, `text-yellow-800`, `bg-white`, `text-black` | Tailwind's palette is outside the token system | the token for that intent |
+| `bg-overlay/50`, `bg-background-surface/50` | an opacity added by one caller makes a new colour that no one else uses, and it can differ between two places that should match | a token with its alpha built in: `bg-overlay` |
+
+- A new need gets a new token in `apps/web/src/design-tokens/theme.css`, with a light AND
+  a dark value, before any component uses it.
+- `bg-transparent` and `text-current` are not colours, and are fine.
+- A test guards it: `apps/web/src/lib/colorTokens.guard.test.ts` reads every source file
+  and fails on a raw value, a palette class or an opacity modifier on a colour. A known
+  exception is listed there with its reason; an entry that is no longer in the source
+  fails too.
+
+## Token names
+
+Every token name is **group, then role, then an optional variant**, with words the system
+already has: `--background-base`, `--foreground-muted`, `--importance-primary-accessory`,
+`--status-warning-background-inverse`, `--tag-teal-foreground`. `--overlay` and
+`--outline` are the only bare names. Pick an existing word before you make a new one; the
+full table is in `apps/web/src/design-tokens/CLAUDE.md`.
+
+## Search highlight
+
+`bg-background-highlight` (`--background-highlight`) marks the part of a name that
+matches a search (`<mark>` on Cooking). Light `oklch(92% 16% 95)`, dark
+`oklch(40% 14% 85)`. Give the text `text-foreground-emphasized` too: a browser draws `<mark>`
+text black, which is dark on dark in dark mode.
+
+## Element opacity
+
+**Never pick an opacity number in a component.** Use the opacity tokens. They are the same
+in light and dark mode.
+
+| Utility | Token | Value | Use |
+|---|---|---|---|
+| `opacity-disabled` | `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:opacity-disabled`) |
+| `opacity-muted` | `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
+| `opacity-dragging` | `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
+| `opacity-icon-actionable` | `--opacity-icon-actionable` | 90% | an icon inside an actionable element (see below) |
+
+`opacity-0` and `opacity-100` are fine: they show or hide a thing. The guard test
+`colorTokens.guard.test.ts` checks this rule too.
+
+### Icons in actionable elements
+
+**Every icon inside an actionable element shows at 90%** (`--opacity-icon-actionable`).
+Actionable elements are:
+
+- a button and an icon button, also a link styled as a button;
+- a toggle badge (a badge you press to pick it);
+- a heading or a fold that opens and closes (an accordion heading, a `<summary>`, a
+  recipe's expand chevron);
+- a link in the sidebar or the bottom bar.
+
+Do not add the level to each icon. `Button` sets it on its icons, and one base rule in
+`apps/web/src/index.css` sets it for every other element in the list.
+
+**This is not one icon level for the whole app.** An icon that is not in an actionable
+element keeps the level its context needs. These keep their own:
+
+| Icon | Why it is not in the rule |
+|---|---|
+| the check of a checkbox, the dot of a radio | it is the control's state, not an icon |
+| an icon on a card you can click (a vendor cart card, a group card) | it describes the content of the card |
+| an icon in a menu item | a menu item is not a button |
+
+### Dimmed cards
+
+**An item or a recipe that you cannot use here shows at 80%** (`opacity-muted`), in one
+level and one way everywhere: the card's content is dimmed, and the card's background
+stays.
+
+| Place | What is dimmed |
+|---|---|
+| Pantry, an inactive item | the card's text and bar |
+| Cooking, a recipe item not stocked at this location | the card's text and bar (the same `ItemCard` rule as Pantry) |
+| Cooking, a recipe with nothing stocked at this location | the card's text, checkbox and buttons |
+
+Put the opacity on the content, not on the card. Never dim twice: an opacity on a parent
+multiplies the child's (0.8 × 0.8 = 0.64).
+
+## Backdrop
+
+`bg-overlay` dims the page under a modal: every `Dialog`, every `AlertDialog`, the notes
+panel opened from a top bar, and the veil over a cart while its checkout reads it again.
+One token, its alpha built in, so all of them look the same.
+
+| Mode | Value | Looks |
+|---|---|---|
+| Light | `oklch(60% 4% 85 / 50%)` | a grey veil that darkens the light page |
+| Dark | `oklch(5% 2% 85 / 60%)` | a near-black veil that darkens the dark page further (until 2026-12-09 it was a light grey, `oklch(90% 4% 85)` at 50%, which washed the dark page out) |
+
 ## Dark mode
 
 All tokens are defined in both `:root` (light) and `.dark` (dark) selectors.

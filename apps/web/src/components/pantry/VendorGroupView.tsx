@@ -1,6 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Lock, Settings, Store } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { NoteHeading } from '@/components/notes/NoteHeading'
+import { NoteMark } from '@/components/notes/NoteMark'
 import { GroupByToggle } from '@/components/shared/GroupByToggle'
 import { GroupCard } from '@/components/shared/GroupCard'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
@@ -9,7 +11,9 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
 import {
   type PantryGroupEntry,
   UNSORTED_GROUP_ID,
@@ -23,13 +27,26 @@ import {
   isLowStock,
 } from '@/lib/quantityUtils'
 import { setPantryView, setStoredGroupBy } from '@/lib/viewPreference'
-import type { Vendor } from '@/types'
+import { noteTargetOfGroup, type Vendor } from '@/types'
 
 export function VendorGroupView() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const displayName = useDisplayName()
   const navigate = useNavigate()
   const { isLoading, entries, getItems } = usePantryVendorGroups()
+  // The location note (notes design 10.3): the button in the toolbar, the
+  // panel under it. A card shows the note mark when its vendor has a note at
+  // THIS location (T17), the "none" card too (L3).
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+  ])
+  const hasNote = useNotedTargets()
+  const markFor = (groupId: string) =>
+    hasNote(noteTargetOfGroup('vendor', groupId)) ? <NoteMark /> : undefined
   // Keeps the list where it was when a vendor view's Back (or the
   // browser Back) brings the person here again. The container mounts only
   // after loading, so the restore waits for `!isLoading`.
@@ -61,6 +78,7 @@ export function VendorGroupView() {
     return (
       <GroupCard
         key={vendor.id}
+        mark={markFor(vendor.id)}
         name={displayName(vendor)}
         nameClassName="normal-case"
         icon={<Store className="h-4 w-4 text-foreground-muted" />}
@@ -88,6 +106,7 @@ export function VendorGroupView() {
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
         name={t('pantry.group.noVendor')}
         itemCount={getItemCount(UNSORTED_GROUP_ID)}
+        mark={markFor(UNSORTED_GROUP_ID)}
         outOfStockCount={getOutOfStockCount(UNSORTED_GROUP_ID)}
         lowStockCount={getLowStockCount(UNSORTED_GROUP_ID)}
         activeCount={getActiveCount(UNSORTED_GROUP_ID)}
@@ -165,6 +184,7 @@ export function VendorGroupView() {
             }}
           />
           <div className="flex-1" />
+          {notes.button}
           <Button
             size="icon"
             variant="neutral-ghost"
@@ -182,6 +202,7 @@ export function VendorGroupView() {
             </Link>
           </Button>
         </Toolbar>
+        {notes.panel}
       </div>
       <div
         ref={scrollRef}
@@ -191,7 +212,10 @@ export function VendorGroupView() {
         {renderHalf(stockedHalf)}
         {unstockedHalf.length > 0 && (
           <ListSectionDivider>
-            {t('common.notStockedHere', { count: unstockedHalf.length })}
+            {t('common.notStockedHere', {
+              count: unstockedHalf.length,
+              location: locationName,
+            })}
           </ListSectionDivider>
         )}
         {renderHalf(unstockedHalf)}

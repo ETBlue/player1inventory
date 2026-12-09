@@ -10,6 +10,7 @@ const { state } = vi.hoisted(() => ({
   state: {
     role: 'owner' as 'owner' | 'manager' | 'member',
     name: "ET's Household",
+    description: null as string | null,
   },
 }))
 
@@ -25,6 +26,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
               __typename: 'Household',
               id: 'household-1',
               name: state.name,
+              description: state.description,
               role: state.role,
               hasOwner: true,
               pendingTransfer: null,
@@ -38,11 +40,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
 
 // composeStories does not run a story's `beforeEach`, so the data mode is set
 // here.
-const { Owner, Manager, OwnerNameTooLong } = composeStories(stories)
+const { Owner, Manager, MemberNoDescription, OwnerNameTooLong } =
+  composeStories(stories)
 
 beforeEach(() => {
   localStorage.setItem('data-mode', 'cloud')
   state.name = "ET's Household"
+  state.description = 'The flat on the 3rd floor.'
 })
 afterEach(() => localStorage.removeItem('data-mode'))
 
@@ -53,14 +57,34 @@ describe('HouseholdNameCard stories smoke tests', () => {
     expect(screen.getByRole('textbox', { name: 'Household name' })).toHaveValue(
       "ET's Household",
     )
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+      'The flat on the 3rd floor.',
+    )
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
-  it('Manager renders the name as text', () => {
+  it('Manager renders the name and the description read only', () => {
     state.role = 'manager'
     render(<Manager />)
-    expect(screen.getByText("ET's Household")).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: 'Household name' }),
+    ).toHaveAttribute('readonly')
+    expect(
+      screen.getByRole('textbox', { name: 'Description' }),
+    ).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+
+  it('MemberNoDescription shows the name and the empty description read only', () => {
+    state.role = 'member'
+    state.description = null
+    render(<MemberNoDescription />)
+    expect(
+      screen.getByRole('textbox', { name: 'Household name' }),
+    ).toHaveAttribute('readonly')
+    const field = screen.getByRole('textbox', { name: 'Description' })
+    expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('readonly')
   })
 
   it('OwnerNameTooLong renders the length error with Save off', () => {

@@ -5,7 +5,8 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import {
@@ -14,6 +15,7 @@ import {
   createTag,
   createTagType,
   createVendor,
+  updateTagType,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -119,7 +121,7 @@ describe.each(people)('$who on the catalog list pages', (person) => {
     // Then the add, edit and delete controls follow the household role
     const controls = [
       within(main).queryByRole('button', { name: 'New Tag Type' }),
-      within(main).queryByRole('button', { name: 'Edit' }),
+      within(main).queryByRole('button', { name: 'Edit Storage' }),
       within(main).queryByRole('button', { name: 'Delete Storage' }),
       within(main).queryByRole('button', { name: 'New Tag' }),
       within(main).queryByRole('button', { name: 'Delete "Dairy"' }),
@@ -218,6 +220,64 @@ describe.each(people)('$who on the catalog list pages', (person) => {
       expect(howToAdd).toBeNull()
       expect(within(main).getAllByText(READ_ONLY_NOTE)).toHaveLength(1)
     }
+  })
+})
+
+// Design guide, *Read only, never hidden* (2026-12-09). A tag type has no
+// page of its own, so before this a member could read its description only as
+// one cut-off line in the list.
+describe.each(people)('$who and a tag type', (person) => {
+  const DESCRIPTION =
+    'Where the item is kept at home. Cold things go in the fridge on the left, frozen things in the big freezer under the stairs.'
+
+  it(`${person.who} can open the tag type to read it`, async () => {
+    // Given a tag type with a long description
+    const storage = await createTagType({ name: 'Storage' })
+    await updateTagType(storage.id, { description: DESCRIPTION })
+    person.as()
+    renderAt('/settings/household/tags')
+    const main = await screen.findByRole('main')
+    await within(main).findByRole('heading', { name: 'Storage' })
+
+    if (person.canEdit) {
+      // A manager edits it; there is no View. The Edit button is named by
+      // its tag type: below `lg` its text is hidden, so the name must not
+      // depend on it (2026-12-09)
+      expect(
+        within(main).getByRole('button', { name: 'Edit Storage' }),
+      ).toBeInTheDocument()
+      expect(
+        within(main).queryByRole('button', { name: 'View Storage' }),
+      ).toBeNull()
+      return
+    }
+
+    // When the member presses View
+    const user = userEvent.setup()
+    await user.click(within(main).getByRole('button', { name: 'View Storage' }))
+
+    // Then the dialog shows every field read only, with the full description
+    const dialog = await screen.findByRole('dialog', { name: 'Tag Type' })
+    const name = within(dialog).getByRole('textbox', { name: 'Name' })
+    expect(name).toHaveValue('Storage')
+    expect(name).toHaveAttribute('readonly')
+    const description = within(dialog).getByRole('textbox', {
+      name: 'Description',
+    })
+    expect(description).toHaveValue(DESCRIPTION)
+    expect(description).toHaveAttribute('readonly')
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Color' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByText(
+        'Only a household owner or manager can change this.',
+      ),
+    ).toBeInTheDocument()
+    // And there is no Save; Done closes it
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })
 

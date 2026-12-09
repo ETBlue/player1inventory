@@ -1916,7 +1916,7 @@ describe('ItemCard - showStock', () => {
       )
 
       // Then the card is dimmed and announces "Inactive" to screen readers
-      expect(container.querySelectorAll('.opacity-80').length).toBe(2)
+      expect(container.querySelectorAll('.opacity-muted').length).toBe(2)
       expect(screen.getByText('Inactive')).toBeInTheDocument()
     })
   })
@@ -2008,7 +2008,7 @@ describe('ItemCard - showStock', () => {
       )
 
       // Then nothing on the card is dimmed and no "Inactive" label is announced
-      expect(container.querySelectorAll('.opacity-80').length).toBe(0)
+      expect(container.querySelectorAll('.opacity-muted').length).toBe(0)
       expect(screen.queryByText('Inactive')).not.toBeInTheDocument()
     })
 

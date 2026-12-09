@@ -5,12 +5,18 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
-import { addToCart, createItem, createVendor } from '@/db/operations'
+import {
+  addToCart,
+  createItem,
+  createLocation,
+  createVendor,
+  setLocationNote,
+} from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
 
@@ -54,6 +60,7 @@ describe('Vendor cart page checkout', () => {
     await db.cartItems.clear()
     await db.vendors.clear()
     await db.locations.clear()
+    await db.locationNotes.clear()
     sessionStorage.clear()
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -252,5 +259,169 @@ describe('Vendor cart page checkout', () => {
     expect(errorToast).not.toHaveBeenCalledWith(
       'This cart changed. Please check and try again.',
     )
+  })
+
+  // The cart note in the checkout confirm (notes design 10.4, L11; plan
+  // task 7.4). The fixture has a note for the SAME vendor at another
+  // location, so a page that read the wrong note would show it.
+  describe('the cart note', () => {
+    async function seedCartWithNote() {
+      const seeded = await seedCart()
+      const cabin = await createLocation('Cabin')
+      await setLocationNote(
+        cabin.id,
+        { kind: 'vendor', id: seeded.vendor.id },
+        'Cabin Costco note',
+        null,
+      )
+      const note = await setLocationNote(
+        DEFAULT_LOCATION_ID,
+        { kind: 'vendor', id: seeded.vendor.id },
+        'Bring the big bags',
+        null,
+      )
+      if (!note) throw new Error('fixture: note missing')
+      return { ...seeded, note }
+    }
+
+    async function openCheckout() {
+      await screen.findByText(/2 packs/i)
+      await userEvent.click(screen.getByRole('button', { name: /done/i }))
+      await screen.findByText(/complete shopping trip/i)
+    }
+
+    it('user sees the cart note with "Clear the note" unchecked, and checkout keeps the note', async () => {
+      const { vendor } = await seedCartWithNote()
+      mockCheckoutAsync.mockResolvedValue(undefined)
+      renderVendorCart(vendor.id)
+
+      await openCheckout()
+      const dialog = screen.getByRole('alertdialog')
+      expect(
+        await within(dialog).findByText('Bring the big bags'),
+      ).toBeInTheDocument()
+      expect(within(dialog).queryByText('Cabin Costco note')).toBeNull()
+      const box = within(dialog).getByRole('checkbox', {
+        name: 'Clear the note',
+      })
+      expect(box).not.toBeChecked()
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: /confirm/i }),
+      )
+      await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+      expect(Object.keys(mockCheckoutAsync.mock.calls[0]?.[0])).not.toContain(
+        'clearNoteUpdatedAt',
+      )
+    })
+
+    it('user can clear the cart note at checkout by ticking the box', async () => {
+      const { vendor, note } = await seedCartWithNote()
+      mockCheckoutAsync.mockResolvedValue(undefined)
+      renderVendorCart(vendor.id)
+
+      await openCheckout()
+      const dialog = screen.getByRole('alertdialog')
+      await userEvent.click(
+        await within(dialog).findByRole('checkbox', { name: 'Clear the note' }),
+      )
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: /confirm/i }),
+      )
+
+      // Sent with the time of the note the dialog showed
+      await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+      expect(mockCheckoutAsync.mock.calls[0]?.[0]).toMatchObject({
+        clearNoteUpdatedAt: note.updatedAt,
+      })
+    })
+
+    it('user sees "Clear the note" untick itself when another person changes the note, and checkout keeps their note', async () => {
+      // Given the box ticked for the note the dialog showed
+      const { vendor, note } = await seedCartWithNote()
+      mockCheckoutAsync.mockResolvedValue(undefined)
+      renderVendorCart(vendor.id)
+      await openCheckout()
+      const dialog = screen.getByRole('alertdialog')
+      const box = await within(dialog).findByRole('checkbox', {
+        name: 'Clear the note',
+      })
+      await userEvent.click(box)
+      expect(box).toBeChecked()
+
+      // When another person changes the note, and the page reads it again
+      await setLocationNote(
+        DEFAULT_LOCATION_ID,
+        { kind: 'vendor', id: vendor.id },
+        'Their new note',
+        note.updatedAt,
+      )
+      await queryClient.invalidateQueries({ queryKey: ['locationNotes'] })
+
+      // Then the dialog shows their note, and the box is not ticked any more
+      expect(
+        await within(dialog).findByText('Their new note'),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole('checkbox', { name: 'Clear the note' }),
+        ).not.toBeChecked(),
+      )
+
+      // And checkout does not clear their note
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: /confirm/i }),
+      )
+      await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+      expect(Object.keys(mockCheckoutAsync.mock.calls[0]?.[0])).not.toContain(
+        'clearNoteUpdatedAt',
+      )
+    })
+
+    it('user ticking "Clear the note" sends the time of the note shown when it was ticked', async () => {
+      const { vendor, note } = await seedCartWithNote()
+      mockCheckoutAsync.mockResolvedValue(undefined)
+      renderVendorCart(vendor.id)
+      await openCheckout()
+      const dialog = screen.getByRole('alertdialog')
+      await userEvent.click(
+        await within(dialog).findByRole('checkbox', { name: 'Clear the note' }),
+      )
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: /confirm/i }),
+      )
+      await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+      expect(
+        mockCheckoutAsync.mock.calls[0]?.[0].clearNoteUpdatedAt.getTime(),
+      ).toBe(note.updatedAt.getTime())
+    })
+
+    it('user sees no "Clear the note" when the cart has no note here', async () => {
+      const { vendor } = await seedCart()
+      // A note for this vendor at ANOTHER location only
+      const cabin = await createLocation('Cabin')
+      await setLocationNote(
+        cabin.id,
+        { kind: 'vendor', id: vendor.id },
+        'Cabin Costco note',
+        null,
+      )
+      mockCheckoutAsync.mockResolvedValue(undefined)
+      renderVendorCart(vendor.id)
+
+      await openCheckout()
+      const dialog = screen.getByRole('alertdialog')
+      expect(
+        within(dialog).getByText(/quantities will be updated/i),
+      ).toBeInTheDocument()
+      expect(within(dialog).queryByRole('checkbox')).toBeNull()
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: /confirm/i }),
+      )
+      await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
+      expect(Object.keys(mockCheckoutAsync.mock.calls[0]?.[0])).not.toContain(
+        'clearNoteUpdatedAt',
+      )
+    })
   })
 })

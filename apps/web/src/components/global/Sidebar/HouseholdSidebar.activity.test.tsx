@@ -59,6 +59,8 @@ describe('HouseholdSidebar — the Activity item', () => {
   it.each([
     'owner',
     'manager',
+    // Since 2026-12-09 a member reads the log too, read only
+    'member',
   ] as const)('household %s in cloud mode sees Activity eighth, after Tags', async (role) => {
     renderAs('cloud', role)
     expect(await linkHrefs()).toEqual([
@@ -72,13 +74,6 @@ describe('HouseholdSidebar — the Activity item', () => {
       '/settings/household/activity',
     ])
     expect(screen.getByRole('link', { name: 'Activity' })).toBeInTheDocument()
-  })
-
-  it('household member does not see Activity', async () => {
-    renderAs('cloud', 'member')
-    // Present first: the list has rendered, Members included
-    expect(await linkHrefs()).toContain('/settings/household/members')
-    expect(screen.queryByRole('link', { name: 'Activity' })).toBeNull()
   })
 
   it('user in local mode does not see Activity', async () => {

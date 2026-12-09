@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { InviteDialog } from '.'
@@ -91,5 +91,37 @@ describe('InviteDialog', () => {
       Reflect.deleteProperty(document, 'execCommand')
       Reflect.deleteProperty(navigator, 'clipboard')
     }
+  })
+
+  it('user finds Copy link in the row of the link, and Done alone at the right of the footer', async () => {
+    renderForm({
+      onCreate: vi.fn(async () => ({
+        __typename: 'HouseholdInvite' as const,
+        id: 'inv-new',
+        token: 'tok-abc',
+        householdRole: 'member' as const,
+        locationRoles: [],
+        createdByName: 'Olive',
+        expiresAt: '2026-11-25T12:00:00.000Z',
+      })),
+    })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    const field = await screen.findByLabelText('Invite link')
+
+    // Copy link is in the row of the link field
+    expect(field.closest('[data-copy-row]')).toContainElement(
+      screen.getByRole('button', { name: 'Copy link' }),
+    )
+    // It shows only "Copy", and its name still says "Copy link"
+    expect(screen.getByRole('button', { name: 'Copy link' })).toHaveTextContent(
+      /^Copy$/,
+    )
+
+    // Done is the only footer button, pushed to the right
+    const done = screen.getByRole('button', { name: 'Done' })
+    const footer = done.parentElement as HTMLElement
+    expect(within(footer).getAllByRole('button')).toEqual([done])
+    expect(footer).toHaveClass('justify-end')
   })
 })

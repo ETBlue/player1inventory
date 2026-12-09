@@ -48,7 +48,7 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
     estimatedDueDays: item.estimatedDueDays ?? '',
     names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
-    note: item.note ?? '',
+    description: item.description ?? '',
     packageUnitNames: rowUnitNames(item, 'packageUnit'),
     measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
@@ -154,10 +154,13 @@ function buildStockUpdates(values: ItemFormValues): ItemUpdatePayload {
 function StockFormPanel({
   item,
   locationId,
+  locationName,
   readOnly,
 }: {
   item: PantryItem
   locationId?: string
+  /** The page's location, as stored: the switch and a hint name it. */
+  locationName: string
   /** A location `viewer` of this page's location (households H5 task F.6). */
   readOnly: boolean
 }) {
@@ -209,6 +212,7 @@ function StockFormPanel({
       isPending={updateItem.isPending}
       readOnly={readOnly}
       submitSlot={saveSlot}
+      stockLocationName={locationName}
     />
   )
 }
@@ -246,7 +250,9 @@ function RemoveFromLocationButton({
 
   return (
     <DeleteButton
-      trigger={t('items.detail.locationPager.removeFromLocation')}
+      trigger={t('items.detail.locationPager.removeFromLocation', {
+        location: location.name,
+      })}
       buttonVariant="destructive-outline"
       buttonClassName="w-full max-w-2xl mt-4"
       dialogTitle={t('items.detail.removeLocationDialog.title', {
@@ -411,7 +417,7 @@ function StockTab({ itemId }: { itemId: string }) {
         {roleAt(viewed.id) === 'viewer' && (
           <ReadOnlyNote
             className="px-0 max-w-2xl mx-auto"
-            text={t('common.locationViewOnly')}
+            text={t('common.locationViewOnly', { location: viewed.name })}
           />
         )}
         {stock ? (
@@ -420,6 +426,7 @@ function StockTab({ itemId }: { itemId: string }) {
               key={viewed.id}
               item={withLocationStock(item, stock)}
               locationId={viewed.id}
+              locationName={viewed.name}
               readOnly={!canEditHere}
             />
             {isOrganizerAt(viewed.id) && (
@@ -436,7 +443,9 @@ function StockTab({ itemId }: { itemId: string }) {
         ) : (
           <div className="max-w-2xl mx-auto">
             <EmptyState
-              title={t('items.detail.locationPager.notStockedTitle')}
+              title={t('items.detail.locationPager.notStockedTitle', {
+                location: viewed.name,
+              })}
               description={t(
                 'items.detail.locationPager.notStockedDescription',
                 { name: displayName(item), location: viewed.name },
@@ -453,7 +462,9 @@ function StockTab({ itemId }: { itemId: string }) {
                   // the button is replaced by the stock form with no idle frame.
                   isLoading={addItemToLocation.isPending}
                 >
-                  {t('items.detail.locationPager.addToLocation')}
+                  {t('items.detail.locationPager.addToLocation', {
+                    location: viewed.name,
+                  })}
                 </Button>
               )}
               {addFailed && (

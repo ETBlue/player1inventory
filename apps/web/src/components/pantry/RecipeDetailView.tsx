@@ -7,6 +7,7 @@ import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -21,6 +22,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePantryRecipeGroups } from '@/hooks/usePantryGroups'
 import { useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
@@ -34,7 +36,7 @@ import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
 import { isInactive } from '@/lib/quantityUtils'
 import { cookingRecipe, nonConsumableItemIds } from '@/lib/recipeConsumables'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import { isConsumable, type PantryItem } from '@/types'
+import { isConsumable, noteTargetOfGroup, type PantryItem } from '@/types'
 
 interface RecipeDetailViewProps {
   recipeId: string
@@ -294,6 +296,31 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
 
   const isLoading = isItemsLoading || isRecipesLoading
 
+  // The notes of this view (notes design 10.3, L5): the location note
+  // first, then the note for this recipe at this location. The "none" view
+  // ('unsorted') maps to the recipe:none note (L3, T13), so the vendor one is
+  // the same note as the No vendor cart's.
+  const narrowTarget = noteTargetOfGroup('recipe', recipeId)
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+    {
+      target: narrowTarget,
+      heading: (
+        <NoteHeading
+          target={narrowTarget}
+          name={
+            recipe
+              ? displayName(recipe)
+              : t('pantry.detail.fallbackTitle.recipe')
+          }
+        />
+      ),
+    },
+  ])
+
   if (isLoading) {
     return <LoadingSpinner />
   }
@@ -389,6 +416,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
                 nameClassName="capitalize"
               />
             </h1>
+            {notes.button}
             {!isUnsorted && (
               <Link
                 to="/settings/household/recipes/$id"
@@ -407,6 +435,9 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
             )}
           </>
         }
+        // The open notes panel lies over the list, right under row 1: it
+        // does not push the list down (follow-ups after #570)
+        overlay={notes.panel}
         selectBar={
           bulk.active ? (
             <SelectModeBar

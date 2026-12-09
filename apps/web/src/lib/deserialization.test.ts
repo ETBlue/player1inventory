@@ -11,6 +11,78 @@ import {
   deserializeVendor,
 } from './deserialization'
 
+describe('descriptions from GraphQL and backups (notes plan PR 5)', () => {
+  const ITEM = {
+    id: 'i1',
+    name: 'Milk',
+    tagIds: [],
+    targetUnit: 'package',
+    consumeAmount: 1,
+  }
+
+  it('user sees an item description, and no note key', () => {
+    const item = deserializeItem({
+      ...ITEM,
+      description: 'Whole milk',
+      note: 'Whole milk',
+    })
+    expect(item.description).toBe('Whole milk')
+    expect(Object.keys(item)).not.toContain('note')
+  })
+
+  it('user sees an old backup item note as its description (T8)', () => {
+    expect(deserializeItem({ ...ITEM, note: 'old note' }).description).toBe(
+      'old note',
+    )
+  })
+
+  it('a stored description wins over an old note', () => {
+    const item = deserializeItem({
+      ...ITEM,
+      description: 'new',
+      note: 'old',
+    })
+    expect(item.description).toBe('new')
+  })
+
+  it('a null description becomes no key, on every row', () => {
+    const rows = [
+      deserializeItem({ ...ITEM, description: null, note: null }),
+      deserializeVendor({ id: 'v', name: 'V', description: null }),
+      deserializeRecipe({ id: 'r', name: 'R', items: [], description: null }),
+      deserializeShelf({
+        id: 's',
+        name: 'S',
+        type: 'selection',
+        order: 0,
+        description: null,
+      }),
+      deserializeTag({ id: 't', name: 'T', typeId: 'tt', description: null }),
+      deserializeTagType({
+        id: 'tt',
+        name: 'TT',
+        color: 'blue',
+        description: null,
+      }),
+      deserializeLocation({ id: 'l', name: 'L', order: 0, description: null }),
+    ]
+    for (const row of rows) {
+      expect(Object.keys(row)).not.toContain('description')
+    }
+  })
+
+  it('every row keeps its description text', () => {
+    expect(
+      deserializeVendor({ id: 'v', name: 'V', description: 'Bulk' })
+        .description,
+    ).toBe('Bulk')
+    expect(
+      deserializeLocation({ id: 'l', name: 'L', order: 0, description: 'Up' })
+        .description,
+    ).toBe('Up')
+  })
+})
+
 describe('deserializeItem', () => {
   it('converts ISO date strings to Date objects', () => {
     const raw = {

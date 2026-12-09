@@ -36,13 +36,13 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | ✅ merged into `develop` (#561, `337acaeb`), not deployed; `verify:migration` owed |
-| 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | ✅ merged into `develop` (#562, `d8b79af0`), not deployed; `verify:migration` owed |
-| 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | 🔄 built, PR open (2026-12-08); no migration |
-| 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | ✅ merged into `develop` (#563, `f8b3000b`), not deployed; no migration |
-| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | 🔲 |
-| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔲 |
-| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔲 |
+| 1 server | 1 descriptions | `feature/notes-1-descriptions` | `origin/develop` | the design PR merged | ~700 | ✅ merged (#561, `337acaeb`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); `verify:migration` passed 2026-12-09 |
+| 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | ✅ merged (#562, `d8b79af0`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); `verify:migration` passed 2026-12-09 |
+| 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | ✅ merged (#564, `b88de108`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
+| 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | ✅ merged (#563, `f8b3000b`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
+| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged into `develop` (#568, `1c46a378`), not deployed; Dexie **v24** |
+| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged into `develop` (#569, `24f853f2`), not deployed; no migration, no server change |
+| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔄 built on `feature/notes-7-notes-ui` (#570 open, not merged; rebased on PR 6); about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
 | 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
 
 **Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
@@ -377,7 +377,7 @@ that Railway deployed it.
 
 Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 
-**Task 5.1 — Dexie `vN`** 🔲
+**Task 5.1 — Dexie `vN`** ✅ (v24)
 
 | | |
 |---|---|
@@ -387,7 +387,7 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 | Test first | `apps/web/src/db/upgradeVN.test.ts`: a v23 database with four items (note only; empty note; no note; both fields with different text) → after open: `description` 'note text' / '' / absent / the stored description; `note` absent on all; the unique index refuses a second note for one `(locationId, targetKey)`; a fresh database is at `vN` with an empty `locationNotes` store and the default location seeded. The test of the previous newest version checks `verno` is AT LEAST its number |
 | Mutation | copy always (ignore a stored `description`) → the "both fields" item goes red; leave `note` in place → "note absent" goes red |
 
-**Task 5.2 — local operations and cascades** 🔲
+**Task 5.2 — local operations and cascades** ✅
 
 | | |
 |---|---|
@@ -395,7 +395,7 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 | Test first | `operations.test.ts`: each description save; the note rules (T17 fixture); each delete removes ONLY its notes (a vendor delete keeps the shelf note at the same location and the other vendor's note); checkout clear (equal / different / absent); `withItemNames` on a row with only `note` |
 | Mutation | drop the note step in `deleteVendor` → its test goes red; let `withItemNames` ignore `note` → its test goes red |
 
-**Task 5.3 — GraphQL documents and hooks** 🔲
+**Task 5.3 — GraphQL documents and hooks** ✅
 
 | | |
 |---|---|
@@ -404,7 +404,7 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 | Test first | `useLocationNotes.cloud.test.tsx` and `.test.tsx` (local): returns the map by `targetKey`; `NOTE_CHANGED` → `NoteChangedError`; `useItems` tests read `description` |
 | Mutation | map `NOTE_CHANGED` to a plain `Error` → red |
 
-**Task 5.4 — backups and the local → cloud copy** 🔲
+**Task 5.4 — backups and the local → cloud copy** ✅
 
 | | |
 |---|---|
@@ -426,14 +426,14 @@ Design 5.1a (steps 4–6), 5.3, 5.4, 7, 10.1.
 
 Design D6, D7, 10.5, 11.
 
-**Task 6.1 — the description field** 🔲
+**Task 6.1 — the description field** ✅
 
 | | |
 |---|---|
 | Files | new `apps/web/src/components/shared/DescriptionField/` (`DescriptionField.tsx`, `index.ts`, stories, `.stories.test.tsx`): a labelled `<textarea>`, counter `common.textCount` (live region from 900), `common.textTooLong` over 1000, `readOnly` with `common.descriptionReadOnly` |
 | Test first | the stories smoke test asserts the label "Description"; a `.test.tsx`: over 1000 shows the error and calls `onValidityChange(false)` |
 
-**Task 6.2 — detail pages** 🔲
+**Task 6.2 — detail pages** ✅
 
 | | |
 |---|---|
@@ -441,7 +441,7 @@ Design D6, D7, 10.5, 11.
 | Test first | per page, in its existing test file: "user can save a description"; a household `member` sees it read-only with no Save (catalog pages); a location `participant` sees it read-only (location page); leaving with a changed description opens the unsaved dialog (one page is enough, for example the vendor Info tab); D5 on the item Info tab |
 | Mutation | leave the description out of the vendor form's dirty check → the unsaved-dialog test goes red |
 
-**Task 6.3 — list lines** 🔲
+**Task 6.3 — list lines** ✅
 
 | | |
 |---|---|
@@ -481,7 +481,7 @@ light and dark, 390×844).
 
 Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 
-**Task 7.1 — `noteSeen`** 🔲
+**Task 7.1 — `noteSeen`** ✅
 
 | | |
 |---|---|
@@ -489,7 +489,7 @@ Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 | Test first | unseen when the time differs; seen after `markSeen`; `isMe` never unseen; storage that throws → seen |
 | Mutation | drop the `isMe` rule → red |
 
-**Task 7.2 — the components** 🔲
+**Task 7.2 — the components** ✅
 
 | | |
 |---|---|
@@ -498,7 +498,7 @@ Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 | Test first | per component `.test.tsx`: the visibility rule for viewer vs participant (assert the panel content is present first, T16); focus return; the draft kept on `NOTE_CHANGED` |
 | Mutation | show the button to a viewer with no note → red; drop the focus return → red |
 
-**Task 7.3 — the pages** 🔲
+**Task 7.3 — the pages** ✅
 
 | | |
 |---|---|
@@ -506,7 +506,7 @@ Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 | Test first | per page: the location note shows; the narrower note shows (the vendor view and the No vendor cart page show the SAME `vendor:none` note); group and cart cards show `NoteMark` only for groups with a note at THIS location (T17); the Cooking card shows the recipe note and opens it without expanding the items; Cooking shows no `recipe:none` place |
 | Mutation | map `'unsorted'` to the literal id in `noteTargetOfGroup` → the No vendor view test goes red; read notes of all locations → the T17 card test goes red |
 
-**Task 7.4 — checkout and delete confirms** 🔲
+**Task 7.4 — checkout and delete confirms** ✅
 
 | | |
 |---|---|
@@ -642,3 +642,117 @@ server field, so the review added it to PR 3, in release 1: an optional
 `ImportCountsInput.locationNotes` and a nullable `ActivityImportCounts.locationNotes`.
 `recordImport` skips a `null` or missing count (it refused `null` before), and the stored row
 has no such key; an older row reads `null`, not 0. PR 5 sends it and shows it.
+
+## What the plan got wrong (found while building PR 5, 2026-12-09)
+
+| The plan said | What is true | What PR 5 did |
+|---|---|---|
+| Task 5.1: take "the next free version" | `develop` was still at v23; MCP plan PR 4a's v24 never merged | Dexie **v24**. If MCP PR 4a lands later, it takes v25 |
+| Task 5.2: the tests go in `operations.test.ts` | That file is 5000 lines; the consumable rules already have their own file | `db/operations.notes.test.ts`, like `operations.consumable.test.ts`. One old test in `operations.test.ts` moved from `note` to `description` |
+| Task 5.3: `export.graphql` and `import.graphql` stop selecting item `note` | Neither file selects an item `note`: the `note` in `export.graphql` and in the import log results is the INVENTORY LOG note, and the import item results leave it out on purpose. A cloud backup reads items through `GetItems` | Only their comments changed. The item selections that changed are in `items.graphql` (4) and `itemStocks.graphql` (2) |
+| Task 5.3: "`description` on the other rows" | A field added to a query makes every `MockedProvider` mock without it incomplete. The first full web run had **36 failing tests in 7 files** (`cloudFetchPolicy.cloud.test.tsx`, `useLocations.test.tsx`, …), all `Missing field 'description'` | `description: null` in the shared builders of `src/test/cloudFixtures.ts` and in the 7 files' own mocks. `hooks/CLAUDE.md` says so |
+| Task 5.3: the item mutations send `description` | `ItemForm` and its form values still call the field `note` (the label is "Note" until PR 6) | The routes map it: `itemToFormValues` reads `item.description`, `buildInfoUpdates` writes `updates.description`. PR 6 renames the form field |
+| Task 5.3 / design 10.1: `useSetLocationNote` maps `TEXT_TOO_LONG` to `TextTooLongError` | `TextTooLongError` takes the length, and the web reads only `extensions.reason`, never the message | The cloud error is `new TextTooLongError(1001)`: over the limit, the exact length unknown |
+| Task 5.3: new hooks only | `src/test/setup.ts` stubs every generated hook a local test can reach, and `useLocationNotes` calls both of its Apollo hooks in local mode too | `useLocationNotesQuery` and `useSetLocationNoteMutation` stubs in `setup.ts` (a shared file: the full gate tier) |
+| Task 5.4: send `locationNotes` in `recordImport` and "show it in the activity text" | The activity text for an import is one sentence, "{{actor}} imported data", with NO count for any kind. There is no count to add the notes count to | `recordImport` sends `locationNotes` (0 included). `HouseholdActivity` selects `importCounts.locationNotes` (null for an older row). Showing counts is new UI, not in this plan: a known gap |
+| Task 5.4: notes go through the location remap (T6) | Two more import steps read every row's location: the import check (`importCheckPairs`) and `withoutRefusedRows`. The note imports refuse their WHOLE batch for one row at a location the caller cannot write | Both read the notes' locations; a note at a blocked location is left out like a stock row. And `partitionPayload` puts no note on the `replace` create pass (create would skip a taken place) |
+| Task 5.4: "an old file under `replace` keeps a stored description" | The cloud side needs only "no key, no field". The LOCAL `replace` writes whole rows with `bulkPut`, so a row with no `description` key dropped the stored text | `withStoredDescriptions` in `importData.ts` keeps it for items, vendors, recipes, tags, tag types, shelves and locations |
+| Task 5.4: local notes import "in one transaction" | The server refuses a WHOLE note batch for one text over 1000 or one bad `updatedAt`, and GraphQL fails the mutation for a missing field | One shared check, `usableBackupNote` (`lib/noteBackup.ts`): both import paths SKIP such rows (review fix). The cloud import counts them in `skipped.rowCount`. Locally also skipped: a place this database does not have |
+| Design 7.2: the backup writes `description` "when set" | With T7 a row with no key means "a file from before descriptions", and `replace` keeps the stored text. So a new LOCAL file could not say "none": a restore left a later description in place (before PR 5, a `replace` cleared a later item `note`) | The local export writes `description: null` for every row with none (`withFileDescription`, review fix). Design 7.2 now says so. A cloud file already had the key from GraphQL |
+| Task 5.4 / T7 only covered a MISSING key | A non-item description over 1000 in a file went into Dexie as it was, and the later local → cloud copy failed with `TEXT_TOO_LONG` for the whole batch | `checkBackupDescriptions` refuses such a file in BOTH import paths before the first write (the server refuses it too, but only after earlier batches). Stored descriptions are cleaned (`normalizeText`). Items keep a long text (D5) |
+| T9: the local note delete runs "in the same transaction" | Task 5.2 deleted the notes and the row with separate awaits | Review fix: `deleteLocation`, `deleteVendor`, `deleteShelf` and `deleteRecipe` each run in one `rw` transaction |
+
+## What the plan got wrong (found while building PR 6, 2026-12-09)
+
+| The plan or brief said | What is true | What PR 6 did |
+|---|---|---|
+| Task 6.3: `components/shelf/ShelfList` gets the line | `ShelfList` is the PANTRY shelf group list (`ShelfGroupView`), where D9 says no description shows. The Settings shelves list is `SortableShelfRow` in `routes/settings/household/shelves/index.tsx` | The line is in `SortableShelfRow`; `ShelfList` is unchanged |
+| Task 6.3: `components/tag/TagTypeSection` shows the tag type's line | `TagTypeSection` is used only by the item Tags tab. Settings › Tags draws its own tag type card in `routes/settings/household/tags/index.tsx` | The line is under the card's heading there; `TagTypeSection` is unchanged |
+| Task 6.3 / D7: "the Settings Items list" | There is no single Settings Items list: there are four Items tabs (tag, vendor, recipe, shelf) | All four pass `ItemCard`'s new `showDescription` |
+| PR 5's table: the item routes map `note` | `routes/items/$id/stock.tsx` maps the form values too, and tsc failed there (TS2353) after the rename | Renamed there as well (commit `f7ae47c7`) |
+| Task 6.1: `readOnly` shows `common.descriptionReadOnly` | The catalog Info pages already show `settings.catalogReadOnlyItem`, and the household card `settings.household.name.ownerOnly`. A second line would say the same thing twice | `DescriptionField` has `readOnlyHint` (default on). The catalog pages, the item Info tab and the household card turn it off; the location page shows it |
+| Task 6.2: "a location `participant` sees it read-only" | A participant had no name field at all on the location page | A person who cannot rename the location sees the description read only, and only when there is one (the same for a household member or manager on the General card) |
+| Task 6.2: "`TagTypeInfoForm` / `EditTagTypeDialog`" | `TagTypeInfoForm` is also the New Tag Type form, and `TagInfoForm` is also the Add Tag dialog; D6 says descriptions are edited on the detail page and the edit dialog only | `TagTypeInfoForm` shows the field in edit mode only; `TagInfoForm` takes `showDescription`, passed by the tag page only |
+| Brief: follow the dialog button rule in any dialog you touch | The tag type edit dialog had a full-width Save in its body and Cancel alone in its footer | `TagTypeInfoForm` takes `onCancel`: Cancel on the left, Save on the right, at the end of the form. The New Tag Type dialog keeps its full-width Save (it has no Cancel) |
+| Task 6.2: tests "per page, in its existing test file" | The four catalog Info pages' own test files mock different things, and four copies of the same tests would drift | One table file, `routes/settings/household/catalogDescriptions.test.tsx` (4 pages × save, clear, rename keeps, over 1000; and the vendor unsaved dialog), plus the description in `catalogDetailReadOnly.test.tsx`. The item tab: `routes/items/$id/description.test.tsx` |
+| (not said) send the description on every save, or only when it changed | Sending it every time changes every update's variables, and existing tests pin them exactly | Every page sends `description` only when it changed (`useDescriptionDraft` in the forms), so a rename alone keeps the stored text |
+| Design 12.2: local E2E seeds a **v23** item with `note` | Building a v23 database in Playwright needs native IndexedDB at the old version (as `catalog-names.spec.ts` test 4 does); the upgrade itself is pinned by `db/upgradeV24.test.ts` | `descriptions.spec.ts` seeds a v24 row with `note` and no `description` (the reader's fallback, T8); in cloud an old bundle's `updateItem(note:)` (the server mirror). The Dexie upgrade has no E2E |
+| Task 6.3 E2E: "add the a11y cases of design 10.7" to `a11y.spec.ts` | `a11y.spec.ts` does not run in `cloud` | The scans (the Vendors list with a line, the vendor Info tab with the field; light and dark; 390×844) are in `descriptions.spec.ts`, which runs in both projects |
+
+**Review fixes of #569 (2026-12-09).** Four findings, each fixed test first, with a mutation
+check that went red:
+
+| Finding | Fix |
+|---|---|
+| A refused tag type save left the form clean, so closing the dialog dropped the text | `TagTypeInfoForm`'s `onSave` may return a promise; the tags page uses `mutateAsync` and rethrows after its toast; the form calls `revert()` |
+| `useDescriptionDraft` read the row once, so a refetch never reached the field, and a small edit overwrote a newer text | it follows the stored text while the draft is clean; the shelf Info tab uses it instead of reading the row once. While dirty, the person's text is kept (known gap) |
+| `HouseholdNameCard`'s form key held the description, so another device's save dropped the owner's typing | the key is the name again (as before PR 6); the description follows the stored text while clean |
+| The "rename keeps the description" test could not fail | it checks the payload: a rename-only save writes no `description` key, for vendor, recipe, tag and shelf |
+
+
+## What the plan got wrong (found while building PR 7, 2026-12-09)
+
+| The plan said | What is true | What PR 7 did |
+|---|---|---|
+| Task 7.2: five components | The heading text ("Note for {name} here", the three "none" texts) is needed by the panel, the page places and the checkout confirm | A sixth component, `NoteHeading`, with stories and a smoke test |
+| Task 7.2 / T21: "location names as stored; raise the `NOT_CATALOG` count of each file that reads a location name" | No note heading shows a location name: the location note's heading is "Location note" (design 11). The only new name read is the AUTHOR's name in `NoteCard` | One `NOT_CATALOG` entry, `NoteCard.tsx`, `name: 1`, reason "the name of the person who wrote the note". The button's place name prop is `placeName`, not `name`, so the guard does not count it |
+| i18n: the `notes.*` keys of design 11 | Six more texts were needed: the panel heading (`notes.heading`), "Notes for {name}, new" (`notes.buttonForNew`), the Unsorted and Not added to recipe headings (`notes.noShelf`, `notes.noRecipe`), the counter and the too-long text. PR 6 adds `common.textCount` / `common.textTooLong` at the same time | `notes.heading`, `notes.buttonForNew`, `notes.noShelf`, `notes.noRecipe`, `notes.count`, `notes.tooLong`, all in the `notes` block, so the two PRs do not touch the same keys. After both merge, `notes.count` / `notes.tooLong` can move to the `common` keys |
+| Design 11: `notes.vendor` = "Note for {{vendor}} here"; `notes.byWhen` = "{{name}}, {{time}}" | The i18n rule says a capitalized name must not be inside a translated string (`i18n/CLAUDE.md`), and the time must be a `<time dateTime>` element (design 10.2) | The keys use `Trans` parts: `Note for <name>{{vendor}}</name> here`, `{{name}}, <when>{{time}}</when>`. A shelf or recipe name keeps `capitalize`, a vendor name does not |
+| Design 10.3: the shelf and recipe views put the button in "the top bar" and the panel "under it" | Since bulk edit polish all three detail views use `ListHeaderRows`, like the vendor view | The same as the vendor view: the button in row 1 after the title, the panel in the `note` slot |
+| Task 7.4: "`DeleteButton` callers of location, vendor, shelf and recipe" | `LocationDangerZone` is **Remove all items**: the location (and its notes) stays. The location delete is in `LocationList` only. Nothing in the plan said how the web finds the notes of OTHER locations | A new hook, `useNotesAbout`: local reads the whole `locationNotes` store; cloud reads each location's cached `LocationNotes` with `readQuery`, no request (G7). Six places: `LocationList`, `VendorCard`, `RecipeCard`, the recipe page, the shelves list and the shelf page |
+| Design 10.2: unseen = `updatedAt` differs and not `isMe` | Local notes have no author, so a local note is "not me" | Kept the rule as written: a local save marks the note seen, so only an imported local note shows the dot once |
+| Design 10.7: `NoteMark` is "sr-only Has a note" | `GroupCard` names its button with `aria-labelledby` (the name only), so an sr-only text inside the card is not read | `GroupCard` got a `mark` prop; the mark has an id that the button names in `aria-describedby`. `VendorCartCard` has no `aria-labelledby`, so there the text joins the card's name |
+| Task 5.3 (PR 5): `src/test/setup.ts` stubs the two note hooks | Test files with their OWN `vi.mock('@/generated/graphql', …)` factory replace it, and every page with notes now calls them | `routes/shopping/index.cloud.test.tsx` and `routes/cooking.cloud.test.tsx` stub them. `routes/settings/household/vendors.test.tsx` (no `QueryClient`) mocks `useNotesAbout` |
+| E2E: "prove 'no event' by counting socket messages" | PR 7 adds no server event; the "no event for another household / no role" rule is the server's (`shouldDeliver`), already proved by `live-cart.spec.ts` and `live-pantry.spec.ts` | No new "no event" test. The live test proves a NOTE event reaches a participant's open Pantry list and shows the dot |
+
+**Review fixes of PR 7 (2026-12-09, main-session review of #570).**
+
+| The review found | Cause | Fix |
+|---|---|---|
+| A draft typed at Home was saved at Cabin after a location switch | `useNotesPanel` kept the panel open, the cards kept their drafts, and the save read the NEW active location | the panel keeps `openAt`, closes on a location change, is keyed by it, and saves go to `openAt` |
+| Checkout could clear a note another person had just changed | `clearNoteUpdatedAt` was read at Confirm time from the live note | the box keeps the `updatedAt` shown when it was ticked, and unticks itself when the shown note changes |
+| The vendor page's delete confirm did not mention notes | it was missed in task 7.4 | added, with a test |
+| The read-only line showed while the roles load and to a person with no role | the panel used `!canEdit` | `showReadOnlyNote={isViewerHere}` |
+| Two weak tests: the viewer absence waited only for an item; the shared-key test did not call `noteTargetOfGroup` | — | the absence test waits for a note mark from the same notes read; the key test calls `noteTargetOfGroup` with both group ids |
+
+
+## Follow-ups after #570 (2026-12-09, owner request)
+
+Branch `fix/notes-ui-followups`, one PR into `develop`. Not part of the 8 PRs above; it
+changes PR 7's UI before release 2. Design guide: *Patterns › Notes* and *Voice & Tone ›
+Copy Guidelines*.
+
+| Owner request | What changed |
+|---|---|
+| 1. No header row in the panel; the button toggles | `NotesPanel` has no `h2` and no ✕. The region is named by `aria-label`; focus goes to it on open; Escape closes and focuses the button. `useNotesPanel`'s button already toggled |
+| 2. No text that explains editing | `NoteEditor`'s label is `sr-only`, and the placeholder (`notes.placeholder`) is gone |
+| 3. No 40% limit; a top bar panel lies over the page | `placement="overlay"` (default): a zero-height anchor after row 1 (`ListHeaderRows`' new `overlay` slot), the panel `absolute` over the page, at most as tall as the room left in `<main>` (then it scrolls). The page behind is dimmed and `inert` (`lib/inertAfter.ts`); a click on the dimmed part closes the panel |
+| 4. Name the location, never "here" | `NoteHeading` names the location (the active one by default): "Note for Costco at My Home". `notes.unnamed.*` while no name is known. A guard in `locales.test.ts`. The rule is in *Copy Guidelines* |
+| 5. The Cooking recipe panel below the card, full width, pushing | `placement="inline"`, rendered after the `Card` inside the recipe's wrapper |
+
+Rule (design guide): **a panel opened from the top bar covers the content; a panel opened
+from a list item pushes it down.**
+
+Found while building it: a plain `focus()` of a tall overlay panel scrolled `<main>`, so the
+top bar went out of view. The focus uses `preventScroll`.
+
+## Follow-up: G7 closed (2026-12-09, owner request)
+
+Branch `feature/notes-delete-count`, one PR into `develop`, server and web together, in the
+same release as release 2. Design 10.6 and G7.
+
+| Part | What changed |
+|---|---|
+| Server | `notesDeletedWith(kind, id): Int!` in `schema/locationNote.graphql`, resolver in `locationNote.resolver.ts`. `requireCatalogRole(ctx, 'manager')` (the role of every one of the four deletes), then `requireLocationInHousehold` (LOCATION) or `requireCatalogIds` (VENDOR, SHELF, RECIPE). It counts by the cascade columns (`locationId`, `vendorId`, `shelfId`, `recipeId`) with `location: { householdId }`. A query: no live event, not in the publish guard. Not in the MCP (the MCP is shopping help; a delete count does not help shop) |
+| Web | `apollo/operations/notesDeletedWith.graphql` (its OWN document), `hooks/useNotesDeletedWith.ts`, `components/notes/NotesDeletedToo/`. `VendorCard`, `RecipeCard`, `LocationList` take a `deleteNote` slot instead of `hasNotes`. Seven places render it: the four lists and the vendor, recipe and shelf pages |
+| Live updates | `QUERIES_BY_KIND.NOTE` gained `NotesDeletedWith`. It is mounted only while a confirm is open, so a NOTE event refetches nothing else. A NOTE event reaches only people with a role at that location; a manager with no role there keeps the count of when the confirm opened |
+| Deploy order | one release. For the minutes the new web meets the old server, the query fails GraphQL validation, and the confirm says what it said before (the cache answer). Nothing else fails: the field is in no other document |
+
+Decisions:
+
+| Question | Chosen | Rejected, and why |
+|---|---|---|
+| When is the count asked? | when the confirm opens: `NotesDeletedToo` renders inside the dialog, which mounts its content only when open | a count per row on the list: one request per vendor on every list load |
+| Fetch policy | `cache-and-network`, the cloud read rule of `hooks/CLAUDE.md` | `network-only`: it shows nothing offline; the rule asks for one policy |
+| While it loads | the line shows when the cache already knows a note; the server's answer then decides. Delete is never blocked | blocking Delete until the count arrives: a slow server would block a delete that does not need the count |
+| Live kind | `NOTE` | `CATALOG` or `LOCATION`: a catalog change does not change a note count, and `LOCATION` is already `'all'` |

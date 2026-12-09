@@ -542,7 +542,7 @@ test('location viewer sees that location read only in the add to shelf dialog, a
   // Add is off
   const officeRow = dialog.getByRole('row').filter({ hasText: 'Office' })
   await expect(officeRow).toContainText(
-    'You can view this location, but not change it.',
+    'You can view Office, but not change it.',
   )
   await expect(officeRow).toContainText('1.5 → 2')
   await expect(

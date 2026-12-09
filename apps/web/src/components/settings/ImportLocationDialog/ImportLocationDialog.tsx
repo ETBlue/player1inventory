@@ -155,6 +155,10 @@ export function ImportLocationDialog({
                   value={newName}
                   onChange={(event) => setNewName(event.target.value)}
                   onKeyDown={(event) => {
+                    // The Enter that ends an IME composition is the IME's
+                    // (Safari: keyCode 229), not an import
+                    if (event.nativeEvent.isComposing || event.keyCode === 229)
+                      return
                     if (event.key === 'Enter') confirm()
                   }}
                 />

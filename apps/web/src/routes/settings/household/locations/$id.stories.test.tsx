@@ -12,8 +12,14 @@ vi.mock(
   async (importOriginal) => await importOriginal(),
 )
 
-const { OwnerView, OrganizerView, ParticipantView, NoOrganizer, NobodyToAdd } =
-  composeStories(stories)
+const {
+  OwnerView,
+  OrganizerView,
+  ParticipantView,
+  ParticipantNoDescription,
+  NoOrganizer,
+  NobodyToAdd,
+} = composeStories(stories)
 
 // composeStories does not run a story's `beforeEach`, so each test runs it.
 // Each test waits for something that shows only once the roles have loaded.
@@ -64,9 +70,26 @@ describe('Location people page stories smoke tests', () => {
       await within(page).findByRole('button', { name: 'Leave location' }),
     ).toBeInTheDocument()
     expect(within(page).queryByRole('combobox')).toBeNull()
-    // No name field and no Save: only an organizer renames
-    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
+    // The name read only, and no Save: only an organizer renames
+    expect(within(page).getByRole('textbox', { name: 'Name' })).toHaveAttribute(
+      'readonly',
+    )
     expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+    // The description shows, read only (notes plan PR 6)
+    expect(
+      within(page).getByRole('textbox', { name: 'Description' }),
+    ).toHaveAttribute('readonly')
+  })
+
+  it('ParticipantNoDescription shows the empty Description read only', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<ParticipantNoDescription />)
+    const page = await main()
+    const field = await within(page).findByRole('textbox', {
+      name: 'Description',
+    })
+    expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('readonly')
   })
 
   it('NoOrganizer shows the note', async () => {
@@ -82,7 +105,7 @@ describe('Location people page stories smoke tests', () => {
     render(<NobodyToAdd />)
     expect(
       await within(await main()).findByText(
-        'Everyone in this household already has a role at this location.',
+        'Everyone in this household already has a role at my Kitchen.',
       ),
     ).toBeInTheDocument()
   })

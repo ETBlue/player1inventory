@@ -1,0 +1,94 @@
+---
+title: Notes
+description: The notes panel, the "new" dot and the card mark on Pantry, Shopping and Cooking.
+---
+
+A **note** is a short message for the people at one location: about the location
+itself, or about one vendor, shelf or recipe there. Notes show only where people act
+(Pantry, Shopping, Cooking), never on a Settings page. Design:
+`docs/global/notes/2026-12-07-notes-design.md`, sections 10.2 to 10.7.
+
+## The notes button
+
+A note icon button in the page's top bar (row 1), before the settings link, so the
+settings link stays the last control of the row.
+
+| Who | Sees the button |
+|---|---|
+| a location participant or organizer (local mode: always) | always, to add the first note |
+| a location viewer | only when a note applies to the page |
+
+- Its name is **Notes**, or **Notes, new** when a shown note changed since this device
+  last opened it. On a Cooking recipe card it is a small button named
+  **Notes for (recipe name)**.
+- **The dot** is a small filled circle on the icon's corner. It is hidden from screen
+  readers; the button's name says "new" instead. It is per device (`localStorage`,
+  `notes-seen`). A note the person wrote never shows the dot.
+- `aria-expanded` says whether the panel is open; `aria-controls` names it while it is.
+- **The button toggles.** Pressing it again closes the panel. There is no separate close
+  button.
+
+## The notes panel
+
+- Closed when a page opens.
+- A region named **Notes** (on a recipe card: **Notes for Curry**). It has **no heading
+  row and no close button** (since 2026-12-09). Focus goes to the panel when it opens, and
+  back to the notes button when Escape closes it.
+- The **location note comes first**, then the narrower note of the page (the cart note,
+  a vendor, shelf or recipe note).
+- Each note shows its heading, the text as written (line breaks kept, long words wrap),
+  and who wrote it and when ("Ana, 3 hours ago"; local mode: "Updated 3 hours ago").
+- **The heading names the location**, as stored (no capital letters added): "Note for
+  My Home", "Note for Costco at My Home", "Note for items with no vendor at My Home". TW:
+  「My Home的便條」, 「在My Home給Costco的便條」. Never "here" (see
+  *Voice & Tone › Copy Guidelines*). Only while the app does not know the active
+  location yet, the heading leaves the location out ("Note for Costco").
+- A participant edits in place: ✎ (or **Add a note**), a text field with a counter, then
+  **Cancel** on the left and **Save** on the right. Escape is Cancel. 1000 characters at
+  most. An empty text clears the note. **No text explains editing** (since 2026-12-09):
+  the field and Save say it. The field keeps its name ("Add a note", "Edit note") for
+  screen readers only, and has no placeholder.
+
+### Where the panel opens
+
+**One rule: a panel opened from the top bar covers the content; a panel opened from the
+main area (a list item) pushes the content down.**
+
+| Opened from | Where it shows | The page under it |
+|---|---|---|
+| the top bar (Pantry list and group views, Shopping, a cart, Cooking) | right under row 1, over the page, full width. It does not push anything down | dimmed and **inert**: no click, no Tab, no screen reader cursor reaches it. A click on the dimmed part closes the panel. The person closes the panel to use the page again |
+| a list item (a Cooking recipe card) | right **below the card**, full width, in the list. It does not expand the items | pushed down, and still usable |
+
+- **No height limit of its own.** A panel is as tall as its notes. A top bar panel that
+  would pass the bottom of the screen stops there, and scrolls on its own.
+- The top bar row stays usable while a top bar panel is open: the notes button that closes
+  it is there, and so is the location switcher.
+- Closing drops an unsaved draft: Escape, the button and a click on the dimmed page all
+  close the panel.
+- Switching the location closes the panel, and a draft is dropped: a note typed for one
+  location is never saved at another.
+- A viewer reads only, and the panel says "You can read this note, but not change it."
+  The line does not show while the roles load.
+- When someone else changed the note while the person was typing, the save is refused,
+  the person's text stays in the field, and the panel shows the new note above it with
+  "Someone changed this note. Check it and save again."
+
+## The card mark
+
+A group card (Pantry group views) or a cart card (Shopping list) whose place has a note
+**at this location** shows a small note icon. A screen reader hears "Has a note": on a
+group card in the card's description, after the counts; on a cart card in its name. The
+"none" cards (No vendor, Unsorted, Not added to recipe) get it too.
+
+## The checkout confirm
+
+When the cart has a note, the checkout confirm shows it in a muted box (its own scroll
+above 8 lines) and a **Clear the note** checkbox, **unchecked**. The same note is also the
+Pantry vendor view's note, so keeping it is the safe default. When another person changes
+the note while the dialog is open, the dialog shows their note and the box unticks itself.
+
+## Delete confirms
+
+Deleting a location, vendor, shelf or recipe that a note is about adds "Its notes are
+deleted too." to the confirm. In cloud mode the app knows only the notes of locations it
+has read on this device, so it says this only when it found one.

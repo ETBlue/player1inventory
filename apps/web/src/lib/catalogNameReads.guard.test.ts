@@ -96,8 +96,19 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
   'components/location/LocationList/LocationList.tsx': {
-    name: 7,
+    name: 8,
     reason: 'location names',
+  },
+  // Notes plan PR 7: the author of a note is a person
+  'components/notes/NoteCard/NoteCard.tsx': {
+    name: 1,
+    reason: 'the name of the person who wrote the note',
+  },
+  // Follow-ups after #570: a note heading names its location
+  'components/notes/NoteHeading/NoteHeading.tsx': {
+    name: 1,
+    reason:
+      'activeLocation.name: a location name, shown as stored (no names map)',
   },
   'components/recipe/CookingControlBar/CookingControlBar.tsx': {
     name: 1,
@@ -145,6 +156,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'filter option names, built in lib/shelfUtils.ts',
   },
   'hooks/useActiveLocation.tsx': { name: 1, reason: 'location name' },
+  'hooks/useActiveLocationName.ts': {
+    name: 1,
+    reason: 'the active location name, for texts that name the location',
+  },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
   'lib/itemSettingsChange.ts': {
@@ -152,10 +167,15 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the location name of a stock conversion row',
   },
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
-  'routes/items/$id/stock.tsx': { name: 5, reason: 'location names' },
+  'routes/items/$id/stock.tsx': { name: 10, reason: 'location names' },
   'routes/settings/household/locations/$id.tsx': {
-    name: 4,
-    reason: 'location name (the heading, the name field, the danger zone)',
+    name: 5,
+    reason:
+      'location name (the heading, the name field, the danger zone, the no-access line)',
+  },
+  'routes/settings/household/locations/index.tsx': {
+    name: 1,
+    reason: 'location name (the failed delete toast)',
   },
   'routes/settings/household/members.tsx': {
     name: 2,

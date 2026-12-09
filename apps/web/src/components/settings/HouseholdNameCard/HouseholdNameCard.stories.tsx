@@ -14,6 +14,7 @@ import { HouseholdNameCard } from '.'
 function mocksFor(
   role: 'owner' | 'manager' | 'member',
   name = "ET's Household",
+  description: string | null = DESCRIPTION,
 ) {
   const mocks: NonNullable<MockedProviderProps['mocks']> = [
     {
@@ -24,6 +25,7 @@ function mocksFor(
             __typename: 'Household',
             id: 'household-1',
             name,
+            description,
             role,
             hasOwner: true,
             pendingTransfer: null,
@@ -35,6 +37,10 @@ function mocksFor(
   ]
   return mocks
 }
+
+// The household description (notes plan PR 6). Demo text.
+const DESCRIPTION =
+  'The flat on the 3rd floor. Spare keys are in the blue box by the door.'
 
 // 120 characters: 20 over the limit.
 const LONG_NAME = `${'Very Long Name '.repeat(7)}Household's Hou`
@@ -55,7 +61,8 @@ const meta: Meta<typeof HouseholdNameCard> = {
 export default meta
 type Story = StoryObj<typeof HouseholdNameCard>
 
-// The owner: a name field with Save. Save stays off until the name changes.
+// The owner: a name field and a Description field, with one Save. Save stays
+// off until one of them changes.
 export const Owner: Story = {
   decorators: [
     (Story) => (
@@ -67,11 +74,26 @@ export const Owner: Story = {
   beforeEach: cloudMode,
 }
 
-// A manager (a member looks the same): the name as text, and who can change it.
+// A manager (a member looks the same): the name as text, the description read
+// only, and who can change them.
 export const Manager: Story = {
   decorators: [
     (Story) => (
       <MockedProvider mocks={mocksFor('manager')}>
+        <Story />
+      </MockedProvider>
+    ),
+  ],
+  beforeEach: cloudMode,
+}
+
+// A member, and the household has no description. The name and the
+// Description show read only, the empty field too (design guide, *Patterns ›
+// Permissions and read-only*, *Read only, never hidden*).
+export const MemberNoDescription: Story = {
+  decorators: [
+    (Story) => (
+      <MockedProvider mocks={mocksFor('member', "ET's Household", null)}>
         <Story />
       </MockedProvider>
     ),
@@ -85,7 +107,7 @@ export const Manager: Story = {
 export const OwnerNameTooLong: Story = {
   decorators: [
     (Story) => (
-      <MockedProvider mocks={mocksFor('owner', LONG_NAME)}>
+      <MockedProvider mocks={mocksFor('owner', LONG_NAME, null)}>
         <Story />
       </MockedProvider>
     ),

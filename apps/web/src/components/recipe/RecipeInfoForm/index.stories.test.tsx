@@ -10,6 +10,10 @@ describe('RecipeInfoForm stories smoke tests', () => {
   it('Default renders name input', () => {
     render(<Default />)
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
+    // The description field (notes plan PR 6)
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+      'Serves four. Use the big pot.',
+    )
   })
 
   it('WithValidationError renders validation message', () => {

@@ -12,18 +12,14 @@ import { useHouseholdActivity } from '@/hooks/useHouseholdActivity'
 import { usePermissions } from '@/hooks/usePermissions'
 
 // The Activity page (households H6, task J.6; decisions T53, T54). Cloud
-// only. Owner and managers read the household's log, newest first, 50 rows
-// at a time. Anyone else gets FORBIDDEN from the server, and the page says
-// "Only the owner and managers can see the activity." with a link back.
+// only. Every household role reads the household's log, read only, newest
+// first, 50 rows at a time (since 2026-12-09, design guide *Read only, never
+// hidden*; owner and managers only until then).
 //
-// The sidebar and the mobile accordion list the page only for an owner or a
-// manager (`usePermissions().canReadActivity`). The server is the real
-// check: a member who opens the URL gets the no-access text. The page also
-// shows that text as soon as the household role is KNOWN to be below
-// manager, without waiting for the server: rows from an earlier manager
-// session can still be in the Apollo cache (it is stored in IndexedDB), and
-// `cache-and-network` would show them until the FORBIDDEN arrives, or for
-// good when the device is offline.
+// A FORBIDDEN answer still shows "Only the owner and managers can see the
+// activity." with a link back. That is what a server from before 2026-12-09
+// answers a member, for the few minutes while a release deploys: the page
+// then looks as it did before, and never breaks.
 export const Route = createFileRoute('/settings/household/activity')({
   component: ActivityRoute,
 })
@@ -62,8 +58,8 @@ export function ActivityPage() {
   // The CODE, not `isError`: a manager demoted in another tab keeps the old
   // rows in `data`, so `isError` stays false and only `errorCode` says
   // FORBIDDEN (`useHouseholdActivity`). The old rows are not shown then.
-  // A household role known to be below manager hides them too, before the
-  // server answers (see the top of this file).
+  // `canReadActivity` is true for every known role since 2026-12-09, so
+  // only the server's answer can say no access now.
   const noAccess =
     activity.errorCode === 'FORBIDDEN' || (roleKnown && !canReadActivity)
   if (noAccess) {

@@ -6,6 +6,7 @@ query GetTagTypes {
       lang
       value
     }
+    description
     color
   }
 }
@@ -18,6 +19,7 @@ query GetTags {
       lang
       value
     }
+    description
     typeId
     parentId
   }
@@ -31,6 +33,7 @@ query GetTagsByType($typeId: String!) {
       lang
       value
     }
+    description
     typeId
     parentId
   }
@@ -48,14 +51,15 @@ mutation CreateTagType($name: String!, $names: [LocalizedNameInput!], $color: St
   }
 }
 
-mutation UpdateTagType($id: ID!, $name: String, $names: [LocalizedNameInput!], $color: String) {
-  updateTagType(id: $id, name: $name, names: $names, color: $color) {
+mutation UpdateTagType($id: ID!, $name: String, $names: [LocalizedNameInput!], $color: String, $description: String) {
+  updateTagType(id: $id, name: $name, names: $names, color: $color, description: $description) {
     id
     name
     names {
       lang
       value
     }
+    description
     color
   }
 }
@@ -77,14 +81,15 @@ mutation CreateTag($name: String!, $names: [LocalizedNameInput!], $typeId: Strin
   }
 }
 
-mutation UpdateTag($id: ID!, $name: String, $names: [LocalizedNameInput!], $typeId: String, $parentId: String) {
-  updateTag(id: $id, name: $name, names: $names, typeId: $typeId, parentId: $parentId) {
+mutation UpdateTag($id: ID!, $name: String, $names: [LocalizedNameInput!], $typeId: String, $parentId: String, $description: String) {
+  updateTag(id: $id, name: $name, names: $names, typeId: $typeId, parentId: $parentId, description: $description) {
     id
     name
     names {
       lang
       value
     }
+    description
     typeId
     parentId
   }

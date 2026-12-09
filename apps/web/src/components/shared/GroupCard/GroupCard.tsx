@@ -25,6 +25,12 @@ interface GroupCardProps {
   totalTargetInPacks?: number
   totalRefillInPacks?: number
   nameClassName?: string
+  /**
+   * A mark after the name, such as `NoteMark` when the group has a note at
+   * this location (notes design 10.3). It is part of the button's
+   * description, so a screen reader says it after the counts.
+   */
+  mark?: React.ReactNode
 }
 
 export function GroupCard({
@@ -40,6 +46,7 @@ export function GroupCard({
   totalTargetInPacks = 0,
   totalRefillInPacks = 0,
   nameClassName = 'capitalize',
+  mark,
 }: GroupCardProps) {
   const { t } = useTranslation()
   const { defaultPackageUnit } = useUnitName()
@@ -52,6 +59,7 @@ export function GroupCard({
   const nameId = `${baseId}-name`
   const totalsId = `${baseId}-totals`
   const countsId = `${baseId}-counts`
+  const markId = `${baseId}-mark`
   const displayActiveCount = activeCount ?? itemCount
   // The group is grey ("inactive") only when NO item of it is active here.
   // A group of active items with no target (target 0) keeps its status
@@ -73,7 +81,9 @@ export function GroupCard({
         role="button"
         tabIndex={0}
         aria-labelledby={nameId}
-        aria-describedby={`${totalsId} ${countsId}`}
+        aria-describedby={
+          mark ? `${totalsId} ${countsId} ${markId}` : `${totalsId} ${countsId}`
+        }
         className="flex-1 p-0 min-w-0 space-y-1 cursor-pointer"
         onClick={onClick}
         onKeyDown={(e) => {
@@ -88,6 +98,11 @@ export function GroupCard({
           <CardTitle id={nameId} className={`flex-1 truncate ${nameClassName}`}>
             {name}
           </CardTitle>
+          {mark && (
+            <span id={markId} className="self-center">
+              {mark}
+            </span>
+          )}
           {/* The unit is a trailing bare word in the same muted metadata
               span, not a separate `opacity-75` pill — the pill failed WCAG AA
               contrast (see

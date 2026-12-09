@@ -133,6 +133,33 @@ describe('MemberList', () => {
   })
 
   // Households H5c task H.6, owner decision O28-A.
+  describe('e-mail addresses', () => {
+    it('shows each person’s e-mail as read-only text, and nothing for none', () => {
+      render(
+        <MemberList
+          members={[
+            {
+              userId: 'u1',
+              displayName: 'Olive',
+              role: 'owner',
+              isMe: false,
+              email: 'olive@example.com',
+            },
+            { userId: 'u2', displayName: 'Bob', role: 'member', isMe: true },
+          ]}
+          callerRole="member"
+          onSetRole={vi.fn()}
+          onRemove={vi.fn(async () => {})}
+          onLeave={vi.fn(async () => {})}
+        />,
+      )
+      const olive = screen.getByText('Olive').closest('li') as HTMLElement
+      expect(olive).toHaveTextContent('olive@example.com')
+      const bob = screen.getByText('Bob').closest('li') as HTMLElement
+      expect(bob).not.toHaveTextContent('@')
+    })
+  })
+
   describe('No location roles', () => {
     const members: MemberRow[] = [
       {
@@ -161,7 +188,7 @@ describe('MemberList', () => {
       { userId: 'u4', displayName: 'Ana', role: 'member', isMe: false },
     ]
 
-    function renderList(showLocationRoleMarks = false) {
+    function renderList(canGiveLocationRole = false) {
       render(
         <WithRouterContext>
           <MemberList
@@ -170,7 +197,7 @@ describe('MemberList', () => {
             onSetRole={vi.fn()}
             onRemove={vi.fn(async () => {})}
             onLeave={vi.fn(async () => {})}
-            showLocationRoleMarks={showLocationRoleMarks}
+            canGiveLocationRole={canGiveLocationRole}
           />
         </WithRouterContext>,
       )
@@ -199,10 +226,12 @@ describe('MemberList', () => {
       }
     })
 
-    it('shows no mark when the page does not ask for it', () => {
+    it('shows the mark but no link to a person who cannot give a role', () => {
+      // A household member: they read the mark too (design guide, *Read
+      // only, never hidden*, 2026-12-09), but cannot give a location role
       renderList()
-      expect(rowOf('mia lin')).toBeInTheDocument()
-      expect(screen.queryByText('No location roles')).toBeNull()
+      expect(rowOf('mia lin')).toHaveTextContent('No location roles')
+      expect(screen.getAllByText('No location roles')).toHaveLength(1)
       expect(screen.queryByRole('link')).toBeNull()
     })
   })
@@ -423,6 +452,29 @@ describe('MemberList', () => {
       expect(rowOf('Max')).not.toHaveTextContent('cannot leave')
     })
 
+    it.each([
+      'manager',
+      'member',
+    ] as const)('household %s sees the waiting offer, read only, with no Cancel', (callerRole) => {
+      // Since 2026-12-09 every household role reads the open offer (design
+      // guide, *Read only, never hidden*). Only the owner may cancel it, so
+      // the page passes `onCancelTransfer` to the owner only
+      render(
+        <MemberList
+          members={members.map((p) => ({ ...p, isMe: p.userId === 'u3' }))}
+          callerRole={callerRole}
+          onSetRole={vi.fn()}
+          onRemove={vi.fn(async () => {})}
+          onLeave={vi.fn(async () => {})}
+          pendingTransfer={{ toUserId: 'u2', toName: 'Max' }}
+        />,
+      )
+      expect(rowOf('Max')).toHaveTextContent('Waiting for Max to accept')
+      expect(
+        screen.queryByRole('button', { name: 'Cancel the offer to Max' }),
+      ).toBeNull()
+    })
+
     it('a manager sees no Transfer ownership and no owner note', () => {
       render(
         <MemberList
@@ -529,7 +581,7 @@ describe('MemberList', () => {
             onSetRole={vi.fn()}
             onRemove={vi.fn(async () => {})}
             onLeave={vi.fn(async () => {})}
-            showLocationRoleMarks
+            canGiveLocationRole
             onTransfer={vi.fn(async () => {})}
             onCancelTransfer={vi.fn(async () => {})}
             pendingTransfer={

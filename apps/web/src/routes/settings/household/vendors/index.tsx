@@ -2,6 +2,7 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -99,6 +100,9 @@ function VendorSettings() {
               key={vendor.id}
               vendor={vendor}
               itemCount={vendorCounts.get(vendor.id) ?? 0}
+              deleteNote={
+                <NotesDeletedToo target={{ kind: 'vendor', id: vendor.id }} />
+              }
               {...(canEditCatalog && {
                 onDelete: async () => {
                   await deleteVendor.mutateAsync(vendor.id)

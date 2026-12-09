@@ -429,12 +429,19 @@ const INVITE_WHERE: WhereSpec = {
 }
 
 // The keys of the Activity page's cursor (decision T54), and no other.
+// `locationId` since 2026-12-09: a household `member` reads only the entries
+// with no location or of a location where they hold a role (`null` or
+// `{ in }`). `AND` joins that filter with the cursor's `OR`; each `AND`
+// branch is checked with the same keys (the `or` kind checks an array of
+// where objects, which is also the shape of `AND`).
 const ACTIVITY_CURSOR: WhereSpec = {
   id: 'idCursor',
   householdId: 'in',
   createdAt: 'dateCompare',
+  locationId: 'nullableIn',
 }
-const ACTIVITY_WHERE: WhereSpec = { ...ACTIVITY_CURSOR, OR: { or: ACTIVITY_CURSOR } }
+const ACTIVITY_BRANCH: WhereSpec = { ...ACTIVITY_CURSOR, OR: { or: ACTIVITY_CURSOR } }
+const ACTIVITY_WHERE: WhereSpec = { ...ACTIVITY_BRANCH, AND: { or: ACTIVITY_BRANCH } }
 
 const ACTIVITY_ACTIONS: readonly string[] = Object.values(ActivityAction)
 
@@ -1005,6 +1012,10 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       if (filter === undefined) continue
       if (key === 'OR') {
         if (!(filter as Where[]).some((branch) => activityMatches(row, branch))) return false
+        continue
+      }
+      if (key === 'AND') {
+        if (!(filter as Where[]).every((branch) => activityMatches(row, branch))) return false
         continue
       }
       if (key === 'createdAt') {

@@ -22,7 +22,7 @@ describe('LocationPeopleList stories smoke tests', () => {
     ).toBeInTheDocument()
     expect(
       within(rowOf('oz')).getByRole('button', {
-        name: 'Remove oz from this location',
+        name: 'Remove oz from my Kitchen',
       }),
     ).toBeInTheDocument()
   })
@@ -54,7 +54,7 @@ describe('LocationPeopleList stories smoke tests', () => {
   it('Nobody says nobody has a role', () => {
     render(<Nobody />)
     expect(
-      screen.getByText('Nobody has a role at this location yet.'),
+      screen.getByText('Nobody has a role at my Kitchen yet.'),
     ).toBeInTheDocument()
   })
 })

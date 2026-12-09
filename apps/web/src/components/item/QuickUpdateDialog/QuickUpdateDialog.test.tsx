@@ -374,9 +374,7 @@ describe('QuickUpdateDialog — live preview of stock settings', () => {
     // Then the preview is still not grey, and the switch is still on
     expect(targetInput()).toHaveValue(0)
     expect(progressStatus()).toBe('ok')
-    expect(
-      screen.getByRole('switch', { name: 'Active at this location' }),
-    ).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Active at Home' })).toBeChecked()
   })
 
   it('user sees the progress bar re-scale to the edited target', async () => {
@@ -1019,7 +1017,7 @@ describe('QuickUpdateDialog — a non-consumable item', () => {
 // (`ActiveHereSwitch`). For a few hours that day it was a checkbox.
 describe('QuickUpdateDialog — the Active here switch', () => {
   const activeSwitch = () =>
-    screen.getByRole('switch', { name: 'Active at this location' })
+    screen.getByRole('switch', { name: 'Active at Home' })
 
   it('user sees the switch on for an active item and off for an inactive item with a target', () => {
     // Given an inactive item that keeps a target of 4
@@ -1045,7 +1043,7 @@ describe('QuickUpdateDialog — the Active here switch', () => {
     expect(activeSwitch()).not.toHaveAccessibleDescription()
     expect(
       screen.queryByText(
-        'Off: the item shows as inactive at this location. Its target and refill stay.',
+        'Off: the item shows as inactive at Home. Its target and refill stay.',
       ),
     ).not.toBeInTheDocument()
   })
@@ -1153,7 +1151,7 @@ describe('QuickUpdateDialog — the Active here switch', () => {
       ],
       ['Target', targetInput()],
       ['Refill below', refillInput()],
-      ['Active at this location', activeSwitch()],
+      ['Active at Home', activeSwitch()],
     ])
   })
 })
@@ -2377,7 +2375,7 @@ describe('QuickUpdateDialog — the editable confirm table', () => {
 
     // Then the garage row is text with the reason, and Apply is off
     expect(confirmRow('my Garage')).toEqual([
-      'my GarageYou can view this location, but not change it.',
+      'my GarageYou can view my Garage, but not change it.',
       '0.5 → 0',
       '3.5 → 4',
       '0.5 → 1',
@@ -2409,7 +2407,7 @@ describe('QuickUpdateDialog — the editable confirm table', () => {
     expect(confirmRow('my Garage')[0]).toBe(`my Garage${text}`)
     expect(
       within(confirmDialog()).queryByText(
-        'You can view this location, but not change it.',
+        'You can view my Garage, but not change it.',
       ),
     ).not.toBeInTheDocument()
     expect(applyButton()).toBeDisabled()

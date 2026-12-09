@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { VendorInfoForm } from '@/components/vendor/VendorInfoForm'
@@ -102,14 +103,18 @@ function VendorInfoTab() {
               dialogTitle={t('settings.vendors.deleteTitle')}
               buttonClassName="mt-4 w-full"
               dialogDescription={
-                affectedItemCount > 0
-                  ? t('settings.vendors.deleteWithItems', {
-                      name: displayName(vendor),
-                      count: affectedItemCount,
-                    })
-                  : t('settings.vendors.deleteNoItems', {
-                      name: displayName(vendor),
-                    })
+                <>
+                  {affectedItemCount > 0
+                    ? t('settings.vendors.deleteWithItems', {
+                        name: displayName(vendor),
+                        count: affectedItemCount,
+                      })
+                    : t('settings.vendors.deleteNoItems', {
+                        name: displayName(vendor),
+                      })}
+                  {/* Notes about this vendor go with it (notes design 10.6, G7) */}
+                  <NotesDeletedToo target={{ kind: 'vendor', id: vendor.id }} />
+                </>
               }
               onDelete={handleDelete}
             />

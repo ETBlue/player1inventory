@@ -87,10 +87,10 @@ describe('Settings accordion — the Activity card', () => {
     ).toHaveTextContent('Who changed what in this household')
   })
 
-  it('household member does not see Activity', async () => {
+  it('household member sees Activity too, since the log is read only for everyone', async () => {
     const { hrefs } = await householdLinks('cloud', 'member')
     expect(hrefs).toContain('/settings/household/members')
-    expect(hrefs).not.toContain('/settings/household/activity')
+    expect(hrefs).toContain('/settings/household/activity')
   })
 
   it('user in local mode does not see Activity', async () => {

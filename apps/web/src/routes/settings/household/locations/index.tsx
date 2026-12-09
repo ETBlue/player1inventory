@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -86,7 +87,9 @@ export function LocationSettingsPage() {
     deleteLocation.mutate(location.id, {
       onError: (err: unknown) => {
         if (err instanceof OfflineWriteError) return
-        toast.error(t('settings.locations.deleteError'))
+        toast.error(
+          t('settings.locations.deleteError', { location: location.name }),
+        )
       },
     })
   }
@@ -187,6 +190,9 @@ export function LocationSettingsPage() {
             // 2026-12-07 (owner request), so the rows have no Rename button.
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
+            deleteNote={(locationId) => (
+              <NotesDeletedToo target={{ kind: 'location', id: locationId }} />
+            )}
             onDelete={handleDelete}
           />
         )}

@@ -106,6 +106,8 @@ interface Server {
   peopleCalls: number
   /** Names saved by `UpdateLocation`, by location id (2026-12-07). */
   names: Record<string, string>
+  /** Descriptions, by location id (notes plan PR 6). */
+  descriptions: Record<string, string | null>
   /** `UpdateLocation` calls. */
   updateCalls: Record<string, unknown>[]
   /** When set, `UpdateLocation` is refused with this code. */
@@ -147,6 +149,7 @@ function locationRow(id: string, order: number) {
     __typename: 'Location' as const,
     id,
     name: server.names[id] ?? LOCATION_NAMES[id] ?? id,
+    description: server.descriptions[id] ?? null,
     order,
     myRole: roles[server.me] ?? null,
     hasOrganizer: Object.values(roles).includes('organizer'),
@@ -342,9 +345,11 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
           }
         const { id, input } = variables as {
           id: string
-          input: { name: string }
+          input: { name: string; description?: string | null }
         }
         server.names[id] = input.name
+        if ('description' in input)
+          server.descriptions[id] = input.description || null
         const ids = [KITCHEN, GARAGE]
         return {
           data: {
@@ -457,6 +462,7 @@ beforeEach(() => {
     removeAllCalls: [],
     peopleCalls: 0,
     names: {},
+    descriptions: {},
     updateCalls: [],
   }
 })
@@ -510,12 +516,12 @@ describe('location people page — who sees what', () => {
       within(page).queryByRole('button', { name: 'Add person' }),
     ).toBeNull()
     expect(within(page).queryByRole('button', { name: /^Rename/ })).toBeNull()
-    // And no name field and no Save: only an organizer renames
-    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
-    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+    // And the name is read only, with no Save: only an organizer renames
     expect(
-      within(page).queryByText(/already has a role at this location/),
-    ).toBeNull()
+      await within(page).findByRole('textbox', { name: 'Name' }),
+    ).toHaveAttribute('readonly')
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(within(page).queryByText(/already has a role at/)).toBeNull()
   })
 
   it('location organizer sees only participant and viewer as choices', async () => {
@@ -533,7 +539,7 @@ describe('location people page — who sees what', () => {
     // And the viewer's row has Remove
     expect(
       within(await rowOf('vic')).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     ).toBeInTheDocument()
     // And the participant's picker offers participant and viewer only
@@ -603,7 +609,7 @@ describe('location people page — who sees what', () => {
     expect(await within(page).findByText('No organizer')).toBeInTheDocument()
     expect(
       within(page).getByText(
-        'This location has no organizer. Only a household owner or manager can rename it or add people.',
+        'Garage has no organizer. Only a household owner or manager can rename it or add people.',
       ),
     ).toBeInTheDocument()
     // And no action sentence for a participant
@@ -658,7 +664,7 @@ describe('location people page — Add person', () => {
     const page = await main()
     expect(
       await within(page).findByText(
-        'Everyone in this household already has a role at this location.',
+        'Everyone in this household already has a role at my Kitchen.',
       ),
     ).toBeInTheDocument()
     expect(
@@ -726,7 +732,7 @@ describe('location people page — Remove and Leave', () => {
     const row = await rowOf('vic')
     await user.click(
       within(row).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     const confirm = await screen.findByRole('alertdialog')
@@ -739,7 +745,7 @@ describe('location people page — Remove and Leave', () => {
     expect(within(row).getByRole('status')).toHaveTextContent('Removing…')
     expect(
       within(row).queryByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     ).toBeNull()
     // And vic leaves the list; one remove was sent
@@ -764,7 +770,7 @@ describe('location people page — Remove and Leave', () => {
     delete server.roles[KITCHEN]?.['u-vic']
     await user.click(
       within(row).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     await user.click(
@@ -871,7 +877,9 @@ describe('location people page — states', () => {
     renderPage(KITCHEN)
     const page = await main()
     expect(
-      await within(page).findByText('You do not have access to this location.'),
+      await within(page).findByText(
+        'You do not have access to the location of this page.',
+      ),
     ).toBeInTheDocument()
     expect(
       within(page).getByRole('button', { name: 'Back to locations' }),
@@ -889,7 +897,9 @@ describe('location people page — states', () => {
     ).toBeInTheDocument()
     // Not the no-access text: this is not FORBIDDEN
     expect(
-      within(page).queryByText('You do not have access to this location.'),
+      within(page).queryByText(
+        'You do not have access to the location of this page.',
+      ),
     ).toBeNull()
 
     server.peopleFail = undefined
@@ -972,10 +982,14 @@ describe('location people page — review fixes', () => {
     // old rows next to the FORBIDDEN, so only `errorCode` can tell.
     const page = await main()
     expect(
-      await within(page).findByText('You do not have access to this location.'),
+      await within(page).findByText(
+        'You do not have access to the location of this page.',
+      ),
     ).toBeInTheDocument()
     expect(within(page).queryByText('vic')).toBeNull()
     expect(within(page).queryByText('oz Lin')).toBeNull()
+    // And no read-only name or description: no access is no access
+    expect(within(page).queryByRole('textbox')).toBeNull()
   })
 
   it('after a Remove, focus moves to the People heading', async () => {
@@ -985,7 +999,7 @@ describe('location people page — review fixes', () => {
     const row = await rowOf('vic')
     await user.click(
       within(row).getByRole('button', {
-        name: 'Remove vic from this location',
+        name: 'Remove vic from my Kitchen',
       }),
     )
     await user.click(
@@ -1033,7 +1047,9 @@ describe('location people page — review fixes', () => {
     server.me = 'u-max'
     renderPage(KITCHEN)
     const page = await main()
-    await within(page).findByText('You do not have access to this location.')
+    await within(page).findByText(
+      'You do not have access to the location of this page.',
+    )
     expect(
       within(page).getByRole('heading', { level: 1, name: 'Location' }),
     ).toBeInTheDocument()
@@ -1197,7 +1213,7 @@ describe('location page — the name', () => {
     expect(server.updateCalls).toHaveLength(1)
   })
 
-  it('household owner who is not an organizer sees the name, with no field and no Save', async () => {
+  it('household owner who is not an organizer sees the name read only, with no Save', async () => {
     // Given Olive, the household owner, with no role on the Kitchen: she
     // may open the page (O24-A), but the server asks `organizer` to rename
     server.me = 'u-olive'
@@ -1212,8 +1228,111 @@ describe('location page — the name', () => {
       }),
     ).toBeInTheDocument()
     await rowOf('vic')
-    // And there is no name field and no Save
-    expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
+    // And the name field shows read only (design guide, *Read only, never
+    // hidden*), with no Save
+    const name = within(page).getByRole('textbox', { name: 'Name' })
+    expect(name).toHaveValue('my Kitchen')
+    expect(name).toHaveAttribute('readonly')
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+})
+
+describe('location page — description (cloud)', () => {
+  it('location organizer can save a description with the name', async () => {
+    // Given Ola, an organizer of the Kitchen, with no description there
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+    const page = await main()
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Description' },
+      APP_LOAD_WAIT,
+    )
+    expect(field).not.toHaveAttribute('readonly')
+
+    // When she writes a description and presses Save
+    const user = userEvent.setup()
+    await user.type(field, 'Under the stairs')
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then ONE updateLocation sends the name and the description
+    await waitFor(() =>
+      expect(server.updateCalls).toEqual([
+        {
+          id: KITCHEN,
+          input: { name: 'my Kitchen', description: 'Under the stairs' },
+        },
+      ]),
+    )
+  })
+
+  it('location organizer who only renames sends no description', async () => {
+    server.me = 'u-ola'
+    server.descriptions[KITCHEN] = 'Under the stairs'
+    renderPage(KITCHEN)
+    const page = await main()
+    const name = await within(page).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+
+    const user = userEvent.setup()
+    await user.type(name, '!')
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(server.updateCalls).toEqual([
+        { id: KITCHEN, input: { name: 'my Kitchen!' } },
+      ]),
+    )
+  })
+
+  it('location participant sees the description read only, with no Save', async () => {
+    // Given Pia, a participant of the Kitchen, which has a description
+    server.me = 'u-pia'
+    server.descriptions[KITCHEN] = 'Under the stairs'
+    renderPage(KITCHEN)
+    const page = await main()
+
+    // Then the description shows, read only, with who can change it
+    const field = await within(page).findByRole(
+      'textbox',
+      { name: 'Description' },
+      APP_LOAD_WAIT,
+    )
+    expect(field).toHaveValue('Under the stairs')
+    expect(field).toHaveAttribute('readonly')
+    expect(
+      within(page).getByText(
+        'Only the people who can change the name can change this.',
+      ),
+    ).toBeInTheDocument()
+    // And the name field is read only, and there is no Save
+    expect(within(page).getByRole('textbox', { name: 'Name' })).toHaveAttribute(
+      'readonly',
+    )
+    expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+
+  it('location participant sees an empty description read only when there is none', async () => {
+    // Given Pia, a participant of the Kitchen, which has no description
+    server.me = 'u-pia'
+    renderPage(KITCHEN)
+    const page = await main()
+
+    // Then the name and the empty Description show, both read only: a
+    // read-only form shows every field (*Read only, never hidden*)
+    const name = await within(page).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+    expect(name).toHaveValue('my Kitchen')
+    expect(name).toHaveAttribute('readonly')
+    const field = within(page).getByRole('textbox', { name: 'Description' })
+    expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('readonly')
     expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
   })
 })

@@ -5,9 +5,10 @@
     "positiveNumber": "Must be greater than 0."
   },
   "common": {
+    "copy": "Copy",
     "headingEveryLocation": "{{heading}} (applies to every location)",
-    "headingAtLocation": "At {{location}} (only this location)",
-    "locationViewOnly": "You can view this location, but not change it.",
+    "headingAtLocation": "At {{location}} only",
+    "locationViewOnly": "You can view {{location}}, but not change it.",
     "loadingData": "Loading data…",
     "loading": "Loading…",
     "locationsReadFailed": "Could not load your locations, so this cannot be saved. Reload the page to try again.",
@@ -40,12 +41,12 @@
     "tags": "Tags",
     "relations": "Relations",
     "filters": "Filters",
-    "notStockedHere_one": "{{count}} not stocked at this location",
-    "notStockedHere_other": "{{count}} not stocked at this location",
+    "notStockedHere_one": "{{count}} not stocked at {{location}}",
+    "notStockedHere_other": "{{count}} not stocked at {{location}}",
     "notInThisList_one": "{{count}} not in this list",
     "notInThisList_other": "{{count}} not in this list",
     "expiresOn": "Expires on",
-    "expiresOnHint": "When the stock in this location expires",
+    "expiresOnHint": "When the stock at {{location}} expires",
     "refillWhenBelow": "Refill when below {{value}}",
     "notConsumable": "One of these items is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.",
     "templateSuggestions": "Suggested names",
@@ -66,7 +67,13 @@
     "addName": "Add {{name}}",
     "removeName": "Remove {{name}}",
     "addingName": "Adding {{name}}",
-    "removingName": "Removing {{name}}"
+    "removingName": "Removing {{name}}",
+    "description": "Description",
+    "descriptionPlaceholder": "What is it? Anything everyone should know",
+    "descriptionReadOnly": "Only the people who can change the name can change this.",
+    "textCount": "{{count}} / 1000",
+    "textTooLong": "At most 1000 characters. Please shorten it to save.",
+    "currentLocation": "your current location"
   },
   "shopping": {
     "title": "Shopping",
@@ -113,7 +120,8 @@
     },
     "checkoutDialog": {
       "title": "Complete shopping trip?",
-      "description": "Quantities will be updated based on your cart."
+      "description": "Quantities will be updated based on your cart.",
+      "clearNote": "Clear the note"
     },
     "log": {
       "purchasedAt": "purchased at {{vendor}}",
@@ -140,13 +148,13 @@
     },
     "recipe": {
       "itemCount": "{{count}} / {{total}} selected",
-      "availableHere": "{{count}} / {{total}} at this location",
+      "availableHere": "{{count}} / {{total}} at {{location}}",
       "emptyCount_one": "{{count}} empty",
       "emptyCount_other": "{{count}} empty",
       "lowStockCount_one": "{{count}} low stock",
       "lowStockCount_other": "{{count}} low stock",
       "noItems": "No items in this recipe.",
-      "unavailable": "Not stocked in this location",
+      "unavailable": "Not stocked at {{location}}",
       "collapseName": "Collapse {{name}}",
       "expandName": "Expand {{name}}",
       "decreaseServings": "Decrease servings",
@@ -225,8 +233,7 @@
     },
     "empty": {
       "title": "Your pantry is empty",
-      "description": "Come build your pantry!",
-      "createButton": "Create item"
+      "description": "Come build your pantry!"
     },
     "emptyFiltered": {
       "title": "No items match the current filters",
@@ -326,7 +333,7 @@
       "recipeAmounts_one": "The amounts in {{count}} recipe change too.",
       "recipeAmounts_other": "The amounts in {{count}} recipes change too.",
       "itemsHeading": "Items to change",
-      "changesAtLocation": "Changes at {{location}} (only this location)",
+      "changesAtLocation": "Changes at {{location}} only",
       "changesEveryLocation": "Changes for every location",
       "andMore_one": "and {{count}} more",
       "andMore_other": "and {{count}} more",
@@ -366,7 +373,7 @@
       "noResults": "No items found",
       "createOption": "Create \"{{name}}\"",
       "createButton": "Create \"{{name}}\"",
-      "alreadyStocked": "Already at this location",
+      "alreadyStocked": "Already at {{location}}",
       "alreadyStockedHere": "{{name}} is already in {{location}}.",
       "createFailed": "Could not create {{name}}. Please try again.",
       "infoHeading": "Item info",
@@ -473,10 +480,6 @@
         "label": "Wikidata URL",
         "placeholder": "https://www.wikidata.org/wiki/Q...",
         "invalid": "Enter a valid http(s):// URL, or leave empty."
-      },
-      "note": {
-        "label": "Note",
-        "placeholder": "Free-text notes or links"
       }
     },
     "form": {
@@ -528,8 +531,8 @@
         "hint": "Shows warning when about to expire"
       },
       "isActive": {
-        "label": "Active at this location",
-        "hint": "Off: the item shows as inactive at this location. Its target and refill stay."
+        "label": "Active at {{location}}",
+        "hint": "Off: the item shows as inactive at {{location}}. Its target and refill stay."
       },
       "targetQuantity": {
         "label": "Target Quantity",
@@ -620,11 +623,11 @@
         "currentHint": "Current location",
         "notCurrent": "Not current location",
         "viewing": "{{location}}: {{status}}",
-        "notStockedTitle": "Not stocked at this location",
+        "notStockedTitle": "Not stocked at {{location}}",
         "notStockedDescription": "{{name}} has no stock in {{location}} yet.",
-        "addToLocation": "Add to location",
+        "addToLocation": "Add to {{location}}",
         "addFailed": "Could not add {{name}} to {{location}}. Please try again.",
-        "removeFromLocation": "Remove from location",
+        "removeFromLocation": "Remove from {{location}}",
         "removeForbidden": "Only an organizer of {{location}} can remove {{name}} from it.",
         "removeFailed": "Could not remove {{name}} from {{location}}. Please try again."
       },
@@ -867,6 +870,9 @@
           "copied": "Token copied.",
           "copyFailed": "Could not copy. Select the token and copy it by hand.",
           "serverUrl": "Server URL",
+          "copyServerUrl": "Copy server URL",
+          "serverUrlCopied": "Server URL copied.",
+          "serverUrlCopyFailed": "Could not copy. Select the server URL and copy it by hand.",
           "commandLabel": "Claude Code command",
           "commandHelp": "Paste it in a terminal to add this server to Claude Code.",
           "copyCommand": "Copy command",
@@ -896,6 +902,10 @@
         "namePlaceholder": "e.g., Ingredient type, Storage method",
         "newButton": "New Tag Type",
         "editTitle": "Edit Tag Type",
+        "viewTitle": "Tag Type",
+        "viewButton": "View",
+        "viewLabel": "View {{name}}",
+        "editLabel": "Edit {{name}}",
         "deleteTitle": "Delete Tag Type?",
         "deleteWithTags_one": "We are about to delete \"{{name}}\" and its 1 associated tag, removing it from all assigned items.",
         "deleteWithTags_other": "We are about to delete \"{{name}}\" and its {{count}} associated tags, removing them from all assigned items.",
@@ -983,8 +993,8 @@
       "namePlaceholder": "Location name",
       "deleteLabel": "Delete {{name}}",
       "deleteTitle": "Delete \"{{name}}\"?",
-      "deleteDescription": "This location will be removed.",
-      "deleteError": "Could not delete this location. Please try again.",
+      "deleteDescription": "{{location}} will be removed.",
+      "deleteError": "Could not delete {{location}}. Please try again.",
       "reorderError": "The location list changed. Reloading it now. Try again.",
       "reorderFailed": "Could not save the new order. Please try again.",
       "defaultHint": "Default",
@@ -1005,21 +1015,22 @@
       },
       "people": {
         "title": "People",
-        "description": "People who have a role on this location",
+        "description": "People who have a role at {{location}}",
         "roleLabel": "Location role of {{name}}",
         "add": "Add person",
         "addPerson": "Person",
         "addRole": "Role",
-        "noOneToAdd": "Everyone in this household already has a role at this location.",
-        "nobody": "Nobody has a role at this location yet.",
-        "removeLabel": "Remove {{name}} from this location",
+        "noOneToAdd": "Everyone in this household already has a role at {{location}}.",
+        "nobody": "Nobody has a role at {{location}} yet.",
+        "removeLabel": "Remove {{name}} from {{location}}",
         "removeConfirm": "Remove {{name}} from {{location}}? They can no longer see its stock, carts or logs.",
         "leave": "Leave location",
         "leaveConfirm": "Leave {{location}}? You can no longer see its stock, carts or logs.",
         "leaveOnlyOrganizer": "You are its only organizer. After you leave, only a household owner or manager can rename it or add people.",
-        "noOrganizerNote": "This location has no organizer. Only a household owner or manager can rename it or add people.",
+        "noOrganizerNote": "{{location}} has no organizer. Only a household owner or manager can rename it or add people.",
         "noOrganizerAction": "Give someone the Organizer role.",
-        "noAccess": "You do not have access to this location.",
+        "noAccess": "You do not have access to {{location}}.",
+        "noAccessUnnamed": "You do not have access to the location of this page.",
         "back": "Back to locations",
         "leaving": "Leaving…",
         "removing": "Removing…",
@@ -1033,7 +1044,7 @@
       "danger": {
         "title": "Danger zone",
         "removeAll": "Remove all items",
-        "removeAllDescription": "Deletes this location's stock and the items in its carts. The location, its people, its logs and the catalog stay."
+        "removeAllDescription": "Deletes the stock at {{location}} and the items in its carts. The location, its people, its logs and the catalog stay."
       }
     },
     "shelves": {
@@ -1442,5 +1453,41 @@
     },
     "empty": "No match",
     "current": "(current)"
+  },
+  "notes": {
+    "button": "Notes",
+    "buttonNew": "Notes, new",
+    "buttonFor": "Notes for {{name}}",
+    "buttonForNew": "Notes for {{name}}, new",
+    "heading": "Notes",
+    "location": "Note for <location>{{location}}</location>",
+    "vendor": "Note for <name>{{vendor}}</name> at <location>{{location}}</location>",
+    "noVendor": "Note for items with no vendor at <location>{{location}}</location>",
+    "shelf": "Note for <name>{{shelf}}</name> at <location>{{location}}</location>",
+    "noShelf": "Note for unsorted items at <location>{{location}}</location>",
+    "recipe": "Note for <name>{{recipe}}</name> at <location>{{location}}</location>",
+    "noRecipe": "Note for items not in a recipe at <location>{{location}}</location>",
+    "unnamed": {
+      "location": "Location note",
+      "vendor": "Note for <name>{{vendor}}</name>",
+      "noVendor": "Note for items with no vendor",
+      "shelf": "Note for <name>{{shelf}}</name>",
+      "noShelf": "Note for unsorted items",
+      "recipe": "Note for <name>{{recipe}}</name>",
+      "noRecipe": "Note for items not in a recipe"
+    },
+    "byWhen": "{{name}}, <when>{{time}}</when>",
+    "when": "Updated <when>{{time}}</when>",
+    "deletedAccount": "a deleted account",
+    "add": "Add a note",
+    "edit": "Edit note",
+    "saved": "Note saved",
+    "cleared": "Note cleared",
+    "changed": "Someone changed this note. Check it and save again.",
+    "readOnly": "You can read this note, but not change it.",
+    "hasNote": "Has a note",
+    "deletedToo": "Its notes are deleted too.",
+    "count": "{{count}} / 1000",
+    "tooLong": "At most 1000 characters. Please shorten it to save."
   }
 }

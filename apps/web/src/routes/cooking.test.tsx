@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -18,12 +18,12 @@ import {
   updateRecipeLastCookedAt,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
-import { elementAt } from '@/test/narrow'
+import { defined, elementAt } from '@/test/narrow'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import { TagColor } from '@/types'
 
-const divider = () => screen.getByText(/not stocked at this location/i)
+const divider = () => screen.getByText(/not stocked at My Home/i)
 
 const isBefore = (a: Element, b: Element) =>
   !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -1243,6 +1243,39 @@ describe('Use (Cooking) Page', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('user typing with an IME does not open New recipe or clear the search', async () => {
+      // Given a recipe, and the search opened with 披薩 typed (no recipe has it)
+      await createRecipe({ name: 'Pasta Dinner' })
+      renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      const search = screen.getByPlaceholderText(/search recipes/i)
+      fireEvent.change(search, { target: { value: '披薩' } })
+      // Present first: Create shows, so a plain Enter would open the dialog
+      expect(
+        await screen.findByRole('button', { name: /^create$/i }),
+      ).toBeInTheDocument()
+
+      // When Enter comes while the IME composes (isComposing; Safari sends
+      // keyCode 229 instead): the Enter that picks the characters
+      fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+      fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+      // And Escape while the IME composes, which only cancels the composition
+      fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+
+      // Then no dialog opens, and the search text stays
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(search).toHaveValue('披薩')
+
+      // And a plain Enter after the composition still opens New recipe with
+      // the name (the positive control: the same locator, the same handler)
+      fireEvent.keyDown(search, { key: 'Enter' })
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    })
+
     it('user can filter recipes by title', async () => {
       // Given two recipes
       await createRecipe({ name: 'Pasta Dinner' })
@@ -1276,6 +1309,33 @@ describe('Use (Cooking) Page', () => {
           ),
         ).not.toBeInTheDocument()
       })
+    })
+
+    it('user sees the search match marked with the highlight token', async () => {
+      // Given a recipe, and a search for part of its name
+      await createRecipe({ name: 'Pasta Dinner' })
+      renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      await userEvent.type(
+        screen.getByPlaceholderText(/search recipes/i),
+        'pasta',
+      )
+
+      // Then the matched part is a <mark> coloured by the design tokens
+      // `--background-highlight`, not a Tailwind palette colour
+      const mark = await waitFor(() => {
+        const found = document.querySelector('mark')
+        expect(found).not.toBeNull()
+        return found as HTMLElement
+      })
+      expect(mark).toHaveTextContent('Pasta')
+      expect(mark).toHaveClass('bg-background-highlight')
+      // The browser draws <mark> text black; in dark mode that is dark on
+      // dark, so the text colour is a token too
+      expect(mark).toHaveClass('text-foreground-emphasized')
     })
 
     it('user can find a recipe by item name and see the item auto-expanded', async () => {
@@ -1912,11 +1972,69 @@ describe('Use (Cooking) Page', () => {
     // Then the unavailable item shows an "unavailable" note
     await waitFor(() => {
       expect(screen.getByText('Saffron')).toBeInTheDocument()
-      expect(
-        screen.getByText(/not stocked in this location/i),
-      ).toBeInTheDocument()
+      expect(screen.getByText(/not stocked at My Home/i)).toBeInTheDocument()
     })
     expect(router).toBeDefined()
+  })
+
+  it('user sees an unavailable recipe and an unavailable recipe item dimmed like an inactive pantry card', async () => {
+    // Given a recipe with one stocked item and one item stocked elsewhere,
+    // and a recipe whose only item is stocked elsewhere
+    const stocked = await makeItem('Flour', 1)
+    const elsewhere = await makeUnstockedItem('Saffron')
+    const truffle = await makeUnstockedItem('Truffle')
+    await createRecipe({
+      name: 'Pasta',
+      items: [
+        { itemId: stocked.id, defaultAmount: 2 },
+        { itemId: elsewhere.id, defaultAmount: 2 },
+      ],
+    })
+    await createRecipe({
+      name: 'Thai Curry',
+      items: [{ itemId: truffle.id, defaultAmount: 1 }],
+    })
+
+    renderPage()
+    const user = userEvent.setup()
+
+    // When the recipe with a stocked item is expanded
+    await user.click(
+      await screen.findByRole('button', { name: /Expand Pasta/i }),
+    )
+    await screen.findByText('Saffron')
+
+    // Then the unavailable item and the unavailable recipe card are dimmed
+    // the SAME way as an inactive Pantry card (owner rule 2026-12-10): one
+    // `opacity-muted` layer on the card's CONTENT, never on the card itself,
+    // so the card background stays. The item gets it from ItemCard, the
+    // same code as Pantry.
+    const dimmedLayers = (el: Element) => {
+      const layers: Element[] = []
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (/\bopacity-/.test(node.className)) layers.push(node)
+      }
+      return layers
+    }
+    const expectContentDimmed = (el: Element) => {
+      const layers = dimmedLayers(el)
+      // One layer only: a second one would stack (0.8 × 0.8)
+      expect(layers).toHaveLength(1)
+      const layer = defined(layers[0], 'the dimmed layer')
+      expect(layer).toHaveClass('opacity-muted')
+      // Inside the card, not the card: the card holds the background
+      expect(layer.className).not.toMatch(/\bbg-/)
+      expect(layer.closest('.bg-background-elevated')).not.toBeNull()
+    }
+    expectContentDimmed(screen.getByText('Saffron'))
+    expectContentDimmed(screen.getByLabelText('Thai Curry'))
+    expect(
+      screen.getByLabelText('Thai Curry').closest('[data-recipe-card]'),
+    ).not.toHaveClass('opacity-muted')
+
+    // And the stocked item and the recipe with stock are not dimmed
+    expect(dimmedLayers(screen.getByText('Flour'))).toHaveLength(0)
+    expect(dimmedLayers(screen.getByLabelText('Pasta'))).toHaveLength(0)
   })
 
   it('checking a recipe does not consume an unavailable item', async () => {
@@ -1995,7 +2113,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then the card reports 2 of the 3 items as stocked here
     await waitFor(() => {
-      expect(screen.getByText('2 / 3 at this location')).toBeInTheDocument()
+      expect(screen.getByText('2 / 3 at My Home')).toBeInTheDocument()
     })
   })
 
@@ -2016,7 +2134,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then the card reports none stocked here and its checkbox is disabled
     await waitFor(() => {
-      expect(screen.getByText('0 / 2 at this location')).toBeInTheDocument()
+      expect(screen.getByText('0 / 2 at My Home')).toBeInTheDocument()
     })
     expect(screen.getByLabelText('Thai Curry')).toBeDisabled()
 
@@ -2061,7 +2179,7 @@ describe('Use (Cooking) Page', () => {
     expect(describedBy).toBeTruthy()
     const description = document.getElementById(describedBy as string)
     expect(description).not.toBeNull()
-    expect(description).toHaveTextContent('0 / 2 at this location')
+    expect(description).toHaveTextContent('0 / 2 at My Home')
 
     // And each recipe carries its own description id
     const pastaDescribedBy = screen
@@ -2071,7 +2189,7 @@ describe('Use (Cooking) Page', () => {
     expect(pastaDescribedBy).not.toBe(describedBy)
     expect(
       document.getElementById(pastaDescribedBy as string),
-    ).toHaveTextContent('1 / 1 at this location')
+    ).toHaveTextContent('1 / 1 at My Home')
   })
 
   it('recipe card counts empty and low stock among the items stocked here', async () => {
@@ -2128,7 +2246,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then 5 of the 6 items are stocked here, with one empty and one low stock
     await waitFor(() => {
-      expect(screen.getByText('5 / 6 at this location')).toBeInTheDocument()
+      expect(screen.getByText('5 / 6 at My Home')).toBeInTheDocument()
     })
     expect(screen.getByText('1 empty')).toBeInTheDocument()
     expect(screen.getByText('1 low stock')).toBeInTheDocument()
@@ -2166,7 +2284,7 @@ describe('Use (Cooking) Page', () => {
     // remounted when it moves between sections, so an element captured earlier
     // can already be detached.
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('2 not stocked at this location'),
+      expect(divider()).toHaveTextContent('2 not stocked at My Home'),
     )
 
     // Then the two recipes stocked here sit above the divider...
@@ -2178,7 +2296,7 @@ describe('Use (Cooking) Page', () => {
     expect(isBefore(divider(), screen.getByLabelText('Ramen'))).toBe(true)
 
     // And the divider counts exactly the below-the-line recipes
-    expect(divider()).toHaveTextContent('2 not stocked at this location')
+    expect(divider()).toHaveTextContent('2 not stocked at My Home')
   })
 
   it('user sees no divider when every recipe has something stocked here', async () => {
@@ -2203,7 +2321,7 @@ describe('Use (Cooking) Page', () => {
     // divider is briefly present while the item query is still pending)
     await waitFor(() =>
       expect(
-        screen.queryByText(/not stocked at this location/i),
+        screen.queryByText(/not stocked at My Home/i),
       ).not.toBeInTheDocument(),
     )
   })
@@ -2235,7 +2353,7 @@ describe('Use (Cooking) Page', () => {
     // When the list is sorted by name ascending
     renderPageWithUrl('/cooking?sort=name&dir=asc')
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('2 not stocked at this location'),
+      expect(divider()).toHaveTextContent('2 not stocked at My Home'),
     )
 
     // Then each section is alphabetised on its own — the partition groups but
@@ -2279,7 +2397,7 @@ describe('Use (Cooking) Page', () => {
 
     renderPage()
     await waitFor(() =>
-      expect(divider()).toHaveTextContent('1 not stocked at this location'),
+      expect(divider()).toHaveTextContent('1 not stocked at My Home'),
     )
 
     // Then it sits below the divider...
@@ -2291,7 +2409,7 @@ describe('Use (Cooking) Page', () => {
     const describedBy = curry.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
     expect(document.getElementById(describedBy as string)).toHaveTextContent(
-      '0 / 2 at this location',
+      '0 / 2 at My Home',
     )
   })
 
@@ -2319,7 +2437,7 @@ describe('Use (Cooking) Page', () => {
 
     // Then only the availability clause is shown
     await waitFor(() => {
-      expect(screen.getByText('2 / 2 at this location')).toBeInTheDocument()
+      expect(screen.getByText('2 / 2 at My Home')).toBeInTheDocument()
     })
     expect(screen.queryByText(/empty/)).not.toBeInTheDocument()
     expect(screen.queryByText(/low stock/)).not.toBeInTheDocument()
@@ -2373,7 +2491,7 @@ describe('Use (Cooking) Page', () => {
       expect(await screen.findByText('Tea Leaves')).toBeInTheDocument()
       expect(screen.queryByText('Cup')).not.toBeInTheDocument()
       // And the counts leave the non-consumable item out
-      expect(screen.getByText('1 / 1 at this location')).toBeInTheDocument()
+      expect(screen.getByText('1 / 1 at My Home')).toBeInTheDocument()
     })
 
     it('user cooks a recipe with a non-consumable item and only the consumable item is used', async () => {
@@ -2431,7 +2549,7 @@ describe('Use (Cooking) Page', () => {
       // And the user has checked the recipe, with both items
       await user.click(await screen.findByLabelText('Tea'))
       await waitFor(() =>
-        expect(screen.getByText('2 / 2 at this location')).toBeInTheDocument(),
+        expect(screen.getByText('2 / 2 at My Home')).toBeInTheDocument(),
       )
 
       // When the Cup turns non-consumable (another tab, or a live update)
@@ -2440,7 +2558,7 @@ describe('Use (Cooking) Page', () => {
         await queryClient.invalidateQueries()
       })
       await waitFor(() =>
-        expect(screen.getByText('1 / 1 at this location')).toBeInTheDocument(),
+        expect(screen.getByText('1 / 1 at My Home')).toBeInTheDocument(),
       )
 
       // And the user confirms Done
@@ -2471,7 +2589,7 @@ describe('Use (Cooking) Page', () => {
       await waitFor(() => {
         expect(screen.getByLabelText('Table Setting')).toBeDisabled()
       })
-      expect(screen.getByText('0 / 0 at this location')).toBeInTheDocument()
+      expect(screen.getByText('0 / 0 at My Home')).toBeInTheDocument()
     })
   })
 })

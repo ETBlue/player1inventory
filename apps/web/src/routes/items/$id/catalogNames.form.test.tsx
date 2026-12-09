@@ -124,12 +124,12 @@ describe(
       expect(screen.getByRole('button', { name: SAVE })).toBeDisabled()
 
       // When the user changes only the note and saves
-      await user.type(screen.getByRole('textbox', { name: '備註' }), 'Low fat')
+      await user.type(screen.getByRole('textbox', { name: '說明' }), 'Low fat')
       await user.click(screen.getByRole('button', { name: SAVE }))
 
       // Then the note is saved and the name map has no TW name
       await waitFor(async () => {
-        expect((await getItem(item.id))?.note).toBe('Low fat')
+        expect((await getItem(item.id))?.description).toBe('Low fat')
       })
       expect((await getItem(item.id))?.names).toEqual({ en: 'Milk' })
     })

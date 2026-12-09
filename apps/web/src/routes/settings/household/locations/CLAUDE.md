@@ -137,7 +137,7 @@ the top bar*.
 | Save off | while the TRIMMED name equals the stored name, while the field is empty (it shows `validation.required` under it, named by `aria-describedby`), and while a save runs (a spinner) |
 | Save | `useUpdateLocation().mutateAsync({ id, updates: { name: trimmed } })`. Then the page stays. The heading shows the new name at once (`savedName`, kept until the list read again holds it). A failure: `showSaveError` (the usual toast; none offline), and the field keeps what was typed |
 | Back with a change | `useDetailLeaveGuard` + `UnsavedChangesDialog`, the same as the tag, vendor, recipe and shelf pages. The dialog's Save runs the same `save`, then goes Back |
-| who gets the field and Save | cloud: `isOrganizerAt(id)` (the server asks `organizer`), and not on the no-access screen. Everyone else sees the name in the heading only. Local: every location, the default "My Home" too |
+| who gets the field and Save | cloud: `isOrganizerAt(id)` (the server asks `organizer`), and not on the no-access screen. Everyone else sees the name field READ ONLY (`LocationNameField readOnly`) and no Save, since 2026-12-09 (design guide *Read only, never hidden*; the name was in the heading only before). The no-access screen shows no field (`showFields`). Local: every location, the default "My Home" too |
 | local mode | `LocalLocationPage`: the same frame with no people, no Leave, no danger zone. An id no location has redirects to the list. Until 2026-12-07 every local URL redirected to the list (decision T41) |
 
 Both modes share one frame, `LocationPageFrame` in `$id.tsx`. The local and the cloud
@@ -241,3 +241,14 @@ H6 task J.7).
   and 9 scan, light and dark, this page with No organizer, Add person, the Remove and Leave
   confirms, the name links on the list and the Members page's "No location roles" mark. Its
   tests 1 to 7 cover the page in two browsers on real SQL (see `e2e/CLAUDE.md`).
+
+### Description (notes plan PR 6)
+
+The location page has a Description field under `LocationNameField`. The top bar Save sends it
+in the same `updateLocation`, only when it changed (`updates.description`; blank clears). A
+person who cannot rename the location sees it read only, with
+`common.descriptionReadOnly`, the empty description too (since 2026-12-09; before, only when
+there was one). The Locations list shows it as a muted line under the name (and in
+the drag overlay). Tests: `$id.test.tsx` (*description (local mode)*), `$id.cloud.test.tsx`
+(*description (cloud)*: the organizer sends it with the name, a rename alone sends none, a
+participant reads it), `$id.stories.test.tsx` (`ParticipantView`).

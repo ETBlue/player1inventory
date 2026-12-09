@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { NoteMark } from '@/components/notes/NoteMark'
 import { VendorCartCard } from './VendorCartCard'
 
 const meta: Meta<typeof VendorCartCard> = {
@@ -68,6 +69,18 @@ export const WithoutInactiveCount: Story = {
     totalQuantity: 2,
     availableCount: 4,
     inactiveCount: 0,
+    onClick: () => {},
+  },
+}
+
+// A cart with a note at this location (notes design 10.3)
+export const WithNoteMark: Story = {
+  args: {
+    vendorName: 'Costco',
+    checkedCount: 0,
+    totalQuantity: 0,
+    availableCount: 4,
+    mark: <NoteMark />,
     onClick: () => {},
   },
 }

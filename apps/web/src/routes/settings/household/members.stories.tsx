@@ -5,6 +5,7 @@ import {
   GetHouseholdLocationsDocument,
   HouseholdInvitesDocument,
   type HouseholdInvitesQuery,
+  HouseholdMemberEmailsDocument,
   HouseholdMembersDocument,
   type HouseholdMembersQuery,
   type HouseholdRole,
@@ -113,6 +114,21 @@ function pageMocks(
         data: { householdMembers: members },
       },
     },
+    // Each person's e-mail, read only for every role (2026-12-09). Demo
+    // addresses only
+    {
+      request: { query: HouseholdMemberEmailsDocument },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: {
+        data: {
+          householdMembers: members.map((p) => ({
+            __typename: 'HouseholdPerson',
+            userId: p.userId,
+            email: `${p.userId.replace('u-', '')}@example.com`,
+          })),
+        },
+      },
+    },
     {
       request: { query: MyOwnershipOffersDocument },
       maxUsageCount: Number.POSITIVE_INFINITY,
@@ -218,6 +234,40 @@ export const OwnerSeesNoLocationRoles: Story = {
       path={PATH}
       householdRole="owner"
       mocks={pageMocks('u-olive', [], ['u-mia'])}
+    />
+  ),
+}
+
+/**
+ * A member, and Mona has no location role. Her row says "No location roles"
+ * to everyone (design guide, *Read only, never hidden*); only an owner or
+ * manager gets the link to give one.
+ */
+export const MemberSeesNoLocationRoles: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path={PATH}
+      householdRole="member"
+      mocks={pageMocks('u-mia', [], ['u-mona'])}
+    />
+  ),
+}
+
+/**
+ * A member, and the owner has offered the household to Mona. Since
+ * 2026-12-09 every role sees the waiting offer and each person's e-mail,
+ * read only; only the owner may cancel the offer (design guide, *Read only,
+ * never hidden*).
+ */
+export const MemberSeesWaitingOffer: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path={PATH}
+      householdRole="member"
+      ownership={{ pendingTransfer: storyOffer('transfer', 'u-mona', 'Mona') }}
+      mocks={pageMocks('u-mia', [])}
     />
   ),
 }

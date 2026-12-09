@@ -133,6 +133,16 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     ],
     // The sidebar's 🏠 entry reads the household name (`HouseholdLabel`).
     useGetHouseholdQuery: () => emptyQuery,
+    // The notes panel (notes plan PR 7) reads the location notes
+    useLocationNotesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationNoteMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
     usePantryDataQuery: () => mockUsePantryDataQuery(),
     useGetVendorsQuery: () => mockUseGetVendorsQuery(),
     useAllCartsQuery: () => mockUseAllCartsQuery(),
@@ -334,7 +344,7 @@ describe('Shopping index page — cloud mode', () => {
     const bodega = screen.getByText(/bodega/i)
 
     // And the divider counts exactly the one that sank
-    const divider = screen.getByText(/1 not stocked at this location/i)
+    const divider = screen.getByText(/1 not stocked at Cloud Kitchen/i)
 
     // And Costco is above it while Bodega is below
     expect(costco.compareDocumentPosition(divider)).toBe(

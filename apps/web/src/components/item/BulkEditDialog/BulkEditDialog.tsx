@@ -518,7 +518,9 @@ export function BulkEditDialog({
         variant="neutral-ghost"
         size="sm"
         onClick={() => reset(field)}
-        aria-label={t('pantry.bulkEdit.resetField', { field: t(labelKey) })}
+        aria-label={t('pantry.bulkEdit.resetField', {
+          field: t(labelKey, { location: access.locationName }),
+        })}
         disabled={isSaving}
       >
         {t('pantry.bulkEdit.reset')}
@@ -722,6 +724,7 @@ export function BulkEditDialog({
               <div className="flex items-center gap-2">
                 <ActiveHereSwitch
                   id={`${ids}-isActive`}
+                  locationName={access.locationName}
                   checked={draft.isActive ?? sameOf('isActive') ?? false}
                   onCheckedChange={(checked) => change('isActive', checked)}
                   mixed={mixedOf('isActive')}
@@ -974,9 +977,8 @@ export function BulkEditDialog({
                         lockedLocationIds={state.lockedLocationIds}
                         {...(state.lockedReason
                           ? {
-                              lockedNote: t(
+                              lockedNoteKey:
                                 CONVERSION_LOCK_NOTE_KEY[state.lockedReason],
-                              ),
                             }
                           : {})}
                       />
@@ -1025,7 +1027,9 @@ export function BulkEditDialog({
                       </SectionHeading>
                       <ul className="list-disc pl-5">
                         {atLocationChanged.map(([field, key]) => (
-                          <li key={field}>{t(key)}</li>
+                          <li key={field}>
+                            {t(key, { location: confirmLocationName })}
+                          </li>
                         ))}
                       </ul>
                       {amountChanged && (

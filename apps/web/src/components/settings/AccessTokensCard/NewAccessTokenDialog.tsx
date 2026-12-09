@@ -62,12 +62,14 @@ export interface NewAccessTokenDialogProps {
  * choice too, so the person always sees which household it reads. It starts
  * on the household the person acts in (`isActive`).
  *
- * Step 2, the token, shown ONCE: a read-only field, **Copy token** (`copyText`)
- * with a polite status line, the server URL an agent connects to, the
- * Claude Code command that adds the server (`claudeCodeCommand`) with its
- * own **Copy command** and status line, and **Done**. Only the status line
- * of the last copy shows, so the person knows which one was copied. Never
- * log the token.
+ * Step 2, the token, shown ONCE: a read-only field with **Copy** (named
+ * "Copy token"; `copyText`) in the same row, the server URL an agent connects
+ * to with **Copy** (named "Copy server URL") in its row, the Claude Code command that adds the
+ * server (`claudeCodeCommand`) with **Copy command** under it, and **Done**
+ * at the right of the footer (design guide, *Components › Dialog*). Each copy
+ * button has its own polite status line under its field. Only the status
+ * line of the last copy shows, so the person knows which one was copied.
+ * Never log the token.
  */
 export function NewAccessTokenDialog({
   onClose,
@@ -84,10 +86,11 @@ export function NewAccessTokenDialog({
   const [plainToken, setPlainToken] = useState<string | null>(null)
   // What was copied last, and whether it worked.
   const [copyState, setCopyState] = useState<{
-    what: 'token' | 'command'
+    what: 'token' | 'url' | 'command'
     ok: boolean
   } | null>(null)
   const tokenRef = useRef<HTMLInputElement>(null)
+  const urlRef = useRef<HTMLInputElement>(null)
   const commandRef = useRef<HTMLTextAreaElement>(null)
   const nameId = useId()
   const expiryId = useId()
@@ -137,6 +140,12 @@ export function NewAccessTokenDialog({
     setCopyState({ what: 'token', ok })
   }
 
+  async function handleCopyUrl() {
+    const ok = await copyText(serverUrl, { from: urlRef.current })
+    if (!ok) urlRef.current?.select()
+    setCopyState({ what: 'url', ok })
+  }
+
   async function handleCopyCommand() {
     if (!plainToken) return
     const command = claudeCodeCommand(serverUrl, plainToken)
@@ -164,14 +173,33 @@ export function NewAccessTokenDialog({
                   <Label htmlFor={tokenId}>
                     {t('settings.account.tokens.dialog.tokenLabel')}
                   </Label>
-                  <Input
-                    id={tokenId}
-                    ref={tokenRef}
-                    readOnly
-                    value={plainToken}
-                    className="font-mono text-xs"
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
+                  {/* The field and its Copy button share one row. The field
+                      shrinks (`min-w-0`) and the button does not, so the row
+                      fits at phone width. */}
+                  <div data-copy-row className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        id={tokenId}
+                        ref={tokenRef}
+                        readOnly
+                        value={plainToken}
+                        className="font-mono text-xs"
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="neutral-outline"
+                      className="shrink-0"
+                      // Visible "Copy": the row shows what is copied. The
+                      // name says it, so screen readers tell them apart.
+                      aria-label={t('settings.account.tokens.dialog.copy')}
+                      onClick={handleCopy}
+                    >
+                      <Copy />
+                      {t('common.copy')}
+                    </Button>
+                  </div>
                   {/* An `<output>` has the role `status`, so it is announced. */}
                   <output className="block text-sm empty:hidden">
                     {copyState?.what === 'token' &&
@@ -186,13 +214,40 @@ export function NewAccessTokenDialog({
                   <Label htmlFor={urlId}>
                     {t('settings.account.tokens.dialog.serverUrl')}
                   </Label>
-                  <Input
-                    id={urlId}
-                    readOnly
-                    value={serverUrl}
-                    className="font-mono text-xs"
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
+                  <div data-copy-row className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        id={urlId}
+                        ref={urlRef}
+                        readOnly
+                        value={serverUrl}
+                        className="font-mono text-xs"
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="neutral-outline"
+                      className="shrink-0"
+                      // Visible "Copy": the row shows what is copied. The
+                      // name says it, so screen readers tell them apart.
+                      aria-label={t(
+                        'settings.account.tokens.dialog.copyServerUrl',
+                      )}
+                      onClick={handleCopyUrl}
+                    >
+                      <Copy />
+                      {t('common.copy')}
+                    </Button>
+                  </div>
+                  <output className="block text-sm empty:hidden">
+                    {copyState?.what === 'url' &&
+                      t(
+                        copyState.ok
+                          ? 'settings.account.tokens.dialog.serverUrlCopied'
+                          : 'settings.account.tokens.dialog.serverUrlCopyFailed',
+                      )}
+                  </output>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor={commandId}>
@@ -239,13 +294,11 @@ export function NewAccessTokenDialog({
                 </div>
               </div>
             </DialogMain>
-            <DialogFooter>
-              <Button type="button" variant="neutral-outline" onClick={onClose}>
+            {/* One button that ends the dialog: on the right (design guide,
+             *Components › Dialog*). The copy buttons sit by their fields. */}
+            <DialogFooter className="justify-end">
+              <Button type="button" onClick={onClose}>
                 {t('common.done')}
-              </Button>
-              <Button type="button" onClick={handleCopy}>
-                <Copy />
-                {t('settings.account.tokens.dialog.copy')}
               </Button>
             </DialogFooter>
           </>

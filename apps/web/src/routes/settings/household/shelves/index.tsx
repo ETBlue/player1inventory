@@ -29,7 +29,9 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -121,15 +123,20 @@ function SortableShelfRow({
           <span aria-hidden="true" className="w-4" />
         )}
 
-        <CardTitle className="truncate">
-          <Link
-            to="/settings/household/shelves/$shelfId"
-            params={{ shelfId: shelf.id }}
-            className="font-medium capitalize hover:underline truncate"
-          >
-            {displayName(shelf)}
-          </Link>
-        </CardTitle>
+        {/* The name, then the description as a muted second line (notes
+            plan PR 6, design D7) */}
+        <div className="min-w-0">
+          <CardTitle className="truncate">
+            <Link
+              to="/settings/household/shelves/$shelfId"
+              params={{ shelfId: shelf.id }}
+              className="font-medium capitalize hover:underline truncate"
+            >
+              {displayName(shelf)}
+            </Link>
+          </CardTitle>
+          <DescriptionLine text={shelf.description} />
+        </div>
         <CardMetadata className="flex items-center gap-1">
           {shelf.type === 'filter' && (
             <SlidersVertical className="h-3 w-3 text-foreground-muted" />
@@ -160,7 +167,13 @@ function SortableShelfRow({
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
             })}
-            dialogDescription={t('settings.shelves.deleteDescription')}
+            dialogDescription={
+              <>
+                {t('settings.shelves.deleteDescription')}
+                {/* Notes about this shelf go with it (notes design 10.6, G7) */}
+                <NotesDeletedToo target={{ kind: 'shelf', id: shelf.id }} />
+              </>
+            }
             onDelete={onDelete}
           />
         )}
@@ -394,7 +407,7 @@ export function ShelfSettingsPage() {
       {/* Drag overlay */}
       <DragOverlay>
         {activeShelf && (
-          <div className="flex items-center gap-2 px-3 py-2 bg-background-surface border border-border rounded-md shadow-lg opacity-90">
+          <div className="flex items-center gap-2 px-3 py-2 bg-background-surface border border-border rounded-md shadow-lg opacity-dragging">
             <GripVertical className="h-4 w-4 text-foreground-muted" />
             <span className="text-sm font-medium capitalize">
               {displayName(activeShelf)}

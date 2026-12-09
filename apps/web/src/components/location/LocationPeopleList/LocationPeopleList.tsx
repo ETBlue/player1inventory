@@ -97,7 +97,7 @@ export function LocationPeopleList({
   if (people.length === 0) {
     return (
       <p className="px-4 py-2 text-sm text-foreground-muted">
-        {t('settings.locations.people.nobody')}
+        {t('settings.locations.people.nobody', { location: locationName })}
       </p>
     )
   }
@@ -160,6 +160,7 @@ export function LocationPeopleList({
                   buttonSize="icon"
                   buttonAriaLabel={t('settings.locations.people.removeLabel', {
                     name: person.displayName,
+                    location: locationName,
                   })}
                   dialogTitle={t('settings.household.members.remove')}
                   dialogDescription={t(

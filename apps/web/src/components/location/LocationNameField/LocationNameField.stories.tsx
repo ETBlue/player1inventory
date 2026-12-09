@@ -34,3 +34,12 @@ export const EmptyName: Story = {
 export const ChineseName: Story = {
   args: { value: '老家倉庫' },
 }
+
+/**
+ * For a person who may not rename the location (a participant, a viewer, a
+ * household owner with no role there): the name, read only, with no
+ * placeholder (design guide, *Read only, never hidden*).
+ */
+export const ReadOnly: Story = {
+  args: { value: 'my Garage', readOnly: true },
+}

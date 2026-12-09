@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './VendorCard.stories'
 
-const { Default, WithItemCount, WithNoItems, ReadOnly } =
+const { Default, WithItemCount, WithNoItems, ReadOnly, WithDescription } =
   composeStories(stories)
 
 describe('VendorCard stories smoke tests', () => {
@@ -32,5 +32,13 @@ describe('VendorCard stories smoke tests', () => {
   it('Default still has its Delete button (the control for ReadOnly)', () => {
     render(<Default />)
     expect(screen.getByRole('button', { name: /delete/i })).toBeInTheDocument()
+  })
+  it('WithDescription shows the description as one line', () => {
+    render(<WithDescription />)
+    expect(
+      screen.getByText(
+        'Bulk buys only. Bring the member card. Parking is behind the shop, next to the gas station.',
+      ),
+    ).toHaveClass('truncate')
   })
 })

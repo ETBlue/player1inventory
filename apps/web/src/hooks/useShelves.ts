@@ -19,6 +19,7 @@ import {
   useUpdateShelfMutation as useUpdateShelfMutationGql,
 } from '@/generated/graphql'
 import { namesVar, withNewNames } from '@/lib/catalogNameInput'
+import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeShelf } from '@/lib/deserialization'
 import type {
   ConsumableRule,
@@ -234,7 +235,8 @@ export function useUpdateShelfMutation() {
         // `null` for "All" (C6).
         filterConfig?: ReturnType<typeof toGqlFilterConfig>
         itemIds?: string[]
-      } = { id, ...namesVar(newNames) }
+        description?: string | null
+      } = { id, ...namesVar(newNames), ...descriptionVar(data) }
       if (data.name !== undefined) vars.name = data.name
       if (data.type !== undefined) vars.type = data.type
       if (data.order !== undefined) vars.order = data.order

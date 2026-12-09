@@ -12,6 +12,7 @@ import type React from 'react'
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -94,6 +95,10 @@ interface ItemCardProps {
   // rather than content, and are exactly the ones a partial gate misses.
   showStock?: boolean
   highlightedName?: React.ReactNode
+  // The item's description as a muted line under the name (notes plan PR 6,
+  // design D7, owner Q5). Only the four Settings Items tabs pass it; Pantry,
+  // Shopping and Cooking do not show descriptions (D9).
+  showDescription?: boolean
   // Select mode of a pantry list (bulk edit items, design B5): the checkbox
   // is named "Select {name}", a tap on the card body toggles it, and the
   // card is not a link. The quick edit button does not show. Pass
@@ -131,6 +136,7 @@ export function ItemCard({
   showTagSummary = true,
   showStock = true,
   highlightedName,
+  showDescription = false,
   selectMode = false,
 }: ItemCardProps) {
   const { t } = useTranslation()
@@ -315,7 +321,7 @@ export function ItemCard({
       <CardHeader
         className={cn(
           'flex flex-row items-start justify-between gap-2',
-          showsInactive ? 'opacity-80' : '',
+          showsInactive ? 'opacity-muted' : '',
         )}
       >
         {selectMode ? (
@@ -362,7 +368,9 @@ export function ItemCard({
           ></Button>
         )}
       </CardHeader>
-      <CardContent className={`mt-1 ${showsInactive ? 'opacity-80' : ''}`}>
+      {/* Outside the name link, so the link's name stays the item's */}
+      {showDescription && <DescriptionLine text={item.description} />}
+      <CardContent className={`mt-1 ${showsInactive ? 'opacity-muted' : ''}`}>
         <div className="flex items-center gap-1">
           {[
             // A non-consumable item shows no expiry (design, PR 2). Its

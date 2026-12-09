@@ -107,10 +107,12 @@ export interface ItemSettingsChangeTablesProps {
   // Locations the person may not write (C33, `lockedConversionLocations`).
   // Their rows are text with `common.locationViewOnly`, in any plan.
   lockedLocationIds?: string[]
-  // The note under a locked row. Default: `common.locationViewOnly`. The
+  // The i18n KEY of the note under a locked row (`CONVERSION_LOCK_NOTE_KEY`).
+  // It gets the row's location name as `location`. Default:
+  // `common.locationViewOnly` ("You can view My Home, but not change it."). The
   // caller passes another one while the roles load or failed to load
   // (`conversionEditState().lockedReason`).
-  lockedNote?: string
+  lockedNoteKey?: string
   readOnlyRows?: ReadOnlyConversionRow[]
 }
 
@@ -120,7 +122,7 @@ export function ItemSettingsChangeTables({
   onEditsChange,
   errors,
   lockedLocationIds,
-  lockedNote,
+  lockedNoteKey,
   readOnlyRows,
 }: ItemSettingsChangeTablesProps) {
   const { t } = useTranslation()
@@ -223,7 +225,9 @@ export function ItemSettingsChangeTables({
                 // A locked row is text, with the plan's values. A read-only
                 // row is text, with the values its caller gives.
                 const note = locked
-                  ? (lockedNote ?? t('common.locationViewOnly'))
+                  ? t(lockedNoteKey ?? 'common.locationViewOnly', {
+                      location: c.locationName,
+                    })
                   : readOnlyRow?.note
                 const after =
                   !locked && readOnlyRow ? readOnlyRow.after : c.after

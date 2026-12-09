@@ -1845,7 +1845,8 @@ socket). 5 tests:
 |---|---|
 | 7, desktop / 9, phone | the cart's **Vendor settings** gear opens `/settings/household/vendors/vendor-costco`; **Go back** there returns to the cart, not to the Vendors list (the page's fallback) |
 | 8, desktop / 10, phone | Cooking's **Manage recipes** gear opens `/settings/household/recipes`; the sidebar **Back** (desktop) or the list's **Go back** (phone) returns to Cooking, not to `/settings` (the list's fallback) |
-| 11, 320×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), the gear and Done are fully in the viewport, their tops within 4 px (one line), and the page does not scroll sideways |
+| 11, 320×640 and 390×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), Done, **Notes** and the gear are fully in the viewport, on one line (tops within 4 px), in that order on screen and in the Tab order, and the page does not scroll sideways. The Shopping list test checks the sort direction button, Notes, the gear |
+| Notes in the order (since 2026-12-10) | #570 put the Notes button right before the gear on the cart, Cooking and the Shopping list (on purpose: `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and Cooking*). These tests asked "Tab from Done goes to the gear", were not run by #570, and failed the release 2 gate. `expectGearLast(page, controls)` now takes the whole tail of the bar, gear last (bug doc `docs/global/bugs/2026-12-10-bug-release2-e2e.md`) |
 | 320×640 and 390×640, item tabs (since 2026-12-06) | on Milk's Tags, Vendors and Recipes tabs, with one badge pressed so Save is on, the gear is right of Save, on the same line, next after Save in the Tab order, and the page does not scroll sideways. With the gear moved back before Save it fails: `Expected: >= 307, Received: 236` at 320 px |
 
 **Tests 1 to 4 start on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
@@ -1879,7 +1880,7 @@ before):
 | 1 | change the package unit AND the packed amount, Update, the confirm is visible, Apply; after a reload the Info tab shows the new unit and `readStockAt` the new packed amount |
 | 2 | Cancel on the confirm writes nothing: the dialog still shows the typed unit (a present thing first), then the stored unit is read back unchanged |
 | 3 | Consumable off: the OTHER location's fractional target is rounded up too. Since 2026-12-02 (shelf plan, task E.5) the confirm shows Office's new Target and Refill as fields (`New target quantity at Office`, value 4), the active row as text with "Set in the quick edit." (`2.5 → 3`), and the test types 6 as Office's target; `readStockAt` reads 6 back |
-| 3b, cloud only | a location viewer (the owner demotes themself to `viewer` at Office with `setLocationRole`, through `makeGql`): Office's row is text with "You can view this location, but not change it.", Apply is off, and Rice and Office are read back unchanged. Shelf design C33 |
+| 3b, cloud only | a location viewer (the owner demotes themself to `viewer` at Office with `setLocationRole`, through `makeGql`): Office's row is text with "You can view {location}, but not change it.", Apply is off, and Rice and Office are read back unchanged. Shelf design C33 |
 | 4, cloud only | a household `member` (`addHouseholdMember` BEFORE `newUserContext` opens a page) sees the three settings read only, with the note |
 | 5 | the stepper on the Info tab (`+` once: `0.2` → `0.3`, Save, reload) and in the dialog (`−` once, Update, Apply, reload: `0.2`), then an item tracked in ml with 500 per bottle (`100` → `150`). Values are read back after a reload, so float noise would show |
 | 6 | typing `0.25` then `+` while the field has focus gives `0.35`; an emptied field then `+` gives `0.1` (in a real browser the field settles to 0 on blur first; jsdom does not do this). Also checks that the consume amount input lines up with its two buttons |
@@ -1997,7 +1998,7 @@ Every write is read back from the backend with `expect.poll`. 10 tests, 9 of the
 | 1 | Filters tab: a recipe shelf, choose Not consumable, the question (Cancel focused), Remove and continue; the stored rule is `notConsumable` with no `recipeIds`; the recipe badges are off with the note; the shelf page shows Cups, then Milk is absent |
 | 2 | a Not consumable shelf, search Mug, Add to shelf: "Mark as not consumable" checked, "It will be removed from 1 recipe…", the table rows in order (My Home `0.5 → 0`, Office `0.25 → 0`) with fields 3/1 and 2/0; Add; Mug is not consumable, Breakfast holds Milk only, My Home `[2, 0, 3, 1]`, Office `[1, 0, 2, 0]` |
 | 2b | the same, with Office's target typed as 4: Office's stored target is 4 |
-| 2c, cloud only | a household `manager` (a second user, `newUserContext`, added with `addHouseholdMember` BEFORE their page opens) who is only a `viewer` at Office: Office's row is text with "You can view this location, but not change it.", My Home has fields, Add is off, and nothing is written. **The only guard that `ShelfDetailView` passes `canEditLocation` and `locationRoles` to the dialog** |
+| 2c, cloud only | a household `manager` (a second user, `newUserContext`, added with `addHouseholdMember` BEFORE their page opens) who is only a `viewer` at Office: Office's row is text with "You can view {location}, but not change it.", My Home has fields, Add is off, and nothing is written. **The only guard that `ShelfDetailView` passes `canEditLocation` and `locationRoles` to the dialog** |
 | 3 | a Consumable + Breakfast shelf, search Cups: Add to shelf (not the #437 note); "Mark as consumable" and Breakfast picked; Add; Breakfast holds Cups and Cups is consumable. In `cloud` the first real-SQL run of decision C10's order (flag before the recipe check) from the UI |
 | 4 | a Not consumable shelf, search Flour: the Info tab note shows (a present thing first), and no button |
 | 5 | a Not consumable shelf, create "Plates" from the search: the stored item is not consumable, and it shows on the shelf |
@@ -2802,3 +2803,14 @@ Proved by mutation in `local`, each run as `entity-switcher.spec.ts:<line>`, res
 copy: no `replace` on the shelf switch (test 1), the tag switch drops the tab (test 3), the
 switch ignores unsaved changes (test 4), the search does not filter (test 5), the popover
 `w-96` (test 8): each red.
+
+## An empty Pantry has two "Add item" buttons — since 2026-12-09 (#584)
+
+The row 1 button and the empty state's button are both named "Add item" (加入品項 in TW).
+Both open the same empty Add Item dialog, so the same name is right. A raw
+`page.getByRole('button', { name: 'Add item' })` on an empty Pantry fails with
+`strict mode violation: … resolved to 2 elements`. Open the dialog with
+`new PantryPage(page).clickAddItem()`: it takes the row 1 button. Three specs still had the
+raw locator and failed the release 2 gate (bug doc
+`docs/global/bugs/2026-12-10-bug-release2-e2e.md`). `bulk-edit-items.spec.ts` keeps it,
+because its tests always seed items first.

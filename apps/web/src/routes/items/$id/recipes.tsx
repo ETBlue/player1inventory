@@ -167,7 +167,7 @@ function RecipesTab() {
               // 8A). A badge that cannot be pressed is not in the Tab order.
               tabIndex={canPress ? 0 : undefined}
               variant={isAssigned ? 'neutral' : 'neutral-outline'}
-              className={`${canPress ? 'cursor-pointer' : 'cursor-default'} ${canPress || isAssigned ? '' : 'opacity-50'} capitalize`}
+              className={`${canPress ? 'cursor-pointer' : 'cursor-default'} ${canPress || isAssigned ? '' : 'opacity-disabled'} capitalize`}
               onClick={() => toggleRecipe(recipe.id)}
               onKeyDown={
                 canPress

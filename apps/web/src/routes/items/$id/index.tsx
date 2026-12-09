@@ -77,7 +77,7 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
     estimatedDueDays: item.estimatedDueDays ?? '',
     names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
-    note: item.note ?? '',
+    description: item.description ?? '',
     packageUnitNames: rowUnitNames(item, 'packageUnit'),
     measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
@@ -119,7 +119,7 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
 type ItemInfoUpdatePayload = Omit<
   Partial<Item>,
   | 'wikidataUrl'
-  | 'note'
+  | 'description'
   | 'packageUnit'
   | 'measurementUnit'
   | 'amountPerPackage'
@@ -128,7 +128,7 @@ type ItemInfoUpdatePayload = Omit<
   | 'expirationMode'
 > & {
   wikidataUrl?: string | undefined
-  note?: string | undefined
+  description?: string | undefined
   packageUnit?: string | undefined
   measurementUnit?: string | undefined
   amountPerPackage?: number | undefined
@@ -172,7 +172,9 @@ function buildInfoUpdates(
   updates.wikidataUrl = values.wikidataUrl.trim()
     ? values.wikidataUrl.trim()
     : undefined
-  updates.note = values.note.trim() ? values.note : undefined
+  updates.description = values.description.trim()
+    ? values.description
+    : undefined
   updates.amountPerPackage = values.amountPerPackage
     ? Number(values.amountPerPackage)
     : undefined
@@ -527,7 +529,7 @@ function ItemInfoTab() {
               errors={editErrors}
               lockedLocationIds={lockedLocationIds}
               {...(lockedReason
-                ? { lockedNote: t(CONVERSION_LOCK_NOTE_KEY[lockedReason]) }
+                ? { lockedNoteKey: CONVERSION_LOCK_NOTE_KEY[lockedReason] }
                 : {})}
             />
           )}

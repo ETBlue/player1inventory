@@ -87,9 +87,22 @@ export function useRenameHousehold() {
   return {
     mutate: (
       name: string,
-      options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
+      options?: {
+        onSuccess?: () => void
+        onError?: (err: unknown) => void
+        // The household description (notes plan PR 5, D3). Absent keeps
+        // the stored one; null or blank clears it.
+        description?: string | null
+      },
     ) =>
-      rename({ variables: { name } }).then(
+      rename({
+        variables: {
+          name,
+          ...(options && 'description' in options
+            ? { description: options.description ?? null }
+            : {}),
+        },
+      }).then(
         () => options?.onSuccess?.(),
         (err) => {
           options?.onError?.(err)

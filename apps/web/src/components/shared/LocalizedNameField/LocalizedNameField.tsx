@@ -199,7 +199,16 @@ export const LocalizedNameField = forwardRef<
           readOnly={readOnly}
           disabled={disabled}
           autoFocus={autoFocus}
-          onKeyDown={onKeyDown}
+          onKeyDown={
+            onKeyDown &&
+            ((e) => {
+              // A key pressed while an IME composes is the IME's: its Enter
+              // picks the characters and must not save the dialog (New
+              // recipe, Add shelf). Safari sends keyCode 229 instead
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              onKeyDown(e)
+            })
+          }
           aria-required={missing || undefined}
           aria-invalid={shownError !== undefined || undefined}
           className={cn(

@@ -380,7 +380,7 @@ describe('householdMembers', () => {
     ])
   })
 
-  it('the list reads names only, never an e-mail address (O13-A)', async () => {
+  it('the list reads no e-mail address when the query does not ask for one', async () => {
     const findMany = vi.spyOn(prisma.user, 'findMany')
 
     const res = await run(MEMBERS, {}, OWEN)
@@ -392,13 +392,32 @@ describe('householdMembers', () => {
     }
   })
 
-  it('HouseholdPerson has no e-mail field at all, so no role can read one', async () => {
-    const res = await run(`query { __type(name: "HouseholdPerson") { fields { name } } }`, {}, BEA)
-    const type = res.data?.__type as { fields: { name: string }[] } | null
-    expect(type?.fields.map((f) => f.name).sort()).toEqual(
-      // `hasLocationRole` since households H5c task H.2 (decision T40).
-      ['displayName', 'hasLocationRole', 'isMe', 'joinedAt', 'role', 'userId'].sort(),
-    )
+  it('household member can read every person’s e-mail address, read only', async () => {
+    // Since 2026-12-09 (design guide, *Read only, never hidden*; replaces
+    // O13-A's "no e-mail"). The web asks for it in its own query document,
+    // so an older server that has no `email` field fails only that query
+    const res = await run(`query { householdMembers { userId email } }`, {}, BEA)
+
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.householdMembers).toEqual([
+      { userId: OWEN, email: `${OWEN}@example.com` },
+      { userId: MAX, email: `${MAX}@example.com` },
+      { userId: MIA, email: `${MIA}@example.com` },
+      { userId: BEA, email: `${BEA}@example.com` },
+      { userId: BOB, email: `${BOB}@example.com` },
+    ])
+  })
+
+  it('a person with no e-mail address gets null, not an empty text', async () => {
+    world.users.reset([
+      user(OWEN, 'Owen', 'hh_h'),
+      user(MIA, 'Mia', 'hh_h'),
+      user(MAX, 'Max', null),
+      user(BEA, 'Bea', 'hh_h'),
+      { ...user(BOB, 'Bob', null), email: null },
+    ])
+    const res = await run(`query { householdMembers { userId email } }`, {}, OWEN)
+    expect(res.data?.householdMembers).toContainEqual({ userId: BOB, email: null })
   })
 
   it('a person in no household gets NO_HOUSEHOLD', async () => {

@@ -25,7 +25,7 @@ const cardsInDomOrder = () =>
         ?.textContent ?? '',
   )
 
-const divider = () => screen.getByText(/not stocked at this location/i)
+const divider = () => screen.getByText(/not stocked at My Home/i)
 
 const isBefore = (a: Element, b: Element) =>
   !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -153,7 +153,7 @@ describe('ShelfGroupView location partition', APP_TEST_TIMEOUT, () => {
     ).toBe(true)
 
     // And the divider counts exactly the below-the-line groups
-    expect(divider()).toHaveTextContent('2 not stocked at this location')
+    expect(divider()).toHaveTextContent('2 not stocked at My Home')
 
     // And the `order` sort still holds within each section
     expect(cardsInDomOrder()).toEqual([
@@ -189,7 +189,7 @@ describe('ShelfGroupView location partition', APP_TEST_TIMEOUT, () => {
 
     // Then nothing sinks and no divider is rendered
     expect(
-      screen.queryByText(/not stocked at this location/i),
+      screen.queryByText(/not stocked at My Home/i),
     ).not.toBeInTheDocument()
   })
 
@@ -253,7 +253,7 @@ describe('ShelfGroupView location partition', APP_TEST_TIMEOUT, () => {
 
     const unsorted = screen.getByRole('button', { name: 'Unsorted' })
     expect(isBefore(divider(), unsorted)).toBe(true)
-    expect(divider()).toHaveTextContent('1 not stocked at this location')
+    expect(divider()).toHaveTextContent('1 not stocked at My Home')
   })
 
   it('user sees an item turned off here add its stock but not its target to a shelf card', async () => {

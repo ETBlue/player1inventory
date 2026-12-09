@@ -1,4 +1,5 @@
 import { ChevronRight, Store } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader, CardMetadata, CardTitle } from '@/components/ui/card'
@@ -11,6 +12,11 @@ interface VendorCartCardProps {
   totalQuantity: number
   availableCount: number
   inactiveCount?: number
+  /**
+   * A mark before the chevron, such as `NoteMark` when the cart has a note at
+   * this location (notes design 10.3). Its text joins the card's name.
+   */
+  mark?: ReactNode
   onClick: () => void
 }
 
@@ -21,6 +27,7 @@ export function VendorCartCard({
   totalQuantity,
   availableCount,
   inactiveCount = 0,
+  mark,
   onClick,
 }: VendorCartCardProps) {
   const { t } = useTranslation()
@@ -63,6 +70,7 @@ export function VendorCartCard({
         </CardMetadata>
       </CardHeader>
       <div className="flex items-center gap-2">
+        {mark}
         {totalQuantity > 0 && (
           <Badge variant="neutral-outline">
             {t('shopping.cartCard.packsChecked', {

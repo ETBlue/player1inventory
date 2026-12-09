@@ -5,9 +5,10 @@
     "positiveNumber": "必須大於 0。"
   },
   "common": {
+    "copy": "複製",
     "headingEveryLocation": "{{heading}}（套用到所有據點）",
-    "headingAtLocation": "在{{location}}（只套用到此據點）",
-    "locationViewOnly": "你只能檢視這個據點，不能修改。",
+    "headingAtLocation": "只套用到{{location}}",
+    "locationViewOnly": "你只能檢視{{location}}，不能修改。",
     "loadingData": "正在讀取資料…",
     "loading": "正在載入…",
     "locationsReadFailed": "無法讀取你的據點，所以無法儲存。請重新整理頁面再試一次。",
@@ -40,12 +41,12 @@
     "tags": "標籤",
     "relations": "關聯",
     "filters": "篩選條件",
-    "notStockedHere_one": "此據點無庫存的 {{count}} 項",
-    "notStockedHere_other": "此據點無庫存的 {{count}} 項",
+    "notStockedHere_one": "{{location}}無庫存的 {{count}} 項",
+    "notStockedHere_other": "{{location}}無庫存的 {{count}} 項",
     "notInThisList_one": "不在此清單的 {{count}} 項",
     "notInThisList_other": "不在此清單的 {{count}} 項",
     "expiresOn": "到期日",
-    "expiresOnHint": "這個據點的庫存到期時間",
+    "expiresOnHint": "{{location}}的庫存到期時間",
     "refillWhenBelow": "低於 {{value}} 時補貨",
     "notConsumable": "其中有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
     "templateSuggestions": "建議名稱",
@@ -66,7 +67,13 @@
     "addName": "加入 {{name}}",
     "removeName": "移除 {{name}}",
     "addingName": "正在加入 {{name}}",
-    "removingName": "正在移除 {{name}}"
+    "removingName": "正在移除 {{name}}",
+    "description": "說明",
+    "descriptionPlaceholder": "這是什麼？大家應該知道的事",
+    "descriptionReadOnly": "只有能修改名稱的人可以修改這段說明。",
+    "textCount": "{{count}} / 1000",
+    "textTooLong": "最多 1000 個字，請縮短後再儲存。",
+    "currentLocation": "你目前的據點"
   },
   "shopping": {
     "title": "購物",
@@ -113,7 +120,8 @@
     },
     "checkoutDialog": {
       "title": "完成購物？",
-      "description": "完成購物後，會更新各品項的庫存數量。"
+      "description": "完成購物後，會更新各品項的庫存數量。",
+      "clearNote": "清除便條"
     },
     "log": {
       "purchasedAt": "在 {{vendor}} 買的",
@@ -140,13 +148,13 @@
     },
     "recipe": {
       "itemCount": "{{count}} / {{total}} 項已勾選",
-      "availableHere": "此據點有 {{count}} / {{total}} 項",
+      "availableHere": "{{location}}有 {{count}} / {{total}} 項",
       "emptyCount_one": "{{count}} 項用罄",
       "emptyCount_other": "{{count}} 項用罄",
       "lowStockCount_one": "{{count}} 項偏低",
       "lowStockCount_other": "{{count}} 項偏低",
       "noItems": "食譜裡還沒有任何品項喔。",
-      "unavailable": "此據點未庫存",
+      "unavailable": "{{location}}未庫存",
       "collapseName": "收合 {{name}}",
       "expandName": "展開 {{name}}",
       "decreaseServings": "減少份數",
@@ -225,8 +233,7 @@
     },
     "empty": {
       "title": "尚未建立物資清單",
-      "description": "趕快來打造你的儲藏室吧",
-      "createButton": "新增品項"
+      "description": "趕快來打造你的儲藏室吧"
     },
     "emptyFiltered": {
       "title": "沒有符合篩選條件的品項",
@@ -326,7 +333,7 @@
       "recipeAmounts_one": "{{count}} 個食譜裡的數量也會變更。",
       "recipeAmounts_other": "{{count}} 個食譜裡的數量也會變更。",
       "itemsHeading": "要變更的品項",
-      "changesAtLocation": "在{{location}}的變更（只套用到此據點）",
+      "changesAtLocation": "只套用到{{location}}的變更",
       "changesEveryLocation": "在所有據點的變更",
       "andMore_one": "還有 {{count}} 個",
       "andMore_other": "還有 {{count}} 個",
@@ -366,7 +373,7 @@
       "noResults": "找不到品項",
       "createOption": "建立「{{name}}」",
       "createButton": "建立「{{name}}」",
-      "alreadyStocked": "已在此據點",
+      "alreadyStocked": "已在{{location}}",
       "alreadyStockedHere": "「{{name}}」已在「{{location}}」中。",
       "createFailed": "無法建立「{{name}}」，請再試一次。",
       "infoHeading": "品項資訊",
@@ -473,10 +480,6 @@
         "label": "Wikidata 網址",
         "placeholder": "https://www.wikidata.org/wiki/Q...",
         "invalid": "請輸入有效的 http(s):// 網址，或留空。"
-      },
-      "note": {
-        "label": "備註",
-        "placeholder": "自由輸入備註或連結"
       }
     },
     "form": {
@@ -528,8 +531,8 @@
         "hint": "即將到期時顯示警示"
       },
       "isActive": {
-        "label": "在此據點使用中",
-        "hint": "關閉後，這個品項在這個據點會顯示為暫時沒在用。目標數量和補貨點都會保留。"
+        "label": "在{{location}}使用中",
+        "hint": "關閉後，這個品項在{{location}}會顯示為暫時沒在用。目標數量和補貨點都會保留。"
       },
       "targetQuantity": {
         "label": "目標數量",
@@ -620,12 +623,12 @@
         "currentHint": "目前所在據點",
         "notCurrent": "非目前所在據點",
         "viewing": "{{location}}：{{status}}",
-        "notStockedTitle": "這個據點還沒有庫存",
+        "notStockedTitle": "{{location}}還沒有庫存",
         "notStockedDescription": "{{name}} 尚未在 {{location}} 建立庫存。",
-        "addToLocation": "加入這個據點",
+        "addToLocation": "加入{{location}}",
         "addFailed": "無法將 {{name}} 加入 {{location}}，請再試一次。",
-        "removeFromLocation": "從這個據點移除",
-        "removeForbidden": "只有{{location}}的據點王可以把{{name}}移出這個據點。",
+        "removeFromLocation": "從{{location}}移除",
+        "removeForbidden": "只有{{location}}的據點王可以把{{name}}從{{location}}移除。",
         "removeFailed": "無法把{{name}}移出{{location}}，請再試一次。"
       },
       "removeLocationDialog": {
@@ -867,6 +870,9 @@
           "copied": "已複製權杖。",
           "copyFailed": "無法複製，請選取權杖後手動複製。",
           "serverUrl": "伺服器網址",
+          "copyServerUrl": "複製伺服器網址",
+          "serverUrlCopied": "已複製伺服器網址。",
+          "serverUrlCopyFailed": "無法複製，請選取伺服器網址後手動複製。",
           "commandLabel": "Claude Code 指令",
           "commandHelp": "在終端機貼上這行指令，就能把這個伺服器加入 Claude Code。",
           "copyCommand": "複製指令",
@@ -896,6 +902,10 @@
         "namePlaceholder": "例：食材類別、保存方式",
         "newButton": "新增標籤類型",
         "editTitle": "編輯標籤類型",
+        "viewTitle": "標籤類型",
+        "viewButton": "檢視",
+        "viewLabel": "檢視{{name}}",
+        "editLabel": "編輯{{name}}",
         "deleteTitle": "刪除標籤類型？",
         "deleteWithTags_one": "即將刪除「{{name}}」與底下的 {{count}} 個標籤，並移除標籤與品項的關聯。",
         "deleteWithTags_other": "即將刪除「{{name}}」與底下的 {{count}} 個標籤，並移除標籤與品項的關聯。",
@@ -983,8 +993,8 @@
       "namePlaceholder": "據點名稱",
       "deleteLabel": "刪除 {{name}}",
       "deleteTitle": "刪除「{{name}}」？",
-      "deleteDescription": "將會移除這個據點。",
-      "deleteError": "無法刪除這個據點，請再試一次。",
+      "deleteDescription": "將會移除{{location}}。",
+      "deleteError": "無法刪除{{location}}，請再試一次。",
       "reorderError": "據點清單有變動，正在重新載入，請再試一次。",
       "reorderFailed": "無法儲存新的順序，請再試一次。",
       "defaultHint": "預設",
@@ -1005,21 +1015,22 @@
       },
       "people": {
         "title": "人員",
-        "description": "在這個據點有角色的人",
+        "description": "在{{location}}有角色的人",
         "roleLabel": "{{name}} 的據點角色",
         "add": "新增人員",
         "addPerson": "人員",
         "addRole": "角色",
-        "noOneToAdd": "家庭裡的每個人在這個據點都已經有角色了。",
-        "nobody": "這個據點還沒有任何人有角色。",
-        "removeLabel": "把 {{name}} 移出這個據點",
-        "removeConfirm": "要把 {{name}} 移出{{location}}嗎？對方將無法再看到這個據點的庫存、購物車和紀錄。",
+        "noOneToAdd": "家庭裡的每個人在{{location}}都已經有角色了。",
+        "nobody": "{{location}}還沒有任何人有角色。",
+        "removeLabel": "把 {{name}} 移出{{location}}",
+        "removeConfirm": "要把 {{name}} 移出{{location}}嗎？對方將無法再看到{{location}}的庫存、購物車和紀錄。",
         "leave": "離開據點",
-        "leaveConfirm": "要離開{{location}}嗎？你將無法再看到這個據點的庫存、購物車和紀錄。",
-        "leaveOnlyOrganizer": "你是這個據點唯一的據點王。你離開之後，只有家庭的擁有者或管理者可以重新命名這個據點或新增人員。",
-        "noOrganizerNote": "這個據點沒有據點王。只有家庭的擁有者或管理者可以重新命名這個據點或新增人員。",
+        "leaveConfirm": "要離開{{location}}嗎？你將無法再看到{{location}}的庫存、購物車和紀錄。",
+        "leaveOnlyOrganizer": "你是{{location}}唯一的據點王。你離開之後，只有家庭的擁有者或管理者可以重新命名它或新增人員。",
+        "noOrganizerNote": "{{location}}沒有據點王。只有家庭的擁有者或管理者可以重新命名它或新增人員。",
         "noOrganizerAction": "請把據點王的角色交給某個人。",
-        "noAccess": "你沒有這個據點的權限。",
+        "noAccess": "你沒有{{location}}的權限。",
+        "noAccessUnnamed": "你沒有這個頁面所屬據點的權限。",
         "back": "回到據點列表",
         "leaving": "離開中…",
         "removing": "移除中…",
@@ -1033,7 +1044,7 @@
       "danger": {
         "title": "危險區域",
         "removeAll": "移除所有物品",
-        "removeAllDescription": "刪除這個據點的庫存和購物車裡的物品。據點、人員、紀錄和目錄會保留。"
+        "removeAllDescription": "刪除{{location}}的庫存和購物車裡的物品。據點、人員、紀錄和目錄會保留。"
       }
     },
     "shelves": {
@@ -1442,5 +1453,41 @@
     },
     "empty": "沒有符合的項目",
     "current": "（目前）"
+  },
+  "notes": {
+    "button": "便條",
+    "buttonNew": "便條（有更新）",
+    "buttonFor": "{{name}}的便條",
+    "buttonForNew": "{{name}}的便條（有更新）",
+    "heading": "便條",
+    "location": "<location>{{location}}</location>的便條",
+    "vendor": "在<location>{{location}}</location>給<name>{{vendor}}</name>的便條",
+    "noVendor": "在<location>{{location}}</location>給未指定供應商品項的便條",
+    "shelf": "在<location>{{location}}</location>給<name>{{shelf}}</name>的便條",
+    "noShelf": "在<location>{{location}}</location>給未放上貨架品項的便條",
+    "recipe": "在<location>{{location}}</location>給<name>{{recipe}}</name>的便條",
+    "noRecipe": "在<location>{{location}}</location>給未加入食譜品項的便條",
+    "unnamed": {
+      "location": "據點便條",
+      "vendor": "給<name>{{vendor}}</name>的便條",
+      "noVendor": "給未指定供應商品項的便條",
+      "shelf": "給<name>{{shelf}}</name>的便條",
+      "noShelf": "給未放上貨架品項的便條",
+      "recipe": "給<name>{{recipe}}</name>的便條",
+      "noRecipe": "給未加入食譜品項的便條"
+    },
+    "byWhen": "{{name}}，<when>{{time}}</when>",
+    "when": "<when>{{time}}</when>更新",
+    "deletedAccount": "已刪除的帳號",
+    "add": "新增便條",
+    "edit": "編輯便條",
+    "saved": "便條已儲存",
+    "cleared": "便條已清除",
+    "changed": "有人改了這則便條，請確認後再儲存一次。",
+    "readOnly": "你可以看這則便條，但不能修改。",
+    "hasNote": "有便條",
+    "deletedToo": "它的便條也會一起刪除。",
+    "count": "{{count}} / 1000",
+    "tooLong": "最多 1000 個字，請縮短後再儲存。"
   }
 }

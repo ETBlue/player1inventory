@@ -32,6 +32,7 @@ import {
   useUpdateTagTypeMutation,
 } from '@/generated/graphql'
 import { namesVar, withNewNames } from '@/lib/catalogNameInput'
+import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeTag, deserializeTagType } from '@/lib/deserialization'
 import { buildDepthFirstTagList, getTagAndDescendantIds } from '@/lib/tagUtils'
 import type { LocalizedNames, Tag, TagColor, TagType } from '@/types'
@@ -173,6 +174,7 @@ export function useUpdateTagType() {
       ...(updates.name !== undefined && { name: updates.name }),
       ...namesVar(newNames),
       ...(updates.color !== undefined && { color: updates.color }),
+      ...descriptionVar(updates),
     })
     return {
       mutate: (
@@ -438,6 +440,7 @@ export function useUpdateTag() {
       ...namesVar(newNames),
       ...(updates.typeId !== undefined && { typeId: updates.typeId }),
       ...(updates.parentId !== undefined && { parentId: updates.parentId }),
+      ...descriptionVar(updates),
     })
     return {
       mutate: (

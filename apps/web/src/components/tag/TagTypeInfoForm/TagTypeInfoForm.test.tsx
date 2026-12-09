@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { TagType } from '@/types'
@@ -159,5 +159,116 @@ describe('TagTypeInfoForm template fill (F.6)', () => {
     )
     await pickPreservation(user)
     expect(screen.getByText('Was: Storage')).toBeInTheDocument()
+  })
+})
+
+describe('TagTypeInfoForm - description (notes plan PR 6)', () => {
+  it('user can save a tag type description in the edit dialog', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<TagTypeInfoForm tagType={baseTagType} onSave={onSave} />)
+
+    // Save is off until something changes
+    const save = screen.getByRole('button', { name: /save/i })
+    expect(save).toBeDisabled()
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Description' }),
+      'What kind of food it is',
+    )
+    await user.click(save)
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'What kind of food it is' }),
+    )
+  })
+
+  it('a rename alone sends no description', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <TagTypeInfoForm
+        tagType={{ ...baseTagType, description: 'Keep me' }}
+        onSave={onSave}
+      />,
+    )
+
+    const name = document.getElementById('tag-type-name')
+    if (!name) throw new Error('no name field')
+    await user.type(name, 'X')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(Object.keys(onSave.mock.calls[0]?.[0] ?? {})).not.toContain(
+      'description',
+    )
+  })
+
+  it('the New Tag Type form shows no description', () => {
+    render(<TagTypeInfoForm onSave={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull()
+  })
+
+  it('with footerSlot, Save goes into the footer, outside the form, and a click saves', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const footer = document.createElement('div')
+    document.body.appendChild(footer)
+    try {
+      render(
+        <TagTypeInfoForm
+          tagType={baseTagType}
+          onSave={onSave}
+          footerSlot={footer}
+        />,
+      )
+
+      const save = screen.getByRole('button', { name: 'Save' })
+      expect(footer).toContainElement(save)
+      expect(save.closest('form')).toBeNull()
+      // Not the old full-width button
+      expect(save).not.toHaveClass('w-full')
+      // Off until something changed, as before
+      expect(save).toBeDisabled()
+
+      await user.type(screen.getByLabelText('Description'), 'Shelf labels')
+      await user.click(save)
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Shelf labels' }),
+      )
+    } finally {
+      footer.remove()
+    }
+  })
+
+  it('with footerSlot null (the footer is not there yet), no Save shows', () => {
+    render(
+      <TagTypeInfoForm
+        tagType={baseTagType}
+        onSave={vi.fn()}
+        footerSlot={null}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+
+  // Review of #569, finding 1: before, a failed save left the form clean,
+  // Save off, and closing the dialog dropped the text.
+  it('a failed save keeps the description as an unsaved change', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue(new Error('refused'))
+    render(<TagTypeInfoForm tagType={baseTagType} onSave={onSave} />)
+    const field = screen.getByRole('textbox', { name: 'Description' })
+    await user.type(field, 'What kind of food it is')
+    const save = screen.getByRole('button', { name: /save/i })
+
+    await user.click(save)
+
+    // The save was sent, and refused
+    expect(onSave).toHaveBeenCalledOnce()
+    // The text is still there, and Save is on again, so the person can retry
+    expect(field).toHaveValue('What kind of food it is')
+    await waitFor(() => expect(save).toBeEnabled())
   })
 })

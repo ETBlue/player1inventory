@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
+import { DescriptionField } from '@/components/shared/DescriptionField'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -12,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import {
   type CloudHousehold,
   HOUSEHOLD_NAME_MAX_LENGTH,
@@ -26,9 +28,12 @@ import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
  * card renders nothing there. It also renders nothing until the name has
  * loaded, so it never shows an empty field.
  *
- * - The `owner` gets a name field with Save.
- * - A `manager` or `member` sees the name as text. The server refuses a
- *   rename from them too (`renameHousehold` needs `owner`).
+ * - The `owner` gets a name field and a Description field (notes design
+ *   2026-12-07, D2, D6) with one Save: `renameHousehold(name, description)`.
+ * - A `manager` or `member` sees the name and the description read only,
+ *   the empty description too (design guide, *Read only, never hidden*).
+ *   `settings.household.name.ownerOnly` says why for both. The server refuses a rename from them too
+ *   (`renameHousehold` needs `owner`).
  *
  * The name is shown as stored, with no `capitalize` (root `CLAUDE.md`,
  * *Name Display Convention*).
@@ -55,12 +60,34 @@ export function HouseholdNameCard() {
       </CardHeader>
       <CardContent className="ml-9 block">
         {data.role === 'owner' ? (
-          // Keyed on the stored name: when the name changes on the server
-          // (this device's Save, or another device's), the form starts again
-          // from the new name, so Save is disabled until the next edit.
+          // Keyed on the stored name, as before notes PR 6: when the name
+          // changes on the server (this device's Save, or another device's),
+          // the form starts again from the new name. NOT keyed on the
+          // description (review of #569): a description saved on another
+          // device would remount the form and drop what the owner is typing.
+          // The description follows the stored text by itself while it has
+          // no unsaved edit (`useDescriptionDraft`).
           <HouseholdNameForm key={data.name} household={data} />
         ) : (
-          <p className="break-words">{data.name}</p>
+          // Both fields read only, the empty description too (design guide,
+          // *Patterns › Permissions and read-only*, *Read only, never
+          // hidden*, 2026-12-09). Until then the name was plain text and the
+          // description showed only when it had text.
+          <div className="space-y-3">
+            <Input
+              aria-labelledby="household-name-title"
+              value={data.name}
+              readOnly
+            />
+            <DescriptionField
+              id="household-description"
+              value={data.description ?? ''}
+              onChange={() => {}}
+              readOnly
+              // `settings.household.name.ownerOnly` above covers both
+              readOnlyHint={false}
+            />
+          </div>
         )}
       </CardContent>
     </Card>
@@ -71,6 +98,8 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
   const { t } = useTranslation()
   const rename = useRenameHousehold()
   const [name, setName] = useState(household.name)
+  // Follows a newer stored text while it has no unsaved edit
+  const description = useDescriptionDraft(household.description ?? undefined)
 
   const trimmed = name.trim()
   // `maxLength` on the input stops a longer name being typed, but not every
@@ -87,16 +116,24 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
             max: HOUSEHOLD_NAME_MAX_LENGTH,
           })
         : undefined
-  const isDirty = trimmed !== household.name
+  const isDirty = trimmed !== household.name || description.changed
+  // Over 1000 characters: the field shows why, and Save is off
+  const blocked = !!nameError || description.tooLong
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (nameError || !isDirty || rename.isPending) return
+    if (blocked || !isDirty || rename.isPending) return
+    // Sent only when it changed, so a rename alone keeps the stored text.
+    // A blank field clears it (the server reads blank as "none").
+    const descriptionSave = description.beginSave()
     rename.mutate(trimmed, {
+      ...descriptionSave.patch,
       onSuccess: () => {
         toast.success(t('settings.household.name.saved'))
       },
       onError: (err) => {
+        // The description is an unsaved change again
+        descriptionSave.revert()
         // Offline, `offlineWriteLink` has already shown "You are offline".
         // One toast is enough.
         if (err instanceof OfflineWriteError) return
@@ -116,23 +153,29 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
   }
 
   return (
-    <form className="flex items-start gap-2" onSubmit={onSubmit}>
-      <div className="min-w-0 flex-1">
-        <Input
-          aria-labelledby="household-name-title"
-          value={name}
-          maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
-          onChange={(e) => setName(e.target.value)}
-          error={nameError}
-        />
+    <form className="space-y-3" onSubmit={onSubmit}>
+      <Input
+        aria-labelledby="household-name-title"
+        value={name}
+        maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
+        onChange={(e) => setName(e.target.value)}
+        error={nameError}
+      />
+      <DescriptionField
+        id="household-description"
+        value={description.value}
+        onChange={description.setValue}
+      />
+      {/* One Save for both fields, at the end of the form */}
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          disabled={blocked || !isDirty || rename.isPending}
+          isLoading={rename.isPending}
+        >
+          {t('common.save')}
+        </Button>
       </div>
-      <Button
-        type="submit"
-        disabled={!!nameError || !isDirty || rename.isPending}
-        isLoading={rename.isPending}
-      >
-        {t('common.save')}
-      </Button>
     </form>
   )
 }

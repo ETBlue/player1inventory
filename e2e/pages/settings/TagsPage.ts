@@ -43,6 +43,30 @@ export class TagsPage {
     return this.page.getByRole('heading', { name, level: 2 })
   }
 
+  async clickEditTagType(tagTypeName: string) {
+    // The Edit button of a tag type card: a Pencil icon and the text "Edit"
+    // from lg up; its name is t('settings.tags.tagType.editLabel'), "Edit
+    // {name}" (src/routes/settings/household/tags/index.tsx, DroppableTagTypeCard)
+    const heading = this.page.getByRole('heading', {
+      name: tagTypeName,
+      level: 2,
+    })
+    await heading
+      .locator('xpath=ancestor::*[contains(@class,"relative")][1]')
+      // Named "Edit {tag type}" by aria-label since 2026-12-09 (below lg the
+      // text is hidden), so the name holds the type, at every width
+      .getByRole('button', { name: `Edit ${tagTypeName}` })
+      .click()
+  }
+
+  dialogButton(name: 'Cancel' | 'Save'): Locator {
+    // Cancel and Save of the three tag dialogs, both in the dialog footer
+    // (DialogFooter; Save is DialogSaveButton, portalled out of the form)
+    return this.page
+      .getByRole('dialog')
+      .getByRole('button', { name, exact: true })
+  }
+
   async clickNewTag(tagTypeName: string) {
     // "New Tag" button inside a specific tag type card
     const heading = this.page.getByRole('heading', {

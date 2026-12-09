@@ -21,7 +21,10 @@ export function FilterStatus({
   const { t } = useTranslation()
   return (
     <div
-      className={cn('flex items-center h-6 py-1', disabled ? 'opacity-50' : '')}
+      className={cn(
+        'flex items-center h-6 py-1',
+        disabled ? 'opacity-disabled' : '',
+      )}
       aria-live="polite"
       aria-atomic="true"
     >

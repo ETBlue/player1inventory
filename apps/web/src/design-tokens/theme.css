@@ -1,6 +1,9 @@
 /* Base theme variables (light mode) */
 :root {
-  --overlay: oklch(60% 4% 85);
+  /* The backdrop under a dialog or a top bar panel. The alpha is part of the
+     token, so no caller adds an opacity of its own (`bg-overlay`, never
+     `bg-overlay/50`). Dark mode darkens the page under it too. */
+  --overlay: oklch(60% 4% 85 / 50%);
   --outline: oklch(70% 30% 195);
 
   /* baseline — light mode */
@@ -8,6 +11,9 @@
   --background-base: oklch(90% 4% 85);
   --background-surface: oklch(95% 4% 85);
   --background-elevated: oklch(98% 4% 85);
+  /* A search match marked in a text (`<mark>`): group `background`,
+     variant `highlight` */
+  --background-highlight: oklch(92% 16% 95);
 
   --foreground-muted: oklch(40% 6% 85);
   --foreground-default: oklch(30% 8% 85);
@@ -119,7 +125,7 @@
 /* Dark mode overrides — .dark for the web app, [data-theme='dark'] for Starlight */
 .dark,
 [data-theme='dark'] {
-  --overlay: oklch(90% 4% 85);
+  --overlay: oklch(5% 2% 85 / 60%);
   --outline: oklch(75% 20% 195);
 
   /* baseline — dark mode */
@@ -127,6 +133,7 @@
   --background-base: oklch(10% 2% 85);
   --background-surface: oklch(20% 2% 85);
   --background-elevated: oklch(30% 2% 85);
+  --background-highlight: oklch(40% 14% 85);
 
   --foreground-muted: oklch(80% 4% 85);
   --foreground-default: oklch(90% 6% 85);
@@ -235,12 +242,33 @@
   --tag-rose-background-inverse: oklch(35% 4% 355);
 }
 
+/* Element opacity (owner rule 2026-12-09). Group `opacity`, then the
+   state, with the variant words the colour groups already use where one fits
+   (`muted`). The same in light and dark mode. Tailwind reads the
+   `--opacity-*` namespace, so these give `opacity-disabled`,
+   `opacity-muted` and `opacity-dragging`. Never `opacity-50` in a
+   component (`lib/colorTokens.guard.test.ts`). */
+@theme {
+  /* a control that cannot be used now (`disabled:opacity-disabled`) */
+  --opacity-disabled: 50%;
+  /* a row or card shown as inactive or not available here */
+  --opacity-muted: 80%;
+  /* the copy of a row that follows the pointer while it is dragged */
+  --opacity-dragging: 90%;
+  /* an icon inside a button, a toggle badge, a <summary>, a nav link or an
+     expand/collapse heading (owner rule 2026-12-10). Set in ONE place: the
+     `Button` variants and the base rule in `index.css`. Not an app-wide icon
+     level: an icon outside an actionable element keeps its own context. */
+  --opacity-icon-actionable: 90%;
+}
+
 /* Map to Tailwind utilities */
 @theme inline {
   /* for backgrounds */
   --color-background-base: var(--background-base);
   --color-background-surface: var(--background-surface);
   --color-background-elevated: var(--background-elevated);
+  --color-background-highlight: var(--background-highlight);
 
   /* for foregrounds */
   --color-foreground-muted: var(--foreground-muted);

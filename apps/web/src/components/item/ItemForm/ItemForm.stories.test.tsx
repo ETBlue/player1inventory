@@ -27,10 +27,12 @@ describe('ItemForm stories smoke tests', () => {
     expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
-  it('InfoSection shows the note and wikidata fields plus the global stock settings', () => {
+  it('InfoSection shows the description and wikidata fields plus the global stock settings', () => {
     render(<InfoSection />)
-    // Note textarea is rendered in the info section
-    expect(screen.getByRole('textbox', { name: /note/i })).toBeInTheDocument()
+    // The description textarea is rendered in the info section
+    expect(
+      screen.getByRole('textbox', { name: /^description$/i }),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('textbox', { name: /wikidata/i }),
     ).toBeInTheDocument()

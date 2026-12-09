@@ -173,6 +173,9 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The delete confirm counts the notes the delete removes (gap G7,
+    // `NotesDeletedToo`). This factory replaces the one in `setup.ts`.
+    useNotesDeletedWithQuery: () => emptyQuery,
     usePantryDataQuery: () => ({
       ...emptyQuery,
       networkStatus: 7,
@@ -205,7 +208,8 @@ function serverRefusal(code: string, message: string) {
   })
 }
 
-const GENERAL_MESSAGE = 'Could not delete this location. Please try again.'
+const generalMessage = (name: string) =>
+  `Could not delete ${name}. Please try again.`
 const OFFLINE_MESSAGE = 'You are offline. Changes cannot be saved right now.'
 const REORDER_MESSAGE =
   'The location list changed. Reloading it now. Try again.'
@@ -294,7 +298,9 @@ describe('Settings locations page — cloud mode', () => {
 
     await deleteLocationNamed('Cloud Kitchen')
 
-    expect(await screen.findByText(GENERAL_MESSAGE)).toBeInTheDocument()
+    expect(
+      await screen.findByText(generalMessage('Cloud Kitchen')),
+    ).toBeInTheDocument()
   })
 
   it('user sees a general message when a cloud delete fails for another reason', async () => {
@@ -310,7 +316,9 @@ describe('Settings locations page — cloud mode', () => {
     await deleteLocationNamed('Cloud Garage')
 
     // Then a general failure message is shown
-    expect(await screen.findByText(GENERAL_MESSAGE)).toBeInTheDocument()
+    expect(
+      await screen.findByText(generalMessage('Cloud Garage')),
+    ).toBeInTheDocument()
   })
 
   it('user deleting a location while offline sees only the offline message', async () => {
@@ -331,7 +339,7 @@ describe('Settings locations page — cloud mode', () => {
     expect(await screen.findByText(OFFLINE_MESSAGE)).toBeInTheDocument()
     expect(mockDeleteLocation).toHaveBeenCalledTimes(1)
     // And the page adds no second, general toast for the same failure
-    expect(screen.queryByText(GENERAL_MESSAGE)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Could not delete /)).not.toBeInTheDocument()
   })
 })
 

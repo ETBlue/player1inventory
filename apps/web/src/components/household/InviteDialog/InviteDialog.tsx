@@ -130,13 +130,32 @@ export function InviteDialog({
                 <Label htmlFor={linkId}>
                   {t('settings.household.members.linkLabel')}
                 </Label>
-                <Input
-                  id={linkId}
-                  ref={linkRef}
-                  readOnly
-                  value={inviteLink(created.token)}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
+                {/* The link and its Copy button share one row (design
+                    guide, *Components › Dialog*). The field shrinks
+                    (`min-w-0`) and the button does not. */}
+                <div data-copy-row className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      id={linkId}
+                      ref={linkRef}
+                      readOnly
+                      value={inviteLink(created.token)}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="neutral-outline"
+                    className="shrink-0"
+                    // Visible "Copy": the row shows the link. The name says
+                    // "Copy link".
+                    aria-label={t('settings.household.members.copyLink')}
+                    onClick={handleCopy}
+                  >
+                    <Copy />
+                    {t('common.copy')}
+                  </Button>
+                </div>
                 <p className="text-sm text-foreground-muted">
                   {t('settings.household.members.linkNote', {
                     date: formatDate(new Date(created.expiresAt), language),
@@ -152,13 +171,10 @@ export function InviteDialog({
                 )}
               </div>
             </DialogMain>
-            <DialogFooter>
-              <Button type="button" variant="neutral-outline" onClick={onClose}>
+            {/* One button that ends the dialog: on the right. */}
+            <DialogFooter className="justify-end">
+              <Button type="button" onClick={onClose}>
                 {t('common.done')}
-              </Button>
-              <Button type="button" onClick={handleCopy}>
-                <Copy />
-                {t('settings.household.members.copyLink')}
               </Button>
             </DialogFooter>
           </>

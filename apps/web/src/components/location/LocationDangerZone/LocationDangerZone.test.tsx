@@ -63,7 +63,7 @@ describe('LocationDangerZone — who sees it', () => {
     ).toBeInTheDocument()
     // And it says what is deleted and what stays
     expect(zone).toHaveTextContent(
-      "Deletes this location's stock and the items in its carts.",
+      'Deletes the stock at my Kitchen and the items in its carts.',
     )
     expect(zone).toHaveTextContent(
       'The location, its people, its logs and the catalog stay.',

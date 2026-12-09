@@ -33,6 +33,8 @@ query HouseholdActivity($before: ID, $first: Int) {
       inventoryLogs
       shoppingCarts
       cartItems
+      # Null for an import recorded before notes PR 3 (no such key stored).
+      locationNotes
     }
   }
 }

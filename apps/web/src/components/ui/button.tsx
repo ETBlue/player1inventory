@@ -10,8 +10,9 @@ const buttonVariants = cva(
   whitespace-nowrap border rounded-sm 
   font-medium 
   cursor-pointer disabled:pointer-events-none 
-  opacity-90 hover:opacity-100 disabled:opacity-50
-  [&_svg]:pointer-events-none [&_svg]:size-[1.2em] [&_svg]:shrink-0`,
+  opacity-90 hover:opacity-100 disabled:opacity-disabled
+  [&_svg]:pointer-events-none [&_svg]:size-[1.2em] [&_svg]:shrink-0
+  [&_svg]:opacity-icon-actionable`,
   {
     variants: {
       variant: {

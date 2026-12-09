@@ -476,3 +476,81 @@ describe('setLocationNote: the text and the base time', () => {
     expect(codeOf(result).code).toBe('BAD_USER_INPUT')
   })
 })
+
+// `notesDeletedWith` (notes design gap G7): how many notes a delete would
+// remove, for the delete confirms. MAX is a household manager with NO role
+// at any location, so every count below comes from locations MAX cannot
+// read: a count limited to the caller's locations would answer 0.
+describe('notesDeletedWith', () => {
+  const COUNT = `query C($kind: NoteTargetKind!, $id: ID!) { notesDeletedWith(kind: $kind, id: $id) }`
+
+  function count(userId: string, kind: string, id: string) {
+    return run(COUNT, { kind, id }, userId)
+  }
+
+  function value(result: Awaited<ReturnType<typeof run>>): unknown {
+    expect(result.errors).toBeUndefined()
+    return (result.data as { notesDeletedWith: number }).notesDeletedWith
+  }
+
+  it('household manager gets the vendor notes of every location, also where they have no role', async () => {
+    // Given ven_1 has a note at LOC_A and one at LOC_B, and MAX has no role at either
+    // When MAX asks how many notes deleting ven_1 removes
+    // Then both count
+    expect(value(await count(MAX, 'VENDOR', 'ven_1'))).toBe(2)
+  })
+
+  it('counts a shelf and a recipe by their own column only', async () => {
+    // Given a recipe note at LOC_B and a "none" recipe note (no recipe id)
+    world.locationNotes.state.rows.push(
+      note('n_b_rec', LOC_B, 'recipe:rec_1', 'Big pot', { recipeId: 'rec_1' }),
+      note('n_b_recnone', LOC_B, 'recipe:none', 'Unsorted ones'),
+    )
+    expect(value(await count(MAX, 'SHELF', 'shelf_1'))).toBe(1)
+    expect(value(await count(MAX, 'RECIPE', 'rec_1'))).toBe(1)
+  })
+
+  it('a row with no note answers 0', async () => {
+    world.locationNotes.reset([])
+    expect(value(await count(MAX, 'VENDOR', 'ven_1'))).toBe(0)
+  })
+
+  it('counts every note at a location for a location delete', async () => {
+    // Given LOC_A holds a vendor note and a shelf note, LOC_B one vendor note
+    world.locationNotes.state.rows.push(note('n_a_loc', LOC_A, 'location', 'Lock the door'))
+    expect(value(await count(MAX, 'LOCATION', LOC_A))).toBe(3)
+    expect(value(await count(MAX, 'LOCATION', LOC_B))).toBe(1)
+  })
+
+  it('does not count a note at another household location', async () => {
+    // Given a bad stored row: a note about ven_1 at the other household's location
+    world.locationNotes.state.rows.push(note('n_other', LOC_OTHER, 'vendor:ven_1', 'Odd', { vendorId: 'ven_1' }))
+    expect(value(await count(MAX, 'VENDOR', 'ven_1'))).toBe(2)
+  })
+
+  it('household member is refused, as for the delete', async () => {
+    // BOB is a participant at LOC_A, but only a household member
+    expect(codeOf(await count(BOB, 'VENDOR', 'ven_1')).code).toBe('FORBIDDEN')
+    expect(codeOf(await count(BOB, 'LOCATION', LOC_A)).code).toBe('FORBIDDEN')
+  })
+
+  it("another household's id is refused", async () => {
+    expect(codeOf(await count(MAX, 'VENDOR', 'ven_theirs')).code).toBe('FORBIDDEN')
+    expect(codeOf(await count(MAX, 'SHELF', 'shelf_theirs')).code).toBe('FORBIDDEN')
+    expect(codeOf(await count(MAX, 'RECIPE', 'rec_theirs')).code).toBe('FORBIDDEN')
+    expect(codeOf(await count(MAX, 'LOCATION', LOC_OTHER)).code).toBe('FORBIDDEN')
+    // The other household's owner cannot count ours either
+    expect(codeOf(await count(STRANGER, 'VENDOR', 'ven_1')).code).toBe('FORBIDDEN')
+    expect(codeOf(await count(STRANGER, 'LOCATION', LOC_A)).code).toBe('FORBIDDEN')
+  })
+
+  it('an id no row holds: BAD_USER_INPUT for a catalog row, FORBIDDEN for a location', async () => {
+    expect(codeOf(await count(MAX, 'VENDOR', 'ven_gone')).code).toBe('BAD_USER_INPUT')
+    expect(codeOf(await count(MAX, 'LOCATION', 'loc_gone')).code).toBe('FORBIDDEN')
+  })
+
+  it('publishes nothing', async () => {
+    await count(MAX, 'VENDOR', 'ven_1')
+    expect(events).toEqual([])
+  })
+})

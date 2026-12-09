@@ -373,7 +373,14 @@ export function useSuggestionCombobox<T>({
           ...(alwaysOpen ? {} : { onBlur: handleBlur }),
         }
       : onKeyDown
-        ? { onKeyDown }
+        ? {
+            // The list is off, but the IME rule still holds: a key pressed
+            // while it composes is not passed on (a create dialog's Enter)
+            onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              onKeyDown(e)
+            },
+          }
         : {},
     suggestions: shown ? (
       <SuggestionList

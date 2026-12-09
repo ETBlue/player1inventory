@@ -253,6 +253,25 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // Location notes (notes plan PR 5): `useLocationNotes` calls both hooks
+    // in both modes, so a local test needs them stubbed too.
+    useLocationNotesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationNoteMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
+    // The delete confirms (gap G7): `useNotesDeletedWith` calls it in both
+    // modes (skipped in local), inside every location, vendor, shelf and
+    // recipe delete confirm.
+    useNotesDeletedWithQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useItemCountByVendorQuery: () => ({
       data: undefined,
       loading: false,
@@ -478,6 +497,12 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     // that answer nothing. The card's own tests use these stubs too, or
     // their own; the hooks' tests use real Apollo.
     useMyAccessTokensQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    // The Members page's e-mail read (2026-12-09). No answer: no e-mail shows
+    useHouseholdMemberEmailsQuery: () => ({
       data: undefined,
       loading: false,
       error: undefined,

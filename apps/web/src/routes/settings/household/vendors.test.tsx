@@ -66,6 +66,15 @@ vi.mock('@/hooks/useVendors', () => ({
   useCreateVendor: vi.fn(),
 }))
 
+// This file renders the page with no QueryClient; the delete confirm's
+// notes check (notes plan task 7.4) is tested in deleteNotes.test.tsx
+vi.mock('@/hooks/useNotesAbout', () => ({
+  useNotesAbout: () => ({
+    aboutTarget: () => false,
+    atLocation: () => false,
+  }),
+}))
+
 // Mock useVendorItemCounts hook
 vi.mock('@/hooks/useVendorItemCounts', () => ({
   useVendorItemCounts: vi.fn(),

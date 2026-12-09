@@ -8,6 +8,7 @@ import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -18,6 +19,7 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems } from '@/hooks'
+import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -25,6 +27,7 @@ import {
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
@@ -48,6 +51,7 @@ import type { PantryItem, Recipe, Vendor } from '@/types'
 
 export function PantryListView() {
   const { t } = useTranslation()
+  const locationName = useActiveLocationName()
   const language = useAppLanguage()
   // Households H5: creating from search needs the catalog AND the location
   // right; quick update and the cart need the location right (task F.6).
@@ -56,6 +60,14 @@ export function PantryListView() {
   const navigate = useNavigate()
 
   const { data: items = [], isLoading } = useStockedItems()
+  // The location note (notes design 10.3): the button in row 1, the panel in
+  // the header's note slot
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+  ])
   const { data: tags = [], isLoading: isTagsLoading } = useTags()
   const { data: tagTypes = [], isLoading: isTagTypesLoading } = useTagTypes()
   const { data: vendors = [], isLoading: isVendorsLoading } = useVendors()
@@ -296,6 +308,7 @@ export function PantryListView() {
               }}
             />
             <span className="flex-1" />
+            {notes.button}
             {/* Adding stocks an item here: a location write (H5 task F.6) */}
             {canEditHere && (
               <Button
@@ -328,6 +341,9 @@ export function PantryListView() {
             />
           ) : undefined
         }
+        // The open notes panel lies over the list, right under row 1: it
+        // does not push the list down (follow-ups after #570)
+        overlay={notes.panel}
         row2={
           <ItemListToolbar
             variant="row2"
@@ -373,7 +389,7 @@ export function PantryListView() {
               <p>{t('pantry.empty.title')}</p>
               <p className="text-sm mt-1">
                 {isViewerHere
-                  ? t('common.locationViewOnly')
+                  ? t('common.locationViewOnly', { location: locationName })
                   : t('pantry.empty.description')}
               </p>
             </div>
@@ -384,7 +400,11 @@ export function PantryListView() {
                 onClick={() => setNewItemOpen(true)}
               >
                 <Plus />
-                {t('pantry.empty.createButton')}
+                {/* The Add button's name: it opens the same empty Add Item.
+                    "Create item" belongs to the search row's Create, which
+                    opens Add Item with the typed name (bug doc
+                    2026-12-09-bug-cooking-ime-and-create-item-names) */}
+                {t('pantry.addItem')}
               </Button>
             )}
           </div>

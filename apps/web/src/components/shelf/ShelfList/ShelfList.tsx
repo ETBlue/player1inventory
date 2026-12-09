@@ -1,4 +1,5 @@
 import { ShelvingUnit, SlidersVertical, SquareMousePointer } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { GroupCard } from '@/components/shared/GroupCard'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Shelf } from '@/types'
@@ -26,6 +27,8 @@ interface ShelfListProps {
     totalTarget: number
     totalRefill: number
   }
+  /** A mark after the shelf name (the note mark of the Pantry shelf list). */
+  getMark?: (shelfId: string) => ReactNode
 }
 
 export function ShelfList({
@@ -37,6 +40,7 @@ export function ShelfList({
   getLowStockCount,
   getActiveCount,
   getPackTotals,
+  getMark,
 }: ShelfListProps) {
   const displayName = useDisplayName()
   if (shelves.length === 0) return null
@@ -45,6 +49,7 @@ export function ShelfList({
     <div className="flex flex-col gap-px">
       {shelves.map((shelf) => {
         const summary = getFilterSummary ? getFilterSummary(shelf) : undefined
+        const mark = getMark?.(shelf.id)
         return (
           <GroupCard
             key={shelf.id}
@@ -71,6 +76,7 @@ export function ShelfList({
                   }
                 })()
               : {})}
+            {...(mark ? { mark } : {})}
             onClick={() => onShelfClick(shelf.id)}
           />
         )

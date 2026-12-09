@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DescriptionField } from '@/components/shared/DescriptionField'
+import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
@@ -8,6 +11,7 @@ import {
 import { ColorSelect } from '@/components/tag/ColorSelect'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
@@ -17,7 +21,16 @@ import { TagColor } from '@/types'
 interface TagTypeInfoFormProps {
   /** undefined = create mode; defined = edit mode */
   tagType?: TagType
-  onSave: (data: NameSave & { color: TagColor }) => void
+  /** `description` is in `data` only when it changed (edit mode only) */
+  /**
+   * May return a promise. When it rejects, the save failed: the caller has
+   * shown the message, and the form puts the description back as an unsaved
+   * change, so Save is on again (review of #569). The form swallows the
+   * rejection.
+   */
+  onSave: (
+    data: NameSave & { color: TagColor; description?: string },
+  ) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -29,6 +42,21 @@ interface TagTypeInfoFormProps {
    * so both names show (T12).
    */
   templateSuggestions?: boolean
+  /**
+   * The dialog footer Save goes into (the dialog button rule, design guide
+   * *Components › Dialog*). The dialog draws Cancel on the left and this
+   * slot after it, so Save is on the right. `null` while the footer mounts.
+   * Left out (stories, tests): a full-width Save at the end of the form.
+   * Both tag type dialogs pass it: New Tag Type and Edit Tag Type.
+   */
+  footerSlot?: HTMLElement | null
+  /**
+   * For a household member (design guide, *Read only, never hidden*,
+   * 2026-12-09): every field read only and the note that says who can
+   * change it. No Save: the dialog shows a lone Done in its footer. Edit
+   * mode only.
+   */
+  readOnly?: boolean
 }
 
 export function TagTypeInfoForm({
@@ -37,8 +65,12 @@ export function TagTypeInfoForm({
   isPending,
   onDirtyChange,
   templateSuggestions = false,
+  footerSlot,
+  readOnly = false,
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
+  // The footer Save is outside the <form>; the `form` attribute ties it back
+  const formId = useId()
 
   const language = useAppLanguage()
   // The whole name map (catalog names, plan task F.2). In edit mode the
@@ -63,7 +95,7 @@ export function TagTypeInfoForm({
     kind: 'tagType',
     value: names,
     onChange: setNames,
-    onPick: templateSuggestions ? fill.onPick : undefined,
+    onPick: templateSuggestions && !readOnly ? fill.onPick : undefined,
   })
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 
@@ -73,23 +105,41 @@ export function TagTypeInfoForm({
   // Dirty tracking:
   // Edit mode: changed from original tagType values
   // Create mode: name filled in or non-default color selected
+  // The description (notes plan PR 6, design D6): edit mode only. A tag
+  // type is described in this dialog; a new one gets its description here
+  // after it is made.
+  const description = useDescriptionDraft(tagType?.description)
   const isDirty = tagType
-    ? !sameNames(names, stored) || color !== tagType.color
+    ? !sameNames(names, stored) ||
+      color !== tagType.color ||
+      description.changed
     : hasAnyName(names) || color !== TagColor.blue
+  const blocked = !!nameError || description.tooLong
 
   // Notify parent when dirty state changes
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (nameError || !isDirty || isPending) return
-    onSave({ ...nameSave(names, language), color })
+    if (readOnly || blocked || !isDirty || isPending) return
+    const descriptionSave = description.beginSave()
+    try {
+      await onSave({
+        ...nameSave(names, language),
+        color,
+        ...descriptionSave.patch,
+      })
+    } catch {
+      // A failed save: the description is unsaved again
+      descriptionSave.revert()
+    }
   }
 
   return (
-    <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+      {readOnly && <ReadOnlyNote text={t('settings.catalogReadOnlyItem')} />}
       <LocalizedNameField
         id="tag-type-name"
         label={t('settings.tags.tagType.nameLabel')}
@@ -102,7 +152,8 @@ export function TagTypeInfoForm({
         foldOpen={fill.foldOpen}
         onFoldOpenChange={fill.onFoldOpenChange}
         description={fill.description}
-        autoFocus
+        autoFocus={!readOnly}
+        readOnly={readOnly}
         // The other name wins over this placeholder (D5)
         placeholder={t('settings.tags.tagType.namePlaceholder')}
         inputClassName="capitalize"
@@ -113,17 +164,46 @@ export function TagTypeInfoForm({
         <Label htmlFor="tag-type-color">
           {t('settings.tags.tagType.colorLabel')}
         </Label>
-        <ColorSelect id="tag-type-color" value={color} onChange={setColor} />
+        <ColorSelect
+          id="tag-type-color"
+          value={color}
+          onChange={setColor}
+          disabled={readOnly}
+        />
       </div>
 
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={!!nameError || !isDirty || !!isPending}
-        isLoading={!!isPending}
-      >
-        {t('common.save')}
-      </Button>
+      {tagType && (
+        <DescriptionField
+          id="tag-type-description"
+          value={description.value}
+          onChange={description.setValue}
+          readOnly={readOnly}
+          // The note at the top of the form says who can change it
+          readOnlyHint={false}
+        />
+      )}
+
+      {readOnly ? null : footerSlot !== undefined ? (
+        // Save in the dialog footer, on the right of the dialog's Cancel.
+        // `type="submit"` for this form, so Save and Enter in a field both
+        // run `handleSubmit`. A read-only form has no Save (the dialog
+        // shows a lone Done)
+        <DialogSaveButton
+          footerSlot={footerSlot}
+          form={formId}
+          disabled={blocked || !isDirty || !!isPending}
+          isLoading={!!isPending}
+        />
+      ) : (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={blocked || !isDirty || !!isPending}
+          isLoading={!!isPending}
+        >
+          {t('common.save')}
+        </Button>
+      )}
     </form>
   )
 }
