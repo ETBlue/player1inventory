@@ -621,7 +621,7 @@ test('user is told the notes go too when the only note is at a location they nev
   const homeCount = operationResponse(page, 'NotesDeletedWith', 15_000)
   await page.getByRole('button', { name: 'Delete My Home' }).click()
   const homeConfirm = page.getByRole('alertdialog')
-  await expect(homeConfirm).toContainText('This location will be removed.')
+  await expect(homeConfirm).toContainText('My Home will be removed.')
   await homeCount
   await expect(homeConfirm).not.toContainText(DELETED_TOO)
   await homeConfirm.getByRole('button', { name: 'Cancel' }).click()
