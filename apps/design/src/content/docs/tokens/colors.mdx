@@ -148,14 +148,14 @@ in light and dark mode.
 | `opacity-disabled` | `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:opacity-disabled`) |
 | `opacity-muted` | `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
 | `opacity-dragging` | `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
-| `opacity-icon-actionable` | `--opacity-icon-actionable` | 75% | an icon inside an actionable element (see below) |
+| `opacity-icon-actionable` | `--opacity-icon-actionable` | 90% | an icon inside an actionable element (see below) |
 
 `opacity-0` and `opacity-100` are fine: they show or hide a thing. The guard test
 `colorTokens.guard.test.ts` checks this rule too.
 
 ### Icons in actionable elements
 
-**Every icon inside an actionable element shows at 75%** (`--opacity-icon-actionable`).
+**Every icon inside an actionable element shows at 90%** (`--opacity-icon-actionable`).
 Actionable elements are:
 
 - a button and an icon button, also a link styled as a button;
@@ -179,15 +179,17 @@ element keeps the level its context needs. These keep their own:
 ### Dimmed cards
 
 **An item or a recipe that you cannot use here shows at 80%** (`opacity-muted`), in one
-level everywhere:
+level and one way everywhere: the card's content is dimmed, and the card's background
+stays.
 
 | Place | What is dimmed |
 |---|---|
 | Pantry, an inactive item | the card's text and bar |
 | Cooking, a recipe item not stocked at this location | the card's text and bar (the same `ItemCard` rule as Pantry) |
-| Cooking, a recipe with nothing stocked at this location | the whole card |
+| Cooking, a recipe with nothing stocked at this location | the card's text, checkbox and buttons |
 
-Never dim twice: an opacity on a parent multiplies the child's (0.8 × 0.8 = 0.64).
+Put the opacity on the content, not on the card. Never dim twice: an opacity on a parent
+multiplies the child's (0.8 × 0.8 = 0.64).
 
 ## Backdrop
 

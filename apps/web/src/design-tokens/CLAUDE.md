@@ -63,11 +63,11 @@ utilities: `opacity-disabled`, `disabled:opacity-disabled`, `opacity-muted`,
 | `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:`, `data-[disabled]:`), a badge that cannot be pressed |
 | `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
 | `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
-| `--opacity-icon-actionable` | 75% | an icon inside an actionable element (rule below) |
+| `--opacity-icon-actionable` | 90% | an icon inside an actionable element (rule below) |
 
 **Icons in actionable elements (owner rule, 2026-12-10).** Every icon inside a button, an
 icon button, a link styled as a button, a toggle badge, a `<summary>`, a nav link or a
-clickable expand/collapse heading shows at `--opacity-icon-actionable` (75%). **It is set in
+clickable expand/collapse heading shows at `--opacity-icon-actionable` (90%; it was 75% for one review round of #583, and the owner asked for 90%). **It is set in
 two places only, never on the icon:**
 
 - `components/ui/button.tsx`: `[&_svg]:opacity-icon-actionable` in `buttonVariants`, so a
@@ -81,13 +81,17 @@ two places only, never on the icon:**
 **There is no app-wide icon opacity.** An icon outside an actionable element keeps the
 level its context needs (or none). Menu items (`DropdownMenuItem`, `SelectItem`) are not in
 the rule. `lib/iconOpacity.guard.test.ts` checks the token, the base rule, and that no
-component sets the token by hand. A raw `opacity-75` on an icon fails
+component sets the token by hand. A raw opacity number on an icon (`opacity-75`, `opacity-90`) fails
 `colorTokens.guard.test.ts`, like any opacity number.
 
-**Dimmed cards: one level (owner rule, 2026-12-10).** An inactive Pantry card
-(`ItemCard`'s `showsInactive`: header and content), a Cooking recipe card with nothing
-stocked here (the whole card), and a Cooking recipe item not stocked here all use
-`opacity-muted` (80%). The Cooking item gets it from `ItemCard` itself (a row not stocked
+**Dimmed cards: one level, one way (owner rule, 2026-12-10).** An inactive Pantry card,
+a Cooking recipe card with nothing stocked here, and a Cooking recipe item not stocked here
+all use `opacity-muted` (80%) on the card's CONTENT, never on the card itself, so the card
+background stays: `ItemCard` puts it on its header and content (`showsInactive`), and
+`cooking.tsx` puts it on the recipe card's `CardContent` (until 2026-12-10 it was on the
+whole `Card`). The test *user sees an unavailable recipe and an unavailable recipe item
+dimmed like an inactive pantry card* (`routes/cooking.test.tsx`) fails when one of them
+dims the whole card, dims twice, or not at all. The Cooking item gets it from `ItemCard` itself (a row not stocked
 here reads inactive), so `cooking.tsx` adds no opacity of its own: a second layer would
 stack (it was `opacity-50` × `opacity-muted` = 0.4 until 2026-12-10).
 

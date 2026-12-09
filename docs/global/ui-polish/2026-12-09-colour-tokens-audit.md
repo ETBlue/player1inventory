@@ -129,9 +129,13 @@ The owner's words:
 
 ### Icons in actionable elements
 
-A new token, `--opacity-icon-actionable` (75%), named by the rule: group `opacity`, role
+**Review of #583 (owner, 2026-12-10): 90%, not 75%.** "set --opacity-icon-actionable back
+to 90% please, sorry for the wrong direction". The first round used the "opacity-75" of the
+request; the token is now 90%.
+
+A new token, `--opacity-icon-actionable` (90%), named by the rule: group `opacity`, role
 `icon`, context `actionable`. Not `--opacity-icon`: that name would read as one icon level
-for the whole app, which the owner ruled out. Not the Tailwind `opacity-75`: the rule since
+for the whole app, which the owner ruled out. Not a Tailwind number (`opacity-90`): the rule since
 #582 is no opacity numbers in a component, and a token keeps the value in one place.
 
 It is set in two places, never on an icon:
@@ -147,9 +151,9 @@ describe the content), menu items.
 
 | Gap in the list above | Was | Now |
 |---|---|---|
-| `components/ui/dialog.tsx`, the close button | the whole button `opacity-75`, `hover:opacity-100` | the icon at 75% by the base rule; no hover change |
-| `components/ui/select.tsx`, the chevron | `opacity-50` | 75% by the base rule (the trigger is a button) |
-| `EntitySwitcher`, `LocationSwitcher`, `HouseholdSwitcher` chevrons | `opacity-70` | 75% by the base rule or by `Button` |
+| `components/ui/dialog.tsx`, the close button | the whole button `opacity-75`, `hover:opacity-100` | the icon at 90% by the base rule; no hover change |
+| `components/ui/select.tsx`, the chevron | `opacity-50` | 90% by the base rule (the trigger is a button) |
+| `EntitySwitcher`, `LocationSwitcher`, `HouseholdSwitcher` chevrons | `opacity-70` | 90% by the base rule or by `Button` |
 | `components/ui/dropdown-menu.tsx`, the shortcut text | `opacity-60` | unchanged: text, not an icon, in a menu item. Still allowed in the guard |
 
 New guard: `lib/iconOpacity.guard.test.ts` (the token value, the base rule's selector, the
@@ -166,11 +170,18 @@ inactive), so it showed at 0.5 × 0.8 = 0.4. Pantry's value wins: the wrapper no
 opacity, and the item shows exactly like the Pantry inactive card. A test in
 `routes/cooking.test.tsx` checks one dimmed layer only.
 
+**Review of #583 (owner, 2026-12-10): one way, too.** "either whole card or text & bar
+works, just be consistent". The recipe card dimmed the WHOLE card (background too); the
+item cards dim only their header and content. Chosen: text and bar for all three. The
+recipe card's `opacity-muted` moved from `Card` to its `CardContent`, one line in
+`cooking.tsx`. The other way (the whole card) would change `ItemCard`, which every item
+list uses. The test now also fails when a dimmed layer carries the card background
+(`bg-…`).
+
 ### Known gaps left
 
 | Place | Value | Why |
 |---|---|---|
-| `components/ui/button.tsx`, a button at rest | `opacity-90` | the known contrast defect, its own fix plan. An icon in a button at rest is 0.9 × 0.75 ≈ 0.68 until it is fixed |
+| `components/ui/button.tsx`, a button at rest | `opacity-90` | the known contrast defect, its own fix plan. An icon in a button at rest is 0.9 × 0.9 = 0.81 until it is fixed |
 | `components/ui/label.tsx`, a label next to a disabled control | `peer-disabled:opacity-70` | needs a visual check before it moves to `opacity-disabled` |
 | `components/ui/dropdown-menu.tsx`, the shortcut text | `opacity-60` | text, not an icon |
-| the recipe card dims the WHOLE card, the item cards only their text and bar | 0.8 both | the same value; the recipe card's background fades too |
