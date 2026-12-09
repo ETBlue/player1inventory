@@ -19,6 +19,22 @@ describe('NoteEditor', () => {
     expect(onSave).toHaveBeenCalledWith('Buy milk')
   })
 
+  it('shows no text that explains editing: the field and Save say it', () => {
+    render(
+      <NoteEditor
+        label="Add a note"
+        initialText=""
+        onSave={vi.fn(async () => {})}
+        onCancel={vi.fn()}
+      />,
+    )
+    // The field keeps its name for a screen reader…
+    const field = screen.getByRole('textbox', { name: 'Add a note' })
+    // …but the label is not shown, and there is no hint in the field
+    expect(screen.getByText('Add a note')).toHaveClass('sr-only')
+    expect(field).not.toHaveAttribute('placeholder')
+  })
+
   it('Escape is Cancel, and does not reach a parent', async () => {
     const onCancel = vi.fn()
     const parentKey = vi.fn()
