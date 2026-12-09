@@ -106,6 +106,6 @@ The owner decides whether to do it, in its own PR.
 
 - Row 28 has three filled buttons on the right. The order follows the rule; the look
   does not say which one is the main action. Not changed.
-- The access token and invite link fields are cut at 390 px when the value is long (the
-  URL shows `http://localhost:4000/m`). The field selects the whole value on focus, so
-  copying by hand still works.
+- At 390 px a long value is cut at the edge of its field (the token, the invite link).
+  Since the copy buttons show only "Copy", the server URL `http://localhost:4000/mcp` fits.
+  The field selects the whole value on focus, so copying by hand still works.
