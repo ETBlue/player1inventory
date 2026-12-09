@@ -13,3 +13,22 @@ title: Keyboard Navigation
 
 In code, a handler that uses Esc calls `event.preventDefault()`. A page-level Esc handler checks `event.defaultPrevented` first, and ignores an Escape with `event.isComposing` (it ends an input method composition). See [List Toolbars](/patterns/list-toolbars/#esc).
 
+
+## A key during an input method composition
+
+**An Enter or an Esc pressed while an input method (IME, for example Zhuyin or Pinyin)
+composes belongs to the input method.** The Enter picks the characters. The Esc cancels
+them. Neither one may save, create, confirm, clear a field or close a panel.
+
+| Where | Enter during a composition | Esc during a composition |
+|---|---|---|
+| a list's search field (items, recipes) | does not open Add Item or New recipe | does not clear the search |
+| a create dialog's name field (New recipe, Add shelf, New vendor, New tag) | does not create | — |
+| a typed-name confirm (Clear household) | does not confirm, even when the field already holds the name | — |
+| the cart amount field, the import "New location" name | does not save | — |
+| the note editor | — | is not Cancel, and does not close the notes panel |
+
+In code, the handler returns first when `event.nativeEvent.isComposing` is true or
+`event.keyCode` is `229` (Safari sends 229 and no `isComposing` for the Enter that ends the
+composition). `LocalizedNameField` and `useSuggestionCombobox` do this for the `onKeyDown`
+they are given, so a dialog that passes its Enter handler to them needs no guard of its own.

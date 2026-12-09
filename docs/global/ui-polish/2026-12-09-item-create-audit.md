@@ -63,7 +63,8 @@ seventh place, and has an Enter test and an IME test per place (28 tests, was 12
 ## Known gaps
 
 - `CookingControlBar`'s search has the same IME bug for **Create recipe** (line 214). Not an
-  item create, so it was left out of this branch.
+  item create, so it was left out of this branch. **Fixed** on `fix/cooking-ime-and-create-item-names`
+  ([bug doc](../bugs/2026-12-09-bug-cooking-ime-and-create-item-names.md)).
 - The Pantry vendor and recipe views offer no **Create**. The shelf view does. Adding it
   would be a new feature, not a fix.
 - The Pantry list's Create does not fill in its active filters (tag, vendor, recipe). The
@@ -72,4 +73,5 @@ seventh place, and has an Enter test and an IME test per place (28 tests, was 12
   filters. The new item may not show on the shelf.
 - On the empty Pantry two buttons have the accessible name "Create item": the empty state
   button and the search row's Create (`aria-label`). The search row's visible text is
-  "Create".
+  "Create". **Fixed** on the same branch: the empty state button is now "Add item", the
+  name of the row 1 Add button, which opens the same empty dialog.
