@@ -10,6 +10,10 @@ import {
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import {
+  DescriptionField,
+  descriptionTooLong,
+} from '@/components/shared/DescriptionField'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
@@ -33,6 +37,7 @@ import {
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { showSaveError } from '@/lib/saveError'
+import { normalizeText } from '@/types'
 
 // The page of one location: its name (both modes, since 2026-12-07) and, in
 // cloud, its people (households H5c, task H.5).
@@ -88,6 +93,7 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
     <LocationPageFrame
       locationId={locationId}
       storedName={location.name}
+      storedDescription={location.description}
       canRename
     />
   )
@@ -105,6 +111,11 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
  *   while a save runs.
  * - Save, and Enter in the field, send the trimmed name. A failed save shows
  *   the usual toast (`showSaveError`) and keeps what was typed.
+ * - The description (notes design 2026-12-07, D2, D6, 10.5) is under the
+ *   name and saved by the same Save, in the same `updateLocation`. It is sent
+ *   only when it changed. A person who cannot rename the location sees it
+ *   read only, with the line that says who can change it, and only when
+ *   there is one. Over 1000 characters turns Save off.
  * - Back with a change asks first (`UnsavedChangesDialog` with
  *   `useDetailLeaveGuard`, the same as the tag, vendor, recipe and shelf
  *   pages). After a Save on the page the person stays: the people are on the
@@ -113,6 +124,7 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
 function LocationPageFrame({
   locationId,
   storedName,
+  storedDescription,
   title,
   canRename,
   children,
@@ -120,6 +132,8 @@ function LocationPageFrame({
   locationId: string
   /** The stored name; `undefined` while the page does not know it. */
   storedName: string | undefined
+  /** The stored description; `undefined` when there is none. */
+  storedDescription: string | undefined
   /** The heading when the stored name is not known. */
   title?: string
   canRename: boolean
@@ -135,6 +149,17 @@ function LocationPageFrame({
   const [savedName, setSavedName] = useState<string | null>(null)
   if (savedName !== null && storedName === savedName) setSavedName(null)
   const baseName = savedName ?? storedName
+  // The description: the same draft rule as the name. `savedDescription`
+  // holds the text just saved until the stored one shows it.
+  const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null)
+  const [savedDescription, setSavedDescription] = useState<string | null>(null)
+  if (
+    savedDescription !== null &&
+    (storedDescription ?? '') === savedDescription
+  )
+    setSavedDescription(null)
+  const baseDescription = savedDescription ?? storedDescription ?? ''
+  const descriptionValue = descriptionDraft ?? baseDescription
 
   const editable = canRename && baseName !== undefined
   const value = draft ?? baseName ?? ''
@@ -143,18 +168,37 @@ function LocationPageFrame({
     editable && draft !== null && trimmed === ''
       ? t('validation.required')
       : undefined
-  const isDirty = editable && draft !== null && trimmed !== baseName
-  const canSave = isDirty && !nameError && !updateLocation.isPending
+  const nameChanged = editable && draft !== null && trimmed !== baseName
+  const descriptionChanged =
+    editable &&
+    descriptionDraft !== null &&
+    descriptionDraft !== baseDescription
+  const isDirty = nameChanged || descriptionChanged
+  const canSave =
+    isDirty &&
+    !nameError &&
+    !descriptionTooLong(descriptionValue) &&
+    !updateLocation.isPending
 
   const save = async (): Promise<boolean> => {
     if (!canSave) return false
     try {
       await updateLocation.mutateAsync({
         id: locationId,
-        updates: { name: trimmed },
+        // The name is always sent (as before); the description only when it
+        // changed, so a rename keeps the stored text. Blank clears it.
+        updates: {
+          name: trimmed,
+          ...(descriptionChanged ? { description: descriptionValue } : {}),
+        },
       })
       setSavedName(trimmed)
       setDraft(null)
+      if (descriptionChanged) {
+        // What the stored text will be: the cleaned one (`cleanText`)
+        setSavedDescription(normalizeText(descriptionValue) ?? '')
+        setDescriptionDraft(null)
+      }
       return true
     } catch (err) {
       showSaveError(err)
@@ -204,6 +248,25 @@ function LocationPageFrame({
             onSubmit={save}
             error={nameError}
           />
+        )}
+        {editable ? (
+          <DescriptionField
+            id={`location-description-${locationId}`}
+            // -mt-4: the name field above ends with its own 16 px padding
+            className="-mt-4 px-4"
+            value={descriptionValue}
+            onChange={setDescriptionDraft}
+          />
+        ) : (
+          baseDescription !== '' && (
+            <DescriptionField
+              id={`location-description-${locationId}`}
+              className="px-4 pt-4"
+              value={baseDescription}
+              onChange={() => {}}
+              readOnly
+            />
+          )
         )}
         {children}
       </div>
@@ -434,6 +497,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
     <LocationPageFrame
       locationId={locationId}
       storedName={location?.name}
+      storedDescription={location?.description}
       title={name}
       // Only an organizer of this location. Not on the no-access screen: an
       // organizer always has access, so this is only a safe default.

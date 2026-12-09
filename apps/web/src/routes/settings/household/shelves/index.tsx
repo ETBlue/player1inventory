@@ -30,6 +30,7 @@ import {
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -121,15 +122,20 @@ function SortableShelfRow({
           <span aria-hidden="true" className="w-4" />
         )}
 
-        <CardTitle className="truncate">
-          <Link
-            to="/settings/household/shelves/$shelfId"
-            params={{ shelfId: shelf.id }}
-            className="font-medium capitalize hover:underline truncate"
-          >
-            {displayName(shelf)}
-          </Link>
-        </CardTitle>
+        {/* The name, then the description as a muted second line (notes
+            plan PR 6, design D7) */}
+        <div className="min-w-0">
+          <CardTitle className="truncate">
+            <Link
+              to="/settings/household/shelves/$shelfId"
+              params={{ shelfId: shelf.id }}
+              className="font-medium capitalize hover:underline truncate"
+            >
+              {displayName(shelf)}
+            </Link>
+          </CardTitle>
+          <DescriptionLine text={shelf.description} />
+        </div>
         <CardMetadata className="flex items-center gap-1">
           {shelf.type === 'filter' && (
             <SlidersVertical className="h-3 w-3 text-foreground-muted" />

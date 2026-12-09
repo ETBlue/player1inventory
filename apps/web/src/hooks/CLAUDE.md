@@ -183,8 +183,8 @@ cooking page (decision D4: no hint).
 ## Descriptions and notes
 
 Notes plan PR 5 (design `docs/global/notes/2026-12-07-notes-design.md`, section 10.1; plan
-`2026-12-08-notes-plan.md`). PR 5 is the data layer only: no screen reads these yet (PR 6
-adds the description fields and list lines, PR 7 the notes panel).
+`2026-12-08-notes-plan.md`). PR 5 is the data layer. PR 6 adds the description fields and
+list lines (`routes/settings/CLAUDE.md`, *Descriptions*), PR 7 the notes panel.
 
 **Descriptions ride on the rows.** `useVendors`, `useRecipes`, `useShelves`, `useTags`,
 `useTagTypes`, `useItems`, `useLocations` and `useHousehold` return `description` with each
@@ -204,6 +204,18 @@ bundles until notes PR 8, and logs each request that still uses it.
 does not name it (the server keeps the stored text), `null` when it is set to `undefined`
 (clears). `useRenameHousehold().mutate(name, { description })` does the same. Local mode
 cleans it in `db/operations.ts` (`src/db/CLAUDE.md`, *v24*).
+
+**`useDescriptionDraft(stored)`** (`useDescriptionDraft.ts`, notes PR 6) is the draft of a
+catalog Info form's description: `value`, `setValue`, `changed` (add it to the form's
+`isDirty`), `tooLong` (turn Save off), `beginSave()` (the `{ description }` patch, only when it
+changed, plus a `revert` for a failed save; it moves the baseline to the cleaned text). **It
+follows the stored text while the draft is clean** (review of #569): the first load, a live
+`CATALOG` event, the network answer after a stale cache row. While the draft is dirty it keeps
+the person's text (known gap: they are not told, and their Save wins). Every caller must
+`revert()` when its save rejects: `TagTypeInfoForm`'s `onSave` returns a promise since the
+review. Used by `VendorInfoForm`, `RecipeInfoForm`, `TagInfoForm`, `TagTypeInfoForm`, the shelf
+Info tab and the household card. The location page keeps its own draft, with the same rule
+(it follows the stored text while nothing is typed). Tests: `useDescriptionDraft.test.ts`.
 
 **Notes: `useLocationNotes(locationId)` and `useSetLocationNote()`** (`useLocationNotes.ts`).
 

@@ -228,8 +228,8 @@ describe('ItemForm — a line above a section heading only after content', () =>
   })
 })
 
-describe('ItemForm — info fields (wikidataUrl, note)', () => {
-  it('renders the wikidataUrl and note fields in the info section', () => {
+describe('ItemForm — info fields (wikidataUrl, description)', () => {
+  it('renders the wikidataUrl and description fields in the info section', () => {
     // Given an ItemForm rendering the info section
     render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
 
@@ -237,7 +237,9 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
     expect(
       screen.getByRole('textbox', { name: /wikidata/i }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /note/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: /^description$/i }),
+    ).toBeInTheDocument()
   })
 
   it('renders packageUnit in the info section, not the per-location stock section', () => {
@@ -297,19 +299,21 @@ describe('ItemForm — info fields (wikidataUrl, note)', () => {
       />,
     )
 
-    // When user edits the note field
+    // When user edits the description field
     await user.type(
-      screen.getByRole('textbox', { name: /note/i }),
+      screen.getByRole('textbox', { name: /^description$/i }),
       'Buy organic',
     )
 
     // Then the form is marked dirty
     expect(handleDirtyChange).toHaveBeenCalledWith(true)
 
-    // And submitting includes the note in the payload
+    // And submitting includes the description in the payload
     await user.click(screen.getByRole('button', { name: /save/i }))
     expect(handleSubmit).toHaveBeenCalledOnce()
-    expect(elementAt(handleSubmit.mock.calls)[0].note).toBe('Buy organic')
+    expect(elementAt(handleSubmit.mock.calls)[0].description).toBe(
+      'Buy organic',
+    )
   })
 
   it('includes a valid wikidataUrl in the submit payload', async () => {
@@ -1536,7 +1540,7 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
     for (const id of [
       'name',
       'wikidataUrl',
-      'note',
+      'description',
       'packageUnit',
       'consumeAmount',
       'measurementUnit',

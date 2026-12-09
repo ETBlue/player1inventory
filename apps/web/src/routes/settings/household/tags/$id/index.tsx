@@ -124,6 +124,8 @@ function TagInfoTab() {
           templateSuggestions={canEditCatalog}
           tagTypes={tagTypes}
           parentOptions={parentOptions}
+          // The description is edited here (notes plan PR 6, design D6)
+          showDescription
           onSave={(data) =>
             updateTag
               .mutateAsync({

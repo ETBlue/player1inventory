@@ -232,3 +232,22 @@ reader must see which one before they change a field.
   })}
 </SectionHeading>
 ```
+
+## A description field
+
+Since notes plan PR 6 (design `docs/global/notes/2026-12-07-notes-design.md`,
+D6, D7, 10.5), the household, every location and every catalog row (item,
+vendor, recipe, shelf, tag, tag type) have a **Description**: what the thing
+is, for everyone in the household. It is not a note: a note is a short message
+for the people at one location, written where they act.
+
+| Rule | What |
+|---|---|
+| Where | the detail page only, under the name: General's name card, the location page, the Info tab of an item, vendor, recipe, shelf and tag, the tag type edit dialog. Never on Pantry, Shopping or Cooking, and never in a create dialog |
+| The field | `DescriptionField` (`components/shared/DescriptionField`): a labelled `<textarea>` ("Description" / 說明), the placeholder "What is it? Anything everyone should know" |
+| The counter | "12 / 1000" (the number of characters) under the field, the cleaned text in code points (an emoji is one, the ends are trimmed). It becomes a polite live region from 900, so a screen reader hears it only near the limit |
+| Too long | over 1000: the error "At most 1000 characters. Please shorten it to save." and Save is off. An old item note longer than 1000 is kept until the person changes something; then Save stays off until it is shortened |
+| Saving | the page's own Save, in the same write as the name. The description is part of the dirty check, so the unsaved changes dialog covers it. It is sent only when it changed |
+| Read only | the same people who can change the name can change it. Others see it read only. The line "Only the people who can change the name can change this." shows when the page has no read-only note of its own (the location page) |
+| In a list | `DescriptionLine`: a muted second line under the name (`text-sm text-foreground-muted truncate`), one line, line breaks as spaces; nothing for a row with none. Locations, Vendors, Recipes, Shelves, the tag type heading in Tags, and the four Settings Items tabs (`ItemCard`'s `showDescription`) |
+| Casing | as written: no `capitalize`, also next to a capitalized name |

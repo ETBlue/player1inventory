@@ -16,6 +16,7 @@ const {
   MultipleLocations,
   NoOrganizer,
   SortedByName,
+  WithDescriptions,
 } = composeStories(stories)
 
 describe('LocationList stories smoke tests', () => {
@@ -220,5 +221,12 @@ describe('LocationList card height', () => {
         .sort()
     expect(sizeClasses(deleteButton)).toEqual(['h-8', 'w-8'])
     expect(sizeClasses(spacer)).toEqual(sizeClasses(deleteButton))
+  })
+  it('WithDescriptions shows one description line, under Office', () => {
+    render(<WithDescriptions />)
+    expect(
+      screen.getByText('Second floor, room 204. The fridge is shared.'),
+    ).toHaveClass('truncate')
+    expect(document.querySelectorAll('[data-description-line]')).toHaveLength(1)
   })
 })

@@ -8,6 +8,10 @@ import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import {
+  DescriptionField,
+  descriptionTooLong,
+} from '@/components/shared/DescriptionField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { SectionHeading } from '@/components/shared/SectionHeading'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
@@ -61,7 +65,8 @@ export type ItemFormValues = {
   // fields also suggest units from the built-in table.
   names: LocalizedNames
   wikidataUrl: string
-  note: string
+  // What the item is (notes design D4, D6). It was `note` until notes PR 6.
+  description: string
   // Global stock CONFIGURATION (rendered by the 'info' section since v16)
   packageUnitNames: LocalizedNames
   consumeAmount: number
@@ -100,7 +105,7 @@ const DEFAULT_VALUES: ItemFormValues = {
   estimatedDueDays: '',
   names: {},
   wikidataUrl: '',
-  note: '',
+  description: '',
   packageUnitNames: {},
   targetQuantity: 0,
   refillThreshold: 0,
@@ -228,7 +233,7 @@ export function ItemForm({
     enabled: !readOnly,
   })
   const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
-  const [note, setNote] = useState(merged.note)
+  const [description, setDescription] = useState(merged.description)
   const [packageUnitNames, setPackageUnitNames] = useState(
     merged.packageUnitNames,
   )
@@ -286,7 +291,7 @@ export function ItemForm({
     estimatedDueDays,
     names,
     wikidataUrl,
-    note,
+    description,
     packageUnitNames,
     targetQuantity,
     refillThreshold,
@@ -309,7 +314,7 @@ export function ItemForm({
     // Every language of each map counts (design *Other rules*)
     !sameNames(names, baseValues.names) ||
     wikidataUrl !== baseValues.wikidataUrl ||
-    note !== baseValues.note ||
+    description !== baseValues.description ||
     !sameNames(packageUnitNames, baseValues.packageUnitNames) ||
     targetQuantity !== baseValues.targetQuantity ||
     refillThreshold !== baseValues.refillThreshold ||
@@ -360,7 +365,7 @@ export function ItemForm({
     setEstimatedDueDays(next.estimatedDueDays)
     setNames(next.names)
     setWikidataUrl(next.wikidataUrl)
-    setNote(next.note)
+    setDescription(next.description)
     setPackageUnitNames(next.packageUnitNames)
     setTargetQuantity(next.targetQuantity)
     setRefillThreshold(next.refillThreshold)
@@ -573,6 +578,8 @@ export function ItemForm({
       : undefined
   const consumeAmountError =
     consumeAmount <= 0 ? t('validation.positiveNumber') : undefined
+  // Over 1000 characters (D5). The field shows its own error text.
+  const descriptionError = descriptionTooLong(description)
 
   // `consumeAmount === 0` means "no step size configured" — NOT a step of 1.
   // It is no longer the create default (that reverted to 1 on 2026-08-24), but
@@ -688,7 +695,8 @@ export function ItemForm({
       nameError ||
       measurementUnitError ||
       amountPerPackageError ||
-      consumeAmountError
+      consumeAmountError ||
+      descriptionError
     )
   const isSubmitDisabled =
     hasFieldError ||
@@ -754,22 +762,18 @@ export function ItemForm({
             />
           </div>
 
-          <div>
-            <Label htmlFor="note">{t('items.info.note.label')}</Label>
-            <textarea
-              id="note"
-              readOnly={readOnly}
-              value={note}
-              placeholder={t('items.info.note.placeholder')}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              className="flex min-h-16 w-full px-2 py-1
-                placeholder:text-accessory-emphasized
-                disabled:cursor-not-allowed disabled:opacity-50 md:text-sm
-                border border-accessory bg-background-surface
-                rounded-sm"
-            />
-          </div>
+          {/* The description (notes design D5, D6): over 1000 characters
+              shows the error and turns Save off (`descriptionError` below).
+              An old note longer than 1000 is kept until the person changes
+              something: the same rule, so Save stays off until it is
+              shortened. */}
+          <DescriptionField
+            id="description"
+            value={description}
+            onChange={setDescription}
+            readOnly={readOnly}
+            readOnlyHint={false}
+          />
 
           {/* Stock SETTINGS — global to the item. How it is packaged,
               measured, expires and is consumed does not vary by location, so

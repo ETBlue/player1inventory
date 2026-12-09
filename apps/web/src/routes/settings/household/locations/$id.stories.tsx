@@ -57,6 +57,9 @@ const KITCHEN_PEOPLE: [string, LocationRole][] = [
   ['u-vic', 'viewer'],
 ]
 
+// The Kitchen's description (notes plan PR 6). Demo text.
+const KITCHEN_DESCRIPTION = 'Under the stairs. The big freezer is on the left.'
+
 function mocks({
   me,
   people,
@@ -82,7 +85,7 @@ function mocks({
             ? [
                 {
                   __typename: 'Location',
-                  description: null,
+                  description: KITCHEN_DESCRIPTION,
                   id: KITCHEN,
                   name: 'my Kitchen',
                   order: 0,
@@ -105,7 +108,7 @@ function mocks({
           householdLocations: [
             {
               __typename: 'Location',
-              description: null,
+              description: KITCHEN_DESCRIPTION,
               id: KITCHEN,
               name: 'my Kitchen',
               order: 0,

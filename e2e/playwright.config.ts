@@ -200,6 +200,9 @@ const CLOUD_SPECS = [
   // The shelf Consumable rule from the web, shelf PR B task B.7 (2026-12-03).
   // Runs in local too; its view-only location test is cloud only.
   '**/shelf-filter-consumable.spec.ts',
+  // Descriptions in Settings, notes plan PR 6 (2026-12-09). Runs in local
+  // too; its household member test is cloud only.
+  '**/descriptions.spec.ts',
   // Bulk edit items, PR A task A.7 (2026-12-05). Cloud only, no browser.
   '**/bulk-update-items-api.spec.ts',
   // Bulk edit items from the pantry, PR B task B.9 (2026-12-05). Runs in local

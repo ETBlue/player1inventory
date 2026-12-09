@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -7,6 +8,7 @@ import {
 } from '@/components/shared/TemplateSuggestions'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
+import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
@@ -22,7 +24,11 @@ interface VendorInfoFormProps {
    * May return a promise. When it rejects, the save failed: the form stays
    * dirty and the caller has shown the message.
    */
-  onSave: (data: NameSave) => void | Promise<void>
+  /**
+   * `description` is in `data` only when it changed (notes plan PR 6), so a
+   * rename alone keeps the stored text.
+   */
+  onSave: (data: NameSave & { description?: string }) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -103,7 +109,10 @@ export function VendorInfoForm({
   })
 
   // Every language counts, so a change in the fold alone is unsaved too
-  const isDirty = !sameNames(names, saved)
+  // The description (notes plan PR 6): saved with the name, part of the
+  // dirty check, Save off over 1000 characters
+  const description = useDescriptionDraft(vendor.description)
+  const isDirty = !sameNames(names, saved) || description.changed
   // Required only when no language has a name (decision D5)
   const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
@@ -119,7 +128,8 @@ export function VendorInfoForm({
   // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
   const [saving, setSaving] = useState(false)
   const busy = !!isPending || saving
-  const canSave = !readOnly && !nameError && isDirty && !busy
+  const canSave =
+    !readOnly && !nameError && !description.tooLong && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked.
@@ -127,7 +137,11 @@ export function VendorInfoForm({
     if (!canSave) return false
     const trimmed = normaliseNames(names)
     const previous = saved
-    const result = onSave(nameSave(names, language))
+    const descriptionSave = description.beginSave()
+    const result = onSave({
+      ...nameSave(names, language),
+      ...descriptionSave.patch,
+    })
     // Move the baseline at once, so isDirty → false → onDirtyChange(false)
     setNames(trimmed)
     setSaved(trimmed)
@@ -140,6 +154,7 @@ export function VendorInfoForm({
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setSaved(previous)
+      descriptionSave.revert()
       return false
     } finally {
       setSaving(false)
@@ -173,6 +188,14 @@ export function VendorInfoForm({
         // `onChange`, the combobox props and the template list
         {...nameSuggestions}
       />
+      <DescriptionField
+        id="vendor-description"
+        value={description.value}
+        onChange={description.setValue}
+        readOnly={readOnly}
+        // The page's read-only note says who can change it
+        readOnlyHint={false}
+      />
       {!readOnly && saveSlot !== undefined && (
         <TopBarSaveButton
           saveSlot={saveSlot}
@@ -187,7 +210,7 @@ export function VendorInfoForm({
       {!readOnly && saveSlot === undefined && (
         <Button
           type="submit"
-          disabled={!!nameError || !isDirty || busy}
+          disabled={!canSave}
           isLoading={busy}
           className="w-full"
         >

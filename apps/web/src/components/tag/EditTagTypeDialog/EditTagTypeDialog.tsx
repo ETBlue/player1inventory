@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { TagTypeInfoForm } from '@/components/tag/TagTypeInfoForm'
-import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogMain,
   DialogTitle,
@@ -15,7 +13,10 @@ import type { TagColor, TagType } from '@/types'
 interface EditTagTypeDialogProps {
   tagType: TagType | null
   /** `names` is the whole map; the form edited the app language only */
-  onSave: (data: NameSave & { color: TagColor }) => void
+  /** `description` only when it changed (notes plan PR 6) */
+  onSave: (
+    data: NameSave & { color: TagColor; description?: string },
+  ) => void | Promise<void>
   onClose: () => void
   isPending?: boolean
   /**
@@ -46,15 +47,14 @@ export function EditTagTypeDialog({
               tagType={tagType}
               onSave={onSave}
               templateSuggestions={templateSuggestions}
+              // Cancel and Save end the form, Cancel left and Save right
+              // (the dialog button rule; notes plan PR 6). Until then Save
+              // was a full-width button above a footer that held Cancel.
+              onCancel={onClose}
               {...(isPending !== undefined && { isPending })}
             />
           )}
         </DialogMain>
-        <DialogFooter>
-          <Button variant="neutral-outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

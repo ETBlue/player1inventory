@@ -28,6 +28,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { EditTagTypeDialog } from '@/components/tag/EditTagTypeDialog'
@@ -344,6 +345,9 @@ function DroppableTagTypeCard({
             />
           )}
         </div>
+        {/* The tag type's description, a muted line under its heading
+            (notes plan PR 6, design D7). Tags are badges and show none. */}
+        <DescriptionLine text={tagType.description} className="pl-6" />
       </CardHeader>
       <CardContent ref={setNodeRef} className="pl-6">
         <p className="sr-only" id={instructionsId}>
@@ -678,12 +682,23 @@ export function TagSettings() {
         // Template names while typing; not for a household member (P.2)
         templateSuggestions={canEditCatalog}
         onSave={(data) =>
-          updateTagType.mutate(
+          updateTagType
             // The whole names map: the form edited one language of it
-            { id: editTagType?.id ?? '', updates: data, newNames: data.names },
-            // Before, a failed save showed nothing
-            { onError: (err) => showSaveError(err) },
-          )
+            .mutateAsync({
+              id: editTagType?.id ?? '',
+              updates: data,
+              newNames: data.names,
+            })
+            // A failed save shows a toast, and the error is passed on so
+            // the form puts the description back as unsaved (review of
+            // #569); the form catches it
+            .then(
+              () => {},
+              (err: unknown) => {
+                showSaveError(err)
+                throw err
+              },
+            )
         }
         onClose={() => setEditTagType(null)}
         isPending={updateTagType.isPending}

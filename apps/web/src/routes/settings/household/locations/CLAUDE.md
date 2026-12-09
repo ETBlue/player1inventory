@@ -241,3 +241,13 @@ H6 task J.7).
   and 9 scan, light and dark, this page with No organizer, Add person, the Remove and Leave
   confirms, the name links on the list and the Members page's "No location roles" mark. Its
   tests 1 to 7 cover the page in two browsers on real SQL (see `e2e/CLAUDE.md`).
+
+### Description (notes plan PR 6)
+
+The location page has a Description field under `LocationNameField`. The top bar Save sends it
+in the same `updateLocation`, only when it changed (`updates.description`; blank clears). A
+person who cannot rename the location sees it read only, only when there is one, with
+`common.descriptionReadOnly`. The Locations list shows it as a muted line under the name (and in
+the drag overlay). Tests: `$id.test.tsx` (*description (local mode)*), `$id.cloud.test.tsx`
+(*description (cloud)*: the organizer sends it with the name, a rename alone sends none, a
+participant reads it), `$id.stories.test.tsx` (`ParticipantView`).

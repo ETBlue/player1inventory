@@ -67,6 +67,10 @@ describe('Location people page stories smoke tests', () => {
     // No name field and no Save: only an organizer renames
     expect(within(page).queryByRole('textbox', { name: 'Name' })).toBeNull()
     expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
+    // The description shows, read only (notes plan PR 6)
+    expect(
+      within(page).getByRole('textbox', { name: 'Description' }),
+    ).toHaveAttribute('readonly')
   })
 
   it('NoOrganizer shows the note', async () => {

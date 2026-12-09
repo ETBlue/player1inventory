@@ -378,3 +378,38 @@ Deleting a tag, tag type, or vendor automatically cleans up all item references:
 **Cloud mode:** Cascade is handled server-side in the GraphQL resolvers (`apps/server/src/resolvers/tag.resolver.ts`, `vendor.resolver.ts`) using Prisma `deleteMany` / `updateMany` — no extra client-side cleanup needed.
 
 **Count helpers** for confirmation dialogs: `getItemCountByTag`, `getItemCountByVendor`, `getTagCountByType` in `src/db/operations.ts`; corresponding hooks `useItemCountByTag`, `useItemCountByVendor`, `useTagCountByType`.
+
+### Descriptions (notes plan PR 6)
+
+Design `docs/global/notes/2026-12-07-notes-design.md` (D2, D5 to D9, 10.5); plan
+`docs/global/notes/2026-12-08-notes-plan.md`, PR 6. The field is `DescriptionField`, the list
+line `DescriptionLine` (`components/CLAUDE.md`).
+
+| Page | Field | Saved by | Read only for |
+|---|---|---|---|
+| General (`HouseholdNameCard`, cloud) | under the name | the card's Save, now at the end of the card: `renameHousehold(name, { description })` | a manager or member: shown only when there is one; the `ownerOnly` line covers it |
+| location page | under `LocationNameField` | the top bar Save, in `updateLocation` | anyone who cannot rename (participant, viewer, an owner with no role): shown only when there is one, with `common.descriptionReadOnly` |
+| vendor, recipe, tag, shelf Info tabs | under the name (tag: after the parent) | the top bar Save, in the update mutation | a household `member` (`readOnlyHint={false}`: the page note says why) |
+| tag type edit dialog | edit mode only (not New Tag Type) | the dialog's Save | (the dialog is for editors only) |
+
+- **Sent only when it changed** (`useDescriptionDraft`), so a rename alone keeps the stored text.
+  An emptied field sends `""`, which clears it in both modes.
+- It is part of each page's dirty check, so the unsaved-changes dialog covers it.
+- **While there is no unsaved edit, the field follows a newer stored text** (a refetch, a live
+  event; review of #569). While the person is typing, their text is kept, and their Save
+  overwrites the newer text (known gap). The household card is keyed on the name only, so a
+  description saved on another device does not drop the owner's typing.
+- A failed save puts the description back as an unsaved change on every page (the tag type
+  dialog since the review: `onSave` returns `mutateAsync`'s promise).
+- Over 1000 characters (the cleaned text) Save is off and the field says why.
+- **List lines** (D7): Locations (row and drag overlay), Vendors, Recipes, Shelves
+  (`SortableShelfRow`), the tag type heading in Settings › Tags (tags are badges and show
+  none), and the four Items tabs (`ItemCard showDescription`). Pantry, Shopping and Cooking show
+  no description (D9): the pantry `ShelfList` and `TagTypeSection` (the item Tags tab) are
+  unchanged.
+- **The tag type edit dialog** ends with Cancel on the left and Save on the right since PR 6
+  (the dialog button rule; `TagTypeInfoForm`'s `onCancel`).
+- Tests: `catalogDescriptions.test.tsx` (4 pages), `catalogDetailReadOnly.test.tsx` (member),
+  `descriptionLines.test.tsx` (the lists), `locations/$id.test.tsx` and `$id.cloud.test.tsx`,
+  `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
+  (local and cloud, with axe scans light and dark at 390×844).

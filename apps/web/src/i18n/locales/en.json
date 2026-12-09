@@ -66,7 +66,12 @@
     "addName": "Add {{name}}",
     "removeName": "Remove {{name}}",
     "addingName": "Adding {{name}}",
-    "removingName": "Removing {{name}}"
+    "removingName": "Removing {{name}}",
+    "description": "Description",
+    "descriptionPlaceholder": "What is it? Anything everyone should know",
+    "descriptionReadOnly": "Only the people who can change the name can change this.",
+    "textCount": "{{count}} / 1000",
+    "textTooLong": "At most 1000 characters. Please shorten it to save."
   },
   "shopping": {
     "title": "Shopping",
@@ -473,10 +478,6 @@
         "label": "Wikidata URL",
         "placeholder": "https://www.wikidata.org/wiki/Q...",
         "invalid": "Enter a valid http(s):// URL, or leave empty."
-      },
-      "note": {
-        "label": "Note",
-        "placeholder": "Free-text notes or links"
       }
     },
     "form": {

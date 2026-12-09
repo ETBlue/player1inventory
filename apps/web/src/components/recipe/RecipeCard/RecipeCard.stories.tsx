@@ -93,3 +93,12 @@ export const ReadOnly: Story = {
     itemCount: 3,
   },
 }
+
+// The description as a muted second line (notes plan PR 6, design D7).
+export const WithDescription: Story = {
+  args: {
+    recipe: { ...recipe, description: 'Sunday breakfast for four.' },
+    itemCount: 3,
+    onDelete: () => {},
+  },
+}

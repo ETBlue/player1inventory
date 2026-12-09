@@ -7,6 +7,8 @@ import { RecipeInfoForm } from '.'
 const baseRecipe: Recipe = {
   id: 'recipe-1',
   name: 'Pasta Dinner',
+  // Demo text (notes plan PR 6)
+  description: 'Serves four. Use the big pot.',
   items: [],
   createdAt: new Date('2024-01-01'),
   updatedAt: new Date('2024-01-01'),

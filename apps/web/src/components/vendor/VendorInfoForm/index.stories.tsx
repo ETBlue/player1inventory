@@ -45,6 +45,8 @@ type Story = StoryObj<typeof VendorInfoForm>
 const defaultVendor: Vendor = {
   id: 'vendor-1',
   name: 'Costco',
+  // Demo text (notes plan PR 6)
+  description: 'Bulk buys only. Bring the member card.',
   createdAt: new Date('2024-01-01'),
 }
 

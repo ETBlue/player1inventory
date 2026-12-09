@@ -17,6 +17,10 @@ describe('VendorInfoForm stories smoke tests', () => {
   it('Default renders name input with vendor name', () => {
     render(<Default />)
     expect(screen.getByDisplayValue('Costco')).toBeInTheDocument()
+    // The description field (notes plan PR 6)
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+      'Bulk buys only. Bring the member card.',
+    )
   })
 
   it('WithValidationError renders required error', () => {

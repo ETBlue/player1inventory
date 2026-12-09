@@ -456,6 +456,27 @@ describe('Household settings - a failed cloud save', () => {
       await expectSaveFailedAndNoRejection()
       expect(cloudServer.calls.useUpdateTagTypeMutation).toHaveLength(1)
     })
+
+    // Review of #569, finding 1: the page must hand the refusal back to
+    // the form, so the description stays an unsaved change
+    it('user keeps a tag type description as unsaved when the server refuses it', async () => {
+      const user = userEvent.setup()
+      cloudServer.failing.add('useUpdateTagTypeMutation')
+      renderPage('/settings/household/tags')
+
+      // When the user writes a description and saves
+      await user.click(await screen.findByRole('button', { name: /^edit$/i }))
+      const dialog = await screen.findByRole('dialog')
+      const field = within(dialog).getByRole('textbox', { name: 'Description' })
+      await user.type(field, 'What kind of food it is')
+      const save = within(dialog).getByRole('button', { name: /^save$/i })
+      await user.click(save)
+
+      // Then a message shows, the text stays, and Save is on again
+      await expectSaveFailedAndNoRejection()
+      expect(field).toHaveValue('What kind of food it is')
+      await waitFor(() => expect(save).toBeEnabled())
+    })
   })
 
   it('user sees a message when the server refuses a new recipe, and the dialog keeps the name', async () => {

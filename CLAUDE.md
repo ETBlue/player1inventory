@@ -268,7 +268,7 @@ All six PRs are deployed (the last ones in release #476).
 ## Notes (cloud)
 
 > **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
-> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web comes in release 2 (PR 5, the web data layer, is built; PRs 6 and 7 add the screens).
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web comes in release 2 (PR 5, the web data layer, is merged; PR 6 adds the description fields and list lines; PR 7 the notes panel).
 
 A note is a short message for the people at one location: one row of `LocationNote` per
 location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
@@ -300,6 +300,14 @@ work in both modes and throw `NoteChangedError` / `TextTooLongError` in both
 so a restore can clear a later one) and a `locationNotes` key; an old file's item `note`
 imports as the description, and a row with no `description` key (a file from before
 descriptions) keeps the stored one on `replace`. Notes go through the location remap like stock rows.
+
+**Web (notes PR 6).** Every Settings detail page has a **Description** field under the name
+(`DescriptionField`, `components/shared/`): the household name card, the location page, the
+Info tabs of item, vendor, recipe, shelf and tag, the tag type edit dialog. The page's own
+Save sends it in the same mutation, only when it changed; over 1000 characters Save is off.
+The Settings lists show it as a muted line (`DescriptionLine`). Pantry, Shopping and Cooking
+show no description (D9). The item form field is `description` (it was `note`). Details:
+`apps/web/src/routes/settings/CLAUDE.md`, *Descriptions*.
 
 ## Live updates (cloud)
 

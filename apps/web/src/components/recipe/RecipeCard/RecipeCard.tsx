@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ChefHat, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Card, CardMetadata, CardTitle } from '@/components/ui/card'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import type { Recipe } from '@/types'
@@ -24,15 +25,20 @@ export function RecipeCard({ recipe, itemCount, onDelete }: RecipeCardProps) {
   return (
     <Card className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 py-1">
       <ChefHat className="h-4 w-4 text-foreground-muted" />
-      <CardTitle className="truncate">
-        <Link
-          to="/settings/household/recipes/$id"
-          params={{ id: recipe.id }}
-          className="font-medium hover:underline capitalize"
-        >
-          {name}
-        </Link>
-      </CardTitle>
+      {/* The name, then the description as a muted second line (notes
+          plan PR 6, design D7) */}
+      <div className="min-w-0">
+        <CardTitle className="truncate">
+          <Link
+            to="/settings/household/recipes/$id"
+            params={{ id: recipe.id }}
+            className="font-medium hover:underline capitalize"
+          >
+            {name}
+          </Link>
+        </CardTitle>
+        <DescriptionLine text={recipe.description} />
+      </div>
       {itemCount !== undefined && (
         <CardMetadata>
           {t('settings.recipes.itemCount', { count: itemCount })}

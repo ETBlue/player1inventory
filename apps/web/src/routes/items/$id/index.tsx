@@ -77,8 +77,7 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
     estimatedDueDays: item.estimatedDueDays ?? '',
     names: rowNames(item),
     wikidataUrl: item.wikidataUrl ?? '',
-    // The form field is still `note` until notes PR 6 (the Description field).
-    note: item.description ?? '',
+    description: item.description ?? '',
     packageUnitNames: rowUnitNames(item, 'packageUnit'),
     measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
     amountPerPackage: item.amountPerPackage ?? '',
@@ -173,7 +172,9 @@ function buildInfoUpdates(
   updates.wikidataUrl = values.wikidataUrl.trim()
     ? values.wikidataUrl.trim()
     : undefined
-  updates.description = values.note.trim() ? values.note : undefined
+  updates.description = values.description.trim()
+    ? values.description
+    : undefined
   updates.amountPerPackage = values.amountPerPackage
     ? Number(values.amountPerPackage)
     : undefined

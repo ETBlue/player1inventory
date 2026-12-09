@@ -31,10 +31,11 @@ export class ItemPage {
     await this.page.locator('#wikidataUrl').fill(url)
   }
 
-  async fillNote(note: string) {
-    // Info-tab field: id="note" (textarea) — only in the info section on /items/$id.
+  async fillDescription(text: string) {
+    // Info-tab field: id="description" (textarea, `DescriptionField`; it was
+    // id="note" until notes PR 6) — only in the info section on /items/$id.
     // (src/components/item/ItemForm/ItemForm.tsx via ItemForm sections={['info']})
-    await this.page.locator('#note').fill(note)
+    await this.page.locator('#description').fill(text)
   }
 
   getWikidataUrlInput(): Locator {
@@ -42,9 +43,9 @@ export class ItemPage {
     return this.page.locator('#wikidataUrl')
   }
 
-  getNoteInput(): Locator {
-    // Info-tab field: id="note" (src/components/item/ItemForm/ItemForm.tsx)
-    return this.page.locator('#note')
+  getDescriptionInput(): Locator {
+    // Info-tab field: id="description" (src/components/item/ItemForm/ItemForm.tsx)
+    return this.page.locator('#description')
   }
 
   async save() {
