@@ -129,7 +129,7 @@ function CloudHouseholdSwitcher({ variant }: { variant: 'sidebar' | 'card' }) {
             >
               <ArrowLeftRight aria-hidden="true" className="h-5 w-5 shrink-0" />
               <span className="flex-1">{t('householdSwitcher.trigger')}</span>
-              <ChevronDown aria-hidden="true" className="h-4 w-4 opacity-70" />
+              <ChevronDown aria-hidden="true" className="h-4 w-4" />
             </button>
           )}
         </DropdownMenuTrigger>

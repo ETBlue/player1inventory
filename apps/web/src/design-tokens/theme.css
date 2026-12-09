@@ -255,6 +255,11 @@
   --opacity-muted: 80%;
   /* the copy of a row that follows the pointer while it is dragged */
   --opacity-dragging: 90%;
+  /* an icon inside a button, a toggle badge, a <summary>, a nav link or an
+     expand/collapse heading (owner rule 2026-12-10). Set in ONE place: the
+     `Button` variants and the base rule in `index.css`. Not an app-wide icon
+     level: an icon outside an actionable element keeps its own context. */
+  --opacity-icon-actionable: 75%;
 }
 
 /* Map to Tailwind utilities */

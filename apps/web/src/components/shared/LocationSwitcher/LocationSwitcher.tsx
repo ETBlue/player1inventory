@@ -102,7 +102,7 @@ export function LocationSwitcher({
               {activeName}
             </span>
             {activeViewOnly && <ViewOnlyBadge />}
-            <ChevronDown aria-hidden="true" className="opacity-70" />
+            <ChevronDown aria-hidden="true" />
           </Button>
         ) : (
           <Button
