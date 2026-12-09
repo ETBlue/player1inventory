@@ -1,6 +1,7 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import * as stories from './NotesDeletedToo.stories'
 
 // `setup.ts` stubs `useNotesDeletedWithQuery` with no data, and
@@ -33,6 +34,20 @@ describe('NotesDeletedToo stories smoke tests', () => {
     expect(screen.getByText(/Delete Costco\?/)).toHaveTextContent(
       'Delete Costco? It is removed from 3 items. Its notes are deleted too.',
     )
+  })
+
+  it('puts no space before the line in TW', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    answer.count = 1
+    await i18n.changeLanguage('tw')
+    try {
+      const { container } = render(<NotesAtOtherLocations />)
+      expect(
+        container.querySelector('[data-notes-deleted-too]')?.textContent,
+      ).toBe('它的便條也會一起刪除。')
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('NoNotes shows only the dialog text, in a live region that is empty', () => {

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   type NoteDeleteTarget,
   useNotesDeletedWith,
@@ -22,9 +23,12 @@ interface NotesDeletedTooProps {
 export function NotesDeletedToo({ target }: NotesDeletedTooProps) {
   const { t } = useTranslation()
   const deletedToo = useNotesDeletedWith(target)
+  // A space joins two English sentences; Chinese sentences take none (the
+  // TW confirm showed "關聯。 它的便條…" before)
+  const gap = useAppLanguage() === 'tw' ? '' : ' '
   return (
     <span aria-live="polite" data-notes-deleted-too>
-      {deletedToo ? ` ${t('notes.deletedToo')}` : null}
+      {deletedToo ? `${gap}${t('notes.deletedToo')}` : null}
     </span>
   )
 }
