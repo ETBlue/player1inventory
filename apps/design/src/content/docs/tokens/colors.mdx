@@ -123,10 +123,39 @@ Never use raw OKLCH values or Tailwind's built-in color scale (e.g. `bg-blue-500
   exception is listed there with its reason; an entry that is no longer in the source
   fails too.
 
+## Token names
+
+Every token name is **group, then role, then an optional variant**, with words the system
+already has: `--background-base`, `--foreground-muted`, `--importance-primary-accessory`,
+`--status-warning-background-inverse`, `--tag-teal-foreground`. `--overlay` and
+`--outline` are the only bare names. Pick an existing word before you make a new one; the
+full table is in `apps/web/src/design-tokens/CLAUDE.md`.
+
+## Search highlight
+
+`bg-background-highlight` (`--background-highlight`) marks the part of a name that
+matches a search (`<mark>` on Cooking). Light `oklch(92% 16% 95)`, dark
+`oklch(40% 14% 85)`. The text on it keeps its normal foreground colour.
+
+## Element opacity
+
+**Never pick an opacity number in a component.** Use the opacity tokens. They are the same
+in light and dark mode.
+
+| Utility | Token | Value | Use |
+|---|---|---|---|
+| `opacity-disabled` | `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:opacity-disabled`) |
+| `opacity-muted` | `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
+| `opacity-dragging` | `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
+
+`opacity-0` and `opacity-100` are fine: they show or hide a thing. The guard test
+`colorTokens.guard.test.ts` checks this rule too.
+
 ## Backdrop
 
-`bg-overlay` dims the page under a modal: every `Dialog`, every `AlertDialog`, and the notes
-panel opened from a top bar. One token, its alpha built in, so all three look the same.
+`bg-overlay` dims the page under a modal: every `Dialog`, every `AlertDialog`, the notes
+panel opened from a top bar, and the veil over a cart while its checkout reads it again.
+One token, its alpha built in, so all of them look the same.
 
 | Mode | Value | Looks |
 |---|---|---|

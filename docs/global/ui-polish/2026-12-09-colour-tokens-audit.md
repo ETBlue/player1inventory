@@ -61,3 +61,45 @@ The dialog and the notes panel backdrop were already the same token and opacity 
 before this change; now the opacity lives in the token, so they cannot drift apart. A test
 in `components/notes/NotesPanel/NotesPanel.test.tsx` checks that both use `bg-overlay` with
 no opacity modifier.
+
+## Follow-up after #577 (branch `fix/token-names-and-cloud-shots`)
+
+The owner closed gaps 1 to 3 and asked that every new token name follow the existing
+naming rule (group, then role, then an optional variant; see
+`apps/web/src/design-tokens/CLAUDE.md`, *Token names*).
+
+| Gap | Proposed in #577 | Done | Naming rule it follows |
+|---|---|---|---|
+| 1, Cooking `<mark>` | `--highlight-background` | `--background-highlight` (light `oklch(92% 16% 95)`, dark `oklch(40% 14% 85)`), `bg-background-highlight` | group `background`, new variant word `highlight`, like `base` / `surface` / `elevated` |
+| 2, checkout veil | `--veil` | no new token: `bg-overlay`. The veil does the job of the backdrop (a see-through layer that says the content under it cannot be used now) | `--overlay` is one of the two bare names |
+| 3, element opacity | `--opacity-disabled`, `--opacity-dimmed`, `--opacity-dragging` | a new group, `--opacity-disabled` (50%), `--opacity-muted` (80%, the existing variant word instead of "dimmed"), `--opacity-dragging` (90%) | group `opacity`, then the state |
+
+No opacity scale existed before: not in `design-tokens/`, not in a Tailwind config (the
+app has none; Tailwind v4 reads `@theme`), not in the design guide.
+
+### Element opacity, place by place (measured 2026-12-09: 39 uses in 25 files)
+
+| Uses | Was | Now |
+|---|---|---|
+| 13 disabled controls (`button`, `checkbox`, `input`, `radio-group`, `switch`, `select` ×2, `dropdown-menu` ×3, `DescriptionField`, `FilterStatus`, `ItemFilters`) | `opacity-50` | `opacity-disabled` |
+| a recipe badge that cannot be pressed (`routes/items/$id/recipes.tsx`), a recipe badge a Not consumable rule turns off (`shelves/$shelfId/filters.tsx`) | `opacity-50` | `opacity-disabled` |
+| inactive cards (`card.tsx`, `ItemCard` ×2) and the unavailable recipe card (`cooking.tsx`) | `opacity-80` | `opacity-muted` |
+| the dragged row (`LocationList`, `shelves/index.tsx`) | `opacity-90` | `opacity-dragging` |
+| check marks shown or hidden (`LocationSwitcher`, `HouseholdSwitcher`), `hover:opacity-100` | `opacity-0` / `opacity-100` | unchanged: not a level |
+| 3 comments (`GroupCard`, `StockProgressRow`, `ItemStockSummary`) | text | unchanged |
+
+**Known gaps, allowed in the guard with their reasons (`OPACITY_ALLOWED`):**
+
+| Place | Value | Why it did not move |
+|---|---|---|
+| `components/ui/button.tsx`, a button at rest | `opacity-90` | the known contrast defect; it has its own fix plan (`e2e/helpers/axe.ts`, REMOVAL CONDITION) |
+| `components/ui/dialog.tsx`, the close icon | `opacity-75` | an icon level; no token |
+| `components/ui/dropdown-menu.tsx`, a shortcut text | `opacity-60` | an icon level |
+| `components/ui/select.tsx`, the chevron | `opacity-50` | an icon at rest, not disabled |
+| `EntitySwitcher`, `LocationSwitcher`, `HouseholdSwitcher`, chevrons | `opacity-70` | icon levels |
+| `components/ui/label.tsx`, a label next to a disabled control | `peer-disabled:opacity-70` | 0.7, not 0.5: moving it changes how it looks; needs a visual check |
+| `routes/cooking.tsx`, an item of an open recipe that is not stocked | `opacity-50` | 0.5, but the recipe card uses 0.8 for the same meaning; needs an owner decision |
+
+A possible next step: one icon token (`--opacity-icon`, about 70%) for the four chevrons,
+the close icon and the shortcut text. Not done: the values differ (50 to 75), so it would
+change how they look.
