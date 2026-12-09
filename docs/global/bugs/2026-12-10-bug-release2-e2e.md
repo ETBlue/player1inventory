@@ -107,4 +107,4 @@ list tests went red: `Expected: >= 307, Received: 236` (320 px) and
 
 ## PR / commit
 
-Branch `fix/release2-e2e`: `54137e3d` (group 1), `51c2a5ca` (group 2). PR: see the branch.
+Branch `fix/release2-e2e`: `54137e3d` (group 1), `51c2a5ca` (group 2). PR #586.
