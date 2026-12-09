@@ -1,5 +1,5 @@
-// A search Create opens Add Item on all six item searches that used to
-// create at once (search Create design,
+// A search Create opens Add Item on all seven item searches: the Pantry list,
+// and the six that used to create at once (search Create design,
 // docs/features/items/2026-12-04-search-create-add-item-design.md). For each
 // place: a template pick reaches the item, the item still ends up where it
 // did before (the page's tag, vendor, recipe, shelf; stocked or catalog
@@ -10,7 +10,13 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
@@ -52,9 +58,23 @@ interface Place {
   name: string
   /** Seeds the page's own row and returns the page path (without `?q=`) */
   setup: () => Promise<{ path: string; check: (item: Item) => Promise<void> }>
+  /** The Pantry list opens the new item's page after Create; the others stay */
+  opensItemPage?: boolean
 }
 
 const PLACES: Place[] = [
+  {
+    // The first place that opened Add Item from a search; in this list since
+    // the item create audit (2026-12-09), so all seven are checked the same way
+    name: 'Pantry list',
+    opensItemPage: true,
+    setup: async () => ({
+      path: '/',
+      check: async (item) => {
+        expect(await stocksHere(item.id)).toBe(1)
+      },
+    }),
+  },
   {
     name: 'Settings › tag › Items',
     setup: async () => {
@@ -168,6 +188,19 @@ const PLACES: Place[] = [
   },
 ]
 
+// The search row's Create. On an empty Pantry the empty state has a second
+// "Create item" button (shown text "Create item", not "Create").
+const findSearchCreate = async () => {
+  const buttons = await screen.findAllByRole(
+    'button',
+    { name: 'Create item' },
+    APP_LOAD_WAIT,
+  )
+  const button = buttons.find((b) => b.textContent === 'Create')
+  if (!button) throw new Error('no search Create button')
+  return button
+}
+
 const withQuery = (path: string, q: string) =>
   `${path}${path.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}`
 
@@ -194,6 +227,7 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
     PLACES,
   )('user on $name creates an item from a template, and it lands where it did before', async ({
     setup,
+    opensItemPage,
   }) => {
     // Given the page searched for "mil", which no item has
     const { path, check } = await setup()
@@ -201,9 +235,7 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
     const user = userEvent.setup()
 
     // When the user presses Create
-    await user.click(
-      await screen.findByRole('button', { name: 'Create item' }, APP_LOAD_WAIT),
-    )
+    await user.click(await findSearchCreate())
 
     // Then Add Item opens with the typed name
     const dialog = await screen.findByRole('dialog', { name: 'Add Item' })
@@ -228,11 +260,14 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
     expect(item.consumeAmount).toBe(250)
     // And it is where the page put it before
     await check(item)
-    // And the dialog closed, with no move to the item page
+    // And the dialog closed
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(
-      screen.getByRole('button', { name: /toggle search/i }),
-    ).toBeInTheDocument()
+    // And the page stays (the Pantry list opens the item page, as before)
+    if (!opensItemPage) {
+      expect(
+        screen.getByRole('button', { name: /toggle search/i }),
+      ).toBeInTheDocument()
+    }
   })
 
   it.each(
@@ -246,9 +281,7 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
     const user = userEvent.setup()
 
     // When the user presses Create, then Cancel
-    await user.click(
-      await screen.findByRole('button', { name: 'Create item' }, APP_LOAD_WAIT),
-    )
+    await user.click(await findSearchCreate())
     const dialog = await screen.findByRole('dialog', { name: 'Add Item' })
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
@@ -257,5 +290,59 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await db.items.count()).toBe(0)
     expect(await db.itemStocks.count()).toBe(0)
+  })
+  it.each(
+    PLACES,
+  )('user on $name presses Enter in the search and Add Item opens with the typed name', async ({
+    setup,
+  }) => {
+    // Given the page searched for "Oat", which no item has
+    const { path } = await setup()
+    renderAt(withQuery(path, 'Oat'))
+    const user = userEvent.setup()
+    const search = await screen.findByPlaceholderText(
+      'Search items...',
+      {},
+      APP_LOAD_WAIT,
+    )
+
+    // When the user presses Enter in the search box
+    await user.type(search, '{Enter}')
+
+    // Then Add Item opens with the typed name, and nothing is written yet
+    const dialog = await screen.findByRole('dialog', { name: 'Add Item' })
+    expect(
+      within(dialog).getByRole('combobox', { name: /^name$/i }),
+    ).toHaveValue('Oat')
+    expect(await db.items.count()).toBe(0)
+  })
+
+  it.each(
+    PLACES,
+  )('user on $name confirms a word with the IME Enter, and Add Item stays closed', async ({
+    setup,
+  }) => {
+    // Given the page searched for "牛奶", which no item has
+    const { path } = await setup()
+    renderAt(withQuery(path, '牛奶'))
+    const search = await screen.findByPlaceholderText(
+      'Search items...',
+      {},
+      APP_LOAD_WAIT,
+    )
+    // The Create button is there, so the search is ready for Enter
+    expect(await findSearchCreate()).toBeInTheDocument()
+
+    // When Enter comes while the IME composes (isComposing; Safari sends
+    // keyCode 229 instead), the Enter that picks the characters
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+    // And Escape while the IME composes, which only cancels the composition
+    fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+
+    // Then Add Item does not open, and the search text stays
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(search).toHaveValue('牛奶')
   })
 })
