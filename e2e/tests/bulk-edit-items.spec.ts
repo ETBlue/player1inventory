@@ -593,9 +593,7 @@ test('user can bulk edit from a shelf, with the item toolbar in the second row',
   await expect(active).toBeChecked()
   await active.click()
   await pantry.submitBulkEdit()
-  await expect(pantry.getBulkConfirmDialog()).toContainText(
-    'Active at My Home',
-  )
+  await expect(pantry.getBulkConfirmDialog()).toContainText('Active at My Home')
   await pantry.applyBulkEdit()
 
   // Then both items are inactive at My Home, with their numbers kept

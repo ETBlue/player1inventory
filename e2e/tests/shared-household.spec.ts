@@ -334,9 +334,7 @@ test.describe('two people in one household', () => {
     // Then OWNER gets the row with Add to Fridge (the control: the row is in
     // the "not stocked here" section and the role decides the button)
     const ownerMain = owner.page.getByRole('main')
-    await expect(
-      ownerMain.getByText('1 not stocked at Fridge'),
-    ).toBeVisible()
+    await expect(ownerMain.getByText('1 not stocked at Fridge')).toBeVisible()
     await expect(
       ownerMain.getByRole('button', { name: 'Add to Fridge: Shared Jam' }),
     ).toBeVisible()
@@ -344,9 +342,7 @@ test.describe('two people in one household', () => {
     // And MEMBER gets the same row (present first), with no Add to Fridge
     // (owner decision 2026-11-17)
     const memberMain = member.page.getByRole('main')
-    await expect(
-      memberMain.getByText('1 not stocked at Fridge'),
-    ).toBeVisible()
+    await expect(memberMain.getByText('1 not stocked at Fridge')).toBeVisible()
     await expect(memberMain.getByText('Shared Jam')).toBeVisible()
     await expect(
       memberMain.getByRole('button', { name: /^Add to .*: Shared Jam$/ }),
