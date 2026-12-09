@@ -2020,7 +2020,7 @@ describe('Use (Cooking) Page', () => {
       const layers = dimmedLayers(el)
       // One layer only: a second one would stack (0.8 × 0.8)
       expect(layers).toHaveLength(1)
-      const layer = defined(layers[0])
+      const layer = defined(layers[0], 'the dimmed layer')
       expect(layer).toHaveClass('opacity-muted')
       // Inside the card, not the card: the card holds the background
       expect(layer.className).not.toMatch(/\bbg-/)
