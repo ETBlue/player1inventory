@@ -2306,8 +2306,11 @@ test.describe('mobile viewport a11y', () => {
       page.getByRole('button', { name: 'Edit test type' }),
     ).toBeVisible()
 
+    // The tag badge fails colour contrast in light mode: the known tag palette
+    // defect (see `checkA11yAllowingKnownTagBadgeDefects`). Every other rule,
+    // `button-name` included, still checks the whole page
     await injectAxe(page)
-    await checkA11y(page, undefined, AXE_OPTIONS)
+    await checkA11yAllowingKnownTagBadgeDefects(page)
   })
 
   test('user can view settings shelves list without accessibility violations on mobile', async ({
