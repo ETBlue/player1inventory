@@ -635,23 +635,27 @@ describe('Members page — No location roles', () => {
     ).toHaveLength(1)
   })
 
-  it('household member sees no No location roles mark', async () => {
+  it('household member sees No location roles with no link', async () => {
     // Given Mia, a member, and Milo with no location role. A member cannot
-    // give a location role, so the mark would point at nothing they can do.
+    // give a location role, but reads the mark (design guide, *Read only,
+    // never hidden*, 2026-12-09; until then O28-A hid it from a member).
     server.members = peopleWithMiloWithoutRole('u-mia')
     renderPage('member')
 
-    // Then Milo's row shows his name and role, and no mark or link. Leave on
-    // Mia's own row shows that the role is known, so the mark is not just
-    // still waiting for it.
-    expect(await rowOf('Milo')).toHaveTextContent('Member')
+    // Then Milo's row says so. Leave on Mia's own row shows that the role is
+    // known
+    const milo = await rowOf('Milo')
+    expect(
+      await within(milo).findByText('No location roles'),
+    ).toBeInTheDocument()
     expect(
       await within(await rowOf('Mia')).findByRole('button', {
         name: 'Leave household',
       }),
     ).toBeInTheDocument()
+    // And there is no link: a member cannot give a location role
     const main = await screen.findByRole('main')
-    expect(within(main).queryByText('No location roles')).toBeNull()
+    expect(within(main).getAllByText('No location roles')).toHaveLength(1)
     expect(
       within(main).queryByRole('link', { name: 'Give a location role' }),
     ).toBeNull()

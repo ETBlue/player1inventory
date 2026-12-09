@@ -106,14 +106,15 @@ export interface MemberListProps {
   /** People whose removal is running: their Remove is replaced the same way. */
   removingUserIds?: ReadonlySet<string>
   /**
-   * Show "No location roles" and a "Give a location role" link (to
-   * Settings › Locations) on each row with `hasLocationRole: false`
-   * (households H5c, task H.6, owner decision O28-A). The page passes
-   * `usePermissions().canManageMembers`: an owner or manager may give a
-   * location role, a member may not. Default `false`. With it on, the list
-   * needs the router in context.
+   * Every row with `hasLocationRole: false` says "No location roles", to
+   * every caller (design guide, *Read only, never hidden*, 2026-12-09; until
+   * then a member saw no mark). With this on, the mark also has a "Give a
+   * location role" link (to Settings › Locations; households H5c, task H.6,
+   * owner decision O28-A). The page passes `usePermissions().canManageMembers`:
+   * an owner or manager may give a location role, a member may not. Default
+   * `false`. With it on, the list needs the router in context.
    */
-  showLocationRoleMarks?: boolean
+  canGiveLocationRole?: boolean
   /** The household's name, for the transfer confirm. `undefined` while it loads. */
   householdName?: string | undefined
   /**
@@ -160,7 +161,7 @@ export function MemberList({
   onLeave,
   leaving = false,
   removingUserIds,
-  showLocationRoleMarks = false,
+  canGiveLocationRole = false,
   householdName,
   onTransfer,
   onCancelTransfer,
@@ -288,22 +289,23 @@ export function MemberList({
                   data-member-row="details"
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden"
                 >
-                  {showLocationRoleMarks &&
-                    person.hasLocationRole === false && (
-                      <span className="flex items-center gap-2 text-sm">
-                        <span className="text-foreground-muted">
-                          {t('settings.household.members.noLocationRoles')}
-                        </span>
-                        {/* The role is given on a location's page, with Add
+                  {person.hasLocationRole === false && (
+                    <span className="flex items-center gap-2 text-sm">
+                      <span className="text-foreground-muted">
+                        {t('settings.household.members.noLocationRoles')}
+                      </span>
+                      {/* The role is given on a location's page, with Add
                       person (O28-A). The list is one click from there. */}
+                      {canGiveLocationRole && (
                         <Link
                           to="/settings/household/locations"
                           className="underline underline-offset-4"
                         >
                           {t('settings.household.members.giveLocationRole')}
                         </Link>
-                      </span>
-                    )}
+                      )}
+                    </span>
+                  )}
                   {person.isMe && person.role === 'owner' && (
                     // Why the owner's row has no Leave (households H6b task K.7).
                     <span className="text-sm text-foreground-muted">
