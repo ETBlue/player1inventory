@@ -43,7 +43,7 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged (#568, `1c46a378`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); Dexie **v24** |
 | 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged (#569, `24f853f2`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); no migration, no server change |
 | 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | ✅ merged (#570), deployed 2026-12-10 in release #585 (merge `33ac59c6`), with the follow-ups #572–#574, #577, #579–#584, #586; about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
-| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed (the 7-day quiet log wait was skipped by owner decision 2026-12-10) | release 2 | ~200 | ✅ built 2026-12-10, PR open into `develop`, not merged, not deployed; migration `20261213000000_drop_item_note`; `verify:migration` owed to the main session |
+| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed (the 7-day quiet log wait was skipped by owner decision 2026-12-10) | release 2 | ~200 | ✅ built 2026-12-10, PR #589 open into `develop`, not merged, not deployed; migration `20261213000000_drop_item_note`; `verify:migration` owed to the main session |
 
 **Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
 
