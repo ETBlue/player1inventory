@@ -268,7 +268,7 @@ All six PRs are deployed (the last ones in release #476).
 ## Notes (cloud)
 
 > **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
-> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web comes in release 2 (PR 5, the web data layer, is merged; PR 6 adds the description fields and list lines; PR 7 the notes panel).
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web (release 2: PR 5 web data, PR 6 description fields and list lines, PR 7 the notes panel, and the follow-ups) deployed 2026-12-10 in release #585 (merge `33ac59c6`). Release 3 (PR 8, drop `Item.note`) waits until the `item-note-use` log is silent for 7 days.
 
 A note is a short message for the people at one location: one row of `LocationNote` per
 location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,

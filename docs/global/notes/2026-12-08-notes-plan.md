@@ -40,9 +40,9 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 1 | 2 location notes | `feature/notes-2-location-notes` | after PR 1 merges | PR 1 (migration order, `cleanText`) | ~800 | ✅ merged (#562, `d8b79af0`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); `verify:migration` passed 2026-12-09 |
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | ✅ merged (#564, `b88de108`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
 | 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | ✅ merged (#563, `f8b3000b`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
-| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged into `develop` (#568, `1c46a378`), not deployed; Dexie **v24** |
-| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged into `develop` (#569, `24f853f2`), not deployed; no migration, no server change |
-| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔄 built on `feature/notes-7-notes-ui` (#570 open, not merged; rebased on PR 6); about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
+| 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged (#568, `1c46a378`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); Dexie **v24** |
+| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged (#569, `24f853f2`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); no migration, no server change |
+| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | ✅ merged (#570), deployed 2026-12-10 in release #585 (merge `33ac59c6`), with the follow-ups #572–#574, #577, #579–#584, #586; about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
 | 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
 
 **Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
@@ -541,6 +541,8 @@ by counting socket messages, `e2e/helpers/liveSocket.ts`); `shopping.spec.ts`,
 **Release 2 checkpoint (main session):** the release PR into `main` runs the full gate and
 `pnpm gate:e2e:all`. After Cloudflare deploys it, start counting the 7 quiet days of the
 `item-note-use` log.
+
+**Done 2026-12-10:** release #585 (merge `33ac59c6`). The gate: run 1 failed 7 out-of-date E2E tests (fixed in #586); run 2 passed (one lock-script test failed once under load and passed alone 5 of 5; its later steps ran by hand: `test:spec` 182/182, design build, `test:e2e:all` local 349, cloud 399, cloud-neon 48, pwa 96). Railway production deploy: success. Cloudflare Pages (web, design guide, Storybook): success. The 7 quiet days of `item-note-use` start counting on 2026-12-10.
 
 ---
 
