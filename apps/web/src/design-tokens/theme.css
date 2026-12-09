@@ -259,7 +259,7 @@
      expand/collapse heading (owner rule 2026-12-10). Set in ONE place: the
      `Button` variants and the base rule in `index.css`. Not an app-wide icon
      level: an icon outside an actionable element keeps its own context. */
-  --opacity-icon-actionable: 75%;
+  --opacity-icon-actionable: 90%;
 }
 
 /* Map to Tailwind utilities */

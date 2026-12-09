@@ -25,9 +25,9 @@ function baseRule(): string {
 }
 
 describe('icon opacity in actionable elements', () => {
-  it('the token is 75%', () => {
+  it('the token is 90%', () => {
     expect(read('design-tokens/theme.css')).toMatch(
-      /--opacity-icon-actionable:\s*75%;/,
+      /--opacity-icon-actionable:\s*90%;/,
     )
   })
 
