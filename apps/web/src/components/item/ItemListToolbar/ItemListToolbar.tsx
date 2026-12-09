@@ -167,6 +167,12 @@ export function ItemListToolbar({
   }
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // A key that comes while the IME composes belongs to the IME: Enter picks
+    // the characters and Escape cancels them. Neither may open Add Item or
+    // clear the search. Safari sends keyCode 229 and no isComposing for the
+    // Enter that ends the composition (the same guard as `NewItemDialog` and
+    // `SuggestionList`; item create audit, 2026-12-09).
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       const createOrSearch = onCreateFromSearch ?? onSearchSubmit
       if (createOrSearch && !hasExactMatch && search.trim()) {

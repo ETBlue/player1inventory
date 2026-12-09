@@ -283,3 +283,30 @@ Today (audit 2026-12-09, `docs/global/ui-polish/2026-12-09-readonly-and-create-d
 | Add Item | name, Stock Settings, Tags | owner decision (template fill form, F.9): a template pick fills them |
 
 No create dialog asks for a description.
+
+## Every item is created in Add Item
+
+**Every way to create an item opens the same Add Item dialog** (`NewItemDialog`), also a
+search (owner rule, 2026-12-09). No place creates an item at once from a typed name. So a
+template pick, the Stock Settings and the tags work the same everywhere.
+
+| What | Rule |
+|---|---|
+| The name | the text of the search, trimmed, under the app language. The person can still change it, or pick a template |
+| What the page knows | filled in and shown: the vendor of a vendor page or cart, the tag of a tag page (checked, and it cannot be unchecked), the Consumable value a recipe or a shelf rule needs (the switch is fixed, with a line that says why), and no stock row on a catalog-only page. One line under the title says where the item goes ("It will get this tag: Dairy") |
+| The location | the active location. A page outside one location (the Settings Items tabs) makes the item without a stock row |
+| Fields | the fields of Add Item, no more. No description ([A create dialog is a quick action](#a-create-dialog-is-a-quick-action)). The Stock Settings and the tags stay: they are the item's fundamental settings |
+| After Create | the page does what it did before with the new item: it links it to the shelf or the recipe, or shows it in the list. The Pantry list opens the item page. A tag or a vendor goes in the create itself, not in a second write |
+| Cancel | creates nothing |
+| Keyboard | Enter in the search opens Add Item when **Create** shows. An Enter or Escape while an IME composes belongs to the IME: it never opens the dialog and never clears the search |
+| A household member | no **Create**, and a line under the search says why |
+
+If a page needs something the dialog cannot fill in yet, add a small `context` prop to
+`NewItemDialog`. Do not build a second item dialog.
+
+Today (audit 2026-12-09, `docs/global/ui-polish/2026-12-09-item-create-audit.md`): the
+Pantry list, the Pantry shelf view, the vendor cart and the four Settings Items tabs (tag,
+vendor, recipe, shelf) all open Add Item from their search, and so does the empty Pantry's
+**Create item** button. The Pantry vendor and recipe views have a search but no **Create**.
+Onboarding and a backup import make many items at once from a list, not from a typed name,
+so this rule does not cover them.
