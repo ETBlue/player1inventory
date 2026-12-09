@@ -25,24 +25,46 @@ settings link stays the last control of the row.
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
 - `aria-expanded` says whether the panel is open; `aria-controls` names it while it is.
+- **The button toggles.** Pressing it again closes the panel. There is no separate close
+  button.
 
 ## The notes panel
 
-- Closed when a page opens. It opens in place, between row 1 and row 2 of the list
-  header (the `note` slot of `ListHeaderRows`), or under the toolbar of a page with one
-  row. On a Cooking recipe card it opens inside the card, above the items, and does NOT
-  expand the items.
-- A region named **Notes**, with its heading and a close button (✕). Focus goes to the
-  heading when it opens, and back to the button when it closes (✕ or Escape).
+- Closed when a page opens.
+- A region named **Notes** (on a recipe card: **Notes for Curry**). It has **no heading
+  row and no close button** (since 2026-12-09). Focus goes to the panel when it opens, and
+  back to the notes button when Escape closes it.
 - The **location note comes first**, then the narrower note of the page (the cart note,
   a vendor, shelf or recipe note).
-- Each note shows its heading ("Location note", "Note for Costco here"), the text as
-  written (line breaks kept, long words wrap), and who wrote it and when ("Ana, 3 hours
-  ago"; local mode: "Updated 3 hours ago").
-- At most 40% of the page height, with its own scroll, so the list under it stays in view.
-- A participant edits in place: ✎ (or **Add a note**), a labelled text field with a
-  counter, then **Cancel** on the left and **Save** on the right. Escape is Cancel.
-  1000 characters at most. An empty text clears the note.
+- Each note shows its heading, the text as written (line breaks kept, long words wrap),
+  and who wrote it and when ("Ana, 3 hours ago"; local mode: "Updated 3 hours ago").
+- **The heading names the location**, as stored (no capital letters added): "Note for
+  My Home", "Note for Costco at My Home", "Note for items with no vendor at My Home". TW:
+  「My Home的便條」, 「在My Home給Costco的便條」. Never "here" (see
+  *Voice & Tone › Copy Guidelines*). Only while the app does not know the active
+  location yet, the heading leaves the location out ("Note for Costco").
+- A participant edits in place: ✎ (or **Add a note**), a text field with a counter, then
+  **Cancel** on the left and **Save** on the right. Escape is Cancel. 1000 characters at
+  most. An empty text clears the note. **No text explains editing** (since 2026-12-09):
+  the field and Save say it. The field keeps its name ("Add a note", "Edit note") for
+  screen readers only, and has no placeholder.
+
+### Where the panel opens
+
+**One rule: a panel opened from the top bar covers the content; a panel opened from the
+main area (a list item) pushes the content down.**
+
+| Opened from | Where it shows | The page under it |
+|---|---|---|
+| the top bar (Pantry list and group views, Shopping, a cart, Cooking) | right under row 1, over the page, full width. It does not push anything down | dimmed and **inert**: no click, no Tab, no screen reader cursor reaches it. A click on the dimmed part closes the panel. The person closes the panel to use the page again |
+| a list item (a Cooking recipe card) | right **below the card**, full width, in the list. It does not expand the items | pushed down, and still usable |
+
+- **No height limit of its own.** A panel is as tall as its notes. A top bar panel that
+  would pass the bottom of the screen stops there, and scrolls on its own.
+- The top bar row stays usable while a top bar panel is open: the notes button that closes
+  it is there, and so is the location switcher.
+- Closing drops an unsaved draft: Escape, the button and a click on the dimmed page all
+  close the panel.
 - Switching the location closes the panel, and a draft is dropped: a note typed for one
   location is never saved at another.
 - A viewer reads only, and the panel says "You can read this note, but not change it."
