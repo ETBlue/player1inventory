@@ -907,6 +907,10 @@ git push origin --delete <base-branch>
 - After merging, update the shared checkout (`git merge --ff-only origin/main`) before
   `git branch -d`, or it refuses with "not fully merged".
 - Local cleanup: `git branch -d <branch-name>`, and `git worktree remove <worktree-path>`.
+- A subagent worktree also leaves a branch named `worktree-agent-<id>` (made when the
+  worktree is created; the agent then works on its own named branch). Delete it too with
+  `git branch -d worktree-agent-<id>` when you remove that worktree. On 2026-12-09, 17 of
+  these had piled up, all already in `develop`.
 
 **After every merge to `develop`: update the local `develop` checkout** (owner rule,
 2026-12-07). The owner runs the app from the main checkout, so it must match `develop`
