@@ -203,7 +203,9 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
     },
 
     // Any household role (owner decision O13-A): a member sees every person's
-    // name and household role. No e-mail, no invites.
+    // name and household role, and since 2026-12-09 their e-mail
+    // (`HouseholdPerson.email`, read only when a query asks for it). No
+    // invites.
     householdMembers: async (_, __, ctx) => {
       const userId = requireAuth(ctx)
       const householdId = await requireHousehold(ctx)
