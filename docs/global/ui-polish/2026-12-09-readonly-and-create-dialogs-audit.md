@@ -35,7 +35,7 @@ create dialog. The person adds them later on the row's page.
 
 ## Rule 1: places that check a role
 
-Legend: ✅ follows the rule. ❌ hides data, fixed in this branch. ⏸ hides data, but a fix
+Legend: ✅ follows the rule. ❌ hides data, fixed in this branch (all four ❌ rows are fixed). ⏸ hides data, but a fix
 needs a server change or an owner decision: not changed, proposed below.
 
 | Place | File | Who | Current behaviour | Follows? | Fix or reason |
@@ -88,6 +88,19 @@ needs a server change or an owner decision: not changed, proposed below.
 | Create household (no household screen) | `components/household/NoHouseholdScreen/` | name (optional) | no | ✅ | |
 
 No create dialog asks for a description. Nothing was changed for rule 2.
+
+## What was fixed (this branch)
+
+| Fix | Commit message | Tests | Mutation that went red |
+|---|---|---|---|
+| Location page: name and description read only | `fix(locations): show the name and description read only …` | `locations/$id.cloud.test.tsx` (4 changed or new), `$id.stories.test.tsx`, `LocationNameField.stories.test.tsx` | the read-only name branch removed (5 red); description back to "only when it has text" (2 red) |
+| Household name card read only | `fix(settings): show the household name and description read only …` | `HouseholdNameCard.test.tsx`, `.stories.test.tsx`, `index.cloud.test.tsx` | name back to plain text (7 red); description only with text (2 red) |
+| Members: "No location roles" for everyone | `fix(members): show No location roles to every household role` | `MemberList.test.tsx`, `.stories.test.tsx`, `members.cloud.test.tsx` | the mark gated on the link right again (3 red); the link for everyone (2 red) |
+| Tag type View for a member | `feat(tags): a household member can open a tag type read only` | `catalogReadOnly.test.tsx` (member and manager), `EditTagTypeDialog.stories.test.tsx` | no View (1 red); name not read only (2 red); Save shown when read only (2 red) |
+
+A survived mutation: the location page's `showFields` (no field on the no-access screen)
+can be removed with every test green. In the tests the location is never in the list on
+that screen, so no field shows either way. It is kept as a safe default.
 
 ## Proposed follow-ups (need the owner)
 

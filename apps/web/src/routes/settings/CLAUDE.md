@@ -44,7 +44,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 |---|---|
 | owner | every person; on every other row the role menu (`member` ↔ `manager`, and **Transfer ownership…** as its last option since issue #542) and Remove; **Invite someone** (member or manager); every open invite with Copy link and Revoke; `ownerCannotLeave` on their own row instead of Leave |
 | manager | every person; Remove on `member` rows; Leave on their own row; Invite (member only, O3-A); the `member` invites, Copy link and Revoke |
-| member | every person and role, no e-mail; Leave on their own row; no invites (O13-A) |
+| member | every person and role, no e-mail; "No location roles" without the link (since 2026-12-09); Leave on their own row; no invites (O13-A) |
 
 - The rights come from `usePermissions()` (`canManageMembers`, `isHouseholdOwner`); which ROW gets which button is `memberActions` in `components/household/MemberList`. The server checks every write.
 - An owner who is the only person sees the `alone` note: joining another household through an invite deletes this one when it holds no data (decision T21). The page cannot see whether the household holds data.
@@ -52,7 +52,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 - A revoke that answers `false` refetches the list and shows no message.
 - Leave and Remove cannot be confirmed twice while one runs: "Leaving…" / "Removing…" replace the button (review of G.9). After a Remove focus moves to the page heading, after a Revoke to the **Open invites** heading, because the button that had focus goes away.
 - A failed invites read shows `invitesLoadError`, not "No open invites.".
-- **"No location roles"** (households H5c task H.6, owner decision O28-A): an owner or manager (`canManageMembers`) sees `noLocationRoles` and a link, **Give a location role** (`giveLocationRole`), on the row of a person with `hasLocationRole: false` (a person who joined with no location role, O14-A). The link goes to Settings › Locations; the role is given on a location's page with **Add person**. A member sees no mark: they cannot give a location role.
+- **"No location roles"** (households H5c task H.6, owner decision O28-A): every caller sees `noLocationRoles` on the row of a person with `hasLocationRole: false` (a person who joined with no location role, O14-A). Only an owner or manager (`canManageMembers`, passed as `MemberList`'s `canGiveLocationRole`) also gets the link **Give a location role** (`giveLocationRole`) to Settings › Locations; the role is given on a location's page with **Add person**. Until 2026-12-09 a member saw no mark; the design guide rule *Read only, never hidden* changed it (audit `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`).
 - Leave: see `useLeaveHousehold` in `hooks/CLAUDE.md`.
 - **Ownership (households H6b task K.7).** Hooks: `hooks/useOwnershipOffers.ts`. Components: `MemberList` (`components/CLAUDE.md`).
 
@@ -68,7 +68,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 - Mobile: full-screen (no bottom bar) since 2026-11-23, like every settings page; the page has its own Back button (`lg:hidden`).
 - **Section headings (owner request 2026-12-07).** Two `h2` sections, each a region named by its heading, in the form section heading look (design guide *Forms › Section headings*): **Current members** (`settings.household.members.currentMembers`, 「目前的成員」), a `SectionHeading` with `lineAbove={false}` because it is first, shown while the list loads too; then **Open invites**, with the dashed line above. The invites heading is a plain `h2` with `sectionHeadingClassName()`, not `SectionHeading`, because focus moves to it after a Revoke and `SectionHeading` takes no ref. Tests: `members.cloud.test.tsx`, *section headings*.
 - **Row layout (owner request 2026-12-07).** Each `MemberList` row has two rows below `lg`, the same in EN and TW: row 1 the name and the role (text or the role control), row 2 the notes ("cannot leave", "No location roles", "Waiting for …") and the buttons. See `MemberList` in `components/CLAUDE.md`.
-- Tests: `members.cloud.test.tsx` (the real route tree, real Apollo hooks, `MockedProvider`; every fixture holds all three roles), `members.test.tsx` (local mode), `components/household/MemberList/MemberList.test.tsx` (every caller × row pair), `lib/copyText.test.ts`. Stories: `Owner`, `Manager`, `Member`, `WithOpenInvites`, `InviteDialogOpen`, `OwnerSeesNoLocationRoles`, and since K.7 `OwnerWaitingForAccept`, `NoOwnerBecomeOwner`, `LastPersonLeaves` (`CloudRolePage`'s `ownership` prop sets `hasOwner` and `pendingTransfer`). The axe scans (light and dark) belong to G.10's cloud spec, because `a11y.spec.ts` does not run in cloud. Since households H6b task K.8, `household-ownership.spec.ts` scans the waiting row and the transfer confirm (light and dark). The "no owner" note with **Become the owner** is not scanned yet.
+- Tests: `members.cloud.test.tsx` (the real route tree, real Apollo hooks, `MockedProvider`; every fixture holds all three roles), `members.test.tsx` (local mode), `components/household/MemberList/MemberList.test.tsx` (every caller × row pair), `lib/copyText.test.ts`. Stories: `Owner`, `Manager`, `Member`, `WithOpenInvites`, `InviteDialogOpen`, `OwnerSeesNoLocationRoles`, `MemberSeesNoLocationRoles` (since 2026-12-09), and since K.7 `OwnerWaitingForAccept`, `NoOwnerBecomeOwner`, `LastPersonLeaves` (`CloudRolePage`'s `ownership` prop sets `hasOwner` and `pendingTransfer`). The axe scans (light and dark) belong to G.10's cloud spec, because `a11y.spec.ts` does not run in cloud. Since households H6b task K.8, `household-ownership.spec.ts` scans the waiting row and the transfer confirm (light and dark). The "no owner" note with **Become the owner** is not scanned yet.
 
 ### The Activity page (cloud, households H6 task J.6)
 
@@ -387,10 +387,10 @@ line `DescriptionLine` (`components/CLAUDE.md`).
 
 | Page | Field | Saved by | Read only for |
 |---|---|---|---|
-| General (`HouseholdNameCard`, cloud) | under the name | the card's Save, now at the end of the card: `renameHousehold(name, { description })` | a manager or member: shown only when there is one; the `ownerOnly` line covers it |
-| location page | under `LocationNameField` | the top bar Save, in `updateLocation` | anyone who cannot rename (participant, viewer, an owner with no role): shown only when there is one, with `common.descriptionReadOnly` |
+| General (`HouseholdNameCard`, cloud) | under the name | the card's Save, now at the end of the card: `renameHousehold(name, { description })` | a manager or member: the name and the description read only, the empty description too (since 2026-12-09); the `ownerOnly` line covers both |
+| location page | under `LocationNameField` | the top bar Save, in `updateLocation` | anyone who cannot rename (participant, viewer, an owner with no role): the name and the description read only, the empty description too (since 2026-12-09), with `common.descriptionReadOnly` |
 | vendor, recipe, tag, shelf Info tabs | under the name (tag: after the parent) | the top bar Save, in the update mutation | a household `member` (`readOnlyHint={false}`: the page note says why) |
-| tag type edit dialog | edit mode only (not New Tag Type) | the dialog's Save | (the dialog is for editors only) |
+| tag type edit dialog | edit mode only (not New Tag Type) | the dialog's Save | a household `member` opens it with **View** (since 2026-12-09): title "Tag Type", every field read only, the `settings.catalogReadOnlyItem` note, a lone **Done** |
 
 - **Sent only when it changed** (`useDescriptionDraft`), so a rename alone keeps the stored text.
   An emptied field sends `""`, which clears it in both modes.
@@ -407,6 +407,7 @@ line `DescriptionLine` (`components/CLAUDE.md`).
   none), and the four Items tabs (`ItemCard showDescription`). Pantry, Shopping and Cooking show
   no description (D9): the pantry `ShelfList` and `TagTypeSection` (the item Tags tab) are
   unchanged.
+- **The empty value** (design guide *Read only, never hidden*, 2026-12-09): a read-only form shows every field, the empty description too; a list line leaves an empty description out.
 - **The tag type edit dialog** ends with Cancel on the left and Save on the right since PR 6
   (the dialog button rule; `TagTypeInfoForm`'s `onCancel`).
 - Tests: `catalogDescriptions.test.tsx` (4 pages), `catalogDetailReadOnly.test.tsx` (member),

@@ -80,6 +80,8 @@ decision O34-A). The catalog stays, so **Create a location** starts again with i
 
 Local mode has no roles, so none of this applies there. Every check reads `usePermissions()` (`src/hooks/usePermissions.ts`). It only hides what the server would refuse; the server checks every write.
 
+**Read only, never hidden** (owner rule, 2026-12-09; design guide *Patterns › Permissions and read-only*). A person who may not edit still sees every value the server sends them, read only. Only controls that start a change are hidden. In a read-only form every field shows, empty ones too; outside a form an empty value is left out. Audit of every role check: `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`.
+
 **A household `member` (task F.5) may not change the catalog.** On these pages:
 
 | Page | What a member does not get | What says why |
