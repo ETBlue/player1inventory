@@ -72,4 +72,24 @@ describe('locale files', () => {
     // Then no text uses them
     expect(withOldWord, 'TW texts that say 廠商 or 商家').toEqual([])
   })
+
+  it('no text says "here" for a location: it names the location', () => {
+    // Given both locale files
+    // When looking for "here" (EN) and its TW words
+    // (owner rule 2026-12-09; design guide *Voice & Tone › Copy Guidelines*:
+    // "Do not write 'here'; name the location.")
+    const hereWords: Array<[Record<string, unknown>, RegExp]> = [
+      [en as Record<string, unknown>, /\bhere\b/i],
+      [tw as Record<string, unknown>, /這裡|此處|這邊|這個地點/],
+    ]
+    const withHere = hereWords.flatMap(([file, pattern]) =>
+      collectEntries(file)
+        .filter(([, value]) => typeof value === 'string' && pattern.test(value))
+        .map(([key, value]) => `${key}: ${String(value)}`),
+    )
+
+    // Then no text uses them. A "here" that does not mean a location (for
+    // example "click here") would need its own exception, with a reason
+    expect(withHere, 'texts that say "here"').toEqual([])
+  })
 })

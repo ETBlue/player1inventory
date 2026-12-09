@@ -89,7 +89,7 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     const panel = screen.getByRole('region', { name: 'Notes' })
     // The location note first, then the cart note
     const cartCard = within(panel)
-      .getByRole('heading', { name: 'Note for Costco here' })
+      .getByRole('heading', { name: 'Note for Costco at My Home' })
       .closest('article')
     if (!cartCard) throw new Error('no cart note card')
     await user.click(

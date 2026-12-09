@@ -5,6 +5,8 @@ const meta = {
   title: 'Components/Notes/NoteHeading',
   component: NoteHeading,
   parameters: { layout: 'padded' },
+  // A location name keeps its own casing (no capitalize)
+  args: { location: 'my Garage' },
 } satisfies Meta<typeof NoteHeading>
 
 export default meta
@@ -33,4 +35,12 @@ export const Unsorted: Story = {
 
 export const NotInRecipe: Story = {
   args: { target: { kind: 'recipe', id: null } },
+}
+
+// While the active location is not known yet, the location is left out
+export const LocationNotKnownYet: Story = {
+  args: { target: { kind: 'vendor', id: 'v1' }, name: 'Costco' },
+  render: ({ target, name }) => (
+    <NoteHeading target={target} {...(name ? { name } : {})} />
+  ),
 }
