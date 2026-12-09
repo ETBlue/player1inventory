@@ -27,6 +27,32 @@
   }
 }
 
+/* An icon inside an actionable element shows at --opacity-icon-actionable
+   (owner rule 2026-12-10; design guide *Tokens › Colors*, *Element
+   opacity*). `Button` sets it on its own `[&_svg]` selector, so a link styled
+   as a button gets it too. This rule covers the rest:
+   - a plain <button> (Radix triggers, the dialog close, an accordion
+     heading, an expand chevron, a drag handle), but not a checkbox, radio or
+     switch: their mark is the control's state, not an icon;
+   - a toggle badge (`role="button"` with `aria-pressed`);
+   - a <summary> (a fold that opens and closes);
+   - a link in a <nav> (the sidebar and the bottom bar).
+   A clickable card (`role="button"` with no `aria-pressed`) is not in the
+   list: its icons describe the content, so they keep their own level.
+   `:where()` and the base layer keep it weak: any `opacity-*` utility on the
+   icon itself wins. `lib/iconOpacity.guard.test.ts` checks this rule. */
+@layer base {
+  :where(
+      button:not([role='checkbox'], [role='radio'], [role='switch']),
+      [role='button'][aria-pressed],
+      summary,
+      nav a
+    )
+    svg {
+    opacity: var(--opacity-icon-actionable);
+  }
+}
+
 /* Respect user's motion preference */
 @media (prefers-reduced-motion: reduce) {
   *,

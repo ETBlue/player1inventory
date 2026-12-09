@@ -148,9 +148,48 @@ in light and dark mode.
 | `opacity-disabled` | `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:opacity-disabled`) |
 | `opacity-muted` | `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
 | `opacity-dragging` | `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
+| `opacity-icon-actionable` | `--opacity-icon-actionable` | 90% | an icon inside an actionable element (see below) |
 
 `opacity-0` and `opacity-100` are fine: they show or hide a thing. The guard test
 `colorTokens.guard.test.ts` checks this rule too.
+
+### Icons in actionable elements
+
+**Every icon inside an actionable element shows at 90%** (`--opacity-icon-actionable`).
+Actionable elements are:
+
+- a button and an icon button, also a link styled as a button;
+- a toggle badge (a badge you press to pick it);
+- a heading or a fold that opens and closes (an accordion heading, a `<summary>`, a
+  recipe's expand chevron);
+- a link in the sidebar or the bottom bar.
+
+Do not add the level to each icon. `Button` sets it on its icons, and one base rule in
+`apps/web/src/index.css` sets it for every other element in the list.
+
+**This is not one icon level for the whole app.** An icon that is not in an actionable
+element keeps the level its context needs. These keep their own:
+
+| Icon | Why it is not in the rule |
+|---|---|
+| the check of a checkbox, the dot of a radio | it is the control's state, not an icon |
+| an icon on a card you can click (a vendor cart card, a group card) | it describes the content of the card |
+| an icon in a menu item | a menu item is not a button |
+
+### Dimmed cards
+
+**An item or a recipe that you cannot use here shows at 80%** (`opacity-muted`), in one
+level and one way everywhere: the card's content is dimmed, and the card's background
+stays.
+
+| Place | What is dimmed |
+|---|---|
+| Pantry, an inactive item | the card's text and bar |
+| Cooking, a recipe item not stocked at this location | the card's text and bar (the same `ItemCard` rule as Pantry) |
+| Cooking, a recipe with nothing stocked at this location | the card's text, checkbox and buttons |
+
+Put the opacity on the content, not on the card. Never dim twice: an opacity on a parent
+multiplies the child's (0.8 × 0.8 = 0.64).
 
 ## Backdrop
 

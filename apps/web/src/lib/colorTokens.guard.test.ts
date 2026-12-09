@@ -39,39 +39,15 @@ const OPACITY_ALLOWED: Record<string, { matches: string[]; reason: string }> = {
     reason:
       'a button at rest: the known contrast defect, with its own fix plan (e2e/helpers/axe.ts, REMOVAL CONDITION)',
   },
-  'components/ui/dialog.tsx': {
-    matches: ['opacity-75'],
-    reason: 'the close icon at rest: an icon level, no token yet',
-  },
   'components/ui/dropdown-menu.tsx': {
     matches: ['opacity-60'],
-    reason: 'the shortcut text of a menu item: an icon level, no token yet',
-  },
-  'components/ui/select.tsx': {
-    matches: ['opacity-50'],
-    reason: 'the chevron of a select at rest (not disabled): an icon level',
+    reason:
+      'the shortcut TEXT of a menu item (not an icon, and a menu item is not in the icon-in-actionable rule): no token yet',
   },
   'components/ui/label.tsx': {
     matches: ['peer-disabled:opacity-70'],
     reason:
       'a label next to a disabled control: 0.7, not the 0.5 of opacity-disabled; it needs a visual check before it moves',
-  },
-  'components/shared/EntitySwitcher/EntitySwitcher.tsx': {
-    matches: ['opacity-70'],
-    reason: 'a chevron icon: an icon level, no token yet',
-  },
-  'components/shared/LocationSwitcher/LocationSwitcher.tsx': {
-    matches: ['opacity-70'],
-    reason: 'a chevron icon: an icon level, no token yet',
-  },
-  'components/household/HouseholdSwitcher/HouseholdSwitcher.tsx': {
-    matches: ['opacity-70'],
-    reason: 'a chevron icon: an icon level, no token yet',
-  },
-  'routes/cooking.tsx': {
-    matches: ['opacity-50'],
-    reason:
-      'an item of an open recipe that is not stocked: 0.5, not the 0.8 of opacity-muted on the recipe card; it needs an owner decision',
   },
 }
 
@@ -217,7 +193,7 @@ describe('colour token rule', () => {
     }
     expect(
       breaks,
-      'use opacity-disabled, opacity-muted or opacity-dragging',
+      'use opacity-disabled, opacity-muted, opacity-dragging, or leave an icon in a button to the base rule',
     ).toEqual([])
   })
 

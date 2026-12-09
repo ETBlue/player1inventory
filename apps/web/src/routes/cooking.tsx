@@ -623,11 +623,14 @@ function CookingPage() {
         >
           {(recipeNotes) => (
             <div className={recipeCheckState ? 'bg-background-surface' : ''}>
-              <Card
-                className={`relative mr-28 ${isRecipeUnavailable ? 'opacity-muted' : ''}`}
-                data-recipe-card={recipe.id}
-              >
-                <CardContent>
+              <Card className="relative mr-28" data-recipe-card={recipe.id}>
+                {/* Dim the content, not the card (owner rule 2026-12-10):
+                    the background stays, the same as an inactive Pantry
+                    card and a Cooking item not stocked here (ItemCard dims
+                    its header and content). */}
+                <CardContent
+                  className={isRecipeUnavailable ? 'opacity-muted' : undefined}
+                >
                   {/* Row 1: checkbox | [name button] | [chevron button] | [serving stepper] */}
                   <div className="flex items-center gap-2">
                     <Checkbox
@@ -808,7 +811,13 @@ function CookingPage() {
                     key={ri.itemId}
                     className={isItemChecked ? 'bg-background-surface' : ''}
                   >
-                    <div className={available ? '' : 'opacity-50'}>
+                    {/* No opacity of its own: ItemCard already dims an
+                        item not stocked here with `opacity-muted` (its
+                        `showsInactive`: a not-stocked row reads inactive),
+                        the same as an inactive Pantry card. A second
+                        opacity here would stack (it was 0.5 × 0.8 = 0.4
+                        until 2026-12-10). */}
+                    <div>
                       <ItemCard
                         lastPurchaseDate={purchaseDates?.get(item.id)}
                         item={item}

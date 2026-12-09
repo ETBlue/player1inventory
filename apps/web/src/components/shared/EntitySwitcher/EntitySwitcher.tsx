@@ -127,10 +127,7 @@ export function EntitySwitcher({
           )}
         >
           <span className={cn('truncate', nameClassName)}>{currentLabel}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 shrink-0 opacity-70"
-          />
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent
