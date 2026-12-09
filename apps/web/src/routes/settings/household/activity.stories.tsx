@@ -81,7 +81,10 @@ export const Loading: Story = {
   ),
 }
 
-/** A household member opened the URL: the server answers FORBIDDEN. */
+/**
+ * The server answers FORBIDDEN: a server from before 2026-12-09, which let
+ * only an owner or manager read the log, while a release deploys.
+ */
 export const NoAccess: Story = {
   beforeEach: cloudRoleStorySetup,
   render: () => (

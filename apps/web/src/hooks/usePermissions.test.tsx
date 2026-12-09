@@ -428,7 +428,9 @@ describe('usePermissions — activity and purges', () => {
   it.each([
     ['owner', true, true],
     ['manager', true, false],
-    ['member', false, false],
+    // Every household role reads the log since 2026-12-09 (design guide,
+    // *Read only, never hidden*)
+    ['member', true, false],
   ] as const)('household %s: canReadActivity %s, canPurgeHousehold %s', (role, read, purge) => {
     mockHousehold.mockReturnValue(household(role))
     mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
