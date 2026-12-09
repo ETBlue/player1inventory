@@ -111,8 +111,13 @@ one-tap list is ever wanted again. Its rules (round 2) are: write one `(itemId, 
 row with `createMany({ skipDuplicates: true })` or `deleteMany`, send the wanted state
 (`assigned`) and never "toggle", publish only when the count is above 0.
 
+## Round 4: the owner's answers to Q15 and Q16 (2026-12-09)
+
+| # | Answer | What changed |
+|---|---|---|
+| Q15 | As recommended: the Pantry search tail's Add to shelf / Apply vendor / Add to recipe stay one-press actions (an exception to the list rule), but send `base` with the list; a refusal reloads and shows the tag-drag toast | plan task 5a.12 is no longer conditional |
+| Q16 | As recommended: Settings › Shelves drag-to-reorder stays an exception, no change now | plan *Later* L6, issue #575 |
+
 ## Open questions for the owner
 
-Q15 (the Pantry search tail's Add to shelf / Apply vendor / Add to recipe buttons) and Q16
-(Settings › Shelves drag-to-reorder), raised by the list rule, are in the design, section
-16.3, with recommendations.
+None. Q1–Q16 are answered (design section 16).

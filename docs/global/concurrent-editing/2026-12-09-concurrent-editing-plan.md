@@ -32,8 +32,8 @@ except Q6 and Q13 (all five list tabs, Vendor, Tag, Recipe, Shelf › Items and 
 Filters, become drafts with a Save in the top bar: PR 5b; the one-row `setItemVendor` is
 dropped, design 5.3a), Q10 (later, with the todos written down: *Later* below and issue
 #575) and Q14 (every create from a search opens the same Add Item dialog; the link waits for
-the tab's Save). Q15 and Q16 (design 16.3) are open; the plan follows their recommendations
-(Q15: task 5a.12; Q16: *Later* L6).
+the tab's Save). Q15 and Q16 (design 16.3) were answered the same day, both as recommended (Q15: task
+5a.12; Q16: *Later* L6). No open question is left.
 
 ---
 
@@ -258,7 +258,7 @@ D1, D2, D8–D12. For each page: the form reads through `useEditBase`; Save send
   send `base: { typeId }`; `RowChangedError` → refetch and `toast(t('editing.listChanged'))`; the
   move is not resent. The Undo's base is the type it moved to. Test: a refused move shows the
   toast. (Moved here from the old PR 5b "vendor tap and tag drag", dropped with `setItemVendor`.)
-- [ ] **5a.12 The Pantry search tail actions** (Q15, if the owner agrees): Add to shelf, Apply
+- [ ] **5a.12 The Pantry search tail actions** (Q15, owner yes 2026-12-09; an exception to the list rule, one press = one action): Add to shelf, Apply
   vendor, Add to recipe in `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView` send `base`
   with the list; `RowChangedError` → refetch and the same toast. One test per view.
 - [ ] **5a.13** Update `apps/web/src/routes/settings/CLAUDE.md` (*Descriptions* known gap
@@ -352,7 +352,7 @@ can be added on top of R1 with no breaking change.
 | L3 | **`applyUnitSwitch` stock rows** (design gap G4): check the stock quantities it converts | the item fields are checked in R1 | server and web |
 | L4 | **Imports and relation rows** (design gap G7): imports that write `ItemTag` / `RecipeItem` take the item lock | imports are not drafts | server |
 | L5 | **Presence and live events across server instances** (design gap G6): a shared store | one Railway instance today | server, before a second instance |
-| L6 | **Settings › Shelves drag-to-reorder** (Q16): two people reordering at once, the last one wins; no check | an order is easy to see and fix (recommended answer to Q16) | decide: a `base` order, or nothing |
+| L6 | **Settings › Shelves drag-to-reorder** (Q16): two people reordering at once, the last one wins; no check | an order is easy to see and fix (owner answer Q16, 2026-12-09: an exception, no change now) | if it is ever needed: a `base` order |
 
 When one is done, tick it in issue #575 and here.
 

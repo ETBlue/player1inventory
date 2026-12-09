@@ -2,8 +2,8 @@
 
 Date: 2026-12-09. Status: 🔲 Pending (design written; the owner answered Q1–Q14 on
 2026-12-09, section 16; Q6 and Q13 changed the design: all five list tabs (I1–I5) become
-drafts with a Save, and a new rule says a list of choices never saves on each tap). New
-questions Q15–Q16 wait for the owner. Branch: `feature/concurrent-editing`, rebased on
+drafts with a Save, and a new rule says a list of choices never saves on each tap). Q15 and
+Q16 answered the same day; no open question is left. Branch: `feature/concurrent-editing`, rebased on
 `develop` at `788fecec`.
 Brainstorming log: [`2026-12-09-brainstorming-concurrent-editing.md`](2026-12-09-brainstorming-concurrent-editing.md).
 Plan: [`2026-12-09-concurrent-editing-plan.md`](2026-12-09-concurrent-editing-plan.md).
@@ -185,9 +185,9 @@ saves on each tap."** Found by reading every route and component that calls `mut
 | Cooking: recipe and item checkboxes, amounts | nothing until **Done** | **Follows** (Done is its Save) |
 | Pantry Select mode and bulk edit | nothing until the dialog's Save | **Follows** |
 | Settings › Tags, drag a tag to another type (I6), and its Undo | `updateTag(typeId)` | **Exception** (a move, not a list of choices): refuse, reload, toast (U8) |
-| Settings › Shelves, drag to reorder | `reorderShelves` (the household's shelf order) | **Exception** (an order, not choices). No check today; see Q16 |
+| Settings › Shelves, drag to reorder | `reorderShelves` (the household's shelf order) | **Exception** (an order, not choices). No check, no change now (Q16, answered; *Later* L6) |
 | Settings › Locations, drag to reorder | `reorderLocations` (each person's own order, H7b) | **Exception**: personal, nobody else edits it |
-| Pantry shelf, vendor and recipe views: the search tail's **Add to shelf / Apply vendor / Add to recipe** (`ShelfDetailView`, `VendorDetailView`, `RecipeDetailView`) | the whole `itemIds` / `vendorIds` / recipe `items` list, from the screen's copy | **Exception** (one action button on a Pantry page, not a list you edit), but it has the same lost-update risk as I1–I5. See Q15 |
+| Pantry shelf, vendor and recipe views: the search tail's **Add to shelf / Apply vendor / Add to recipe** (`ShelfDetailView`, `VendorDetailView`, `RecipeDetailView`) | the whole `itemIds` / `vendorIds` / recipe `items` list, from the screen's copy | **Exception** (one action button on a Pantry page, not a list you edit); it sends `base`, and a refusal reloads with the tag-drag toast (Q15, answered) |
 | Cart page: tick a row, the amount dialog | `addToCart`, `removeFromCart`, `updateCartItem` (owner request 2026-11-30: a tick adds one pack at once) | **Exception**: shopping actions, not settings; `addToCart` adds to the stored amount, so it erases nothing |
 | Item › Stock tab: **Add to {location}**, **Remove from {location}** | `addItemToLocation`, `removeItemFromLocation` | **Exception**: actions, not choices |
 | Location people and Members pages: role menus, remove, leave | `setLocationRole`, `setHouseholdRole`, … | **Exception**: single actions, checked against the current role |
@@ -665,9 +665,9 @@ not counted. See the plan's status table.
 | Q13 | Vendor › Items stays one tap = one save while Tag › Items gets a Save: keep the difference? | Keep the difference; or the one-row tap for both | **Vendor › Items is a draft with Save too**, like the other four list tabs. New design guide rule: a list of choices is a draft, never a save per tap (4.6, section 6). `setItemVendor` dropped (5.3a) |
 | Q14 | A new item created from a list tab's search: its link waits for the tab's Save? | Yes, with a note in Add Item | **Yes, and more:** every place that creates an item from a search opens the SAME Add Item dialog as the other ways to create an item; no quick-create path. The link goes into the draft; the dialog says "It will be added to this list when you save." (5.6a) |
 
-### 16.3 New questions (raised by the list rule, 4.6)
+### 16.3 Raised by the list rule (4.6), answered on 2026-12-09
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q15 | The Pantry search tail's **Add to shelf / Apply vendor / Add to recipe** buttons write the whole list at once, so they can drop another person's change like I1–I5 did. They are one action button on a Pantry page, not a list you edit. Exception to the rule, or a draft? | **Exception** (keep one press = one action), but make it safe: send `base` with the list (the hooks get it in PR 4), and on `ROW_CHANGED` reload and show `editing.listChanged`, like the tag drag. Small; add it to PR 5a. Listed in the plan's *Later* only if you say "not now" |
-| Q16 | Settings › Shelves drag-to-reorder writes the household's shelf order at once, with no check. Two people reordering at once: the last one wins. Exception, add a check, or a Save? | **Exception, no change now**: an order is easy to see and fix, and a Save for a drag list is heavy. Put it in the plan's *Later* list |
+| # | Question | Recommendation | Owner answer (2026-12-09) |
+|---|---|---|---|
+| Q15 | The Pantry search tail's **Add to shelf / Apply vendor / Add to recipe** buttons write the whole list at once, so they can drop another person's change like I1–I5 did. They are one action button on a Pantry page, not a list you edit. Exception to the rule, or a draft? | **Exception** (keep one press = one action), but make it safe: send `base` with the list (the hooks get it in PR 4), and on `ROW_CHANGED` reload and show `editing.listChanged`, like the tag drag. Small; add it to PR 5a. Listed in the plan's *Later* only if you say "not now" | **As recommended**: an exception, one press = one action, with `base`; a refusal reloads and shows the tag-drag toast (plan task 5a.12) |
+| Q16 | Settings › Shelves drag-to-reorder writes the household's shelf order at once, with no check. Two people reordering at once: the last one wins. Exception, add a check, or a Save? | **Exception, no change now**: an order is easy to see and fix, and a Save for a drag list is heavy. Put it in the plan's *Later* list | **As recommended**: an exception, no change now (plan *Later* L6, issue #575) |
