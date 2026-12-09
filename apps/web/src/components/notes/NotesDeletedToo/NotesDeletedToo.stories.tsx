@@ -46,7 +46,7 @@ const meta: Meta<typeof NotesDeletedToo> = {
 export default meta
 type Story = StoryObj<typeof NotesDeletedToo>
 
-function providers(count: number): Story['decorators'] {
+function providers(count: number): NonNullable<Story['decorators']> {
   return [
     (Story) => (
       <QueryClientProvider client={new QueryClient()}>
