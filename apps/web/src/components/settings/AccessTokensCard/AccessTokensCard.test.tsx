@@ -418,9 +418,9 @@ describe('the new token dialog', () => {
     // The two in-row buttons show only "Copy": the row says what is copied.
     // Their names still say it, so they can be told apart
     for (const name of ['Copy token', 'Copy server URL']) {
-      expect(
-        within(dialog).getByRole('button', { name, exact: true }),
-      ).toHaveTextContent(/^Copy$/)
+      expect(within(dialog).getByRole('button', { name })).toHaveTextContent(
+        /^Copy$/,
+      )
     }
 
     // Done is the only footer button, pushed to the right

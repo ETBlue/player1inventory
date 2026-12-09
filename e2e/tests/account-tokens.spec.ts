@@ -76,7 +76,9 @@ test('user can make a token in Account, use it on /mcp, and revoke it', async ({
   const field = dialog.getByLabel('Your token')
   await expect(field).toHaveValue(/^p1i_pat_[A-Za-z0-9_-]{43}$/)
   const plainToken = await field.inputValue()
-  await expect(dialog.getByLabel('Server URL')).toHaveValue(MCP_URL)
+  await expect(dialog.getByLabel('Server URL', { exact: true })).toHaveValue(
+    MCP_URL,
+  )
   // And the one-line Claude Code command, with that URL and that token
   await expect(dialog.getByLabel('Claude Code command')).toHaveValue(
     `claude mcp add --transport http p1i ${MCP_URL} ` +

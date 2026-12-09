@@ -114,9 +114,9 @@ describe('InviteDialog', () => {
       screen.getByRole('button', { name: 'Copy link' }),
     )
     // It shows only "Copy", and its name still says "Copy link"
-    expect(
-      screen.getByRole('button', { name: 'Copy link', exact: true }),
-    ).toHaveTextContent(/^Copy$/)
+    expect(screen.getByRole('button', { name: 'Copy link' })).toHaveTextContent(
+      /^Copy$/,
+    )
 
     // Done is the only footer button, pushed to the right
     const done = screen.getByRole('button', { name: 'Done' })
