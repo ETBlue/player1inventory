@@ -14,7 +14,7 @@ src/components/
   settings/       — settings-specific: AccessTokensCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, PreferencesPanel, SettingsNavCard, ThemeCard
   shelf/          — shelf-specific: ShelfList, AddShelfDialog, ClearRecipeFiltersDialog
   shopping/       — shopping-specific: VendorCartCard, CartAmountDialog
-  notes/          — location notes (notes plan PR 7): NotesButton, NotesPanel, NoteCard, NoteEditor, NoteMark, NoteHeading
+  notes/          — location notes (notes plan PR 7): NotesButton, NotesPanel, NoteCard, NoteEditor, NoteMark, NoteHeading, NotesDeletedToo (gap G7)
   location/       — location-specific: LocationList, LocationNameField (the name on the location page, since 2026-12-07; `readOnly` for a person who cannot rename, since 2026-12-09), LocationSortSelect (the **Sort by** control, households H7b), LocationPeopleList, LocationDangerZone, AddLocationPersonDialog, NoLocationsEmptyState, NoLocationsGate (LocationSwitcher is in shared/)
   household/      — households, cloud only: NoHouseholdGate, NoHouseholdScreen, MemberList, InviteDialog, InviteList, ActivityList, OwnershipOfferBanner, HouseholdSwitcher, CreateHouseholdDialog
   ui/             — shadcn/ui primitives (flat files, not folders)
@@ -327,6 +327,7 @@ wires them to a page. See `routes/CLAUDE.md`, *Notes on Pantry, Shopping and Coo
 | `NoteEditor` | a `<textarea>` named by a `sr-only` `<label>` ("Add a note" / "Edit note"; no visible label and no placeholder since 2026-12-09: the field and Save say what to do), `maxLength` 1000, the counter `notes.count` (`aria-live` from 900), Cancel (`neutral-outline`, left) and Save (right). Escape is Cancel and does not reach the panel or a dialog |
 | `NoteMark` | the small icon of a group or cart card, with a sr-only `notes.hasNote` |
 | `NoteHeading` | the heading text of a note. **It names the location, never "here"** (since 2026-12-09): `notes.location` ("Note for {location}"), `notes.vendor` / `.shelf` / `.recipe` ("Note for {name} at {location}"), `notes.noVendor` / `.noShelf` / `.noRecipe`. The location is the `location` prop, else the ACTIVE location's name (`useActiveLocation`), in a `<location>` part with no `capitalize` (shown as stored); the name is a `<name>` part, `capitalize` for shelves and recipes, as stored for vendors. While no location name is known, `notes.unnamed.*` (the same sentences without the location). Stories pass `location` |
+| `NotesDeletedToo` | (gap G7, 2026-12-09) " Its notes are deleted too." at the end of a delete confirm's text, when `useNotesDeletedWith(target)` says the delete removes a note. Put it INSIDE the dialog's description: the dialog mounts its content only while open, so the count is asked only then. A `span` with `aria-live="polite"`, always rendered, so a line that arrives late is read. The only note component that reads data itself (through the hook), so `VendorCard`, `RecipeCard` and `LocationList` take it as a `deleteNote` slot and stay free of data hooks. Stories `NotesAtOtherLocations`, `NoNotes` |
 
 Tests: one `.stories.test.tsx` each, and `NotesButton.test.tsx` (who sees it),
 `NotesPanel.test.tsx` (focus), `NoteCard.test.tsx` (the draft on `NOTE_CHANGED`),
