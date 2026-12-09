@@ -72,6 +72,16 @@ export function NoteEditor({
         aria-invalid={error ? true : undefined}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
+          // An Escape while an IME composes only cancels the composition.
+          // It is not Cancel, and it must not reach the panel, which would
+          // close and drop the draft (Safari: keyCode 229)
+          if (
+            e.key === 'Escape' &&
+            (e.nativeEvent.isComposing || e.keyCode === 229)
+          ) {
+            e.stopPropagation()
+            return
+          }
           if (e.key === 'Escape') {
             // Escape is Cancel here, and must not also close a dialog or the
             // panel around the editor

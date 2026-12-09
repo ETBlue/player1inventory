@@ -199,9 +199,11 @@ describe.each(people)('$who on the pantry', (person) => {
     renderAt('/')
 
     expect(await screen.findByText('Your pantry is empty')).toBeInTheDocument()
-    expectFor(
-      person.canEdit,
-      screen.queryByRole('button', { name: 'Create item' }),
+    // Two "Add item" buttons for a participant: row 1's Add and the empty
+    // state's button (named "Create item" until 2026-12-09, bug doc
+    // 2026-12-09-bug-cooking-ime-and-create-item-names); none for a viewer
+    expect(screen.queryAllByRole('button', { name: 'Add item' })).toHaveLength(
+      person.canEdit ? 2 : 0,
     )
     if (!person.canEdit) {
       expect(screen.getByText(VIEW_ONLY_NOTE)).toBeInTheDocument()

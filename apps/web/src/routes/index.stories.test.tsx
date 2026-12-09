@@ -51,15 +51,18 @@ describe('Pantry index stories smoke tests', () => {
   it('Default renders without error', async () => {
     render(<Default />)
     expect(
-      await screen.findByRole('button', { name: /add item/i }),
-    ).toBeInTheDocument()
+      (await screen.findAllByRole('button', { name: /add item/i })).length,
+    ).toBeGreaterThan(0)
   })
 
-  it('Default shows the Create item CTA button in empty state', async () => {
+  it('Default shows the Add item CTA button in empty state', async () => {
     render(<Default />)
-    expect(
-      await screen.findByRole('button', { name: /create item/i }),
-    ).toBeInTheDocument()
+    // Two buttons: the row 1 Add (icon, aria-label) and the empty state's
+    // button (text); both open the same empty Add Item dialog
+    await screen.findByText(/your pantry is empty/i)
+    expect(screen.getAllByRole('button', { name: /^add item$/i })).toHaveLength(
+      2,
+    )
   })
 
   it('WithItems renders seeded items', async () => {

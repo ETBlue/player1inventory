@@ -988,7 +988,9 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   const itemId = await seedItem(page)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.getByRole('button', { name: 'Add item' }).click()
+  // The seeded item has no stock row, so the pantry is empty and its empty
+  // state has a second "Add item" button
+  await new PantryPage(page).clickAddItem()
   const addDialog = page.getByRole('dialog')
   await new PantryPage(page).getAddItemNameInput().fill('milk')
   await expect(

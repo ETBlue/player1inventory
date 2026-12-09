@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { NoteEditor } from './NoteEditor'
@@ -52,6 +52,40 @@ describe('NoteEditor', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
     expect(parentKey).not.toHaveBeenCalled()
     document.removeEventListener('keydown', parentKey)
+  })
+
+  it('an Escape while an IME composes is not Cancel, and does not reach the panel', () => {
+    // Given a note being typed with an IME, and a key listener above the
+    // editor (a stand-in for the panel, whose own Escape closes it)
+    const onCancel = vi.fn()
+    const panelKey = vi.fn()
+    document.addEventListener('keydown', panelKey)
+    render(
+      <NoteEditor
+        label="Add a note"
+        initialText=""
+        onSave={vi.fn(async () => {})}
+        onCancel={onCancel}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Add a note' })
+    fireEvent.change(field, { target: { value: '買牛奶' } })
+
+    // When Escape comes while the IME composes (it only cancels the
+    // composition), also as Safari's keyCode 229
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Escape', keyCode: 229 })
+
+    // Then the editor stays with the draft, and the panel does not close
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(panelKey).not.toHaveBeenCalled()
+    expect(field).toHaveValue('買牛奶')
+
+    // And a plain Escape after the composition is Cancel (the positive
+    // control)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', panelKey)
   })
 
   it('keeps the draft when the save is refused', async () => {

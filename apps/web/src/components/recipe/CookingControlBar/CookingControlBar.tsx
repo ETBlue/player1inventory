@@ -206,6 +206,12 @@ export function CookingControlBar({
             value={q}
             onChange={(e) => setParam({ q: e.target.value })}
             onKeyDown={(e) => {
+              // A key that comes while the IME composes belongs to the IME:
+              // Enter picks the characters and Escape cancels them. Neither
+              // may open New recipe or clear the search. Safari sends
+              // keyCode 229 and no isComposing for the Enter that ends the
+              // composition (the same guard as `ItemListToolbar`)
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
               if (e.key === 'Escape') {
                 setParam({ q: '' })
                 // Escape clears query but keeps row open (per design)

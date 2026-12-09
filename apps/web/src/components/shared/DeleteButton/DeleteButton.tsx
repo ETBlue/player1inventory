@@ -160,6 +160,10 @@ export function DeleteButton({
                 onChange={(e) => setTyped(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return
+                  // The Enter that ends an IME composition is the IME's
+                  // (Safari: keyCode 229). The field can already hold the
+                  // whole name then, so without this it would purge
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return
                   e.preventDefault()
                   handleTypedConfirm()
                 }}

@@ -233,8 +233,7 @@
     },
     "empty": {
       "title": "尚未建立物資清單",
-      "description": "趕快來打造你的儲藏室吧",
-      "createButton": "新增品項"
+      "description": "趕快來打造你的儲藏室吧"
     },
     "emptyFiltered": {
       "title": "沒有符合篩選條件的品項",

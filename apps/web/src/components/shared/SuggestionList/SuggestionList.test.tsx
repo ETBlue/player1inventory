@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useMemo, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -128,6 +128,25 @@ describe('useSuggestionCombobox options for the entity switcher', () => {
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(
       'Carrot',
     )
+  })
+
+  it('with the list off, a key pressed while an IME composes does not reach the caller', () => {
+    // Given the list turned off (a New vendor or New tag dialog with no
+    // template list), and the caller's own Enter handler
+    const onKeyDown = vi.fn()
+    render(<Field enabled={false} onKeyDown={onKeyDown} />)
+    const field = screen.getByRole('textbox', { name: 'Name' })
+
+    // When Enter comes while the IME composes (isComposing, or keyCode 229)
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+
+    // Then the caller never sees it
+    expect(onKeyDown).not.toHaveBeenCalled()
+
+    // And a plain Enter still reaches it (the positive control)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
   })
 
   it('listClassName is merged onto the listbox', () => {

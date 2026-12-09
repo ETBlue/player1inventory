@@ -164,6 +164,9 @@ export function CartAmountDialog({
                   // Enter in the field saves, like pressing Save
                   onKeyDown: (e) => {
                     if (e.key !== 'Enter') return
+                    // The Enter that ends an IME composition is the IME's
+                    // (Safari: keyCode 229), not a Save
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return
                     e.preventDefault()
                     if (!saveDisabled) void handleSave()
                   },
