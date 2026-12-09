@@ -1845,7 +1845,8 @@ socket). 5 tests:
 |---|---|
 | 7, desktop / 9, phone | the cart's **Vendor settings** gear opens `/settings/household/vendors/vendor-costco`; **Go back** there returns to the cart, not to the Vendors list (the page's fallback) |
 | 8, desktop / 10, phone | Cooking's **Manage recipes** gear opens `/settings/household/recipes`; the sidebar **Back** (desktop) or the list's **Go back** (phone) returns to Cooking, not to `/settings` (the list's fallback) |
-| 11, 320×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), the gear and Done are fully in the viewport, their tops within 4 px (one line), and the page does not scroll sideways |
+| 11, 320×640 and 390×640 | with Cancel and Done showing (Milk in the cart; Cereal checked on Cooking), Done, **Notes** and the gear are fully in the viewport, on one line (tops within 4 px), in that order on screen and in the Tab order, and the page does not scroll sideways. The Shopping list test checks the sort direction button, Notes, the gear |
+| Notes in the order (since 2026-12-10) | #570 put the Notes button right before the gear on the cart, Cooking and the Shopping list (on purpose: `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and Cooking*). These tests asked "Tab from Done goes to the gear", were not run by #570, and failed the release 2 gate. `expectGearLast(page, controls)` now takes the whole tail of the bar, gear last (bug doc `docs/global/bugs/2026-12-10-bug-release2-e2e.md`) |
 | 320×640 and 390×640, item tabs (since 2026-12-06) | on Milk's Tags, Vendors and Recipes tabs, with one badge pressed so Save is on, the gear is right of Save, on the same line, next after Save in the Tab order, and the page does not scroll sideways. With the gear moved back before Save it fails: `Expected: >= 307, Received: 236` at 320 px |
 
 **Tests 1 to 4 start on `/?q=milk`, not on `/`.** `/` is also the fallback of the item page's
@@ -2802,3 +2803,14 @@ Proved by mutation in `local`, each run as `entity-switcher.spec.ts:<line>`, res
 copy: no `replace` on the shelf switch (test 1), the tag switch drops the tab (test 3), the
 switch ignores unsaved changes (test 4), the search does not filter (test 5), the popover
 `w-96` (test 8): each red.
+
+## An empty Pantry has two "Add item" buttons — since 2026-12-09 (#584)
+
+The row 1 button and the empty state's button are both named "Add item" (加入品項 in TW).
+Both open the same empty Add Item dialog, so the same name is right. A raw
+`page.getByRole('button', { name: 'Add item' })` on an empty Pantry fails with
+`strict mode violation: … resolved to 2 elements`. Open the dialog with
+`new PantryPage(page).clickAddItem()`: it takes the row 1 button. Three specs still had the
+raw locator and failed the release 2 gate (bug doc
+`docs/global/bugs/2026-12-10-bug-release2-e2e.md`). `bulk-edit-items.spec.ts` keeps it,
+because its tests always seed items first.
