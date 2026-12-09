@@ -155,8 +155,11 @@ from day one. The text is copied as stored: an empty note stays `''`, and a note
 no note; raw SQL) and `assertItemDescriptionBackfill` (fifth after the deploy: the eight
 columns, the three items, and every `"Item"` row has `"description" IS NOT DISTINCT FROM
 "note"`). **Not yet run against the test database** (the agent may not run `migrate
-reset`). Until notes PR 8, every item writer writes both columns
-(`itemDescriptionForWrite`, `apps/server/src/lib/longText.ts`).
+reset`). Until notes PR 8, every item writer wrote both columns
+(`itemDescriptionForWrite`, `apps/server/src/lib/longText.ts`). Since notes PR 8 the
+`"note"` column is dropped in the same last deploy, so `assertItemDescriptionBackfill`
+compares each `"description"` with the `"note"` read just before that deploy
+(`itemNotesBeforeDrop`), not with the column.
 
 ## Adding a `NOT NULL` column WITH a constant default — one statement
 
@@ -519,6 +522,21 @@ than trusting a number here — it said **four** when there were seven.
   `locationNote` line. **Not yet run against the test database**: the agent that wrote it
   may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to the local
   E2E database.
+  **Twenty-three** entries since notes plan PR 8, task 8.2 (2026-12-10,
+  `20261213000000_drop_item_note`, in the `last` group too: `ALTER TABLE "Item" DROP COLUMN
+  "note"`, no seed step of its own). So the fourth `migrate deploy` now applies fifteen
+  migrations. The SQL equals `prisma migrate diff --from-schema-datamodel <the schema
+  before> --to-schema-datamodel prisma/schema.prisma --script`. **A drop in the `last`
+  group kills every check after that deploy that reads the column** (the rule *An existing
+  assertion can be killed by a later migration joining the list*, below): two blocks read
+  `"Item"."note"`. `itemNotesBeforeDrop` reads each item's `note` with raw SQL BEFORE the
+  last deploy; `assertItemNoteDropped` (fifth after the deploy) checks the column is gone,
+  `"description"` is there and kept the seeded text, and `assertItemDescriptionBackfill`
+  (sixth) compares every `"description"` with the saved `note`. The issue #335 block now
+  checks `wikidataUrl` only. **Not yet run against the test database**: the agent that
+  wrote it may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to
+  the local E2E database (which every worktree shares: a worktree on an older `develop`
+  gets `P2022` on `Item` reads in cloud E2E until it rebases).
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
@@ -572,7 +590,8 @@ than trusting a number here — it said **four** when there were seven.
   column is **absent** from the table that must not have it.
 
   `20261008000000_add_item_note_and_wikidata_url` (issue #335) adds `note` and `wikidataUrl`
-  to `Item`. `Item` and `ItemStock` are the pair that shares field names here, so checking
+  to `Item`. (Notes PR 8 dropped `note` again, `20261213000000_drop_item_note`; the block
+  now checks `wikidataUrl` only, because the drop runs in the same last deploy.) `Item` and `ItemStock` are the pair that shares field names here, so checking
   `Item` alone would pass just as happily against a migration that wrote
   `ALTER TABLE "ItemStock" ADD COLUMN` by mistake. Both fields are global item configuration,
   never per-location state, so `ItemStock` must not carry them.

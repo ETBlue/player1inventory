@@ -19,8 +19,7 @@ import {
 } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
-import { cleanTextOrRefuse, descriptionForWrite, itemDescriptionForWrite } from '../lib/longText.js'
-import { logItemNoteUse } from '../lib/itemNoteUse.js'
+import { cleanTextOrRefuse, descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
@@ -1055,13 +1054,15 @@ function itemNamesForImport(item: ItemInput, stored?: StoredNameMaps): ItemNameW
 // Settings page, because `descriptionForWrite` checks every write.
 //
 // An ITEM is the exception (decision D5): an item note written before the
-// limit may be longer than 1000 characters, and a backup holds it as
-// `note`. So the item imports pass `checkLength: false` and keep the text.
-// The item writers compare with the stored text (`itemDescriptionForWrite`),
-// so a later save that sends the same long text back still works.
+// limit may be longer than 1000 characters, and a backup holds it. So the
+// item imports pass `checkLength: false` and keep the text. The item writers
+// compare with the stored text (`descriptionForWrite` with `stored`), so a
+// later save that sends the same long text back still works.
 //
-// An item takes `description` and the old `note`; `description` wins, and
-// both columns get the text (the mirror, design 5.1a).
+// An item takes `description` only since notes PR 8, which dropped the old
+// `note` input and column. The web still reads an old FILE's `note` as the
+// description (`toItemInput`, apps/web/src/lib/importData.ts) and sends it
+// as `description`.
 
 // ── Location notes in the imports (notes plan PR 3, task 3.2; design
 // docs/global/notes/2026-12-07-notes-design.md, section 7.3) ──
@@ -1291,12 +1292,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     // Bulk create — inserts records with original IDs, skips existing ones.
     // -------------------------------------------------------------------------
-    bulkCreateItems: async (_, { items }, ctx, info) => {
+    bulkCreateItems: async (_, { items }, ctx) => {
       requireAuth(ctx)
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
-      // A backup row with `note` (notes PR 1, task 1.6).
-      if (items.some((item) => item.note !== undefined)) logItemNoteUse(ctx, 'input', info)
       if (items.length === 0) return []
       // Authorizes every id the payload names BEFORE the first write, and
       // returns the ids the caller ALREADY OWNS. A payload naming another
@@ -1313,7 +1312,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun, note, description,
+            measurementUnit: _mu, measurementUnitNames: _mun, description,
             ...rest
           } = item
           // Skip the caller's OWN existing row. The per-row
@@ -1332,19 +1331,16 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // `import.resolver.test.ts` asserts it lands, so a future destructure
           // that forgets to put it back fails.
           //
-          // `note` is taken OUT of `rest` (notes PR 1, design 5.1a): it is the
-          // item description, written to BOTH columns by
-          // `itemDescriptionForWrite`. `checkLength: false`: a backup may hold
-          // an old note over 1000 characters (D5), and a refusal would refuse
-          // the whole batch. `description` (notes PR 3) wins over `note`.
-          // `checkLength: false` is the final import rule for items: see
-          // *Descriptions in the imports* above.
+          // `description` is taken OUT of `rest` and written by
+          // `descriptionForWrite`. `checkLength: false`: a backup may hold an
+          // old item text over 1000 characters (D5), and a refusal would
+          // refuse the whole batch. See *Descriptions in the imports* above.
           const created = await prisma.item.create({
             data: {
               id,
               ...rest,
               ...nameData,
-              ...itemDescriptionForWrite({ description, note, checkLength: false }),
+              ...descriptionForWrite({ description, checkLength: false }),
               targetUnit: targetUnit as TargetUnit,
               expirationThreshold: expirationThreshold ?? undefined,
               // A backup written before this field existed has no
@@ -1876,12 +1872,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
     // -------------------------------------------------------------------------
     // Bulk upsert — inserts or replaces records by their original ID
     // -------------------------------------------------------------------------
-    bulkUpsertItems: async (_, { items }, ctx, info) => {
+    bulkUpsertItems: async (_, { items }, ctx) => {
       requireAuth(ctx)
       // The role gate and the target household. See IMPORT ROLE GATE above.
       const householdId = await requireCatalogRole(ctx, 'manager')
-      // A backup row with `note` (notes PR 1, task 1.6).
-      if (items.some((item) => item.note !== undefined)) logItemNoteUse(ctx, 'input', info)
       if (items.length === 0) return []
       // Authorizes every id the payload names BEFORE the first write. Without
       // it an `upsert` on a bare `{ id }` with `userId` inside `update`
@@ -1902,18 +1896,18 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun, note, description,
+            measurementUnit: _mu, measurementUnitNames: _mun, description,
             ...rest
           } = item
           const expirationMode = (rest as { expirationMode?: string }).expirationMode
           // CONFIGURATION only — same reason as `bulkCreateItems` above.
-          // `wikidataUrl` (issue #335) rides in `...rest` here too. `note` is
-          // the item description, written to both columns by the helper, as
-          // in `bulkCreateItems` above. A row with neither `description` nor
-          // `note` gives `{}`, so a replace keeps both stored columns (T7).
+          // `wikidataUrl` (issue #335) rides in `...rest` here too. The
+          // description is written by the helper, as in `bulkCreateItems`
+          // above. A row with no `description` gives `{}`, so a replace keeps
+          // the stored text (T7).
           const data = {
             ...rest,
-            ...itemDescriptionForWrite({ description, note, checkLength: false }),
+            ...descriptionForWrite({ description, checkLength: false }),
             targetUnit: targetUnit as TargetUnit,
             expirationThreshold: expirationThreshold ?? undefined,
             // Same rule as `bulkCreateItems`. It is in `update` too: a replace

@@ -2,8 +2,11 @@
 
 Date: 2026-12-07, rewritten 2026-12-08 for the owner's new model, and updated the same day
 after the owner's review (round 3: Q1–Q6 answered, the item description gets its own
-`description` field, the "none" groups get notes). Status: 🔲 Pending (design approved;
-plan written, no code yet). Branch: `feature/notes`, on `develop` at `1d52e20b`.
+`description` field, the "none" groups get notes). Status: ✅ Built (all 8 PRs).
+Releases 1 and 2 are deployed (#565, #585). Release 3 (PR 8, drop `Item.note`) was built
+on 2026-12-10, without the 7-day quiet log wait (owner decision 2026-12-10); it is in a PR
+into `develop`, not deployed. (Until 2026-12-10 this line said: 🔲 Pending (design approved;
+plan written, no code yet).) Branch: `feature/notes`, on `develop` at `1d52e20b`.
 Brainstorming log: [`2026-12-07-brainstorming-notes.md`](2026-12-07-brainstorming-notes.md)
 (round 1, the review, round 2 with the new model, round 3 with the review of it; the
 replaced decisions are kept there). Plan: [`2026-12-08-notes-plan.md`](2026-12-08-notes-plan.md).
@@ -256,7 +259,8 @@ field a deployed bundle still selects fails the whole query):
    visit. So the server logs one line (added in PR 1, release 1), with the operation name
    only, for any request that selects `Item.note` or sends `note` in an item input. Before
    release 2 this log is busy (every bundle uses `note`). Release 3 starts only after it
-   has been silent for 7 days after release 2.
+   has been silent for 7 days after release 2. **Owner decision 2026-12-10: this wait is
+   skipped.** PR 8 removed the log line.
 3. Then one release drops the GraphQL fields and the column together: once the resolver is
    gone, no deployed code reads the column.
 
@@ -854,7 +858,7 @@ Order rules:
   Railway started the deploy.
 - PR 5 before 6 and 7. PRs 6 and 7 may swap.
 - PR 8 (release 3) only after release 2 is deployed AND the `Item.note` log line has been
-  silent for 7 days (section 5.1a).
+  silent for 7 days (section 5.1a). The owner skipped the 7 days on 2026-12-10.
 - Dexie: if MCP plan PR 4a merges first it takes v24, and PR 5 here takes v25.
 - If #559 is released before PR 2, the rename is still safe (no web document names the
   type); the MCP as-built doc must name the new type.
@@ -878,7 +882,7 @@ item field. PR 1 and PR 5 grow a little (the mirror and the Dexie move).
 | R8 | Old item notes over 1000 characters block a save | D5: the server checks only a changed text; the web shows why Save is off |
 | R9 | An old bundle gets a `NOTE` event and refetches everything | only when someone writes a note through the API before release 2; harmless |
 | R10 | The checkout dialog's note pushes the buttons off a phone screen | the note box scrolls above 8 lines |
-| R11 | Release 3 drops `Item.note` while an old installed PWA still selects it, and its item queries fail | the 7-day quiet log check of section 5.1a before release 3 |
+| R11 | Release 3 drops `Item.note` while an old installed PWA still selects it, and its item queries fail | the 7-day quiet log check of section 5.1a before release 3. **Skipped by owner decision 2026-12-10** ("I'm sure no one is using item note on production"); the risk is accepted |
 | R12 | The backfill misses rows | `verify-migration.ts` seeds and checks it; the `note` field reads `description`, so a miss would show at once in the old web too |
 
 ## 15. Open questions for the owner
@@ -912,4 +916,4 @@ None. All answered on 2026-12-08 (brainstorming log, round 3):
 | G5 | Shelf and recipe notes, and recipe, shelf, tag and tag type descriptions, are not in the MCP: no tool reads them |
 | G6 | An imported note keeps its time, but the author becomes the person who imports |
 | G7 | ~~A delete confirm can miss a note at a location the web has not loaded; the delete still removes it~~ **Closed 2026-12-09**: the confirm asks the server (`notesDeletedWith`), see 10.6. Left: while the count loads, and against an old server during a deploy, the confirm still uses the cache answer |
-| G8 | Until release 3, `Item.note` still exists as a mirror, and every item writer writes two columns |
+| G8 | ~~Until release 3, `Item.note` still exists as a mirror, and every item writer writes two columns~~ **Closed by notes PR 8 (2026-12-10)**: the GraphQL field, the `note` item inputs and the `note` column are gone (migration `20261213000000_drop_item_note`). Not deployed yet. The 7-day quiet log wait was skipped by owner decision 2026-12-10 |

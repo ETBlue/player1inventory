@@ -7,11 +7,9 @@ type Item {
   # Full URL to the Wikidata entity. Optional; mirrors the local Dexie `Item`.
   wikidataUrl: String
   # What this item is (design 2026-12-07, descriptions and notes, D1 and D4).
-  # Plain text, at most 1000 code points. Null = no description.
+  # Plain text, at most 1000 code points. Null = no description. Its old
+  # name `note` was removed in notes PR 8.
   description: String
-  # The old name of `description`, for old web bundles. It returns the same
-  # text. Removed in notes PR 8.
-  note: String @deprecated(reason: "Use description.")
   tagIds: [String!]!
   vendorIds: [String!]
   packageUnit: String
@@ -167,12 +165,8 @@ input CreateItemInput {
   expirationMode: String
   wikidataUrl: String
   # The item description (descriptions and notes, D4). Absent keeps the
-  # stored text; null or blank clears it. When both `description` and `note`
-  # are sent, `description` wins. Both columns get the same text.
+  # stored text; null or blank clears it.
   description: String
-  # DEPRECATED: the old name of `description`, kept for old web bundles until
-  # notes PR 8. It writes the description.
-  note: String
   # Optional. Omitted or null: the default, true.
   consumable: Boolean
 }
@@ -199,12 +193,8 @@ input UpdateItemInput {
   expirationMode: String
   wikidataUrl: String
   # The item description (descriptions and notes, D4). Absent keeps the
-  # stored text; null or blank clears it. When both `description` and `note`
-  # are sent, `description` wins. Both columns get the same text.
+  # stored text; null or blank clears it.
   description: String
-  # DEPRECATED: the old name of `description`, kept for old web bundles until
-  # notes PR 8. It writes the description.
-  note: String
   # Optional. Omitted or null: the stored value stays. Never written as null.
   consumable: Boolean
 }

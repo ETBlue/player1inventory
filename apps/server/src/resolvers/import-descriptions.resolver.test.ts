@@ -10,8 +10,8 @@ import { typeDefs } from '../schema/index.js'
 // docs/global/notes/2026-12-07-notes-design.md, section 7.3). The 14 import
 // mutations of the seven models with a description (`bulkCreate*` and
 // `bulkUpsert*` for Item, Tag, TagType, Vendor, Recipe, Shelf and Location)
-// take an optional `description`, written through `descriptionForWrite` (or
-// `itemDescriptionForWrite` for items, lib/longText.ts).
+// take an optional `description`, written through `descriptionForWrite`
+// (lib/longText.ts; with `checkLength: false` for items).
 //
 // | The row sends | create | upsert of an existing row |
 // |---|---|---|
@@ -179,7 +179,6 @@ function seed() {
     {
       id: 'item-1',
       ...own,
-      note: STORED,
       consumeAmount: 1,
       targetUnit: 'package',
       expirationMode: 'disabled',
@@ -375,42 +374,37 @@ describe.each(cases)('$create and $upsert', (c) => {
   }
 })
 
-// ─── The item mirror (design 5.1a) ───────────────────────────────────────────
+// ─── Items (decision D5; the old `note` was dropped in notes PR 8) ───────────
 
 const itemCase = cases[0] as ModelCase
 
 describe('item descriptions in the imports', () => {
   for (const field of ['bulkCreateItems', 'bulkUpsertItems']) {
-    it(`${field}: a row with only note (an old backup) lands in both columns`, async () => {
-      const result = await exec(mutation(itemCase, field), { rows: [{ ...itemCase.row('new-1'), note: RAW }] })
-
-      expect(result.errors).toBeUndefined()
-      expect(rowOf('item', 'new-1')).toMatchObject({ description: CLEAN, note: CLEAN })
-    })
-
-    it(`${field}: description wins over note, and both columns get it`, async () => {
-      const result = await exec(mutation(itemCase, field), {
-        rows: [{ ...itemCase.row('new-1'), description: 'The new text', note: 'The old text' }],
-      })
-
-      expect(result.errors).toBeUndefined()
-      expect(rowOf('item', 'new-1')).toMatchObject({ description: 'The new text', note: 'The new text' })
-    })
-
     it(`${field}: an item text over 1000 characters is kept, not refused (decision D5)`, async () => {
       // An old item note may be longer than 1000 characters. A refusal would
       // refuse the whole batch, so the import keeps the text.
       const result = await exec(mutation(itemCase, field), { rows: [{ ...itemCase.row('new-1'), description: LONG }] })
 
       expect(result.errors).toBeUndefined()
-      expect(rowOf('item', 'new-1')).toMatchObject({ description: LONG, note: LONG })
+      expect(rowOf('item', 'new-1')).toMatchObject({ description: LONG })
+      expect(Object.keys(rowOf('item', 'new-1') ?? {})).not.toContain('note')
+    })
+
+    it(`${field}: a row that sends the old note is refused (notes PR 8)`, async () => {
+      // The web reads an old FILE's `note` as `description` (toItemInput in
+      // apps/web/src/lib/importData.ts). `ItemInput.note` is gone, so a row
+      // that still sends it fails validation and writes nothing.
+      const result = await exec(mutation(itemCase, field), { rows: [{ ...itemCase.row('new-1'), note: RAW }] })
+
+      expect(result.errors?.[0]?.message).toContain('Field "note" is not defined by type "ItemInput".')
+      expect(rowOf('item', 'new-1')).toBeUndefined()
     })
   }
 
-  it('bulkUpsertItems: a row with neither key keeps both stored columns', async () => {
+  it('bulkUpsertItems: a row with no description keeps the stored one', async () => {
     const result = await exec(mutation(itemCase, 'bulkUpsertItems'), { rows: [itemCase.row('item-1')] })
 
     expect(result.errors).toBeUndefined()
-    expect(rowOf('item', 'item-1')).toMatchObject({ description: STORED, note: STORED })
+    expect(rowOf('item', 'item-1')).toMatchObject({ description: STORED })
   })
 })

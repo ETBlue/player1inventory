@@ -1,0 +1,22 @@
+-- Drops "Item"."note", the old name of "Item"."description".
+-- Design: docs/global/notes/2026-12-07-notes-design.md, section 5.1a (gap G8).
+-- Plan: docs/global/notes/2026-12-08-notes-plan.md, PR 8, task 8.2.
+--
+-- Since add_descriptions (notes PR 1) every item writer wrote the same text
+-- to both columns, and add_descriptions copied every old "note" into
+-- "description". So "description" already holds every text, and this drop
+-- loses nothing.
+--
+-- The 7-day check: the plan asked for 7 days with no `item-note-use` log
+-- line after release 2 (#585, deployed 2026-12-10) before this drop. The
+-- owner skipped that wait on 2026-12-10 ("I'm sure no one is using item note
+-- on production"). The GraphQL field `Item.note` and the `note` item inputs
+-- go in the same PR. A web bundle older than release 2 that still selects
+-- `Item.note` fails GraphQL validation for its whole items query after this
+-- release.
+--
+-- Not additive: the server deployed before this migration may still read
+-- "note" through Prisma until the new server is active. Railway runs
+-- `migrate deploy` right before it starts the new server, so that window is
+-- the length of one deploy.
+ALTER TABLE "Item" DROP COLUMN "note";

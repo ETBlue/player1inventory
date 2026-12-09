@@ -197,8 +197,9 @@ carry `description`**, or Apollo writes it as incomplete; the shared builders in
 
 **The item description is `description`, never `note`.** Every item document selects
 `description`; `toUpdateItemInput` sends `description` (`?? null` when the key is present,
-so a cleared field clears) and never `note`. The server keeps `Item.note` as a mirror for old
-bundles until notes PR 8, and logs each request that still uses it.
+so a cleared field clears) and never `note`. Since notes PR 8 the server has no `Item.note`
+field and no `note` item input: a document that selects or sends it fails GraphQL validation.
+An old backup FILE's item `note` is still read as the description (`lib/descriptionBackup.ts`).
 
 **Writes.** The update hooks of vendors, tags, tag types, recipes, shelves and locations send
 `description` through `descriptionVar` (`lib/descriptionInput.ts`): absent when the update

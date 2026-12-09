@@ -43,7 +43,7 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged (#568, `1c46a378`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); Dexie **v24** |
 | 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged (#569, `24f853f2`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); no migration, no server change |
 | 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | ✅ merged (#570), deployed 2026-12-10 in release #585 (merge `33ac59c6`), with the follow-ups #572–#574, #577, #579–#584, #586; about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
-| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
+| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed (the 7-day quiet log wait was skipped by owner decision 2026-12-10) | release 2 | ~200 | ✅ built 2026-12-10, PR #589 open into `develop`, not merged, not deployed; migration `20261213000000_drop_item_note`; `verify:migration` owed to the main session |
 
 **Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
 
@@ -52,7 +52,9 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 2. Only then release 2 (PRs 5–7) merges to `main` (Cloudflare Pages builds the web).
 3. Release 3 (PR 8) only after release 2 is deployed AND the server log line added in
    task 1.6 (`item-note-use`) has printed nothing for 7 days. The main session checks the
-   Railway log; the owner says yes.
+   Railway log; the owner says yes. **Owner decision 2026-12-10: the 7-day wait is
+   skipped** ("I'm sure no one is using item note on production"). Release 2 was deployed
+   the same day (#585). PR 8 removed the log line, so there is nothing left to watch.
 
 Every PR targets `develop`. Each starts in its own worktree in `.worktrees/` (root
 `CLAUDE.md`, *Workflow*): check the base with `git log --oneline -1`; copy both `.env` files
@@ -138,7 +140,7 @@ From the design (sections 5–10, 14) and from planning. Each task that meets on
 | T20 | **`lint-staged` rewrites a staged file** | every commit | check with `git show` |
 | T21 | **The catalog-name guard counts `.name` reads** | note headings that show a location name | location names are `NOT_CATALOG`: raise that file's count; vendor, shelf and recipe names must go through `useDisplayName()` |
 | T22 | **Hard-coded text** | every new component | `apps/web/src/i18n/hardcodedText.guard.test.ts` fails on literal UI text; use `t()` |
-| T23 | **Release 3 too early** breaks an installed PWA | PR 8 | the 7-day silent log rule |
+| T23 | **Release 3 too early** breaks an installed PWA | PR 8 | the 7-day silent log rule (skipped by owner decision 2026-12-10) |
 
 ---
 
@@ -553,7 +555,11 @@ by counting socket messages, `e2e/helpers/liveSocket.ts`); `shopping.spec.ts`,
 Start only when the main session has confirmed: release 2 is deployed, and the Railway log
 shows no `item-note-use` line for 7 days (T23). Write the dates in the PR.
 
-**Task 8.1 — the schema and the writers** 🔲
+**Owner decision 2026-12-10: the 7-day wait is skipped.** The owner skipped the 7-day wait on 2026-12-10: "I'm sure no one is using item note on production". Release 2 was
+deployed on 2026-12-10 (#585, merge `33ac59c6`). PR 8 was built the same day and goes to
+`develop` only; the owner decides when it goes to `main`.
+
+**Task 8.1 — the schema and the writers** ✅
 
 | | |
 |---|---|
@@ -561,7 +567,7 @@ shows no `item-note-use` line for 7 days (T23). Write the dates in the PR.
 | Check | `git grep -n "\bnote\b" -- apps/web/src/apollo/operations/` shows only the inventory log `note`; `pnpm gate:build` passes codegen |
 | Test | the item resolver tests now send `description` only; a GraphQL query selecting `Item.note` fails validation (one test, to prove the field is gone) |
 
-**Task 8.2 — the column** 🔲
+**Task 8.2 — the column** ✅
 
 | | |
 |---|---|
@@ -574,6 +580,10 @@ the design's G8 and status; `docs/INDEX.md` (✅).
 **Gate:** `pnpm gate`.
 **E2E:** `e2e/tests/item-management.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`,
 `e2e/tests/settings/import-export-local.spec.ts` — `--project=local` and `--project=cloud`.
+
+**As built (2026-12-10).** Migration `20261213000000_drop_item_note`. `verify:migration` is
+owed to the main session. See *What the plan got wrong (found while building PR 8)* at the
+end of this file.
 
 ---
 
@@ -758,3 +768,13 @@ Decisions:
 | Fetch policy | `cache-and-network`, the cloud read rule of `hooks/CLAUDE.md` | `network-only`: it shows nothing offline; the rule asks for one policy |
 | While it loads | the line shows when the cache already knows a note; the server's answer then decides. Delete is never blocked | blocking Delete until the count arrives: a slow server would block a delete that does not need the count |
 | Live kind | `NOTE` | `CATALOG` or `LOCATION`: a catalog change does not change a note count, and `LOCATION` is already `'all'` |
+
+## What the plan got wrong (found while building PR 8, 2026-12-10)
+
+| The plan said | What was true | What PR 8 did |
+|---|---|---|
+| Start only after the `item-note-use` log is silent for 7 days (T23) | The owner skipped the wait on 2026-12-10 | Built on 2026-12-10. The risk stays: a PWA still on a bundle from before release 2 selects `Item.note` and its items queries fail validation until it loads the new bundle |
+| Task 8.1: `itemDescriptionForWrite` → `descriptionForWrite`, no mirror | The item writers need two rules the plain helper did not have: D5 (check the length only when the text changed, `stored`) and the item imports' `checkLength: false` | `descriptionForWrite` takes two optional options, `stored` and `checkLength`; only the item writers pass them. Every other writer calls it as before |
+| Task 8.1: "remove `Item.note`, `ItemInput.note`, `UpdateItemInput.note` in `item.graphql`" | `ItemInput` is in `schema/import.graphql` (as PR 1 found), and `CreateItemInput.note` was not named | Removed all four: `Item.note`, `CreateItemInput.note`, `UpdateItemInput.note` (in `item.graphql`) and `ItemInput.note` (in `import.graphql`) |
+| Task 8.2: `verify-migration.ts` gets `assertItemNoteDropped` | Two existing blocks read `"Item"."note"` AFTER the last deploy, which now drops it: `assertItemDescriptionBackfill` (`description` equals `note` for every row) and the issue #335 block (writes and reads `note` through Prisma; a `tsc` error once the client has no `note`) | `itemNotesBeforeDrop` reads every item's `note` just before the last deploy. `assertItemNoteDropped` and `assertItemDescriptionBackfill` compare each `description` with that saved text. The #335 block checks `wikidataUrl` only |
+| Task 8.2: run `e2e:db:migrate` | The local E2E database is shared by every worktree. After this migration, a worktree on an older `develop` reads `"Item"."note"` through Prisma and gets `P2022` in cloud E2E | Ran it (the brief allowed it). Other worktrees must rebase on this PR before their next cloud E2E run |

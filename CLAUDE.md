@@ -254,13 +254,12 @@ All six PRs are deployed (the last ones in release #476).
   (`apps/server/src/lib/longText.ts`) next to `namesForWrite`: absent keeps, blank clears,
   over 1000 code points is `BAD_USER_INPUT`, reason `TEXT_TOO_LONG`. The text rule,
   `cleanText`, is in `@p1i/types`. The role check is the mutation's own.
-- **The item mirror, until notes PR 8.** `Item.note` is the old name of
-  `Item.description`. Every item writer uses `itemDescriptionForWrite` and writes BOTH
-  columns with the same text (`description` wins when both are sent). GraphQL `Item.note`
-  reads the `description` column. The guard `resolvers/itemDescriptionWriters.guard.test.ts`
-  fails on a new item write that is not listed. Each request that still selects or sends
-  `note` prints one `item-note-use` line (`lib/itemNoteUse.ts`); PR 8 waits until it is
-  silent for 7 days.
+- **The item description has one name, `description`** (since notes PR 8). `Item.note`,
+  its GraphQL field and the `note` item inputs are gone (migration
+  `20261213000000_drop_item_note`). The item writers pass `descriptionForWrite` two
+  options: `stored` (D5: an old text over 1000 is checked only when it changed) and, in the
+  item imports, `checkLength: false`. The web still reads an old backup FILE's item `note`
+  as the description (`lib/descriptionBackup.ts`).
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.
@@ -268,7 +267,7 @@ All six PRs are deployed (the last ones in release #476).
 ## Notes (cloud)
 
 > **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
-> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web (release 2: PR 5 web data, PR 6 description fields and list lines, PR 7 the notes panel, and the follow-ups) deployed 2026-12-10 in release #585 (merge `33ac59c6`). Release 3 (PR 8, drop `Item.note`) waits until the `item-note-use` log is silent for 7 days.
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web (release 2: PR 5 web data, PR 6 description fields and list lines, PR 7 the notes panel, and the follow-ups) deployed 2026-12-10 in release #585 (merge `33ac59c6`). Release 3 (PR 8, drop `Item.note`) is built and in PR #589 into `develop`, not deployed. The 7-day quiet `item-note-use` log wait was skipped by owner decision 2026-12-10.
 
 A note is a short message for the people at one location: one row of `LocationNote` per
 location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
