@@ -538,9 +538,14 @@ test.describe('tag dialogs: Cancel and Save in the footer', () => {
     await name.fill('Meat')
     await name.press('Enter')
 
-    // Then: the new name shows and the dialog closes
-    await expect(tags.getTagTypeCard('Meat')).toBeVisible()
+    // Then: the new name is saved. Edit Tag Type stays open after a save
+    // (as before this change), and the page behind a modal dialog is hidden
+    // from the accessibility tree, so close it first and read the card. If
+    // Enter had not saved, the card would still say "Protein"
+    await tags.dialogButton('Cancel').click()
     await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(tags.getTagTypeCard('Meat')).toBeVisible()
+    await expect(tags.getTagTypeCard('Protein')).toHaveCount(0)
   })
 
   test('user sees Cancel on the left and Save on the right, on one row, in each tag dialog on a phone', async ({
