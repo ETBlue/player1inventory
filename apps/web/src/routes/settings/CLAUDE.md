@@ -408,8 +408,10 @@ line `DescriptionLine` (`components/CLAUDE.md`).
   no description (D9): the pantry `ShelfList` and `TagTypeSection` (the item Tags tab) are
   unchanged.
 - **The empty value** (design guide *Read only, never hidden*, 2026-12-09): a read-only form shows every field, the empty description too; a list line leaves an empty description out.
-- **The tag type edit dialog** ends with Cancel on the left and Save on the right since PR 6
-  (the dialog button rule; `TagTypeInfoForm`'s `onCancel`).
+- **The tag type edit dialog** has Cancel on the left and Save on the right, in the dialog footer
+  (the dialog button rule; since #573 the form puts Save in the footer through `footerSlot`,
+  and `onCancel` is gone). Read only (a member, View): a lone filled **Done** on the right,
+  no Save.
 - Tests: `catalogDescriptions.test.tsx` (4 pages), `catalogDetailReadOnly.test.tsx` (member),
   `descriptionLines.test.tsx` (the lists), `locations/$id.test.tsx` and `$id.cloud.test.tsx`,
   `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
