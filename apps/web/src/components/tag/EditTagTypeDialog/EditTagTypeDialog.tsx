@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TagTypeInfoForm } from '@/components/tag/TagTypeInfoForm'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogMain,
   DialogTitle,
@@ -34,6 +37,9 @@ export function EditTagTypeDialog({
   templateSuggestions = false,
 }: EditTagTypeDialogProps) {
   const { t } = useTranslation()
+  // The footer element the form's Save goes into (design guide,
+  // *Components › Dialog*: Cancel left, Save right, in the footer)
+  const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null)
 
   return (
     <Dialog open={!!tagType} onOpenChange={(open) => !open && onClose()}>
@@ -47,14 +53,22 @@ export function EditTagTypeDialog({
               tagType={tagType}
               onSave={onSave}
               templateSuggestions={templateSuggestions}
-              // Cancel and Save end the form, Cancel left and Save right
-              // (the dialog button rule; notes plan PR 6). Until then Save
-              // was a full-width button above a footer that held Cancel.
-              onCancel={onClose}
+              // Save goes into the footer, after Cancel (the dialog button
+              // rule). Until notes plan PR 6 Save was a full-width button
+              // above a footer that held Cancel; PR 6 put both at the end of
+              // the form; since 2026-12-09 they are in the footer, like the
+              // other two tag dialogs
+              footerSlot={footerSlot}
               {...(isPending !== undefined && { isPending })}
             />
           )}
         </DialogMain>
+        <DialogFooter>
+          <Button type="button" variant="neutral-outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <div ref={setFooterSlot} className="contents" />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

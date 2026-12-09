@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -41,12 +42,13 @@ interface TagTypeInfoFormProps {
    */
   templateSuggestions?: boolean
   /**
-   * The edit dialog's way out. When given, the form ends with Cancel on the
-   * left and Save on the right (the dialog button rule, design guide
-   * *Components › Dialog*). Left out (the New Tag Type dialog): a
-   * full-width Save, as before.
+   * The dialog footer Save goes into (the dialog button rule, design guide
+   * *Components › Dialog*). The dialog draws Cancel on the left and this
+   * slot after it, so Save is on the right. `null` while the footer mounts.
+   * Left out (stories, tests): a full-width Save at the end of the form.
+   * Both tag type dialogs pass it: New Tag Type and Edit Tag Type.
    */
-  onCancel?: () => void
+  footerSlot?: HTMLElement | null
 }
 
 export function TagTypeInfoForm({
@@ -55,9 +57,11 @@ export function TagTypeInfoForm({
   isPending,
   onDirtyChange,
   templateSuggestions = false,
-  onCancel,
+  footerSlot,
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
+  // The footer Save is outside the <form>; the `form` attribute ties it back
+  const formId = useId()
 
   const language = useAppLanguage()
   // The whole name map (catalog names, plan task F.2). In edit mode the
@@ -125,7 +129,7 @@ export function TagTypeInfoForm({
   }
 
   return (
-    <form className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
       <LocalizedNameField
         id="tag-type-name"
         label={t('settings.tags.tagType.nameLabel')}
@@ -160,20 +164,16 @@ export function TagTypeInfoForm({
         />
       )}
 
-      {onCancel ? (
-        // Cancel on the left, Save (the main action) on the right
-        <div className="flex justify-between gap-2">
-          <Button type="button" variant="neutral-outline" onClick={onCancel}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            type="submit"
-            disabled={blocked || !isDirty || !!isPending}
-            isLoading={!!isPending}
-          >
-            {t('common.save')}
-          </Button>
-        </div>
+      {footerSlot !== undefined ? (
+        // Save in the dialog footer, on the right of the dialog's Cancel.
+        // `type="submit"` for this form, so Save and Enter in a field both
+        // run `handleSubmit`
+        <DialogSaveButton
+          footerSlot={footerSlot}
+          form={formId}
+          disabled={blocked || !isDirty || !!isPending}
+          isLoading={!!isPending}
+        />
       ) : (
         <Button
           type="submit"

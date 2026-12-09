@@ -210,25 +210,47 @@ describe('TagTypeInfoForm - description (notes plan PR 6)', () => {
     expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull()
   })
 
-  it('with onCancel, Cancel is on the left and Save on the right', async () => {
+  it('with footerSlot, Save goes into the footer, outside the form, and a click saves', async () => {
     const user = userEvent.setup()
-    const onCancel = vi.fn()
+    const onSave = vi.fn()
+    const footer = document.createElement('div')
+    document.body.appendChild(footer)
+    try {
+      render(
+        <TagTypeInfoForm
+          tagType={baseTagType}
+          onSave={onSave}
+          footerSlot={footer}
+        />,
+      )
+
+      const save = screen.getByRole('button', { name: 'Save' })
+      expect(footer).toContainElement(save)
+      expect(save.closest('form')).toBeNull()
+      // Not the old full-width button
+      expect(save).not.toHaveClass('w-full')
+      // Off until something changed, as before
+      expect(save).toBeDisabled()
+
+      await user.type(screen.getByLabelText('Description'), 'Shelf labels')
+      await user.click(save)
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Shelf labels' }),
+      )
+    } finally {
+      footer.remove()
+    }
+  })
+
+  it('with footerSlot null (the footer is not there yet), no Save shows', () => {
     render(
       <TagTypeInfoForm
         tagType={baseTagType}
         onSave={vi.fn()}
-        onCancel={onCancel}
+        footerSlot={null}
       />,
     )
-
-    const cancel = screen.getByRole('button', { name: 'Cancel' })
-    const save = screen.getByRole('button', { name: 'Save' })
-    // Cancel comes first in the DOM, so it is on the left
-    expect(
-      cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    await user.click(cancel)
-    expect(onCancel).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
   // Review of #569, finding 1: before, a failed save left the form clean,
