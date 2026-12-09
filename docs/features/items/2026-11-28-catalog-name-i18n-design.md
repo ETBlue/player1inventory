@@ -1338,6 +1338,8 @@ a popover dependency; the item Info tab is taller (three folds).
   failed twice in whole web runs under load (`Unable to find role="dialog"` after the
   1000 ms default wait). It passed 8 of 8 alone, 6 of 6 as a whole file and 20 of 20 with
   10 copies at once, so the cause is not proved; not changed.
+  **Fixed 2026-12-10:** the test before it left a real `clear` import running; see
+  `docs/features/settings/2026-12-10-bug-importcard-flaky-test.md`.
 
 ## Appendix A: the unit table (decision D20)
 
