@@ -72,6 +72,34 @@ So the request has three parts:
 | A presence heartbeat mutation every 20 s over HTTP | More requests, and a closed tab is noticed only by a timeout. The subscription lifetime plus a socket ping is faster and cheaper |
 | Author columns (`editedById`, `editedAt`) on eight models | A migration and every writer must set them. The "saved" signal (P5) gives the name for the common case. Kept as open question Q4 |
 
+## Round 2: the owner's answers to Q1–Q12 (2026-12-09)
+
+| # | Answer | What changed in the design |
+|---|---|---|
+| Q1–Q5, Q7–Q9, Q11, Q12 | as recommended | nothing |
+| Q6 | **Changed.** (1) Tag › Items, Recipe › Items, Shelf › Items and Shelf › Filters get a Save in the top bar, with a draft and the unsaved-changes dialog, so the normal rules apply (changed check, "X saved: …", presence "editing"). (2) Vendor › Items: "can a tap send only the ticked item instead of the full list?" (3) The tag drag: refuse, reload, toast, as proposed | new design 5.6a and U12 (a list draft keeps added and removed ids and merges a new stored list); new design 5.3a, `setItemVendor(itemId, vendorId, assigned)`, a one-row write; U8 now covers only the tag drag; plan PR 5b (vendor tap and tag drag) and new PR 5c (list tabs with Save) |
+| Q10 | later is OK, "remember to doc the todos" | the plan's *Later* section (L1–L6) and issue #575 |
+
+### Why `setItemVendor` and not a change to `updateItem`
+
+`updateItem(vendorIds)` today runs `itemVendor.deleteMany({ where: { itemId } })` and then
+`createMany` with the list it got, so the list REPLACES every link. The smallest safe API is
+a new mutation that writes one `(itemId, vendorId)` row: `createMany({ skipDuplicates: true })`
+to assign, `deleteMany({ where: { itemId, vendorId } })` to remove. It needs no `base`,
+because it cannot erase another person's change. It is not a breaking change: `updateItem`
+stays. Rejected: `addVendorIds` / `removeVendorIds` on `UpdateItemInput` (more rules in a large
+input) and `base` on the whole list (it would refuse a safe tap). The web sends the WANTED
+state (`assigned`), never "toggle": a toggle undoes the other person's tap when both tap at
+once.
+
+### Why a list draft merges
+
+With a Save, two people can each add a row to the same shelf. If the draft were a copy of
+the list, the second Save would drop the first person's row, even after the alert. So the
+draft keeps only what this person added and removed (as `useRelationDraft` does on the item
+page), and a new stored list is merged into what the page shows.
+
 ## Open questions for the owner
 
-Listed with recommendations in the design, section 16.
+Q13 and Q14, raised by the Q6 answer, are in the design, section 16.2, with
+recommendations.

@@ -23,14 +23,16 @@ form (`useEditBase`) and one for presence (`useEditingPresence`).
 Astro/Starlight (design guide).
 
 Design: [`2026-12-09-concurrent-editing-design.md`](2026-12-09-concurrent-editing-design.md)
-(decision ids C1–C9, U1–U11, P1–P12; audit ids D1–D12, I1–I6, N1; questions Q1–Q12).
+(decision ids C1–C9, U1–U12, P1–P12; audit ids D1–D12, I1–I6, N1; questions Q1–Q14).
 Brainstorming log: [`2026-12-09-brainstorming-concurrent-editing.md`](2026-12-09-brainstorming-concurrent-editing.md).
-Branch of the design and this plan: `feature/concurrent-editing`, on `develop` at `24f853f2`.
+Branch of the design and this plan: `feature/concurrent-editing`, rebased on `develop` at `2c056e6d`.
 
-**This plan assumes the recommended answers to Q1–Q12.** If the owner answers otherwise,
-update the design and this plan BEFORE PR 1 starts. The answers that change the most:
-Q2 (whole-row check: a migration and a different PR 1), Q4 (author columns: a migration in
-PR 1), Q5 (send all fields: PR 5a and PR 6 get smaller, RK8 stays).
+**The owner answered Q1–Q12 on 2026-12-09** (design section 16.1): all as recommended,
+except Q6 (four list tabs get a Save, PR 5c; the Vendor › Items tap becomes a one-row write,
+`setItemVendor`, task 2.9 and PR 5b) and Q10 (later, with the todos written down: *Later*
+below and issue #575). Q13 and Q14 (design 16.2) are open; the plan follows their
+recommendations. If Q13 is answered "one-row tap for both", PR 5c drops Tag › Items and PR 2
+adds `setItemTag` like task 2.9.
 
 ---
 
@@ -43,9 +45,10 @@ PR 1), Q5 (send all fields: PR 5a and PR 6 get smaller, RK8 stays).
 | R1 | 3 presence, server | `feature/concurrent-3-presence-server` | after PR 1 (may go before 2) | PR 1 (the `saved` call sites) | ~800 | 🔲 |
 | R2 web | 4 web base | `feature/concurrent-4-web-base` | after R1 is ACTIVE on Railway | R1 deployed | ~800 | 🔲 |
 | R2 | 5a draft forms | `feature/concurrent-5a-draft-forms` | after PR 4 | PR 4 | ~700 | 🔲 |
-| R2 | 5b instant lists | `feature/concurrent-5b-instant-lists` | after PR 4 (5a and 5b may swap) | PR 4 | ~400 | 🔲 |
+| R2 | 5b vendor tap and tag drag | `feature/concurrent-5b-vendor-tap` | after PR 4 (5a, 5b, 5c may go in any order) | PR 4 | ~250 | 🔲 |
+| R2 | 5c list tabs with Save | `feature/concurrent-5c-list-tabs-save` | after PR 4 | PR 4 | ~800 | 🔲 |
 | R2 | 6 item page | `feature/concurrent-6-item-page` | after PR 4 | PR 4 | ~700 | 🔲 |
-| R2 | 7 presence, web, design guide, audit | `feature/concurrent-7-presence-web` | after 5a, 5b, 6 | PR 3 deployed, PRs 4–6; N1 needs PR #570 merged | ~800 | 🔲 |
+| R2 | 7 presence, web, design guide, audit | `feature/concurrent-7-presence-web` | after 5a, 5b, 5c, 6 | PR 3 deployed, PRs 4–6; N1 needs PR #570 merged | ~800 | 🔲 |
 
 Sizes count changed lines of code, not tests, stories or docs. A PR that grows past its
 target is split at a task boundary, and the PR says so.
@@ -173,6 +176,18 @@ Mutations: `updateItem`, `applyUnitSwitch`, `upsertItemStock`, `setItemRecipes`.
   BEFORE its existing `ItemStock` lock. `applyShelfFilterPicks`: lock the item. No `base`.
   Test: the call log shows the item locks first. Mutation: lock stock rows first → red.
 - [ ] **2.7 Guard.** Move the 4 from `noBase` to `takesBase`.
+- [ ] **2.9 `setItemVendor`** (design 5.3a, owner answer Q6). `item.graphql`: the new
+  mutation. `item.resolver.ts`: role, `requireOwnRowOrUnclaimed`, `requireCatalogIds`, then one
+  transaction with `lockEditRow(tx, 'item', itemId)` and `createMany({ skipDuplicates: true })`
+  or `deleteMany({ where: { itemId, vendorId } })`; publish `CATALOG` only when the count is
+  above 0, after the commit. Guards: `live-publish.guard.test.ts` (`publishes`, `['CATALOG']`;
+  measure the new counts) and `editBase.guard.test.ts` (`noBase`, "one-row write"). The fake
+  for `ItemVendor` must honour `skipDuplicates` and the `(itemId, vendorId)` key (raise
+  `P2002` without it). Tests: assign keeps every other vendor of the item; unassign removes only
+  this one; the same call twice changes nothing and publishes once; a member gets `FORBIDDEN`;
+  another household's vendor gets `FORBIDDEN`. Mutations: replace `createMany` with the old
+  `deleteMany` + `createMany` of the whole list → the "keeps every other vendor" test is red;
+  publish when the count is 0 → red.
 - [ ] **2.8 Docs.** `apps/server/prisma/CLAUDE.md` needs nothing (no migration). Update the
   root `CLAUDE.md` section from 1.9 with the lock order of 2.6.
 
@@ -230,7 +245,7 @@ Only after R1 is ACTIVE on Railway.
 - [ ] **4.5 i18n.** The keys of design section 8 in `en.json` and `tw.json` (the parity test).
 - [ ] **4.6 Web guard.** `lib/editBase.guard.test.ts` (shape of `catalogNameReads.guard.test.ts`):
   every caller of the 11 hooks outside tests passes `base`, or is listed with a reason (for
-  example the quick edit dialog, Q10). Starts with every caller listed as "PR 5a/5b/6".
+  example the quick edit dialog, Q10). Starts with every caller listed as "PR 5a/5b/5c/6".
 
 ## PR 5a — draft forms
 
@@ -254,17 +269,51 @@ D1, D2, D8–D12. For each page: the form reads through `useEditBase`; Save send
 - [ ] **5a.10** Update `apps/web/src/routes/settings/CLAUDE.md` (*Descriptions* known gap
   closed; a new *Editing together* section) and `hooks/CLAUDE.md`.
 
-## PR 5b — instant lists
+## PR 5b — vendor tap and tag drag
 
-I1–I6 (design U8). Each press sends `base`; `RowChangedError` → refetch the row
-(`network-only`) and `toast(t('editing.listChanged'))`.
+I1 (design 5.3a) and I6 (design U8). These two stay one press = one save.
 
-- [ ] **5b.1** Shelf › Items (`itemIds` in order). **5b.2** Recipe › Items (`items`).
-  **5b.3** Vendor › Items and Tag › Items (the item's `vendorIds` / `tagIds`). **5b.4** Shelf ›
-  Filters. **5b.5** the tag drag and its Undo (`typeId`; the Undo's base is the type it moved
-  to).
-- [ ] **5b.6** Tests per page (a refused press shows the toast and refetches; the press is not
-  resent). E2E test 6 of design 10.2.
+- [ ] **5b.1 `useSetItemVendor`** (`hooks/useVendors.ts` or `useItems.ts`, next to the other
+  item hooks): cloud sends `setItemVendor(itemId, vendorId, assigned)`; local changes the one
+  item's `vendorIds` in one Dexie `rw` transaction. Tests in both modes.
+- [ ] **5b.2 Vendor › Items** (`routes/settings/household/vendors/$id/items.tsx`,
+  `handleToggle`): send `assigned` (the state the person wants), never the item's whole list.
+  Test: the mutation gets `assigned`, not `vendorIds`. E2E test 6b of design 10.2. Mutation:
+  send the old `updateItem(vendorIds)` → test 6b is red (the other vendor is lost).
+- [ ] **5b.3 The tag drag and its Undo** (`routes/settings/household/tags/index.tsx`): send
+  `base: { typeId }`; `RowChangedError` → refetch and `toast(t('editing.listChanged'))`; the
+  move is not resent. The Undo's base is the type it moved to. Test: a refused move shows the
+  toast.
+
+## PR 5c — list tabs with Save
+
+I2–I5 (design 5.6a, U12, owner answer Q6). May be split by tab if it grows past ~800.
+
+- [ ] **5c.1 The draft of a list.** Extend `useEditBase` with a list field that keeps
+  "added" / "removed" (and changed amounts for recipe items) and merges a new stored list
+  (U12). Reuse `cleanUpRelationDraft` from `useRelationDraft` where it fits; do not write a
+  second copy. Test: a new stored list with another person's row keeps it; the person's own
+  adds and removes stay.
+- [ ] **5c.2 Save in the top bar.** Recipe › Items, Shelf › Items, Shelf › Filters, Tag › Items
+  render `TopBarSaveButton` into the layout's `saveSlot` and register `registerDirtyState` and
+  `useRegisterSaveControl`, like the Info tabs (`routes/settings/CLAUDE.md`, *Save in the top
+  bar*; `useRelationTabSave` is the item page's version of the same three things). Leaving with
+  changes opens `UnsavedChangesDialog`.
+- [ ] **5c.3 Recipe › Items.** One `updateRecipe(items, base)`. The `|| 1` default amount rule
+  stays (`routes/CLAUDE.md`).
+- [ ] **5c.4 Shelf › Items.** One `updateShelf(itemIds, base)`, order kept.
+- [ ] **5c.5 Shelf › Filters.** One `updateShelf(filterConfig, base)`.
+- [ ] **5c.6 Tag › Items.** One `updateItem(tagIds, base)` per changed item, one after another;
+  refused items keep their draft and hint, saved items become clean (design 5.6a).
+- [ ] **5c.7 Create from search** (Q14): the new item is created at once; its link joins the
+  draft. The Add Item note line says the link is added on Save (new key, EN and TW).
+- [ ] **5c.8 Tests.** Per tab: presses change the draft and send nothing; Save sends one write
+  with `base`; Save off when clean; leaving with changes opens the dialog; a refusal keeps the
+  draft and shows the alert. Extend `unsavedDialogSave.cloud.test.tsx` to the four tabs. E2E
+  test 6 of design 10.2. Update `e2e/tests/settings/{tags,recipes,shelves}.spec.ts`: their
+  press-saves-at-once steps now need Save (find them with `grep -n "Items" …`). Update
+  `routes/settings/CLAUDE.md`, *The Items tabs are global assignment pages*. Mutation: drop the
+  merge of 5c.1 → test 6 is red (X is lost).
 
 ## PR 6 — item page
 
@@ -290,7 +339,8 @@ D3–D7.
 - [ ] **7.2 Component.** `components/shared/EditingPresenceHint/` (design 5.8 texts, 9 a11y:
   `role="status"`, announce only on join). Stories: one, two, many, me, none. Smoke tests.
 - [ ] **7.3 Pages.** Every page of design 5.8, with `editing` = the form's dirty state (Q1);
-  instant lists and read-only views watch only. `NoteCard` (N1) once PR #570 is merged.
+  Vendor › Items (one-row taps) and read-only views watch only; the four list tabs of PR 5c
+  announce `editing` while their draft is dirty. `NoteCard` (N1) once PR #570 is merged.
 - [ ] **7.4 The "Ana saved" name.** `FieldChangedHint` uses `lastSave` when it came within 5 s
   of the conflict (P8), else "Someone saved".
 - [ ] **7.5 E2E.** `concurrent-editing.spec.ts` tests 1, 2, 8, 9, 10 (design 10.2). Test 9
@@ -300,8 +350,26 @@ D3–D7.
   (`apps/design/astro.config.mjs`); links from `forms.mdx` and `detail-page-top-bar.mdx`.
   `pnpm design:build`.
 - [ ] **7.7 Consistency audit.** Walk every page of design 4.1 and 4.2 against the checklist
-  of design section 6; the web guard (4.6) must have no "PR 5a/5b/6" reasons left. Put the
+  of design section 6; the web guard (4.6) must have no "PR 5a/5b/5c/6" reasons left. Put the
   table in the PR. Update `docs/INDEX.md` to ✅ when R2 is deployed.
+
+---
+
+## Later (owner answer Q10, 2026-12-09: later is OK, "remember to doc the todos")
+
+Tracked in **issue #575** (milestone `v0.2.0 — Cloud Foundation`). Not in PRs 1–7. Each one
+can be added on top of R1 with no breaking change.
+
+| # | Todo | Why later | What it needs |
+|---|---|---|---|
+| L1 | **Pantry quick edit dialog** (`QuickUpdateDialog`): `base` on `upsertItemStock` and `updateItem`, the field hints, the alert, the presence line | not a Settings page | web only, after R1 |
+| L2 | **Pantry bulk edit** (`BulkEditDialog`, `bulkUpdateItems`): a changed check for many items at once (for example a `base` per item) | needs its own small design; R1 already gives it the item locks (task 2.6) | server and web |
+| L3 | **`applyUnitSwitch` stock rows** (design gap G4): check the stock quantities it converts | the item fields are checked in R1 | server and web |
+| L4 | **Imports and relation rows** (design gap G7): imports that write `ItemTag` / `RecipeItem` take the item lock | imports are not drafts | server |
+| L5 | **Presence and live events across server instances** (design gap G6): a shared store | one Railway instance today | server, before a second instance |
+| L6 | **Q13 follow-up**, if the owner chooses one rule: `setItemTag(itemId, tagId, assigned)` like `setItemVendor` | the owner asked for a Save on Tag › Items | server and web |
+
+When one is done, tick it in issue #575 and here.
 
 ---
 
@@ -324,6 +392,9 @@ D3–D7.
 | T13 | `a11y.spec.ts` does not run in `cloud` | PR 7 | axe scans inside `concurrent-editing.spec.ts` (test 10) |
 | T14 | Presence is in memory, one process only | the day a second Railway instance is added | it is listed next to the live bus and the MCP rate limit (task 3.6) |
 | T15 | GraphQL refuses an unknown argument for the WHOLE mutation | deploying R2 before R1 is active | the deploy order above |
+| T16 | A "toggle" mutation undoes the other person's tap when both tap at once | `setItemVendor` (task 2.9) | send the wanted state (`assigned`), never "flip" |
+| T17 | A list draft stored as a COPY of the list drops another person's new row on Save | PR 5c | store added / removed and merge (U12); the E2E test 6 mutation |
+| T18 | Existing E2E steps expect a press on Tag, Recipe or Shelf › Items to save at once | PR 5c | update those specs in the same PR; run them in `local` and `cloud` |
 
 ## What the design may have got wrong (check during PR 1)
 
