@@ -1,5 +1,32 @@
 ---
 title: Copy Guidelines
+description: Rules for the words the app shows, in English and Traditional Chinese.
 ---
 
-TODO: Add content.
+The rules for the words on screen. They apply to both languages: English (`en.json`) and
+Traditional Chinese (`tw.json`).
+
+## Do not write "here"; name the location
+
+A person can have several locations (My Home, the Cabin, the office). "Here" does not say
+which one. Write the location's name instead.
+
+| Do not write | Write |
+|---|---|
+| Note for Costco here | Note for Costco at My Home |
+| No note here yet | No note for My Home yet |
+| 這裡給 Costco 的便條 | 在 My Home 給 Costco 的便條 |
+
+- Show the location name as the person stored it. Add no capital letters (see the root
+  `CLAUDE.md`, *Name Display Convention*): "my Garage" stays "my Garage".
+- Put the name in its own part of the translated sentence, not glued into the text, so
+  each language can put it where it belongs (`i18n/CLAUDE.md`, *Entity names stay out of
+  the translated string*).
+- A "here" that does not mean a location (for example "click here") is not covered by
+  this rule. The app has none today.
+- **A test guards it.** `apps/web/src/i18n/locales/locales.test.ts` fails on an English
+  text with the word "here", and on a Traditional Chinese text with 這裡, 此處, 這邊 or
+  這個地點. An exception needs its own entry there, with a reason.
+
+"This location" (此據點, 這個據點) is not "here" and is not covered by the test. It still
+does not name the location, so prefer the name where the page knows it.

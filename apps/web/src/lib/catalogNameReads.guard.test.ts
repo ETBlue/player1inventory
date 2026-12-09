@@ -104,6 +104,12 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'the name of the person who wrote the note',
   },
+  // Follow-ups after #570: a note heading names its location
+  'components/notes/NoteHeading/NoteHeading.tsx': {
+    name: 1,
+    reason:
+      'activeLocation.name: a location name, shown as stored (no names map)',
+  },
   'components/recipe/CookingControlBar/CookingControlBar.tsx': {
     name: 1,
     reason: 'the label of the "name" sort',

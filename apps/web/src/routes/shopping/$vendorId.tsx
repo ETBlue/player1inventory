@@ -687,18 +687,16 @@ function VendorCart() {
         // Between row 1 and row 2, with one line under it (toolbar line gaps
         // follow-up). Row 1 draws its own line above it.
         note={
-          (isViewerHere || notes.panel) && (
-            <>
-              {isViewerHere && (
-                <ReadOnlyNote
-                  id={viewOnlyNoteId}
-                  text={t('common.locationViewOnly')}
-                />
-              )}
-              {notes.panel}
-            </>
+          isViewerHere && (
+            <ReadOnlyNote
+              id={viewOnlyNoteId}
+              text={t('common.locationViewOnly')}
+            />
           )
         }
+        // The open notes panel lies over the page, right under row 1: it
+        // does not push the cart down (follow-ups after #570)
+        overlay={notes.panel}
         row2={
           <ItemListToolbar
             variant="row2"

@@ -278,14 +278,22 @@ the panel.
 
 | Page | Places, in order | Button | Panel |
 |---|---|---|---|
-| Pantry list (`PantryListView`) | location | row 1, before Add | `ListHeaderRows` `note` slot |
+| Pantry list (`PantryListView`) | location | row 1, before Add | `ListHeaderRows` `overlay` slot (over the list) |
 | Pantry shelf / vendor / recipe group views | location | `Toolbar`, before the settings link | under the `Toolbar` |
-| Pantry vendor / shelf / recipe view (`?id=`) | location, then `noteTargetOfGroup(kind, id)` (`unsorted` → `kind:none`) | row 1, after the title | `note` slot |
+| Pantry vendor / shelf / recipe view (`?id=`) | location, then `noteTargetOfGroup(kind, id)` (`unsorted` → `kind:none`) | row 1, after the title | `overlay` slot |
 | Shopping list (`shopping/index.tsx`) | location | `Toolbar`, before the settings link | under the `Toolbar` |
-| Cart page (`shopping/$vendorId.tsx`) | location, then `noteTargetOfGroup('vendor', vendorId)` (`no-vendor` → `vendor:none`) | row 1, before the settings link | `note` slot, after the viewer's `ReadOnlyNote` |
-| Cooking | location | row 1, before the settings link | `note` slot, after the viewer's note |
-| Cooking recipe card | `recipe:<id>` | the card header, before the chevron (`NotesPlaces`, a render prop, because the cards are a list) | inside the card, under row 3; the items stay collapsed |
+| Cart page (`shopping/$vendorId.tsx`) | location, then `noteTargetOfGroup('vendor', vendorId)` (`no-vendor` → `vendor:none`) | row 1, before the settings link | `overlay` slot; the viewer's `ReadOnlyNote` stays in `note` |
+| Cooking | location | row 1, before the settings link | `overlay` slot; the viewer's note stays in `note` |
+| Cooking recipe card | `recipe:<id>` | the card header, before the chevron (`NotesPlaces`, a render prop, because the cards are a list) | BELOW the card, full width, in the list (`placement: 'inline'`), so it pushes the items and the next recipes down; the items stay collapsed |
 
+- **Top bar panels cover, list panels push** (follow-ups after #570, owner 2026-12-09;
+  design guide *Patterns › Notes*, *Where the panel opens*). Every panel opened from a top
+  bar (all rows above but the last) is `NotesPanel placement="overlay"`: it lies over the
+  page under row 1 with no height limit of its own (it stops at the bottom of `<main>` and
+  scrolls), the page behind is dimmed and `inert`, and a click on the dimmed part closes
+  it. The notes button toggles; the panel has no close button and no heading row. The
+  Cooking recipe card's panel is `inline`.
+- **Headings name the location** ("Note for Costco at My Home"), never "here".
 - **The Pantry "No vendor" view and the No vendor cart share `vendor:none`** (L2, L3, T13):
   both group ids go through `noteTargetOfGroup` (`@p1i/types`). Cooking has no
   "Not added to recipe" card, so `recipe:none` shows on the Pantry view only.

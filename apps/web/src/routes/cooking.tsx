@@ -595,8 +595,9 @@ function CookingPage() {
     return (
       <React.Fragment key={recipe.id}>
         {/* The recipe's note at this location (notes design L6, 10.3): a
-            small button in the card header and the panel inside the card,
-            above the items. It opens without expanding the items. Cooking
+            small button in the card header and the panel BELOW the card (full
+            width, in the list), above the items. It opens without expanding
+            the items. Cooking
             has no "Not added to recipe" card, so the recipe:none note has no
             place here (L3). */}
         <NotesPlaces
@@ -615,12 +616,14 @@ function CookingPage() {
             size: 'sm',
             placeName: displayName(recipe),
             title: t('notes.buttonFor', { name: displayName(recipe) }),
+            placement: 'inline',
           }}
         >
           {(recipeNotes) => (
             <div className={recipeCheckState ? 'bg-background-surface' : ''}>
               <Card
                 className={`relative mr-28 ${isRecipeUnavailable ? 'opacity-80' : ''}`}
+                data-recipe-card={recipe.id}
               >
                 <CardContent>
                   {/* Row 1: checkbox | [name button] | [chevron button] | [serving stepper] */}
@@ -756,11 +759,13 @@ function CookingPage() {
                       </>
                     )}
                   </div>
-                  {recipeNotes.panel && (
-                    <div className="mx-6 mt-2">{recipeNotes.panel}</div>
-                  )}
                 </CardContent>
               </Card>
+              {/* The recipe's note panel: BELOW the card, full width, in the
+                  list, so it pushes the items and the next recipes down
+                  (follow-ups after #570; a panel opened from a list item
+                  pushes content, one opened from the top bar covers it) */}
+              {recipeNotes.panel}
             </div>
           )}
         </NotesPlaces>
@@ -901,18 +906,16 @@ function CookingPage() {
           </>
         }
         note={
-          (isViewerHere || notes.panel) && (
-            <>
-              {isViewerHere && (
-                <ReadOnlyNote
-                  id={viewOnlyNoteId}
-                  text={t('common.locationViewOnly')}
-                />
-              )}
-              {notes.panel}
-            </>
+          isViewerHere && (
+            <ReadOnlyNote
+              id={viewOnlyNoteId}
+              text={t('common.locationViewOnly')}
+            />
           )
         }
+        // The open location notes panel lies over the page, right under
+        // row 1: it does not push the recipes down (follow-ups after #570)
+        overlay={notes.panel}
         row2={
           <CookingControlBar
             allExpanded={

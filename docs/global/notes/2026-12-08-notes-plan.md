@@ -715,3 +715,23 @@ check that went red:
 | The read-only line showed while the roles load and to a person with no role | the panel used `!canEdit` | `showReadOnlyNote={isViewerHere}` |
 | Two weak tests: the viewer absence waited only for an item; the shared-key test did not call `noteTargetOfGroup` | — | the absence test waits for a note mark from the same notes read; the key test calls `noteTargetOfGroup` with both group ids |
 
+
+## Follow-ups after #570 (2026-12-09, owner request)
+
+Branch `fix/notes-ui-followups`, one PR into `develop`. Not part of the 8 PRs above; it
+changes PR 7's UI before release 2. Design guide: *Patterns › Notes* and *Voice & Tone ›
+Copy Guidelines*.
+
+| Owner request | What changed |
+|---|---|
+| 1. No header row in the panel; the button toggles | `NotesPanel` has no `h2` and no ✕. The region is named by `aria-label`; focus goes to it on open; Escape closes and focuses the button. `useNotesPanel`'s button already toggled |
+| 2. No text that explains editing | `NoteEditor`'s label is `sr-only`, and the placeholder (`notes.placeholder`) is gone |
+| 3. No 40% limit; a top bar panel lies over the page | `placement="overlay"` (default): a zero-height anchor after row 1 (`ListHeaderRows`' new `overlay` slot), the panel `absolute` over the page, at most as tall as the room left in `<main>` (then it scrolls). The page behind is dimmed and `inert` (`lib/inertAfter.ts`); a click on the dimmed part closes the panel |
+| 4. Name the location, never "here" | `NoteHeading` names the location (the active one by default): "Note for Costco at My Home". `notes.unnamed.*` while no name is known. A guard in `locales.test.ts`. The rule is in *Copy Guidelines* |
+| 5. The Cooking recipe panel below the card, full width, pushing | `placement="inline"`, rendered after the `Card` inside the recipe's wrapper |
+
+Rule (design guide): **a panel opened from the top bar covers the content; a panel opened
+from a list item pushes it down.**
+
+Found while building it: a plain `focus()` of a tall overlay panel scrolled `<main>`, so the
+top bar went out of view. The focus uses `preventScroll`.

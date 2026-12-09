@@ -31,6 +31,7 @@ import { makeGql } from '../utils/cloud'
 // |---|---|
 // | 1 | a location note written on the Pantry list shows on Shopping and Cooking |
 // | 1b | a location switch closes the panel and drops the draft (review fix) |
+// | 1c | the top bar panel lies over the list (it does not move; it is inert), a long one scrolls inside the screen; the button, Escape and a click on the dimmed page close it (follow-ups after #570) |
 // | 2 | the cart note written on the cart page shows in the Pantry vendor view (L2) |
 // | 3 | the checkout keeps the cart note by default, and clears it when ticked (L11) |
 // | 4 | the recipe note shows on the Cooking card and on the Pantry recipe view (L6) |
@@ -201,7 +202,7 @@ test('user can add a location note on the Pantry list and see it on Shopping and
   await page.goto('/')
   await expect(page.getByText('Notes Milk').first()).toBeVisible()
   const panel = await notes.open()
-  await notes.write(panel, 'Location note', 'Freezer door sticks')
+  await notes.write(panel, 'Note for My Home', 'Freezer door sticks')
 
   // Then it is stored for Home, and only there
   await expect
@@ -229,7 +230,7 @@ test('user switching the location loses an unsaved draft, and nothing is written
   await page.goto('/')
   await expect(page.getByText('Notes Milk').first()).toBeVisible()
   const panel = await notes.open()
-  const card = notes.card(panel, 'Location note')
+  const card = notes.card(panel, 'Note for My Home')
   await card.getByRole('button', { name: 'Add a note' }).click()
   await card.getByRole('textbox').fill('Typed at home')
 
@@ -248,6 +249,65 @@ test('user switching the location loses an unsaved draft, and nothing is written
   expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
 })
 
+test('user sees the top bar notes panel lie over the list, and closes it with the same button', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // Given the Pantry list
+  await page.goto('/')
+  const milk = page.getByText('Notes Milk').first()
+  await expect(milk).toBeVisible()
+  const before = await milk.boundingBox()
+
+  // A click on the dimmed page under a short panel closes it
+  const first = await notes.open()
+  const firstBox = await first.boundingBox()
+  await page
+    .getByTestId('notes-backdrop')
+    .click({ position: { x: 20, y: (firstBox?.height ?? 0) + 40 } })
+  await expect(first).toBeHidden()
+
+  // Escape closes it too, and gives the focus back to the button
+  const second = await notes.open()
+  await second.press('Escape')
+  await expect(second).toBeHidden()
+  await expect(notes.button()).toBeFocused()
+
+  // When the user opens the notes from the top bar and writes a long note
+  const panel = await notes.open()
+  await notes.write(
+    panel,
+    'Note for My Home',
+    Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join('\n'),
+  )
+
+  // Then the list did not move: the panel lies over it
+  expect(await milk.boundingBox()).toEqual(before)
+  // And the list behind it is inert, so it takes no click and no Tab
+  expect(await milk.evaluate((el) => el.closest('[inert]') !== null)).toBe(true)
+  // And the long panel scrolls on its own, and ends above the bottom of the
+  // screen
+  const box = await panel.boundingBox()
+  expect(box).not.toBeNull()
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844)
+  expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+    true,
+  )
+
+  // When the user presses the notes button again
+  await notes.close(panel)
+
+  // Then the list is usable again
+  expect(await milk.evaluate((el) => el.closest('[inert]') !== null)).toBe(
+    false,
+  )
+})
+
 test('user can write a note on the cart page and see the same note in the Pantry vendor view', async ({
   page,
   request,
@@ -259,7 +319,7 @@ test('user can write a note on the cart page and see the same note in the Pantry
   await page.goto(`/shopping/${COSTCO}`)
   await expect(page.getByText('Notes Milk').first()).toBeVisible()
   const panel = await notes.open()
-  await notes.write(panel, 'Note for Costco here', 'Use the member card')
+  await notes.write(panel, 'Note for Costco at My Home', 'Use the member card')
   await expect
     .poll(() => readNotes(page, request, baseURL, ids.HOME))
     .toEqual([{ targetKey: `vendor:${COSTCO}`, text: 'Use the member card' }])
@@ -268,7 +328,7 @@ test('user can write a note on the cart page and see the same note in the Pantry
   const vendorPanel = await notes.open()
   await expect(
     notes
-      .card(vendorPanel, 'Note for Costco here')
+      .card(vendorPanel, 'Note for Costco at My Home')
       .getByText('Use the member card'),
   ).toBeVisible()
 })
@@ -283,7 +343,7 @@ test('user keeps the cart note at checkout by default, and can clear it by ticki
   await page.goto(`/shopping/${COSTCO}`)
   await expect(page.getByText('Notes Milk').first()).toBeVisible()
   const panel = await notes.open()
-  await notes.write(panel, 'Note for Costco here', 'Big bags')
+  await notes.write(panel, 'Note for Costco at My Home', 'Big bags')
   await notes.close(panel)
 
   // Checkout 1: the box is unchecked, the note stays
@@ -324,7 +384,7 @@ test('user sees the recipe note on the Cooking recipe card and on the Pantry rec
 
   await page.goto('/cooking')
   const card = await notes.open(notes.recipeButton('Notes Curry'))
-  await notes.write(card, 'Note for Notes Curry here', 'Use the big pot')
+  await notes.write(card, 'Note for Notes Curry at My Home', 'Use the big pot')
   // The items stay collapsed
   await expect(
     page.getByRole('button', { name: 'Expand Notes Curry' }),
@@ -352,7 +412,7 @@ test('user sees the "none" notes where they belong', async ({
   let panel = await notes.open()
   await notes.write(
     panel,
-    'Note for items with no vendor here',
+    'Note for items with no vendor at My Home',
     'No vendor note',
   )
   await page.goto('/?groupBy=vendor&id=unsorted')
@@ -362,12 +422,16 @@ test('user sees the "none" notes where they belong', async ({
   // Unsorted (no shelf) and Not added to recipe have their own notes
   await page.goto('/?groupBy=shelf&id=unsorted')
   panel = await notes.open()
-  await notes.write(panel, 'Note for unsorted items here', 'Unsorted note')
+  await notes.write(
+    panel,
+    'Note for unsorted items at My Home',
+    'Unsorted note',
+  )
   await page.goto('/?groupBy=recipe&id=unsorted')
   panel = await notes.open()
   await notes.write(
     panel,
-    'Note for items not in a recipe here',
+    'Note for items not in a recipe at My Home',
     'No recipe note',
   )
 
@@ -506,7 +570,7 @@ test('location viewer reads the note but has no Edit', async ({
     const cartPanel = await notes.open()
     await expect(cartPanel.getByText('Owner note')).toBeVisible()
     await expect(
-      cartPanel.getByRole('heading', { name: 'Note for Costco here' }),
+      cartPanel.getByRole('heading', { name: 'Note for Costco at My Home' }),
     ).toHaveCount(0)
   } finally {
     await context.close()
@@ -533,13 +597,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/')
     await expect(page.getByText('Notes Milk').first()).toBeVisible()
     let panel = await notes.open()
-    await notes.write(panel, 'Location note', 'Freezer door sticks')
+    await notes.write(panel, 'Note for My Home', 'Freezer door sticks')
     await scanPage(page)
 
     // A group view with a card mark
     await page.goto(`/shopping/${COSTCO}`)
     panel = await notes.open()
-    await notes.write(panel, 'Note for Costco here', 'Big bags')
+    await notes.write(panel, 'Note for Costco at My Home', 'Big bags')
     await page.goto('/?groupBy=vendor')
     await expect(
       page.getByRole('button', { name: 'Costco', exact: true }),
@@ -549,7 +613,7 @@ for (const theme of ['light', 'dark'] as const) {
     // A Cooking card with its note open
     await page.goto('/cooking')
     const card = await notes.open(notes.recipeButton('Notes Curry'))
-    await notes.write(card, 'Note for Notes Curry here', 'Big pot')
+    await notes.write(card, 'Note for Notes Curry at My Home', 'Big pot')
     await scanPage(page)
 
     // The checkout dialog with the cart note

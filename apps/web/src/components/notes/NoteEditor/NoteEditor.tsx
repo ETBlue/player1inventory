@@ -22,7 +22,8 @@ export interface NoteEditorProps {
 }
 
 /**
- * The text field of one note (notes design 10.2): a labelled `<textarea>`
+ * The text field of one note (notes design 10.2): a `<textarea>` named by a
+ * screen-reader-only label (no visible label, no placeholder)
  * with `maxLength` 1000, a counter, Cancel and Save. Escape is Cancel.
  *
  * Buttons follow the dialog button rule: Cancel (the way out) on the left
@@ -55,7 +56,9 @@ export function NoteEditor({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={fieldId} className="block text-sm font-medium">
+      {/* The label names the field for a screen reader only: the field and
+          Save show what to do (follow-ups after #570) */}
+      <label htmlFor={fieldId} className="sr-only">
         {label}
       </label>
       <textarea
@@ -65,7 +68,6 @@ export function NoteEditor({
         value={draft}
         maxLength={TEXT_MAX_LENGTH}
         rows={4}
-        placeholder={t('notes.placeholder')}
         aria-describedby={error ? `${countId} ${errorId}` : countId}
         aria-invalid={error ? true : undefined}
         onChange={(e) => setDraft(e.target.value)}
@@ -79,7 +81,6 @@ export function NoteEditor({
           }
         }}
         className="flex min-h-16 w-full px-2 py-1 text-base md:text-sm
-          placeholder:text-accessory-emphasized
           border border-accessory bg-background-surface rounded-sm"
       />
       <p

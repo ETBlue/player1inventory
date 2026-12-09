@@ -313,7 +313,12 @@ show no description (D9). The item form field is `description` (it was `note`). 
 `hooks/useNotesPanel.tsx`), the card marks, the "new" dot (`lib/noteSeen.ts`), the cart
 note in the checkout confirm (Clear the note, unchecked) and `notes.deletedToo` in the
 delete confirms. See `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and
-Cooking*, and the design guide, *Patterns › Notes*.
+Cooking*, and the design guide, *Patterns › Notes*. Since the follow-ups after #570: a panel
+opened from the top bar lies OVER the page (the page behind is dimmed and inert), one
+opened from a list item (a Cooking recipe card) pushes the content down; the notes button
+toggles; note headings name the location. **Never write "here" for a location in a text:
+name it** (design guide *Voice & Tone › Copy Guidelines*; guarded in
+`apps/web/src/i18n/locales/locales.test.ts`).
 
 ## Live updates (cloud)
 

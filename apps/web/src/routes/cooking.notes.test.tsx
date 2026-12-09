@@ -118,6 +118,34 @@ describe('Cooking notes', APP_TEST_TIMEOUT, () => {
     ).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('user sees the recipe note below the recipe card, in the list, full width', async () => {
+    await seed()
+    renderCooking()
+    const user = userEvent.setup()
+    const button = await screen.findByRole(
+      'button',
+      { name: /^Notes for Curry/ },
+      APP_LOAD_WAIT,
+    )
+
+    await user.click(button)
+    const panel = screen.getByRole('region', { name: 'Notes for Curry' })
+
+    // Not inside the card: the card (it holds the notes button) does not
+    // contain the panel, and the panel comes right after the card
+    const card = button.closest('[data-recipe-card]')
+    if (!card) throw new Error('no recipe card')
+    expect(card.contains(panel)).toBe(false)
+    expect(card.nextElementSibling).toBe(panel)
+    // In the list: it pushes the content below it down and makes nothing
+    // inert (only a top bar panel lies over the page)
+    expect(panel).toHaveAttribute('data-notes-placement', 'inline')
+    expect(screen.queryByTestId('notes-backdrop')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: /expand curry/i }).closest('[inert]'),
+    ).toBeNull()
+  })
+
   it('user sees the location note on Cooking, and no "Not added to recipe" note', async () => {
     await seed()
     renderCooking()
