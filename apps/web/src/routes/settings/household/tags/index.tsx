@@ -23,7 +23,7 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Eye, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -270,6 +270,7 @@ function DroppableTagTypeCard({
   tagCount,
   itemCounts,
   onEdit,
+  onView,
   onDelete,
   onAddTag,
   onDeleteTag,
@@ -285,6 +286,13 @@ function DroppableTagTypeCard({
    * tag" control, and its tags cannot be deleted or dragged.
    */
   onEdit?: () => void
+  /**
+   * Instead of `onEdit`, for a household member: open the tag type read only
+   * (design guide, *Read only, never hidden*, 2026-12-09). A tag type has no
+   * page of its own, so without it the member read the description only as
+   * one cut-off line.
+   */
+  onView?: () => void
   onDelete?: () => void | Promise<void>
   onAddTag?: () => void
   onDeleteTag?: (tagId: string) => void | Promise<void>
@@ -321,6 +329,22 @@ function DroppableTagTypeCard({
             >
               <Pencil />
               <span className="hidden lg:inline">{t('common.edit')}</span>
+            </Button>
+          )}
+          {onView && (
+            <Button
+              variant="neutral-ghost"
+              size="icon"
+              className="lg:w-auto lg:px-3"
+              aria-label={t('settings.tags.tagType.viewLabel', {
+                name: displayName(tagType),
+              })}
+              onClick={onView}
+            >
+              <Eye />
+              <span className="hidden lg:inline">
+                {t('settings.tags.tagType.viewButton')}
+              </span>
             </Button>
           )}
           {onDelete && (
@@ -592,6 +616,11 @@ export function TagSettings() {
                   sortedTypeTags={sortedTypeTags}
                   tagCount={tagCount}
                   itemCounts={itemCounts}
+                  // Only once the role is known, so an owner never sees
+                  // View for a moment while the role loads
+                  {...(showReadOnlyNote && {
+                    onView: () => setEditTagType(tagType),
+                  })}
                   {...(canEditCatalog && {
                     onEdit: () => setEditTagType(tagType),
                     onDelete: async () => {
@@ -712,6 +741,8 @@ export function TagSettings() {
       {/* Edit TagType Dialog */}
       <EditTagTypeDialog
         tagType={editTagType}
+        // A household member opens it with View: read only, only Close
+        readOnly={!canEditCatalog}
         // Template names while typing; not for a household member (P.2)
         templateSuggestions={canEditCatalog}
         onSave={(data) =>

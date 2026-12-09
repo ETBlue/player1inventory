@@ -37,3 +37,25 @@ export const WithValidationError: Story = {
     />
   ),
 }
+
+/**
+ * A household member opens a tag type with View (design guide, *Read only,
+ * never hidden*, 2026-12-09): every field read only, the full description,
+ * the note, and a lone Done.
+ */
+export const ReadOnly: Story = {
+  render: () => (
+    <EditTagTypeDialog
+      tagType={{
+        id: '3',
+        name: 'Storage',
+        color: TagColor.blue,
+        description:
+          'Where the item is kept at home. Cold things go in the fridge on the left, frozen things in the big freezer under the stairs.',
+      }}
+      onSave={(data) => console.log('Save:', data)}
+      onClose={() => {}}
+      readOnly
+    />
+  ),
+}

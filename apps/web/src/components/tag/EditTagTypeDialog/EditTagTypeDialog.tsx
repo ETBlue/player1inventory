@@ -27,6 +27,11 @@ interface EditTagTypeDialogProps {
    * P.2). The caller passes `usePermissions().canEditCatalog`.
    */
   templateSuggestions?: boolean
+  /**
+   * For a household member (design guide, *Read only, never hidden*,
+   * 2026-12-09): the title "Tag Type", every field read only and only Done.
+   */
+  readOnly?: boolean
 }
 
 export function EditTagTypeDialog({
@@ -35,6 +40,7 @@ export function EditTagTypeDialog({
   onClose,
   isPending,
   templateSuggestions = false,
+  readOnly = false,
 }: EditTagTypeDialogProps) {
   const { t } = useTranslation()
   // The footer element the form's Save goes into (design guide,
@@ -45,7 +51,13 @@ export function EditTagTypeDialog({
     <Dialog open={!!tagType} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('settings.tags.tagType.editTitle')}</DialogTitle>
+          <DialogTitle>
+            {t(
+              readOnly
+                ? 'settings.tags.tagType.viewTitle'
+                : 'settings.tags.tagType.editTitle',
+            )}
+          </DialogTitle>
         </DialogHeader>
         <DialogMain>
           {tagType && (
@@ -58,17 +70,30 @@ export function EditTagTypeDialog({
               // above a footer that held Cancel; PR 6 put both at the end of
               // the form; since 2026-12-09 they are in the footer, like the
               // other two tag dialogs
-              footerSlot={footerSlot}
+              // Read only: no Save, so no slot (a lone Done below)
+              footerSlot={readOnly ? undefined : footerSlot}
+              readOnly={readOnly}
               {...(isPending !== undefined && { isPending })}
             />
           )}
         </DialogMain>
-        <DialogFooter>
-          <Button type="button" variant="neutral-outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <div ref={setFooterSlot} className="contents" />
-        </DialogFooter>
+        {readOnly ? (
+          // Nothing to save: a lone Done, filled, on the right (design
+          // guide, *Components › Dialog*). Not "Close": the dialog's ✕ has
+          // that name already
+          <DialogFooter className="justify-end">
+            <Button type="button" onClick={onClose}>
+              {t('common.done')}
+            </Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            <Button type="button" variant="neutral-outline" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <div ref={setFooterSlot} className="contents" />
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

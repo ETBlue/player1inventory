@@ -12,6 +12,8 @@ interface ColorSelectProps {
   value: TagColor
   onChange: (color: TagColor) => void
   id?: string
+  /** Read only: the colour shows, and the menu does not open */
+  disabled?: boolean
 }
 
 function ColorPreview({ color }: { color: TagColor }) {
@@ -27,9 +29,14 @@ function ColorPreview({ color }: { color: TagColor }) {
   )
 }
 
-export function ColorSelect({ value, onChange, id }: ColorSelectProps) {
+export function ColorSelect({
+  value,
+  onChange,
+  id,
+  disabled = false,
+}: ColorSelectProps) {
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger id={id}>
         <SelectValue asChild>
           <ColorPreview color={value} />
