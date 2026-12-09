@@ -32,6 +32,14 @@ tag dialogs had their Save in the form body.
 the right. The Edit Tag Type dialog (row 43) uses it, so it follows the rule now. This PR
 passes `onCancel` in the New Tag Type dialog too (row 44). Only Add Tag (row 45) is left.
 
+**Update after #566 (branch `fix/tag-dialog-buttons`, owner request 2026-12-09).** All
+three tag dialogs (rows 43 to 45) now put Cancel (left) and Save (right) in the
+`DialogFooter`, the same as every other dialog. Save is `DialogSaveButton`
+(`components/shared/DialogSaveButton`): the form's own Save, portalled into the footer,
+`type="submit"` with the `form` attribute. `TagTypeInfoForm` and `TagInfoForm` take
+`footerSlot`; `TagTypeInfoForm`'s `onCancel` (from #569) is gone, because each dialog draws
+its own Cancel. No tag dialog is a gap any more.
+
 ## The table
 
 | # | Dialog | File | Before | Matches |
@@ -78,9 +86,9 @@ passes `onCancel` in the New Tag Type dialog too (row 44). Only Add Tag (row 45)
 | 40 | Delete a parent tag | `routes/settings/household/tags/$id/index.tsx` | Cancel · [Keep children · Delete children (destructive)], the group stacks below `sm` | yes |
 | 41 | Abandon cart | `routes/shopping/$vendorId.tsx` | Back · Confirm (destructive) | yes |
 | 42 | Checkout | same | Back · Confirm | yes |
-| 43 | Edit tag type | `components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` | Cancel alone in the footer; Save full width in the form body | no; fixed by #569 (`TagTypeInfoForm` `onCancel`: Cancel left, Save right) |
-| 44 | New tag type | `routes/settings/household/tags/index.tsx` | no footer; Save full width in the form body; no Cancel | no, fixed (passes `onCancel`) |
-| 45 | Add tag | same | no footer; Save full width in the form body; no Cancel | no, known gap |
+| 43 | Edit tag type | `components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` | Cancel alone in the footer; Save full width in the form body | no; #569 put Cancel and Save at the end of the form; `fix/tag-dialog-buttons` moved both into the footer |
+| 44 | New tag type | `routes/settings/household/tags/index.tsx` | no footer; Save full width in the form body; no Cancel | no; #566 added Cancel at the end of the form; `fix/tag-dialog-buttons` moved both into the footer |
+| 45 | Add tag | same | no footer; Save full width in the form body; no Cancel | no, fixed in `fix/tag-dialog-buttons` (Cancel and Save in the footer) |
 
 (45 rows: 41 footers, the two branches of rows 1 to 4 counted apart, plus the two
 dialogs with no footer.)
@@ -95,16 +103,14 @@ dialogs with no footer.)
 | 44 | The New Tag Type dialog passes `onCancel={() => setNewTagTypeDialog(false)}` to `TagTypeInfoForm` (added by #569): Cancel on the left, Save on the right, in one row at the end of the form |
 | 8, 20 | Owner feedback on the PR, 2026-12-09: the in-row copy buttons show only "Copy" / 「複製」 (`common.copy`), to make them narrower. Their `aria-label` keeps the full name ("Copy token", "Copy server URL", "Copy link"). Copy command sits under its text area, not in a row, so it keeps its text |
 
-## Known gap: the Add Tag dialog (row 45)
+## The three tag dialogs (rows 43 to 45)
 
-Not fixed. It shows `TagInfoForm`, whose Save is a full-width button in the form body,
-and it has no Cancel. The same form is the tag page's Info tab, where Save goes to the
-top bar through `saveSlot`. The smallest fix copies #569: an `onCancel` on `TagInfoForm`
-that ends the form with Cancel left and Save right, and the Add Tag dialog passes it.
-The Save stays inside the `<form>`, so Enter keeps working in jsdom tests. The owner
-decides whether to do it, in its own PR.
-
-Rows 43 and 44 are no longer gaps: see the update above the table.
+Fixed in `fix/tag-dialog-buttons` (see the second update above the table). Enter in a
+field still saves: the footer Save is the form's submit button through the `form`
+attribute. jsdom's user-event does not follow that attribute, so Enter is checked in E2E
+(`e2e/tests/settings/tags.spec.ts`, *tag dialogs: Cancel and Save in the footer*). A form
+with ONE text field (New Tag Type, Add Tag) still submits on Enter in jsdom, by implicit
+submission, so the old unit test of Enter in New Tag Type still passes and was kept.
 
 ## Other notes
 

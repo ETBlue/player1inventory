@@ -87,13 +87,29 @@ presses Enter by mistake does not delete anything.
 Use a plain `Button`, not `AlertDialogAction`, for a main action that can fail
 and must keep the confirm open: `AlertDialogAction` closes the confirm on click.
 
-## Known gap
+## A form in a dialog
 
-One dialog does not follow the rules yet: **Add Tag**
-(`apps/web/src/routes/settings/household/tags/index.tsx`). Its form, `TagInfoForm`, ends
-with a full-width Save and no Cancel.
+When a dialog shows a form that is also used elsewhere (a page, with its Save in the top
+bar), the Save still goes in the dialog footer. The dialog draws Cancel and an empty slot
+after it; the form puts its Save into that slot with `DialogSaveButton`
+(`apps/web/src/components/shared/DialogSaveButton`). The button is `type="submit"` with
+the `form` attribute, so Enter in a field still saves. The three tag dialogs do this: New
+Tag Type, Edit Tag Type and Add Tag.
 
-The New Tag Type and Edit Tag Type dialogs follow the rules: their form,
-`TagTypeInfoForm`, takes `onCancel` and then ends with Cancel on the left and Save on the
-right. A form whose buttons end the form (not a `DialogFooter`) uses the same order. See
+```tsx
+const [footer, setFooter] = useState<HTMLElement | null>(null)
+
+<DialogMain>
+  <TagTypeInfoForm onSave={save} footerSlot={footer} />
+</DialogMain>
+<DialogFooter>
+  <Button type="button" variant="neutral-outline" onClick={close}>
+    {t('common.cancel')}
+  </Button>
+  <div ref={setFooter} className="contents" />
+</DialogFooter>
+```
+
+`className="contents"` makes the slot take no box, so the Save inside it is a flex item of
+the footer and sits on the right. See
 `docs/global/ui-polish/2026-12-09-dialog-buttons-audit.md`.

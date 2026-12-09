@@ -45,8 +45,8 @@ dnd-kit's keyboard sensor starts a drag on Enter AND Space. `DraggableTagBadge` 
 - `src/routes/settings/household/tags/$id/items.tsx` - Items tab
 - `src/routes/settings/household/tags/index.tsx` - Tags list page with drag-and-drop and nested hierarchy
 - `src/hooks/useTagLayout.tsx` - Dirty state, `SaveControl` and the top bar Save slot (`saveSlot`)
-- `src/components/tag/TagInfoForm/index.tsx` - Presentational form (name, type, parent; owns local state; onSave(data), onDirtyChange, typeReadonly?, saveSlot?). With `saveSlot` its Save goes to the top bar; without it (the Add Tag dialog on the list page) the full-width Save stays at the end of the form
-- `src/components/tag/TagTypeInfoForm/index.tsx` - Shared form for tag type create/edit (name, color; owns local state; onSave(data))
+- `src/components/tag/TagInfoForm/index.tsx` - Presentational form (name, type, parent; owns local state; onSave(data), onDirtyChange, typeReadonly?, saveSlot?, footerSlot?). With `saveSlot` its Save goes to the top bar (the tag page); with `footerSlot` to the dialog footer, after the dialog's Cancel (the Add Tag dialog, since 2026-12-09); with neither, a full-width Save at the end of the form
+- `src/components/tag/TagTypeInfoForm/index.tsx` - Shared form for tag type create/edit (name, color; owns local state; onSave(data), footerSlot?). Both tag type dialogs pass `footerSlot`, so Save sits in the dialog footer after the dialog's Cancel (since 2026-12-09)
 
 ### What a household member sees (cloud, households H5 task F.5)
 
