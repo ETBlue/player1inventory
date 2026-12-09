@@ -43,6 +43,28 @@ export class TagsPage {
     return this.page.getByRole('heading', { name, level: 2 })
   }
 
+  async clickEditTagType(tagTypeName: string) {
+    // The Edit button of a tag type card: a Pencil icon with the text
+    // t('common.edit') = "Edit", shown from lg up (src/routes/settings/household/tags/index.tsx,
+    // DroppableTagTypeCard). Below lg the text is hidden, so call this at desktop width
+    const heading = this.page.getByRole('heading', {
+      name: tagTypeName,
+      level: 2,
+    })
+    await heading
+      .locator('xpath=ancestor::*[contains(@class,"relative")][1]')
+      .getByRole('button', { name: 'Edit', exact: true })
+      .click()
+  }
+
+  dialogButton(name: 'Cancel' | 'Save'): Locator {
+    // Cancel and Save of the three tag dialogs, both in the dialog footer
+    // (DialogFooter; Save is DialogSaveButton, portalled out of the form)
+    return this.page
+      .getByRole('dialog')
+      .getByRole('button', { name, exact: true })
+  }
+
   async clickNewTag(tagTypeName: string) {
     // "New Tag" button inside a specific tag type card
     const heading = this.page.getByRole('heading', {

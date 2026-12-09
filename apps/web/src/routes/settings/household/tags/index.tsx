@@ -40,6 +40,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogMain,
   DialogTitle,
@@ -422,6 +423,11 @@ export function TagSettings() {
 
   const [newTagTypeDialog, setNewTagTypeDialog] = useState(false)
   const [addTagDialog, setAddTagDialog] = useState<string | null>(null)
+  // The dialog footers the forms' Save goes into
+  const [newTagTypeFooter, setNewTagTypeFooter] = useState<HTMLElement | null>(
+    null,
+  )
+  const [addTagFooter, setAddTagFooter] = useState<HTMLElement | null>(null)
   const [editTagType, setEditTagType] = useState<TagType | null>(null)
 
   // Drag and drop state
@@ -623,12 +629,21 @@ export function TagSettings() {
                 })
               }}
               isPending={createTagType.isPending}
-              // Cancel left, Save right (design guide, *Components ›
-              // Dialog*). Without it the form shows a full-width Save and
-              // no Cancel.
-              onCancel={() => setNewTagTypeDialog(false)}
+              // Save goes into the footer, after Cancel (design guide,
+              // *Components › Dialog*)
+              footerSlot={newTagTypeFooter}
             />
           </DialogMain>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="neutral-outline"
+              onClick={() => setNewTagTypeDialog(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <div ref={setNewTagTypeFooter} className="contents" />
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -674,9 +689,23 @@ export function TagSettings() {
                     )
                 }
                 isPending={createTag.isPending}
+                // Save goes into the footer, after Cancel (design guide,
+                // *Components › Dialog*). Until 2026-12-09 it was a
+                // full-width Save in the form, with no Cancel
+                footerSlot={addTagFooter}
               />
             )}
           </DialogMain>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="neutral-outline"
+              onClick={() => setAddTagDialog(null)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <div ref={setAddTagFooter} className="contents" />
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

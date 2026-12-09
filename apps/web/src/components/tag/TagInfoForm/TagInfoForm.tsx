@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -95,12 +96,20 @@ interface TagInfoFormProps {
    * Where Save goes (design guide, *Patterns › Forms*, *Save in the top
    * bar*; issue #540).
    *
-   * - Left out: a full-width Save at the end of the form (dialogs).
+   * - Left out: a full-width Save at the end of the form (stories, tests),
+   *   unless `footerSlot` is given.
    * - An element: the detail page's top bar slot. Save is portalled there
    *   (`TopBarSaveButton`), and the form has no Save of its own.
    * - `null`: the top bar has not mounted yet, so no Save shows.
    */
   saveSlot?: HTMLElement | null
+  /**
+   * The dialog footer Save goes into (the Add Tag dialog; design guide,
+   * *Components › Dialog*): the dialog draws Cancel on the left and this
+   * slot after it, so Save is on the right, with its text. `null` while the
+   * footer mounts. Do not pass it together with `saveSlot`.
+   */
+  footerSlot?: HTMLElement | null
   /**
    * Show the Description field (notes plan PR 6, design D6). The tag's
    * detail page passes it; the Add Tag dialog does not (a description is
@@ -123,6 +132,7 @@ export function TagInfoForm({
   readOnly = false,
   templateSuggestions = false,
   saveSlot,
+  footerSlot,
   showDescription = false,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
@@ -337,7 +347,17 @@ export function TagInfoForm({
           isLoading={busy}
         />
       )}
-      {!readOnly && saveSlot === undefined && (
+      {!readOnly && saveSlot === undefined && footerSlot !== undefined && (
+        <DialogSaveButton
+          footerSlot={footerSlot}
+          // `type="submit"` for this form: Save and Enter both run
+          // `handleSubmit`
+          form={formId}
+          disabled={!canSave}
+          isLoading={busy}
+        />
+      )}
+      {!readOnly && saveSlot === undefined && footerSlot === undefined && (
         <Button
           type="submit"
           className="w-full"

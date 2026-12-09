@@ -500,6 +500,96 @@ test.describe('tag type creation via Enter key', () => {
   })
 })
 
+test.describe('tag dialogs: Cancel and Save in the footer', () => {
+  // Since 2026-12-09 all three tag dialogs put Cancel (left) and Save (right)
+  // in the dialog footer, outside the <form>. Save is tied to the form by the
+  // `form` attribute, so Enter in a field must still save. jsdom cannot
+  // check that for a form with more than one text field, so it is checked
+  // here, in a real browser.
+  test('user can add a tag and rename a tag type by pressing Enter', async ({
+    page,
+  }) => {
+    const tags = new TagsPage(page)
+
+    // Given: a tag type "Protein"
+    await tags.navigateTo()
+    await tags.clickNewTagType()
+    await tags.fillTagTypeName('Protein')
+    await tags.submitTagTypeDialog()
+    await expect(tags.getTagTypeCard('Protein')).toBeVisible()
+
+    // When: the user adds a tag and presses Enter in its name field
+    await tags.clickNewTag('Protein')
+    await tags.fillTagName('Chicken')
+    await page
+      .getByRole('dialog')
+      .getByLabel('Name', { exact: true })
+      .press('Enter')
+
+    // Then: the tag is saved and the dialog closes
+    await expect(tags.getTagBadge('Chicken')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    // When: the user renames the tag type and presses Enter. This form has
+    // two text fields (the name and the description), so only a submit
+    // button tied to the form makes Enter save
+    await tags.clickEditTagType('Protein')
+    const name = page.getByRole('dialog').getByLabel('Name', { exact: true })
+    await name.fill('Meat')
+    await name.press('Enter')
+
+    // Then: the new name shows and the dialog closes
+    await expect(tags.getTagTypeCard('Meat')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  })
+
+  test('user sees Cancel on the left and Save on the right, on one row, in each tag dialog on a phone', async ({
+    page,
+  }) => {
+    const tags = new TagsPage(page)
+
+    // Given: a tag type "Protein", made at desktop width
+    await tags.navigateTo()
+    await tags.clickNewTagType()
+    await tags.fillTagTypeName('Protein')
+    await tags.submitTagTypeDialog()
+    await expect(tags.getTagTypeCard('Protein')).toBeVisible()
+
+    async function expectFooterRow() {
+      const cancel = tags.dialogButton('Cancel')
+      const save = tags.dialogButton('Save')
+      await expect(cancel).toBeInViewport()
+      await expect(save).toBeInViewport()
+      const c = await cancel.boundingBox()
+      const s = await save.boundingBox()
+      const d = await page.getByRole('dialog').boundingBox()
+      if (!c || !s || !d) throw new Error('no box')
+      // Cancel left, Save right, on one row
+      expect(c.x + c.width).toBeLessThan(s.x)
+      expect(Math.abs(c.y - s.y)).toBeLessThan(4)
+      // Save is not the old full-width button
+      expect(s.width).toBeLessThan(d.width / 2)
+      // Cancel closes the dialog
+      await cancel.click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+    }
+
+    // The Edit button shows its text only from lg up, so open Edit Tag Type
+    // first, then go to phone width
+    await tags.clickEditTagType('Protein')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expectFooterRow()
+
+    // When: New Tag Type opens on a phone
+    await tags.clickNewTagType()
+    await expectFooterRow()
+
+    // When: Add Tag opens on a phone
+    await tags.clickNewTag('Protein')
+    await expectFooterRow()
+  })
+})
+
 test.describe('tag type dialog closes after button submit', () => {
   test('tag type dialog closes after successful creation via Save button', async ({
     page,
