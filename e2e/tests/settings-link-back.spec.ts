@@ -11,6 +11,7 @@ import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { ItemPage } from '../pages/ItemPage'
+import { NotesPanel } from '../pages/NotesPanel'
 import { PantryPage } from '../pages/PantryPage'
 import { TagsPage } from '../pages/settings/TagsPage'
 
@@ -434,6 +435,15 @@ function cookingGear(page: Page) {
     .getByRole('link', { name: 'Manage recipes', exact: true })
 }
 
+/**
+ * The page's notes button in the top bar (`NotesButton`, `notes.button`):
+ * "Notes", or "Notes, new". A Cooking recipe card's button is "Notes for
+ * {name}", so it does not match.
+ */
+function notesButton(page: Page) {
+  return new NotesPanel(page).button()
+}
+
 /** The top bar Done button of the cart and of Cooking (`common.done`). */
 function doneButton(page: Page) {
   return page.getByRole('button', { name: 'Done', exact: true })
@@ -608,32 +618,49 @@ test.describe('the Shopping list gear', () => {
 // The gear is the LAST control of each top bar (owner request 2026-12-06):
 // after Cancel and Done on the cart and on Cooking, after the sort controls
 // on the Shopping list, after Save on the item Tags, Vendors and Recipes
-// tabs. Checked at the two phone widths.
+// tabs. Since #570 (notes plan PR 7) the Notes button sits between them on
+// the cart, Cooking and the Shopping list: Done (or the sort direction
+// button), then Notes, then the gear (apps/web/src/routes/CLAUDE.md, *Notes
+// on Pantry, Shopping and Cooking*: "before the settings link"). Checked at
+// the two phone widths.
 for (const width of [320, 390]) {
   test.describe(`the top bar gear, on a ${width} px phone`, () => {
     test.use({ viewport: { width, height: 640 } })
 
     /**
-     * The gear and `before` (the control just before it) are fully on
-     * screen, on one line (their tops within 4 px). The gear is right of
-     * `before`, and Tab from `before` goes to the gear. The page does not
-     * scroll sideways.
+     * `controls` are the last controls of a top bar, in order, the gear
+     * last. Each one is fully on screen, all on one line (their tops within
+     * 4 px of the gear's). Each one is right of the one before it, and Tab
+     * from each one goes to the next. So the gear is last, on screen and in
+     * the Tab order. The page does not scroll sideways.
      */
-    async function expectGearLast(page: Page, gear: Locator, before: Locator) {
-      await expect(gear).toBeInViewport({ ratio: 1 })
-      await expect(before).toBeInViewport({ ratio: 1 })
-      const gearBox = await gear.boundingBox()
-      const beforeBox = await before.boundingBox()
-      if (!gearBox || !beforeBox) {
-        throw new Error('the gear or the control before it has no box')
+    async function expectGearLast(page: Page, controls: Locator[]) {
+      const [first, ...rest] = controls
+      const gear = controls[controls.length - 1]
+      if (!first || !gear || rest.length === 0) {
+        throw new Error('give the controls before the gear, then the gear')
       }
-      expect(Math.abs(gearBox.y - beforeBox.y)).toBeLessThanOrEqual(4)
-      expect(gearBox.x).toBeGreaterThanOrEqual(
-        beforeBox.x + beforeBox.width - 1,
-      )
-      await before.focus()
-      await page.keyboard.press('Tab')
-      await expect(gear).toBeFocused()
+      const gearBox = await gear.boundingBox()
+      if (!gearBox) throw new Error('the gear has no box')
+      let before = first
+      for (const control of rest) {
+        await expect(before).toBeInViewport({ ratio: 1 })
+        await expect(control).toBeInViewport({ ratio: 1 })
+        const beforeBox = await before.boundingBox()
+        const box = await control.boundingBox()
+        if (!beforeBox || !box) {
+          throw new Error('a top bar control has no box')
+        }
+        expect(Math.abs(beforeBox.y - gearBox.y)).toBeLessThanOrEqual(4)
+        expect(Math.abs(box.y - gearBox.y)).toBeLessThanOrEqual(4)
+        expect(box.x).toBeGreaterThanOrEqual(beforeBox.x + beforeBox.width - 1)
+        before = control
+      }
+      await first.focus()
+      for (const next of rest) {
+        await page.keyboard.press('Tab')
+        await expect(next).toBeFocused()
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
@@ -653,8 +680,12 @@ for (const width of [320, 390]) {
         page.getByRole('button', { name: 'Cancel', exact: true }),
       ).toBeVisible()
 
-      // Then the cart's top bar stays on one line, with the gear after Done
-      await expectGearLast(page, cartGear(page), doneButton(page))
+      // Then the cart's top bar stays on one line: Done, Notes, the gear
+      await expectGearLast(page, [
+        doneButton(page),
+        notesButton(page),
+        cartGear(page),
+      ])
 
       // Given Cooking with Cereal checked, so Cancel and Done both show
       await page.goto('/cooking')
@@ -663,8 +694,12 @@ for (const width of [320, 390]) {
         page.getByRole('button', { name: 'Cancel', exact: true }),
       ).toBeVisible()
 
-      // Then Cooking's top bar stays on one line, with the gear after Done
-      await expectGearLast(page, cookingGear(page), doneButton(page))
+      // Then Cooking's top bar stays on one line: Done, Notes, the gear
+      await expectGearLast(page, [
+        doneButton(page),
+        notesButton(page),
+        cookingGear(page),
+      ])
     })
 
     test(`user on a ${width} px phone sees the gear last on the Shopping list`, async ({
@@ -676,13 +711,13 @@ for (const width of [320, 390]) {
       await seed(page, request, baseURL)
       await page.goto('/shopping')
 
-      // Then its top bar stays on one line, with the gear after the sort
-      // direction button
-      await expectGearLast(
-        page,
-        shoppingGear(page),
+      // Then its top bar stays on one line: the sort direction button,
+      // Notes, the gear
+      await expectGearLast(page, [
         page.getByRole('button', { name: /^(Asc|Desc)$/ }),
-      )
+        notesButton(page),
+        shoppingGear(page),
+      ])
     })
 
     test(`user on a ${width} px phone sees the gear last, after Save, on the item Tags, Vendors and Recipes tabs`, async ({
@@ -710,7 +745,7 @@ for (const width of [320, 390]) {
         await expect(save).toBeEnabled()
 
         // Then the top bar stays on one line, with the gear after Save
-        await expectGearLast(page, item.getManageLink(tab), save)
+        await expectGearLast(page, [save, item.getManageLink(tab)])
       }
     })
   })
