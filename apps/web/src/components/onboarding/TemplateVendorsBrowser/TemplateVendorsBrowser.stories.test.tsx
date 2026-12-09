@@ -70,7 +70,11 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
 
     it('renders the back button', () => {
       render(<AllVendors />)
-      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+      // Named by `aria-label`: below `lg` its text is hidden (2026-12-09)
+      expect(screen.getByRole('button', { name: 'Back' })).toHaveAttribute(
+        'aria-label',
+        'Back',
+      )
     })
 
     it('renders the search input', () => {

@@ -2294,6 +2294,22 @@ test.describe('mobile viewport a11y', () => {
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
+  // 2026-12-09: below `lg` the tag type card's Edit button showed only its
+  // icon, and its text (`hidden lg:inline`) was its only name, so axe's
+  // `button-name` failed. The desktop scan above could not see it.
+  test('user can view settings tags list without accessibility violations on mobile', async ({
+    page,
+  }) => {
+    await seedTag(page)
+    await page.goto('/settings/household/tags')
+    await expect(
+      page.getByRole('button', { name: 'Edit test type' }),
+    ).toBeVisible()
+
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
   test('user can view settings shelves list without accessibility violations on mobile', async ({
     page,
   }) => {

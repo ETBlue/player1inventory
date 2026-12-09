@@ -906,6 +906,7 @@
         "viewTitle": "標籤類型",
         "viewButton": "檢視",
         "viewLabel": "檢視{{name}}",
+        "editLabel": "編輯{{name}}",
         "deleteTitle": "刪除標籤類型？",
         "deleteWithTags_one": "即將刪除「{{name}}」與底下的 {{count}} 個標籤，並移除標籤與品項的關聯。",
         "deleteWithTags_other": "即將刪除「{{name}}」與底下的 {{count}} 個標籤，並移除標籤與品項的關聯。",

@@ -138,7 +138,7 @@ describe(
       // When the user opens its edit dialog and types a Latin TW name
       const user = userEvent.setup()
       await user.click(
-        await screen.findByRole('button', { name: '編輯' }, APP_LOAD_WAIT),
+        await screen.findByRole('button', { name: /^編輯/ }, APP_LOAD_WAIT),
       )
       const dialog = await screen.findByRole('dialog')
       const field = await within(dialog).findByDisplayValue('類別')

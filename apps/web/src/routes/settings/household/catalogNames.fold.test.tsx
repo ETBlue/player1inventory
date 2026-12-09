@@ -360,7 +360,7 @@ describe(
         // When the user opens its edit dialog and changes only the TW name
         const user = userEvent.setup()
         await user.click(
-          await screen.findByRole('button', { name: /^edit$/i }, APP_LOAD_WAIT),
+          await screen.findByRole('button', { name: /^edit /i }, APP_LOAD_WAIT),
         )
         const dialog = await screen.findByRole('dialog')
         expect(within(dialog).getByDisplayValue('Category')).toBeInTheDocument()
