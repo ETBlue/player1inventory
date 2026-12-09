@@ -72,8 +72,18 @@ export class NotesPanel {
    */
   async close(region: Locator) {
     const button = await this.toggleFor(region)
+    // The button names the panel in aria-controls only while it is open, so
+    // find it again by its name afterwards ("Notes" or "Notes for Curry")
+    const label = ((await button.getAttribute('aria-label')) ?? '').replace(
+      /, new$/,
+      '',
+    )
     await button.click()
     await expect(region).toBeHidden()
-    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await expect(
+      this.page.getByRole('button', {
+        name: new RegExp(`^${label}(, new)?$`),
+      }),
+    ).toHaveAttribute('aria-expanded', 'false')
   }
 }
