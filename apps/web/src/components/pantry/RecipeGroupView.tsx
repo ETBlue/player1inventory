@@ -1,6 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChefHat, Lock, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { NoteHeading } from '@/components/notes/NoteHeading'
+import { NoteMark } from '@/components/notes/NoteMark'
 import { GroupByToggle } from '@/components/shared/GroupByToggle'
 import { GroupCard } from '@/components/shared/GroupCard'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
@@ -10,6 +12,7 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
 import {
   type PantryGroupEntry,
   UNSORTED_GROUP_ID,
@@ -23,13 +26,25 @@ import {
   isLowStock,
 } from '@/lib/quantityUtils'
 import { setPantryView, setStoredGroupBy } from '@/lib/viewPreference'
-import type { Recipe } from '@/types'
+import { noteTargetOfGroup, type Recipe } from '@/types'
 
 export function RecipeGroupView() {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const navigate = useNavigate()
   const { isLoading, entries, getItems } = usePantryRecipeGroups()
+  // The location note (notes design 10.3): the button in the toolbar, the
+  // panel under it. A card shows the note mark when its recipe has a note at
+  // THIS location (T17), the "none" card too (L3).
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+  ])
+  const hasNote = useNotedTargets()
+  const markFor = (groupId: string) =>
+    hasNote(noteTargetOfGroup('recipe', groupId)) ? <NoteMark /> : undefined
   // Keeps the list where it was when a recipe view's Back (or the
   // browser Back) brings the person here again. The container mounts only
   // after loading, so the restore waits for `!isLoading`.
@@ -61,6 +76,7 @@ export function RecipeGroupView() {
     return (
       <GroupCard
         key={recipe.id}
+        mark={markFor(recipe.id)}
         name={displayName(recipe)}
         icon={<ChefHat className="h-4 w-4 text-foreground-muted" />}
         itemCount={getItemCount(recipe.id)}
@@ -87,6 +103,7 @@ export function RecipeGroupView() {
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
         name={t('pantry.group.noRecipe')}
         itemCount={getItemCount(UNSORTED_GROUP_ID)}
+        mark={markFor(UNSORTED_GROUP_ID)}
         outOfStockCount={getOutOfStockCount(UNSORTED_GROUP_ID)}
         lowStockCount={getLowStockCount(UNSORTED_GROUP_ID)}
         activeCount={getActiveCount(UNSORTED_GROUP_ID)}
@@ -164,6 +181,7 @@ export function RecipeGroupView() {
             }}
           />
           <div className="flex-1" />
+          {notes.button}
           <Button
             size="icon"
             variant="neutral-ghost"
@@ -181,6 +199,7 @@ export function RecipeGroupView() {
             </Link>
           </Button>
         </Toolbar>
+        {notes.panel}
       </div>
       <div
         ref={scrollRef}

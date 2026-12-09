@@ -268,6 +268,52 @@ Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`; design gui
 
 A switch REPLACES the history entry. The tracker then replaces the last entry (rule R6 on `/`, R4 on a cart), so the cart's Back (`backTarget`) and the browser's Back still go to the list. The Pantry views' **Go back** is a fixed link anyway. A location viewer or a household member may switch: it is navigation.
 
+### Notes on Pantry, Shopping and Cooking (notes plan PR 7)
+
+Design `docs/global/notes/2026-12-07-notes-design.md` (L2 to L11, 10.2 to 10.7); design
+guide *Patterns › Notes*. A note is a short message for the people at the ACTIVE location.
+Every page reads the notes of the active location only (`useLocationNotes`), and builds its
+places with `useNotesPanel(places)` (`hooks/useNotesPanel.tsx`), which gives the button and
+the panel.
+
+| Page | Places, in order | Button | Panel |
+|---|---|---|---|
+| Pantry list (`PantryListView`) | location | row 1, before Add | `ListHeaderRows` `note` slot |
+| Pantry shelf / vendor / recipe group views | location | `Toolbar`, before the settings link | under the `Toolbar` |
+| Pantry vendor / shelf / recipe view (`?id=`) | location, then `noteTargetOfGroup(kind, id)` (`unsorted` → `kind:none`) | row 1, after the title | `note` slot |
+| Shopping list (`shopping/index.tsx`) | location | `Toolbar`, before the settings link | under the `Toolbar` |
+| Cart page (`shopping/$vendorId.tsx`) | location, then `noteTargetOfGroup('vendor', vendorId)` (`no-vendor` → `vendor:none`) | row 1, before the settings link | `note` slot, after the viewer's `ReadOnlyNote` |
+| Cooking | location | row 1, before the settings link | `note` slot, after the viewer's note |
+| Cooking recipe card | `recipe:<id>` | the card header, before the chevron (`NotesPlaces`, a render prop, because the cards are a list) | inside the card, under row 3; the items stay collapsed |
+
+- **The Pantry "No vendor" view and the No vendor cart share `vendor:none`** (L2, L3, T13):
+  both group ids go through `noteTargetOfGroup` (`@p1i/types`). Cooking has no
+  "Not added to recipe" card, so `recipe:none` shows on the Pantry view only.
+- **Card marks**: the group cards (`GroupCard` `mark`, `ShelfList` `getMark`) and the cart
+  cards (`VendorCartCard` `mark`) show `NoteMark` when the place has a note at THIS location
+  (`useNotedTargets`). A note of another location never marks a card here (T17).
+- **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads and sees the
+  button only with a note. The panel says `notes.readOnly` only for a KNOWN viewer
+  (`isViewerHere`), never while the roles load or for a person with no role.
+- **A location switch closes the panel** and drops every draft (review of PR 7). The panel
+  remembers the location it was opened at (`openAt`), is keyed by it, and every save is
+  bound to it, so a draft typed at Home is never saved at Cabin.
+- **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is
+  new when its `updatedAt` differs from the stored one and it is not `updatedBy.isMe`.
+  Opening the panel marks the shown notes seen (also a note that changes while open); a
+  save marks the saved note seen. Local notes have no author, so only an imported note
+  can show the dot there.
+- **The checkout confirm** shows the cart note and **Clear the note**, unchecked each time
+  it opens. Ticking keeps the `updatedAt` of the note shown then, and `checkout` gets it as
+  `clearNoteUpdatedAt` (L11). When another person changes or clears the note while the
+  dialog is open, the box unticks itself, so their note is never cleared by surprise.
+- **Delete confirms** (Settings › Locations, Vendors, Recipes, Shelves, and the vendor,
+  recipe and shelf pages) add `notes.deletedToo` when a note is about the row (`useNotesAbout`).
+- Tests: `components/pantry/pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
+  `routes/shopping/$vendorId.checkout.test.tsx` (*the cart note*), `routes/cooking.notes.test.tsx`,
+  `routes/settings/household/deleteNotes.test.tsx`; E2E `e2e/tests/notes.spec.ts` (local and
+  cloud).
+
 ### Item List Filter Pipeline
 
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:

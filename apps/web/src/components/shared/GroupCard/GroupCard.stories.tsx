@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { ChefHat, LayoutGrid, Store } from 'lucide-react'
+import { NoteMark } from '@/components/notes/NoteMark'
 import { GroupCard } from './GroupCard'
 
 const meta: Meta<typeof GroupCard> = {
@@ -127,5 +128,20 @@ export const AllInactive: Story = {
     totalTargetInPacks: 0,
     totalRefillInPacks: 0,
     activeCount: 0,
+  },
+}
+
+// A group with a note at this location (notes design 10.3): the note mark
+export const WithNoteMark: Story = {
+  args: {
+    name: 'Costco',
+    nameClassName: 'normal-case',
+    icon: <Store size={16} />,
+    itemCount: 4,
+    totalPackedQuantity: 3,
+    totalTargetInPacks: 4,
+    totalRefillInPacks: 1,
+    activeCount: 4,
+    mark: <NoteMark />,
   },
 }

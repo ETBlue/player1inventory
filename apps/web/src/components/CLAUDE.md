@@ -14,6 +14,7 @@ src/components/
   settings/       — settings-specific: AccessTokensCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, PreferencesPanel, SettingsNavCard, ThemeCard
   shelf/          — shelf-specific: ShelfList, AddShelfDialog, ClearRecipeFiltersDialog
   shopping/       — shopping-specific: VendorCartCard, CartAmountDialog
+  notes/          — location notes (notes plan PR 7): NotesButton, NotesPanel, NoteCard, NoteEditor, NoteMark, NoteHeading
   location/       — location-specific: LocationList, LocationNameField (the name on the location page, since 2026-12-07), LocationSortSelect (the **Sort by** control, households H7b), LocationPeopleList, LocationDangerZone, AddLocationPersonDialog, NoLocationsEmptyState, NoLocationsGate (LocationSwitcher is in shared/)
   household/      — households, cloud only: NoHouseholdGate, NoHouseholdScreen, MemberList, InviteDialog, InviteList, ActivityList, OwnershipOfferBanner, HouseholdSwitcher, CreateHouseholdDialog
   ui/             — shadcn/ui primitives (flat files, not folders)
@@ -309,6 +310,25 @@ The desktop copy lives in `Sidebar`, between the `<h1>` app title and the nav li
 - **"N not in this list"** (`common.notInThisList`) — `ItemSearchTail`'s in-location section, alongside its reuse of `common.notStockedHere` for the global section.
 
 Extracted from five byte-identical copy-pasted rows, four of which (the pantry views) hardcoded English plus a hand-rolled `{n !== 1 ? 's' : ''}` plural that no locale could override — a live bug in the Chinese UI. `ShelfDetailView`'s hand-rolled "Not in this shelf" row — once deliberately **not** one of these — was deleted in PR B: it now renders through `ItemSearchTail`, which was already counted in the third bullet above, so the twelve-call-site tally is unchanged by the swap.
+
+## Note Components
+
+`src/components/notes/` (notes plan PR 7; design `docs/global/notes/2026-12-07-notes-design.md`,
+10.2 and 10.7). All take their data as props; `useNotesPanel` (`hooks/useNotesPanel.tsx`)
+wires them to a page. See `routes/CLAUDE.md`, *Notes on Pantry, Shopping and Cooking*.
+
+| Component | What |
+|---|---|
+| `NotesButton` | the note icon button. Renders nothing for `!canEdit && !hasNote` (a viewer with no note, L10). Name `notes.button` / `notes.buttonNew`, or `notes.buttonFor` with `placeName` (a recipe card, `size="sm"`). The dot is `aria-hidden`. `aria-controls` only while open. Takes a `ref` (focus return) |
+| `NotesPanel` | a `<section>` named by its `h2` (`notes.heading`, or `title`): a region. Focus to the heading on mount; ✕ and Escape call `onClose` and focus `returnFocusRef`. A person who cannot write gets only the entries with a note; `showReadOnlyNote` (a KNOWN viewer, `isViewerHere`) adds `ReadOnlyNote` with `notes.readOnly`. `max-h-[40cqh]`, its own scroll |
+| `NoteCard` | an `<article>` named by its `h3`: the text (`whitespace-pre-wrap break-words`), "{name}, <time>" (`notes.byWhen`, a deleted author is `notes.deletedAccount`; local: `notes.when`), ✎ or **Add a note** for `canEdit`. It holds the editing state: on `NoteChangedError` it keeps the editor (and its draft), shows the stored note above it and `notes.changed`, and the next Save sends the time of the note now shown |
+| `NoteEditor` | a labelled `<textarea>`, `maxLength` 1000, the counter `notes.count` (`aria-live` from 900), Cancel (`neutral-outline`, left) and Save (right). Escape is Cancel and does not reach the panel or a dialog |
+| `NoteMark` | the small icon of a group or cart card, with a sr-only `notes.hasNote` |
+| `NoteHeading` | the heading text of a note: `notes.location`, `notes.vendor` / `.shelf` / `.recipe` (the name in a `<name>` part, `capitalize` for shelves and recipes, as stored for vendors), `notes.noVendor` / `.noShelf` / `.noRecipe` |
+
+Tests: one `.stories.test.tsx` each, and `NotesButton.test.tsx` (who sees it),
+`NotesPanel.test.tsx` (focus), `NoteCard.test.tsx` (the draft on `NOTE_CHANGED`),
+`NoteEditor.test.tsx`. Story fixtures: `src/test/noteFixtures.ts`.
 
 ## Pantry Components
 

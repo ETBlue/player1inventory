@@ -23,6 +23,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -40,6 +41,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   useAbandonCart,
   useAddToCart,
@@ -54,6 +56,7 @@ import {
   useVendorCart,
   useVendors,
 } from '@/hooks'
+import { useActiveLocation } from '@/hooks/useActiveLocation'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -66,6 +69,8 @@ import {
 } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { useLocationNotes } from '@/hooks/useLocationNotes'
+import { useNotesPanel } from '@/hooks/useNotesPanel'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { isCartChangedError } from '@/hooks/useShoppingCart'
@@ -92,6 +97,8 @@ import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
 import {
   isBeingBought,
+  noteTargetKey,
+  noteTargetOfGroup,
   type PantryItem,
   PURCHASE_LOG_KEY,
   type PurchaseLogParams,
@@ -169,6 +176,48 @@ function VendorCart() {
 
   const [showAbandonDialog, setShowAbandonDialog] = useState(false)
   const [showCheckoutDialog, setShowCheckoutDialog] = useState(false)
+  // "Clear the note" in the checkout confirm: UNCHECKED each time it opens
+  // (notes design L11, owner answer 19). The cart note is also the Pantry
+  // vendor view's note, so keeping it is the safe default.
+  // Ticked: the `updatedAt` of the note shown when the box was ticked; the
+  // checkout clears the note only if it is still that one.
+  const [clearNoteAt, setClearNoteAt] = useState<Date | null>(null)
+  const clearNoteId = useId()
+
+  // The notes of the cart page (notes design 10.3, L2): the location note,
+  // then the cart note, which IS the location x vendor note. The No vendor
+  // cart ('no-vendor') maps to vendor:none, the note of the Pantry
+  // "No vendor" view too (L3, T13).
+  const { activeLocationId } = useActiveLocation()
+  const cartNoteTarget = noteTargetOfGroup('vendor', vendorIdParam)
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+    {
+      target: cartNoteTarget,
+      heading: (
+        <NoteHeading
+          target={cartNoteTarget}
+          name={vendor ? displayName(vendor) : t('shopping.noVendor')}
+        />
+      ),
+    },
+  ])
+  const { data: locationNotes } = useLocationNotes(
+    activeLocationId || undefined,
+  )
+  const cartNote = locationNotes?.get(noteTargetKey(cartNoteTarget))
+  // Another person changed (or cleared) the note while the box was ticked:
+  // the dialog now shows their note, so untick. The person must tick again
+  // to clear it (review of PR 7; L9, L11).
+  if (
+    clearNoteAt !== null &&
+    cartNote?.updatedAt.getTime() !== clearNoteAt.getTime()
+  ) {
+    setClearNoteAt(null)
+  }
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
   const [isCheckoutRefetching, setIsCheckoutRefetching] = useState(false)
   // The open `CartAmountDialog`, or null. It opens only for a row already in
@@ -599,7 +648,10 @@ function VendorCart() {
                   disabled={
                     isCartLoading || !cartItems.some((ci) => ci.quantity > 0)
                   }
-                  onClick={() => setShowCheckoutDialog(true)}
+                  onClick={() => {
+                    setClearNoteAt(null)
+                    setShowCheckoutDialog(true)
+                  }}
                   icon={<Check />}
                   aria-label={t('common.done')}
                 >
@@ -607,6 +659,7 @@ function VendorCart() {
                 </Button>
               </>
             )}
+            {notes.button}
             {/* The vendor's settings page: the same icon link as the Pantry
                 vendor view (owner request 2026-12-06). The LAST control of
                 the row, after Cancel and Done (owner request, the same day),
@@ -634,11 +687,16 @@ function VendorCart() {
         // Between row 1 and row 2, with one line under it (toolbar line gaps
         // follow-up). Row 1 draws its own line above it.
         note={
-          isViewerHere && (
-            <ReadOnlyNote
-              id={viewOnlyNoteId}
-              text={t('common.locationViewOnly')}
-            />
+          (isViewerHere || notes.panel) && (
+            <>
+              {isViewerHere && (
+                <ReadOnlyNote
+                  id={viewOnlyNoteId}
+                  text={t('common.locationViewOnly')}
+                />
+              )}
+              {notes.panel}
+            </>
           )
         }
         row2={
@@ -799,6 +857,36 @@ function VendorCart() {
           <AlertDialogDescription>
             {t('shopping.checkoutDialog.description')}
           </AlertDialogDescription>
+          {/* The cart note and "Clear the note", unchecked (notes design
+              10.4, L11). Only when the cart has a note here. */}
+          {cartNote && (
+            <div className="space-y-2">
+              <div className="max-h-40 overflow-y-auto rounded-sm bg-background-elevated px-3 py-2">
+                <p className="text-sm font-medium">
+                  <NoteHeading
+                    target={cartNoteTarget}
+                    name={vendor ? displayName(vendor) : t('shopping.noVendor')}
+                  />
+                </p>
+                <p className="whitespace-pre-wrap break-words text-sm text-foreground-muted">
+                  {cartNote.text}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id={clearNoteId}
+                  checked={clearNoteAt !== null}
+                  disabled={checkout.isPending}
+                  onCheckedChange={(v) =>
+                    setClearNoteAt(v === true ? cartNote.updatedAt : null)
+                  }
+                />
+                <label htmlFor={clearNoteId} className="text-sm">
+                  {t('shopping.checkoutDialog.clearNote')}
+                </label>
+              </div>
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={checkout.isPending}>
               {t('common.back')}
@@ -829,6 +917,11 @@ function VendorCart() {
                       items: checkoutRows,
                       logKey: PURCHASE_LOG_KEY,
                       logParams,
+                      // Only when ticked, with the time of the note shown
+                      // when it was ticked: a note changed since stays (L11)
+                      ...(clearNoteAt !== null
+                        ? { clearNoteUpdatedAt: clearNoteAt }
+                        : {}),
                     })
                     navigate({
                       to: '/shopping',

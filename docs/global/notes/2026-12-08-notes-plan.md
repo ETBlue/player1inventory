@@ -41,8 +41,8 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 1 | 3 imports | `feature/notes-3-imports` | after PR 2 | PRs 1, 2 | ~400 | ✅ merged (#564, `b88de108`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
 | 1 | 4 MCP | `feature/notes-4-mcp` | after PR 2 (may go before 3) | PRs 1, 2 | ~400 | ✅ merged (#563, `f8b3000b`), deployed 2026-12-09 in release #565 (merge `5b07c2b3`); no migration |
 | 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged into `develop` (#568, `1c46a378`), not deployed; Dexie **v24** |
-| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | 🔄 built on `feature/notes-6-descriptions-ui` (PR open, not merged); no migration, no server change |
-| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔲 |
+| 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged into `develop` (#569, `24f853f2`), not deployed; no migration, no server change |
+| 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | 🔄 built on `feature/notes-7-notes-ui` (#570 open, not merged; rebased on PR 6); about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
 | 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed AND the `Item.note` log has been silent 7 days | release 2 | ~200 | 🔲 |
 
 **Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
@@ -481,7 +481,7 @@ light and dark, 390×844).
 
 Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 
-**Task 7.1 — `noteSeen`** 🔲
+**Task 7.1 — `noteSeen`** ✅
 
 | | |
 |---|---|
@@ -489,7 +489,7 @@ Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 | Test first | unseen when the time differs; seen after `markSeen`; `isMe` never unseen; storage that throws → seen |
 | Mutation | drop the `isMe` rule → red |
 
-**Task 7.2 — the components** 🔲
+**Task 7.2 — the components** ✅
 
 | | |
 |---|---|
@@ -498,7 +498,7 @@ Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 | Test first | per component `.test.tsx`: the visibility rule for viewer vs participant (assert the panel content is present first, T16); focus return; the draft kept on `NOTE_CHANGED` |
 | Mutation | show the button to a viewer with no note → red; drop the focus return → red |
 
-**Task 7.3 — the pages** 🔲
+**Task 7.3 — the pages** ✅
 
 | | |
 |---|---|
@@ -506,7 +506,7 @@ Design L2–L11, 10.2–10.4, 10.6, 10.7, 11.
 | Test first | per page: the location note shows; the narrower note shows (the vendor view and the No vendor cart page show the SAME `vendor:none` note); group and cart cards show `NoteMark` only for groups with a note at THIS location (T17); the Cooking card shows the recipe note and opens it without expanding the items; Cooking shows no `recipe:none` place |
 | Mutation | map `'unsorted'` to the literal id in `noteTargetOfGroup` → the No vendor view test goes red; read notes of all locations → the T17 card test goes red |
 
-**Task 7.4 — checkout and delete confirms** 🔲
+**Task 7.4 — checkout and delete confirms** ✅
 
 | | |
 |---|---|
@@ -688,4 +688,30 @@ check that went red:
 | `useDescriptionDraft` read the row once, so a refetch never reached the field, and a small edit overwrote a newer text | it follows the stored text while the draft is clean; the shelf Info tab uses it instead of reading the row once. While dirty, the person's text is kept (known gap) |
 | `HouseholdNameCard`'s form key held the description, so another device's save dropped the owner's typing | the key is the name again (as before PR 6); the description follows the stored text while clean |
 | The "rename keeps the description" test could not fail | it checks the payload: a rename-only save writes no `description` key, for vendor, recipe, tag and shelf |
+
+
+## What the plan got wrong (found while building PR 7, 2026-12-09)
+
+| The plan said | What is true | What PR 7 did |
+|---|---|---|
+| Task 7.2: five components | The heading text ("Note for {name} here", the three "none" texts) is needed by the panel, the page places and the checkout confirm | A sixth component, `NoteHeading`, with stories and a smoke test |
+| Task 7.2 / T21: "location names as stored; raise the `NOT_CATALOG` count of each file that reads a location name" | No note heading shows a location name: the location note's heading is "Location note" (design 11). The only new name read is the AUTHOR's name in `NoteCard` | One `NOT_CATALOG` entry, `NoteCard.tsx`, `name: 1`, reason "the name of the person who wrote the note". The button's place name prop is `placeName`, not `name`, so the guard does not count it |
+| i18n: the `notes.*` keys of design 11 | Six more texts were needed: the panel heading (`notes.heading`), "Notes for {name}, new" (`notes.buttonForNew`), the Unsorted and Not added to recipe headings (`notes.noShelf`, `notes.noRecipe`), the counter and the too-long text. PR 6 adds `common.textCount` / `common.textTooLong` at the same time | `notes.heading`, `notes.buttonForNew`, `notes.noShelf`, `notes.noRecipe`, `notes.count`, `notes.tooLong`, all in the `notes` block, so the two PRs do not touch the same keys. After both merge, `notes.count` / `notes.tooLong` can move to the `common` keys |
+| Design 11: `notes.vendor` = "Note for {{vendor}} here"; `notes.byWhen` = "{{name}}, {{time}}" | The i18n rule says a capitalized name must not be inside a translated string (`i18n/CLAUDE.md`), and the time must be a `<time dateTime>` element (design 10.2) | The keys use `Trans` parts: `Note for <name>{{vendor}}</name> here`, `{{name}}, <when>{{time}}</when>`. A shelf or recipe name keeps `capitalize`, a vendor name does not |
+| Design 10.3: the shelf and recipe views put the button in "the top bar" and the panel "under it" | Since bulk edit polish all three detail views use `ListHeaderRows`, like the vendor view | The same as the vendor view: the button in row 1 after the title, the panel in the `note` slot |
+| Task 7.4: "`DeleteButton` callers of location, vendor, shelf and recipe" | `LocationDangerZone` is **Remove all items**: the location (and its notes) stays. The location delete is in `LocationList` only. Nothing in the plan said how the web finds the notes of OTHER locations | A new hook, `useNotesAbout`: local reads the whole `locationNotes` store; cloud reads each location's cached `LocationNotes` with `readQuery`, no request (G7). Six places: `LocationList`, `VendorCard`, `RecipeCard`, the recipe page, the shelves list and the shelf page |
+| Design 10.2: unseen = `updatedAt` differs and not `isMe` | Local notes have no author, so a local note is "not me" | Kept the rule as written: a local save marks the note seen, so only an imported local note shows the dot once |
+| Design 10.7: `NoteMark` is "sr-only Has a note" | `GroupCard` names its button with `aria-labelledby` (the name only), so an sr-only text inside the card is not read | `GroupCard` got a `mark` prop; the mark has an id that the button names in `aria-describedby`. `VendorCartCard` has no `aria-labelledby`, so there the text joins the card's name |
+| Task 5.3 (PR 5): `src/test/setup.ts` stubs the two note hooks | Test files with their OWN `vi.mock('@/generated/graphql', …)` factory replace it, and every page with notes now calls them | `routes/shopping/index.cloud.test.tsx` and `routes/cooking.cloud.test.tsx` stub them. `routes/settings/household/vendors.test.tsx` (no `QueryClient`) mocks `useNotesAbout` |
+| E2E: "prove 'no event' by counting socket messages" | PR 7 adds no server event; the "no event for another household / no role" rule is the server's (`shouldDeliver`), already proved by `live-cart.spec.ts` and `live-pantry.spec.ts` | No new "no event" test. The live test proves a NOTE event reaches a participant's open Pantry list and shows the dot |
+
+**Review fixes of PR 7 (2026-12-09, main-session review of #570).**
+
+| The review found | Cause | Fix |
+|---|---|---|
+| A draft typed at Home was saved at Cabin after a location switch | `useNotesPanel` kept the panel open, the cards kept their drafts, and the save read the NEW active location | the panel keeps `openAt`, closes on a location change, is keyed by it, and saves go to `openAt` |
+| Checkout could clear a note another person had just changed | `clearNoteUpdatedAt` was read at Confirm time from the live note | the box keeps the `updatedAt` shown when it was ticked, and unticks itself when the shown note changes |
+| The vendor page's delete confirm did not mention notes | it was missed in task 7.4 | added, with a test |
+| The read-only line showed while the roles load and to a person with no role | the panel used `!canEdit` | `showReadOnlyNote={isViewerHere}` |
+| Two weak tests: the viewer absence waited only for an item; the shared-key test did not call `noteTargetOfGroup` | — | the absence test waits for a note mark from the same notes read; the key test calls `noteTargetOfGroup` with both group ids |
 

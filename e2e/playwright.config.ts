@@ -222,6 +222,9 @@ const CLOUD_SPECS = [
   // The access tokens card in the Account panel, MCP plan PR 3b (2026-12-07).
   // Cloud only: local mode has no tokens.
   '**/account-tokens.spec.ts',
+  // Location notes on Pantry, Shopping and Cooking, notes plan PR 7
+  // (2026-12-09). Runs in local too; its dot and viewer tests are cloud only.
+  '**/notes.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so

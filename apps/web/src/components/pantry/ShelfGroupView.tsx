@@ -1,6 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Lock, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { NoteHeading } from '@/components/notes/NoteHeading'
+import { NoteMark } from '@/components/notes/NoteMark'
 import { GroupByToggle } from '@/components/shared/GroupByToggle'
 import { GroupCard } from '@/components/shared/GroupCard'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
@@ -10,6 +12,7 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { ShelfList } from '@/components/shelf/ShelfList'
 import { Button } from '@/components/ui/button'
+import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
 import {
   type PantryGroupEntry,
   UNSORTED_GROUP_ID,
@@ -23,13 +26,25 @@ import {
   isLowStock,
 } from '@/lib/quantityUtils'
 import { setPantryView, setStoredGroupBy } from '@/lib/viewPreference'
-import type { Shelf } from '@/types'
+import { noteTargetOfGroup, type Shelf } from '@/types'
 
 export function ShelfGroupView() {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
   const { isLoading, entries, getItems } = usePantryShelfGroups()
+  // The location note (notes design 10.3): the button in the toolbar, the
+  // panel under it. A card shows the note mark when its shelf has a note at
+  // THIS location (T17), the "none" card too (L3).
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+  ])
+  const hasNote = useNotedTargets()
+  const markFor = (groupId: string) =>
+    hasNote(noteTargetOfGroup('shelf', groupId)) ? <NoteMark /> : undefined
   // Keeps the list where it was when a shelf view's Back (or the
   // browser Back) brings the person here again. The container mounts only
   // after loading, so the restore waits for `!isLoading`.
@@ -103,6 +118,7 @@ export function ShelfGroupView() {
       getLowStockCount={getLowStockCount}
       getActiveCount={getActiveCount}
       getPackTotals={getShelfPackTotals}
+      getMark={markFor}
     />
   )
 
@@ -113,6 +129,7 @@ export function ShelfGroupView() {
         name={t('pantry.group.noShelf')}
         icon={<Lock className="h-4 w-4 text-foreground-muted" />}
         itemCount={getItemCount(UNSORTED_GROUP_ID)}
+        mark={markFor(UNSORTED_GROUP_ID)}
         outOfStockCount={getOutOfStockCount(UNSORTED_GROUP_ID)}
         lowStockCount={getLowStockCount(UNSORTED_GROUP_ID)}
         activeCount={getActiveCount(UNSORTED_GROUP_ID)}
@@ -155,6 +172,7 @@ export function ShelfGroupView() {
             }}
           />
           <div className="flex-1" />
+          {notes.button}
           <Button
             size="icon"
             variant="neutral-ghost"
@@ -172,6 +190,7 @@ export function ShelfGroupView() {
             </Link>
           </Button>
         </Toolbar>
+        {notes.panel}
       </div>
       <div
         ref={scrollRef}

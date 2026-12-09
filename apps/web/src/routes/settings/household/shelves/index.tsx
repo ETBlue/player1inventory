@@ -43,6 +43,7 @@ import { Card, CardMetadata, CardTitle } from '@/components/ui/card'
 import { useItems } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
@@ -80,6 +81,7 @@ function SortableShelfRow({
 }: SortableShelfRowProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const notesAbout = useNotesAbout()
   const {
     attributes,
     listeners,
@@ -166,7 +168,12 @@ function SortableShelfRow({
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
             })}
-            dialogDescription={t('settings.shelves.deleteDescription')}
+            dialogDescription={`${t('settings.shelves.deleteDescription')}${
+              // Notes about this shelf go with it (notes design 10.6)
+              notesAbout.aboutTarget({ kind: 'shelf', id: shelf.id })
+                ? ` ${t('notes.deletedToo')}`
+                : ''
+            }`}
             onDelete={onDelete}
           />
         )}

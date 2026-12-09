@@ -309,6 +309,12 @@ The Settings lists show it as a muted line (`DescriptionLine`). Pantry, Shopping
 show no description (D9). The item form field is `description` (it was `note`). Details:
 `apps/web/src/routes/settings/CLAUDE.md`, *Descriptions*.
 
+**Web (notes PR 7).** The notes panel on Pantry, Shopping and Cooking (`components/notes/`,
+`hooks/useNotesPanel.tsx`), the card marks, the "new" dot (`lib/noteSeen.ts`), the cart
+note in the checkout confirm (Clear the note, unchecked) and `notes.deletedToo` in the
+delete confirms. See `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and
+Cooking*, and the design guide, *Patterns › Notes*.
+
 ## Live updates (cloud)
 
 > **Full text** (the kinds table, close codes, the E2E specs and traps, the history of the
@@ -401,7 +407,7 @@ src/
 ## Features
 
 > Feature documentation lives in sub-directory CLAUDE.md files co-located with the routes:
-> - `apps/web/src/routes/CLAUDE.md` — active-location scoping, filter pipeline, shopping, cooking
+> - `apps/web/src/routes/CLAUDE.md` — active-location scoping, filter pipeline, shopping, cooking, location notes
 > - `apps/web/src/routes/items/CLAUDE.md` — item form, Stock-tab location pager, manual quantity input
 > - `apps/web/src/routes/settings/CLAUDE.md` — settings layout (`/settings`, `/settings/household`), the global Items tabs, cascade deletion
 > - `apps/web/src/routes/settings/household/locations/CLAUDE.md` — location management

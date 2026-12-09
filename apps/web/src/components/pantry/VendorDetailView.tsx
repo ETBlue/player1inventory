@@ -7,6 +7,7 @@ import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -21,6 +22,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePantryVendorGroups } from '@/hooks/usePantryGroups'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -33,7 +35,7 @@ import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
 import { isInactive } from '@/lib/quantityUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
-import type { PantryItem, Recipe } from '@/types'
+import { noteTargetOfGroup, type PantryItem, type Recipe } from '@/types'
 
 interface VendorDetailViewProps {
   vendorId: string
@@ -281,6 +283,31 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
 
   const isLoading = isItemsLoading || isVendorsLoading
 
+  // The notes of this view (notes design 10.3, L5): the location note
+  // first, then the note for this vendor at this location. The "none" view
+  // ('unsorted') maps to the vendor:none note (L3, T13), so the vendor one is
+  // the same note as the No vendor cart's.
+  const narrowTarget = noteTargetOfGroup('vendor', vendorId)
+  const notes = useNotesPanel([
+    {
+      target: { kind: 'location' },
+      heading: <NoteHeading target={{ kind: 'location' }} />,
+    },
+    {
+      target: narrowTarget,
+      heading: (
+        <NoteHeading
+          target={narrowTarget}
+          name={
+            vendor
+              ? displayName(vendor)
+              : t('pantry.detail.fallbackTitle.vendor')
+          }
+        />
+      ),
+    },
+  ])
+
   if (isLoading) {
     return <LoadingSpinner />
   }
@@ -369,6 +396,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
                 nameClassName="normal-case"
               />
             </h1>
+            {notes.button}
             {!isUnsorted && (
               <Link
                 to="/settings/household/vendors/$id"
@@ -387,6 +415,8 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
             )}
           </>
         }
+        // The open notes panel, between row 1 and row 2 (design 10.3, T12)
+        note={notes.panel}
         selectBar={
           bulk.active ? (
             <SelectModeBar

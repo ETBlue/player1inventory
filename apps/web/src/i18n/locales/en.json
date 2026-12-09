@@ -119,7 +119,8 @@
     },
     "checkoutDialog": {
       "title": "Complete shopping trip?",
-      "description": "Quantities will be updated based on your cart."
+      "description": "Quantities will be updated based on your cart.",
+      "clearNote": "Clear the note"
     },
     "log": {
       "purchasedAt": "purchased at {{vendor}}",
@@ -1447,5 +1448,34 @@
     },
     "empty": "No match",
     "current": "(current)"
+  },
+  "notes": {
+    "button": "Notes",
+    "buttonNew": "Notes, new",
+    "buttonFor": "Notes for {{name}}",
+    "buttonForNew": "Notes for {{name}}, new",
+    "heading": "Notes",
+    "close": "Close notes",
+    "location": "Location note",
+    "vendor": "Note for <name>{{vendor}}</name> here",
+    "noVendor": "Note for items with no vendor here",
+    "shelf": "Note for <name>{{shelf}}</name> here",
+    "noShelf": "Note for unsorted items here",
+    "recipe": "Note for <name>{{recipe}}</name> here",
+    "noRecipe": "Note for items not in a recipe here",
+    "byWhen": "{{name}}, <when>{{time}}</when>",
+    "when": "Updated <when>{{time}}</when>",
+    "deletedAccount": "a deleted account",
+    "add": "Add a note",
+    "edit": "Edit note",
+    "placeholder": "Write something for everyone here",
+    "saved": "Note saved",
+    "cleared": "Note cleared",
+    "changed": "Someone changed this note. Check it and save again.",
+    "readOnly": "You can read this note, but not change it.",
+    "hasNote": "Has a note",
+    "deletedToo": "Its notes are deleted too.",
+    "count": "{{count}} / 1000",
+    "tooLong": "At most 1000 characters. Please shorten it to save."
   }
 }
