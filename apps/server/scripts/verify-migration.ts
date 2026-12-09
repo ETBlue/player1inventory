@@ -2172,6 +2172,7 @@ const ACCESS_TOKENS_MIGRATION = '20261209000000_add_access_tokens'
 const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
 const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
 const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
+const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4306,6 +4307,11 @@ async function assertCartItemTimes(): Promise<void> {
 // from "Item"."note" (design 2026-12-07, 5.1a step 1). The three items cover
 // the three cases of the backfill's WHERE: a note, an empty note (which stays
 // '' in SQL; cleanText runs only on writes) and no note.
+//
+// Since notes PR 8 the same "last" deploy also runs drop_item_note, so
+// "Item"."note" is GONE when these checks run. The "note" of every item is
+// read just before the deploy instead (itemNotesBeforeDrop), and the checks
+// compare each "description" with that text.
 const DESC_ITEM_NOTE = 'item-desc-note'
 const DESC_ITEM_EMPTY = 'item-desc-empty'
 const DESC_ITEM_NULL = 'item-desc-null'
@@ -4337,8 +4343,18 @@ async function seedItemDescriptionBackfill(): Promise<void> {
   `
 }
 
-// Runs after the last deploy. It only reads.
-async function assertItemDescriptionBackfill(): Promise<void> {
+// Runs BEFORE the last deploy, after every seed step that writes an item:
+// the "note" of every "Item" row, by id. Raw SQL: the Prisma client is built
+// on the final schema, which has no `note`.
+async function itemNotesBeforeDrop(): Promise<Map<string, string | null>> {
+  const rows = await prisma.$queryRaw<{ id: string; note: string | null }[]>`
+    SELECT "id", "note" FROM "Item"
+  `
+  return new Map(rows.map((r) => [r.id, r.note]))
+}
+
+// Runs after the last deploy. It only reads, then deletes its own rows.
+async function assertItemDescriptionBackfill(notesBefore: ReadonlyMap<string, string | null>): Promise<void> {
   console.log('add_descriptions:')
 
   // ── 1. The eight columns: nullable text, no default ──
@@ -4358,9 +4374,9 @@ async function assertItemDescriptionBackfill(): Promise<void> {
     )
   }
 
-  // ── 2. The three seeded items: description equals note ──
-  const rows = await prisma.$queryRaw<{ id: string; note: string | null; description: string | null }[]>`
-    SELECT "id", "note", "description" FROM "Item"
+  // ── 2. The three seeded items: description equals the old note ──
+  const rows = await prisma.$queryRaw<{ id: string; description: string | null }[]>`
+    SELECT "id", "description" FROM "Item"
     WHERE "id" IN (${DESC_ITEM_NOTE}, ${DESC_ITEM_EMPTY}, ${DESC_ITEM_NULL})
   `
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -4378,18 +4394,49 @@ async function assertItemDescriptionBackfill(): Promise<void> {
     `an item with no note keeps a NULL description (read: ${show(DESC_ITEM_NULL)})`,
   )
 
-  // ── 3. Every item row: the two columns agree ──
-  const differ = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "Item" WHERE "description" IS DISTINCT FROM "note"
+  // ── 3. Every item row from before the deploy: description equals its old note ──
+  // A row deleted by an earlier block after the deploy is skipped. The seed
+  // steps wrote at least one item with a note, so the map cannot be empty.
+  const after = await prisma.$queryRaw<{ id: string; description: string | null }[]>`
+    SELECT "id", "description" FROM "Item"
   `
+  const differ = after.filter((r) => notesBefore.has(r.id) && notesBefore.get(r.id) !== r.description)
+  const compared = after.filter((r) => notesBefore.has(r.id)).length
   assert(
-    differ.length === 0,
-    `every "Item" row has the same "description" and "note" (read: ${differ.map((r) => r.id).join(', ') || 'none differ'})`,
+    compared > 0 && differ.length === 0,
+    `every "Item" row from before the deploy has its old "note" as its "description" (compared: ${compared}; differ: ${differ.map((r) => r.id).join(', ') || 'none'})`,
   )
 
   // Clean up its own rows, like the other backfill blocks. Nothing names
   // these items (no stock row, tag, vendor or recipe link).
   await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-desc-%'`
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// drop_item_note (notes plan PR 8, task 8.2)
+// ══════════════════════════════════════════════════════════════════════
+//
+// A column DROP needs two halves (apps/server/prisma/CLAUDE.md): "note" is
+// gone from "Item", and the column that keeps the text, "description", is
+// still there and kept the text. Read from information_schema: a SELECT of a
+// dropped column throws 42703 before `assert` is reached. Runs BEFORE
+// assertItemDescriptionBackfill, which deletes the seeded items.
+async function assertItemNoteDropped(notesBefore: ReadonlyMap<string, string | null>): Promise<void> {
+  console.log('drop_item_note:')
+  const itemColumns = await columnNamesOf('Item')
+  assert(!itemColumns.has('note'), '"Item"."note" is gone')
+  assert(itemColumns.has('description'), '"Item"."description" is still there')
+  assert(
+    notesBefore.get(DESC_ITEM_NOTE) === 'Buy organic',
+    `the seeded item had the note 'Buy organic' before the drop (read: ${JSON.stringify(notesBefore.get(DESC_ITEM_NOTE) ?? 'row missing')})`,
+  )
+  const kept = await prisma.$queryRaw<{ description: string | null }[]>`
+    SELECT "description" FROM "Item" WHERE "id" = ${DESC_ITEM_NOTE}
+  `
+  assert(
+    kept[0]?.description === 'Buy organic',
+    `"description" kept the text of the dropped "note" (read: ${JSON.stringify(kept[0] ?? 'row missing')})`,
+  )
 }
 
 async function assertAccessTokens(): Promise<void> {
@@ -4744,6 +4791,7 @@ async function main(): Promise<void> {
 
   let itemIdsBeforeLastDeploy: string[] = []
   let householdIdsBeforeLastDeploy: string[] = []
+  let itemNotesBeforeLastDeploy = new Map<string, string | null>()
 
   // `prisma migrate reset` applies EVERY committed migration — including the
   // one under test. Seeding after that would run the backfill against an
@@ -4842,6 +4890,11 @@ async function main(): Promise<void> {
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
 
+    // The "note" of every "Item" row, which drop_item_note removes in the
+    // same deploy. assertItemNoteDropped and assertItemDescriptionBackfill
+    // compare each "description" with it after the deploy.
+    itemNotesBeforeLastDeploy = await itemNotesBeforeDrop()
+
     // The "Household" rows that exist before add_household_stock_fresh_days,
     // so its check can prove each of them reads 1 after the deploy.
     householdIdsBeforeLastDeploy = await householdIdsBeforeStockFreshDays()
@@ -4879,10 +4932,15 @@ async function main(): Promise<void> {
   console.log(`Asserting, after ${CART_ITEM_TIMES_MIGRATION}...`)
   await assertCartItemTimes()
 
-  // FIFTH after the deploy: its "every item row has the same description and
-  // note" check must run before any later block writes an item.
+  // FIFTH after the deploy: drop_item_note, before the next block deletes
+  // the seeded items it reads.
+  console.log(`Asserting, after ${DROP_ITEM_NOTE_MIGRATION}...`)
+  await assertItemNoteDropped(itemNotesBeforeLastDeploy)
+
+  // SIXTH after the deploy: its "every item row has its old note as its
+  // description" check must run before any later block writes an item.
   console.log(`Asserting the backfill of ${DESCRIPTIONS_MIGRATION}...`)
-  await assertItemDescriptionBackfill()
+  await assertItemDescriptionBackfill(itemNotesBeforeLastDeploy)
 
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
@@ -4961,21 +5019,22 @@ async function main(): Promise<void> {
   // above. Three things are checked, because "the column exists" alone is a
   // weak claim:
   //
-  //   1. both columns are on "Item" — and NOT on "ItemStock", because these
-  //      two are global item configuration, not per-location state. A
-  //      migration aimed at the wrong table would pass a presence-only check
-  //      on the wrong half, exactly as PR 5's comment describes.
-  //   2. both are nullable TEXT. A NOT NULL column would have failed the
+  //   1. the column is on "Item" — and NOT on "ItemStock", because it is
+  //      global item configuration, not per-location state. A migration
+  //      aimed at the wrong table would pass a presence-only check on the
+  //      wrong half, exactly as PR 5's comment describes.
+  //   2. it is nullable TEXT. A NOT NULL column would have failed the
   //      migration itself on this seeded fixture, but the type and the
   //      nullability are what the resolvers rely on, so name them.
-  //   3. an INSERT that sets neither column reads back NULL, not ''. This is
-  //      the one a `DEFAULT ''` on the column would fail. "No note" and "a
-  //      note the user cleared" are different stored values, and local mode
-  //      stores the first as an absent optional field.
+  //   3. an INSERT that does not set it reads back NULL, not ''. This is the
+  //      one a `DEFAULT ''` on the column would fail.
+  //
+  // Only "wikidataUrl" since notes PR 8: drop_item_note removes "note" in the
+  // same last deploy (assertItemNoteDropped checks that).
   const itemColumnsAfterAdd = await columnNamesOf('Item')
   const itemStockColumnsAfterAdd = await columnNamesOf('ItemStock')
 
-  for (const column of ['wikidataUrl', 'note'] as const) {
+  for (const column of ['wikidataUrl'] as const) {
     assert(
       itemColumnsAfterAdd.has(column),
       `"Item"."${column}" is present — the Info tab field that had nowhere to go in cloud mode before issue #335`,
@@ -5002,21 +5061,20 @@ async function main(): Promise<void> {
   `)
   const plain = await prisma.item.findUnique({ where: { id: 'item-note-none' } })
   assert(
-    plain?.note === null && plain?.wikidataUrl === null,
-    'an Item inserted with neither column set reads back NULL for both — not the empty string, which would mean "the user cleared a note they had typed"',
+    plain !== null && plain.wikidataUrl === null,
+    'an Item inserted without "wikidataUrl" reads back NULL — not the empty string',
   )
 
-  // And a row that DOES set them keeps the exact strings, so the assertion
-  // above cannot pass by the columns being unwritable.
+  // And a row that DOES set it keeps the exact string, so the assertion
+  // above cannot pass by the column being unwritable.
   await prisma.item.update({
     where: { id: 'item-note-none' },
-    data: { note: 'buy the 500g pack', wikidataUrl: 'https://www.wikidata.org/wiki/Q8495' },
+    data: { wikidataUrl: 'https://www.wikidata.org/wiki/Q8495' },
   })
   const written = await prisma.item.findUnique({ where: { id: 'item-note-none' } })
   assert(
-    written?.note === 'buy the 500g pack' &&
-      written?.wikidataUrl === 'https://www.wikidata.org/wiki/Q8495',
-    'both columns store and return the exact strings they were given',
+    written?.wikidataUrl === 'https://www.wikidata.org/wiki/Q8495',
+    '"wikidataUrl" stores and returns the exact string it was given',
   )
 
   // ══════════════════════════════════════════════════════════════════════

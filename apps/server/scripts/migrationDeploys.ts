@@ -93,6 +93,10 @@ export const MIGRATION_DEPLOYS = [
     // add_location_notes (notes plan PR 2, task 2.2) needs no seed step: one
     // new, empty table that names only "Location", "Vendor", "Shelf" and
     // "Recipe".
+    // drop_item_note (notes plan PR 8, task 8.2) needs no seed step of its
+    // own: it drops "Item"."note". itemNotesBeforeDrop in verify-migration.ts
+    // reads the "note" of every item just before this deploy, and
+    // assertItemNoteDropped checks that each "description" kept that text.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -112,6 +116,7 @@ export const MIGRATION_DEPLOYS = [
       '20261210000000_cart_item_times',
       '20261211000000_add_descriptions',
       '20261212000000_add_location_notes',
+      '20261213000000_drop_item_note',
     ],
   },
 ] as const
