@@ -189,8 +189,10 @@ describe('QUERIES_BY_KIND', () => {
     ])
   })
 
-  it('NOTE refetches only the location notes query (notes plan PR 5)', () => {
-    expect(queriesFor(['NOTE'])).toEqual(new Set(['LocationNotes']))
+  it('NOTE refetches only the notes queries (notes plan PR 5, gap G7)', () => {
+    expect(queriesFor(['NOTE'])).toEqual(
+      new Set(['LocationNotes', 'NotesDeletedWith']),
+    )
   })
 
   it('LOCATION refetches every active query', () => {

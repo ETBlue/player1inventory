@@ -258,11 +258,25 @@ Info tab and the household card. The location page keeps its own draft, with the
   after #570). `NotesPlaces` is the same as
   a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives
   `(target) => boolean` for the card marks, from the active location only.
-- `useNotesAbout()` (`useNotesAbout.ts`) - for the delete confirms: `aboutTarget(target)`
-  and `atLocation(locationId)`. Local: every row of the `locationNotes` store (key
-  `['locationNotes', 'all']`, read again on mount). Cloud: `client.readQuery` of each
-  location's cached `LocationNotes`, no request (known gap G7). A test that renders a
-  settings list with no `QueryClient` mocks it (`routes/settings/household/vendors.test.tsx`).
+- `useNotesDeletedWith(target)` (`useNotesDeletedWith.ts`, gap G7 closed 2026-12-09) - does
+  a delete of this location, vendor, shelf or recipe take notes with it? `true` / `false`.
+  Call it only while the confirm is open: `NotesDeletedToo` (`components/notes/`) renders it
+  inside the dialog. Local: `useNotesAbout()`. Cloud: the query `NotesDeletedWith`
+  (`cache-and-network`, its own document `notesDeletedWith.graphql`); once the server
+  answered in this mount, its count decides. While it loads, or after ANY error (an old
+  server that does not know the field, an offline device, a refusal), the answer is "a
+  cached count above 0, or `useNotesAbout()` found a note". Delete is never blocked.
+  `src/test/setup.ts` stubs `useNotesDeletedWithQuery`; a test file with its OWN
+  `vi.mock('@/generated/graphql', …)` factory that opens a delete confirm must stub it too
+  (`routes/settings/household/locations/index.cloud.test.tsx`: without it the real hook ran
+  with no client and the page showed "Something went wrong!"). Tests:
+  `useNotesDeletedWith.cloud.test.tsx` (real Apollo, `MockedProvider`).
+- `useNotesAbout()` (`useNotesAbout.ts`) - the cache answer of the delete confirms, and the
+  fallback of `useNotesDeletedWith`: `aboutTarget(target)` and `atLocation(locationId)`.
+  Local: every row of the `locationNotes` store (key `['locationNotes', 'all']`, read again
+  on mount). Cloud: `client.readQuery` of each location's cached `LocationNotes`, no request,
+  so it misses notes at locations this device has not loaded. A test that renders a settings
+  list with no `QueryClient` mocks it (`routes/settings/household/vendors.test.tsx`).
 - A test file with its OWN `vi.mock('@/generated/graphql', …)` factory that renders a
   Pantry, Shopping or Cooking page must stub `useLocationNotesQuery` and
   `useSetLocationNoteMutation` (`routes/shopping/index.cloud.test.tsx`,

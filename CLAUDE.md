@@ -287,7 +287,13 @@ imports must check keys first. The imports (notes PR 3): `bulkCreateLocationNote
 taken key) and `bulkUpsertLocationNotes` (replace it) ask `manager`, then `participant` at
 every location in the target household; a key `parseNoteTarget` cannot read, or a target
 that is not a row of the target household, is SKIPPED; the file's `updatedAt` is kept and
-the author is the caller. The seven import inputs with a description take an optional
+the author is the caller. `notesDeletedWith(kind, id)` (gap G7, closed 2026-12-09) counts
+the notes a delete of a location, vendor, shelf or recipe would remove, at every location
+of the household. It asks household `manager` (the role of each delete), checks the id with
+`requireLocationInHousehold` / `requireCatalogIds`, and answers only a number. The delete
+confirms ask it when they open (`NotesDeletedToo`, `useNotesDeletedWith`); on any error,
+also an old server in the deploy window, they fall back to the notes in the Apollo cache.
+The seven import inputs with a description take an optional
 `description` (absent keeps on upsert; over 1000 refuses the batch, except for items, D5).
 Tests use the shared fake
 `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
@@ -333,7 +339,7 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
 `LOG`, `NOTE` (location level; `NOTE` since notes plan PR 2) and `LOCATION`, `CATALOG`
 (household level, `locationId: null`). `LOCATION` refetches every active query. `NOTE` is
 not a data kind: it does not move `Location.dataUpdatedAt`. The web's `QUERIES_BY_KIND.NOTE`
-is `['LocationNotes']` (notes PR 5).
+is `['LocationNotes', 'NotesDeletedWith']` (notes PR 5; the second since G7 was closed).
 
 - Publish with `publishChange(ctx, kinds, locations)` or
   `publishHouseholdChange(ctx, kinds, householdId)` (`lib/publishChange.ts`) AFTER the

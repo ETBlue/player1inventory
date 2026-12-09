@@ -19,7 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from '@tanstack/react-router'
 import { GripVertical, Lock, MapPin, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
@@ -65,10 +65,12 @@ interface LocationListProps {
    */
   canOpen?: (location: LocationListItem) => boolean
   /**
-   * Whether a location has a note: its delete confirm then says the notes
-   * go too (notes design 10.6). Default: none.
+   * Added at the end of a location's delete confirm text. The page passes
+   * `<NotesDeletedToo target={{ kind: 'location', id }} />`, which says the
+   * notes go too when the location has any (notes design 10.6, gap G7). It
+   * mounts only while the confirm is open. Default: nothing.
    */
-  hasNotes?: (locationId: string) => boolean
+  deleteNote?: (locationId: string) => ReactNode
 }
 
 // ----- Sortable / static location row -----
@@ -81,8 +83,8 @@ interface LocationRowProps {
   showRoles: boolean
   canOpen: boolean
   onDelete: () => void
-  /** The location has a note: the delete confirm says so (notes design 10.6) */
-  hasNotes: boolean
+  /** The end of the delete confirm text (`LocationListProps.deleteNote`) */
+  deleteNote: ReactNode
 }
 
 function LocationRow({
@@ -93,7 +95,7 @@ function LocationRow({
   showRoles,
   canOpen,
   onDelete,
-  hasNotes,
+  deleteNote,
 }: LocationRowProps) {
   const { t } = useTranslation()
   const canDrag = canReorder && !isDefault
@@ -212,9 +214,14 @@ function LocationRow({
             dialogTitle={t('settings.locations.deleteTitle', {
               name: location.name,
             })}
-            dialogDescription={`${t('settings.locations.deleteDescription', { location: location.name })}${
-              hasNotes ? ` ${t('notes.deletedToo')}` : ''
-            }`}
+            dialogDescription={
+              <>
+                {t('settings.locations.deleteDescription', {
+                  location: location.name,
+                })}
+                {deleteNote}
+              </>
+            }
             onDelete={onDelete}
           />
         )}
@@ -233,7 +240,7 @@ export function LocationList({
   canReorder = canManage,
   showRoles = false,
   canOpen = () => false,
-  hasNotes = () => false,
+  deleteNote = () => null,
 }: LocationListProps) {
   const { t } = useTranslation()
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -304,7 +311,7 @@ export function LocationList({
               showRoles={showRoles}
               canOpen={canOpen(location)}
               onDelete={() => onDelete(location)}
-              hasNotes={hasNotes(location.id)}
+              deleteNote={deleteNote(location.id)}
             />
           ))}
         </ul>

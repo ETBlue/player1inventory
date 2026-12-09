@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Store, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
@@ -17,17 +18,19 @@ interface VendorCardProps {
   /** Return the delete's promise, so `DeleteButton` can show a failure */
   onDelete?: () => void | Promise<void>
   /**
-   * A note at some location is about this vendor: the confirm says the notes
-   * go too (notes design 10.6).
+   * Added at the end of the delete confirm's text. The page passes
+   * `<NotesDeletedToo target={…} />`, which says the notes go too when the
+   * delete removes any (notes design 10.6, gap G7). It mounts only while the
+   * confirm is open.
    */
-  hasNotes?: boolean
+  deleteNote?: ReactNode
 }
 
 export function VendorCard({
   vendor,
   itemCount,
   onDelete,
-  hasNotes = false,
+  deleteNote,
 }: VendorCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -64,14 +67,17 @@ export function VendorCard({
             name,
           })}
           dialogTitle={t('settings.vendors.deleteTitle')}
-          dialogDescription={`${
-            (itemCount ?? 0) > 0
-              ? t('settings.vendors.deleteWithItems', {
-                  name,
-                  count: itemCount ?? 0,
-                })
-              : t('settings.vendors.deleteNoItems', { name })
-          }${hasNotes ? ` ${t('notes.deletedToo')}` : ''}`}
+          dialogDescription={
+            <>
+              {(itemCount ?? 0) > 0
+                ? t('settings.vendors.deleteWithItems', {
+                    name,
+                    count: itemCount ?? 0,
+                  })
+                : t('settings.vendors.deleteNoItems', { name })}
+              {deleteNote}
+            </>
+          }
           onDelete={onDelete}
         />
       )}

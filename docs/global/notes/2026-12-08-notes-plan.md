@@ -735,3 +735,24 @@ from a list item pushes it down.**
 
 Found while building it: a plain `focus()` of a tall overlay panel scrolled `<main>`, so the
 top bar went out of view. The focus uses `preventScroll`.
+
+## Follow-up: G7 closed (2026-12-09, owner request)
+
+Branch `feature/notes-delete-count`, one PR into `develop`, server and web together, in the
+same release as release 2. Design 10.6 and G7.
+
+| Part | What changed |
+|---|---|
+| Server | `notesDeletedWith(kind, id): Int!` in `schema/locationNote.graphql`, resolver in `locationNote.resolver.ts`. `requireCatalogRole(ctx, 'manager')` (the role of every one of the four deletes), then `requireLocationInHousehold` (LOCATION) or `requireCatalogIds` (VENDOR, SHELF, RECIPE). It counts by the cascade columns (`locationId`, `vendorId`, `shelfId`, `recipeId`) with `location: { householdId }`. A query: no live event, not in the publish guard. Not in the MCP (the MCP is shopping help; a delete count does not help shop) |
+| Web | `apollo/operations/notesDeletedWith.graphql` (its OWN document), `hooks/useNotesDeletedWith.ts`, `components/notes/NotesDeletedToo/`. `VendorCard`, `RecipeCard`, `LocationList` take a `deleteNote` slot instead of `hasNotes`. Seven places render it: the four lists and the vendor, recipe and shelf pages |
+| Live updates | `QUERIES_BY_KIND.NOTE` gained `NotesDeletedWith`. It is mounted only while a confirm is open, so a NOTE event refetches nothing else. A NOTE event reaches only people with a role at that location; a manager with no role there keeps the count of when the confirm opened |
+| Deploy order | one release. For the minutes the new web meets the old server, the query fails GraphQL validation, and the confirm says what it said before (the cache answer). Nothing else fails: the field is in no other document |
+
+Decisions:
+
+| Question | Chosen | Rejected, and why |
+|---|---|---|
+| When is the count asked? | when the confirm opens: `NotesDeletedToo` renders inside the dialog, which mounts its content only when open | a count per row on the list: one request per vendor on every list load |
+| Fetch policy | `cache-and-network`, the cloud read rule of `hooks/CLAUDE.md` | `network-only`: it shows nothing offline; the rule asks for one policy |
+| While it loads | the line shows when the cache already knows a note; the server's answer then decides. Delete is never blocked | blocking Delete until the count arrives: a slow server would block a delete that does not need the count |
+| Live kind | `NOTE` | `CATALOG` or `LOCATION`: a catalog change does not change a note count, and `LOCATION` is already `'all'` |

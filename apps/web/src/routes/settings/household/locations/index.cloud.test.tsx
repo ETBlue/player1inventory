@@ -173,6 +173,9 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The delete confirm counts the notes the delete removes (gap G7,
+    // `NotesDeletedToo`). This factory replaces the one in `setup.ts`.
+    useNotesDeletedWithQuery: () => emptyQuery,
     usePantryDataQuery: () => ({
       ...emptyQuery,
       networkStatus: 7,

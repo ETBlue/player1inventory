@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { VendorInfoForm } from '@/components/vendor/VendorInfoForm'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDisplayName } from '@/hooks/useDisplayName'
-import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useVendorLayout } from '@/hooks/useVendorLayout'
 import {
@@ -22,7 +22,6 @@ export const Route = createFileRoute('/settings/household/vendors/$id/')({
 
 function VendorInfoTab() {
   const { t } = useTranslation()
-  const notesAbout = useNotesAbout()
   const displayName = useDisplayName()
   const { id } = Route.useParams()
   const { data: vendors = [] } = useVendors()
@@ -103,21 +102,20 @@ function VendorInfoTab() {
               trigger={t('common.delete')}
               dialogTitle={t('settings.vendors.deleteTitle')}
               buttonClassName="mt-4 w-full"
-              dialogDescription={`${
-                affectedItemCount > 0
-                  ? t('settings.vendors.deleteWithItems', {
-                      name: displayName(vendor),
-                      count: affectedItemCount,
-                    })
-                  : t('settings.vendors.deleteNoItems', {
-                      name: displayName(vendor),
-                    })
-              }${
-                // Notes about this vendor go with it (notes design 10.6)
-                notesAbout.aboutTarget({ kind: 'vendor', id: vendor.id })
-                  ? ` ${t('notes.deletedToo')}`
-                  : ''
-              }`}
+              dialogDescription={
+                <>
+                  {affectedItemCount > 0
+                    ? t('settings.vendors.deleteWithItems', {
+                        name: displayName(vendor),
+                        count: affectedItemCount,
+                      })
+                    : t('settings.vendors.deleteNoItems', {
+                        name: displayName(vendor),
+                      })}
+                  {/* Notes about this vendor go with it (notes design 10.6, G7) */}
+                  <NotesDeletedToo target={{ kind: 'vendor', id: vendor.id }} />
+                </>
+              }
               onDelete={handleDelete}
             />
           </div>

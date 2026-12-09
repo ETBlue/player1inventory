@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ChefHat, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
@@ -17,17 +18,19 @@ interface RecipeCardProps {
   /** Return the delete's promise, so `DeleteButton` can show a failure */
   onDelete?: () => void | Promise<void>
   /**
-   * A note at some location is about this recipe: the confirm says the notes
-   * go too (notes design 10.6).
+   * Added at the end of the delete confirm's text. The page passes
+   * `<NotesDeletedToo target={…} />`, which says the notes go too when the
+   * delete removes any (notes design 10.6, gap G7). It mounts only while the
+   * confirm is open.
    */
-  hasNotes?: boolean
+  deleteNote?: ReactNode
 }
 
 export function RecipeCard({
   recipe,
   itemCount,
   onDelete,
-  hasNotes = false,
+  deleteNote,
 }: RecipeCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -63,14 +66,17 @@ export function RecipeCard({
             name,
           })}
           dialogTitle={t('settings.recipes.deleteTitle')}
-          dialogDescription={`${
-            (itemCount ?? 0) > 0
-              ? t('settings.recipes.deleteWithItems', {
-                  name,
-                  count: itemCount ?? 0,
-                })
-              : t('settings.recipes.deleteNoItems', { name })
-          }${hasNotes ? ` ${t('notes.deletedToo')}` : ''}`}
+          dialogDescription={
+            <>
+              {(itemCount ?? 0) > 0
+                ? t('settings.recipes.deleteWithItems', {
+                    name,
+                    count: itemCount ?? 0,
+                  })
+                : t('settings.recipes.deleteNoItems', { name })}
+              {deleteNote}
+            </>
+          }
           onDelete={onDelete}
         />
       )}

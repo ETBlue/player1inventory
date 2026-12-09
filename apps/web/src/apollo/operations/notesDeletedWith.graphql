@@ -1,0 +1,12 @@
+# How many notes a delete would remove, at every location of the household
+# (notes design gap G7). The delete confirms ask it when they open
+# (`useNotesDeletedWith`, hooks/useNotesDeletedWith.ts).
+#
+# Its OWN document on purpose, never a field added to another query: the web
+# and the server ship in the same release, so for a few minutes a new web
+# bundle can meet the OLD server, which does not know this field. An unknown
+# field fails the WHOLE document. Here only this query fails, and the hook
+# then falls back to the notes in this device's cache.
+query NotesDeletedWith($kind: NoteTargetKind!, $id: ID!) {
+  notesDeletedWith(kind: $kind, id: $id)
+}

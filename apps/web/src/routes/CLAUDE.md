@@ -318,7 +318,11 @@ the panel.
   `clearNoteUpdatedAt` (L11). When another person changes or clears the note while the
   dialog is open, the box unticks itself, so their note is never cleared by surprise.
 - **Delete confirms** (Settings › Locations, Vendors, Recipes, Shelves, and the vendor,
-  recipe and shelf pages) add `notes.deletedToo` when a note is about the row (`useNotesAbout`).
+  recipe and shelf pages) add `notes.deletedToo` when the delete removes a note, at ANY
+  location (`NotesDeletedToo` inside the dialog, `useNotesDeletedWith`; in cloud the server
+  counts, so a note at a location this device never opened counts too, gap G7 closed
+  2026-12-09). The line can appear a moment after the dialog opens; Delete is never blocked.
+  `VendorCard`, `RecipeCard` and `LocationList` take it as a `deleteNote` slot.
 - Tests: `components/pantry/pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
   `routes/shopping/$vendorId.checkout.test.tsx` (*the cart note*), `routes/cooking.notes.test.tsx`,
   `routes/settings/household/deleteNotes.test.tsx`; E2E `e2e/tests/notes.spec.ts` (local and

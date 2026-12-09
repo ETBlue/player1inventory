@@ -38,6 +38,7 @@ import { makeGql } from '../utils/cloud'
 // | 5 | the "none" notes: No vendor cart = Pantry No vendor view; Unsorted; Not added to recipe (L3) |
 // | 6 | cloud: another person's change shows the dot, live, and opening clears it |
 // | 7 | cloud: a location viewer reads the note and has no Edit |
+// | 7b | cloud: a note at a location this browser never opened makes the delete confirms say "Its notes are deleted too." (gap G7) |
 // | 8, 9 | axe, light and dark, 390 x 844: the panel, a card mark, a recipe card note, the checkout dialog |
 //
 // Every note is read back from the BACKEND (IndexedDB or GraphQL), because a
@@ -575,6 +576,58 @@ test('location viewer reads the note but has no Edit', async ({
   } finally {
     await context.close()
   }
+})
+
+test('user is told the notes go too when the only note is at a location they never opened', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Gap G7: before, the cloud confirm read only the notes this device had
+  // loaded, so a note at Cabin (never opened here) was missed.
+  test.skip(baseURL !== CLOUD_WEB_URL, 'the server count: cloud only')
+  test.setTimeout(60_000)
+  const ids = await seed(page, request, baseURL)
+  const DELETED_TOO = 'Its notes are deleted too.'
+
+  // Given a note about Costco, and a location note, at Cabin, written on
+  // another device. This browser opens only My Home
+  await makeGql(request)(SET_NOTE, {
+    locationId: ids.CABIN,
+    target: { kind: 'VENDOR', id: COSTCO },
+    text: 'Cabin needs bags',
+    baseUpdatedAt: null,
+  })
+  await makeGql(request)(SET_NOTE, {
+    locationId: ids.CABIN,
+    target: { kind: 'LOCATION', id: null },
+    text: 'Cabin key under the mat',
+    baseUpdatedAt: null,
+  })
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+
+  // When the user opens the delete confirm of Costco
+  await page.goto('/settings/household/vendors')
+  await page.getByRole('button', { name: 'Delete "Costco"' }).click()
+  const vendorConfirm = page.getByRole('alertdialog')
+
+  // Then it says the notes go too, once the server counted them
+  await expect(vendorConfirm).toContainText(DELETED_TOO)
+  await vendorConfirm.getByRole('button', { name: 'Cancel' }).click()
+
+  // And the same for the Cabin location, but not for My Home (no note there)
+  await page.goto('/settings/household/locations')
+  const homeCount = operationResponse(page, 'NotesDeletedWith', 15_000)
+  await page.getByRole('button', { name: 'Delete My Home' }).click()
+  const homeConfirm = page.getByRole('alertdialog')
+  await expect(homeConfirm).toContainText('My Home will be removed.')
+  await homeCount
+  await expect(homeConfirm).not.toContainText(DELETED_TOO)
+  await homeConfirm.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.getByRole('button', { name: 'Delete Cabin' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText(DELETED_TOO)
 })
 
 for (const theme of ['light', 'dark'] as const) {
