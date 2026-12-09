@@ -184,6 +184,34 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     )
   })
 
+  it('user sees Cancel on the left and Save on the right in the New Tag Type dialog, and Cancel closes it', async () => {
+    // Given the tags page
+    setupDefaultMocks()
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+
+    // When the user opens the New Tag Type dialog
+    await user.click(screen.getByRole('button', { name: /new tag type/i }))
+    const dialog = screen.getByRole('dialog')
+
+    // Then Cancel comes first and Save last, in one row (design guide,
+    // Components › Dialog), and Save is not the old full-width button
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+    expect(cancel.parentElement).toBe(save.parentElement)
+    expect(
+      cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(save).not.toHaveClass('w-full')
+
+    // When the user presses Cancel, the dialog closes
+    await user.click(cancel)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('form resets only after mutate calls onSuccess (dialog closes on success)', async () => {
     // Given cloud mode where mutate captures the onSuccess callback
     setupDefaultMocks()

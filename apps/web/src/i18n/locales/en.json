@@ -5,6 +5,7 @@
     "positiveNumber": "Must be greater than 0."
   },
   "common": {
+    "copy": "Copy",
     "headingEveryLocation": "{{heading}} (applies to every location)",
     "headingAtLocation": "At {{location}} (only this location)",
     "locationViewOnly": "You can view this location, but not change it.",
@@ -868,6 +869,9 @@
           "copied": "Token copied.",
           "copyFailed": "Could not copy. Select the token and copy it by hand.",
           "serverUrl": "Server URL",
+          "copyServerUrl": "Copy server URL",
+          "serverUrlCopied": "Server URL copied.",
+          "serverUrlCopyFailed": "Could not copy. Select the server URL and copy it by hand.",
           "commandLabel": "Claude Code command",
           "commandHelp": "Paste it in a terminal to add this server to Claude Code.",
           "copyCommand": "Copy command",

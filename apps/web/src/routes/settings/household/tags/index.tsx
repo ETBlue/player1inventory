@@ -623,6 +623,10 @@ export function TagSettings() {
                 })
               }}
               isPending={createTagType.isPending}
+              // Cancel left, Save right (design guide, *Components ›
+              // Dialog*). Without it the form shows a full-width Save and
+              // no Cancel.
+              onCancel={() => setNewTagTypeDialog(false)}
             />
           </DialogMain>
         </DialogContent>

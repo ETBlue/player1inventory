@@ -1,0 +1,99 @@
+---
+title: Dialog
+---
+
+A dialog asks one question or holds one short task. The app has two kinds,
+both from shadcn/ui on Radix:
+
+| Kind | Component | Use it for |
+|------|-----------|------------|
+| Dialog | `Dialog`, `DialogContent`, `DialogFooter` | a short form or a result, for example a new item, a new access token, an invite link |
+| Confirm | `AlertDialog`, `AlertDialogContent`, `AlertDialogFooter` | a yes or no question before a change, for example a delete or a checkout |
+
+Both footers are one row, `flex justify-between gap-2`. The rules below put
+every button in the same place in every dialog. They come from an audit of 45
+dialog states (41 footers) in `apps/web/src` on 2026-12-09.
+
+## Where the buttons go
+
+| Rule | Detail |
+|------|--------|
+| **The way out is on the left.** | The button that leaves without doing the work is first: Cancel, Back, Don't copy. It is `neutral-outline` (`AlertDialogCancel` gives this look). |
+| **The main action is on the right.** | The button that does the work is last: Create, Save, Update, Apply, Confirm, Delete. It is filled: `primary` (the default), or `destructive` when it deletes or throws data away. |
+| **Other actions sit next to the main action.** | A second action (Discard, Skip, Start fresh) goes between the way out and the main action, as an outline button. Group it with the main action in a `div className="flex gap-2"` when the footer must keep the way out alone on the left (see `UnsavedChangesDialog`). |
+| **A lone Done is on the right.** | When the work is already done and one button only closes the dialog (Done, after a token or an invite link is made), it is filled and on the right. The footer needs `className="justify-end"`: with `justify-between` one button sits on the left. |
+| **A copy button is next to what it copies.** | In the same row as the read-only field, on its right, `neutral-outline`, with a `Copy` icon. Its visible text is only **Copy** / 「複製」 (`common.copy`): the row already shows what is copied. Its `aria-label` names it ("Copy token", "Copy server URL", "Copy link"), so a screen reader and a test can tell the buttons apart. Its own `<output>` status line ("Token copied.") sits under the field. A copy button is never in the footer. |
+| **Not full width on a phone.** | Footer buttons keep their own width at 390 px. A footer with three or more buttons adds `flex-wrap`, so a long label goes to a second line instead of out of the dialog. |
+
+```tsx
+// A form dialog
+<DialogFooter>
+  <Button type="button" variant="neutral-outline" onClick={onClose}>
+    {t('common.cancel')}
+  </Button>
+  <Button type="submit" disabled={!canCreate} isLoading={busy}>
+    {t('settings.account.tokens.dialog.create')}
+  </Button>
+</DialogFooter>
+
+// A result step: the work is done, one button closes it
+<DialogFooter className="justify-end">
+  <Button type="button" onClick={onClose}>
+    {t('common.done')}
+  </Button>
+</DialogFooter>
+```
+
+```tsx
+// A copy button in the row of its field
+<div className="flex items-start gap-2">
+  <div className="min-w-0 flex-1">
+    <Input id={urlId} ref={urlRef} readOnly value={serverUrl} />
+  </div>
+  <Button
+    type="button"
+    variant="neutral-outline"
+    className="shrink-0"
+    aria-label={t('settings.account.tokens.dialog.copyServerUrl')}
+    onClick={handleCopyUrl}
+  >
+    <Copy />
+    {t('common.copy')}
+  </Button>
+</div>
+<output className="block text-sm empty:hidden">{/* status */}</output>
+```
+
+The field shrinks (`min-w-0 flex-1` on a wrapper: `Input` puts its own
+`w-full` wrapper around the `<input>`), and the button does not (`shrink-0`).
+So the row fits at 390 px. A copy button under a multi-line value (the
+Claude Code command) is not in a row, so it keeps its full text, **Copy
+command**. A long value is cut at the edge of the field. It is
+still all there: the field selects all of it on focus.
+
+## Confirms
+
+A confirm uses the same order. The way out is `AlertDialogCancel`. It is the
+first focusable button, so Radix focuses it when the confirm opens: a person who
+presses Enter by mistake does not delete anything.
+
+| Confirm | Left | Right |
+|---------|------|-------|
+| Delete (`DeleteButton`) | Cancel | Delete, `destructive` |
+| Unsaved changes | Cancel | Discard (`destructive-outline`), Save (`primary`) |
+| Cart checkout, Cooking Done | Back | Confirm |
+| Abandon a cart | Back | Confirm, `destructive` |
+
+Use a plain `Button`, not `AlertDialogAction`, for a main action that can fail
+and must keep the confirm open: `AlertDialogAction` closes the confirm on click.
+
+## Known gap
+
+One dialog does not follow the rules yet: **Add Tag**
+(`apps/web/src/routes/settings/household/tags/index.tsx`). Its form, `TagInfoForm`, ends
+with a full-width Save and no Cancel.
+
+The New Tag Type and Edit Tag Type dialogs follow the rules: their form,
+`TagTypeInfoForm`, takes `onCancel` and then ends with Cancel on the left and Save on the
+right. A form whose buttons end the form (not a `DialogFooter`) uses the same order. See
+`docs/global/ui-polish/2026-12-09-dialog-buttons-audit.md`.
