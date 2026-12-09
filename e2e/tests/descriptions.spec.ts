@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { checkA11y, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL, E2E_SECOND_USER_ID, E2E_USER_ID } from '../constants'
-import { AXE_OPTIONS } from '../helpers/axe'
+import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
 import { ensureCloudHomeLocation, seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { addHouseholdMember } from '../helpers/cloudUsers'
@@ -192,6 +192,64 @@ test('household member sees a vendor description read only', async ({
     await context.close()
   }
 })
+
+// Design guide, *Read only, never hidden* (2026-12-09). A tag type has no page
+// of its own, so a member reads it with View: the whole description, read
+// only. What lets it fail: the list shows the description cut to one line,
+// so only the dialog holds the full text, and only a View button opens it.
+for (const theme of ['light', 'dark'] as const) {
+  test(`household member can view a tag type read only (${theme})`, async ({
+    browser,
+    request,
+    baseURL,
+    page,
+  }) => {
+    test.skip(!isCloud(baseURL), 'Local mode has no household roles')
+    await seed(page, request, baseURL)
+    const home = await ensureCloudHomeLocation(request)
+    const LONG =
+      'Where the item is kept at home. Cold things go in the fridge on the left, frozen things in the big freezer under the stairs.'
+    await makeGql(request)(
+      `mutation ($d: String) { createTagType(name: "Storage", color: "blue", description: $d) { id } }`,
+      { d: LONG },
+    )
+    await addHouseholdMember(request, {
+      ownerUserId: E2E_USER_ID,
+      memberUserId: MEMBER,
+      householdRole: 'member',
+      locations: [{ locationId: home.id, role: 'participant' }],
+    })
+    const context = await newUserContext(
+      browser,
+      MEMBER,
+      theme === 'dark' ? [{ name: 'theme-preference', value: 'dark' }] : [],
+    )
+    try {
+      const memberPage = await context.newPage()
+      await memberPage.setViewportSize({ width: 390, height: 844 })
+      await memberPage.goto('/settings/household/tags')
+
+      // When the member presses View on the tag type
+      await memberPage.getByRole('button', { name: 'View Storage' }).click()
+
+      // Then the dialog shows the full description, read only, and no Save
+      const dialog = memberPage.getByRole('dialog', { name: 'Tag Type' })
+      const field = dialog.getByRole('textbox', { name: 'Description' })
+      await expect(field).toHaveValue(LONG)
+      await expect(field).toHaveAttribute('readonly', '')
+      await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: 'Done' })).toBeVisible()
+      await injectAxe(memberPage)
+      await checkDialogA11y(memberPage, '[role="dialog"]')
+
+      // And Done closes it
+      await dialog.getByRole('button', { name: 'Done' }).click()
+      await expect(dialog).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+}
 
 test("user sees an item's old note as its Description", async ({
   page,

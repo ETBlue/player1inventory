@@ -222,6 +222,22 @@ export const OwnerSeesNoLocationRoles: Story = {
   ),
 }
 
+/**
+ * A member, and Mona has no location role. Her row says "No location roles"
+ * to everyone (design guide, *Read only, never hidden*); only an owner or
+ * manager gets the link to give one.
+ */
+export const MemberSeesNoLocationRoles: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path={PATH}
+      householdRole="member"
+      mocks={pageMocks('u-mia', [], ['u-mona'])}
+    />
+  ),
+}
+
 /** The owner's invite form, open. */
 export const InviteDialogOpen: Story = {
   beforeEach: cloudRoleStorySetup,

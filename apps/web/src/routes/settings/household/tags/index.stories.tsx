@@ -272,6 +272,10 @@ const memberTagMocks = [
             id: 'tagtype-story-storage',
             name: 'Storage',
             names: cloudNames('Storage'),
+            // Long on purpose: the list cuts it to one line, and a member
+            // reads it in full with View (*Read only, never hidden*)
+            description:
+              'Where the item is kept at home. Cold things go in the fridge on the left, frozen things in the big freezer under the stairs.',
             color: 'blue',
           },
         ],
@@ -291,6 +295,7 @@ const memberTagMocks = [
             names: cloudNames('Dairy'),
             typeId: 'tagtype-story-storage',
             parentId: null,
+            description: null,
           },
         ],
       },

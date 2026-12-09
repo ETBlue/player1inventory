@@ -84,7 +84,7 @@ export const AsMember: Story = {
  * Households H5c task H.6 (owner decision O28-A): the owner, and Mia joined
  * with no location role. Her row says "No location roles" with a link,
  * "Give a location role", to Settings › Locations. The page shows the mark to
- * an owner or manager only (`showLocationRoleMarks`).
+ * an owner or manager only (`canGiveLocationRole`); everyone reads the mark.
  */
 export const AsOwnerWithNoLocationRoles: Story = {
   decorators: [
@@ -100,7 +100,22 @@ export const AsOwnerWithNoLocationRoles: Story = {
       hasLocationRole: p.userId !== 'u-mia',
     })),
     callerRole: 'owner',
-    showLocationRoleMarks: true,
+    canGiveLocationRole: true,
+  },
+}
+
+/**
+ * A member, and Mia joined with no location role. Her row says "No location
+ * roles" to everyone (*Read only, never hidden*), but only an owner or
+ * manager gets the link: a member cannot give a role.
+ */
+export const AsMemberWithNoLocationRoles: Story = {
+  args: {
+    members: people('u-oz').map((p) => ({
+      ...p,
+      hasLocationRole: p.userId !== 'u-mia',
+    })),
+    callerRole: 'member',
   },
 }
 

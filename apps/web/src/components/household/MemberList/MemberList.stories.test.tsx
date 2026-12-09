@@ -10,6 +10,7 @@ const {
   AsManager,
   AsMember,
   AsOwnerWithNoLocationRoles,
+  AsMemberWithNoLocationRoles,
   AsOwnerWaitingForAccept,
   AsLastPerson,
   AsMemberLeaveWaitsForServer,
@@ -77,6 +78,13 @@ describe('MemberList stories smoke tests', () => {
       within(mia).getByRole('link', { name: 'Give a location role' }),
     ).toBeInTheDocument()
     expect(screen.getAllByText('No location roles')).toHaveLength(1)
+  })
+
+  it('AsMemberWithNoLocationRoles shows the mark with no link', () => {
+    render(<AsMemberWithNoLocationRoles />)
+    const mia = screen.getByText('mia').closest('li') as HTMLElement
+    expect(mia).toHaveTextContent('No location roles')
+    expect(within(mia).queryByRole('link')).toBeNull()
   })
 
   it('AsOwnerWaitingForAccept shows the waiting row and no Transfer', async () => {

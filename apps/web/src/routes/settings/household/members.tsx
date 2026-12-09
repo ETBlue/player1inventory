@@ -277,10 +277,11 @@ export function MembersPage() {
                 onLeave={handleLeave}
                 leaving={leaving}
                 removingUserIds={removingIds}
-                // "No location roles" and its link, for an owner or manager
-                // only: they are the ones who can give the role (households
-                // H5c, task H.6, owner decision O28-A).
-                showLocationRoleMarks={canManageMembers}
+                // "No location roles" shows to everyone (design guide, *Read
+                // only, never hidden*, 2026-12-09). Its link is for an owner
+                // or manager only: they are the ones who can give the role
+                // (households H5c, task H.6, owner decision O28-A).
+                canGiveLocationRole={canManageMembers}
                 householdName={household.data?.name}
                 // Transfer ownership is for the owner only; the server asks
                 // the owner role too.

@@ -63,9 +63,12 @@ const KITCHEN_DESCRIPTION = 'Under the stairs. The big freezer is on the left.'
 function mocks({
   me,
   people,
+  description = KITCHEN_DESCRIPTION,
 }: {
   me: string
   people: [string, LocationRole][]
+  /** The Kitchen's description; `null` for none */
+  description?: string | null
 }): NonNullable<MockedProviderProps['mocks']> {
   const householdRole = HOUSEHOLD.find(([id]) => id === me)?.[2] ?? 'member'
   const myRole = people.find(([id]) => id === me)?.[1] ?? null
@@ -85,7 +88,7 @@ function mocks({
             ? [
                 {
                   __typename: 'Location',
-                  description: KITCHEN_DESCRIPTION,
+                  description,
                   id: KITCHEN,
                   name: 'my Kitchen',
                   order: 0,
@@ -108,7 +111,7 @@ function mocks({
           householdLocations: [
             {
               __typename: 'Location',
-              description: KITCHEN_DESCRIPTION,
+              description,
               id: KITCHEN,
               name: 'my Kitchen',
               order: 0,
@@ -207,6 +210,20 @@ export const ParticipantView: Story = {
   beforeEach: cloudRoleStorySetup,
   render: () => (
     <PeoplePage mocks={mocks({ me: 'u-pia', people: KITCHEN_PEOPLE })} />
+  ),
+}
+
+/**
+ * A participant, and the Kitchen has no description. The name and the
+ * Description show read only, the empty field too (design guide, *Patterns ›
+ * Permissions and read-only*, *Read only, never hidden*).
+ */
+export const ParticipantNoDescription: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <PeoplePage
+      mocks={mocks({ me: 'u-pia', people: KITCHEN_PEOPLE, description: null })}
+    />
   ),
 }
 

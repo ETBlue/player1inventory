@@ -161,7 +161,7 @@ describe('MemberList', () => {
       { userId: 'u4', displayName: 'Ana', role: 'member', isMe: false },
     ]
 
-    function renderList(showLocationRoleMarks = false) {
+    function renderList(canGiveLocationRole = false) {
       render(
         <WithRouterContext>
           <MemberList
@@ -170,7 +170,7 @@ describe('MemberList', () => {
             onSetRole={vi.fn()}
             onRemove={vi.fn(async () => {})}
             onLeave={vi.fn(async () => {})}
-            showLocationRoleMarks={showLocationRoleMarks}
+            canGiveLocationRole={canGiveLocationRole}
           />
         </WithRouterContext>,
       )
@@ -199,10 +199,12 @@ describe('MemberList', () => {
       }
     })
 
-    it('shows no mark when the page does not ask for it', () => {
+    it('shows the mark but no link to a person who cannot give a role', () => {
+      // A household member: they read the mark too (design guide, *Read
+      // only, never hidden*, 2026-12-09), but cannot give a location role
       renderList()
-      expect(rowOf('mia lin')).toBeInTheDocument()
-      expect(screen.queryByText('No location roles')).toBeNull()
+      expect(rowOf('mia lin')).toHaveTextContent('No location roles')
+      expect(screen.getAllByText('No location roles')).toHaveLength(1)
       expect(screen.queryByRole('link')).toBeNull()
     })
   })
@@ -529,7 +531,7 @@ describe('MemberList', () => {
             onSetRole={vi.fn()}
             onRemove={vi.fn(async () => {})}
             onLeave={vi.fn(async () => {})}
-            showLocationRoleMarks
+            canGiveLocationRole
             onTransfer={vi.fn(async () => {})}
             onCancelTransfer={vi.fn(async () => {})}
             pendingTransfer={

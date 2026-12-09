@@ -46,9 +46,10 @@ import { normalizeText } from '@/types'
 // 2026-12-07; design guide, *Patterns › Forms*, *Save in the top bar*). Until
 // then a Rename dialog did it, from a pencil on each row of the Locations list
 // and in this page's top bar. Only an organizer of the location may rename it
-// (`isOrganizerAt`; the server asks `organizer`). Anyone else sees the name in
-// the heading only: no field and no Save. Local mode has one person, who may
-// rename every location, the default one too.
+// (`isOrganizerAt`; the server asks `organizer`). Anyone else sees the name
+// and the description read only, with no Save (design guide, *Read only, never
+// hidden*; before 2026-12-09 they saw the name in the heading only). Local mode
+// has one person, who may rename every location, the default one too.
 //
 // | Who | Sees |
 // |---|---|
@@ -113,9 +114,11 @@ export function LocalLocationPage({ locationId }: { locationId: string }) {
  *   the usual toast (`showSaveError`) and keeps what was typed.
  * - The description (notes design 2026-12-07, D2, D6, 10.5) is under the
  *   name and saved by the same Save, in the same `updateLocation`. It is sent
- *   only when it changed. A person who cannot rename the location sees it
- *   read only, with the line that says who can change it, and only when
- *   there is one. Over 1000 characters turns Save off.
+ *   only when it changed. Over 1000 characters turns Save off.
+ * - A person who cannot rename the location sees the name and the
+ *   description read only, the empty description too, with the line that
+ *   says who can change them (design guide, *Read only, never hidden*,
+ *   2026-12-09). Not on the no-access screen (`showFields` false).
  * - Back with a change asks first (`UnsavedChangesDialog` with
  *   `useDetailLeaveGuard`, the same as the tag, vendor, recipe and shelf
  *   pages). After a Save on the page the person stays: the people are on the
@@ -127,6 +130,7 @@ function LocationPageFrame({
   storedDescription,
   title,
   canRename,
+  showFields = true,
   children,
 }: {
   locationId: string
@@ -137,6 +141,8 @@ function LocationPageFrame({
   /** The heading when the stored name is not known. */
   title?: string
   canRename: boolean
+  /** `false` on the no-access screen: no field at all, not even read only. */
+  showFields?: boolean
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -240,7 +246,11 @@ function LocationPageFrame({
       </Toolbar>
 
       <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">
-        {editable && (
+        {/* A person who may not rename still sees both fields, read only,
+            the empty Description too (design guide, *Patterns › Permissions
+            and read-only*, *Read only, never hidden*). Nothing shows until
+            the name is known. */}
+        {editable ? (
           <LocationNameField
             id={`location-name-${locationId}`}
             value={value}
@@ -248,6 +258,17 @@ function LocationPageFrame({
             onSubmit={save}
             error={nameError}
           />
+        ) : (
+          showFields &&
+          baseName !== undefined && (
+            <LocationNameField
+              id={`location-name-${locationId}`}
+              value={baseName}
+              onChange={() => {}}
+              onSubmit={() => {}}
+              readOnly
+            />
+          )
         )}
         {editable ? (
           <DescriptionField
@@ -258,10 +279,11 @@ function LocationPageFrame({
             onChange={setDescriptionDraft}
           />
         ) : (
-          baseDescription !== '' && (
+          showFields &&
+          baseName !== undefined && (
             <DescriptionField
               id={`location-description-${locationId}`}
-              className="px-4 pt-4"
+              className="-mt-4 px-4"
               value={baseDescription}
               onChange={() => {}}
               readOnly
@@ -502,6 +524,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
       // Only an organizer of this location. Not on the no-access screen: an
       // organizer always has access, so this is only a safe default.
       canRename={isOrganizerAt(locationId) && people.errorCode !== 'FORBIDDEN'}
+      showFields={people.errorCode !== 'FORBIDDEN'}
     >
       {body}
     </LocationPageFrame>

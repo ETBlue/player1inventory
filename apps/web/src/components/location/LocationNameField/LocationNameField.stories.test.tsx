@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './LocationNameField.stories'
 
-const { StoredName, EmptyName, ChineseName } = composeStories(stories)
+const { StoredName, EmptyName, ChineseName, ReadOnly } = composeStories(stories)
 
 describe('LocationNameField stories smoke tests', () => {
   it('StoredName shows the name as stored, with no capitalize', () => {
@@ -25,5 +25,13 @@ describe('LocationNameField stories smoke tests', () => {
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
       '老家倉庫',
     )
+  })
+
+  it('ReadOnly shows the name read only, with no placeholder', () => {
+    render(<ReadOnly />)
+    const field = screen.getByRole('textbox', { name: 'Name' })
+    expect(field).toHaveValue('my Garage')
+    expect(field).toHaveAttribute('readonly')
+    expect(field).not.toHaveAttribute('placeholder')
   })
 })

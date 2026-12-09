@@ -160,20 +160,23 @@ describe('Household name — cloud mode', () => {
     expect(screen.getByText('Download my data')).toBeInTheDocument()
   })
 
-  it('household manager sees the name as text on the household page', async () => {
+  it('household manager sees the name read only on the household page', async () => {
     state.household = { id: 'household-1', name: NAME, role: 'manager' }
 
     renderAt('/settings/household')
 
     const main = await screen.findByRole('main')
-    expect(await within(main).findByText('Household name')).toBeInTheDocument()
-    expect(within(main).queryByRole('textbox')).not.toBeInTheDocument()
+    const field = await within(main).findByRole('textbox', {
+      name: 'Household name',
+    })
+    expect(field).toHaveValue(NAME)
+    expect(field).toHaveAttribute('readonly')
     expect(
       within(main).getByText('Only the household owner can change the name.'),
     ).toBeInTheDocument()
 
-    // And the name shows as stored: nothing above it capitalizes it
-    expect(within(main).getByText(NAME).closest('.capitalize')).toBeNull()
+    // And the name shows as stored: nothing capitalizes it
+    expect(field.closest('.capitalize')).toBeNull()
   })
 
   it('user sees the household name as the household sidebar heading on desktop', async () => {
