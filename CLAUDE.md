@@ -620,6 +620,13 @@ average reached 60 to 200 and tests in untouched files failed at random.
   worktree, minutes). It gives up after 90 min with exit code `75`
   (`P1I_HEAVY_TIMEOUT_MIN` changes it). A Bash tool call may time out first: run a long
   gate in the background.
+- **Wait for a background run with the tool's own notification, not a polling loop.**
+  Run it with `run_in_background` and wait for the "completed" notice. If you must poll,
+  wait on YOUR run only: its own output file and its own PID (`kill -0 <pid>`). Never
+  wait on a machine-wide name (`pgrep -f playwright`, `pgrep -f scripts/gate.mjs`):
+  other worktrees run those all day, so the loop never ends. On 2026-12-09, 11 such
+  loops were still waiting hours (one 3 days) after their work had finished, and they
+  kept their agents stuck.
 - `pnpm gate:status` (`scripts/heavy.sh --status`) prints who holds the lock, or `free`.
 - The lock is the directory `~/.cache/p1i/heavy.lock`, shared by every worktree and
   session of this user. A lock whose process is gone is taken over, with a message.
