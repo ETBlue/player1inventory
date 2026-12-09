@@ -64,6 +64,7 @@ export const LIVE_BATCH_MS = 300
  * | `GetVendors`           | vendors                                    | CATALOG          |
  * | `GetHousehold`         | the household `name` (and the caller's `role`, `hasOwner`, `pendingTransfer`) | CATALOG, LOCATION |
  * | `HouseholdMembers`     | every person, their household role, `hasLocationRole` | LOCATION |
+ * | `HouseholdMemberEmails` | each person's e-mail (`no-cache`, since 2026-12-09) | LOCATION |
  * | `HouseholdInvites`     | the open invites                           | LOCATION         |
  * | `LocationPeople`       | the people of one location and their role  | LOCATION         |
  * | `VendorCart`, `AllCarts` | cart `id`, `lastPurchasedAt`             | CART             |

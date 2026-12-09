@@ -21,6 +21,7 @@ const {
   InviteDialogOpen,
   OwnerSeesNoLocationRoles,
   OwnerWaitingForAccept,
+  MemberSeesWaitingOffer,
   NoOwnerBecomeOwner,
   LastPersonLeaves,
 } = composeStories(stories)
@@ -111,6 +112,17 @@ describe('Members page stories smoke tests', () => {
     // No row has a Transfer button (it is in the role menu since #542)
     expect(
       screen.queryByRole('button', { name: /^Transfer ownership/ }),
+    ).toBeNull()
+  })
+
+  it('MemberSeesWaitingOffer shows the waiting offer with no Cancel', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<MemberSeesWaitingOffer />)
+    expect(
+      await screen.findByText('Waiting for Mona to accept'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Cancel the offer to Mona' }),
     ).toBeNull()
   })
 

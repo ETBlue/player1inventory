@@ -90,6 +90,19 @@ query HouseholdMembers {
   }
 }
 
+# Each person's e-mail address, read only, for every household role (since
+# 2026-12-09, design guide *Read only, never hidden*). Its OWN document on
+# purpose: a server from before that date has no `HouseholdPerson.email`, and
+# GraphQL refuses the whole query that asks for it. Here only this query
+# fails, and the Members page shows no e-mail, as before
+# (`useHouseholdMemberEmails`).
+query HouseholdMemberEmails {
+  householdMembers {
+    userId
+    email
+  }
+}
+
 # Owner and manager only. A household member gets FORBIDDEN, so the page
 # skips this query for them. A manager sees only `member` invites (O15-A).
 query HouseholdInvites {

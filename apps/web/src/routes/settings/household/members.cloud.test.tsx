@@ -29,6 +29,7 @@ import {
   GetHouseholdLocationsDocument,
   HouseholdInvitesDocument,
   type HouseholdInvitesQuery,
+  HouseholdMemberEmailsDocument,
   HouseholdMembersDocument,
   type HouseholdMembersQuery,
   type HouseholdRole,
@@ -163,11 +164,20 @@ interface Server {
   invitesCalls: number
   /** `GetHousehold.hasOwner` (households H6b). */
   hasOwner: boolean
-  /** `GetHousehold.pendingTransfer`: only the owner gets one. */
+  /**
+   * `GetHousehold.pendingTransfer`. Since 2026-12-09 the server sends it to
+   * every household role; before, to the owner only (the old server).
+   */
   pendingTransfer: Offer | null
   /** `MyOwnershipOffers`: the caller's offers, in every household. */
   offers: Offer[]
   offersCalls: number
+  /**
+   * `HouseholdMemberEmails`: user id -> e-mail. `'OLD_SERVER'` answers the
+   * GraphQL validation error of a server from before 2026-12-09, which has
+   * no `HouseholdPerson.email`.
+   */
+  emails: Record<string, string | null> | 'OLD_SERVER'
   /** When set, `HouseholdMembers` / `HouseholdInvites` answer an error. */
   membersFail?: boolean
   invitesFail?: boolean
@@ -228,6 +238,32 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
             ],
           }
         return { data: { householdMembers: server.members } }
+      },
+    },
+    {
+      request: { query: HouseholdMemberEmailsDocument },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: () => {
+        if (server.emails === 'OLD_SERVER')
+          return {
+            errors: [
+              {
+                message:
+                  'Cannot query field "email" on type "HouseholdPerson".',
+                extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
+              },
+            ],
+          }
+        const emails = server.emails
+        return {
+          data: {
+            householdMembers: server.members.map((p) => ({
+              __typename: 'HouseholdPerson',
+              userId: p.userId,
+              email: emails[p.userId] ?? null,
+            })),
+          },
+        }
       },
     },
     {
@@ -363,6 +399,7 @@ beforeEach(() => {
     invitesCalls: 0,
     hasOwner: true,
     pendingTransfer: null,
+    emails: {},
     offers: [],
     offersCalls: 0,
   }
@@ -1533,6 +1570,26 @@ describe('Members page — transfer ownership', () => {
     expect(menu.queryByRole('option', { name: /Transfer/ })).toBeNull()
   })
 
+  it.each([
+    ['manager', 'u-max'],
+    ['member', 'u-mia'],
+  ] as const)('household %s sees the pending offer read only, with no Cancel', async (role, me) => {
+    // Given an open offer to Mona. Since 2026-12-09 the server sends it to
+    // every household role (design guide, *Read only, never hidden*)
+    server.members = people(me)
+    server.pendingTransfer = offer('off-1', 'transfer', 'u-mona', 'Mona')
+    renderPage(role)
+
+    // Then Mona's row says so, and only the owner could take it back
+    const mona = await rowOf('Mona')
+    await waitFor(() =>
+      expect(mona).toHaveTextContent('Waiting for Mona to accept'),
+    )
+    expect(
+      within(mona).queryByRole('button', { name: 'Cancel the offer to Mona' }),
+    ).toBeNull()
+  })
+
   it('household owner can cancel the pending offer', async () => {
     // Given a pending offer to Mona
     server.members = people('u-olive')
@@ -1913,5 +1970,38 @@ describe('Members page — the last person leaves (O37-A)', () => {
         name: 'Leave household',
       }),
     ).toBeDisabled()
+  })
+})
+
+// Design guide, *Read only, never hidden* (2026-12-09). The e-mail comes from
+// its OWN query, so an older server fails only that query.
+describe('Members page — e-mail addresses', () => {
+  it('household member sees every person’s e-mail address, read only', async () => {
+    server.members = people('u-mia')
+    server.emails = { 'u-olive': 'olive@example.com', 'u-milo': null }
+    renderPage('member')
+
+    // Then Olive's row shows her address, as text, not a field
+    const olive = await rowOf('Olive')
+    expect(
+      await within(olive).findByText('olive@example.com'),
+    ).toBeInTheDocument()
+    expect(within(olive).queryByRole('textbox')).toBeNull()
+    // And Milo, who has none, shows no empty line
+    expect(await rowOf('Milo')).not.toHaveTextContent('@')
+  })
+
+  it('user sees the list with no e-mail when the server cannot send it, as before', async () => {
+    // Given a server from before 2026-12-09 (the few minutes of a deploy)
+    server.members = people('u-olive')
+    server.emails = 'OLD_SERVER'
+    renderPage('owner')
+
+    // Then the list still shows every person, and no error
+    expect(await rowOf('Milo')).toHaveTextContent('Member')
+    expect(await rowOf('Olive')).not.toHaveTextContent('@')
+    expect(
+      screen.queryByText('Could not load the members. Try again.'),
+    ).toBeNull()
   })
 })
