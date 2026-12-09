@@ -71,7 +71,7 @@ export function EditTagTypeDialog({
               // the form; since 2026-12-09 they are in the footer, like the
               // other two tag dialogs
               // Read only: no Save, so no slot (a lone Done below)
-              footerSlot={readOnly ? undefined : footerSlot}
+              {...(!readOnly && { footerSlot })}
               readOnly={readOnly}
               {...(isPending !== undefined && { isPending })}
             />
