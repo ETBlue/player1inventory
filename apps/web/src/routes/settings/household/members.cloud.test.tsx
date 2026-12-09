@@ -665,8 +665,10 @@ describe('Members page — No location roles', () => {
     expect(
       await within(milo).findByText('No location roles'),
     ).toBeInTheDocument()
+    // The link needs the household role (GetHousehold), which can answer one
+    // render after the member list, so wait for it
     expect(
-      within(milo).getByRole('link', { name: 'Give a location role' }),
+      await within(milo).findByRole('link', { name: 'Give a location role' }),
     ).toHaveAttribute('href', '/settings/household/locations')
 
     // And nobody else's row has the mark
