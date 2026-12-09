@@ -1291,7 +1291,7 @@ describe('Use (Cooking) Page', () => {
         'pasta',
       )
 
-      // Then the matched part is a <mark> coloured by the design token
+      // Then the matched part is a <mark> coloured by the design tokens
       // `--background-highlight`, not a Tailwind palette colour
       const mark = await waitFor(() => {
         const found = document.querySelector('mark')
@@ -1300,6 +1300,9 @@ describe('Use (Cooking) Page', () => {
       })
       expect(mark).toHaveTextContent('Pasta')
       expect(mark).toHaveClass('bg-background-highlight')
+      // The browser draws <mark> text black; in dark mode that is dark on
+      // dark, so the text colour is a token too
+      expect(mark).toHaveClass('text-foreground-emphasized')
     })
 
     it('user can find a recipe by item name and see the item auto-expanded', async () => {

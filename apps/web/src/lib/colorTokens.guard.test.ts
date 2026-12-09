@@ -115,6 +115,17 @@ function findOpacities(source: string): string[] {
   return found
 }
 
+// The Tailwind `dark:` variant. The app has no `@custom-variant dark`, so
+// `dark:` follows the OS colour scheme, NOT the app's `.dark` theme: a
+// person who picks Dark in the app on a light OS never sees it (measured
+// 2026-12-09: Cooking's old `dark:bg-yellow-800` showed the light yellow in
+// the app's dark mode). A token has its own dark value; use that.
+const DARK_VARIANT = /(?<![\w-])dark:[\w[\]-]+/g
+
+function findDarkVariants(source: string): string[] {
+  return [...withoutComments(source).matchAll(DARK_VARIANT)].map((m) => m[0])
+}
+
 function sourceFiles(): string[] {
   const entries = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
   return entries
@@ -208,6 +219,28 @@ describe('colour token rule', () => {
       breaks,
       'use opacity-disabled, opacity-muted or opacity-dragging',
     ).toEqual([])
+  })
+
+  it('finds a dark: variant when one is there', () => {
+    expect(findDarkVariants('className="bg-overlay dark:bg-gray-800"')).toEqual(
+      ['dark:bg-gray-800'],
+    )
+    // The words in a sentence or a CSS selector are not the variant
+    expect(findDarkVariants("const s = '.dark .x'; // dark: not here")).toEqual(
+      [],
+    )
+  })
+
+  it('no component uses the dark: variant: a token carries its dark value', () => {
+    const breaks: string[] = []
+    for (const path of sourceFiles()) {
+      for (const used of findDarkVariants(
+        readFileSync(join(SRC, path), 'utf8'),
+      )) {
+        breaks.push(`${path}: ${used}`)
+      }
+    }
+    expect(breaks, 'use a token with a dark value in theme.css').toEqual([])
   })
 
   it('every allowed opacity is still in the source', () => {
