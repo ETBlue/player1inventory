@@ -87,6 +87,20 @@ export const Manager: Story = {
   beforeEach: cloudMode,
 }
 
+// A member, and the household has no description. The name and the
+// Description show read only, the empty field too (design guide, *Patterns ›
+// Permissions and read-only*, *Read only, never hidden*).
+export const MemberNoDescription: Story = {
+  decorators: [
+    (Story) => (
+      <MockedProvider mocks={mocksFor('member', "ET's Household", null)}>
+        <Story />
+      </MockedProvider>
+    ),
+  ],
+  beforeEach: cloudMode,
+}
+
 // The owner, with a stored name over 100 characters. The add_households
 // migration made names from the display name with no cap. The field shows the
 // length error at once, and Save stays off until the name is short enough.

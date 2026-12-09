@@ -139,12 +139,14 @@ describe('HouseholdNameCard', () => {
   it.each([
     ['manager', 'manager'],
     ['member', 'member'],
-  ] as const)('household %s sees the name as text, not a field', (_, role) => {
+  ] as const)('household %s sees the name read only, with no Save', (_, role) => {
     mockQuery.mockReturnValue(household(role))
     render(<HouseholdNameCard />)
 
-    expect(screen.getByText('Our Home')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    // A read-only field, not plain text (design guide, *Read only, never
+    // hidden*, 2026-12-09)
+    expect(nameField()).toHaveValue('Our Home')
+    expect(nameField()).toHaveAttribute('readonly')
     expect(
       screen.queryByRole('button', { name: 'Save' }),
     ).not.toBeInTheDocument()
@@ -323,18 +325,21 @@ describe('HouseholdNameCard - description (notes plan PR 6)', () => {
     render(<HouseholdNameCard />)
 
     // The name shows first, so the role has loaded
-    expect(screen.getByText('Our Home')).toBeInTheDocument()
+    expect(nameField()).toHaveValue('Our Home')
     expect(descriptionField()).toHaveValue('Keys in the box')
     expect(descriptionField()).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
-  it('household manager sees no description field when there is none', () => {
+  it('household manager sees an empty description read only when there is none', () => {
     mockQuery.mockReturnValue(household('manager'))
     render(<HouseholdNameCard />)
 
-    expect(screen.getByText('Our Home')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull()
+    // A read-only form shows every field, the empty one too (design guide,
+    // *Read only, never hidden*, 2026-12-09)
+    expect(nameField()).toHaveValue('Our Home')
+    expect(descriptionField()).toHaveValue('')
+    expect(descriptionField()).toHaveAttribute('readonly')
   })
 
   // Review of #569, finding 3: the form key held the description, so a

@@ -30,9 +30,9 @@ import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
  *
  * - The `owner` gets a name field and a Description field (notes design
  *   2026-12-07, D2, D6) with one Save: `renameHousehold(name, description)`.
- * - A `manager` or `member` sees the name as text, and the description
- *   read only when there is one. `settings.household.name.ownerOnly` says
- *   why for both. The server refuses a rename from them too
+ * - A `manager` or `member` sees the name and the description read only,
+ *   the empty description too (design guide, *Read only, never hidden*).
+ *   `settings.household.name.ownerOnly` says why for both. The server refuses a rename from them too
  *   (`renameHousehold` needs `owner`).
  *
  * The name is shown as stored, with no `capitalize` (root `CLAUDE.md`,
@@ -69,18 +69,24 @@ export function HouseholdNameCard() {
           // no unsaved edit (`useDescriptionDraft`).
           <HouseholdNameForm key={data.name} household={data} />
         ) : (
+          // Both fields read only, the empty description too (design guide,
+          // *Patterns › Permissions and read-only*, *Read only, never
+          // hidden*, 2026-12-09). Until then the name was plain text and the
+          // description showed only when it had text.
           <div className="space-y-3">
-            <p className="break-words">{data.name}</p>
-            {data.description && (
-              <DescriptionField
-                id="household-description"
-                value={data.description}
-                onChange={() => {}}
-                readOnly
-                // `settings.household.name.ownerOnly` above covers both
-                readOnlyHint={false}
-              />
-            )}
+            <Input
+              aria-labelledby="household-name-title"
+              value={data.name}
+              readOnly
+            />
+            <DescriptionField
+              id="household-description"
+              value={data.description ?? ''}
+              onChange={() => {}}
+              readOnly
+              // `settings.household.name.ownerOnly` above covers both
+              readOnlyHint={false}
+            />
           </div>
         )}
       </CardContent>
