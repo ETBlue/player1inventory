@@ -89,15 +89,11 @@ and must keep the confirm open: `AlertDialogAction` closes the confirm on click.
 
 ## Known gap
 
-Three tag dialogs do not follow the rules yet. Their Save is a full-width button
-inside the form body, and two of them have no Cancel:
+One dialog does not follow the rules yet: **Add Tag**
+(`apps/web/src/routes/settings/household/tags/index.tsx`). Its form, `TagInfoForm`, ends
+with a full-width Save and no Cancel.
 
-| Dialog | File |
-|--------|------|
-| New Tag Type | `apps/web/src/routes/settings/household/tags/index.tsx` (`TagTypeInfoForm`) |
-| Add Tag | `apps/web/src/routes/settings/household/tags/index.tsx` (`TagInfoForm`) |
-| Edit Tag Type | `apps/web/src/components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` (Cancel in the footer, Save in the body) |
-
-The fix needs the two shared forms to put their Save in the dialog footer (a
-`saveSlot`, the way `TagInfoForm` already puts it in the page top bar). See
+The New Tag Type and Edit Tag Type dialogs follow the rules: their form,
+`TagTypeInfoForm`, takes `onCancel` and then ends with Cancel on the left and Save on the
+right. A form whose buttons end the form (not a `DialogFooter`) uses the same order. See
 `docs/global/ui-polish/2026-12-09-dialog-buttons-audit.md`.

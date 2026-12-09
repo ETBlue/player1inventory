@@ -25,7 +25,12 @@ footer buttons full width on a phone. There is no sheet or drawer component in t
 37 of the 45 rows below followed it. "Done on the right" does not conflict with it: Done is the
 action that ends the dialog after the work, so it belongs on the right with the other
 main actions. 5 rows put a lone Done (or Done before a copy button) on the left, and 3
-tag dialogs have their Save in the form body.
+tag dialogs had their Save in the form body.
+
+**Update after notes plan PR 6 (#569, merged at `24f853f2`).** That PR gave
+`TagTypeInfoForm` an `onCancel`: with it, the form ends with Cancel on the left and Save on
+the right. The Edit Tag Type dialog (row 43) uses it, so it follows the rule now. This PR
+passes `onCancel` in the New Tag Type dialog too (row 44). Only Add Tag (row 45) is left.
 
 ## The table
 
@@ -73,8 +78,8 @@ tag dialogs have their Save in the form body.
 | 40 | Delete a parent tag | `routes/settings/household/tags/$id/index.tsx` | Cancel · [Keep children · Delete children (destructive)], the group stacks below `sm` | yes |
 | 41 | Abandon cart | `routes/shopping/$vendorId.tsx` | Back · Confirm (destructive) | yes |
 | 42 | Checkout | same | Back · Confirm | yes |
-| 43 | Edit tag type | `components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` | Cancel alone in the footer; Save full width in the form body | no, known gap |
-| 44 | New tag type | `routes/settings/household/tags/index.tsx` | no footer; Save full width in the form body; no Cancel | no, known gap |
+| 43 | Edit tag type | `components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` | Cancel alone in the footer; Save full width in the form body | no; fixed by #569 (`TagTypeInfoForm` `onCancel`: Cancel left, Save right) |
+| 44 | New tag type | `routes/settings/household/tags/index.tsx` | no footer; Save full width in the form body; no Cancel | no, fixed (passes `onCancel`) |
 | 45 | Add tag | same | no footer; Save full width in the form body; no Cancel | no, known gap |
 
 (45 rows: 41 footers, the two branches of rows 1 to 4 counted apart, plus the two
@@ -87,20 +92,19 @@ dialogs with no footer.)
 | 20 | Copy token moved into the row of the token field, `neutral-outline`. New **Copy server URL** in the row of the Server URL field, with its own status line. Done is the one footer button, filled, `justify-end` |
 | 8 | Copy link moved into the row of the link field, `neutral-outline`. Done is the one footer button, filled, `justify-end` |
 | 2, 4, 5 | The lone Done gets `justify-end` |
+| 44 | The New Tag Type dialog passes `onCancel={() => setNewTagTypeDialog(false)}` to `TagTypeInfoForm` (added by #569): Cancel on the left, Save on the right, in one row at the end of the form |
 | 8, 20 | Owner feedback on the PR, 2026-12-09: the in-row copy buttons show only "Copy" / 「複製」 (`common.copy`), to make them narrower. Their `aria-label` keeps the full name ("Copy token", "Copy server URL", "Copy link"). Copy command sits under its text area, not in a row, so it keeps its text |
 
-## Known gap: the three tag dialogs (rows 43 to 45)
+## Known gap: the Add Tag dialog (row 45)
 
-Not fixed. Their Save is the full-width Save of a shared form (`TagTypeInfoForm`,
-`TagInfoForm`), which the same forms also show on other pages. A fix needs:
+Not fixed. It shows `TagInfoForm`, whose Save is a full-width button in the form body,
+and it has no Cancel. The same form is the tag page's Info tab, where Save goes to the
+top bar through `saveSlot`. The smallest fix copies #569: an `onCancel` on `TagInfoForm`
+that ends the form with Cancel left and Save right, and the Add Tag dialog passes it.
+The Save stays inside the `<form>`, so Enter keeps working in jsdom tests. The owner
+decides whether to do it, in its own PR.
 
-1. a `saveSlot` on `TagTypeInfoForm` (`TagInfoForm` has one already, for the page top
-   bar), and an empty slot in each dialog's footer, after a Cancel;
-2. care with Enter: a portalled Save is tied to the form by the `form` attribute, and
-   jsdom's user-event does not follow it. `routes/settings/household/tags/index.test.tsx`
-   presses Enter in the New Tag Type dialog, so that check would move to E2E.
-
-The owner decides whether to do it, in its own PR.
+Rows 43 and 44 are no longer gaps: see the update above the table.
 
 ## Other notes
 
