@@ -200,8 +200,9 @@ async function switchTo(page: Page, name: string) {
 // Clicking "Create" navigates to the new item's detail page, so callers that
 // need the pantry again must navigate back themselves.
 async function createItemHere(page: Page, name: string) {
-  // Add-item button: aria-label="Add item" (src/components/pantry/PantryListView.tsx)
-  await page.getByRole('button', { name: 'Add item' }).click()
+  // The row 1 Add item button. An empty pantry has a second "Add item" (the
+  // empty state's), so go through the page object, which picks row 1.
+  await new PantryPage(page).clickAddItem()
   const dialog = page.getByRole('dialog')
   // The name combobox, named: Add Item has a second combobox (PantryPage.ts)
   await new PantryPage(page).getAddItemNameInput().fill(name)
@@ -250,7 +251,7 @@ test('switching the active location re-scopes the pantry to stocked items', asyn
   ).toHaveCount(0)
 
   // When the user adds the existing "Yogurt" here via the combobox (copy-on-add)
-  await page.getByRole('button', { name: 'Add item' }).click()
+  await new PantryPage(page).clickAddItem()
   const officeDialog = page.getByRole('dialog')
   await new PantryPage(page).getAddItemNameInput().fill('Yog')
   // Existing global item shows up as a selectable option
@@ -302,7 +303,7 @@ test('an item already stocked in the active location is shown disabled in the Ad
   ).toBeVisible()
 
   // When the user opens Add and searches for "Oat", which matches both
-  await page.getByRole('button', { name: 'Add item' }).click()
+  await new PantryPage(page).clickAddItem()
   const dialog = page.getByRole('dialog')
   await new PantryPage(page).getAddItemNameInput().fill('Oat')
 
