@@ -470,8 +470,10 @@ test.describe('items stock tab — location pager', () => {
       page.getByRole('heading', { name: 'Milk', level: 3 }),
     ).toHaveCount(0)
 
-    // But the global item survives, so the Add combobox still finds it
-    await page.getByRole('button', { name: 'Add item' }).click()
+    // But the global item survives, so the Add combobox still finds it. The
+    // pantry is empty, so it has two "Add item" buttons; the page object
+    // picks the row 1 one
+    await new PantryPage(page).clickAddItem()
     const dialog = page.getByRole('dialog')
     // The name combobox, named: Add Item has a second combobox (PantryPage.ts)
     await new PantryPage(page).getAddItemNameInput().fill('Mil')
