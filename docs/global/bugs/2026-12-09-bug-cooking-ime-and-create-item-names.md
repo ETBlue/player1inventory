@@ -101,4 +101,4 @@ turned the new test and the empty-CTA test red (`expected [...] to have a length
 ## PR / commit
 
 Branch `fix/cooking-ime-and-create-item-names`: `eb33f144` (bug 2), `c0136377` (bug 1),
-`ca74aa5c` (bug 2, a test missed in the first commit). PR: *TBD*
+`ca74aa5c` (bug 2, a test missed in the first commit). PR: #584
