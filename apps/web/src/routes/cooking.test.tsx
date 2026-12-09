@@ -18,7 +18,7 @@ import {
   updateRecipeLastCookedAt,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
-import { elementAt } from '@/test/narrow'
+import { defined, elementAt } from '@/test/narrow'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import { TagColor } from '@/types'
@@ -2004,32 +2004,37 @@ describe('Use (Cooking) Page', () => {
     )
     await screen.findByText('Saffron')
 
-    // Then the unavailable item and the unavailable recipe card both use
-    // `opacity-muted`, the token of an inactive Pantry card (ItemCard's
-    // `showsInactive`). One token, so the three cannot drift apart.
-    // Exactly one dimmed layer above the item: a second one would stack
-    // (0.8 × 0.8) and the item would look fainter than the Pantry card
-    const saffron = screen.getByText('Saffron')
-    const dimmedAncestors = (el: Element) => {
-      let count = 0
+    // Then the unavailable item and the unavailable recipe card are dimmed
+    // the SAME way as an inactive Pantry card (owner rule 2026-12-10): one
+    // `opacity-muted` layer on the card's CONTENT, never on the card itself,
+    // so the card background stays. The item gets it from ItemCard, the
+    // same code as Pantry.
+    const dimmedLayers = (el: Element) => {
+      const layers: Element[] = []
       for (let node = el.parentElement; node; node = node.parentElement) {
-        if (/\bopacity-/.test(node.className)) count += 1
+        if (/\bopacity-/.test(node.className)) layers.push(node)
       }
-      return count
+      return layers
     }
-    expect(saffron.closest('.opacity-muted')).not.toBeNull()
-    expect(dimmedAncestors(saffron)).toBe(1)
-    const curryCard = screen
-      .getByLabelText('Thai Curry')
-      .closest('[data-recipe-card]')
-    expect(curryCard).toHaveClass('opacity-muted')
+    const expectContentDimmed = (el: Element) => {
+      const layers = dimmedLayers(el)
+      // One layer only: a second one would stack (0.8 × 0.8)
+      expect(layers).toHaveLength(1)
+      const layer = defined(layers[0])
+      expect(layer).toHaveClass('opacity-muted')
+      // Inside the card, not the card: the card holds the background
+      expect(layer.className).not.toMatch(/\bbg-/)
+      expect(layer.closest('.bg-background-elevated')).not.toBeNull()
+    }
+    expectContentDimmed(screen.getByText('Saffron'))
+    expectContentDimmed(screen.getByLabelText('Thai Curry'))
+    expect(
+      screen.getByLabelText('Thai Curry').closest('[data-recipe-card]'),
+    ).not.toHaveClass('opacity-muted')
+
     // And the stocked item and the recipe with stock are not dimmed
-    expect(screen.getByText('Flour').closest('.opacity-muted')).toBeNull()
-    const pastaCard = screen
-      .getByLabelText('Pasta')
-      .closest('[data-recipe-card]')
-    expect(pastaCard).not.toBeNull()
-    expect(pastaCard).not.toHaveClass('opacity-muted')
+    expect(dimmedLayers(screen.getByText('Flour'))).toHaveLength(0)
+    expect(dimmedLayers(screen.getByLabelText('Pasta'))).toHaveLength(0)
   })
 
   it('checking a recipe does not consume an unavailable item', async () => {
