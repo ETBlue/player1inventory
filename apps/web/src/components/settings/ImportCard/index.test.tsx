@@ -149,6 +149,23 @@ async function seedLocations(...entries: Array<[string, string]>) {
   )
 }
 
+// Wait until the REAL local import has finished all its Dexie writes.
+//
+// `importLocalData` is about 25 Dexie transactions in a row (in `clear`, it
+// first empties 12 tables one by one). A test that stops at "the import was
+// called" ends while those writes still run, and they land in the NEXT test.
+// That broke *user in a TW app sees the TW name of a conflicting item*: the
+// test before it left a `clear` import running, its `db.items.clear()` ran
+// after the TW test had stored its item, the conflict check found nothing,
+// and no dialog opened (`Unable to find role="dialog"`). It happened only
+// under load, when timers run before the waiting Dexie work.
+// See docs/features/settings/2026-12-10-bug-importcard-flaky-test.md.
+async function localImportFinished(times = 1) {
+  await waitFor(() => expect(importLocalData).toHaveBeenCalledTimes(times))
+  const { results } = vi.mocked(importLocalData).mock
+  await elementAt(results, results.length - 1).value
+}
+
 // REWRITTEN BY CLOUD LOCATIONS PR 4b TASK 3. This describe held three its
 // that pinned `resolveFlattenLocationId`'s wiring: the card had to pick ONE of
 // the backup's locations and pass it as `importCloudData`'s `locationId`, and
@@ -323,10 +340,9 @@ describe('ImportCard — local import lands in the active location', () => {
 
     // Then the synthesised stock lands in 'office' — the pantry they are
     // looking at — instead of the default location
-    await waitFor(async () => {
-      expect(await db.itemStocks.count()).toBe(1)
-    })
+    await localImportFinished()
     const stocks = await db.itemStocks.toArray()
+    expect(stocks).toHaveLength(1)
     expect(elementAt(stocks, 0).locationId).toBe('office')
   })
 
@@ -349,9 +365,7 @@ describe('ImportCard — local import lands in the active location', () => {
 
     // Then the card passes exactly the active location, and no
     // `homeLocationId` key at all, not even one set to `undefined`
-    await waitFor(() => {
-      expect(importLocalData).toHaveBeenCalledTimes(1)
-    })
+    await localImportFinished()
     const options = callArgs(vi.mocked(importLocalData).mock, 0)[2]
     expect(options).toStrictEqual({ activeLocationId: 'office' })
     expect(Object.keys(options ?? {})).toEqual(['activeLocationId'])
@@ -975,7 +989,7 @@ describe('ImportCard — Clear & import asks for the household name (O40)', () =
     )
 
     // Then the local import runs with `clear`, and no name was asked for
-    await waitFor(() => expect(importLocalData).toHaveBeenCalledTimes(1))
+    await localImportFinished()
     expect(callArgs(vi.mocked(importLocalData).mock, 0)[1]).toBe('clear')
     expect(screen.queryByLabelText(/to confirm$/)).not.toBeInTheDocument()
   })
