@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
 import { RecipeCard } from '@/components/recipe/RecipeCard'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -10,7 +11,6 @@ import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useAppLanguage } from '@/hooks/useDisplayName'
-import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useDeleteRecipe, useRecipes } from '@/hooks/useRecipes'
 import { sortRowsByName } from '@/lib/catalogNameRows'
@@ -21,7 +21,6 @@ export const Route = createFileRoute('/settings/household/recipes/')({
 
 function RecipeSettings() {
   const { t } = useTranslation()
-  const notesAbout = useNotesAbout()
   const language = useAppLanguage()
   const [open, setOpen] = useState(false)
   const { goBack } = useAppNavigation('/settings')
@@ -85,10 +84,9 @@ function RecipeSettings() {
               key={recipe.id}
               recipe={recipe}
               itemCount={recipe.items.length}
-              hasNotes={notesAbout.aboutTarget({
-                kind: 'recipe',
-                id: recipe.id,
-              })}
+              deleteNote={
+                <NotesDeletedToo target={{ kind: 'recipe', id: recipe.id }} />
+              }
               {...(canEditCatalog && {
                 onDelete: async () => {
                   await deleteRecipe.mutateAsync(recipe.id)

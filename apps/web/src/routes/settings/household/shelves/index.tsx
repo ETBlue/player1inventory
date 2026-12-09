@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -43,7 +44,6 @@ import { Card, CardMetadata, CardTitle } from '@/components/ui/card'
 import { useItems } from '@/hooks'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDisplayName } from '@/hooks/useDisplayName'
-import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import {
@@ -81,7 +81,6 @@ function SortableShelfRow({
 }: SortableShelfRowProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const notesAbout = useNotesAbout()
   const {
     attributes,
     listeners,
@@ -168,12 +167,13 @@ function SortableShelfRow({
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
             })}
-            dialogDescription={`${t('settings.shelves.deleteDescription')}${
-              // Notes about this shelf go with it (notes design 10.6)
-              notesAbout.aboutTarget({ kind: 'shelf', id: shelf.id })
-                ? ` ${t('notes.deletedToo')}`
-                : ''
-            }`}
+            dialogDescription={
+              <>
+                {t('settings.shelves.deleteDescription')}
+                {/* Notes about this shelf go with it (notes design 10.6, G7) */}
+                <NotesDeletedToo target={{ kind: 'shelf', id: shelf.id }} />
+              </>
+            }
             onDelete={onDelete}
           />
         )}

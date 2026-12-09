@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -21,7 +22,6 @@ import {
   useHouseholdLocations,
   useReorderLocations,
 } from '@/hooks/useLocations'
-import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { showSaveError } from '@/lib/saveError'
@@ -33,7 +33,6 @@ export const Route = createFileRoute('/settings/household/locations/')({
 
 export function LocationSettingsPage() {
   const { t } = useTranslation()
-  const notesAbout = useNotesAbout()
   const { goBack } = useAppNavigation('/settings')
   const { mode } = useDataMode()
   // Every location of the household for an owner or manager, "No access"
@@ -191,7 +190,9 @@ export function LocationSettingsPage() {
             // 2026-12-07 (owner request), so the rows have no Rename button.
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
-            hasNotes={notesAbout.atLocation}
+            deleteNote={(locationId) => (
+              <NotesDeletedToo target={{ kind: 'location', id: locationId }} />
+            )}
             onDelete={handleDelete}
           />
         )}

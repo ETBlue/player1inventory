@@ -74,6 +74,7 @@ export const LIVE_BATCH_MS = 300
  * | `MyHouseholds`         | every household of the caller, its `name` and the caller's `role` (households H7) | LOCATION, CATALOG |
  * | `MyAccessTokens`       | the caller's own access tokens, each with its household `name` and `hasAccess` (MCP plan PR 3b) | LOCATION, CATALOG |
  * | `LocationNotes`        | every note of one location (notes plan PR 5) | NOTE           |
+ * | `NotesDeletedWith`     | how many notes a delete removes (gap G7; active only while a delete confirm is open) | NOTE |
  *
  * Descriptions add no row: each is read by the query of its row
  * (`GetVendors`, `GetLocations`, `GetHousehold`, …), and is changed by the
@@ -195,8 +196,13 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'MyAccessTokens',
   ],
   // The location notes (notes plan PR 2 added the kind, PR 5 the query).
-  // Only the notes query: a note does not touch carts, stock or the catalog.
-  NOTE: ['LocationNotes'],
+  // Only the notes queries: a note does not touch carts, stock or the
+  // catalog. `NotesDeletedWith` (gap G7) is mounted only while a delete
+  // confirm is open, so the "notes are deleted too" line follows a note
+  // written meanwhile. A NOTE event reaches only people with a role at that
+  // location (`shouldDeliver`); a manager with none sees the count of when
+  // the confirm opened.
+  NOTE: ['LocationNotes', 'NotesDeletedWith'],
 }
 
 /**

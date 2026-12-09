@@ -2,6 +2,7 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -10,7 +11,6 @@ import { NewVendorDialog } from '@/components/vendor/NewVendorDialog'
 import { VendorCard } from '@/components/vendor/VendorCard'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useAppLanguage } from '@/hooks/useDisplayName'
-import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useVendorItemCounts } from '@/hooks/useVendorItemCounts'
@@ -23,7 +23,6 @@ export const Route = createFileRoute('/settings/household/vendors/')({
 
 function VendorSettings() {
   const { t } = useTranslation()
-  const notesAbout = useNotesAbout()
   const language = useAppLanguage()
   const [open, setOpen] = useState(false)
   const { goBack } = useAppNavigation('/settings')
@@ -101,10 +100,9 @@ function VendorSettings() {
               key={vendor.id}
               vendor={vendor}
               itemCount={vendorCounts.get(vendor.id) ?? 0}
-              hasNotes={notesAbout.aboutTarget({
-                kind: 'vendor',
-                id: vendor.id,
-              })}
+              deleteNote={
+                <NotesDeletedToo target={{ kind: 'vendor', id: vendor.id }} />
+              }
               {...(canEditCatalog && {
                 onDelete: async () => {
                   await deleteVendor.mutateAsync(vendor.id)

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -9,7 +10,6 @@ import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
-import { useNotesAbout } from '@/hooks/useNotesAbout'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { useShelfLayout } from '@/hooks/useShelfLayout'
@@ -30,7 +30,6 @@ export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
 
 function ShelfInfoTab() {
   const { t } = useTranslation()
-  const notesAbout = useNotesAbout()
   const formId = useId()
   const displayName = useDisplayName()
   const language = useAppLanguage()
@@ -200,12 +199,13 @@ function ShelfInfoTab() {
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
             })}
-            dialogDescription={`${t('settings.shelves.deleteDescription')}${
-              // Notes about this shelf go with it (notes design 10.6)
-              notesAbout.aboutTarget({ kind: 'shelf', id: shelf.id })
-                ? ` ${t('notes.deletedToo')}`
-                : ''
-            }`}
+            dialogDescription={
+              <>
+                {t('settings.shelves.deleteDescription')}
+                {/* Notes about this shelf go with it (notes design 10.6, G7) */}
+                <NotesDeletedToo target={{ kind: 'shelf', id: shelf.id }} />
+              </>
+            }
             // Awaited, so `DeleteButton` sees a failure and says so
             onDelete={async () => {
               await deleteShelf.mutateAsync(shelf.id)
