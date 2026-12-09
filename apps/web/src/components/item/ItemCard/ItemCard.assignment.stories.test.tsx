@@ -66,7 +66,7 @@ describe('ItemCard assignment stories smoke tests', () => {
     await waitFor(() =>
       expect(screen.getByText('Yogurt (plain)')).toBeInTheDocument(),
     )
-    expect(container.querySelectorAll('.opacity-80').length).toBe(0)
+    expect(container.querySelectorAll('.opacity-muted').length).toBe(0)
     expect(screen.queryByText('Inactive')).not.toBeInTheDocument()
   })
 

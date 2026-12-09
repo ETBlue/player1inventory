@@ -19,8 +19,58 @@ Design guide: *Tokens › Colors*, *Always use design tokens*.
   50%)`, dark `oklch(5% 2% 85 / 60%)`). `Dialog`, `AlertDialog` and the top bar notes panel
   all use `bg-overlay` with no `/50`. Until 2026-12-09 each added `/50`, and the dark value
   was a light grey (`oklch(90% 4% 85)`), which washed the dark page out.
-- Element opacity (`opacity-50` on a disabled control, `opacity-80` on a dimmed card) is
-  not a colour and is not checked. The audit lists it as a gap with a proposed token.
+- **The search highlight** (since the follow-up PR after #577): `--background-highlight`
+  (`bg-background-highlight`), light `oklch(92% 16% 95)`, dark `oklch(40% 14% 85)`, on
+  Cooking's search `<mark>`, with `text-foreground-emphasized` (the browser draws `<mark>`
+  text black, which is dark on dark). It replaced `bg-yellow-100 dark:bg-yellow-800`, whose
+  `dark:` half never followed the app theme (see the rule on `dark:` below).
+- **The checkout veil** on the cart page uses `bg-overlay` (it was
+  `bg-background-surface/50`): it does the same job as the dialog backdrop, a see-through
+  layer that says the content under it cannot be used now.
+
+## Token names
+
+Every token name is **group, then role, then an optional variant**, with words the system
+already has. Pick an existing word before you make a new one.
+
+| Group | Pattern | Words in use |
+|---|---|---|
+| background | `--background-<layer>` | `base`, `surface`, `elevated`, `highlight` |
+| foreground | `--foreground-<level>` | `muted`, `default`, `emphasized`, `colorless`, `colorless-inverse` |
+| accessory | `--accessory-<level>` | `muted`, `default`, `emphasized` |
+| importance | `--importance-<level>-<role>` | levels `primary`, `secondary`, `destructive`, `neutral`; roles `background`, `foreground`, `accessory` |
+| status | `--status-<level>-<role>[-muted\|-inverse]` | levels `ok`, `warning`, `error`, `inactive` |
+| tag | `--tag-<hue>-<role>[-inverse]` | 10 hues |
+| opacity | `--opacity-<state>` | `disabled`, `muted`, `dragging` |
+
+- `--overlay` and `--outline` are the only bare names (one token each, no family).
+- The Tailwind mappings add the `--color-` prefix (`--color-background-highlight`), plus
+  the shadcn aliases `--color-foreground`, `--color-accessory`, `--color-popover` and
+  `--color-popover-foreground`, and the `--color-inventory-*` aliases of the status colours.
+  These are aliases, not new names to copy.
+- `highlight` is the one new variant word of the background group. No existing word meant
+  "marks a match in a text".
+
+## Element opacity (owner rule, 2026-12-09)
+
+**Never pick an opacity number in a component.** Use the `--opacity-*` tokens, in their own
+`@theme` block in `theme.css`. Tailwind reads the `--opacity-*` namespace, so they are
+utilities: `opacity-disabled`, `disabled:opacity-disabled`, `opacity-muted`,
+`opacity-dragging`. They are the same in light and dark mode.
+
+| Token | Value | Use |
+|---|---|---|
+| `--opacity-disabled` | 50% | a control that cannot be used now (`disabled:`, `data-[disabled]:`), a badge that cannot be pressed |
+| `--opacity-muted` | 80% | a card or row shown as inactive, or not available at this location |
+| `--opacity-dragging` | 90% | the copy of a row that follows the pointer while it is dragged |
+
+- `opacity-0` and `opacity-100` are fine: they show or hide a thing (a check mark), they
+  choose no level.
+- The guard checks it: `colorTokens.guard.test.ts` fails on `opacity-<number>` (with its
+  variant prefix kept, so `disabled:opacity-50` is judged on its own). Its
+  `OPACITY_ALLOWED` list holds the places with no token yet, each with its reason (the
+  button at rest, icon levels, the disabled label, Cooking's unstocked item). The audit doc
+  lists them as known gaps.
 
 ## Design Tokens
 
@@ -178,4 +228,4 @@ function MyComponent() {
 - Use semantic Tailwind colors (`bg-background-base`, `text-foreground`, etc.) that adapt to theme
 - Avoid hardcoded colors like `bg-white` or `bg-gray-900`
 - Test components in both light and dark modes
-- Use `dark:` prefix for dark-mode-specific styles only when necessary
+- **Never use the `dark:` prefix.** The app has no `@custom-variant dark`, so `dark:` follows the OS colour scheme, not the app theme (`.dark`). Make a token with a dark value instead. `colorTokens.guard.test.ts` fails on `dark:`

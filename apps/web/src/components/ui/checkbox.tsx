@@ -14,7 +14,7 @@ const Checkbox = React.forwardRef<
       `group grid place-content-center peer h-4 w-4 shrink-0 rounded-sm 
       border border-foreground-muted 
       cursor-pointer
-      disabled:cursor-not-allowed disabled:opacity-50 
+      disabled:cursor-not-allowed disabled:opacity-disabled 
       data-[state=checked]:bg-foreground-muted data-[state=checked]:text-foreground-colorless-inverse
       data-[state=indeterminate]:bg-foreground-muted data-[state=indeterminate]:text-foreground-colorless-inverse`,
       className,

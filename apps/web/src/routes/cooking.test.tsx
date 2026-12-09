@@ -1278,6 +1278,33 @@ describe('Use (Cooking) Page', () => {
       })
     })
 
+    it('user sees the search match marked with the highlight token', async () => {
+      // Given a recipe, and a search for part of its name
+      await createRecipe({ name: 'Pasta Dinner' })
+      renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      await userEvent.type(
+        screen.getByPlaceholderText(/search recipes/i),
+        'pasta',
+      )
+
+      // Then the matched part is a <mark> coloured by the design tokens
+      // `--background-highlight`, not a Tailwind palette colour
+      const mark = await waitFor(() => {
+        const found = document.querySelector('mark')
+        expect(found).not.toBeNull()
+        return found as HTMLElement
+      })
+      expect(mark).toHaveTextContent('Pasta')
+      expect(mark).toHaveClass('bg-background-highlight')
+      // The browser draws <mark> text black; in dark mode that is dark on
+      // dark, so the text colour is a token too
+      expect(mark).toHaveClass('text-foreground-emphasized')
+    })
+
     it('user can find a recipe by item name and see the item auto-expanded', async () => {
       // Given a recipe "Salad" with item "Tomato" and a sibling item "Lettuce"
       const tomato = await makeItem('Tomato')

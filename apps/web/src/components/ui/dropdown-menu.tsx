@@ -94,7 +94,7 @@ const DropdownMenuItem = React.forwardRef<
       `relative px-2 py-1.5 text-sm
       cursor-pointer hover:bg-background-base select-none 
       flex items-center gap-2 
-      data-[disabled]:pointer-events-none data-[disabled]:opacity-50 
+      data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled 
       [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0`,
       inset && 'pl-8',
       className,
@@ -119,7 +119,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
       text-sm
       group hover:bg-background-base
       cursor-pointer select-none 
-      data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled`,
       className,
     )}
     {...props}
@@ -146,7 +146,7 @@ const DropdownMenuRadioItem = React.forwardRef<
     className={cn(
       `relative cursor-pointer hover:bg-background-base select-none
       flex gap-2 items-center px-2 py-1.5 text-sm
-      data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled`,
       className,
     )}
     {...props}

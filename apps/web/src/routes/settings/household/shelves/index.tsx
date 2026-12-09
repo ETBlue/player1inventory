@@ -407,7 +407,7 @@ export function ShelfSettingsPage() {
       {/* Drag overlay */}
       <DragOverlay>
         {activeShelf && (
-          <div className="flex items-center gap-2 px-3 py-2 bg-background-surface border border-border rounded-md shadow-lg opacity-90">
+          <div className="flex items-center gap-2 px-3 py-2 bg-background-surface border border-border rounded-md shadow-lg opacity-dragging">
             <GripVertical className="h-4 w-4 text-foreground-muted" />
             <span className="text-sm font-medium capitalize">
               {displayName(activeShelf)}

@@ -777,7 +777,7 @@ function VendorCart() {
           ))}
 
         {isCheckoutRefetching && (
-          <div className="absolute inset-0 bg-background-surface/50">
+          <div className="absolute inset-0 bg-overlay">
             <div className="sticky top-0 flex h-[100cqh] items-center justify-center">
               <Loader2 className="size-8 animate-spin text-foreground-muted" />
             </div>

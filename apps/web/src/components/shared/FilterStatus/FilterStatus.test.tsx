@@ -64,7 +64,7 @@ describe('FilterStatus', () => {
     expect(onClearAll).toHaveBeenCalledOnce()
   })
 
-  it('applies opacity-50 when disabled', () => {
+  it('applies opacity-disabled when disabled', () => {
     const { container } = render(
       <FilterStatus
         filteredCount={5}
@@ -75,7 +75,7 @@ describe('FilterStatus', () => {
       />,
     )
 
-    expect(container.firstChild).toHaveClass('opacity-50')
+    expect(container.firstChild).toHaveClass('opacity-disabled')
   })
 
   it('disables the clear button when disabled', () => {
