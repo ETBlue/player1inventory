@@ -6,24 +6,18 @@ import { typeDefs } from '../schema/index.js'
 
 // ─── What this file covers ───────────────────────────────────────────────────
 //
-// The item description and its `note` mirror, notes plan PR 1, task 1.4
-// (design docs/global/notes/2026-12-07-notes-design.md, D4 and D5, section
-// 5.1a steps 2 and 3). Until notes PR 8 every item writer writes BOTH
-// columns with the same cleaned text, through `itemDescriptionForWrite`
-// (lib/longText.ts):
+// The item description (design docs/global/notes/2026-12-07-notes-design.md,
+// D4 and D5). Notes plan PR 1 added it with an `Item.note` mirror; notes PR 8
+// dropped the mirror: the GraphQL field `Item.note`, the `note` inputs and the
+// `note` column. Every item writer now writes `description` only, through
+// `descriptionForWrite` (lib/longText.ts):
 //
-// - only `note` (an old web bundle) → both columns;
-// - only `description` → both columns;
-// - both → `description` wins, in both columns;
-// - neither → both columns stay;
-// - GraphQL `Item.note` answers the DESCRIPTION column, so the two fields
-//   always agree;
+// - `description` → the column;
+// - absent → the column stays;
 // - D5: the 1000 limit is checked only when the cleaned text differs from
-//   the stored description, so an old long note sent back unchanged saves.
-//
-// The fixture item starts with a DIFFERENT text in each column, so "wrote
-// one column" and "wrote both" give different rows, and "note reads the note
-// column" and "note reads the description column" give different answers.
+//   the stored description, so an old long text sent back unchanged saves;
+// - `Item.note` and the `note` inputs are gone: a query that names them fails
+//   GraphQL validation (the proof that the old name is really removed).
 
 vi.mock('../lib/prisma.js', async () => {
   const { createOwnedRowFake } = await import('../test/ownedRowFake.js')
@@ -83,7 +77,7 @@ const store = handles.$item
 const T = new Date('2026-11-01T00:00:00.000Z')
 const LONG_OLD = 'n'.repeat(1500)
 
-function seed({ description = 'Desc column', note = 'Note column' } = {}) {
+function seed({ description = 'Desc column' } = {}) {
   world.reset()
   world.stock.reset([{ id: 'loc-kitchen', householdId: 'hh-1', name: 'Kitchen', order: 0 }], [])
   world.seedHouseholds({
@@ -100,7 +94,6 @@ function seed({ description = 'Desc column', note = 'Note column' } = {}) {
       name: 'Milk',
       names: { en: 'Milk' },
       description,
-      note,
       consumeAmount: 1,
       targetUnit: 'package',
       expirationMode: 'disabled',
@@ -129,7 +122,7 @@ async function exec(query: string, variables: Record<string, unknown> = {}) {
 }
 
 type Result = Awaited<ReturnType<typeof exec>>
-type Answer = { id: string; description: string | null; note: string | null }
+type Answer = { id: string; description: string | null }
 const answer = (result: Result, field: string) => result.data?.[field] as Answer
 const rowOf = (id: string) => {
   const row = store.state.rows.find((r) => r.id === id)
@@ -137,44 +130,29 @@ const rowOf = (id: string) => {
   return row
 }
 
-const FIELDS = '{ id description note }'
+const FIELDS = '{ id description }'
 const CREATE = `mutation ($input: CreateItemInput!) { createItem(input: $input) ${FIELDS} }`
 const UPDATE = `mutation ($input: UpdateItemInput!) { updateItem(id: "item-1", input: $input) ${FIELDS} }`
 
 describe('item description: createItem', () => {
   beforeEach(() => seed())
 
-  it('user on an old bundle creates an item with a note, and both columns hold it', async () => {
-    const result = await exec(CREATE, { input: { name: 'Eggs', note: ' Free range \r\n' } })
+  it('user can create an item with a description', async () => {
+    const result = await exec(CREATE, { input: { name: 'Eggs', description: ' Brown \r\n' } })
 
     expect(result.errors).toBeUndefined()
     const created = answer(result, 'createItem')
-    expect(created).toMatchObject({ description: 'Free range', note: 'Free range' })
-    expect(rowOf(created.id)).toMatchObject({ description: 'Free range', note: 'Free range' })
+    expect(created).toMatchObject({ description: 'Brown' })
+    expect(rowOf(created.id)).toMatchObject({ description: 'Brown' })
+    // No `note` key is written: the column is gone (notes PR 8).
+    expect(Object.keys(rowOf(created.id))).not.toContain('note')
   })
 
-  it('user can create an item with a description, and both columns hold it', async () => {
-    const result = await exec(CREATE, { input: { name: 'Eggs', description: 'Brown' } })
-
-    expect(result.errors).toBeUndefined()
-    const created = answer(result, 'createItem')
-    expect(rowOf(created.id)).toMatchObject({ description: 'Brown', note: 'Brown' })
-  })
-
-  it('a create with both keeps the description in both columns', async () => {
-    const result = await exec(CREATE, { input: { name: 'Eggs', description: 'Brown', note: 'White' } })
-
-    expect(result.errors).toBeUndefined()
-    expect(rowOf(answer(result, 'createItem').id)).toMatchObject({ description: 'Brown', note: 'Brown' })
-  })
-
-  it('a create with neither stores no text in either column', async () => {
+  it('a create with no description stores no text', async () => {
     const result = await exec(CREATE, { input: { name: 'Eggs' } })
 
     expect(result.errors).toBeUndefined()
-    const row = rowOf(answer(result, 'createItem').id)
-    expect(row.description ?? null).toBeNull()
-    expect(row.note ?? null).toBeNull()
+    expect(rowOf(answer(result, 'createItem').id).description ?? null).toBeNull()
   })
 
   it('a new description over 1000 characters is refused, and nothing is written', async () => {
@@ -188,40 +166,27 @@ describe('item description: createItem', () => {
 describe('item description: updateItem', () => {
   beforeEach(() => seed())
 
-  it('user on an old bundle saves a note, and both columns hold it', async () => {
-    const result = await exec(UPDATE, { input: { note: 'Organic' } })
-
-    expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ description: 'Organic', note: 'Organic' })
-    expect(answer(result, 'updateItem')).toMatchObject({ description: 'Organic', note: 'Organic' })
-  })
-
-  it('user can save a description, and both columns hold it', async () => {
+  it('user can save a description', async () => {
     const result = await exec(UPDATE, { input: { description: 'Organic' } })
 
     expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ description: 'Organic', note: 'Organic' })
+    expect(rowOf('item-1')).toMatchObject({ description: 'Organic' })
+    expect(answer(result, 'updateItem')).toMatchObject({ description: 'Organic' })
+    expect(Object.keys(rowOf('item-1'))).not.toContain('note')
   })
 
-  it('an update with both keeps the description in both columns', async () => {
-    const result = await exec(UPDATE, { input: { description: 'Organic', note: 'Old text' } })
-
-    expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ description: 'Organic', note: 'Organic' })
-  })
-
-  it('an update with neither leaves both columns alone', async () => {
+  it('an update with no description leaves it alone', async () => {
     const result = await exec(UPDATE, { input: { name: 'Oat milk' } })
 
     expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ description: 'Desc column', note: 'Note column' })
+    expect(rowOf('item-1')).toMatchObject({ name: 'Oat milk', description: 'Desc column' })
   })
 
-  it('a blank note clears both columns', async () => {
-    const result = await exec(UPDATE, { input: { note: '  ' } })
+  it('a blank description clears it', async () => {
+    const result = await exec(UPDATE, { input: { description: '  ' } })
 
     expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ description: null, note: null })
+    expect(rowOf('item-1')).toMatchObject({ description: null })
   })
 
   it('a new description over 1000 characters is refused, and nothing is written', async () => {
@@ -233,37 +198,61 @@ describe('item description: updateItem', () => {
     expect(store.state.rows).toEqual(before)
   })
 
-  it('user on an old bundle can save an item whose old note is over 1000 characters (D5)', async () => {
-    // Given an item whose note was written before the limit
-    seed({ description: LONG_OLD, note: LONG_OLD })
+  it('user can save an item whose old description is over 1000 characters (D5)', async () => {
+    // Given an item whose text was written before the limit
+    seed({ description: LONG_OLD })
 
-    // When an old bundle sends the same long note back with a rename
-    const result = await exec(UPDATE, { input: { note: LONG_OLD, name: 'x' } })
+    // When the same long text is sent back with a rename
+    const result = await exec(UPDATE, { input: { description: LONG_OLD, name: 'x' } })
 
     // Then the save goes through, and the text is kept
     expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ name: 'x', description: LONG_OLD, note: LONG_OLD })
+    expect(rowOf('item-1')).toMatchObject({ name: 'x', description: LONG_OLD })
   })
 
   it('a CHANGED long text is still refused, even when the stored one is long (D5)', async () => {
-    seed({ description: LONG_OLD, note: LONG_OLD })
+    seed({ description: LONG_OLD })
 
-    const result = await exec(UPDATE, { input: { note: `${LONG_OLD}!` } })
+    const result = await exec(UPDATE, { input: { description: `${LONG_OLD}!` } })
 
     expect(result.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'TEXT_TOO_LONG' })
-    expect(rowOf('item-1').note).toBe(LONG_OLD)
+    expect(rowOf('item-1').description).toBe(LONG_OLD)
   })
 })
 
-describe('item description: the GraphQL note field', () => {
+// ── The old name is gone (notes plan PR 8, task 8.1) ──
+//
+// A web bundle from before release 2 selects `Item.note` and sends `note`.
+// After PR 8 such a request fails GraphQL validation, and NOTHING runs: the
+// row stays as it was. These tests prove the field and the inputs are really
+// removed from the schema, not only unused.
+describe('item description: the old note field and inputs are gone', () => {
   beforeEach(() => seed())
 
-  it('Item.note answers the description, so both fields read the same text', async () => {
-    // The fixture holds a different text in each column. Only a resolver that
-    // reads `description` for `note` answers the same text twice.
-    const result = await exec(UPDATE, { input: { name: 'Milk' } })
+  it('a query that selects Item.note fails validation', async () => {
+    const result = await exec(`mutation ($input: UpdateItemInput!) { updateItem(id: "item-1", input: $input) { id note } }`, {
+      input: { name: 'Oat milk' },
+    })
 
-    expect(result.errors).toBeUndefined()
-    expect(answer(result, 'updateItem')).toMatchObject({ description: 'Desc column', note: 'Desc column' })
+    expect(result.errors?.[0]?.message).toContain('Cannot query field "note" on type "Item".')
+    expect(result.errors?.[0]?.extensions).toMatchObject({ code: 'GRAPHQL_VALIDATION_FAILED' })
+    // Validation stops the whole request: the rename did not run.
+    expect(rowOf('item-1').name).toBe('Milk')
+  })
+
+  it('an update that sends note is refused, and nothing is written', async () => {
+    const before = structuredClone(store.state.rows)
+
+    const result = await exec(UPDATE, { input: { note: 'Organic' } })
+
+    expect(result.errors?.[0]?.message).toContain('Field "note" is not defined by type "UpdateItemInput".')
+    expect(store.state.rows).toEqual(before)
+  })
+
+  it('a create that sends note is refused, and nothing is written', async () => {
+    const result = await exec(CREATE, { input: { name: 'Eggs', note: 'Free range' } })
+
+    expect(result.errors?.[0]?.message).toContain('Field "note" is not defined by type "CreateItemInput".')
+    expect(store.state.rows).toHaveLength(1)
   })
 })

@@ -110,7 +110,7 @@ vi.mock('../lib/prisma.js', async () => {
         findMany: items.client.findMany,
         findUniqueOrThrow: items.client.findUniqueOrThrow,
         // `readStoredItemNames` reads the stored description when the updates
-        // carry `note` or `description` (notes PR 1, the D5 length rule).
+        // carry `description` (the D5 length rule).
         findFirst: items.client.findFirst,
         update: items.client.update,
         // NO `updateMany`, on purpose. Until cloud locations PR 5 the resolver
@@ -316,25 +316,16 @@ describe('applyUnitSwitch', () => {
     seed()
   })
 
-  it('a unit switch that sends a note prints the item-note-use line (notes PR 1 review)', async () => {
-    // Given the log is on (it is silent under Vitest unless a test turns it on)
-    vi.stubEnv('P1I_ITEM_NOTE_USE_LOG', '1')
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      // When the deployed web saves the Info tab with a new tracked unit: it
-      // sends the whole form, `note` included, through applyUnitSwitch
-      const res = await run(MUTATION.replace('mutation M(', 'mutation SwitchUnit('), {
-        input: { ...fullSwitch, updates: { ...fullSwitch.updates, note: 'Store dry' } },
-      })
+  it('a unit switch saves the description of the Info tab', async () => {
+    // Given the web saves the Info tab with a new tracked unit: it sends the
+    // whole form, the description included, through applyUnitSwitch
+    const res = await run(MUTATION, {
+      input: { ...fullSwitch, updates: { ...fullSwitch.updates, description: ' Store dry ' } },
+    })
 
-      // Then the switch saves, and the request is logged as a `note` input
-      expect(res.errors).toBeUndefined()
-      const lines = log.mock.calls.map((call) => String(call[0])).filter((l) => l.startsWith('item-note-use'))
-      expect(lines).toEqual(['item-note-use how=input op=SwitchUnit'])
-    } finally {
-      log.mockRestore()
-      vi.unstubAllEnvs()
-    }
+    // Then the switch saves, and the item holds the cleaned description
+    expect(res.errors).toBeUndefined()
+    expect(flour()).toMatchObject({ description: 'Store dry' })
   })
 
   it('user can switch an item to packages and every stocked location converts', async () => {

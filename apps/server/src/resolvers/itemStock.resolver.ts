@@ -21,7 +21,6 @@ import {
 } from '../lib/stockConversions.js'
 import { nonConsumableItemIds } from '../lib/consumable.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
-import { logItemNoteUse } from '../lib/itemNoteUse.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -379,7 +378,7 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // failure partway leaves the item on the NEW unit while some locations
     // and recipes still hold old-unit numbers — mixed units, silently, with
     // no error for the user to act on. So it is one `prisma.$transaction`.
-    applyUnitSwitch: async (_, { input }, ctx, info) => {
+    applyUnitSwitch: async (_, { input }, ctx) => {
       const { itemId, updates, stockConversions, recipeUpdates } = input
 
       // ── AUTHORIZATION: the catalog first ─────────────────────────────────
@@ -391,9 +390,6 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // `member` who is a location participant may change quantities but not
       // the item's unit.
       const householdId = await requireCatalogRole(ctx, 'manager')
-      // The deployed web saves the whole Info tab through here when the
-      // tracked unit changes, `note` included (notes PR 1 review, task 1.6).
-      if (input.updates.note !== undefined) logItemNoteUse(ctx, 'input', info)
 
       // ── AUTHORIZATION: every location, before anything is written ────────
       //

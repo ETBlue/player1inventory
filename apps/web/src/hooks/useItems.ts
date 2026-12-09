@@ -222,7 +222,8 @@ export function toUpdateItemInput(
     createdAt: _c,
     updatedAt: _u,
     dueDate,
-    // Never sent: the old name of `description` (notes plan PR 5).
+    // Never sent: the old name of `description`. The server dropped it in
+    // notes PR 8, so a `note` key would fail GraphQL validation.
     note: _note,
     ...rest
   } = withoutNameMaps(updates) as ItemUpdates & { note?: string }
@@ -243,8 +244,7 @@ export function toUpdateItemInput(
     // invisible.
     ...('wikidataUrl' in rest && { wikidataUrl: rest.wikidataUrl ?? null }),
     // The item description (notes plan PR 5, design D4): `description`, never
-    // the old `note` (the server keeps `note` only as a mirror for old
-    // bundles until notes PR 8, and logs each request that still sends it).
+    // the old `note` (the server dropped it in notes PR 8).
     ...('description' in rest && { description: rest.description ?? null }),
     ...('packageUnit' in rest && { packageUnit: rest.packageUnit ?? null }),
     ...('measurementUnit' in rest && {

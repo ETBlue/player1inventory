@@ -326,7 +326,7 @@ function makePrismaItem(id: string, name = 'Milk') {
     estimatedDueDays: null,
     expirationThreshold: null,
     wikidataUrl: null,
-    note: null,
+    description: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     tags: [],
@@ -348,19 +348,19 @@ const BULK_UPSERT_ITEMS = `
 
 // Issue #335. Separate from BULK_CREATE_ITEMS / BULK_UPSERT_ITEMS above so the
 // existing tests keep their narrow selection sets.
-const BULK_CREATE_ITEMS_WITH_NOTE = `
+const BULK_CREATE_ITEMS_WITH_DESCRIPTION = `
   mutation BulkCreateItems($items: [ItemInput!]!) {
-    bulkCreateItems(items: $items) { id note wikidataUrl }
+    bulkCreateItems(items: $items) { id description wikidataUrl }
   }
 `
 
-const BULK_UPSERT_ITEMS_WITH_NOTE = `
+const BULK_UPSERT_ITEMS_WITH_DESCRIPTION = `
   mutation BulkUpsertItems($items: [ItemInput!]!) {
-    bulkUpsertItems(items: $items) { id note wikidataUrl }
+    bulkUpsertItems(items: $items) { id description wikidataUrl }
   }
 `
 
-const BACKUP_NOTE = 'buy the 500g pack'
+const BACKUP_DESCRIPTION = 'buy the 500g pack'
 const BACKUP_WIKIDATA_URL = 'https://www.wikidata.org/wiki/Q8495'
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -639,20 +639,23 @@ describe('bulkUpsertItems', () => {
 // transaction and makes "Home" again, so its tests moved to
 // `clearAllData.resolver.test.ts`, which runs on `householdWorld`.
 
-// ─── note and wikidataUrl through the import path (issue #335) ───────────────
+// ─── description and wikidataUrl through the import path (issue #335) ────────
 //
-// `ItemInput` now declares both fields, so a cloud backup carries them. Both
-// bulk resolvers pass them through inside their `...rest` spread rather than
-// naming them, so these tests assert on the PAYLOAD Prisma was handed — a
-// read-back assertion alone would pass against a resolver that dropped them,
-// because `p.item.create` is a recorder whose resolved row the test supplies.
+// `ItemInput` declares both fields, so a cloud backup carries them. Issue #335
+// added `note`; notes PR 8 removed it, and `description` is its new name (the
+// web reads an old file's `note` as `description`). The resolvers pass
+// `wikidataUrl` through inside their `...rest` spread and write `description`
+// through `descriptionForWrite`, so these tests assert on the PAYLOAD Prisma
+// was handed — a read-back assertion alone would pass against a resolver that
+// dropped them, because `p.item.create` is a recorder whose resolved row the
+// test supplies.
 //
 // Each resolver needs its own test. They are separate function bodies with
-// separate destructures, so a future `const { note, ...rest }` in one of them
-// would leave the other green.
+// separate destructures, so a future `const { description, ...rest }` in one
+// of them would leave the other green.
 
-describe('bulkCreateItems — note and wikidataUrl', () => {
-  it('user can restore a backup whose item carries a note and a Wikidata URL', async () => {
+describe('bulkCreateItems — description and wikidataUrl', () => {
+  it('user can restore a backup whose item carries a description and a Wikidata URL', async () => {
     // Given no existing item, and a `create` that echoes what it is handed
     // instead of inventing a row
     p.item.findUnique.mockResolvedValue(null)
@@ -661,22 +664,20 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
     p.item.findUniqueOrThrow.mockImplementation(async () => ({
       ...makePrismaItem('item_note_1', 'Milk'),
-      note: BACKUP_NOTE,
-      // The description column holds the same text (notes PR 1: the mirror).
-      description: BACKUP_NOTE,
+      description: BACKUP_DESCRIPTION,
       wikidataUrl: BACKUP_WIKIDATA_URL,
     }))
 
     // When the backup is restored
     const response = await server.executeOperation(
       {
-        query: BULK_CREATE_ITEMS_WITH_NOTE,
+        query: BULK_CREATE_ITEMS_WITH_DESCRIPTION,
         variables: {
           items: [
             makeItemInput({
               id: 'item_note_1',
               name: 'Milk',
-              note: BACKUP_NOTE,
+              description: BACKUP_DESCRIPTION,
               wikidataUrl: BACKUP_WIKIDATA_URL,
             }),
           ],
@@ -690,20 +691,20 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
     if (response.body.kind === 'single') {
       expect(response.body.singleResult.errors).toBeUndefined()
       const items = response.body.singleResult.data?.bulkCreateItems as Array<{
-        note: string | null
+        description: string | null
         wikidataUrl: string | null
       }>
-      expect(items[0].note).toBe(BACKUP_NOTE)
+      expect(items[0].description).toBe(BACKUP_DESCRIPTION)
       expect(items[0].wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
     }
     const data = p.item.create.mock.calls[0][0].data
-    expect(data.note).toBe(BACKUP_NOTE)
-    // Notes PR 1: the note is the item description, written to both columns.
-    expect(data.description).toBe(BACKUP_NOTE)
+    expect(data.description).toBe(BACKUP_DESCRIPTION)
+    // Notes PR 8: the old `note` column is gone, so nothing writes it.
+    expect(Object.keys(data)).not.toContain('note')
     expect(data.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
   })
 
-  it('bulkCreateItems writes no empty string when the backup has no note', async () => {
+  it('bulkCreateItems writes no empty string when the backup has no description', async () => {
     // Given a backup item with neither field
     p.item.findUnique.mockResolvedValue(null)
     const prismaItem = makePrismaItem('item_note_2', 'Flour')
@@ -714,7 +715,7 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
 
     // When it is restored
     const response = await server.executeOperation(
-      { query: BULK_CREATE_ITEMS_WITH_NOTE, variables: { items: [makeItemInput({ id: 'item_note_2' })] } },
+      { query: BULK_CREATE_ITEMS_WITH_DESCRIPTION, variables: { items: [makeItemInput({ id: 'item_note_2' })] } },
       { contextValue: CONTEXT },
     )
 
@@ -724,14 +725,13 @@ describe('bulkCreateItems — note and wikidataUrl', () => {
       expect(response.body.singleResult.errors).toBeUndefined()
     }
     const data = p.item.create.mock.calls[0][0].data
-    expect(data.note).toBeUndefined()
     expect(data.description).toBeUndefined()
     expect(data.wikidataUrl).toBeUndefined()
   })
 })
 
-describe('bulkUpsertItems — note and wikidataUrl', () => {
-  it('user can re-import a backup and keep the note and the Wikidata URL', async () => {
+describe('bulkUpsertItems — description and wikidataUrl', () => {
+  it('user can re-import a backup and keep the description and the Wikidata URL', async () => {
     // Given an upsert that echoes its `create` payload
     p.item.upsert.mockImplementation(async (args: { create: Record<string, unknown> }) => args.create)
     p.itemTag.deleteMany.mockResolvedValue({ count: 0 })
@@ -740,22 +740,20 @@ describe('bulkUpsertItems — note and wikidataUrl', () => {
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
     p.item.findUniqueOrThrow.mockImplementation(async () => ({
       ...makePrismaItem('item_note_3', 'Milk'),
-      note: BACKUP_NOTE,
-      // The description column holds the same text (notes PR 1: the mirror).
-      description: BACKUP_NOTE,
+      description: BACKUP_DESCRIPTION,
       wikidataUrl: BACKUP_WIKIDATA_URL,
     }))
 
     // When the same backup is imported over an existing database
     const response = await server.executeOperation(
       {
-        query: BULK_UPSERT_ITEMS_WITH_NOTE,
+        query: BULK_UPSERT_ITEMS_WITH_DESCRIPTION,
         variables: {
           items: [
             makeItemInput({
               id: 'item_note_3',
               name: 'Milk',
-              note: BACKUP_NOTE,
+              description: BACKUP_DESCRIPTION,
               wikidataUrl: BACKUP_WIKIDATA_URL,
             }),
           ],
@@ -773,18 +771,16 @@ describe('bulkUpsertItems — note and wikidataUrl', () => {
     if (response.body.kind === 'single') {
       expect(response.body.singleResult.errors).toBeUndefined()
       const items = response.body.singleResult.data?.bulkUpsertItems as Array<{
-        note: string | null
+        description: string | null
         wikidataUrl: string | null
       }>
-      expect(items[0].note).toBe(BACKUP_NOTE)
+      expect(items[0].description).toBe(BACKUP_DESCRIPTION)
       expect(items[0].wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
     }
     const args = p.item.upsert.mock.calls[0][0]
-    expect(args.create.note).toBe(BACKUP_NOTE)
-    expect(args.create.description).toBe(BACKUP_NOTE)
+    expect(args.create.description).toBe(BACKUP_DESCRIPTION)
     expect(args.create.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
-    expect(args.update.note).toBe(BACKUP_NOTE)
-    expect(args.update.description).toBe(BACKUP_NOTE)
+    expect(args.update.description).toBe(BACKUP_DESCRIPTION)
     expect(args.update.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
   })
 })

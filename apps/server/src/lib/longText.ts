@@ -39,57 +39,30 @@ export function cleanTextOrRefuse(text: string | null | undefined, field: string
  * ```ts
  * data: { ...namesForWrite({ names, name }), ...descriptionForWrite({ description }) }
  * ```
+ *
+ * Two options, used only by the item writers (decision D5: an item note
+ * written before the 1000 limit may be longer):
+ *
+ * | Option | Effect |
+ * |---|---|
+ * | `stored` | the stored text. The length is checked only when the cleaned text differs from it. `undefined` means "not read": the length is always checked |
+ * | `checkLength: false` | no length check at all. For the item imports only: a backup file may hold an old long note, and a refusal would refuse the whole batch (see *Descriptions in the imports* in resolvers/import.resolver.ts) |
+ *
+ * Until notes PR 8 the item writers used `itemDescriptionForWrite`, which
+ * also wrote the old `Item.note` column. PR 8 dropped that column.
  */
 export function descriptionForWrite({
   description,
-}: {
-  description?: string | null
-}): { description?: string | null } {
-  if (description === undefined) return {}
-  return { description: cleanTextOrRefuse(description, 'description') }
-}
-
-/**
- * The `description` and `note` part of a Prisma `data` object for an item
- * (design 5.1a, steps 2 and 3). `Item.note` is the MIRROR of
- * `Item.description` for old web bundles until notes PR 8, so every item
- * writer writes BOTH columns with the same cleaned text:
- *
- * | The write sends | The answer |
- * |---|---|
- * | neither key | `{}`: both columns stay |
- * | `description` (also when `note` is sent too: `description` wins) | both columns get the cleaned `description` |
- * | only `note` (an old bundle) | both columns get the cleaned `note` |
- *
- * D5, the limit on old item notes: an item note written before the limit may
- * be longer than 1000 characters. An old bundle sends it back unchanged with
- * any other change. So the length is checked only when the cleaned text
- * differs from `stored`, the stored description. `stored: undefined` means
- * "not read": the length is always checked.
- *
- * `checkLength: false` is for the item imports only: a backup file may hold an
- * old long note, and a refusal would refuse the whole batch. Notes PR 3 made
- * this the final import rule for items; every other import description is
- * checked (see *Descriptions in the imports* in resolvers/import.resolver.ts).
- *
- * `apps/server/src/resolvers/itemDescriptionWriters.guard.test.ts` lists every
- * item writer and fails on a new one that is not listed.
- */
-export function itemDescriptionForWrite({
-  description,
-  note,
   stored,
   checkLength = true,
 }: {
   description?: string | null
-  note?: string | null
   stored?: string | null
   checkLength?: boolean
-}): { description?: string | null; note?: string | null } {
-  const sent = description !== undefined ? description : note
-  if (sent === undefined) return {}
-  const normalized = normalizeText(sent)
+}): { description?: string | null } {
+  if (description === undefined) return {}
+  const normalized = normalizeText(description)
   const unchanged = stored !== undefined && normalized === normalizeText(stored)
-  const text = checkLength && !unchanged ? cleanTextOrRefuse(sent, 'description') : normalized
-  return { description: text, note: text }
+  if (!checkLength || unchanged) return { description: normalized }
+  return { description: cleanTextOrRefuse(description, 'description') }
 }
