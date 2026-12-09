@@ -4,6 +4,8 @@ import {
   type CatalogModel,
   householdOfLocation,
   requireCatalogIds,
+  requireCatalogRole,
+  requireLocationInHousehold,
   requireLocationRole,
 } from '../lib/authz.js'
 import { accountNameOf } from '../lib/accountNameBatch.js'
@@ -20,6 +22,10 @@ import type { LocationNote, NoteTargetInput, NoteTargetKind, Resolvers } from '.
 // |-------------------|-----------------------|----------|
 // | `locationNotes`   | `viewer`              | L7       |
 // | `setLocationNote` | `participant`         | L7       |
+//
+// | Field              | Household role | Why |
+// |--------------------|----------------|-----|
+// | `notesDeletedWith` | `manager`      | the role of `deleteLocation`, `deleteVendor`, `deleteShelf` and `deleteRecipe` (gap G7) |
 //
 // ── TWO PEOPLE EDIT AT ONCE (decision L9) ──
 //
@@ -121,6 +127,9 @@ function storedTargetOf(row: NoteRow): NoteTarget {
   return target
 }
 
+/** The foreign key column a vendor, shelf or recipe delete cascades through. */
+const COLUMN_OF = { VENDOR: 'vendorId', SHELF: 'shelfId', RECIPE: 'recipeId' } as const
+
 /** Thrown inside the transaction when a conditional write matched no row. */
 class LostRace extends Error {}
 
@@ -135,6 +144,33 @@ export const locationNoteResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Loca
         a.targetKey === 'location' ? -1 : b.targetKey === 'location' ? 1 : a.targetKey.localeCompare(b.targetKey),
       )
       return rows as unknown as LocationNote[]
+    },
+
+    // How many notes a delete would remove (notes design gap G7). The same
+    // role as the delete, and the same row check. The count reads the
+    // columns the delete cascades through (`locationId`, `vendorId`,
+    // `shelfId`, `recipeId`), so it counts exactly what the delete removes.
+    // The `location: { householdId }` filter keeps the count inside the
+    // caller's household.
+    //
+    // Every location of the household counts, also one where the caller has
+    // no location role: the delete removes those notes too. Only the number
+    // leaves the server.
+    notesDeletedWith: async (_, { kind, id }, ctx) => {
+      const householdId = await requireCatalogRole(ctx, 'manager')
+      let where: Record<string, unknown>
+      if (kind === 'LOCATION') {
+        await requireLocationInHousehold(ctx, id, householdId)
+        where = { locationId: id, location: { householdId } }
+      } else {
+        const model = MODEL_OF[kind.toLowerCase() as 'vendor' | 'shelf' | 'recipe']
+        await requireCatalogIds(ctx, householdId, model, [id])
+        where = { [COLUMN_OF[kind]]: id, location: { householdId } }
+      }
+      // `findMany` and a length, not `count`: a household has few notes,
+      // and the shared fake (`locationNoteFake.ts`) models `findMany` only.
+      const rows = await prisma.locationNote.findMany({ where, select: { id: true } })
+      return rows.length
     },
   },
 

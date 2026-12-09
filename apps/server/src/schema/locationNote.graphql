@@ -41,6 +41,26 @@ extend type Query {
   location's carts and stock.
   """
   locationNotes(locationId: ID!): [LocationNote!]!
+
+  """
+  How many notes a delete of one row would remove, at every location of the
+  caller's household (notes design gap G7). The delete confirms ask it, so
+  they know about notes at locations this device has not loaded.
+
+  - `kind: LOCATION`, `id`: a location id. Every note at that location
+    (`deleteLocation` deletes them all). Needs household role `manager`, the
+    role `deleteLocation` asks. Another household's id, or an id no location
+    holds, is FORBIDDEN.
+  - `kind: VENDOR`, `SHELF` or `RECIPE`, `id`: the row's id. Every note about
+    that row, at every location (the notes go by ON DELETE CASCADE). Needs
+    household role `manager`, the role of the delete. Another household's id
+    is FORBIDDEN; an id no row holds is BAD_USER_INPUT.
+
+  Only a count: no text, no author, no location. A manager may count notes
+  at a location where they hold no role, because the delete removes those
+  notes too.
+  """
+  notesDeletedWith(kind: NoteTargetKind!, id: ID!): Int!
 }
 
 extend type Mutation {
