@@ -72,3 +72,23 @@ Every fix was mutation-checked; the list is in the PR's test plan.
 ## PR / commit
 
 PR #598 (`fix/ime-and-search-consistency`). Fix commits: `ef09ca5c` (dialog, alert dialog and popover guard), `30e96830` (the header fix), `384637e0` (`searchText`), `e5294220` (Select mode, notes panel), `bbb1583e` (`SearchInput`).
+
+## Follow-up: the known gaps
+
+Owner instruction (2026-12-10): "Fix the gaps in one or more follow-up PRs, and leave the
+right implementation alone (e.g. the onboarding pickers)." Branch `fix/search-gaps`. The
+onboarding pickers keep their empty list with no message, and no search moved into the
+URL.
+
+| # | Gap | Root cause | Fix | Tests |
+|---|---|---|---|---|
+| G1 | the Add Item matches, the template name suggestions and the unit suggestions filtered while an IME composed | these lists sit under a controlled name field, not a `SearchInput`, so they read the field's text, which React updates on every composition update | `useCommittedText(text)` (`hooks/useCommittedText.ts`): the text stays the value from before `compositionstart` until `compositionend`; the three lists filter on it. The IME Enter and Escape guards are unchanged | `useCommittedText.test.tsx` (3: no IME, Chrome order, Safari order); one composition test each in `NewItemDialog.test.tsx`, `TemplateSuggestions.test.tsx`, `UnitSuggestions.test.tsx` |
+| G2 | Cooking showed nothing for a search with no match; a cart said "No items match the current filters" for a search; the Settings Items tabs showed nothing for a search | each page had its own empty state, and only the Pantry views told a search from a filter | `SearchNoMatch` (`components/shared/SearchNoMatch`): "Nothing matches “{query}”", a second line, and **Clear the search**, which also puts the focus back in the field. Used by Cooking, a cart, the four Settings Items tabs, the Pantry list and the shelf, vendor and recipe views. A filter keeps its filter message. New rule in the design guide, *Patterns › Search*, *When nothing matches*. `pantry.emptySearch.*` is replaced by `common.searchNoMatch.*` | `cooking.test.tsx`, `shopping/$vendorId.test.tsx`, `settings/household/itemsTabSearchNoMatch.test.tsx` (4 tabs), `SearchNoMatch.test.tsx`, the updated no-match tests in `routes/index.test.tsx`; E2E `cooking.spec.ts`, `shopping.spec.ts`, `a11y.spec.ts` (light and dark) |
+| G3 | an exact match did not fold width: ｍｉｌｋ was offered **Create** next to Milk | `namesEqual` (`@p1i/types`) lowered the case and trimmed, but did not use `searchText` | `namesEqual` compares `searchText(value) === searchText(text)`. Every caller follows: `rowNameEquals` (Add Item, Cooking's Create, the search tail's exact match, the four Settings Items tabs), the template tag match (`applyTemplate`, `templateTagCreate`) and the import name conflict (`importData`). The server does not use it, so no server rule changed | `catalogNames.test.ts` (full width, trailing space, a stored name with spaces); `NewItemDialog.test.tsx`; E2E `item-management.spec.ts` |
+| G4 | Cooking's mark did not show a full-width match | `highlight` searched the raw text with `toLowerCase().indexOf` | `searchMatchRange(text, query)` (`lib/searchMatchRange.ts`) folds the text one base character and its marks at a time and maps the match back to the original characters (NFKC can change the length: ㍿ is 株式会社, e + ◌́ is é) | `searchMatchRange.test.ts` (7), `cooking.test.tsx`; E2E `cooking.spec.ts` |
+
+Not changed: `sameUnitNames` (`packages/types/src/trackingUnit.ts`) and the unit label clash
+check in `TrackingUnitFilterDropdown` still compare case only. They do not decide whether to
+offer Create.
+
+PR: see the `fix/search-gaps` PR (the main session fills in the number).
