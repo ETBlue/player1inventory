@@ -9,7 +9,7 @@ import type { HouseholdInviteRow } from '../test/householdFake.js'
 import type { FakeLocation } from '../test/stockFake.js'
 import type { UserRow } from '../test/userFake.js'
 import { type ChangeEvent, liveEvents } from '../lib/liveEvents.js'
-import { INVITE_TOKEN_LENGTH } from '../lib/invite.js'
+import { emptyHouseholdWhere, INVITE_TOKEN_LENGTH } from '../lib/invite.js'
 
 // `joinHousehold` (households H5b, task G.4; plan
 // docs/global/permissions/2026-11-18-households-plan-h5b.md, decisions T16,
@@ -701,6 +701,18 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     expect(res.errors).toBeUndefined()
     expect(householdIds()).not.toContain('hh_p')
     expect(world.accessTokens.state.rows.map((t) => t.householdId)).toEqual(['hh_x'])
+  })
+
+  it('a name suggestion is left out of the "empty" check on purpose (catalog templates design 9.2)', () => {
+    // A suggestion always belongs to a catalog row (CHECK
+    // "NameSuggestion_one_target"), and that row already keeps the household
+    // (`items: { none: {} }` and so on). So `emptyHouseholdWhere` has no
+    // `nameSuggestions` key. A NEGATIVE CONTROL: it pins the decision, and
+    // goes red only if someone adds the key.
+    const where = emptyHouseholdWhere(PAT, ['hh_p'])
+    expect(Object.keys(where)).not.toContain('nameSuggestions')
+    // The rows that DO keep a household with a suggestion are still asked.
+    expect(where).toMatchObject({ items: { none: {} }, tags: { none: {} }, nutrients: { none: {} } })
   })
 
   it("another household's data does not keep it", async () => {

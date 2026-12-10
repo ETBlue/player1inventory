@@ -814,7 +814,10 @@
         "accountDeleted": "{{actor}} 的帳號已刪除",
         "referenceOverridden": "{{actor}} 儲存了內建成分或功效的家庭版本",
         "referenceRestored": "{{actor}} 還原了內建成分或功效",
-        "nutrientsConverted": "{{actor}} 把標籤轉成了成分"
+        "nutrientsConverted": "{{actor}} 把標籤轉成了成分",
+        "namesFilled_one": "{{actor}} 補上了 1 個缺少的名稱",
+        "namesFilled_other": "{{actor}} 補上了 {{count}} 個缺少的名稱",
+        "namesFilledNoCount": "{{actor}} 補上了缺少的名稱"
       },
       "danger": {
         "title": "危險區域",

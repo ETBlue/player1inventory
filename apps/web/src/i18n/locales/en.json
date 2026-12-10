@@ -814,7 +814,10 @@
         "accountDeleted": "{{actor}}'s account was deleted",
         "referenceOverridden": "{{actor}} saved a household version of a built-in nutrient or effect",
         "referenceRestored": "{{actor}} restored a built-in nutrient or effect",
-        "nutrientsConverted": "{{actor}} turned tags into nutrients"
+        "nutrientsConverted": "{{actor}} turned tags into nutrients",
+        "namesFilled_one": "{{actor}} filled 1 missing name",
+        "namesFilled_other": "{{actor}} filled {{count}} missing names",
+        "namesFilledNoCount": "{{actor}} filled missing names"
       },
       "danger": {
         "title": "Danger zone",

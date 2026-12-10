@@ -31,6 +31,9 @@ enum ActivityAction {
   REFERENCE_OVERRIDDEN
   REFERENCE_RESTORED
   NUTRIENTS_CONVERTED
+  # Catalog templates plan PR M1 (design 9.2): one approve click of
+  # `applyNames` filled empty name languages. `count` holds how many.
+  NAMES_FILLED
 }
 
 # How many rows of each kind one import sent. Only on an IMPORT entry. The

@@ -592,6 +592,16 @@ than trusting a number here — it said **four** when there were seven.
   rows on the local E2E database. **Not yet run against the test database** (no `migrate
   reset` by an agent). `pnpm --filter server e2e:db:migrate` applied it to the local E2E
   database.
+  **Twenty-seven** entries since catalog templates plan PR M1 (2026-12-11,
+  `20261217000000_add_name_suggestions`, in the `last` group too: three enums, one
+  `ADD VALUE` (`NAMES_FILLED`), one new, empty table `"NameSuggestion"` with eight optional
+  target columns, and the hand-written CHECK `"NameSuggestion_one_target"`
+  (`num_nonnulls(…) = 1`). "One live row per target, field and language" uses N1b's idea:
+  one plain unique index per target column, `(<target>, "field", "lang")`, so Prisma can
+  name each key in an upsert (`itemId_field_lang`, …). So the fourth `migrate deploy` now
+  applies nineteen migrations. No new assertion in `verify-migration.ts` (not run by an
+  agent); `pnpm --filter server e2e:db:migrate` applied it to the local E2E database, and
+  `mcp-suggestions-api.spec.ts` writes and cascades rows there.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

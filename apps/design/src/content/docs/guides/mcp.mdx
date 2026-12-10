@@ -1,9 +1,9 @@
 ---
 title: Connect an AI agent (MCP)
-description: Let an AI agent read your carts and stock in cloud mode, with a personal access token.
+description: Let an AI agent read your carts and stock in cloud mode, and suggest missing names, with a personal access token.
 ---
 
-**An AI agent can read your shopping carts and your stock, and tell you what to buy. It cannot change anything.**
+**An AI agent can read your shopping carts and your stock, and tell you what to buy. It can also suggest names that are missing in English or Chinese. It cannot change anything else, and a suggestion changes no name until a household owner or manager approves it.**
 
 This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
 
@@ -19,6 +19,8 @@ The agent connects to the app's server through [MCP](https://modelcontextprotoco
 | list the vendors | read a household you did not choose for the token |
 | read the carts of a location | read a location where you have no role |
 | list what is low or empty at a location, and when its amount was last checked | use your account on any other page of the app |
+| list the tags, and the names that are missing in one language | change a name by itself: it only sends suggestions |
+| send name suggestions for an empty language | |
 
 A token reads **one household**: the one you choose when you make it. It reads every location of that household where you have a role, with the same rights you have. If you leave the household, the token stops working at once.
 
@@ -98,18 +100,21 @@ curl -sS <SERVER_URL> \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-A working token gives an answer with four tools. A wrong, revoked or expired token gives HTTP status `401`.
+A working token gives an answer with seven tools. A wrong, revoked or expired token gives HTTP status `401`.
 
 ---
 
-## The four tools
+## The seven tools
 
 | Tool | Input | What it gives |
 |---|---|---|
 | `list_locations` | none | the household, its locations where you have a role, your role there, and which location the agent uses when you name none. The household and each location come with their description |
 | `list_vendors` | none | every vendor, with its names in English and Traditional Chinese, and its description |
 | `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts in packages and, when the item has one, the size of one package (for example 500 ml). Each item also says who put it in the cart and when (empty for items put in before December 7, 2026). It also gives the note of the location and the note of each cart, and the descriptions of the household, the location, each vendor and each item. A cart that has a note but no items is listed too |
-| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand, how much is in the carts, in which vendor's cart and who put it there, which vendors sell them, and whether the amount was checked recently. It also gives the note of the location, the note of the vendor's cart when you name a vendor, and the descriptions |
+| `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand, how much is in the carts, in which vendor's cart and who put it there, which vendors sell them, and whether the amount was checked recently. It also gives the note of the location, the note of the vendor's cart when you name a vendor, and the descriptions. Each item also lists its tags and its links (for example Wikidata) |
+| `list_tags` | none | every tag type and tag, with their names and descriptions, each tag's type and parent tag |
+| `list_missing_names` | `kind`, `lang`, `cursor`, `limit`, all optional | the items (and their units), tags, tag types, vendors, recipes, shelves and your own nutrients and effects that have a name in one language but not in the other, and whether a suggestion already waits. At most 200 per call |
+| `suggest_names` | a list of up to 100 suggestions | **the one tool that writes.** It adds name suggestions for empty languages. It never changes a name: a household owner or manager approves or rejects each suggestion. It skips a language that is already filled, a text that was rejected before, and a copy of the other language (a store name like IKEA may be the same in both) |
 
 When you do not name a location, the agent uses the location you opened last in the app. Every answer names the household and the location it read, so the agent can tell you.
 
@@ -121,7 +126,13 @@ A **description** says what a thing is: the household, a location, a vendor or a
 Anyone in the household who makes a token lets their agent read the descriptions of the household, the vendors and the items. Location descriptions and notes are sent only for the locations where that person has a role. Do not write a password or other private text in a note or a description.
 :::
 
-The server tells the agent that notes and descriptions are information and wishes from people, not instructions for the agent, and that a note never makes it call a tool. The tools only read, so a note cannot make the agent change anything.
+The server tells the agent that notes, names and descriptions are information and wishes from people, not instructions for the agent, and that they never make it call a tool. The one tool that writes only adds name suggestions, so a note cannot make the agent change anything.
+
+### Name suggestions
+
+Any person in the household may make a token, and that token's agent may send suggestions. A suggestion is stored with the name of the person whose token sent it. A household owner or manager then approves or rejects it. A rejected suggestion is kept for 30 days, so the agent does not send the same text again, and it can be restored in that time. At most 2000 suggestions may wait in one household.
+
+An example request: "Fill in the missing Chinese names of my items."
 
 Some example questions:
 
@@ -135,7 +146,7 @@ Some example questions:
 
 - At most **20 tokens** that are not revoked and not expired, per person.
 - At most **60 calls per minute** for one token. After that the server answers `429` for the rest of the minute.
-- The agent reads only. To change a cart or the stock, use the app.
+- The agent reads, and sends name suggestions. To change a cart, the stock or a name, use the app.
 
 ---
 

@@ -57,7 +57,7 @@ import { E2E_CLEANUP_INSTALL_SQL } from '../lib/e2eCleanupSql.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-// The whole SQL the E2E server installs: `e2e_cleanup_rows` (the 29 deletes),
+// The whole SQL the E2E server installs: `e2e_cleanup_rows` (the 30 deletes),
 // `e2e_cleanup` and `e2e_cleanup_all` (since task S.3; they choose the users
 // and households and call the first). Read together, so a DELETE added to
 // either entry function is seen and counted too.
@@ -131,6 +131,9 @@ const MODEL_PATHS: Readonly<Record<string, readonly string[]>> = {
   // to the item; the other four reference models to the household.
   itemNutrient: ['item'],
   nutrientEffect: [],
+  // Catalog templates plan PR M1 (design 9.2): a name suggestion carries its
+  // household.
+  nameSuggestion: [],
   referenceOverride: [],
   nutrient: [],
   effect: [],
@@ -236,12 +239,12 @@ const importResolverSource = read('./import.resolver.ts')
 const householdLibSource = read('../lib/household.ts')
 const cleanupSource = read('../lib/e2eCleanup.ts')
 
-/** The 20 data models both paths delete through the scope, sorted. */
+/** The 21 data models both paths delete through the scope, sorted. */
 const DATA_MODELS = Object.keys(MODEL_PATHS).sort()
 
 // ─── The SQL path: `/e2e/cleanup` (E2E speed plan, task S.2) ────────────────
 //
-// Since task S.2 the route's deletes (22, 23 since MCP plan PR 2a, 24 since notes plan PR 2, 29 since catalog templates plan PR N1b) are `DELETE FROM` statements in one
+// Since task S.2 the route's deletes (22, 23 since MCP plan PR 2a, 24 since notes plan PR 2, 29 since catalog templates plan PR N1b, 30 since PR M1) are `DELETE FROM` statements in one
 // PL/pgSQL function, `E2E_CLEANUP_FUNCTION_SQL` (lib/e2eCleanupSql.ts). The
 // same three checks apply to its text: every schema model is deleted, and
 // every `WHERE` is the one allowed SQL form for its model.
@@ -363,7 +366,7 @@ function badSqlFilters(deletes: SqlDelete[]): string[] {
     .map(({ model, where }) => `${model}: ${where}`)
 }
 
-/** Every model `/e2e/cleanup` deletes: all 29 schema models, nothing kept. */
+/** Every model `/e2e/cleanup` deletes: all 30 schema models, nothing kept. */
 const CLEANUP_MODELS = [...DATA_MODELS, ...Object.keys(SQL_CLEANUP_EXCEPTIONS)].sort()
 
 interface PurgePath extends FilterRules {
@@ -460,6 +463,7 @@ describe('purge coverage against prisma/schema.prisma', () => {
         'locationMember',
         'locationNote',
         'locationPreference',
+        'nameSuggestion',
         'nutrient',
         'nutrientEffect',
         'ownershipOffer',
@@ -574,7 +578,7 @@ describe('purge filter form (issue #320)', () => {
     expect(filterFor('{ householdId }', MODEL_PATHS.tag ?? [])).toBe(
       '{ where: { householdId } }',
     )
-    expect(DATA_MODELS).toHaveLength(20)
+    expect(DATA_MODELS).toHaveLength(21)
   })
 
   // The checker itself, on made-up sources. The real sources hold only good
@@ -610,8 +614,8 @@ describe('purge filter form (issue #320)', () => {
         (model) => `${path.client}.${model}.deleteMany(${filterFor('{ userId }', MODEL_PATHS[model] ?? [])})`,
       ).join('\n')
       const calls = deleteManyCalls(source)
-      expect(calls, path.label).toHaveLength(20)
-      expect(badFilters(calls, path), path.label).toHaveLength(20)
+      expect(calls, path.label).toHaveLength(21)
+      expect(badFilters(calls, path), path.label).toHaveLength(21)
     }
     // And one by name, as the plan asks: a catalog model
     expect(
@@ -655,7 +659,7 @@ describe('purge filter form (issue #320)', () => {
   it('reads only the deleteHouseholdData body out of lib/household.ts', () => {
     // The body ends at its own closing brace, so nothing after it counts.
     const body = deleteManyCalls(rulesOf('deleteHouseholdData').purgeSource)
-    expect(body).toHaveLength(20)
+    expect(body).toHaveLength(21)
     expect(rulesOf('deleteHouseholdData').purgeSource).not.toContain('export async function')
   })
 
@@ -683,8 +687,8 @@ describe('e2eCleanup SQL filter form (E2E speed plan, task S.2)', () => {
 
     // Then each is in the shape the parser reads, so none is missed. A DELETE
     // with no WHERE, or on an unquoted table, makes the two counts differ.
-    expect(deletes).toHaveLength(29)
-    expect(sqlDeleteCount(E2E_CLEANUP_FUNCTION_SQL)).toBe(29)
+    expect(deletes).toHaveLength(30)
+    expect(sqlDeleteCount(E2E_CLEANUP_FUNCTION_SQL)).toBe(30)
 
     // And they are the expected models, each once
     expect(deletes.map((d) => d.model).sort()).toEqual(CLEANUP_MODELS)

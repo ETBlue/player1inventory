@@ -233,6 +233,9 @@ const CLOUD_SPECS = [
   // The read-only /mcp endpoint on real SQL, MCP plan PR 2b (2026-12-07). Cloud
   // only, no browser.
   '**/mcp-shopping-api.spec.ts',
+  // Name suggestions through /mcp and their review on real SQL, catalog
+  // templates plan PR M1 (2026-12-11). Cloud only, no browser.
+  '**/mcp-suggestions-api.spec.ts',
   // The access tokens card in the Account panel, MCP plan PR 3b (2026-12-07).
   // Cloud only: local mode has no tokens.
   '**/account-tokens.spec.ts',
@@ -366,6 +369,7 @@ export default defineConfig({
         '**/stock-checked-api.spec.ts',
         '**/access-tokens-api.spec.ts',
         '**/mcp-shopping-api.spec.ts',
+        '**/mcp-suggestions-api.spec.ts',
         '**/account-tokens.spec.ts',
         '**/client-too-old.spec.ts',
       ],

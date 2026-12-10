@@ -120,6 +120,8 @@ vi.mock('./prisma.js', async () => {
     itemVendor: model('itemVendor', ['item']),
     // The reference models (catalog templates plan PR N1b)
     itemNutrient: model('itemNutrient', ['item']),
+    // Name suggestions (catalog templates plan PR M1): no world rows.
+    nameSuggestion: model('nameSuggestion', [], () => 0),
     nutrientEffect: model('nutrientEffect', [], dropBy('nutrientEffects')),
     referenceOverride: model('referenceOverride', [], dropBy('referenceOverrides')),
     nutrient: model('nutrient', [], dropBy('nutrients')),

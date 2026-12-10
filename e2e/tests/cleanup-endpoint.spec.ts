@@ -8,6 +8,7 @@ import {
   readCloudUser,
   sendFakeUserDeleted,
 } from '../helpers/cloudUsers'
+import { callTool } from '../helpers/mcpClient'
 import { makeGql } from '../utils/cloud'
 
 // ── WHAT THIS FILE COVERS ────────────────────────────────────────────────────
@@ -24,7 +25,7 @@ import { makeGql } from '../utils/cloud'
 // `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`, 24 since
 // notes plan PR 2 added `locationNotes`, 29 since catalog templates plan PR
 // N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
-// `nutrients` and `effects`). The seed
+// `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -403,7 +404,9 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     const { household: own } = await gql<{ household: { id: string } }>(
       `query { household { id } }`,
     )
-    await gql(
+    const { createAccessToken } = await gql<{
+      createAccessToken: { plainToken: string }
+    }>(
       `mutation ($householdId: ID!) {
         createAccessToken(name: "Cleanup token", expiry: NEVER, householdId: $householdId) { plainToken }
       }`,
@@ -445,6 +448,22 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
       { itemId },
     )
     expect(setItemNutrients.nutrients).toEqual([{ nutrientRef: 'b:iron' }])
+
+    // NameSuggestion — one TW name for Milk, sent through the real MCP tool
+    // `suggest_names` with the token above (catalog templates plan PR M1;
+    // the tool is the only writer). Its delete runs before the "Item" delete,
+    // which would take it by cascade.
+    const suggested = await callTool<{ added: number }>(
+      request,
+      createAccessToken.plainToken,
+      'suggest_names',
+      {
+        suggestions: [
+          { kind: 'item', targetId: itemId, lang: 'tw', text: '牛奶' },
+        ],
+      },
+    )
+    expect(suggested.added).toBe(1)
 
     // ── The seed really wrote rows ───────────────────────────────────────────
     //
@@ -509,6 +528,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.accessTokens).toBeGreaterThanOrEqual(1)
     // And for the model notes plan PR 2 added (the note seeded above).
     expect(deleted.locationNotes).toBeGreaterThanOrEqual(1)
+    // And for the model catalog templates plan PR M1 added (the suggestion).
+    expect(deleted.nameSuggestions).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

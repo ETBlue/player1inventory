@@ -28,11 +28,12 @@ import { makeStock } from '../test/stockFake.js'
 
 const shared = vi.hoisted(() => ({
   events: [] as string[],
-  /** The seventeen models this file only records (twelve until catalog templates PR N1b). */
+  /** The eighteen models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1). */
   RECORDED: [
     'inventoryLog',
     'cartItem',
     'cart',
+    'nameSuggestion',
     'recipeItem',
     'recipe',
     'itemTag',
@@ -154,12 +155,13 @@ async function run(
 const CLEAR = 'mutation { clearAllData }'
 const LOCATIONS = 'query { locations { id name } }'
 
-/** The 20 deletes, in the order `clearAllData` runs them. */
+/** The 21 deletes, in the order `clearAllData` runs them. */
 const DELETE_ORDER = [
   'inventoryLog',
   'locationNote',
   'cartItem',
   'cart',
+  'nameSuggestion',
   'recipeItem',
   'recipe',
   'itemTag',
@@ -254,6 +256,7 @@ describe('clearAllData clears the household', () => {
       inventoryLog: { where: { location: { householdId: 'hh-1' } } },
       cartItem: { where: { cart: { location: { householdId: 'hh-1' } } } },
       cart: { where: { location: { householdId: 'hh-1' } } },
+      nameSuggestion: { where: { householdId: 'hh-1' } },
       recipeItem: { where: { recipe: { householdId: 'hh-1' } } },
       recipe: { where: { householdId: 'hh-1' } },
       itemTag: { where: { item: { householdId: 'hh-1' } } },

@@ -16,6 +16,8 @@ import {
   findNote,
   type HouseholdRow,
   type ItemQueryRow,
+  type ItemTagsAndLinks,
+  tagsAndLinks,
   type LocationRow,
   type NoteAnswer,
   type NoteQueryRow,
@@ -112,7 +114,7 @@ export interface CartShare extends CartRowOrigin {
 
 export type NeedStatus = 'below_refill' | 'at_refill' | 'ok'
 
-export interface NeedLine {
+export interface NeedLine extends ItemTagsAndLinks {
   itemId: string
   names: LocalizedNames
   /** The item's description, or null. */
@@ -241,6 +243,7 @@ export function shapeShoppingNeeds(
       itemId: item.id,
       names: namesMap(item.names),
       description: item.description ?? null,
+      ...tagsAndLinks(item),
       status: shoppingNeedOf(joined) ?? 'ok',
       onHand: getCurrentQuantity(joined),
       refillThreshold: stock.refillThreshold,

@@ -30,12 +30,18 @@ export const LOCATION_NOTES = parse(`query McpLocationNotes($locationId: ID!) {
   locationNotes(locationId: $locationId) { locationId kind targetId text updatedAt updatedBy { ${PERSON} } }
 }`)
 
-/** The items of the household: names, description, units and the stock settings. */
+/**
+ * The items of the household: names, description, units and the stock
+ * settings. `tagIds` and `links` since catalog templates plan PR M1 (design
+ * 9.5), so an agent can read an item's tags and its sources.
+ */
 export const ITEMS = parse(`query McpItems {
   items {
     id
     ${NAMES}
     description
+    tagIds
+    links { url kind }
     vendorIds
     packageUnitNames { lang value }
     measurementUnitNames { lang value }
@@ -67,4 +73,31 @@ export const ITEM_STOCKS = parse(`query McpItemStocks($locationId: ID!) {
     isActive
     lastCheckedAt
   }
+}`)
+
+/**
+ * Every tag type and tag of the household (`list_tags`, catalog templates
+ * plan PR M1): names, description, the type and the parent.
+ */
+export const TAGS = parse(`query McpTags {
+  tagTypes { id ${NAMES} description }
+  tags { id ${NAMES} description typeId parentId }
+}`)
+
+/**
+ * Every name map of the catalog, and the pending suggestions
+ * (`list_missing_names`, catalog templates plan PR M1, design 9.5). Built-in
+ * nutrients and effects come back too; the tool keeps the `own` ones only.
+ * `nameSuggestions` asks household role `member`, like the catalog reads.
+ */
+export const CATALOG_NAMES = parse(`query McpCatalogNames {
+  items { id ${NAMES} packageUnitNames { lang value } measurementUnitNames { lang value } }
+  tagTypes { id ${NAMES} }
+  tags { id ${NAMES} }
+  vendors { id ${NAMES} }
+  recipes { id ${NAMES} }
+  shelves { id ${NAMES} }
+  nutrients { ref origin ${NAMES} }
+  effects { ref origin ${NAMES} }
+  nameSuggestions { kind targetId field lang }
 }`)

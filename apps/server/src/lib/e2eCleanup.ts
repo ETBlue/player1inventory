@@ -91,7 +91,8 @@ import { forgetSeenToday } from './userRow.js'
 
 /**
  * The one key per model in the `deleted` object this route returns, in the
- * order the SQL function deletes them. 29 models (24 until catalog templates
+ * order the SQL function deletes them. 30 models since catalog templates plan PR M1
+ * added `nameSuggestions` (24 until catalog templates
  * plan PR N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
  * `nutrients` and `effects`; 23 until notes plan PR 2
  * added `locationNotes`, 22 until MCP plan PR 2a
@@ -107,6 +108,7 @@ export const CLEANUP_MODEL_KEYS = [
   'locationNotes',
   'cartItems',
   'carts',
+  'nameSuggestions',
   'itemTags',
   'itemVendors',
   'itemNutrients',
@@ -161,7 +163,7 @@ export function errorCodeOf(err: unknown): string {
 }
 
 /**
- * The function's JSON as the 29 counts, in the order of `CLEANUP_MODEL_KEYS`,
+ * The function's JSON as the 30 counts, in the order of `CLEANUP_MODEL_KEYS`,
  * or the first key that is missing, unknown or not a whole number.
  */
 function countsFrom(
@@ -264,7 +266,7 @@ export async function e2eCleanupHandler(req: Request, res: Response): Promise<vo
  * `DELETE /e2e/cleanup` with `{ "allE2eUsers": true }`, for
  * `e2e/global-setup.ts`: ONE query to `e2e_cleanup_all()`, which deletes
  * every user whose id starts with `e2e-` and every household with no member
- * outside them (lib/e2eCleanupSql.ts). It answers the same 29 counts as the
+ * outside them (lib/e2eCleanupSql.ts). It answers the same 30 counts as the
  * one-user form, plus `userIds`, the ids it deleted.
  */
 async function cleanupAllE2eUsers(res: Response): Promise<void> {

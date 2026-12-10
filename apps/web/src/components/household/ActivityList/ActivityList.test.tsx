@@ -122,6 +122,7 @@ const EVERY_ACTION: [ActivityEntry, string][] = [
     'Olive restored a built-in nutrient or effect',
   ],
   [entry('a22', 'NUTRIENTS_CONVERTED'), 'Olive turned tags into nutrients'],
+  [entry('a23', 'NAMES_FILLED', { count: 3 }), 'Olive filled 3 missing names'],
 ]
 
 function rows() {

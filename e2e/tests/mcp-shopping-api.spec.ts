@@ -24,7 +24,7 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves on real SQL |
 //   |------|----------------------------|
-//   | 1    | `initialize`; `tools/list` gives the four tools; each tool once on seeded data; `get_shopping_needs` with `vendorId` gives the three groups |
+//   | 1    | `initialize`; `tools/list` gives the seven tools; each tool once on seeded data; `get_shopping_needs` with `vendorId` gives the three groups |
 //   | 2    | a location `viewer` sees only their location, and is refused another one |
 //   | 3    | a person in two households: a token made for A keeps reading A after the person switches the app to B |
 //   | 4    | no token, a made-up token and a revoked token are each `401` with `WWW-Authenticate: Bearer`; a valid token on `/graphql` reads nothing (a negative control) |
@@ -187,14 +187,18 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     name: 'player1inventory',
   })
 
-  // And it lists the four read-only tools
+  // And it lists the seven tools: six read, and suggest_names (catalog
+  // templates plan PR M1; mcp-suggestions-api.spec.ts tests the three new ones)
   const list = await mcpCall(request, plainToken, 'tools/list')
   const tools = (list.body.result?.tools ?? []) as { name: string }[]
   expect(tools.map((t) => t.name).sort()).toEqual([
     'get_carts',
     'get_shopping_needs',
     'list_locations',
+    'list_missing_names',
+    'list_tags',
     'list_vendors',
+    'suggest_names',
   ])
 
   // And each tool reads the seeded data

@@ -392,6 +392,11 @@ export async function deleteHouseholdData(
   await tx.locationNote.deleteMany({ where: { location: { householdId } } })
   await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
   await tx.cart.deleteMany({ where: { location: { householdId } } })
+  // The name suggestions (catalog templates plan PR M1, design 9.2). They
+  // would also go by ON DELETE CASCADE with their catalog row, but the
+  // explicit line lets `purge-coverage.test.ts` see the model. Before every
+  // catalog delete.
+  await tx.nameSuggestion.deleteMany({ where: { householdId } })
   await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })
   await tx.recipe.deleteMany({ where: { householdId } })
   await tx.itemTag.deleteMany({ where: { item: { householdId } } })
