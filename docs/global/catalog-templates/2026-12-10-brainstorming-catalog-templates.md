@@ -31,6 +31,84 @@ what the owner chose.
 | 11 | Which composition tags? | **Read the owner's existing tags AND propose a list.** | The main session read the owner's dev database (read only). The list is below. The design proposes a list that keeps these tags and adds a few. |
 | 12 | (after reading the first list) | "For the composition list, can you find data from some other trustworthy sources and replace my hand-made tags with them?" | The design's section 6.4 now holds 34 tags with standard names (FAO INFOODS tagnames, FDC nutrient ids, TFDA terms) and an inclusion rule per tag, from the TFDA claims rule, EU Regulation 1924/2006, Codex CXS 243-2003 and EFSA, or marked as a proposal. Section 6.4.5 maps each hand-made tag; section 6.4.6 adds a replace step that changes nothing until a manager confirms. |
 
+## Second round: answers to the design's open questions (2026-12-10)
+
+The owner read the first design (PR #597) and answered its open questions. The owner's words
+are quoted as given.
+
+| # | Question (short) | Owner answer | Decision |
+|---|---|---|---|
+| Q1 | `sourceUrls` replaces `wikidataUrl`? | "yes your proposal is great" | Approved, then changed for Q4: vendors need links whose kind cannot be read from the host. One link shape for every entity, `{ url, kind? }` (design section 5.1). The expand and contract steps stay |
+| Q2 | The inclusion rules | The owner did not understand the question. The main session explained it: are the official per-100 g "as sold" levels OK (for example yoghurt, 121 mg calcium, misses Taiwan's 180 mg), and is one level ("source of") enough or is a second "high in" level wanted? | Then answered (below, "Q2 answered") |
+| Q3 | The list of 34 | "the tag list looks good" | It is the initial NUTRIENT list (same 34, same rules and sources) |
+| Q4 | The store list | "義美 has physical stores in multiple places, also an online shopping platform. For online/physical compound stores like 義美 / Costco / Nitori…, can we add the URL of its official online shopping platform as well as its 門市據點 list to the template? So when the user wants to check product detail, find the nearest store, or decide whether to buy online or in a store, the AI agent can start from the links and save web searches. Would you add more 麵包店 like 一之軒 or Yamazaki to the built-in vendor list?" Also: "**Exclude Chinese-funding-related stores (e.g. Shopee) from the template.** The user adds such a vendor themselves if they want it." | Vendor links with a kind: `website`, `online-shop`, `store-list`. A researched store list with links and an ownership check; a "left out" table with reasons and sources (design section 6.6). Bakeries added, with a `bread` shopping kind |
+| Q5 | "Add from template" stocks items at the active location? | "allow the user to choose whether to also stock them at the active location" | A checkbox, off by default. On: 0 stock, with the template's target and refill level |
+| Q6 | Rejected suggestions kept 30 days | "ok. but where will the user see them?" | A "Rejected" filter next to "Waiting" on the Missing names page, with Restore; deleted after 30 days. The owner then said "ok" to this |
+| Q7 | A backup with an `http://` link | "drop the link, because I didn't actually use the link field." | Dropped on restore; the batch is not refused |
+| Q8 | Source links on tags | "it would be great to have source links for the nutrient tags in the template, since the data comes from a trusted source; the source is worth saving so the AI agent can start from there. But do you still think nutrients as tags is a good fit, considering the 功效 below? The nutrient tag now carries more meaning than a tag." | Nutrients and effects become their own entities (N1 below) |
+| Q9 | One activity row per approve click | "ok" | As designed |
+| Q10 | Suggestions in the other language | "can we have suggestions for any non-active language? If I'm in EN the app suggests TW and vice versa." | The design already suggests whichever language is EMPTY, in both directions, whatever the app language. Now said explicitly. A TW text equal to the EN text is accepted only for vendors |
+| Q11 | Rename matching tags by default | "yes, but let the user choose whether to rename existing tags" | A per-row choice in the preview ("Use the template names" / "Keep my name"), with one "for all" toggle |
+| Q12 | Where the `‼️` marks go | "the functionality of ‼️ is actually covered by 功效. Since I have leaky gut syndrome, I always look for anti-inflammation nutrients when deciding what to cook or eat. The ‼️ marks are all for nutrients that may enhance inflammation. Another user with a different health issue may want to look into other 功效 when choosing their food." | No personal "My food choices" tag type for the marks. The effect filter replaces them. The owner's health context is recorded here only as the product reason |
+| Q13 | A `mergeTags` mutation | "yes, performance matters!" | Server mutations that merge and convert in ONE transaction: `mergeTags`, `mergeNutrients`, `convertTagsToNutrients` |
+
+### Q2 answered
+
+After the plain explanation, the owner answered:
+
+> "Can we provide the raw value and the cited limit as a suggestion, and let the user choose
+> to accept the limit or not? The 'high in' level could also be a suggestion. So both
+> 'contains or not' and 'high in' become suggestions that the user can view and choose to
+> adopt."
+
+Decision (design section 10.3.5):
+
+- The template never links an item to a nutrient on its own. For each template item and
+  nutrient it carries the raw amount per 100 g or 100 mL as sold, with its data source link.
+  Each template nutrient carries its cited limits ("contains" and, where one exists, "high
+  in"), with the rule source.
+- The app shows the amount next to the limits and SUGGESTS a link: "contains", or "high in"
+  when the amount passes that level. The person accepts or declines each one.
+- "High in" is a level on the Item → Nutrient link (`level: contains | high`), not a second
+  nutrient. A declined suggestion is stored as `level: declined` so it does not come back.
+- The suggestions are reviewed in "Add from template" (a "Nutrients" step for new items, and
+  a section for the household's existing items that match the template) and on the item's
+  Nutrients tab.
+- The raw amount is stored in the template AND on the accepted link, so the AI agent reads
+  it without the template. The limits are copied to the household's nutrient rows.
+
+### New request: effects (功效)
+
+> "can we have a list of 功效 linked to nutrient tags? For example 多酚 has the effect 抗發炎,
+> 膳食纖維 促進排便, 組織胺 促進發炎. The user can filter items by 功效 via the item list
+> toolbar, and can ask the AI agent for a shopping list based on one or more 功效. Users get
+> their own food choices based on the effect of the nutrients of a product."
+
+The main session asked two questions. The owner decided:
+
+| # | Decision |
+|---|---|
+| N1 | **Nutrients (成分) and Effects (功效) are their own entities**, not tags. Nutrient: EN and TW names, a standard id (INFOODS, FDC), links, the inclusion rule. Effect: EN and TW names, a short description. A Nutrient → Effect link with a **direction** and its own source links. An Item → Nutrient link. The composition tags are CONVERTED into nutrient links by a step with a preview, which reads the household's real tags when it runs, in one server transaction |
+| N2 | **One effect, two directions.** For example one effect "Inflammation 發炎"; each nutrient link says lowers ↓ or raises ↑. The toolbar gets an effect filter: "發炎 ↓" lists the items with a nutrient that lowers it and MARKS the items with a nutrient that raises it. An item's effects are DERIVED from its nutrients, never stored on the item |
+
+The design then decided (for the owner to check, open questions Q16 to Q21):
+
+- The direction set is only `lowers` and `raises`. Each effect is named so that one of the
+  two fits (design section 10.4 explains why no third direction is needed).
+- Each link has an evidence level: `authorised` (EU Regulation 432/2012 or a TFDA 健康食品
+  function), `review` (a systematic review or meta-analysis), `mixed` (the studies disagree or
+  are weak), `household` (added by the household).
+- The data is per household, copied from the template with a `templateKey`, like the
+  catalog. A household may add its own effects and links.
+- A visible caution line: effects are what the sources report, not medical advice.
+
+### Phases, re-cut
+
+Phase 0 links (items and vendors); phase 1 template v2, "Add from template", Missing names;
+phase 2 MCP name suggestions; phase 3 nutrients and effects; later AI item creation and the
+API-key route. The phase 3 server can start right after phase 0 if the owner wants the effect
+filter sooner (open question Q19).
+
 ## The owner's tags, as read on 2026-12-10
 
 > **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
@@ -55,7 +133,7 @@ Two facts from this list shape the design:
 - The `‼️` mark is the owner's own judgment. It is not a fact about the food. The template
   must not copy it, and matching must ignore it.
 
-## Composition: why a tag type
+## Composition: why a tag type (first round; replaced by N1)
 
 The owner asked how to know that olive oil has omega-9 when the nutrition label does not say
 so. The answer has two parts.
@@ -81,15 +159,16 @@ only if the app ever stores amounts per item (grams per 100 g), and nobody asked
 
 ## Decisions
 
-- **Phases:** 0 source links; 1 template v2 and the "Missing names" page (both modes); 2 MCP
-  suggestions (cloud); 3 AI-assisted item creation (later); 4 the API-key route (later).
+- **Phases** (first round): 0 source links; 1 template v2 and the "Missing names" page (both
+  modes); 2 MCP suggestions (cloud); 3 AI-assisted item creation (later); 4 the API-key route
+  (later). Re-cut in the second round (above): 3 is now nutrients and effects.
 - **The review list is the one place** where every suggestion waits for a manager: from the
   template, from the MCP, later from an API key.
 - **A suggestion fills only an empty language.** It never replaces a name a person wrote.
 - **Matching existing tags and vendors** ignores case, surrounding spaces and a leading
   emoji like `‼️`, in either language. It never creates a duplicate. The person sees the
   matched and new rows before anything is written.
-- **Template items are generic** (milk, not one brand of milk). Every composition tag on a
+- **Template items are generic** (milk, not one brand of milk). Every nutrient on a
   template item must point to a source. No guesses.
 
 ## Rejected options
@@ -99,7 +178,11 @@ only if the app ever stores amounts per item (grams per 100 g), and nobody asked
 | An API key for an AI service, stored in the app, now | The owner wants each person to use their own Claude account. It stays as phase 4. |
 | AI names in local mode | Local mode is meant to work offline (answer 4). |
 | A suggestion overwrites a set name | A person's own name must win. The review list fills empty languages only. |
-| Composition as a new entity with amounts | No one needs amounts. Tags plus source links answer the questions asked. |
+| Composition as a new entity with amounts | No one needs amounts. (First round. In the second round nutrients DID become an entity, for the effects, but still without amounts.) |
+| Composition as a tag type (first round's choice) | Replaced by N1: with effects, a nutrient carries names, ids, links and directed effect links, more than a tag can hold. |
+| A personal "My food choices" tag type for the `‼️` marks | Replaced by the effect filter (Q12). |
+| A plain list of URLs for links | A vendor's online shop and store list are often on the same domain, so the kind cannot be read from the host (Q4). |
+| Stores with PRC funding in the template (for example Shopee) | Owner rule (Q4). A household adds such a store itself. |
 | Health claims ("anti-inflammatory") as tags | They are not facts about the food. The agent reasons from facts and cites the source. |
 | Keep `wikidataUrl` and add more URL fields | Each new source would need a new field. One list serves every source. |
 
@@ -121,4 +204,21 @@ only if the app ever stores amounts per item (grams per 100 g), and nobody asked
 | A probiotic needs a named strain with a shown benefit; a fermented food is not one by itself | ISAPP 2014 and 2021 | The tag is "Live cultures", with the Codex count for yoghurt (10^7 cfu/g) |
 | No legal level exists for polyphenols, lycopene, lutein, glucosinolates, biogenic amines or caffeine | none found | Rules for these are proposals, marked in the table |
 | The owner's `‼️` marks and the two carbohydrate judgment tags are not facts | – | Kept by default: the mark stays in the name; the two judgment tags move to a personal tag type. Nothing is deleted without the owner's choice |
+
+## Research for the second round (2026-12-10)
+
+Two research passes, read by the design (sections 6.6 and 10.4). The sources are listed there.
+
+| Finding | Effect on the design |
+|---|---|
+| 家樂福 Carrefour became 萬家福 / 樂家康 on 2026-07-01 (統一 group); 大潤發 RT-Mart became 大全聯 (PX Mart, 2022); 愛買 was NOT sold to PX Mart; Jasons became Mia C'bon; 頂好 went to Carrefour; OK mart belongs to 三商家購 since 2026-03-27 | The store list uses today's names. The old names are in the "left out" table with the reason |
+| Tencent held 17.6% of Sea Ltd (Shopee's parent) on 2025-03-31, with 0% voting power since 2022 (Sea Form 20-F) | Shopee left out, as the owner asked |
+| city'super's Hong Kong parent is 65% owned by a group led by China Resources (a PRC state-owned group) since 2021 | Left out by default; the owner decides |
+| Watsons (CK Hutchison, Hong Kong) and IKEA Taiwan (run by DFI Retail, Hong Kong based) have no mainland PRC owner found | The owner decides whether a Hong Kong owner counts (open question Q17) |
+| No official site found for 一之軒, 山崎麵包 Taiwan, 愛買, LOPIA Taiwan, 楓康 | Kept, with empty links until found. yamazaki.com.tw is another company |
+| No food claim on inflammation is authorised in the EU or in Taiwan | Every inflammation link is `review` or `mixed`, never `authorised` |
+| Taiwan's 健康食品 functions are approvals for one product, not for a nutrient (14 since 2025-07-03). The TW list of allowed sentences per nutrient is 附件二 of the 認定準則 (2024-05-08) | The TW citation for `authorised` is 附件二 |
+| Caffeine has no authorised claim (on hold; a version rejected by Reg. (EU) 2016/1411) | Caffeine → Alertness is `review` |
+| Reviews found no rise in inflammation markers from omega-6 or from red meat; polyphenol reviews disagree; food histamine is linked to intolerance reactions, not to inflammation markers | No inflammation link for omega-6 or animal protein (a line in the description instead). Polyphenol links are `mixed`. Histamine ↑ "Food intolerance reactions" |
+| A Cochrane review found fish oil "probably ineffective" for keeping Crohn's disease in remission | Written in the EPA and DHA link; the caution line says study results may not apply to one person |
 
