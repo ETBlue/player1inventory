@@ -74,7 +74,8 @@ function data(): ShoppingData {
       // Tags and links since catalog templates plan PR M1 (design 9.5).
       item('milk', ['costco'], {
         tagIds: ['tag_dairy'],
-        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
+        // A stored link with no kind: the answer reads it from the host.
+        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: null }],
       }),
       item('eggs', []),
       item('flour', ['costco'], {

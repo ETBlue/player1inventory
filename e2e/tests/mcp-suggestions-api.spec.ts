@@ -89,7 +89,7 @@ async function seed(gql: Gql) {
   const household = (await gql<{ household: Row }>(HOUSEHOLD)).household.id
   const tagType = (
     await gql<{ createTagType: Row }>(
-      `mutation { createTagType(name: "Food", names: [{ lang: "en", value: "Food" }], color: blue) { id } }`,
+      `mutation { createTagType(name: "Food", names: [{ lang: "en", value: "Food" }], color: "blue") { id } }`,
     )
   ).createTagType.id
   const tag = (

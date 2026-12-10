@@ -1,5 +1,5 @@
 import type { DocumentNode } from 'graphql'
-import { fromNamePairs, type LocalizedNames } from '@p1i/types'
+import { fromNamePairs, type LocalizedNames, linkKindOf } from '@p1i/types'
 
 // What the four MCP tools share (MCP plan PR 2b, task 2b.5; design
 // docs/global/mcp/2026-12-06-mcp-shopping-design.md, sections 9.4 and 9.5).
@@ -186,15 +186,19 @@ export interface ItemQueryRow extends UnitFields {
 /** An item's tags and links in a tool answer (catalog templates design 9.5). */
 export interface ItemTagsAndLinks {
   tagIds: string[]
-  /** Each link with its kind (`wikidata`, `fdc`, ...), or null when the host is not known. */
-  links: { url: string; kind: string | null }[]
+  /**
+   * Each link with its kind (`wikidata`, `fdc`, ...). A stored link may have no
+   * kind (the web reads it from the host), so a missing kind is read here with
+   * `linkKindOf`: `other` for a host it does not know.
+   */
+  links: { url: string; kind: string }[]
 }
 
 /** The tags and links of an item row; empty lists for a missing item. */
 export function tagsAndLinks(item: Pick<ItemQueryRow, 'tagIds' | 'links'> | undefined): ItemTagsAndLinks {
   return {
     tagIds: item?.tagIds ?? [],
-    links: (item?.links ?? []).map((link) => ({ url: link.url, kind: link.kind ?? null })),
+    links: (item?.links ?? []).map((link) => ({ url: link.url, kind: link.kind ?? linkKindOf(link.url) })),
   }
 }
 
