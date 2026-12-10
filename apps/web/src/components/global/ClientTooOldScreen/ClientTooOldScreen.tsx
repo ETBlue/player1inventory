@@ -40,8 +40,11 @@ export function ClientTooOldScreen({
     }
   }
 
+  // `fixed inset-0`, not a viewport height class: the screen replaces the
+  // whole page, `Layout` included, so there is no `main` size container to
+  // fill, and only `Layout` may use a viewport height (lib/pageHeightRule.test.ts).
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background-base px-4 py-12 text-center text-foreground-default">
+    <main className="fixed inset-0 flex flex-col overflow-y-auto items-center justify-center gap-4 bg-background-base px-4 py-12 text-center text-foreground-default">
       <RefreshCw aria-hidden="true" className="size-8 text-foreground-muted" />
       <h1
         ref={headingRef}
