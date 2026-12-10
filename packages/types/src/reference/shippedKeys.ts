@@ -1,0 +1,87 @@
+// Every built-in key ever shipped (catalog templates design 2026-12-10,
+// section 10.2.1). A key may be RETIRED (`retired` on its row), never removed
+// and never reused: item links and household versions point to it by key.
+// `reference.test.ts` fails when a key in these lists is missing from the
+// data. Add a new key here in the PR that adds its row; never delete a line.
+
+/** Shipped in REFERENCE_VERSION 1. */
+export const SHIPPED_NUTRIENT_KEYS: readonly string[] = [
+  'fatty-acids',
+  'omega-3',
+  'ala',
+  'epa-dha',
+  'omega-6',
+  'omega-9',
+  'protein',
+  'animal-protein',
+  'plant-protein',
+  'carbohydrates',
+  'dietary-fibre',
+  'vitamins',
+  'vitamin-a',
+  'vitamin-c',
+  'vitamin-e',
+  'minerals',
+  'calcium',
+  'iron',
+  'carotenoids',
+  'beta-carotene',
+  'lycopene',
+  'lutein-zeaxanthin',
+  'polyphenols',
+  'flavonoids',
+  'catechins',
+  'isoflavones',
+  'phenolic-acids',
+  'lignans',
+  'olive-oil-polyphenols',
+  'glucosinolates',
+  'biogenic-amines',
+  'histamine',
+  'tyramine',
+  'live-cultures',
+  'caffeine',
+]
+
+/** Shipped in REFERENCE_VERSION 1. */
+export const SHIPPED_EFFECT_KEYS: readonly string[] = [
+  'inflammation',
+  'bowel-regularity',
+  'blood-lipids',
+  'oxidative-stress',
+  'bones',
+  'tiredness',
+  'alertness',
+  'sleep',
+  'food-intolerance',
+  'lactose-digestion',
+]
+
+/** Shipped in REFERENCE_VERSION 1. */
+export const SHIPPED_NUTRIENT_EFFECT_KEYS: readonly string[] = [
+  'epa-dha>inflammation',
+  'olive-oil-polyphenols>inflammation',
+  'catechins>inflammation',
+  'isoflavones>inflammation',
+  'carotenoids>inflammation',
+  'vitamin-c>inflammation',
+  'dietary-fibre>inflammation',
+  'glucosinolates>inflammation',
+  'dietary-fibre>bowel-regularity',
+  'ala>blood-lipids',
+  'epa-dha>blood-lipids',
+  'omega-6>blood-lipids',
+  'omega-9>blood-lipids',
+  'dietary-fibre>blood-lipids',
+  'olive-oil-polyphenols>oxidative-stress',
+  'vitamin-c>oxidative-stress',
+  'vitamin-e>oxidative-stress',
+  'calcium>bones',
+  'protein>bones',
+  'iron>tiredness',
+  'vitamin-c>tiredness',
+  'caffeine>alertness',
+  'caffeine>sleep',
+  'histamine>food-intolerance',
+  'live-cultures>lactose-digestion',
+]
