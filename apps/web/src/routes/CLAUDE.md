@@ -543,7 +543,7 @@ Row 3 (search input, inside `CookingControlBar`, conditional; one 1px `SubrowLin
 ```
 - `+ Create` button (primary): shown when query is non-empty AND no exact recipe title match; opens `NewRecipeDialog` with the query as its initial name. After save the dialog navigates to `/settings/household/recipes/$id`
 - `× clear` button (neutral-ghost, icon): shown whenever query is non-empty (always alongside Create when both conditions apply)
-- Pressing Escape clears query (keeps row open); pressing Enter with no exact match opens the same dialog. A key pressed while an IME composes is left to the IME: no dialog, no clear (since 2026-12-09)
+- The field is `SearchInput` (since 2026-12-10, design guide *Patterns › Search*). Pressing Escape clears query (keeps row open); pressing Enter with no exact match opens the same dialog. A key pressed while an IME composes is left to the IME: no dialog, no clear (since 2026-12-09), and the list does not filter on the half-composed text (since 2026-12-10). Typing writes `?q=` with `replace: true` (since 2026-12-10; before, each letter added a history entry)
 
 **Search filtering:**
 - Recipe visible if title or any item name partially matches the query
