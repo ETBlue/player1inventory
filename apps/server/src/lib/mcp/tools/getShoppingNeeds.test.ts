@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemQueryRow, NoteQueryRow } from '../shared.js'
-import { type ShoppingData, shapeShoppingNeeds, type StockQueryRow } from './getShoppingNeeds.js'
+import { byEffectResult, effectsResult, nutrientsResult } from '../../../test/mcpEffectFixtures.js'
+import { referenceNamesOf } from '../nutrientShapes.js'
+import type { EffectMatchRow, ItemsByEffectRow } from './getItemsByEffect.js'
+import { applyEffectPicks, type ShoppingData, shapeShoppingNeeds, type StockQueryRow } from './getShoppingNeeds.js'
 
 // `get_shopping_needs` (MCP plan PR 2b, task 2b.5; design 9.5).
 //
@@ -76,6 +79,12 @@ function data(): ShoppingData {
         tagIds: ['tag_dairy'],
         // A stored link with no kind: the answer reads it from the host.
         links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: null }],
+        // Nutrients since catalog templates plan PR N1d: the declined row is
+        // never listed, and a link with no kind gets one.
+        nutrients: [
+          { nutrientRef: 'b:calcium', level: 'high', amount: 120, unit: 'mg', basis: '100mL', links: [{ url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients', kind: null }] },
+          { nutrientRef: 'b:iron', level: 'declined', amount: null, unit: null, basis: null, links: [] },
+        ],
       }),
       item('eggs', []),
       item('flour', ['costco'], {
@@ -148,6 +157,9 @@ describe('get_shopping_needs, without vendorId', () => {
       description: null,
       tagIds: ['tag_dairy'],
       links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
+      nutrients: [
+        { nutrientRef: 'b:calcium', level: 'high', amount: 120, unit: 'mg', basis: '100mL', links: [{ url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients', kind: 'fooddata-central' }] },
+      ],
       status: 'below_refill',
       onHand: 0,
       refillThreshold: 1,
@@ -391,5 +403,51 @@ describe('get_shopping_needs notes and descriptions', () => {
     expect(answer.cartNote).not.toBeNull()
     expect(empty.cartNote).toBeNull()
     expect(empty.locationNote).toBeNull()
+  })
+})
+
+// ── With `effects` (catalog templates plan PR N1d, design 10.14) ──
+//
+// The server's groups (as `itemsByEffect` answers them): milk and tea are
+// `main`, flour and eggs `bothWays`, rice matches no pick. The tool must
+// keep those groups as they are, in every list.
+
+function effectGroups(): ItemsByEffectRow {
+  const [salmon, mix] = [byEffectResult().main[0], byEffectResult().bothWays[0]]
+  if (!salmon || !mix) throw new Error('fixture')
+  const as = (row: EffectMatchRow, id: string): EffectMatchRow => ({ ...row, item: { ...row.item, id } })
+  return { ...byEffectResult(), main: [as(salmon, 'milk'), as(salmon, 'tea')], bothWays: [as(mix, 'flour'), as(mix, 'eggs')] }
+}
+const EFFECT_PICKS = [{ effectRef: 'b:inflammation', direction: 'lowers' as const }]
+const NAMES = referenceNamesOf(nutrientsResult().nutrients, effectsResult().effects)
+
+describe('get_shopping_needs with effects', () => {
+  it('keeps the needs of main items, and lists the "both ways" needs apart with both sides named', () => {
+    const answer = applyEffectPicks(shapeShoppingNeeds(data(), {}, NOW), effectGroups(), NAMES, EFFECT_PICKS)
+    if (!('needs' in answer)) throw new Error('expected the needs answer')
+    expect(answer.needs.map((n) => n.itemId)).toEqual(['milk'])
+    expect(answer.bothWays.map((n) => n.itemId).sort()).toEqual(['eggs', 'flour'])
+    const flour = answer.bothWays.find((n) => n.itemId === 'flour')
+    expect(flour?.status).toBe('below_refill')
+    expect(flour?.effects[0]?.lowers.map((l) => l.nutrient.names.en)).toEqual(['Fish oil'])
+    expect(flour?.effects[0]?.raises.map((l) => l.nutrient.names.en)).toEqual(['Histamine'])
+    expect(answer.needs[0]?.effects[0]?.raises).toEqual([])
+    // rice is low but matches no pick
+    expect(answer.leftOutByEffects).toBe(1)
+    expect(answer.effectPicks).toEqual([
+      { effectRef: 'b:inflammation', effectNames: { en: 'Inflammatory markers', tw: '發炎指標' }, direction: 'lowers', minEvidence: null },
+    ])
+  })
+
+  it('with vendorId, splits each of the three groups the same way', () => {
+    const answer = applyEffectPicks(shapeShoppingNeeds(data(), { vendorId: 'costco' }, NOW), effectGroups(), NAMES, EFFECT_PICKS)
+    if ('needs' in answer) throw new Error('expected the vendor answer')
+    expect(answer.inThisCart.map((n) => n.itemId)).toEqual(['tea'])
+    expect(answer.lowSoldHereNotInCart.map((n) => n.itemId)).toEqual(['milk'])
+    expect(answer.lowNoVendorSet).toEqual([])
+    expect(answer.bothWays.inThisCart).toEqual([])
+    expect(answer.bothWays.lowSoldHereNotInCart.map((n) => n.itemId)).toEqual(['flour'])
+    expect(answer.bothWays.lowNoVendorSet.map((n) => n.itemId)).toEqual(['eggs'])
+    expect(answer.leftOutByEffects).toBe(0)
   })
 })

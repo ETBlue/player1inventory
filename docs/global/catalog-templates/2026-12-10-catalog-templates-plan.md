@@ -42,13 +42,13 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | merged (#605), not deployed |
 | G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | merged (#606), not deployed |
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | merged (#607), not deployed |
-| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
+| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | PR open |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
-| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | PR open |
+| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | merged (#608), not deployed |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
@@ -445,19 +445,41 @@ Notes for PR N1d and N2:
 
 Design 10.2.5, 10.14.
 
-- [ ] **N1d.1 Documents.** `lib/mcp/documents.ts`: `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT`;
+- [x] **N1d.1 Documents.** `lib/mcp/documents.ts`: `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT`;
   item answers add `nutrients`. `readOnly.test.ts` covers them.
-- [ ] **N1d.2 Tools.** `lib/mcp/tools/listNutrients.ts`, `listEffects.ts`,
+- [x] **N1d.2 Tools.** `lib/mcp/tools/listNutrients.ts`, `listEffects.ts`,
   `getItemsByEffect.ts` (answers `main`, `bothWays`, counts, `hiddenCount`), and the
   `effects` argument of `getShoppingNeeds.ts` (the `bothWays` needs in a separate list). Each
   through `runQuery`. Tests beside each tool (`apps/server/src/test/mcpRpc.ts`). Mutation:
   merge `bothWays` into `main` in the tool → red.
-- [ ] **N1d.3 Instructions.** `SERVER_INSTRUCTIONS` (`lib/mcp/server.ts`) gets the lines of
+- [x] **N1d.3 Instructions.** `SERVER_INSTRUCTIONS` (`lib/mcp/server.ts`) gets the lines of
   design 10.14; `server.test.ts` checks each sentence. Mutation: drop the "not medical
   advice" sentence → red.
-- [ ] **N1d.4 Guide.** `apps/design/src/content/docs/guides/mcp.mdx`: the new tools.
+- [x] **N1d.4 Guide.** `apps/design/src/content/docs/guides/mcp.mdx`: the new tools.
 - E2E: `e2e/tests/mcp-shopping-api.spec.ts` (cloud) with new cases for the three tools.
 - Gate: full (the design guide build too).
+
+**As built (PR N1d, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| (not in the plan) | `Item.nutrients` reads every item of one list in ONE query (`lib/itemNutrientBatch.ts`, `requestCache.itemNutrientBatch`). The item answers select `nutrients` on EVERY item of the household; one read per item would be one query per item. No answer is kept after its batch, so a later field of a mutation reads fresh rows |
+| design 10.14 `get_items_by_effect` "the counts per level of `main`, the count of `bothWays` and `hiddenCount`" | one `counts` object: `mainByLevel` (a map, not the GraphQL list), `bothWays`, `hidden`; with `lowStockOnly` also `notLow`, and `mainByLevel` and `bothWays` counted again from what is kept (the server counted every match) |
+| design 10.14 `lowStockOnly` | needs a location: with no `locationId` it reads the default location (rule M10), like the other tools. It keeps only items with a stock row there whose status is not `ok`, in BOTH groups |
+| design 10.14 `get_shopping_needs` "the `bothWays` items in a separate list" | `bothWays` has the shape of the answer: a list without `vendorId`, the three vendor groups with it. Each kept line gets `effects` (the picks that matched, both sides named). Also `effectPicks` (the picks with effect names) and `leftOutByEffects` (lines no pick matched) |
+| design 10.7 `description: String` | in the MCP answers a text is `{ en, tw }` for built-in text, one string for text the household wrote, `null` for none (`textOf` in `lib/mcp/nutrientShapes.ts`); the GraphQL field is a `ReferenceText` list (as built in N1b) |
+| (not in the design) | an effect ref the household does not have is a tool error ("No effect has the ref … Use a "ref" from list_effects."). The `itemsByEffect` query itself answers "nothing matches" for it, which an agent could read as "no item helps" |
+| (not in the plan) | `readOnly.test.ts` validates every document against the schema. `runQuery` validates at call time, so before this a typo failed only when a tool ran |
+| N1d.2 "tests beside each tool" | `list_effects` is tested in `listNutrients.test.ts` (one fixture for both); the fixture is `src/test/mcpEffectFixtures.ts`. Shared shapes are in `lib/mcp/nutrientShapes.ts` |
+| E2E: `mcp-shopping-api.spec.ts` | test 6 there. `account-tokens.spec.ts` pins the tool names too, so it was updated (ten tools) |
+| (extra task of the main session) | `scripts/verify-migration.ts` gets `assertNameSuggestions` for M1's migration, and the exact `ActivityAction` list now has 23 values (`NAMES_FILLED`). Not run in this PR: only the main session runs `verify:migration` |
+
+Notes for PR N2:
+
+- `Item.nutrients` can now be selected on a list (one query per list). The web documents may
+  select it instead of a new batch read.
+- The MCP reads `NUTRIENTS`, `EFFECTS` and `ITEMS_BY_EFFECT` only through `runQuery`; nothing
+  in `QUERIES_BY_KIND` changes for the MCP.
 
 ## PR L2 — links, web (release B)
 

@@ -31,12 +31,13 @@ export const LOCATION_NOTES = parse(`query McpLocationNotes($locationId: ID!) {
 }`)
 
 /**
- * The items of the household: names, description, units and the stock
- * settings. `tagIds` and `links` since catalog templates plan PR M1 (design
- * 9.5), so an agent can read an item's tags and its sources.
+ * The fields of an item every item answer reads: names, description, units
+ * and the stock settings. `tagIds` and `links` since catalog templates plan
+ * PR M1 (design 9.5), so an agent can read an item's tags and its sources.
+ * `nutrients` since plan PR N1d (design 10.14): the item's nutrient links
+ * (`Item.nutrients` reads every item of a list in one query).
  */
-export const ITEMS = parse(`query McpItems {
-  items {
+const ITEM_FIELDS = `
     id
     ${NAMES}
     description
@@ -49,6 +50,11 @@ export const ITEMS = parse(`query McpItems {
     amountPerPackage
     targetUnit
     consumeAmount
+    nutrients { nutrientRef level amount unit basis links { url kind } }`
+
+/** The items of the household. */
+export const ITEMS = parse(`query McpItems {
+  items {${ITEM_FIELDS}
   }
 }`)
 
@@ -61,9 +67,7 @@ export const CARTS = parse(`query McpCarts {
   allCartItems { id cartId itemId quantity addedAt updatedAt addedBy { ${PERSON} } }
 }`)
 
-/** The stock rows of one location. */
-export const ITEM_STOCKS = parse(`query McpItemStocks($locationId: ID!) {
-  itemStocks(locationId: $locationId) {
+const STOCK_FIELDS = `
     id
     itemId
     targetQuantity
@@ -71,7 +75,11 @@ export const ITEM_STOCKS = parse(`query McpItemStocks($locationId: ID!) {
     packedQuantity
     unpackedQuantity
     isActive
-    lastCheckedAt
+    lastCheckedAt`
+
+/** The stock rows of one location. */
+export const ITEM_STOCKS = parse(`query McpItemStocks($locationId: ID!) {
+  itemStocks(locationId: $locationId) {${STOCK_FIELDS}
   }
 }`)
 
@@ -100,4 +108,80 @@ export const CATALOG_NAMES = parse(`query McpCatalogNames {
   nutrients { ref origin ${NAMES} }
   effects { ref origin ${NAMES} }
   nameSuggestions { kind targetId field lang }
+}`)
+
+// ── Nutrients and effects (catalog templates plan PR N1d; design 10.2.5,
+// 10.11 and 10.14). Each read asks household role `member` (the resolver's
+// own check); `itemsByEffect` with a `locationId` also asks `viewer` there.
+
+const TEXT = 'lang value'
+const LINK = 'url kind'
+const LIMIT = `type unit measure per100g per100mL per100kcal kcalRule text { ${TEXT} } source proposal`
+const LIMITS = `contains { ${LIMIT} } high { ${LIMIT} }`
+const RETIRED = `retired { since reason { ${TEXT} } links { ${LINK} } }`
+/** A nutrient -> effect link, with its built-in value when a household version is in force. */
+const NUTRIENT_EFFECT = `
+  ref origin nutrientRef effectRef direction evidence hidden retired
+  links { ${LINK} } description { ${TEXT} }
+  builtIn { rev direction evidence description { ${TEXT} } links { ${LINK} } }
+  builtInChangedSince`
+
+/**
+ * Every nutrient (built-in rows, household versions and own rows, merged by
+ * the server) with its effect links, and the version of the built-in data.
+ */
+export const NUTRIENTS = parse(`query McpNutrients {
+  referenceVersion
+  nutrients {
+    ref origin ${NAMES} description { ${TEXT} } parentRef
+    standardIds { infoods fdc }
+    limits { ${LIMITS} }
+    links { ${LINK} }
+    ${RETIRED}
+    builtIn { rev ${NAMES} description { ${TEXT} } limits { ${LIMITS} } links { ${LINK} } }
+    builtInChangedSince
+    effects {${NUTRIENT_EFFECT}
+    }
+  }
+}`)
+
+/** Every effect, merged the same way. */
+export const EFFECTS = parse(`query McpEffects {
+  effects {
+    ref origin ${NAMES} description { ${TEXT} }
+    links { ${LINK} }
+    ${RETIRED}
+    builtIn { rev ${NAMES} description { ${TEXT} } links { ${LINK} } }
+    builtInChangedSince
+  }
+}`)
+
+/**
+ * The items sorted by effect picks (`get_items_by_effect`,
+ * `get_shopping_needs` with `effects`). The server sorts them with
+ * `effectGroupsOf` (`@p1i/types`), the same function the web uses: `main`,
+ * `bothWays`, the counts. A tool never sorts them again.
+ */
+export const ITEMS_BY_EFFECT = parse(`query McpItemsByEffect($picks: [EffectPick!]!, $locationId: ID) {
+  itemsByEffect(picks: $picks, locationId: $locationId) {
+    main { ...McpEffectMatch }
+    bothWays { ...McpEffectMatch }
+    mainCountsByLevel { level count }
+    hiddenCount
+  }
+}
+fragment McpEffectMatch on ItemEffectMatch {
+  item {${ITEM_FIELDS}
+  }
+  strongestEvidence
+  matches {
+    effectRef
+    direction
+    lowers { viaRefs link {${NUTRIENT_EFFECT}
+    } }
+    raises { viaRefs link {${NUTRIENT_EFFECT}
+    } }
+  }
+  stock {${STOCK_FIELDS}
+  }
 }`)

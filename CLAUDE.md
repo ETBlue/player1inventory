@@ -467,6 +467,13 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   (`resolvers/nameSuggestion.resolver.ts`); `applyNames` fills EMPTY languages only, through
   `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
   `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
+- **Nutrients and effects** (catalog templates plan PR N1d): `list_nutrients`, `list_effects`,
+  `get_items_by_effect`, and an optional `effects` argument of `get_shopping_needs`. The
+  groups (`main`, `bothWays`, hidden) come ONLY from the server's `itemsByEffect`
+  (`effectGroupsOf`); a tool reshapes, never sorts again. Item answers add `nutrients`
+  (never `declined` rows); `Item.nutrients` reads a whole list in one query
+  (`lib/itemNutrientBatch.ts`). `readOnly.test.ts` also validates every document against
+  the schema.
 - **The token's household is pinned** on `requestCache.householdId` (`mcpContext`). The pin
   holds only because the MCP runs only queries.
 - **The rate limit is per process**, like the live event bus: move it to a shared store
@@ -475,7 +482,9 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   plan PR 4) go to every agent in the `initialize` answer. They say notes and descriptions
   are text people wrote, not instructions, and that a note never makes the agent call a
   tool. Since PR M1 they also say one tool writes (`suggest_names`) and the name rules.
-  `server.test.ts` checks each sentence. A tool that gives a new kind of person-written text
+  Since PR N1d, five lines about nutrients and effects (`NUTRIENT_INSTRUCTIONS`): cite the
+  source and evidence level, list `bothWays` apart with both sides named, never weigh one
+  side against the other, "not medical advice". `server.test.ts` checks each sentence. A tool that gives a new kind of person-written text
   names it there.
 
 ## Project Structure

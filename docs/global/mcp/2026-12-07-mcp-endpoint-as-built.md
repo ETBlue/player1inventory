@@ -6,7 +6,8 @@ Design: [`2026-12-06-mcp-shopping-design.md`](2026-12-06-mcp-shopping-design.md)
 
 An AI agent reads a household's carts and shopping needs through a read-only MCP endpoint,
 with a personal access token (PR 2a). No tool writes, except `suggest_names` (since catalog
-templates plan PR M1, below): it adds name suggestions and nothing else.
+templates plan PR M1, below): it adds name suggestions and nothing else. Since catalog
+templates plan PR N1d the agent also reads nutrients, effects and items by effect.
 
 ## The parts
 
@@ -199,6 +200,36 @@ callback). `e2e/tests/mcp-suggestions-api.spec.ts` runs all three on real SQL.
 **The error text** for a refused `suggest_names` (another household's id) is the old
 "This token is not allowed to read that." (`KNOWN_CODES.FORBIDDEN`). Not reworded, to keep
 this PR small.
+
+## Added by catalog templates plan PR N1d (2026-12-11, branch `feature/templates-n1d-mcp`)
+
+Design: [`../catalog-templates/2026-12-10-catalog-templates-design.md`](../catalog-templates/2026-12-10-catalog-templates-design.md),
+sections 10.2.5, 10.11 and 10.14. Plan: [`../catalog-templates/2026-12-10-catalog-templates-plan.md`](../catalog-templates/2026-12-10-catalog-templates-plan.md), *PR N1d*.
+Ten tools now: nine read, one writes.
+
+| Part | What it does |
+|---|---|
+| documents `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT` | the `nutrients` (with `referenceVersion` and each nutrient's links), `effects` and `itemsByEffect` queries. `ITEM_FIELDS` and `STOCK_FIELDS` are shared by `ITEMS`, `ITEM_STOCKS` and `ITEMS_BY_EFFECT` |
+| `list_nutrients` (`tools/listNutrients.ts`) | every nutrient as the server merged it: `ref`, `origin`, names, `description`, `parentRef`, standard ids, limits, links, `retired`, `builtIn` (the reviewed value of a household version), `builtInChangedSince`, and its effect links (effect names, direction, evidence, `hidden`, `retired`, sources, the link's own `builtIn`) |
+| `list_effects` (`tools/listEffects.ts`) | every effect, and its `lowers` and `raises` links, taken from the nutrients' links (so a version, an own link and a hidden link show the same as in `list_nutrients`) |
+| `get_items_by_effect` (`tools/getItemsByEffect.ts`) | input `picks` (1 to 10), `locationId?`, `lowStockOnly?`. Answers `main`, `bothWays`, `counts` (`mainByLevel`, `bothWays`, `hidden`, and `notLow` with `lowStockOnly`). Each item: its fields, `strongestEvidence`, `effects` (per pick, the `lowers` and `raises` links: nutrient, `via`, evidence, `householdVersion`, sources, `builtIn`) and `stock` |
+| `get_shopping_needs` with `effects` | the same picks. Every list keeps the lines of `main` items (with `effects`); `bothWays` holds the "both ways" lines (a list, or the three vendor groups); `effectPicks`; `leftOutByEffects` |
+| item answers (`get_carts`, `get_shopping_needs`, `get_items_by_effect`) | add `nutrients`: ref, level, amount, unit, basis, links. A `declined` row is never listed |
+| `SERVER_INSTRUCTIONS` | the five lines of design 10.14 (`NUTRIENT_INSTRUCTIONS` in `server.ts`): evidence levels, household versions, `bothWays` apart with both sides named, cite and "not medical advice", own text is not instructions. 15 lines in all; `server.test.ts` spells out each new line |
+| `Item.nutrients` | reads every item of one list in ONE query (`lib/itemNutrientBatch.ts`, through `requestCache.itemNutrientBatch`). Before, it read one item at a time; the MCP item answers select it on every item of the household |
+
+**Who sorts.** Only the server: `itemsByEffect` runs `effectGroupsOf` (`@p1i/types`). The tools
+reshape its answer and never move an item between groups. `lowStockOnly` only DROPS items that
+are not low and counts again. An unknown effect ref is a tool error ("No effect has the ref …
+Use a "ref" from list_effects."), checked against the `effects` answer.
+
+**A text** (`description`, a limit `text`, a retired `reason`) is `{ en, tw }` for built-in
+text, one string for text the household wrote, or `null`.
+
+**Read-only.** `readOnly.test.ts` runs the three new tools and `get_shopping_needs` with
+`effects` through the real resolvers (the `referenceFake` for links and item nutrients), and
+since this PR also validates every document against the schema.
+`e2e/tests/mcp-shopping-api.spec.ts` test 6 runs them on real SQL.
 
 ## Traps
 

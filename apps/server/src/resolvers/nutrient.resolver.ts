@@ -31,6 +31,7 @@ import { forbidden, locationIdsWithRole, requireCatalogRole } from '../lib/authz
 import { namePairsOf } from '../lib/catalogNames.js'
 import { storedLinksOf } from '../lib/links.js'
 import { prisma } from '../lib/prisma.js'
+import { itemNutrientRowsOf } from '../lib/itemNutrientBatch.js'
 import { householdReference } from '../lib/reference.js'
 import type {
   Effect,
@@ -266,21 +267,11 @@ export const nutrientResolvers: Resolvers = {
 
   Item: {
     // The item was read by a query that checked the role and the household,
-    // so its own rows are read by its id. One read per item: no web query
-    // selects this yet (plan PR N2 decides whether a list needs a batch).
-    nutrients: async (item): Promise<ItemNutrient[]> => {
-      const rows = await prisma.itemNutrient.findMany({
-        where: { itemId: item.id },
-        select: {
-          nutrientKey: true,
-          nutrientId: true,
-          level: true,
-          amount: true,
-          unit: true,
-          basis: true,
-          links: true,
-        },
-      })
+    // so its own rows are read by its id. The rows of every item in one list
+    // are read in ONE query (`itemNutrientRowsOf`, plan PR N1d): the MCP
+    // item answers select this field on every item of the household.
+    nutrients: async (item, _, ctx): Promise<ItemNutrient[]> => {
+      const rows = await itemNutrientRowsOf(ctx, item.id)
       return rows.flatMap((row) => {
         const nutrientRef = itemNutrientRef(row)
         if (!nutrientRef) return []
