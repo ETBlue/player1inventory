@@ -51,11 +51,19 @@ async function countLoads(page: Page) {
   }, LOADS_KEY)
 }
 
-function loads(page: Page) {
-  return page.evaluate(
-    (key) => Number(sessionStorage.getItem(key) ?? '0'),
-    LOADS_KEY,
-  )
+/**
+ * The page-load count, or -1 while a reload is between two documents (the
+ * old document is gone, so `evaluate` throws; `expect.poll` tries again).
+ */
+async function loads(page: Page) {
+  try {
+    return await page.evaluate(
+      (key) => Number(sessionStorage.getItem(key) ?? '0'),
+      LOADS_KEY,
+    )
+  } catch {
+    return -1
+  }
 }
 
 /** Every `/graphql` HTTP request of the page says level 0, like an old web. */
@@ -132,10 +140,12 @@ test('server refuses a request below the minimum with CLIENT_TOO_OLD, before it 
       },
       data: { query },
     })
-    expect(response.status()).toBe(200)
-    return (await response.json()) as {
-      data?: unknown
-      errors?: { extensions?: { code?: string } }[]
+    return {
+      status: response.status(),
+      ...((await response.json()) as {
+        data?: unknown
+        errors?: { extensions?: { code?: string } }[]
+      }),
     }
   }
 
@@ -143,17 +153,22 @@ test('server refuses a request below the minimum with CLIENT_TOO_OLD, before it 
   for (const level of [undefined, '0']) {
     const answer = await send(OLD_QUERY, level)
     expect(answer.errors?.[0]?.extensions?.code).toBe(CLIENT_TOO_OLD)
+    // 200, so Apollo Client reads it as a GraphQL error (design D4)
+    expect(answer.status).toBe(200)
   }
 
   // The web's level, with a field the schema does not have: a validation
-  // error, not CLIENT_TOO_OLD (a negative control for the level check)
+  // error (HTTP 400), not CLIENT_TOO_OLD (a negative control for the level
+  // check)
   const invalid = await send(OLD_QUERY, String(CLIENT_API_LEVEL))
   expect(invalid.errors?.[0]?.extensions?.code).toBe(
     'GRAPHQL_VALIDATION_FAILED',
   )
+  expect(invalid.status).toBe(400)
 
   // The web's level with a valid query: data
   const ok = await send(NEW_QUERY, String(CLIENT_API_LEVEL))
+  expect(ok.status).toBe(200)
   expect(ok.errors).toBeUndefined()
   expect(ok.data).toEqual({ items: [] })
 })
