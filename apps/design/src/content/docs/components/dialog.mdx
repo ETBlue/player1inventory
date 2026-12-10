@@ -14,6 +14,24 @@ Both footers are one row, `flex justify-between gap-2`. The rules below put
 every button in the same place in every dialog. They come from an audit of 45
 dialog states (41 footers) in `apps/web/src` on 2026-12-09.
 
+## A change to the whole app opens a dialog
+
+An action that changes the context of the whole app opens a dialog, never a menu
+in place. This holds on every screen size, phone and desktop. Today the one such
+action is **Switch to…**, which moves the person into another household (owner
+request, 2026-12-10).
+
+| Why | How |
+|---|---|
+| A menu that opens in place is easy to open by accident on a phone. One more stray tap on a row then moves the person into another household, and the page loads again. | The trigger opens a dialog. The dialog dims the page, so the person sees that something big is about to happen. |
+| A tap on a row should not do the change. | The rows are radio buttons. A tap only picks a row. The main action (**Switch**, on the right) does the change. It is off while the current choice is picked. **Cancel** is on the left. |
+| The person must see where they are now. | The current choice starts checked and is marked **Current** in words, not only by the radio. |
+
+The same layout on a phone and on a desktop keeps the app the same everywhere.
+Focus goes to the checked row when the dialog opens, so the arrow keys move the
+pick at once. Other actions of the dialog (**Create new**) go under the list, not
+in the footer.
+
 ## Where the buttons go
 
 | Rule | Detail |

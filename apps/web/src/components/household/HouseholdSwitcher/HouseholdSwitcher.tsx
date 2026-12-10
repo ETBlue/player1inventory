@@ -36,8 +36,8 @@ interface HouseholdSwitcherProps {
  * **Why a dialog, and not a menu.** Switching the household changes the
  * whole app. A menu that opens in place was easy to open by accident on a
  * phone (owner request 2026-12-10). So the trigger opens a dialog, on every
- * screen size (design guide, *Patterns › Forms*, *A choice that changes the
- * whole app*).
+ * screen size (design guide, *Components › Dialog*, *A change to the whole
+ * app opens a dialog*).
  *
  * **Pick, then Switch.** The dialog lists the households as radio buttons:
  * the name as stored (no `capitalize`; a long name wraps), the person's role,
