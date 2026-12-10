@@ -38,7 +38,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
 | A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | 🔲 |
-| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | 🔲 |
+| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | PR open |
 | G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | 🔲 |
 | G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
@@ -203,28 +203,28 @@ Design 5.1 to 5.3, step S1.
 
 Design 10.2 to 10.5, 10.11. No server or web code reads it yet.
 
-- [ ] **N1a.1 Types.** `packages/types/src/reference/types.ts`: `BuiltInNutrient`,
+- [x] **N1a.1 Types.** `packages/types/src/reference/types.ts`: `BuiltInNutrient`,
   `BuiltInEffect`, `BuiltInNutrientEffect`, `NutrientLimits`, `EvidenceLevel`,
   `ReferenceKind`, refs (`b:<key>`, `h:<id>`) with `parseRef` / `refOf`.
   Test `refs.test.ts`. Mutation: let `parseRef` accept `x:1` → red.
-- [ ] **N1a.2 The data.** `reference/nutrients.ts` (34 nutrients, design 10.3.3, with limits
+- [x] **N1a.2 The data.** `reference/nutrients.ts` (34 nutrients, design 10.3.3, with limits
   from 10.3.5 and descriptions in EN and TW), `reference/effects.ts` (10 effects, 10.4.3,
   with "Inflammatory markers" / 「發炎指標」), `reference/nutrientEffects.ts` (25 links,
   10.4.4), `NUTRIENT_ALIASES` (10.8), `REFERENCE_VERSION = 1`. Check the TFDA table 4 numbers
   against the final 2024-02-19 text (design 10.3.2) and the † INFOODS ids; write what was
   checked in the PR.
-- [ ] **N1a.3 Content test.** `reference/reference.test.ts`: unique keys; a frozen list of
+- [x] **N1a.3 Content test.** `reference/reference.test.ts`: unique keys; a frozen list of
   every key ever shipped (`reference/shippedKeys.ts`; a key may be retired, never removed);
   every row has at least one link; every `parentKey`, `nutrientKey`, `effectKey` exists; a
   hash per row is pinned, and the test fails when the content changed but `rev` did not;
   no link to `inflammation` has evidence `authorised` (design 10.4.1). Mutations: remove a
   key from the data → red; change a description without a `rev` bump → red.
-- [ ] **N1a.4 `effectiveReference`.** `reference/effective.ts` (design 10.2.1): built-in +
+- [x] **N1a.4 `effectiveReference`.** `reference/effective.ts` (design 10.2.1): built-in +
   overrides + own rows → the value in force, `origin`, the built-in value, and
   `builtInChangedSince`. Test `effective.test.ts`. Mutations: ignore an override → red;
   compare `rev >= baseRev` instead of `>` → the "same rev" case is red; let a household
   version keep the built-in evidence level → red (it must be `household`).
-- [ ] **N1a.5 `effectsOfItem` and `effectGroupsOf`.** `packages/types/src/effects.ts`
+- [x] **N1a.5 `effectsOfItem` and `effectGroupsOf`.** `packages/types/src/effects.ts`
   (design 10.11.1, 10.11.2): the group rule goes down only; `declined` and hidden and retired
   links never count; `minEvidence` on both directions; three groups (`main`, `bothWays`,
   hidden) per pick; OR across picks; an item is listed once; counts per strongest level.
@@ -234,10 +234,21 @@ Design 10.2 to 10.5, 10.11. No server or web code reads it yet.
   item in `main`; hide a "both ways" item; apply `minEvidence` to the lowering side only;
   count a `declined` link; list an item twice under two picks; count the strongest level as
   the weakest.
-- [ ] **N1a.6 `nutrientSuggestion`.** `packages/types/src/nutrientLimits.ts` (design 10.3.5).
+- [x] **N1a.6 `nutrientSuggestion`.** `packages/types/src/nutrientLimits.ts` (design 10.3.5).
   Test: above "high" gives `high`; between gives `contains`; below gives nothing; a text rule
   gives nothing. Mutation: ignore the "high in" limit → red.
 - Gate: full (touches `packages/**`). No E2E.
+- **Done in N1a (notes for the next PRs).**
+  - The tests of `packages/types` run from the server: `apps/server/src/lib/reference/*.test.ts`
+    (the package has no test runner). The row hash pins are in `referencePins.ts` beside the
+    content test; print new pins with `P1I_PRINT_REFERENCE_PINS=1`.
+  - 35 nutrients, not 34: the design table has 35 rows (8 groups, 24 under them, 3 on their own).
+  - TW table 4 is no longer the "source of" level in the final 2024-02-19 text. It is the amount a
+    package needs to state the nutrient's body function (point 4(4)). The numbers did not change.
+  - The link type is `ReferenceLink` (`{ url, kind? }`), the same structure as L1's `Link`. N1b
+    may switch to `Link` once both are merged.
+  - `standardIds.infoods` is a list (some nutrients have two tagnames). Five tagnames that no FAO
+    file holds are in `standardIds.infoodsUnverified`.
 
 ## PR N1b — household models and reads (release G)
 
@@ -649,7 +660,7 @@ Design 10.11, 10.12.
 | The phase 1 cloud path needs no server change (design 7.3) | `bulkCreateItems` and `bulkCreateVendors` accept `links` after L1, and `bulkCreateItemStocks` takes the template's target and refill | add the optional input field in a server PR first |
 | `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second |
 | Five imports for one "Add" is acceptable (design 7.3) | count the activity rows and live events in T2's E2E | propose one `addFromTemplate` mutation to the owner |
-| TFDA table 4 numbers come from the draft (design 10.3.2) | the final 2024-02-19 text, in N1a.2 | fix the data and say so in the PR |
+| TFDA table 4 numbers come from the draft (design 10.3.2) | the final 2024-02-19 text, in N1a.2 | fix the data and say so in the PR. **Checked in N1a (2026-12-10):** the numbers match; the MEANING of table 4 changed (no "source of" claim any more; it is the level to state a body function). The descriptions say so |
 | The data in `packages/types` is under 30 KB (design 10.2.1) | measure the reference chunk in N2 | load it lazily in the web, as the template |
 
 ## Questions for the owner (new with this plan)
