@@ -34,11 +34,15 @@ export function activityEntry(
 const mia = { targetName: 'mia', targetIsMe: false, targetDeleted: false }
 
 /**
- * One row of each of the 19 actions (decision T51), newest first, an hour
+ * One row of each of the 22 actions (decision T51, plus the three of
+ * catalog templates plan PR N1c), newest first, an hour
  * apart. Names and location names are as a person typed them.
  */
 export function everyActivityAction(): ActivityEntry[] {
   const rows: [ActivityAction, Partial<ActivityEntry>][] = [
+    ['NUTRIENTS_CONVERTED', { actorName: 'Mona' }],
+    ['REFERENCE_RESTORED', { actorName: 'Mona' }],
+    ['REFERENCE_OVERRIDDEN', { actorName: 'Mona' }],
     ['ACCOUNT_DELETED', { actorName: 'Ben', actorDeleted: true }],
     ['HANDOVER_STARTED', { actorName: 'Ben', actorDeleted: true }],
     ['OWNERSHIP_ACCEPTED', { actorName: 'Mona' }],

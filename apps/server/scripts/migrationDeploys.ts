@@ -125,6 +125,7 @@ export const MIGRATION_DEPLOYS = [
       '20261213000000_drop_item_note',
       '20261214000000_add_links',
       '20261215000000_add_reference_models',
+      '20261216000000_add_reference_activity',
     ],
   },
 ] as const

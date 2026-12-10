@@ -930,7 +930,8 @@ const BUILT_IN_KEYS: Record<ReferenceKind, ReadonlySet<string>> = {
  *
  * A retired key passes: a retired row stays in the data, and the rows that
  * point to it still read (design 10.2.1). It is not a role check: the
- * mutation checks the role first. No caller yet: plan PR N1c's writers use it.
+ * mutation checks the role first. Called by the writers of plan PR N1c-1
+ * (resolvers/reference.resolver.ts).
  */
 export function requireReferenceKeys(kind: ReferenceKind, keys: readonly string[]): void {
   const known = BUILT_IN_KEYS[kind]

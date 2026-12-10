@@ -113,6 +113,15 @@ const EVERY_ACTION: [ActivityEntry, string][] = [
     entry('a19', 'ACCOUNT_DELETED', { actorDeleted: true }),
     "Olive (deleted account)'s account was deleted",
   ],
+  [
+    entry('a20', 'REFERENCE_OVERRIDDEN'),
+    'Olive saved a household version of a built-in nutrient or effect',
+  ],
+  [
+    entry('a21', 'REFERENCE_RESTORED'),
+    'Olive restored a built-in nutrient or effect',
+  ],
+  [entry('a22', 'NUTRIENTS_CONVERTED'), 'Olive turned tags into nutrients'],
 ]
 
 function rows() {

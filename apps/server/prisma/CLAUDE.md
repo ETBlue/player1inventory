@@ -582,6 +582,16 @@ than trusting a number here — it said **four** when there were seven.
   e2e:db:migrate` applied it to the local E2E database, and the same CHECKs and unique
   keys were tried there by hand with `psql` inside a rolled-back transaction (each refused
   as above; two links of different nutrients were accepted).
+  **Twenty-six** entries since catalog templates plan PR N1c-1 (2026-12-11,
+  `20261216000000_add_reference_activity`, in the `last` group too: three `ALTER TYPE
+  "ActivityAction" ADD VALUE` lines, `REFERENCE_OVERRIDDEN`, `REFERENCE_RESTORED`,
+  `NUTRIENTS_CONVERTED`; no row changes). Postgres 12 and later allow `ADD VALUE` inside a
+  transaction; the migration does not USE a new value in it. So the fourth `migrate
+  deploy` now applies eighteen migrations. No new assertion in `verify-migration.ts`: an
+  enum value has no data to check, and `nutrients-api.spec.ts` writes both new activity
+  rows on the local E2E database. **Not yet run against the test database** (no `migrate
+  reset` by an agent). `pnpm --filter server e2e:db:migrate` applied it to the local E2E
+  database.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

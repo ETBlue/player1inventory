@@ -240,3 +240,120 @@ extend type Query {
   # there (else FORBIDDEN), and each item's stock row at it.
   itemsByEffect(picks: [EffectPick!]!, locationId: ID): ItemsByEffectResult!
 }
+
+# ── The writes (catalog templates plan PR N1c-1; design 10.2.3 and 10.7) ──
+#
+# Every write asks household role `manager`, runs in one transaction and sends
+# one household-level `CATALOG` live event after it has saved. A built-in key
+# is checked against the built-in data (`REFERENCE_KEY_UNKNOWN`); an own id
+# must be a row of the caller's household (another household's id is
+# FORBIDDEN). A ref that is not 'b:<key>' or 'h:<id>' is BAD_USER_INPUT,
+# reason `REFERENCE_REF_INVALID`.
+
+enum ReferenceKind {
+  nutrient
+  effect
+  nutrientEffect
+}
+
+# A household version of one built-in row (design 10.2.2). Each call writes
+# the WHOLE version: a field left out (or null) is not replaced, so the
+# built-in value shows for it, and a later change of the built-in value
+# reaches it. A field equal to the built-in value is not stored either.
+#
+# | Field | Kinds |
+# |---|---|
+# | `names` (display names; one language is enough), `description`, `links` | nutrient, effect |
+# | `description`, `links`, `direction`, `hidden` | nutrientEffect |
+#
+# A field of another kind is BAD_USER_INPUT, reason `REFERENCE_FIELD_INVALID`.
+input ReferenceOverrideInput {
+  kind: ReferenceKind!
+  key: String!
+  names: [LocalizedNameInput!]
+  description: String
+  links: [LinkInput!]
+  direction: EffectDirection
+  # The household does not follow this built-in link.
+  hidden: Boolean
+}
+
+# The row the version is about, with the version in force. Exactly one of
+# the three is set, by `kind`.
+type ReferenceOverrideResult {
+  kind: ReferenceKind!
+  key: String!
+  nutrient: Nutrient
+  effect: Effect
+  nutrientEffect: NutrientEffect
+}
+
+# An own nutrient. On create `names` is required. On update a field left out
+# keeps the stored value; `parentRef: null` makes it a top-level nutrient.
+input NutrientInput {
+  names: [LocalizedNameInput!]
+  description: String
+  # 'b:<key>' (a built-in nutrient) or 'h:<id>' (an own one).
+  parentRef: ID
+  links: [LinkInput!]
+}
+
+# An own effect. On create `names` is required.
+input EffectInput {
+  names: [LocalizedNameInput!]
+  description: String
+  links: [LinkInput!]
+}
+
+# An own nutrient -> effect link. Each end is a built-in 'b:<key>' or an own
+# 'h:<id>'. One link per nutrient and effect: a second call for the same two
+# ends replaces the first. Two built-in ends that already have a built-in
+# link are BAD_USER_INPUT, reason `BUILT_IN_LINK_EXISTS`: make a household
+# version of that link instead.
+input NutrientEffectInput {
+  nutrientRef: ID!
+  effectRef: ID!
+  direction: EffectDirection!
+  links: [LinkInput!]
+  description: String
+}
+
+# One nutrient of an item. `unit` is g, mg or µg; `basis` is 100g or 100mL;
+# `amount` is 0 or more.
+input ItemNutrientInput {
+  nutrientRef: ID!
+  # Absent: contains.
+  level: NutrientLevel
+  amount: Float
+  unit: String
+  basis: String
+  links: [LinkInput!]
+}
+
+extend type Mutation {
+  # Make or edit a household version. Records REFERENCE_OVERRIDDEN. A new
+  # version gets `baseRev` = the built-in rev; an edit keeps its `baseRev`.
+  setReferenceOverride(input: ReferenceOverrideInput!): ReferenceOverrideResult!
+  # "Keep the household version": `baseRev` = the built-in rev now. False when
+  # there is no version. Records nothing: the value in force does not change.
+  keepReferenceOverride(kind: ReferenceKind!, key: String!): Boolean!
+  # "Use the built-in value": deletes the version. Records REFERENCE_RESTORED.
+  # False when there is no version.
+  restoreReference(kind: ReferenceKind!, key: String!): Boolean!
+
+  # Own rows. An `id` is the id in the row's ref 'h:<id>'.
+  createNutrient(input: NutrientInput!): Nutrient!
+  updateNutrient(id: ID!, input: NutrientInput!): Nutrient!
+  # Like `deleteTag`: with `deleteChildren` the own children go too, else
+  # they become top-level. Its item links and own links go by cascade.
+  deleteNutrient(id: ID!, deleteChildren: Boolean): Boolean!
+  createEffect(input: EffectInput!): Effect!
+  updateEffect(id: ID!, input: EffectInput!): Effect!
+  # Its own links go by cascade.
+  deleteEffect(id: ID!): Boolean!
+  setNutrientEffect(input: NutrientEffectInput!): NutrientEffect!
+  removeNutrientEffect(id: ID!): Boolean!
+
+  # Replaces the item's whole list, `declined` rows included. At most 100.
+  setItemNutrients(itemId: ID!, nutrients: [ItemNutrientInput!]!): Item!
+}

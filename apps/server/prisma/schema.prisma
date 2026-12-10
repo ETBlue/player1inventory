@@ -676,6 +676,10 @@ enum ActivityAction {
   OWNERSHIP_ACCEPTED
   HANDOVER_STARTED
   ACCOUNT_DELETED
+  // Catalog templates plan PR N1c (design 10.2.3, 10.6).
+  REFERENCE_OVERRIDDEN
+  REFERENCE_RESTORED
+  NUTRIENTS_CONVERTED
 }
 
 // One row of the household activity log (households H6, decision T46). Owners

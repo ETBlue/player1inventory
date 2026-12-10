@@ -314,7 +314,22 @@ All six PRs are deployed (the last ones in release #476).
   is `b:<key>` or `h:<id>` (`refOf` / `parseRef`). The reads (`nutrients`, `effects`,
   `referenceVersion`, `itemsByEffect`, `Item.nutrients`, `schema/nutrient.graphql`) ask
   `member`; `itemsByEffect(locationId)` also asks `viewer` there. Tests use
-  `src/test/referenceFake.ts` for the three link and version models. No writer yet (PR N1c).
+  `src/test/referenceFake.ts` for the three link and version models.
+- **The nutrient writes** (plan PR N1c-1, `resolvers/reference.resolver.ts`, 12 mutations):
+  household versions (`setReferenceOverride`, `keepReferenceOverride`, `restoreReference`),
+  own rows (`create`/`update`/`delete` `Nutrient` and `Effect`, `setNutrientEffect`,
+  `removeNutrientEffect`) and `setItemNutrients` (replaces the item's whole list). Every
+  one asks `manager` first and publishes `CATALOG` after the commit. **Only
+  `referenceOverrideForWrite`** (`lib/referenceOverride.ts`) builds a version's `data`:
+  the REPLACED fields only, each checked by `namesForWrite` (no mirror),
+  `descriptionForWrite` and `linksForWrite`, and a field equal to the built-in value is not
+  stored, so a later fix of the built-in row still reaches the household. A new version
+  takes `baseRev` = the built-in `rev`; an edit keeps it; "keep" sets it again. A version
+  and a restore record `REFERENCE_OVERRIDDEN` / `REFERENCE_RESTORED` (migration
+  `20261216000000_add_reference_activity`, which also adds `NUTRIENTS_CONVERTED` for PR
+  N1c-2). Write tests use `src/test/referenceWorld.ts` (the world, `Item`, own `Nutrient`
+  and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete). The
+  merges, the tag conversion and the two nutrient imports come in PR N1c-2.
 
 ## Notes (cloud)
 

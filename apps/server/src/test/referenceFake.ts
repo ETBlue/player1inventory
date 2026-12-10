@@ -28,11 +28,24 @@
 //     column gets a row without it, as Prisma does.
 //   - every read returns a COPY.
 //
+// ── ADDED FOR THE WRITERS (plan PR N1c-1) ──
+//
+//   - `upsert` (on `ReferenceOverride` and `NutrientEffect`): its `where` is
+//     the `id` or one COMPOUND unique key by its Prisma name (for example
+//     `householdId_kind_key`), with every field of that key. A `where` that
+//     is not one of those throws, as Prisma refuses a non-unique `where`.
+//     `create` and `update` are kept apart: a found row gets `update` only.
+//   - `findFirst`, and `findUnique` by `id` only (for `requireOwnRowOrUnclaimed`).
+//   - `updateMany` on every table. An update applies a key when its value is
+//     not `undefined` (Prisma's rule), runs the CHECKs and the unique keys
+//     again (so an update can raise P2002 or 23514), and refuses a change of
+//     `id`. `updatedAt` is set to now on a table that has the column
+//     (`@updatedAt`).
+//
 // ── WHAT IT DOES NOT MODEL ──
 //
-//   - `update`, `upsert`, `orderBy` and `include`: no code calls them yet
-//     (plan PR N1b only reads). Each throws, so the first writer of PR N1c
-//     adds it here on purpose, with a test.
+//   - `update`, `orderBy` and `include`: no code calls them. Each throws, so
+//     the first writer that needs one adds it here on purpose, with a test.
 //   - the foreign keys of `householdId`, `itemId`, `nutrientId` and
 //     `effectId` on a write: tests seed rows that exist.
 
@@ -142,6 +155,8 @@ interface TableSpec<Row extends { id: string }> {
   check(row: Row): void
   /** The unique keys other than `id`, as text, one per key. */
   uniqueKeys(row: Row): string[]
+  /** The compound unique keys an `upsert` may name, by their Prisma name. */
+  compoundUniques?: Record<string, readonly (keyof Row & string)[]>
 }
 
 let nextId = 1
@@ -213,6 +228,54 @@ function createTable<Row extends { id: string }>(
     return row
   }
 
+  /** Apply an update payload to one row, with every constraint checked first. */
+  function applyUpdate(row: Row, data: Data): void {
+    const next: Record<string, unknown> = { ...(row as unknown as Record<string, unknown>) }
+    for (const [key, value] of Object.entries(data)) {
+      if (value === undefined) continue
+      if (!(spec.columns as readonly string[]).includes(key)) {
+        throw new ReferenceFakeUnsupportedError(`the column '${key}' in ${spec.model} update (it is not a column)`)
+      }
+      if (key === 'id' && value !== row.id) {
+        throw new ReferenceFakeUnsupportedError(`a change of id on ${spec.model}`)
+      }
+      next[key] = copy(value)
+    }
+    if ((spec.columns as readonly string[]).includes('updatedAt') && data.updatedAt === undefined) {
+      next.updatedAt = new Date()
+    }
+    const candidate = next as unknown as Row
+    spec.check(candidate)
+    const keys = spec.uniqueKeys(candidate)
+    for (const other of state.rows) {
+      if (other === row) continue
+      const clash = keys.find((k) => spec.uniqueKeys(other).includes(k))
+      if (clash) throw new ReferenceUniqueError(spec.model, clash)
+    }
+    Object.assign(row as object, next)
+  }
+
+  /** The `where` of an `upsert`: `id`, or ONE compound unique key with all its fields. */
+  function uniqueWhere(where: Where): Where {
+    const keys = Object.keys(where)
+    if (keys.length === 1 && keys[0] === 'id' && typeof where.id === 'string') return where
+    const name = keys[0]
+    const fields = name === undefined ? undefined : spec.compoundUniques?.[name]
+    const value = name === undefined ? undefined : (where[name] as Record<string, unknown> | undefined)
+    if (keys.length !== 1 || !fields || !value || typeof value !== 'object') {
+      throw new ReferenceFakeUnsupportedError(`an upsert where on ${spec.model} that is not id or one compound unique key`)
+    }
+    for (const field of fields) {
+      if (typeof value[field] !== 'string') {
+        throw new ReferenceFakeUnsupportedError(`the compound key ${name} on ${spec.model} without ${field}`)
+      }
+    }
+    if (Object.keys(value).length !== fields.length) {
+      throw new ReferenceFakeUnsupportedError(`an extra field in the compound key ${name} on ${spec.model}`)
+    }
+    return value
+  }
+
   const unsupported = (method: string) => async () => {
     throw new ReferenceFakeUnsupportedError(`${spec.model}.${method}`)
   }
@@ -221,6 +284,22 @@ function createTable<Row extends { id: string }>(
     findMany: async (args: { where?: Where; select?: Select } = {}) => {
       refuseUnknownOptions(spec.model, 'findMany', args, ['where', 'select'])
       return selectRows(args.where).map((row) => applySelect(row, args.select))
+    },
+    // `requireOwnRowOrUnclaimed` (lib/authz.ts) reads an own link by id with
+    // these two (plan PR N1c-1).
+    findFirst: async (args: { where?: Where; select?: Select } = {}) => {
+      refuseUnknownOptions(spec.model, 'findFirst', args, ['where', 'select'])
+      const row = selectRows(args.where)[0]
+      return row ? applySelect(row, args.select) : null
+    },
+    findUnique: async (args: { where: Where; select?: Select }) => {
+      refuseUnknownOptions(spec.model, 'findUnique', args, ['where', 'select'])
+      const keys = Object.keys(args.where)
+      if (keys.length !== 1 || keys[0] !== 'id' || typeof args.where.id !== 'string') {
+        throw new ReferenceFakeUnsupportedError(`a findUnique on ${spec.model} by anything but id`)
+      }
+      const row = selectRows(args.where)[0]
+      return row ? applySelect(row, args.select) : null
     },
     create: async (args: { data: Data; select?: Select }) => {
       refuseUnknownOptions(spec.model, 'create', args, ['data', 'select'])
@@ -233,8 +312,23 @@ function createTable<Row extends { id: string }>(
       return { count: gone.size }
     },
     update: unsupported('update'),
-    upsert: unsupported('upsert'),
-    updateMany: unsupported('updateMany'),
+    upsert: async (args: { where: Where; create: Data; update: Data; select?: Select }) => {
+      refuseUnknownOptions(spec.model, 'upsert', args, ['where', 'create', 'update', 'select'])
+      if (!spec.compoundUniques) throw new ReferenceFakeUnsupportedError(`${spec.model}.upsert`)
+      const found = selectRows(uniqueWhere(args.where))
+      const row = found[0]
+      if (row) {
+        applyUpdate(row, args.update)
+        return applySelect(row, args.select)
+      }
+      return applySelect(insert(args.create), args.select)
+    },
+    updateMany: async (args: { where?: Where; data: Data }) => {
+      refuseUnknownOptions(spec.model, 'updateMany', args, ['where', 'data'])
+      const rows = selectRows(args.where)
+      for (const row of rows) applyUpdate(row, args.data)
+      return { count: rows.length }
+    },
   }
 
   /** Drop every row the predicate picks: an ON DELETE CASCADE. */
@@ -288,6 +382,7 @@ export function createReferenceFake(options: ReferenceFakeOptions = {}) {
     },
     check: () => {},
     uniqueKeys: (r) => [`householdId,kind,key=${r.householdId},${r.kind},${r.key}`],
+    compoundUniques: { householdId_kind_key: ['householdId', 'kind', 'key'] },
   })
 
   const nutrientEffect = createTable<NutrientEffectRow>({
@@ -342,6 +437,13 @@ export function createReferenceFake(options: ReferenceFakeOptions = {}) {
     uniqueKeys: (r) => [
       `householdId,nutrient,effect=${r.householdId},${r.nutrientKey ?? ''}|${r.nutrientId ?? ''},${r.effectKey ?? ''}|${r.effectId ?? ''}`,
     ],
+    // The four unique indexes of the migration, by their Prisma names.
+    compoundUniques: {
+      householdId_nutrientKey_effectKey: ['householdId', 'nutrientKey', 'effectKey'],
+      householdId_nutrientKey_effectId: ['householdId', 'nutrientKey', 'effectId'],
+      householdId_nutrientId_effectKey: ['householdId', 'nutrientId', 'effectKey'],
+      householdId_nutrientId_effectId: ['householdId', 'nutrientId', 'effectId'],
+    },
   })
 
   const itemNutrient = createTable<ItemNutrientRow>(

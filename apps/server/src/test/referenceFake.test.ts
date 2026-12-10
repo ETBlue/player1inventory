@@ -167,3 +167,80 @@ describe('referenceFake: ReferenceOverride', () => {
     ).rejects.toBeInstanceOf(ReferenceFakeUnsupportedError)
   })
 })
+
+describe('referenceFake: upsert and updateMany (plan PR N1c-1)', () => {
+  const version = (over: Record<string, unknown> = {}) => ({
+    householdId: 'hh-1',
+    kind: 'nutrient',
+    key: 'vitamin-c',
+    baseRev: 1,
+    updatedById: 'user-1',
+    ...over,
+  })
+  const byKey = { householdId_kind_key: { householdId: 'hh-1', kind: 'nutrient', key: 'vitamin-c' } }
+
+  it('upsert creates once, then applies only `update` to the row it found', async () => {
+    const fake = createReferenceFake()
+    const c = fake.client.referenceOverride
+    await c.upsert({ where: byKey, create: version({ data: { a: 1 } }), update: { data: { a: 2 } } })
+    expect(fake.state.referenceOverrides.rows).toHaveLength(1)
+    expect(fake.state.referenceOverrides.rows[0]?.data).toEqual({ a: 1 })
+    await c.upsert({
+      where: byKey,
+      create: version({ data: { a: 9 }, baseRev: 7 }),
+      update: { data: { a: 2 }, baseRev: undefined },
+    })
+    // The found row got `update`, not `create`: baseRev stays 1.
+    expect(fake.state.referenceOverrides.rows).toHaveLength(1)
+    expect(fake.state.referenceOverrides.rows[0]).toMatchObject({ data: { a: 2 }, baseRev: 1 })
+  })
+
+  it('upsert refuses a where that is not id or one whole compound key', async () => {
+    const fake = createReferenceFake()
+    const c = fake.client.referenceOverride
+    await expect(
+      c.upsert({ where: { householdId: 'hh-1' }, create: version(), update: {} }),
+    ).rejects.toBeInstanceOf(ReferenceFakeUnsupportedError)
+    await expect(
+      c.upsert({
+        where: { householdId_kind_key: { householdId: 'hh-1', kind: 'nutrient' } },
+        create: version(),
+        update: {},
+      }),
+    ).rejects.toBeInstanceOf(ReferenceFakeUnsupportedError)
+    await expect(
+      fake.client.itemNutrient.upsert({ where: { id: 'x' }, create: {}, update: {} } as never),
+    ).rejects.toBeInstanceOf(ReferenceFakeUnsupportedError)
+  })
+
+  it('upsert finds an own link by the compound key of its end shape', async () => {
+    const fake = createReferenceFake()
+    const c = fake.client.nutrientEffect
+    const where = {
+      householdId_nutrientId_effectKey: { householdId: 'hh-1', nutrientId: 'nut-1', effectKey: 'inflammation' },
+    }
+    const create = { householdId: 'hh-1', nutrientId: 'nut-1', effectKey: 'inflammation', direction: 'raises' }
+    await c.upsert({ where, create, update: { direction: 'lowers' } })
+    await c.upsert({ where, create, update: { direction: 'lowers' } })
+    expect(fake.state.nutrientEffects.rows).toHaveLength(1)
+    expect(fake.state.nutrientEffects.rows[0]?.direction).toBe('lowers')
+  })
+
+  it('updateMany counts, runs the CHECKs and the unique keys, and sets updatedAt', async () => {
+    const fake = createReferenceFake()
+    const c = fake.client.nutrientEffect
+    const old = new Date('2026-01-01T00:00:00.000Z')
+    await c.create({ data: link({ id: 'ne-1', updatedAt: old }) })
+    await c.create({ data: link({ id: 'ne-2', effectKey: 'blood-pressure' }) })
+    expect(await c.updateMany({ where: { id: 'ne-1' }, data: { direction: 'raises' } })).toEqual({ count: 1 })
+    expect(fake.state.nutrientEffects.rows[0]?.updatedAt.getTime()).toBeGreaterThan(old.getTime())
+    await expect(
+      c.updateMany({ where: { id: 'ne-2' }, data: { effectKey: 'inflammation' } }),
+    ).rejects.toBeInstanceOf(ReferenceUniqueError)
+    await expect(
+      c.updateMany({ where: { id: 'ne-2' }, data: { effectId: 'eff-1' } }),
+    ).rejects.toBeInstanceOf(ReferenceCheckError)
+    expect(fake.state.nutrientEffects.rows[1]?.effectKey).toBe('blood-pressure')
+    expect(await c.updateMany({ where: { id: 'none' }, data: { direction: 'raises' } })).toEqual({ count: 0 })
+  })
+})

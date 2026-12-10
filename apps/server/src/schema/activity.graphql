@@ -24,6 +24,13 @@ enum ActivityAction {
   OWNERSHIP_ACCEPTED
   HANDOVER_STARTED
   ACCOUNT_DELETED
+  # Catalog templates plan PR N1c (design 10.2.3): a household version of a
+  # built-in nutrient, effect or link was made or edited, or restored.
+  # NUTRIENTS_CONVERTED: composition tags became nutrients (design 10.8).
+  # An older web bundle shows these as "{actor} made a change".
+  REFERENCE_OVERRIDDEN
+  REFERENCE_RESTORED
+  NUTRIENTS_CONVERTED
 }
 
 # How many rows of each kind one import sent. Only on an IMPORT entry. The
