@@ -2620,3 +2620,108 @@ test.describe('offline banner a11y', () => {
     })
   }
 })
+
+// The Links field (catalog templates plan PR L2): the item Info tab with two
+// links and a row with an error, and the vendor Info tab with one link of
+// each kind and an "Other links" row. Phone width, light and dark.
+test.describe('links field a11y', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  async function seedLinks(page: import('@playwright/test').Page) {
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open('Player1Inventory')
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(['items', 'vendors'], 'readwrite')
+        tx.objectStore('items').put({
+          id: 'a11y-links-item',
+          name: 'Milk',
+          names: { en: 'Milk' },
+          tagIds: [],
+          vendorIds: [],
+          targetUnit: 'package',
+          consumeAmount: 1,
+          links: [
+            { url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients' },
+            { url: 'https://www.wikidata.org/wiki/Q8495' },
+          ],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        tx.objectStore('vendors').put({
+          id: 'a11y-links-vendor',
+          name: 'Costco',
+          names: { en: 'Costco' },
+          links: [
+            { url: 'https://www.costco.com.tw/', kind: 'website' },
+            {
+              url: 'https://www.costco.com.tw/c/hot-buys',
+              kind: 'online-shop',
+            },
+            {
+              url: 'https://www.costco.com.tw/store-finder',
+              kind: 'store-list',
+            },
+            { url: 'https://example.com/costco-coupons', kind: 'coupon-page' },
+          ],
+          createdAt: new Date(),
+        })
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error)
+      })
+    })
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`user can view the item links field without accessibility violations (${theme})`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => {
+        localStorage.setItem('theme-preference', value)
+      }, theme)
+      await seedLinks(page)
+
+      // Given the item Info tab with two links, and a third row with an error
+      await page.goto('/items/a11y-links-item')
+      await expect(
+        page.getByRole('link', { name: 'Open Wikidata' }),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Add link' }).click()
+      await page
+        .getByRole('textbox', { name: 'Link 3' })
+        .fill('http://example.com/')
+      await expect(
+        page.getByText('Enter a full address that starts with https://'),
+      ).toBeVisible()
+
+      // Then there should be no violations
+      await injectAxe(page)
+      await checkA11y(page, undefined, AXE_OPTIONS)
+    })
+
+    test(`user can view the vendor links field without accessibility violations (${theme})`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => {
+        localStorage.setItem('theme-preference', value)
+      }, theme)
+      await seedLinks(page)
+
+      // Given the vendor Info tab with three kinds and an "Other links" row
+      await page.goto('/settings/household/vendors/a11y-links-vendor/')
+      await expect(
+        page.getByRole('list', { name: 'Other links' }),
+      ).toBeVisible()
+
+      // Then there should be no violations
+      await injectAxe(page)
+      await checkA11y(page, undefined, AXE_OPTIONS)
+    })
+  }
+})
