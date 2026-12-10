@@ -30,7 +30,10 @@ const editValues: ItemFormValues = {
   dueDate: '',
   estimatedDueDays: '',
   names: { en: 'Whole Milk', tw: '全脂牛奶' },
-  wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
+  links: [
+    { url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients' },
+    { url: 'https://www.wikidata.org/wiki/Q8495' },
+  ],
   description: 'Prefer organic; check expiry on the cap.',
   packageUnitNames: { en: 'carton', tw: '盒' },
   targetQuantity: 4,

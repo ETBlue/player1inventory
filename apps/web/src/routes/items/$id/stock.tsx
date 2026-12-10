@@ -47,7 +47,7 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
       : '',
     estimatedDueDays: item.estimatedDueDays ?? '',
     names: rowNames(item),
-    wikidataUrl: item.wikidataUrl ?? '',
+    links: item.links ?? [],
     description: item.description ?? '',
     packageUnitNames: rowUnitNames(item, 'packageUnit'),
     measurementUnitNames: rowUnitNames(item, 'measurementUnit'),

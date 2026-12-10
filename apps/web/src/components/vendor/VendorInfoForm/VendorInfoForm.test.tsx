@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Vendor } from '@/types'
@@ -240,5 +240,73 @@ describe('VendorInfoForm template fill (F.6)', () => {
     expect(save).toBeDisabled()
     expect(save.querySelector('.animate-spin')).not.toBeNull()
     slot.remove()
+  })
+})
+
+// The vendor links (catalog templates plan task L2.4)
+describe('VendorInfoForm — links', () => {
+  const linked: Vendor = {
+    ...mockVendor,
+    links: [
+      { url: 'https://www.costco.com.tw/', kind: 'website' },
+      { url: 'https://example.com/coupons', kind: 'future-kind' },
+    ],
+  }
+
+  it('user can add a store list link and save it with the others', async () => {
+    // Given a vendor with a website link and a link of a kind this app does not know
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<VendorInfoForm vendor={linked} onSave={onSave} />)
+
+    // When the person adds a link, picks Store list and types the address
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    const second = screen.getByRole('group', { name: 'Kind of link 2' })
+    await user.click(within(second).getByRole('button', { name: 'Store list' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Link 2' }),
+      'https://www.costco.com.tw/store-finder',
+    )
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the save sends every link, the unknown kind kept in its place
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Costco',
+      names: { en: 'Costco' },
+      links: [
+        { url: 'https://www.costco.com.tw/', kind: 'website' },
+        { url: 'https://example.com/coupons', kind: 'future-kind' },
+        { url: 'https://www.costco.com.tw/store-finder', kind: 'store-list' },
+      ],
+    })
+  })
+
+  it('a rename sends no links, so the stored ones stay', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<VendorInfoForm vendor={linked} onSave={onSave} />)
+    const input = screen.getByLabelText('Name')
+    await user.clear(input)
+    await user.type(input, 'Costco TW')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(onSave).toHaveBeenCalledOnce()
+    expect(Object.keys(onSave.mock.calls[0]?.[0] ?? {})).not.toContain('links')
+  })
+
+  it('Save is off while a link is not https://', async () => {
+    const user = userEvent.setup()
+    render(<VendorInfoForm vendor={linked} onSave={vi.fn()} />)
+    const link = screen.getByRole('textbox', { name: 'Link 1' })
+    await user.clear(link)
+    await user.type(link, 'http://www.costco.com.tw/')
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+  })
+
+  it('a household member sees the links read only', () => {
+    render(<VendorInfoForm vendor={linked} onSave={vi.fn()} readOnly />)
+    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveAttribute(
+      'readonly',
+    )
+    expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
   })
 })

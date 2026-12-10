@@ -89,7 +89,10 @@ function WithInfoFieldsStory() {
       const item = await createItem({
         name: 'Organic Whole Milk',
         tagIds: [],
-        wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
+        links: [
+          { url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients' },
+          { url: 'https://www.wikidata.org/wiki/Q8495' },
+        ],
         description: 'Buy the lactose-free variant for guests.',
         targetUnit: 'package',
         targetQuantity: 4,
