@@ -1,11 +1,26 @@
 ---
 title: Entity Switcher
-description: On a page about one shelf, vendor, recipe, tag or cart, the name in the top bar opens the others of the same kind.
+description: On a page with a Back button in its top bar, the title opens the other pages of the same level, so the person can switch without going back.
 ---
 
-**On an item-related entity page, the entity name in the top bar is a switcher to the other entities of the same level: the same entries and order as its list, a search box, names only. A switch replaces the history entry, so Back still goes to the list.**
+**The rule: on a page with a Back button in its top bar, the person can switch to another page of the same level by clicking the page title in the top bar.** The title opens a list of those pages: the same entries and order as the list Back goes to, a search box, names only. A switch replaces the history entry, so Back still goes where it went before.
 
-The user does not need to go back to the list to look at the next shelf, vendor, recipe, tag or cart.
+The person does not need to go back to the list to look at the next shelf, vendor, recipe, tag, cart, location or settings page.
+
+---
+
+## What "the same level" means
+
+| Page | Same level is | So the list shows |
+|---|---|---|
+| a page about one shelf, vendor, recipe, tag, cart or location | the pages with the same parent: the other rows of the list page Back goes to | the rows of that list, in its order |
+| a household settings page (General, Members, Locations, Shelves, Vendors, Recipes, Tags, Activity) | the pages of the same sidebar group: the household sidebar | the sidebar's links, in the sidebar's order |
+
+**The list shows only the pages the person can see.** It uses the same rules as the list or the sidebar it copies, never its own:
+
+- A household `member` sees only the locations where they hold a role. An owner or manager sees every location, also one with "No access" (they can open its page from Settings › Locations too).
+- Local mode has no **Members** and no **Activity** page, so the settings page list has none either. In cloud, **Activity** shows only when the person may read the activity.
+- The current page is in the list, marked with a check mark and a hidden "(current)" for screen readers. When the current page is not one of the rows (for example a location the person has no access to), the title is plain text, with no list.
 
 ---
 
@@ -20,8 +35,19 @@ The user does not need to go back to the list to look at the next shelf, vendor,
 | Settings › a shelf, any tab | the other shelves | Settings › Shelves |
 | Settings › a vendor or a recipe, any tab | the other vendors or recipes | Settings › Vendors or Recipes (by name) |
 | Settings › a tag, any tab | the other tags, under their tag type | Settings › Tags (types by name, a child under its parent) |
+| Settings › a location (since 2026-12-10) | the other location pages the person can open | Settings › Locations, in the person's **Sort by** choice |
+| Settings › General, Members, Locations, Shelves, Vendors, Recipes, Tags, Activity, **on a phone** (since 2026-12-10) | the other household settings pages | the household sidebar |
 
-Item pages and location pages have no switcher.
+On desktop the household settings pages have no Back in their top bar: the household sidebar holds Back and the same links. So on desktop their title is plain text.
+
+### Pages with a Back button and no switcher
+
+| Page | Why it has no switcher |
+|---|---|
+| an item page | it has no one list of the same level. An item is opened from Pantry, Shopping, Cooking and four Settings tabs, each with its own filter and order. Which list to copy is an open question for the owner |
+| the onboarding steps | the steps come one after another. A switch would skip a step the person must see |
+| the join page (`/join/…`) | it has no pages of the same level |
+| the user panel of the desktop sidebar (Account, Preferences) | its Back is in the sidebar, not in the top bar. It is a panel, not a page |
 
 ---
 
@@ -34,7 +60,7 @@ Item pages and location pages have no switcher.
 | a search box | always at the top. It finds a row by any of its names, in any language ("milk" finds 牛奶). The order stays while the user types |
 | names only | no counts and no icons. The current row has a check mark at the **right** end of the row, for every kind |
 | tag rows | the tag's **colored pill** in the tag tree, like the tag filter dropdown, with no checkbox and no count. The current tag is the filled pill, the others the light (`-inverse`) pill. A child tag is indented and joined to its parent by tree lines. While the user types in the search box, the lines are left out (the parent may be hidden), and the indent stays |
-| name style | the Name Display Convention (root `CLAUDE.md`): shelf, recipe and tag names `capitalize`, vendor names as stored (`normal-case`) |
+| name style | the Name Display Convention (root `CLAUDE.md`): shelf, recipe and tag names `capitalize`, vendor and location names as stored (`normal-case`). Settings page names are the sidebar's labels |
 | a read-only role | may switch. Switching is navigation, not a write |
 | Back | a switch **replaces** the page in the history. After any number of switches, Back goes where it would have gone from the first entity: the list. See [Back Navigation](/patterns/back-navigation/) |
 
@@ -45,9 +71,11 @@ Item pages and location pages have no switcher.
 | a Pantry view | the sort | search, filters, Select mode |
 | a cart | the sort | search, filters |
 | a Settings page | the tab (Info, Items, Filters) | search, filters, the form |
+| a location page | nothing: the page has no tabs | the name field and the people |
+| a household settings page | nothing | the whole page |
 
 - A Settings shelf has a Filters tab (filter shelf) or an Items tab (selection shelf). When the next shelf does not have the tab, the switch opens its Info tab.
-- With unsaved changes on the Info tab, a switch first opens the **Unsaved changes** dialog (Cancel · Discard · Save), the same as a tab or Back.
+- With unsaved changes on the Info tab, or in the name of a location page, a switch first opens the **Unsaved changes** dialog (Cancel · Discard · Save), the same as a tab or Back.
 
 ---
 
@@ -58,8 +86,9 @@ Item pages and location pages have no switcher.
 | the trigger | the name with a small chevron, a ghost button. It is INSIDE the page `<h1>`, so the page still has one `<h1>` with the entity name |
 | the trigger's name | the entity name only (WCAG 2.5.3 Label in Name). The hint "Switch to another shelf" is its `title`: its description and a tooltip, not its name |
 | on a phone | a long name is cut with "…". The list is at most the screen width minus 2rem, so it fits a 320 px screen |
-| keyboard | Enter or Space opens; type to search; arrow keys move; Enter picks; Esc closes and returns the focus to the name |
-| the list | a popover with `role="dialog"` named "Shelves" (or Vendors, Recipes, Tags, Carts), a search box (`role="combobox"`) and a listbox |
+| keyboard | Tab reaches the title right after Back. Enter or Space opens the list, and the focus goes to the search box. The current row is highlighted first, so one arrow press goes to its neighbour. Type to search; arrow keys move; Enter picks; Esc closes and returns the focus to the title |
+| screen readers | the title is read as a button inside the page heading, with its hint ("Switch to another location") as its description. In the list, the search box is a combobox; the highlighted row is read as you move (`aria-activedescendant`); the current row says "(current)". The list itself is a dialog named "Locations", "Settings pages", "Shelves" and so on |
+| the list | a popover with `role="dialog"` named "Shelves" (or Vendors, Recipes, Tags, Carts, Locations, Settings pages), a search box (`role="combobox"`) and a listbox |
 
 In code: `EntitySwitcher` (`apps/web/src/components/shared/EntitySwitcher`). Its search box and list use the app's one combobox, `useSuggestionCombobox` (`components/shared/SuggestionList`), the same as the unit and template suggestion lists, so the keys and the IME handling are the same everywhere. Each page builds its rows from the SAME code its list page uses, so the two orders cannot drift:
 
@@ -69,5 +98,7 @@ In code: `EntitySwitcher` (`apps/web/src/components/shared/EntitySwitcher`). Its
 | Shopping list | `useShoppingCartList(sort, dir)`; the cart page reads the sort from the page history (`shoppingListSortForBack`) |
 | Settings › Shelves, Tags | `settingsShelfRows`, `tagListGroups` (`lib/entityListOrder.ts`) |
 | Settings › Vendors, Recipes | `sortRowsByName` |
+| Settings › Locations | `useHouseholdLocations`, `useLocationSort().sorted`, `usePermissions().canOpenLocationPage` |
+| the household sidebar | `HOUSEHOLD_SETTINGS_PAGES` and `visibleHouseholdSettingsPages` (`lib/householdSettingsPages.ts`), shared by the sidebar, the mobile `/settings` menu and `HouseholdPageTitle` |
 
-**When you add an entity page of a new kind** with a list page, give its title a switcher with that list's rows, and share the order code.
+**When you add a page with a Back button in its top bar**, give its title a switcher with the rows of the list Back goes to (or the sidebar group it belongs to), and share the code that builds that list. If the page has no such list, add it to *Pages with a Back button and no switcher* above, with the reason.
