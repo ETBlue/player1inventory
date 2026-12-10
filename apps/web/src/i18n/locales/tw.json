@@ -1487,8 +1487,10 @@
   "notes": {
     "button": "便條",
     "buttonNew": "便條（有更新）",
+    "buttonEmpty": "便條（空白）",
     "buttonFor": "{{name}}的便條",
     "buttonForNew": "{{name}}的便條（有更新）",
+    "buttonForEmpty": "{{name}}的便條（空白）",
     "heading": "便條",
     "location": "<location>{{location}}</location>的便條",
     "vendor": "在<location>{{location}}</location>給<name>{{vendor}}</name>的便條",

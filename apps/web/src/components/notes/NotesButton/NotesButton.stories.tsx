@@ -22,6 +22,11 @@ type Story = StoryObj<typeof meta>
 // A participant with no note yet: the button shows, to add the first note.
 export const NoNoteParticipant: Story = {}
 
+// A participant and a note: the filled icon.
+export const WithNote: Story = {
+  args: { hasNote: true },
+}
+
 // A note this device has not shown since it changed: the dot.
 export const NewNote: Story = {
   args: { hasNote: true, isNew: true },
@@ -30,6 +35,11 @@ export const NewNote: Story = {
 // A location viewer and a note: the viewer can open it.
 export const ViewerWithNote: Story = {
   args: { canEdit: false, hasNote: true },
+}
+
+// The small button on a Cooking recipe card with no note: the outline icon.
+export const RecipeCardEmpty: Story = {
+  args: { size: 'sm', placeName: 'Curry' },
 }
 
 // The small button on a Cooking recipe card, named for the recipe.
