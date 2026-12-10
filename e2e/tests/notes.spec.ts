@@ -219,6 +219,40 @@ test('user can add a location note on the Pantry list and see it on Shopping and
   }
 })
 
+test('user can save a note with Ctrl+Enter, and Enter alone adds a new line', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // Given the note editor of the location note
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  const card = notes.card(panel, 'Note for My Home')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  const field = card.getByRole('textbox')
+  await expect(field).toHaveAttribute(
+    'aria-keyshortcuts',
+    'Control+Enter Meta+Enter',
+  )
+
+  // When the user types two lines (Enter is a new line) and presses Ctrl+Enter
+  await field.pressSequentially('Freezer door')
+  await field.press('Enter')
+  await field.pressSequentially('sticks')
+  await expect(field).toHaveValue('Freezer door\nsticks')
+  await field.press('Control+Enter')
+
+  // Then the editor closes and the note is stored, with its line break
+  await expect(field).toBeHidden()
+  await expect
+    .poll(() => readNotes(page, request, baseURL, ids.HOME))
+    .toEqual([{ targetKey: 'location', text: 'Freezer door\nsticks' }])
+})
+
 test('user switching the location loses an unsaved draft, and nothing is written at the new location', async ({
   page,
   request,
