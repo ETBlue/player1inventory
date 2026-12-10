@@ -308,6 +308,12 @@ the panel.
 - **A location switch closes the panel** and drops every draft (review of PR 7). The panel
   remembers the location it was opened at (`openAt`), is keyed by it, and every save is
   bound to it, so a draft typed at Home is never saved at Cabin.
+- **Empty and filled** (owner request 2026-12-10): `NotesButton` shows an outline
+  `StickyNote` and adds "empty" to its name (`notes.buttonEmpty`, `notes.buttonForEmpty`)
+  when `hasNote` is false, and a filled one (`fill-current`) when a note shows in its
+  panel. `data-note-state` is `empty` or `filled`. `NoteMark` is always the filled icon;
+  a card with no note has no mark. The "new" dot is a separate mark on the corner. Design
+  guide *Patterns › Notes*.
 - **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is
   new when its `updatedAt` differs from the stored one and it is not `updatedBy.isMe`.
   Opening the panel marks the shown notes seen (also a note that changes while open); a
