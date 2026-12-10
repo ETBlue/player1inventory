@@ -2182,6 +2182,7 @@ const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
 const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
 const LINKS_MIGRATION = '20261214000000_add_links'
 const REFERENCE_MODELS_MIGRATION = '20261215000000_add_reference_models'
+const NAME_SUGGESTIONS_MIGRATION = '20261217000000_add_name_suggestions'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2720,8 +2721,10 @@ async function assertHouseholdInvites(): Promise<void> {
 // The values of "ActivityAction", in the order the migrations create them:
 // the 19 of households H6 (decision T51; the H6b values are in it from the
 // start), then the 3 of catalog templates plan PR N1c-1 (#606, migration
-// 20261216000000_add_reference_activity). Until 2026-12-11 this list held only
-// the 19, so a run on a database with N1c-1 stopped here.
+// 20261216000000_add_reference_activity), then NAMES_FILLED of plan PR M1
+// (#608, migration 20261217000000_add_name_suggestions): 23 in all. Until
+// 2026-12-11 this list held only the 19, so a run on a database with N1c-1
+// stopped here; plan PR N1d added NAMES_FILLED for the same reason.
 const ACTIVITY_ACTIONS = [
   'LOCATION_ROLE_SET',
   'LOCATION_ROLE_REMOVED',
@@ -2746,6 +2749,8 @@ const ACTIVITY_ACTIONS = [
   'REFERENCE_OVERRIDDEN',
   'REFERENCE_RESTORED',
   'NUTRIENTS_CONVERTED',
+  // add_name_suggestions (catalog templates plan PR M1)
+  'NAMES_FILLED',
 ] as const
 
 /** The values migration 20261216000000_add_reference_activity adds. */
@@ -2793,7 +2798,7 @@ async function assertHouseholdActivity(): Promise<void> {
     `"HouseholdActivity"."action" is of the type "ActivityAction" (read: ${actionType[0]?.udt_name ?? 'column missing'})`,
   )
 
-  // ── 2. The enum holds the values of decision T51 and of N1c-1, in order ──
+  // ── 2. The enum holds the values of decision T51, of N1c-1 and of M1, in order ──
   const enumValues = await prisma.$queryRaw<{ value: string }[]>`
     SELECT e.enumlabel::text AS value
     FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
@@ -2802,7 +2807,7 @@ async function assertHouseholdActivity(): Promise<void> {
   `
   assert(
     enumValues.map((v) => v.value).join(',') === ACTIVITY_ACTIONS.join(','),
-    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values: decision T51 (H6b's included) and add_reference_activity (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
+    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values: decision T51 (H6b's included), add_reference_activity and add_name_suggestions (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
   )
 
   // ── 3. Foreign keys: ONE, on "householdId", to "Household", CASCADE ──
@@ -5040,6 +5045,121 @@ async function assertReferenceModels(): Promise<void> {
   assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every reference row of it (left: ${left[0]?.n ?? 'unknown'})`)
 }
 
+// ══════════════════════════════════════════════════════════════════════════
+// add_name_suggestions (catalog templates plan PR M1, task M1.1; checks added
+// in plan PR N1d)
+// ══════════════════════════════════════════════════════════════════════════
+//
+// One new, empty table, three enums, one activity action and one hand-written
+// CHECK. The fake models the CHECK and the unique keys
+// (src/test/nameSuggestionFake.ts); only this block proves the SQL does the
+// same. Every row it writes has an id starting with "ns-", and it deletes them
+// at the end. Written on 2026-12-11 and NOT run when it was written: no
+// subagent may reach a database. The main session runs it with the owner's
+// consent.
+async function assertNameSuggestions(): Promise<void> {
+  console.log('add_name_suggestions:')
+
+  // ── 1. The table and its three enums ──
+  const columns = await columnNamesOf('NameSuggestion')
+  for (const column of ['id', 'householdId', 'itemId', 'nutrientId', 'effectId', 'field', 'lang', 'text', 'source', 'suggestedById', 'state', 'rejectedAt']) {
+    assert(columns.has(column), `"NameSuggestion"."${column}" exists (read: ${[...columns].sort().join(', ') || 'no table'})`)
+  }
+  const enums = await prisma.$queryRaw<{ name: string; value: string }[]>`
+    SELECT t.typname::text AS name, e.enumlabel::text AS value
+    FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname IN ('NameSuggestionField', 'NameSuggestionSource', 'NameSuggestionState')
+    ORDER BY t.typname, e.enumsortorder
+  `
+  const valuesOf = (name: string) => enums.filter((e) => e.name === name).map((e) => e.value).join(',')
+  assert(valuesOf('NameSuggestionField') === 'names,packageUnitNames,measurementUnitNames', `"NameSuggestionField" is names, packageUnitNames, measurementUnitNames (read: ${valuesOf('NameSuggestionField') || 'no type'})`)
+  assert(valuesOf('NameSuggestionSource') === 'mcp,api', `"NameSuggestionSource" is mcp, api (read: ${valuesOf('NameSuggestionSource') || 'no type'})`)
+  assert(valuesOf('NameSuggestionState') === 'pending,rejected', `"NameSuggestionState" is pending, rejected (read: ${valuesOf('NameSuggestionState') || 'no type'})`)
+
+  // ── 2. NAMES_FILLED is an activity action, and a row can use it ──
+  // (The exact list of 23 is checked in assertHouseholdActivity.)
+  let castError: string | null = null
+  try {
+    await prisma.$queryRaw`SELECT 'NAMES_FILLED'::"ActivityAction"`
+  } catch (err) {
+    castError = err instanceof Error ? err.message : String(err)
+  }
+  assert(castError === null, `'NAMES_FILLED' casts to "ActivityAction" (read: ${castError ?? 'ok'})`)
+
+  // ── Fixture: one household, two items, one own nutrient ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('ns-house','Suggestions',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      ('ns-item','Milk','package',1,'disabled','ns-house',NOW(),NOW()),
+      ('ns-item-2','Rice','package',1,'disabled','ns-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Nutrient" ("id","householdId","updatedAt") VALUES ('ns-nut','ns-house',NOW())
+  `
+
+  // ── 3. The CHECK "NameSuggestion_one_target": exactly one target ──
+  const noTarget = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-x','ns-house','names','tw','牛奶','mcp','ns-user',NOW())
+  `)
+  assert(noTarget === '23514', `a suggestion with no target is refused with 23514 (read: ${noTarget ?? 'no error'})`)
+  const twoTargets = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","nutrientId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-y','ns-house','ns-item','ns-nut','names','tw','牛奶','mcp','ns-user',NOW())
+  `)
+  assert(twoTargets === '23514', `a suggestion with two targets is refused with 23514 (read: ${twoTargets ?? 'no error'})`)
+  const checks = await prisma.$queryRaw<{ name: string }[]>`
+    SELECT conname::text AS name FROM pg_constraint
+    WHERE conrelid = '"NameSuggestion"'::regclass AND contype = 'c'
+  `
+  assert(
+    checks.some((c) => c.name === 'NameSuggestion_one_target'),
+    `the CHECK is named "NameSuggestion_one_target" (read: ${checks.map((c) => c.name).join(', ') || 'none'})`,
+  )
+
+  // ── 4. The unique key: one suggestion per target, field and language ──
+  await prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","updatedAt") VALUES
+      ('ns-1','ns-house','ns-item','names','tw','牛奶','mcp','ns-user',NOW()),
+      ('ns-2','ns-house','ns-item','names','en','Milk','mcp','ns-user',NOW()),
+      ('ns-3','ns-house','ns-item','packageUnitNames','tw','瓶','mcp','ns-user',NOW()),
+      ('ns-4','ns-house','ns-item-2','names','tw','米','mcp','ns-user',NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","nutrientId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-5','ns-house','ns-nut','names','tw','組織胺','mcp','ns-user',NOW())
+  `
+  const sameKey = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-dup','ns-house','ns-item','names','tw','鮮奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    sameKey === '23505',
+    `a second suggestion for the same item, field and language is refused with 23505, even with another text, source, person and state (read: ${sameKey ?? 'no error'})`,
+  )
+
+  // ── 5. The cascades: an item takes its suggestions; the household the rest ──
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" = 'ns-item'`
+  const afterItem = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "NameSuggestion" WHERE "id" LIKE 'ns-%' ORDER BY 1
+  `
+  assert(
+    afterItem.map((r) => r.id).join(',') === 'ns-4,ns-5',
+    `deleting an item deletes its suggestions only (read: ${afterItem.map((r) => r.id).join(',') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ns-house'`
+  const left = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT (
+      (SELECT count(*) FROM "NameSuggestion" WHERE "id" LIKE 'ns-%') +
+      (SELECT count(*) FROM "Item" WHERE "id" LIKE 'ns-%') +
+      (SELECT count(*) FROM "Nutrient" WHERE "id" LIKE 'ns-%')
+    )::int AS n
+  `
+  assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every suggestion of it (left: ${left[0]?.n ?? 'unknown'})`)
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -5246,6 +5366,9 @@ async function main(): Promise<void> {
 
   // add_reference_activity (catalog templates plan PR N1c-1).
   await assertReferenceActivity()
+
+  console.log(`Asserting, after ${NAME_SUGGESTIONS_MIGRATION}...`)
+  await assertNameSuggestions()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not
