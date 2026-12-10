@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CLOSE_CLIENT_TOO_OLD,
   CLOSE_MAX_AGE,
   CLOSE_TRY_AGAIN,
   CLOSE_UNAUTHORIZED,
@@ -39,6 +40,53 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+// The client version check (design
+// docs/global/pwa/2026-12-10-client-version-check-design.md, D4).
+describe('onConnect — the client level', () => {
+  it('closes a socket below the minimum with 4426, before the token check', async () => {
+    const d = { ...deps(), minClientApiLevel: 2, noteClientLevel: vi.fn() }
+    const { ctx, close } = fakeCtx({ ...GOOD, clientApiLevel: 1 })
+
+    expect(await createWsHandlers(d).onConnect(ctx)).toBe(false)
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledWith(CLOSE_CLIENT_TOO_OLD, 'Client too old')
+    expect(d.verifyClerkToken).not.toHaveBeenCalled()
+    expect(d.ensureUser).not.toHaveBeenCalled()
+    expect(d.noteClientLevel).toHaveBeenCalledWith('ws', 1, true)
+  })
+
+  it('accepts a socket at the minimum', async () => {
+    const d = { ...deps(), minClientApiLevel: 2, noteClientLevel: vi.fn() }
+    const { ctx, close } = fakeCtx({ ...GOOD, clientApiLevel: 2 })
+
+    expect(await createWsHandlers(d).onConnect(ctx)).toBe(true)
+    expect(close).not.toHaveBeenCalled()
+    expect(d.noteClientLevel).toHaveBeenCalledWith('ws', 2, false)
+  })
+
+  it('accepts a socket above the minimum', async () => {
+    const d = { ...deps(), minClientApiLevel: 2 }
+    const { ctx } = fakeCtx({ ...GOOD, clientApiLevel: 3 })
+
+    expect(await createWsHandlers(d).onConnect(ctx)).toBe(true)
+  })
+
+  it('counts a socket with no level as level 0', async () => {
+    const d = { ...deps(), minClientApiLevel: 1, noteClientLevel: vi.fn() }
+    const { ctx, close } = fakeCtx(GOOD)
+
+    expect(await createWsHandlers(d).onConnect(ctx)).toBe(false)
+    expect(close).toHaveBeenCalledWith(CLOSE_CLIENT_TOO_OLD, 'Client too old')
+    expect(d.noteClientLevel).toHaveBeenCalledWith('ws', 0, true)
+  })
+
+  it('with no minimum given it refuses nothing', async () => {
+    const { ctx } = fakeCtx(GOOD)
+
+    expect(await createWsHandlers(deps()).onConnect(ctx)).toBe(true)
+  })
 })
 
 describe('onConnect — refused sockets close with 4401', () => {

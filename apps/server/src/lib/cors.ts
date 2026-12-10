@@ -1,3 +1,5 @@
+import type { CorsOptions } from 'cors'
+
 // CORS origin allowlist.
 //
 // The production web app uses one fixed origin (CLIENT_ORIGIN, or
@@ -40,4 +42,32 @@ export function isAllowedOrigin(origin: string | undefined, clientOrigin: string
   if (origin === undefined) return true
   if (origin === clientOrigin) return true
   return PAGES_DEV_PREVIEW_ORIGIN.test(origin)
+}
+
+/**
+ * The options `index.ts` passes to `cors()`.
+ *
+ * The origin is a function (rather than a single string) so both the
+ * configured client origin AND any Cloudflare Pages preview origin for this
+ * project are allowed.
+ *
+ * There is NO `allowedHeaders` on purpose. Without it the `cors` package
+ * copies the browser's `Access-Control-Request-Headers` into
+ * `Access-Control-Allow-Headers`. So a new web that sends a new header (for
+ * example `x-client-api-level`, design
+ * docs/global/pwa/2026-12-10-client-version-check-design.md, D7) to an OLD
+ * server still passes the preflight, and the two can deploy in any order.
+ * A fixed list would break every request of such a web. `cors.preflight.test.ts`
+ * sends a real preflight with every header the web sends.
+ */
+export function corsOptions(clientOrigin: string): CorsOptions {
+  return {
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin, clientOrigin)) {
+        callback(null, true)
+      } else {
+        callback(new Error(`Origin ${origin} is not allowed by CORS`))
+      }
+    },
+  }
 }

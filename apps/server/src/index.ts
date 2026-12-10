@@ -15,7 +15,9 @@ import {
   e2eReadUserHandler,
   e2eUserDeletedHandler,
 } from './lib/e2eUsers.js'
-import { isAllowedOrigin } from './lib/cors.js'
+import { corsOptions } from './lib/cors.js'
+import { minClientApiLevel } from './lib/clientApiLevel.js'
+import { clientLevelLog } from './lib/clientLevelLog.js'
 import { createGraphQLContext } from './lib/graphqlContext.js'
 import { createMcpNodeHandler } from './lib/mcp/handler.js'
 import { rateLimit } from './lib/mcp/rateLimit.js'
@@ -29,22 +31,13 @@ import type { Context } from './context.js'
 
 const E2E_TEST_MODE = process.env.E2E_TEST_MODE === 'true'
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? DEFAULT_CLIENT_ORIGIN
+// The lowest client level this server accepts (lib/clientApiLevel.ts). Only
+// in E2E mode can E2E_MIN_CLIENT_API_LEVEL raise it.
+const MIN_CLIENT_LEVEL = minClientApiLevel({ env: process.env, e2eTestMode: E2E_TEST_MODE })
 
 const app = express()
-app.use(
-  cors({
-    // A function (rather than a single string) so both the configured client
-    // origin AND any Cloudflare Pages preview origin for this project are
-    // allowed — see lib/cors.ts for the matching rules.
-    origin: (origin, callback) => {
-      if (isAllowedOrigin(origin, CLIENT_ORIGIN)) {
-        callback(null, true)
-      } else {
-        callback(new Error(`Origin ${origin} is not allowed by CORS`))
-      }
-    },
-  }),
-)
+// The allowed origins, and why there is no fixed list of headers: lib/cors.ts.
+app.use(cors(corsOptions(CLIENT_ORIGIN)))
 // Clerk user webhooks (lib/clerkWebhook.ts). This route MUST stay above the
 // app-wide JSON parser below. The signature covers the raw bytes Clerk sent,
 // so the route reads the body with express.raw. Below the JSON parser, the
@@ -131,6 +124,10 @@ app.use(
       // ever called with one.
       clerkUserId: (req) => getAuth(req as express.Request).userId ?? null,
       ensureUser: (userId) => ensureUserOrLog(userId, USER_SOURCE),
+      // The client version check, before everything else in the context
+      // (lib/clientApiLevel.ts): a too-old request gets CLIENT_TOO_OLD.
+      minClientApiLevel: MIN_CLIENT_LEVEL,
+      noteClientLevel: clientLevelLog.note,
     }),
   }),
 )
@@ -164,6 +161,9 @@ attachWsServer(httpServer, schema, {
       })
     ).sub,
   ensureUser: (userId) => ensureUserOrLog(userId, USER_SOURCE),
+  // A too-old socket is closed with 4426 (lib/clientApiLevel.ts).
+  minClientApiLevel: MIN_CLIENT_LEVEL,
+  noteClientLevel: clientLevelLog.note,
 })
 
 httpServer.listen(PORT, () => {
