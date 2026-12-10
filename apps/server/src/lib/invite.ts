@@ -189,6 +189,14 @@ export function emptyHouseholdWhere(
     vendors: { none: {} },
     recipes: { none: {} },
     shelves: { none: {} },
+    // Catalog templates plan PR N1b (design 10.6): a household version of a
+    // built-in row, and the household's own nutrients, effects and links.
+    // Built-in rows are not in the database, so a new household stays empty.
+    // `ItemNutrient` needs no key: it hangs off items, and `items` is above.
+    referenceOverrides: { none: {} },
+    nutrients: { none: {} },
+    effects: { none: {} },
+    nutrientEffects: { none: {} },
     locations: {
       every: {
         description: null,

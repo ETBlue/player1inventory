@@ -49,7 +49,9 @@ import { createUserFake } from './userFake.js'
  * model keeps its rows in its own store, and this check would not see them.
  */
 export type WorldContents = {
-  [K in Exclude<keyof HouseholdContents, 'itemStocks' | 'locationNotes'>]: HouseholdContents[K][number][]
+  [K in Exclude<keyof HouseholdContents, 'itemStocks' | 'locationNotes'>]-?: NonNullable<
+    HouseholdContents[K]
+  >[number][]
 }
 
 function emptyContents(): WorldContents {
@@ -63,6 +65,11 @@ function emptyContents(): WorldContents {
     inventoryLogs: [],
     carts: [],
     cartItems: [],
+    // Catalog templates plan PR N1b, task N1b.2.
+    referenceOverrides: [],
+    nutrients: [],
+    effects: [],
+    nutrientEffects: [],
   }
 }
 
@@ -226,6 +233,11 @@ export function createHouseholdWorld() {
       inventoryLogs: c.inventoryLogs.filter((r) => !locationIds.has(r.locationId)),
       carts: c.carts.filter((r) => !cartIds.has(r.id)),
       cartItems: c.cartItems.filter((r) => !cartIds.has(r.cartId)),
+      // All four are ON DELETE CASCADE from "Household" (PR N1b).
+      referenceOverrides: c.referenceOverrides.filter((r) => !gone.has(r.householdId)),
+      nutrients: c.nutrients.filter((r) => !gone.has(r.householdId)),
+      effects: c.effects.filter((r) => !gone.has(r.householdId)),
+      nutrientEffects: c.nutrientEffects.filter((r) => !gone.has(r.householdId)),
     }
     for (const row of users.state.rows) {
       if (row.activeHouseholdId !== null && gone.has(row.activeHouseholdId)) {

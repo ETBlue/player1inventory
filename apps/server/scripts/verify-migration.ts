@@ -2102,6 +2102,8 @@ async function assertHouseholdLock(): Promise<void> {
         await tx.itemTag.deleteMany({ where: { item: { householdId } } })
         // `await tx.itemVendor.deleteMany({ where: { item: { householdId } } })`
         await tx.itemVendor.deleteMany({ where: { item: { householdId } } })
+        // `await tx.itemNutrient.deleteMany({ where: { item: { householdId } } })` (catalog templates plan PR N1b)
+        await tx.itemNutrient.deleteMany({ where: { item: { householdId } } })
         // `await tx.itemStock.deleteMany({ where: { location: { householdId } } })`
         await tx.itemStock.deleteMany({ where: { location: { householdId } } })
         // `await tx.item.deleteMany({ where: { householdId } })`
@@ -2114,6 +2116,11 @@ async function assertHouseholdLock(): Promise<void> {
         await tx.vendor.deleteMany({ where: { householdId } })
         // `await tx.shelf.deleteMany({ where: { householdId } })`
         await tx.shelf.deleteMany({ where: { householdId } })
+        // The four household reference deletes (catalog templates plan PR N1b)
+        await tx.nutrientEffect.deleteMany({ where: { householdId } })
+        await tx.referenceOverride.deleteMany({ where: { householdId } })
+        await tx.nutrient.deleteMany({ where: { householdId } })
+        await tx.effect.deleteMany({ where: { householdId } })
         // `await tx.location.deleteMany({ where: { householdId } })`
         const { count: locationsDeleted } = await tx.location.deleteMany({
           where: { householdId },
@@ -2174,6 +2181,7 @@ const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
 const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
 const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
 const LINKS_MIGRATION = '20261214000000_add_links'
+const REFERENCE_MODELS_MIGRATION = '20261215000000_add_reference_models'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4876,6 +4884,128 @@ async function assertLocationNotes(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ln-house'`
 }
 
+// ══════════════════════════════════════════════════════════════════════════
+// add_reference_models (catalog templates plan PR N1b, task N1b.1)
+// ══════════════════════════════════════════════════════════════════════════
+//
+// Five new, empty tables, three enums and four hand-written CHECKs. The
+// fakes model the CHECKs and the unique keys (src/test/referenceFake.ts);
+// only this block proves the SQL does the same. Every row it writes has an
+// id starting with "rm-", and it deletes them at the end.
+async function assertReferenceModels(): Promise<void> {
+  console.log('add_reference_models:')
+
+  // ── 1. The tables ──
+  for (const table of ['ReferenceOverride', 'Nutrient', 'Effect', 'NutrientEffect', 'ItemNutrient']) {
+    const columns = await columnNamesOf(table)
+    assert(columns.has('id'), `"${table}" exists (read: ${[...columns].sort().join(', ') || 'no table'})`)
+  }
+
+  // ── Fixture: one household, one item, one own nutrient and effect ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('rm-house','Reference',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt")
+    VALUES ('rm-item','Olive oil','package',1,'disabled','rm-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Nutrient" ("id","householdId","updatedAt") VALUES ('rm-nut','rm-house',NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Effect" ("id","householdId","updatedAt") VALUES ('rm-eff','rm-house',NOW())
+  `
+
+  // ── 2. The CHECKs refuse with 23514 ──
+  const bothParents = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "Nutrient" ("id","householdId","parentKey","parentId","updatedAt")
+    VALUES ('rm-nut-2','rm-house','omega-3','rm-nut',NOW())
+  `)
+  assert(bothParents === '23514', `an own nutrient with a built-in AND an own parent is refused with 23514 (read: ${bothParents ?? 'no error'})`)
+  const noNutrient = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NutrientEffect" ("id","householdId","effectKey","direction","updatedAt")
+    VALUES ('rm-ne-x','rm-house','inflammation','lowers',NOW())
+  `)
+  assert(noNutrient === '23514', `an own link with no nutrient end is refused with 23514 (read: ${noNutrient ?? 'no error'})`)
+  const twoEffects = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NutrientEffect" ("id","householdId","nutrientKey","effectKey","effectId","direction","updatedAt")
+    VALUES ('rm-ne-y','rm-house','vitamin-c','inflammation','rm-eff','lowers',NOW())
+  `)
+  assert(twoEffects === '23514', `an own link with two effect ends is refused with 23514 (read: ${twoEffects ?? 'no error'})`)
+  const itemBoth = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ItemNutrient" ("id","itemId","nutrientKey","nutrientId") VALUES ('rm-in-x','rm-item','vitamin-c','rm-nut')
+  `)
+  assert(itemBoth === '23514', `an item nutrient with a key AND an id is refused with 23514 (read: ${itemBoth ?? 'no error'})`)
+
+  // ── 3. One link per nutrient and effect, in each of the four shapes ──
+  await prisma.$executeRaw`
+    INSERT INTO "NutrientEffect" ("id","householdId","nutrientKey","nutrientId","effectKey","effectId","direction","updatedAt") VALUES
+      ('rm-ne-1','rm-house','vitamin-c',NULL,'inflammation',NULL,'lowers',NOW()),
+      ('rm-ne-2','rm-house','vitamin-c',NULL,NULL,'rm-eff','lowers',NOW()),
+      ('rm-ne-3','rm-house',NULL,'rm-nut','inflammation',NULL,'lowers',NOW()),
+      ('rm-ne-4','rm-house',NULL,'rm-nut',NULL,'rm-eff','lowers',NOW())
+  `
+  const shapes = [
+    ['key-key', `'vitamin-c'`, 'NULL', `'inflammation'`, 'NULL'],
+    ['key-id', `'vitamin-c'`, 'NULL', 'NULL', `'rm-eff'`],
+    ['id-key', 'NULL', `'rm-nut'`, `'inflammation'`, 'NULL'],
+    ['id-id', 'NULL', `'rm-nut'`, 'NULL', `'rm-eff'`],
+  ] as const
+  for (const [label, nKey, nId, eKey, eId] of shapes) {
+    const code = await postgresCodeOf(() =>
+      prisma.$executeRawUnsafe(
+        `INSERT INTO "NutrientEffect" ("id","householdId","nutrientKey","nutrientId","effectKey","effectId","direction","updatedAt")
+         VALUES ('rm-ne-dup','rm-house',${nKey},${nId},${eKey},${eId},'raises',NOW())`,
+      ),
+    )
+    assert(code === '23505', `a second ${label} link for the same nutrient and effect is refused with 23505 (read: ${code ?? 'no error'})`)
+  }
+  await prisma.$executeRaw`
+    INSERT INTO "ItemNutrient" ("id","itemId","nutrientKey","nutrientId") VALUES
+      ('rm-in-1','rm-item','vitamin-c',NULL),
+      ('rm-in-2','rm-item',NULL,'rm-nut')
+  `
+  for (const [label, key, id] of [['built-in', `'vitamin-c'`, 'NULL'], ['own', 'NULL', `'rm-nut'`]] as const) {
+    const code = await postgresCodeOf(() =>
+      prisma.$executeRawUnsafe(
+        `INSERT INTO "ItemNutrient" ("id","itemId","nutrientKey","nutrientId") VALUES ('rm-in-dup','rm-item',${key},${id})`,
+      ),
+    )
+    assert(code === '23505', `a second item link to the same ${label} nutrient is refused with 23505 (read: ${code ?? 'no error'})`)
+  }
+  await prisma.$executeRaw`
+    INSERT INTO "ReferenceOverride" ("id","householdId","kind","key","baseRev","updatedById","updatedAt")
+    VALUES ('rm-ro-1','rm-house','nutrient','vitamin-c',1,'rm-user',NOW())
+  `
+  const twoVersions = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ReferenceOverride" ("id","householdId","kind","key","baseRev","updatedById","updatedAt")
+    VALUES ('rm-ro-2','rm-house','nutrient','vitamin-c',1,'rm-user',NOW())
+  `)
+  assert(twoVersions === '23505', `a second household version of one built-in row is refused with 23505 (read: ${twoVersions ?? 'no error'})`)
+
+  // ── 4. The cascades: an own nutrient takes its links; the household the rest ──
+  await prisma.$executeRaw`DELETE FROM "Nutrient" WHERE "id" = 'rm-nut'`
+  const afterNutrient = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "NutrientEffect" WHERE "id" LIKE 'rm-%'
+    UNION ALL SELECT "id" FROM "ItemNutrient" WHERE "id" LIKE 'rm-%'
+    ORDER BY 1
+  `
+  assert(
+    afterNutrient.map((r) => r.id).join(',') === 'rm-in-1,rm-ne-1,rm-ne-2',
+    `deleting an own nutrient deletes its own links and item links only (read: ${afterNutrient.map((r) => r.id).join(',') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'rm-house'`
+  const left = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT (
+      (SELECT count(*) FROM "ReferenceOverride" WHERE "id" LIKE 'rm-%') +
+      (SELECT count(*) FROM "Effect" WHERE "id" LIKE 'rm-%') +
+      (SELECT count(*) FROM "NutrientEffect" WHERE "id" LIKE 'rm-%') +
+      (SELECT count(*) FROM "ItemNutrient" WHERE "id" LIKE 'rm-%')
+    )::int AS n
+  `
+  assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every reference row of it (left: ${left[0]?.n ?? 'unknown'})`)
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -5076,6 +5206,9 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${LOCATION_NOTES_MIGRATION}...`)
   await assertLocationNotes()
+
+  console.log(`Asserting, after ${REFERENCE_MODELS_MIGRATION}...`)
+  await assertReferenceModels()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

@@ -540,6 +540,20 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     ],
     // Notes plan PR 2, task 2.8: a note is text a person wrote.
     ['a location note', () => world.locationNotes.reset([joinNote('note_p', LOC_P)])],
+    // Catalog templates plan PR N1b, task N1b.2 (design 10.6): a household
+    // version of a built-in row, and the household's own nutrients, effects
+    // and links, are household data. A built-in row is not in the database,
+    // so it never keeps a household.
+    [
+      'one household version of a built-in row',
+      () => world.contents.rows.referenceOverrides.push({ householdId: 'hh_p' }),
+    ],
+    ['an own nutrient', () => world.contents.rows.nutrients.push({ householdId: 'hh_p' })],
+    ['an own effect', () => world.contents.rows.effects.push({ householdId: 'hh_p' })],
+    [
+      'an own nutrient-effect link',
+      () => world.contents.rows.nutrientEffects.push({ householdId: 'hh_p' }),
+    ],
   ]
 
   it.each(cases)('%s alone keeps it', async (_, add) => {

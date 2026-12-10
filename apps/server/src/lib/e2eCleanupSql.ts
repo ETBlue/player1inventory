@@ -63,7 +63,8 @@
 // The same deletes, in the same order, with the same filters as the 22
 // `deleteMany` calls the route made until task S.2 (decision D2), plus the
 // "AccessToken" delete (MCP plan PR 2a): 23 since then, and the
-// "LocationNote" delete (notes plan PR 2): 24 since then. See the
+// "LocationNote" delete (notes plan PR 2): 24 since then, and the five
+// reference deletes (catalog templates plan PR N1b): 29 since then. See the
 // header of lib/e2eCleanup.ts for what each one is for. In PL/pgSQL each
 // statement is its own query, so the foreign key checks, the cascades and the
 // `SET NULL` actions of one statement run before the next statement starts,
@@ -79,17 +80,17 @@
 //
 // | Function           | Who calls it                               | Chooses                              |
 // |--------------------|--------------------------------------------|--------------------------------------|
-// | `e2e_cleanup_rows` | the two below                              | nothing: it runs the 24 deletes      |
+// | `e2e_cleanup_rows` | the two below                              | nothing: it runs the 29 deletes      |
 // | `e2e_cleanup`      | the route, `x-e2e-user-id` or `userIds`    | owned by a listed user, or all       |
 // |                    |                                            | members listed (decision D6)         |
 // | `e2e_cleanup_all`  | the route, `{ "allE2eUsers": true }`       | every E2E user and household         |
 //
-// The 24 deletes are written once, in `e2e_cleanup_rows`, so the two entry
+// The 29 deletes are written once, in `e2e_cleanup_rows`, so the two entry
 // points cannot drift apart. A function that calls another is still ONE
 // statement of the caller, so still one transaction and one round trip.
 
 /**
- * `e2e_cleanup_rows(user_ids, owned)`: the 24 deletes. It deletes the
+ * `e2e_cleanup_rows(user_ids, owned)`: the 29 deletes. It deletes the
  * households in `owned` with everything in them, and the listed users' own
  * rows elsewhere, then the users. It decides nothing: the two functions below
  * choose `user_ids` and `owned` and call it.
@@ -162,6 +163,15 @@ BEGIN
   )
   SELECT result || jsonb_build_object('itemVendors', count(*)) INTO result FROM d;
 
+  -- An item's nutrients (catalog templates plan PR N1b). BEFORE "Item" and
+  -- "Nutrient", for the count: both foreign keys are ON DELETE CASCADE.
+  WITH d AS (
+    DELETE FROM "ItemNutrient"
+    WHERE "itemId" IN (SELECT "id" FROM "Item" WHERE "householdId" = ANY(owned))
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('itemNutrients', count(*)) INTO result FROM d;
+
   -- Through the recipe, the same path as clearAllData. It was through the
   -- item here until households H3a task 3.10.
   WITH d AS (
@@ -221,6 +231,38 @@ BEGIN
     RETURNING 1
   )
   SELECT result || jsonb_build_object('shelves', count(*)) INTO result FROM d;
+
+  -- The household reference rows (catalog templates plan PR N1b, design
+  -- 10.6). The own links first: "NutrientEffect" has ON DELETE CASCADE keys
+  -- to "Nutrient" and "Effect", so after those deletes its count would read
+  -- 0. All four go before "Household" for the same reason.
+  WITH d AS (
+    DELETE FROM "NutrientEffect"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('nutrientEffects', count(*)) INTO result FROM d;
+
+  WITH d AS (
+    DELETE FROM "ReferenceOverride"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('referenceOverrides', count(*)) INTO result FROM d;
+
+  WITH d AS (
+    DELETE FROM "Nutrient"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('nutrients', count(*)) INTO result FROM d;
+
+  WITH d AS (
+    DELETE FROM "Effect"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('effects', count(*)) INTO result FROM d;
 
   -- Every role row on the owned households' locations (anybody's), and the
   -- users' own role rows on any other location. "userId" is RESTRICT, so the
@@ -393,7 +435,7 @@ $e2e_cleanup$;
 /**
  * `e2e_cleanup_all()`: every E2E user and every E2E household, for
  * `e2e/global-setup.ts` (E2E speed plan, task S.3, decision D8). It answers
- * `{ "deleted": <the 24 counts>, "userIds": [<the ids it deleted>] }`, so the
+ * `{ "deleted": <the 29 counts>, "userIds": [<the ids it deleted>] }`, so the
  * route can call `forgetSeenToday` for each one.
  *
  * - The users: every "User" row whose id starts with `e2e-`. Every E2E user
