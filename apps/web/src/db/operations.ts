@@ -2012,14 +2012,14 @@ export async function updateVendor(
   id: string,
   updates: Partial<Omit<Vendor, 'id'>>,
 ): Promise<void> {
-  await db.vendors.update(
-    id,
-    await withLinksUpdate(
-      await withNameUpdate(updates, () => db.vendors.get(id)),
-      () => db.vendors.get(id),
-      'vendor',
-    ),
+  const fields = await withLinksUpdate(
+    await withNameUpdate(updates, () => db.vendors.get(id)),
+    () => db.vendors.get(id),
+    'vendor',
   )
+  // The routed keys are the vendor's own fields; Dexie's key-path index
+  // signature (`links.${number}`) cannot be checked against a plain record.
+  await db.vendors.update(id, fields as Partial<Vendor>)
 }
 
 export async function deleteVendor(id: string): Promise<void> {

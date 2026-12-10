@@ -10,7 +10,7 @@ import {
   ItemCountsByTagDocument,
 } from '@/generated/graphql'
 import { callArgs } from '@/test/narrow'
-import type { Item, StockFields } from '@/types'
+import type { Item, Link, StockFields } from '@/types'
 import {
   toCreateStockInput,
   toStockInput,
@@ -313,7 +313,7 @@ describe('toUpdateItemInput', () => {
     // Given links as Apollo's cache holds them
     const cached = [
       { __typename: 'Link', url: 'https://example.com/a', kind: null },
-    ] as unknown as ItemUpdate['links']
+    ] as unknown as Link[]
 
     // When converted to GraphQL input
     const result = toUpdateItemInput({ links: cached })

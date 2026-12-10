@@ -136,7 +136,13 @@ describe('item links (local)', () => {
   it('an item read gives the list, and an old row with only wikidataUrl reads as one link', async () => {
     // Given a row written by an E2E seed or before v25: no list
     const item = await newItem()
-    await db.items.update(item.id, { links: undefined, wikidataUrl: WIKI })
+    await db.items
+      .where('id')
+      .equals(item.id)
+      .modify((row) => {
+        delete row.links
+        row.wikidataUrl = WIKI
+      })
 
     // Then a read gives a one-link list
     expect((await getItem(item.id))?.links).toEqual([{ url: WIKI }])
