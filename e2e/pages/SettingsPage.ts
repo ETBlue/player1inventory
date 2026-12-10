@@ -61,6 +61,23 @@ export class SettingsPage {
     return this.openUserView('Preferences')
   }
 
+  /**
+   * Press one language button in the Language card of the ⚙ Preferences
+   * view (src/components/settings/LanguageCard/LanguageCard.tsx), then wait
+   * until it shows as pressed. The buttons are one `group` named
+   * t('settings.language.label') ("Language" / "語言"). Each language is
+   * named in its own language, the same in both apps: "Auto" / "自動"
+   * (t('settings.language.autoShort')), "English", "正體中文"
+   * (t('settings.language.nativeNames.*')). A select until 2026-12-10.
+   */
+  async chooseLanguage(sidebar: Locator, name: 'English' | '正體中文') {
+    const button = sidebar
+      .getByRole('group', { name: /^(Language|語言)$/ })
+      .getByRole('button', { name, exact: true })
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+  }
+
   private async openUserView(
     name: 'Account' | 'Preferences',
   ): Promise<Locator> {

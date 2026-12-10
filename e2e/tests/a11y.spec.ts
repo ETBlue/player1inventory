@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 import { checkA11y, getViolations, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL, PWA_WEB_URL } from '../constants'
 import {
@@ -332,9 +332,11 @@ test('user can view the open preferences sidebar without accessibility violation
   await page.waitForLoadState('networkidle')
   const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' })
   await sidebar.getByRole('button', { name: 'Preferences' }).click()
-  // The view shows Back and the theme and language cards
+  // The view shows Back and the theme and language cards. The language is a
+  // group of buttons (since 2026-12-10), one of them pressed
   await expect(sidebar.getByRole('button', { name: 'Back' })).toBeVisible()
   await expect(sidebar.getByText('Theme', { exact: true })).toBeVisible()
+  await expectLanguageButtons(sidebar)
 
   // When axe scans the page for accessibility violations
   await injectAxe(page)
@@ -342,6 +344,43 @@ test('user can view the open preferences sidebar without accessibility violation
   // Then there should be no violations
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
+
+// The same view in dark mode: the pressed and the plain language buttons
+// have their own colours there
+test('user can view the open preferences sidebar without accessibility violations in dark mode', async ({
+  page,
+}) => {
+  // Given dark mode, and the ⚙ "Preferences" view of the sidebar open
+  await page.addInitScript(() =>
+    localStorage.setItem('theme-preference', 'dark'),
+  )
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' })
+  await sidebar.getByRole('button', { name: 'Preferences' }).click()
+  await expectLanguageButtons(sidebar)
+
+  // When axe scans the page for accessibility violations
+  await injectAxe(page)
+
+  // Then there should be no violations
+  await checkA11y(page, undefined, AXE_OPTIONS)
+})
+
+/**
+ * The Language card's buttons (`LanguageCard.tsx`): Auto, English and
+ * 正體中文 in one group, exactly one of them pressed.
+ */
+async function expectLanguageButtons(scope: Locator) {
+  const group = scope.getByRole('group', { name: 'Language' })
+  await expect(group.getByRole('button')).toHaveText([
+    'Auto',
+    'English',
+    '正體中文',
+  ])
+  await expect(group.locator('button[aria-pressed="true"]')).toHaveCount(1)
+}
 
 // Settings > Tags list (/settings/household/tags)
 test('user can view settings tags list without accessibility violations', async ({
