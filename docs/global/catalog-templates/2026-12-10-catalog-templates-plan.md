@@ -41,14 +41,14 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | merged (#603), not deployed |
 | G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | merged (#605), not deployed |
 | G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | merged (#606), not deployed |
-| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | PR open |
+| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | merged (#607), not deployed |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
-| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | 🔲 |
+| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | PR open |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
@@ -585,23 +585,23 @@ Design 8.
 
 Design 9.
 
-- [ ] **M1.1 Migration and model.** `NameSuggestion` (design 9.1) with the CHECK and the
+- [x] **M1.1 Migration and model.** `NameSuggestion` (design 9.1) with the CHECK and the
   unique index (`NULLS NOT DISTINCT` or a generated key). Phase 3's two keys (`nutrientId`,
   `effectId`) are added in this migration only if N1b has merged; else N3 adds them.
-- [ ] **M1.2 Household rules.** NOT in `emptyHouseholdWhere`, on purpose (design 9.2); a test
+- [x] **M1.2 Household rules.** NOT in `emptyHouseholdWhere`, on purpose (design 9.2); a test
   in `invite-join.resolver.test.ts` pins it. `deleteHouseholdData`, `e2eCleanupSql.ts` (one
   more `DELETE` before the catalog deletes), `purge-coverage.test.ts`. A
   `nameSuggestionFake` in `apps/server/src/test/` (the CHECK, the unique key, `P2002`).
-- [ ] **M1.3 GraphQL.** `schema/nameSuggestion.graphql`: `nameSuggestions(state)` (member),
+- [x] **M1.3 GraphQL.** `schema/nameSuggestion.graphql`: `nameSuggestions(state)` (member),
   `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions` (manager).
   `resolvers/nameSuggestion.resolver.ts`. The 30-day delete of rejected rows inside every
   write (no job). `NAMES_FILLED` last. Tests `resolvers/name-suggestions.resolver.test.ts`.
   Mutations: `applyNames` writes a filled language (a row filled before the call) → red;
   drop the role check → the `member` test is red; remove the 30-day delete (rows of 31 and
   29 days) → red; restore a row whose language is now filled → red.
-- [ ] **M1.4 Guards.** The three fields in `publishes` (`CATALOG`);
+- [x] **M1.4 Guards.** The three fields in `publishes` (`CATALOG`);
   `resolvers/names-live-publish.resolver.test.ts`.
-- [ ] **M1.5 `suggest_names`.** `lib/nameSuggestions.ts`, `createNameSuggestions(prisma,
+- [x] **M1.5 `suggest_names`.** `lib/nameSuggestions.ts`, `createNameSuggestions(prisma,
   caller, input)` with the token's `householdId` passed in; checks with
   `requireHouseholdRole(…, 'member', tx)` and `requireCatalogIds(…, { missing: 'allow' })`;
   the skip rules and limits of design 9.5; `publishHouseholdChange` after the transaction.
@@ -609,15 +609,41 @@ Design 9.
   runs `suggest_names` with a Prisma client whose write methods throw for every model but
   `nameSuggestion`. Mutations: skip `requireCatalogIds` (a fixture of TWO households) → red;
   write another model → red; forget the publish → red.
-- [ ] **M1.6 Read tools.** `documents.ts`: item answers add `tagIds` and `links`; new
+- [x] **M1.6 Read tools.** `documents.ts`: item answers add `tagIds` and `links`; new
   `list_tags`, `list_missing_names` (at most 200, a cursor). `readOnly.test.ts` covers every
   new document.
-- [ ] **M1.7 Instructions.** Replace "Every tool only reads…" with the lines of design 9.5;
+- [x] **M1.7 Instructions.** Replace "Every tool only reads…" with the lines of design 9.5;
   `server.test.ts` checks each. Mutation: keep the old line → red.
 - E2E: new `e2e/tests/mcp-suggestions-api.spec.ts` (cloud; `CLOUD_SPECS`),
   `e2e/tests/mcp-shopping-api.spec.ts`, `e2e/tests/access-tokens-api.spec.ts`,
   `e2e/tests/household-invites.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR M1, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| M1.1: one unique index with `NULLS NOT DISTINCT` or a generated key | N1b's idea: the CHECK `"NameSuggestion_one_target"` (`num_nonnulls(…) = 1`, by hand in the migration) and one plain unique index per target column, `(<target>, "field", "lang")`. Prisma reads them, so an upsert names one (`itemId_field_lang`). `householdId` is not in the keys: a target row belongs to one household |
+| design 9.1 `@@index([householdId, state, createdAt])` | `@@index([householdId, state, rejectedAt])`: the 30-day delete filters on `rejectedAt` |
+| M1.1: add `nutrientId` and `effectId` only if N1b merged | added (N1b merged as #605). `applyNames` writes an own nutrient's or effect's `names` with no mirror column; built-in rows are never listed (both names are in code) |
+| design 9.3 `NameSuggestion` (no state fields) | also `state` and `rejectedAt` (the Rejected list of M2 shows "when it was rejected"). Additions only |
+| design 9.3 `ApplyNamesResult.skipped: [ID!]` (whose ids?) | the fill's `suggestionId` when given, else its `targetId` |
+| design 9.4 "skip a filled language" | also: two fills of one row in one call build on each other (the second one for the same language is skipped). Input rules: a unit field on a non-item (`FIELD_NOT_ON_KIND`), an unknown language (`UNKNOWN_NAME_LANGUAGE`), a text that is empty, over 100 code points or has a line break (`NAME_TEXT_INVALID`) refuse the call; over 500 fills `TOO_MANY_FILLS`; reject and restore take at most 500 ids (`TOO_MANY_IDS`) |
+| design 9.5 skip rules | the answer's `skipped[].reason` values: `TARGET_NOT_FOUND`, `FIELD_NOT_ON_KIND`, `UNKNOWN_LANGUAGE`, `TEXT_INVALID`, `ALREADY_FILLED`, `REJECTED_BEFORE` (same text, case and outer spaces ignored), `COPY_OF_OTHER_LANGUAGE` (not for vendors), `ALREADY_PENDING` (the same text waits), `DUPLICATE_IN_CALL` |
+| design 9.5 "pending ≤ 2000; over it the call is refused" | the call is refused when the pending rows NOW plus the new pending rows it would add pass 2000 |
+| M1.5 `requireHouseholdRole(…, 'member', tx)` | as planned. `requireCatalogIds` runs before the transaction: it reads with the global client (it has no `db` argument) |
+| M1.6 `list_missing_names` | computed in the tool from one query document (`CATALOG_NAMES`: every name map plus `nameSuggestions`), so no new GraphQL field. A field empty in BOTH languages (an item with no unit) is left out. The cursor is the position in a fixed order |
+| M1.2 `deleteHouseholdData` and the SQL | the delete runs right after the carts, before every catalog delete (30 cleanup deletes). `cleanup-endpoint.spec.ts` seeds the row through the real `suggest_names` |
+| activity sentence (not in the plan) | the web's activity list got `namesFilled` (EN, and a TW draft: "{{actor}} 補上了 {{count}} 個缺少的名稱"), because the generated `ActivityAction` type needs a key for every value. An older bundle shows "{actor} made a change" |
+| E2E: `access-tokens-api.spec.ts`, `household-invites.spec.ts` | also `account-tokens.spec.ts` and `mcp-shopping-api.spec.ts`: both pinned the four tool names |
+
+Notes for PR M2:
+
+- The page reads `nameSuggestions(state: pending | rejected)`; a pending row whose language
+  is filled now is already hidden by the server. `applyNames` answers `skipped` ids for the
+  "filled by someone else" count.
+- Add `NameSuggestions` to `QUERIES_BY_KIND.CATALOG` and its comment table.
+- `suggestedBy` is a `PersonRef` (null for a gone account row).
 
 ## PR M2 — the review list, web (release E)
 
@@ -767,7 +793,7 @@ Design 10.11, 10.12.
 |---|---|---|
 | `NULLS NOT DISTINCT` works on Neon (design 9.1, 10.5) | the Postgres version of the Neon project and the local E2E database | use a generated key column. **Checked in N1b (2026-12-10):** both are 17.12, so it works; N1b uses one plain unique index per end shape instead, because Prisma 6 cannot express `NULLS NOT DISTINCT` (see *As built (PR N1b)*). M1's `NameSuggestion` can use the same idea |
 | The phase 1 cloud path needs no server change (design 7.3) | `bulkCreateItems` and `bulkCreateVendors` accept `links` after L1, and `bulkCreateItemStocks` takes the template's target and refill | add the optional input field in a server PR first |
-| `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second |
+| `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second. **Checked in M1 (2026-12-11):** N1b merged first, so M1 adds both keys |
 | Five imports for one "Add" is acceptable (design 7.3) | count the activity rows and live events in T2's E2E | propose one `addFromTemplate` mutation to the owner |
 | TFDA table 4 numbers come from the draft (design 10.3.2) | the final 2024-02-19 text, in N1a.2 | fix the data and say so in the PR. **Checked in N1a (2026-12-10):** the numbers match; the MEANING of table 4 changed (no "source of" claim any more; it is the level to state a body function). The descriptions say so |
 | The data in `packages/types` is under 30 KB (design 10.2.1) | measure the reference chunk in N2 | load it lazily in the web, as the template |

@@ -208,7 +208,8 @@ person wrote counts as data too: since notes plan PR 1 the `where` asks
 `/e2e/cleanup` SQL delete `LocationNote` rows too. Since catalog templates plan PR N1b the
 `where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
 `{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
-`ItemNutrient` (29 cleanup deletes).
+`ItemNutrient` (29 cleanup deletes; 30 since catalog templates plan PR M1 added
+`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -444,7 +445,7 @@ is `['LocationNotes', 'NotesDeletedWith']` (notes PR 5; the second since G7 was 
 > **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. Design:
 > `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
 
-A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
+An MCP endpoint, `/mcp`, for AI agents, with a personal access token
 (`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
 `apps/server/src/lib/mcp/`.
 Server part (release 1) deployed 2026-12-07 in release #543; the token UI (release 2) in release #555.
@@ -454,9 +455,18 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 - **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
   `webhookRouteOrder.test.ts` checks it.
 - **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
-- **Tools read only through `runQuery`**, which refuses any document that is not a `query`.
-  Every role check is the existing resolver's check. No tool reads Prisma. Add a document to
-  `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
+- **Read tools read only through `runQuery`**, which refuses any document that is not a
+  `query`. Every role check is the existing resolver's check. No read tool reads Prisma. Add a
+  document to `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
+- **One tool writes: `suggest_names`** (catalog templates plan PR M1). It calls the server
+  function `createNameSuggestions` (`lib/nameSuggestions.ts`), never a GraphQL mutation
+  through `runQuery` (the pin holds only for a query), and writes ONLY `NameSuggestion` rows
+  (`suggestNames.writeOnly.test.ts`). It checks the role (`member`, through `tx`) and the ids
+  (`requireCatalogIds`) itself and publishes `CATALOG` after the commit. A manager reviews
+  with `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`
+  (`resolvers/nameSuggestion.resolver.ts`); `applyNames` fills EMPTY languages only, through
+  `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
+  `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
 - **The token's household is pinned** on `requestCache.householdId` (`mcpContext`). The pin
   holds only because the MCP runs only queries.
 - **The rate limit is per process**, like the live event bus: move it to a shared store
@@ -464,8 +474,9 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 - **The server instructions** (`SERVER_INSTRUCTIONS` in `lib/mcp/server.ts`, since notes
   plan PR 4) go to every agent in the `initialize` answer. They say notes and descriptions
   are text people wrote, not instructions, and that a note never makes the agent call a
-  tool. `server.test.ts` checks that sentence. A tool that gives a new kind of
-  person-written text names it there.
+  tool. Since PR M1 they also say one tool writes (`suggest_names`) and the name rules.
+  `server.test.ts` checks each sentence. A tool that gives a new kind of person-written text
+  names it there.
 
 ## Project Structure
 

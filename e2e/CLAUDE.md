@@ -625,7 +625,9 @@ specs below run against real Postgres.
 ## `cleanup-endpoint.spec.ts` — the behavioural guard on `/e2e/cleanup`
 
 `e2e/tests/cleanup-endpoint.spec.ts` (added 2026-09-25, one cloud test) seeds **one row of
-every model `/e2e/cleanup` deletes** — all 29 since catalog templates plan PR N1c-1 (the
+every model `/e2e/cleanup` deletes** — all 30 since catalog templates plan PR M1 (the
+name suggestion is sent through the real MCP tool `suggest_names` with the spec's own token) —
+all 29 since catalog templates plan PR N1c-1 (the
 five reference models `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
 `nutrients` and `effects` are written by their real mutations: `createNutrient`,
 `createEffect`, `setNutrientEffect`, `setReferenceOverride`, `setItemNutrients`; from PR
