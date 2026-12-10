@@ -573,6 +573,41 @@ describe('NewItemDialog - search and exact match by every name (D.4)', () => {
   })
 })
 
+describe('NewItemDialog - a full-width name finds the item (search gaps)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    locationsGate.hang = false
+    await createItem({ name: 'Milk', names: { en: 'Milk' }, tagIds: [] })
+    await createItem({ name: 'Eggs', names: { en: 'Eggs' }, tagIds: [] })
+  })
+
+  it('user who types a full-width name with a trailing space is not offered Create', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('option', { name: /Eggs/ })
+    const box = screen.getByRole('combobox', {
+      name: i18n.t('common.nameLabel'),
+    })
+
+    // When the user types part of the name, Create is offered (a control:
+    // it proves the check below can see the option)
+    await user.type(box, 'ｍｉｌ')
+    expect(
+      await screen.findByRole('option', { name: /Create "ｍｉｌ"/ }),
+    ).toBeInTheDocument()
+
+    // When the user types the whole name in full width, with a space
+    await user.type(box, 'ｋ ')
+
+    // Then Milk is listed and Create is not offered
+    await screen.findByRole('option', { name: /Milk/ })
+    expect(
+      screen.queryByRole('option', { name: /Create/ }),
+    ).not.toBeInTheDocument()
+  })
+})
+
 // Template fill form task F.9 (design B2, T14, T15, T21, T27): Add Item has
 // three sections, Item info, Stock Settings and Tags. Create sends their
 // values, `consumable` too.

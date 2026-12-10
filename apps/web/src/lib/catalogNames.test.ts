@@ -225,6 +225,14 @@ describe('namesEqual', () => {
     expect(namesEqual(both, '牛奶')).toBe(true)
   })
 
+  it('folds width the same way as the search (searchText)', () => {
+    // A full-width query, with a trailing space, equals the half-width name
+    expect(namesEqual(both, 'ｍｉｌｋ ')).toBe(true)
+    expect(namesEqual({ en: 'Ｍｉｌｋ ２' }, 'milk 2')).toBe(true)
+    // A stored name with spaces at its ends still equals the trimmed text
+    expect(namesEqual({ en: ' Milk ' }, 'milk')).toBe(true)
+  })
+
   it('does not match part of a name', () => {
     expect(namesEqual(both, 'mil')).toBe(false)
     expect(namesEqual({ en: 'Whole Milk' }, 'milk')).toBe(false)
