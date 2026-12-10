@@ -654,7 +654,9 @@ Design 10.11, 10.12.
 
 ## Questions for the owner (new with this plan)
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q28 | The template content (about 400 to 600 items with nutrient amounts and sources) is large. Ship it in batches by area, each reviewed by you before it merges (T1a has the stores and produce; T1b the rest)? | **Yes, in batches.** Each batch is useful on its own, and a review of 50 to 100 items at a time is easier than one of 600 |
-| Q29 | Release G goes out early (Q19), so the MCP nutrient tools are live before the app shows nutrients. An agent can then read the built-in nutrients and effects, but items have no nutrient links until release H. Is that fine? | **Yes.** The tools only read, the data is reviewed, and the owner's agent can already answer "what is in olive oil" from the built-in data |
+Both answered by the owner on 2026-12-10: Q28 yes, Q29 yes. No open question is left.
+
+| # | Question | Recommendation | Owner answer |
+|---|---|---|---|
+| Q28 | The template content (about 400 to 600 items with nutrient amounts and sources) is large. Ship it in batches by area, each reviewed by you before it merges (T1a has the stores and produce; T1b the rest)? | **Yes, in batches.** Each batch is useful on its own, and a review of 50 to 100 items at a time is easier than one of 600 | Yes (2026-12-10) |
+| Q29 | Release G goes out early (Q19), so the MCP nutrient tools are live before the app shows nutrients. An agent can then read the built-in nutrients and effects, but items have no nutrient links until release H. Is that fine? | **Yes.** The tools only read, the data is reviewed, and the owner's agent can already answer "what is in olive oil" from the built-in data | Yes (2026-12-10) |
