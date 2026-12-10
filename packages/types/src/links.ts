@@ -268,6 +268,22 @@ export function firstWikidataUrl(links: readonly LinkInputLike[]): string | null
 }
 
 /**
+ * The thrown error of a LOCAL write (Dexie) whose list breaks a rule: the
+ * twin of the server's `BAD_USER_INPUT` with the same `reason`. The web forms
+ * check the links first, so a person should not see it.
+ */
+export class LinksInvalidError extends Error {
+  readonly reason: LinkProblemReason
+  readonly index: number
+  constructor(problem: LinkProblem) {
+    super(`Link ${problem.index + 1} was refused: ${problem.reason}.`)
+    this.name = 'LinksInvalidError'
+    this.reason = problem.reason
+    this.index = problem.index
+  }
+}
+
+/**
  * A stored list of links read back as a list. A value that is not a list of
  * `{ url }` objects (hand-edited data, an old Dexie row) reads as no links,
  * item by item. Shared by the server (the `links` column) and the web (Dexie

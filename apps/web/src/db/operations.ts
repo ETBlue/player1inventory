@@ -21,7 +21,7 @@ import {
   UNIT_FIELDS,
   unitForWrite,
 } from '@/lib/catalogNameWrites'
-import { withItemNames, withNames } from '@/lib/catalogRows'
+import { withItemNames, withNames, withVendorRow } from '@/lib/catalogRows'
 import {
   joinItemStock,
   pickStockFields,
@@ -29,6 +29,11 @@ import {
   ZERO_STOCK,
 } from '@/lib/itemStock'
 import type { Language } from '@/lib/language'
+import {
+  itemLinksForCreate,
+  linksForLocalWrite,
+  withLinksUpdate,
+} from '@/lib/linkWrites'
 import { getPackedTotal } from '@/lib/quantityUtils'
 import { NotConsumableError } from '@/lib/recipeConsumables'
 import type {
@@ -37,6 +42,7 @@ import type {
   InventoryLog,
   Item,
   ItemStock,
+  LinkInputLike,
   LocalizedNames,
   Location,
   LocationNote,
@@ -452,6 +458,7 @@ export async function createItem(
     tagIds,
     vendorIds,
     wikidataUrl,
+    links,
     description,
     // Global stock configuration. The two units are written below, from
     // `input`, with their maps.
@@ -493,7 +500,8 @@ export async function createItem(
     ...namesForCreate(input),
     tagIds,
     ...(vendorIds !== undefined ? { vendorIds } : {}),
-    ...(wikidataUrl !== undefined ? { wikidataUrl } : {}),
+    // The list and its mirror (catalog templates plan task L2.2)
+    ...itemLinksForCreate(links, wikidataUrl),
     ...descriptionForCreate(description),
     ...units,
     ...(amountPerPackage !== undefined ? { amountPerPackage } : {}),
@@ -645,7 +653,11 @@ async function writeItemUpdate(
   const itemUpdate: Record<string, unknown> = {}
   // The name and unit keys become the maps and their mirrors. A cleared unit
   // has its mirror set to `undefined`, which Dexie's `update` deletes.
-  const routed = await withNameUpdate(updates, () => db.items.get(id), true)
+  const routed = await withLinksUpdate(
+    await withNameUpdate(updates, () => db.items.get(id), true),
+    () => db.items.get(id),
+    'item',
+  )
   for (const [key, value] of Object.entries(routed)) {
     if (stockKeys.has(key)) {
       // biome-ignore lint/suspicious/noExplicitAny: routing dynamic keys to the stock partial
@@ -1963,7 +1975,7 @@ export async function migrateTagColorTints(): Promise<void> {
 
 // Vendor operations
 export async function getVendors(): Promise<Vendor[]> {
-  return (await db.vendors.toArray()).map(withNames)
+  return (await db.vendors.toArray()).map(withVendorRow)
 }
 
 // `nameOrNames`: a names map (the web's create paths, since catalog names
@@ -1972,6 +1984,8 @@ export async function getVendors(): Promise<Vendor[]> {
 export async function createVendor(
   nameOrNames: string | LocalizedNames | NameInput,
   locationId: string = DEFAULT_LOCATION_ID,
+  // The vendor's links (catalog templates plan task L2.2); each needs a kind
+  { links }: { links?: readonly LinkInputLike[] } = {},
 ): Promise<Vendor> {
   const vendor: Vendor = {
     id: crypto.randomUUID(),
@@ -1982,6 +1996,7 @@ export async function createVendor(
           ? (nameOrNames as NameInput)
           : { names: nameOrNames as LocalizedNames },
     ),
+    links: linksForLocalWrite(links ?? [], 'vendor'),
     createdAt: new Date(),
   }
   await db.vendors.add(vendor)
@@ -1999,7 +2014,11 @@ export async function updateVendor(
 ): Promise<void> {
   await db.vendors.update(
     id,
-    await withNameUpdate(updates, () => db.vendors.get(id)),
+    await withLinksUpdate(
+      await withNameUpdate(updates, () => db.vendors.get(id)),
+      () => db.vendors.get(id),
+      'vendor',
+    ),
   )
 }
 

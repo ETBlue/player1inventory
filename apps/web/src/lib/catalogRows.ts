@@ -13,10 +13,14 @@
 // `measurementUnit` are mirrors, written from the map.
 import {
   type Item,
+  type Link,
   type LocalizedNames,
   namesFromLegacyName,
   normaliseNames,
+  storedLinksOf,
+  type Vendor,
 } from '@/types'
+import { itemLinksOf } from './linkWrites'
 
 type NamedRow = { name: string; names?: LocalizedNames }
 
@@ -48,6 +52,10 @@ export function withNames<T extends NamedRow>(
  * written before Dexie v24, an E2E seed or an old backup has the text under
  * `note`. A stored `description` wins; else `note` is read as the
  * description. The returned row never has `note`.
+ *
+ * And the item links (catalog templates plan task L2.1): a row with no list
+ * (an E2E seed, a row from before Dexie v25) reads its old `wikidataUrl` as
+ * a one-link list (`itemLinksOf`).
  */
 export function withItemNames<T extends Item>(
   row: T,
@@ -55,15 +63,24 @@ export function withItemNames<T extends Item>(
   names: LocalizedNames
   packageUnitNames: LocalizedNames
   measurementUnitNames: LocalizedNames
+  links: Link[]
 } {
   const { note, ...rest } = row as T & { note?: string }
   const description = rest.description ?? note
   return {
     ...withNames(rest as T),
     ...(description !== undefined ? { description } : {}),
+    links: itemLinksOf(row),
     packageUnitNames:
       row.packageUnitNames ?? namesFromLegacyName(row.packageUnit),
     measurementUnitNames:
       row.measurementUnitNames ?? namesFromLegacyName(row.measurementUnit),
   }
+}
+
+/** `withNames`, plus the vendor's links (`[]` for a row from before Dexie v25). */
+export function withVendorRow<T extends Vendor>(
+  row: T,
+): T & { names: LocalizedNames; links: Link[] } {
+  return { ...withNames(row), links: storedLinksOf(row.links) }
 }
