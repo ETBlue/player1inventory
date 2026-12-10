@@ -60,7 +60,7 @@ interface HouseholdSwitcherProps {
  * toast, so this shows nothing more.
  *
  * **Focus.** When the dialog opens, focus goes to the checked row (not to
- * the × in the header), so the arrow keys move the pick at once. It goes back
+ * the × in the header), so the arrow keys move between the rows at once. It goes back
  * to the trigger when the dialog closes. **Create new** opens the second
  * dialog in this dialog's `onCloseAutoFocus`, after it has let go of focus;
  * the second dialog then focuses its name field, and puts focus back on the

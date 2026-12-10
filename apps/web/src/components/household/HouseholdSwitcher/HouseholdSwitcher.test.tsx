@@ -131,9 +131,10 @@ describe('HouseholdSwitcher', () => {
     await user.keyboard('{Enter}')
     expect(hooks.switchTo).not.toHaveBeenCalled()
 
-    // The arrow key moves to the next row, and Space picks it. (In a
-    // browser the arrow key picks it too; jsdom does not run Radix's
-    // check-on-focus.) A pick switches nothing
+    // The arrow key moves the focus to the next row, and Space picks it.
+    // (Radix also picks a row when the focus moves while an arrow key is
+    // still down; user-event releases the key first.) A pick switches
+    // nothing
     await user.keyboard('{ArrowDown}[Space]')
     expect(
       within(dialog).getByRole('radio', { name: /chen flat/ }),

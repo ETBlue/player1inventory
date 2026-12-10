@@ -742,8 +742,12 @@ test.describe('household switch', () => {
     // Focus starts on the checked row, the current household
     await expect(switcher.row(seed.a.name)).toBeFocused()
     await checkDialogA11y(page, '[role="dialog"]')
-    // The arrow key moves the pick to B (a pick only: nothing switches)
-    await page.keyboard.press('ArrowDown')
+    // A pick only: nothing switches yet. (A click, not the arrow key: Radix
+    // checks a radio on an arrow key only while the key is still down when
+    // the focus moves, after a `setTimeout`. Playwright's `press` releases it
+    // first, so the focus moved and the row stayed unchecked. Measured
+    // 2026-12-10.)
+    await switcher.row(seed.b.name).click()
     await expect(switcher.row(seed.b.name)).toHaveAttribute(
       'aria-checked',
       'true',
