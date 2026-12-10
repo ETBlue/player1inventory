@@ -91,4 +91,4 @@ Not changed: `sameUnitNames` (`packages/types/src/trackingUnit.ts`) and the unit
 check in `TrackingUnitFilterDropdown` still compare case only. They do not decide whether to
 offer Create.
 
-PR: see the `fix/search-gaps` PR (the main session fills in the number).
+PR #599 (`fix/search-gaps`). Fix commits: `24384ff6` (exact match), `19b09459` (the mark), `d46fd945` (`useCommittedText`), `40d97db4` (`SearchNoMatch`).
