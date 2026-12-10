@@ -24,11 +24,12 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves on real SQL |
 //   |------|----------------------------|
-//   | 1    | `initialize`; `tools/list` gives the seven tools; each tool once on seeded data; `get_shopping_needs` with `vendorId` gives the three groups |
+//   | 1    | `initialize`; `tools/list` gives the ten tools; each tool once on seeded data; `get_shopping_needs` with `vendorId` gives the three groups |
 //   | 2    | a location `viewer` sees only their location, and is refused another one |
 //   | 3    | a person in two households: a token made for A keeps reading A after the person switches the app to B |
 //   | 4    | no token, a made-up token and a revoked token are each `401` with `WWW-Authenticate: Bearer`; a valid token on `/graphql` reads nothing (a negative control) |
 //   | 5    | notes plan PR 4: a location note and a vendor (cart) note written by a participant through GraphQL, and a vendor description written by a manager, come back through `/mcp`; the same vendor's note at ANOTHER location does not; `initialize` carries the server instructions |
+//   | 6    | catalog templates plan PR N1d: `list_nutrients` and `list_effects` read the built-in rows and an own link; `get_items_by_effect` gives a `main` item and a `bothWays` item (the server's `effectGroupsOf` through `itemsByEffect`, on real SQL) with both sides named and the stock at Home; `lowStockOnly` keeps only the low one; `get_shopping_needs` with `effects` lists the both-ways need apart; item answers carry `nutrients` without the declined row; `initialize` carries the nutrient lines |
 //
 // No browser: the web has no token page yet (MCP plan PR 3b). Cloud only: it
 // is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
@@ -187,15 +188,19 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     name: 'player1inventory',
   })
 
-  // And it lists the seven tools: six read, and suggest_names (catalog
-  // templates plan PR M1; mcp-suggestions-api.spec.ts tests the three new ones)
+  // And it lists the ten tools: nine read, and suggest_names (catalog
+  // templates plan PR M1; mcp-suggestions-api.spec.ts tests its three; test
+  // 6 below tests the three of PR N1d)
   const list = await mcpCall(request, plainToken, 'tools/list')
   const tools = (list.body.result?.tools ?? []) as { name: string }[]
   expect(tools.map((t) => t.name).sort()).toEqual([
     'get_carts',
+    'get_items_by_effect',
     'get_shopping_needs',
+    'list_effects',
     'list_locations',
     'list_missing_names',
+    'list_nutrients',
     'list_tags',
     'list_vendors',
     'suggest_names',
@@ -544,4 +549,219 @@ test('user can read location notes, cart notes and vendor descriptions through t
   expect(officeCarts.carts.map((c) => c.note?.text)).toEqual([
     'Office: Costco card',
   ])
+})
+
+// ── Test 6: nutrients and effects (catalog templates plan PR N1d) ──
+//
+// Salmon has EPA and DHA (a built-in link lowers inflammation, `review`).
+// Kimchi has EPA and DHA AND an own nutrient "Histamine (ours)" that RAISES
+// inflammation through an own link: it goes both ways. Rice has nothing.
+// Salmon and Kimchi are both empty at Home; Rice too. So without the effect
+// split, all three would be needs.
+const SET_ITEM_NUTRIENTS = `mutation ($itemId: ID!, $nutrients: [ItemNutrientInput!]!) {
+  setItemNutrients(itemId: $itemId, nutrients: $nutrients) { id }
+}`
+
+type CountedLink = {
+  nutrient: { ref: string }
+  evidence: string
+  links: { url: string }[]
+}
+type ByEffectItem = {
+  itemId: string
+  nutrients: { nutrientRef: string; level: string }[]
+  effects: { lowers: CountedLink[]; raises: CountedLink[] }[]
+  stock: { status: string } | null
+}
+
+test('user can read nutrients, effects and items by effect through the MCP endpoint', async ({
+  request,
+}) => {
+  const gql = makeGql(request, OWNER)
+  // Given a household with an own nutrient that raises inflammation
+  const { home, household } = await firstSignIn(gql)
+  const { createNutrient } = await gql<{ createNutrient: { ref: string } }>(
+    `mutation ($input: NutrientInput!) { createNutrient(input: $input) { ref } }`,
+    {
+      input: {
+        names: [
+          { lang: 'en', value: 'Histamine (ours)' },
+          { lang: 'tw', value: '組織胺（自訂）' },
+        ],
+      },
+    },
+  )
+  const ownLink = (
+    await gql<{ setNutrientEffect: { ref: string } }>(
+      `mutation ($input: NutrientEffectInput!) { setNutrientEffect(input: $input) { ref } }`,
+      {
+        input: {
+          nutrientRef: createNutrient.ref,
+          effectRef: 'b:inflammation',
+          direction: 'raises',
+        },
+      },
+    )
+  ).setNutrientEffect.ref
+  // And three items, all empty at Home
+  const empty = { packedQuantity: 0, refillThreshold: 1 }
+  const salmon = await item(gql, 'Salmon', [], home, empty)
+  const kimchi = await item(gql, 'Kimchi', [], home, empty)
+  const rice = await item(gql, 'Rice', [], home, empty)
+  await gql(SET_ITEM_NUTRIENTS, {
+    itemId: salmon,
+    nutrients: [
+      { nutrientRef: 'b:epa-dha', level: 'high' },
+      // A refused suggestion: never listed, never counted
+      { nutrientRef: 'b:calcium', level: 'declined' },
+    ],
+  })
+  await gql(SET_ITEM_NUTRIENTS, {
+    itemId: kimchi,
+    nutrients: [
+      { nutrientRef: 'b:epa-dha' },
+      { nutrientRef: createNutrient.ref },
+    ],
+  })
+  const { plainToken } = await makeToken(gql, household.id)
+
+  // When an agent starts a session
+  const init = await mcpCall(request, plainToken, 'initialize', {
+    protocolVersion: MCP_PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: 'e2e', version: '1' },
+  })
+  // Then the instructions carry the both-ways line
+  expect(String(init.body.result?.instructions)).toContain(
+    'Items in bothWays have a nutrient that lowers the effect and a nutrient that raises it.',
+  )
+
+  // And list_nutrients reads the built-in rows and the own one, with its link
+  const nutrients = await callTool<{
+    nutrients: {
+      ref: string
+      origin: string
+      effects: { ref: string; direction: string }[]
+    }[]
+  }>(request, plainToken, 'list_nutrients')
+  expect(
+    nutrients.nutrients.filter((n) => n.origin === 'builtIn'),
+  ).toHaveLength(35)
+  expect(
+    nutrients.nutrients.find((n) => n.ref === createNutrient.ref),
+  ).toMatchObject({
+    origin: 'own',
+    effects: [{ ref: ownLink, direction: 'raises' }],
+  })
+
+  // And list_effects names the own nutrient on the raising side
+  const effects = await callTool<{
+    effects: {
+      ref: string
+      lowers: { nutrientRef: string }[]
+      raises: { nutrientRef: string; nutrientNames: Record<string, string> }[]
+    }[]
+  }>(request, plainToken, 'list_effects')
+  const inflammation = effects.effects.find((e) => e.ref === 'b:inflammation')
+  expect(inflammation?.raises).toEqual([
+    expect.objectContaining({
+      nutrientRef: createNutrient.ref,
+      nutrientNames: { en: 'Histamine (ours)', tw: '組織胺（自訂）' },
+    }),
+  ])
+  expect(inflammation?.lowers.map((l) => l.nutrientRef)).toContain('b:epa-dha')
+
+  // And get_items_by_effect puts Salmon in main and Kimchi in bothWays
+  const pick = { effectRef: 'b:inflammation', direction: 'lowers' }
+  const byEffect = await callTool<{
+    main: ByEffectItem[]
+    bothWays: ByEffectItem[]
+    counts: {
+      mainByLevel: Record<string, number>
+      bothWays: number
+      hidden: number
+    }
+  }>(request, plainToken, 'get_items_by_effect', {
+    picks: [pick],
+    locationId: home,
+  })
+  expect(byEffect.main.map((i) => i.itemId)).toEqual([salmon])
+  expect(byEffect.bothWays.map((i) => i.itemId)).toEqual([kimchi])
+  expect(byEffect.counts).toEqual({
+    mainByLevel: { authorised: 0, review: 1, mixed: 0, household: 0 },
+    bothWays: 1,
+    hidden: 1,
+  })
+  // Both sides of Kimchi are named, each with its evidence level
+  const kimchiSides = byEffect.bothWays[0]?.effects[0]
+  expect(kimchiSides?.lowers.map((l) => [l.nutrient.ref, l.evidence])).toEqual([
+    ['b:epa-dha', 'review'],
+  ])
+  expect(kimchiSides?.raises.map((l) => [l.nutrient.ref, l.evidence])).toEqual([
+    [createNutrient.ref, 'household'],
+  ])
+  expect(kimchiSides?.lowers[0]?.links.length).toBeGreaterThan(0)
+  // Salmon's nutrients leave out the declined row; its stock is read at Home
+  expect(byEffect.main[0]?.nutrients).toEqual([
+    expect.objectContaining({ nutrientRef: 'b:epa-dha', level: 'high' }),
+  ])
+  expect(byEffect.main[0]?.stock?.status).toBe('below_refill')
+
+  // And lowStockOnly keeps only the items that are low: Kimchi is made full
+  await gql(UPSERT_STOCK, {
+    itemId: kimchi,
+    locationId: home,
+    input: {
+      targetQuantity: 4,
+      unpackedQuantity: 0,
+      packedQuantity: 4,
+      refillThreshold: 1,
+    },
+  })
+  const lowOnly = await callTool<{
+    main: ByEffectItem[]
+    bothWays: ByEffectItem[]
+    counts: { notLow: number }
+  }>(request, plainToken, 'get_items_by_effect', {
+    picks: [pick],
+    lowStockOnly: true,
+  })
+  expect(lowOnly.main.map((i) => i.itemId)).toEqual([salmon])
+  expect(lowOnly.bothWays).toEqual([])
+  expect(lowOnly.counts.notLow).toBe(1)
+  // Kimchi empty again for the shopping check
+  await gql(UPSERT_STOCK, {
+    itemId: kimchi,
+    locationId: home,
+    input: { targetQuantity: 4, unpackedQuantity: 0, ...empty },
+  })
+
+  // And get_shopping_needs with effects lists Kimchi apart and leaves Rice out
+  const needs = await callTool<{
+    needs: (NeedLine & { nutrients: { nutrientRef: string }[] })[]
+    bothWays: NeedLine[]
+    leftOutByEffects: number
+  }>(request, plainToken, 'get_shopping_needs', {
+    locationId: home,
+    effects: [pick],
+  })
+  expect(needs.needs.map((n) => n.itemId)).toEqual([salmon])
+  expect(needs.bothWays.map((n) => n.itemId)).toEqual([kimchi])
+  expect(needs.leftOutByEffects).toBe(1)
+  expect(needs.needs[0]?.nutrients.map((n) => n.nutrientRef)).toEqual([
+    'b:epa-dha',
+  ])
+
+  // And a positive control: without effects, all three are needs
+  const all = await callTool<{ needs: NeedLine[] }>(
+    request,
+    plainToken,
+    'get_shopping_needs',
+    {
+      locationId: home,
+    },
+  )
+  expect(all.needs.map((n) => n.itemId).sort()).toEqual(
+    [salmon, kimchi, rice].sort(),
+  )
 })
