@@ -162,6 +162,9 @@ model Item {
   inventoryLogs InventoryLog[]
   cartItems     CartItem[]
   itemStocks    ItemStock[]
+  // The item's nutrients (catalog templates design 2026-12-10, 10.5).
+  // Deleted with the item (Cascade).
+  nutrients     ItemNutrient[]
 
   @@index([householdId, updatedAt])
   @@index([householdId, name])
@@ -559,6 +562,14 @@ model Household {
   // The access tokens that read this household (MCP design 2026-12-06,
   // section 9.1). Deleted with the household (Cascade).
   accessTokens    AccessToken[]
+  // The household's versions of built-in reference rows, and its own
+  // nutrients, effects and links (catalog templates design 2026-12-10, 10.5).
+  // Household data: all four are in emptyHouseholdWhere (lib/invite.ts).
+  // Deleted with the household (Cascade).
+  referenceOverrides ReferenceOverride[]
+  nutrients          Nutrient[]
+  effects            Effect[]
+  nutrientEffects    NutrientEffect[]
 
   // Finds "the households this person owns", and serves the ON DELETE SET
   // NULL above, which Postgres runs as a lookup by ownerId.
@@ -872,4 +883,178 @@ model LocationNote {
   @@index([vendorId])
   @@index([shelfId])
   @@index([recipeId])
+}
+
+// ─── Nutrients and effects (catalog templates design 2026-12-10, 10.5) ─────
+//
+// The BUILT-IN nutrients, effects and nutrient -> effect links are not in the
+// database: they are code, in packages/types/src/reference/. A row here points
+// to one by its key. A key is never reused and never removed (a built-in row
+// is retired instead), so a key cannot dangle.
+//
+// The four household models below are household data: emptyHouseholdWhere
+// (lib/invite.ts), deleteHouseholdData (lib/household.ts) and the
+// /e2e/cleanup SQL (lib/e2eCleanupSql.ts) know them. ItemNutrient hangs off
+// items.
+//
+// The "exactly one end" rules are CHECK constraints, written by hand in the
+// migration 20261215000000_add_reference_models (Prisma has no syntax for a
+// CHECK, and does not read one). The fake models them
+// (src/test/referenceFake.ts).
+
+enum ReferenceKind {
+  nutrient
+  effect
+  nutrientEffect
+}
+
+enum EffectDirection {
+  lowers
+  raises
+}
+
+enum NutrientLevel {
+  contains
+  high
+  // A refused template suggestion: "this food does not have it". It never
+  // counts in the effect filter.
+  declined
+}
+
+// A household's own version of one built-in row (design 10.2). Only the
+// fields it replaces are in `data`, so a later built-in change to a field the
+// household did not replace still reaches it.
+model ReferenceOverride {
+  id          String        @id @default(cuid())
+  householdId String
+  kind        ReferenceKind
+  // The built-in key.
+  key         String
+  // The replaced fields only (design 10.2.2). Written by
+  // referenceOverrideForWrite (plan PR N1c), never from the input as it came.
+  data        Json          @default("{}")
+  // nutrientEffect only: the household does not follow this link.
+  hidden      Boolean       @default(false)
+  // The built-in rev it was made or last kept against (design 10.2.4).
+  baseRev     Int
+  // A plain string, not a foreign key, like the activity log.
+  updatedById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, kind, key])
+}
+
+// An own nutrient (not built in). No `name` mirror column: no old web bundle
+// reads this model.
+model Nutrient {
+  id          String   @id @default(cuid())
+  householdId String
+  // { en?, tw? }, written by namesForWrite without the mirror.
+  names       Json     @default("{}")
+  description String?
+  // Its parent is a built-in nutrient (parentKey) OR an own one (parentId),
+  // or none. CHECK "Nutrient_one_parent": not both.
+  parentKey   String?
+  parentId    String?
+  standardIds Json     @default("{}")
+  limits      Json     @default("{}")
+  // [{ url, kind? }], written by linksForWrite.
+  links       Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  // No onDelete: Prisma's default for an optional relation, SET NULL. Plan PR
+  // N1c's deleteNutrient decides cascade or orphan itself, like tags.
+  parent      Nutrient?        @relation("NutrientHierarchy", fields: [parentId], references: [id])
+  children    Nutrient[]       @relation("NutrientHierarchy")
+  effectLinks NutrientEffect[]
+  itemLinks   ItemNutrient[]
+
+  @@index([householdId])
+  @@index([parentId])
+}
+
+// An own effect (not built in).
+model Effect {
+  id          String   @id @default(cuid())
+  householdId String
+  names       Json     @default("{}")
+  description String?
+  links       Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  household     Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  nutrientLinks NutrientEffect[]
+
+  @@index([householdId])
+}
+
+// An own nutrient -> effect link. Each end is a built-in key OR an own id:
+// CHECK "NutrientEffect_one_nutrient" and "NutrientEffect_one_effect",
+// exactly one of each pair. Its evidence is always `household` (design
+// 10.2.2), so it has no evidence column.
+//
+// ONE LINK PER NUTRIENT AND EFFECT, with no NULLS NOT DISTINCT. With the two
+// CHECKs, each row has exactly one of four shapes (key-key, key-id, id-key,
+// id-id). Each of the four unique keys below has both of its end columns set
+// only for its own shape, and Postgres treats a NULL as distinct, so a key
+// never meets a row of another shape. Together they are the same rule as one
+// NULLS NOT DISTINCT index on all five columns, and Prisma reads them.
+model NutrientEffect {
+  id          String          @id @default(cuid())
+  householdId String
+  nutrientKey String?
+  nutrientId  String?
+  effectKey   String?
+  effectId    String?
+  direction   EffectDirection
+  links       Json            @default("[]")
+  description String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  nutrient  Nutrient? @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
+  effect    Effect?   @relation(fields: [effectId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, nutrientKey, effectKey])
+  @@unique([householdId, nutrientKey, effectId])
+  @@unique([householdId, nutrientId, effectKey])
+  @@unique([householdId, nutrientId, effectId])
+  // Serve the ON DELETE CASCADE from Nutrient and Effect.
+  @@index([nutrientId])
+  @@index([effectId])
+}
+
+// One nutrient of one item. It points to a built-in nutrient by its key OR to
+// an own one by its id: CHECK "ItemNutrient_one_nutrient", exactly one. One
+// row per item and nutrient: the two unique keys below, the same idea as on
+// NutrientEffect.
+model ItemNutrient {
+  id          String        @id @default(cuid())
+  itemId      String
+  nutrientKey String?
+  nutrientId  String?
+  level       NutrientLevel @default(contains)
+  // Per 100 g or 100 mL as sold; null when not known.
+  amount      Float?
+  // g | mg | µg
+  unit        String?
+  // 100g | 100mL
+  basis       String?
+  // The sources that show it for this food.
+  links       Json          @default("[]")
+
+  item     Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  nutrient Nutrient? @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, nutrientKey])
+  @@unique([itemId, nutrientId])
+  @@index([nutrientKey])
+  @@index([nutrientId])
 }
