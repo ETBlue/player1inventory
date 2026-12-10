@@ -244,3 +244,49 @@ describe('referenceFake: upsert and updateMany (plan PR N1c-1)', () => {
     expect(await c.updateMany({ where: { id: 'none' }, data: { direction: 'raises' } })).toEqual({ count: 0 })
   })
 })
+
+describe('referenceFake: createMany and ItemTag (plan PR N1c-2)', () => {
+  it('createMany is one insert: a taken key keeps nothing, unless skipDuplicates', async () => {
+    const fake = createReferenceFake()
+    const c = fake.client.itemNutrient
+    await c.create({ data: { itemId: 'item-1', nutrientKey: 'iron' } })
+    await expect(
+      c.createMany({ data: [{ itemId: 'item-2', nutrientKey: 'iron' }, { itemId: 'item-1', nutrientKey: 'iron' }] }),
+    ).rejects.toBeInstanceOf(ReferenceUniqueError)
+    expect(fake.state.itemNutrients.rows).toHaveLength(1)
+    expect(
+      await c.createMany({
+        data: [{ itemId: 'item-2', nutrientKey: 'iron' }, { itemId: 'item-1', nutrientKey: 'iron' }],
+        skipDuplicates: true,
+      }),
+    ).toEqual({ count: 1 })
+    // A CHECK still throws, with or without the flag
+    await expect(
+      c.createMany({ data: [{ itemId: 'item-3', nutrientKey: 'iron', nutrientId: 'n' }], skipDuplicates: true }),
+    ).rejects.toBeInstanceOf(ReferenceCheckError)
+    expect(fake.state.itemNutrients.rows).toHaveLength(2)
+  })
+
+  it('ItemTag: the (itemId, tagId) key, no id column, cascades from a tag and an item', async () => {
+    const fake = createReferenceFake()
+    const c = fake.client.itemTag
+    await c.createMany({ data: [{ itemId: 'i1', tagId: 't1' }, { itemId: 'i2', tagId: 't1' }, { itemId: 'i1', tagId: 't2' }] })
+    await expect(c.createMany({ data: [{ itemId: 'i1', tagId: 't1' }] })).rejects.toBeInstanceOf(ReferenceUniqueError)
+    expect(await c.createMany({ data: [{ itemId: 'i1', tagId: 't1' }], skipDuplicates: true })).toEqual({ count: 0 })
+    await expect(c.createMany({ data: [{ id: 'x', itemId: 'i3', tagId: 't1' }] })).rejects.toBeInstanceOf(
+      ReferenceFakeUnsupportedError,
+    )
+    await expect(c.findMany({ where: { tagId: 't1' }, select: { id: true } })).rejects.toBeInstanceOf(
+      ReferenceFakeUnsupportedError,
+    )
+    await expect(c.findMany({ where: { item: { householdId: 'h' } } })).rejects.toBeInstanceOf(UnknownWhereKeyError)
+    expect(await c.findMany({ where: { tagId: { in: ['t1'] } }, select: { itemId: true } })).toEqual([
+      { itemId: 'i1' },
+      { itemId: 'i2' },
+    ])
+    fake.forgetTags(['t2'])
+    fake.forgetItems(['i2'])
+    expect(fake.state.itemTags.rows).toEqual([{ itemId: 'i1', tagId: 't1' }])
+    expect(await c.deleteMany({ where: { tagId: 't1' } })).toEqual({ count: 1 })
+  })
+})

@@ -37,4 +37,13 @@ extend type Mutation {
   createTag(name: String!, names: [LocalizedNameInput!], typeId: String!, parentId: String, description: String): Tag!
   updateTag(id: ID!, name: String, names: [LocalizedNameInput!], typeId: String, parentId: String, description: String): Tag!
   deleteTag(id: ID!, deleteChildren: Boolean): Boolean!
+  # Merge tags into one (catalog templates plan PR N1c-2, design 10.7).
+  # Household role `manager`. In ONE transaction: every item of a `from` tag
+  # gets `intoId`; the children of the `from` tags move under `intoId`; the
+  # `from` tags are deleted. The tags may be of different types. At most 200
+  # ids (BAD_USER_INPUT, reason TOO_MANY_IDS). Another household's id is
+  # FORBIDDEN; an id no tag holds is BAD_USER_INPUT. `intoId` under one of
+  # the `from` tags is BAD_USER_INPUT, reason PARENT_CYCLE. `intoId` in
+  # `fromIds` is ignored. Returns the `into` tag.
+  mergeTags(fromIds: [ID!]!, intoId: ID!): Tag!
 }

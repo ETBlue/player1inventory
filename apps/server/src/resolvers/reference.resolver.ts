@@ -63,24 +63,24 @@ const AMOUNT_BASES = new Set(['100g', '100mL'])
 /** A walk up the own parents stops here: a longer chain is refused as a cycle. */
 const MAX_PARENT_DEPTH = 50
 
-function badInput(message: string, reason: string, field?: string): GraphQLError {
+export function badInput(message: string, reason: string, field?: string): GraphQLError {
   return new GraphQLError(message, {
     extensions: { code: 'BAD_USER_INPUT', reason, ...(field ? { field } : {}) },
   })
 }
 
-function notFound(what: string): GraphQLError {
+export function notFound(what: string): GraphQLError {
   return new GraphQLError(`${what} not found`, { extensions: { code: 'NOT_FOUND' } })
 }
 
-function refOrRefuse(text: string, field: string): ReferenceRef {
+export function refOrRefuse(text: string, field: string): ReferenceRef {
   const ref = parseRef(text)
   if (!ref) throw badInput(`${field} must be 'b:<key>' or 'h:<id>'.`, 'REFERENCE_REF_INVALID', field)
   return ref
 }
 
 /** Check refs of one kind: built-in keys against the data, own ids against the household. */
-async function checkRefs(
+export async function checkRefs(
   ctx: Parameters<typeof requireCatalogIds>[0],
   householdId: string,
   kind: 'nutrient' | 'effect',
@@ -96,7 +96,7 @@ async function checkRefs(
   await requireCatalogIds(ctx, householdId, kind, ids)
 }
 
-function requiredNames(names: Parameters<typeof namesForWrite>[0]['names']) {
+export function requiredNames(names: Parameters<typeof namesForWrite>[0]['names']) {
   const write = namesForWrite({ names })
   if (!write) throw badInput('A name is required.', NAME_REQUIRED, 'names')
   return { names: write.names }
@@ -107,11 +107,11 @@ function namesIfSent(names: Parameters<typeof namesForWrite>[0]["names"]): { nam
   return names == null ? {} : requiredNames(names)
 }
 
-const json = (value: unknown) => value as Prisma.InputJsonValue
+export const json = (value: unknown) => value as Prisma.InputJsonValue
 
 // ── Answers: read back through the one merge, so a write answers what a read would ──
 
-async function nutrientAnswer(householdId: string, ref: string): Promise<Nutrient> {
+export async function nutrientAnswer(householdId: string, ref: string): Promise<Nutrient> {
   const reference = await householdReference(householdId)
   const row = reference.nutrients.find((n) => n.ref === ref)
   if (!row) throw notFound('Nutrient')
@@ -125,7 +125,7 @@ async function effectAnswer(householdId: string, ref: string): Promise<Effect> {
   return effectToGraphQL(row)
 }
 
-async function linkAnswer(householdId: string, ref: string): Promise<NutrientEffect> {
+export async function linkAnswer(householdId: string, ref: string): Promise<NutrientEffect> {
   const reference = await householdReference(householdId)
   const row = reference.nutrientEffects.find((l) => l.ref === ref)
   if (!row) throw notFound('Nutrient effect')
@@ -184,7 +184,7 @@ async function refuseParentCycle(householdId: string, selfId: string, parentId: 
 
 // ── The ends of an own link ──
 
-type LinkEnds = {
+export type LinkEnds = {
   nutrientKey: string | null
   nutrientId: string | null
   effectKey: string | null

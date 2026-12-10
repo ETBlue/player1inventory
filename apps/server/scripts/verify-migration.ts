@@ -2717,8 +2717,11 @@ async function assertHouseholdInvites(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "User" WHERE "id" LIKE 'hi-%'`
 }
 
-// The 19 values of "ActivityAction", in the order the migration creates them
-// (households H6, decision T51). The H6b values are in it from the start.
+// The values of "ActivityAction", in the order the migrations create them:
+// the 19 of households H6 (decision T51; the H6b values are in it from the
+// start), then the 3 of catalog templates plan PR N1c-1 (#606, migration
+// 20261216000000_add_reference_activity). Until 2026-12-11 this list held only
+// the 19, so a run on a database with N1c-1 stopped here.
 const ACTIVITY_ACTIONS = [
   'LOCATION_ROLE_SET',
   'LOCATION_ROLE_REMOVED',
@@ -2739,7 +2742,14 @@ const ACTIVITY_ACTIONS = [
   'OWNERSHIP_ACCEPTED',
   'HANDOVER_STARTED',
   'ACCOUNT_DELETED',
+  // add_reference_activity (catalog templates plan PR N1c-1)
+  'REFERENCE_OVERRIDDEN',
+  'REFERENCE_RESTORED',
+  'NUTRIENTS_CONVERTED',
 ] as const
+
+/** The values migration 20261216000000_add_reference_activity adds. */
+const REFERENCE_ACTIVITY_ACTIONS = ['REFERENCE_OVERRIDDEN', 'REFERENCE_RESTORED', 'NUTRIENTS_CONVERTED'] as const
 
 // add_household_activity (households H6, task J.1, decision T46). Written on
 // 2026-11-20 and NOT run yet when it was written: no subagent may reach a
@@ -2783,7 +2793,7 @@ async function assertHouseholdActivity(): Promise<void> {
     `"HouseholdActivity"."action" is of the type "ActivityAction" (read: ${actionType[0]?.udt_name ?? 'column missing'})`,
   )
 
-  // ── 2. The enum holds the 19 values of decision T51, in order ──
+  // ── 2. The enum holds the values of decision T51 and of N1c-1, in order ──
   const enumValues = await prisma.$queryRaw<{ value: string }[]>`
     SELECT e.enumlabel::text AS value
     FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
@@ -2792,7 +2802,7 @@ async function assertHouseholdActivity(): Promise<void> {
   `
   assert(
     enumValues.map((v) => v.value).join(',') === ACTIVITY_ACTIONS.join(','),
-    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values of decision T51, H6b's included (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
+    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values: decision T51 (H6b's included) and add_reference_activity (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
   )
 
   // ── 3. Foreign keys: ONE, on "householdId", to "Household", CASCADE ──
@@ -4892,6 +4902,30 @@ async function assertLocationNotes(): Promise<void> {
 // fakes model the CHECKs and the unique keys (src/test/referenceFake.ts);
 // only this block proves the SQL does the same. Every row it writes has an
 // id starting with "rm-", and it deletes them at the end.
+// add_reference_activity (catalog templates plan PR N1c-1, #606). Only ADD
+// VALUE, so the check is that each of the three values exists, and that a row
+// can use one (the migration itself may not use a new value in its own
+// transaction, so this is the first use).
+async function assertReferenceActivity(): Promise<void> {
+  console.log('add_reference_activity — the three activity actions:')
+  const values = await prisma.$queryRaw<{ value: string }[]>`
+    SELECT e.enumlabel::text AS value
+    FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname = 'ActivityAction'
+  `
+  const have = new Set(values.map((v) => v.value))
+  for (const action of REFERENCE_ACTIVITY_ACTIONS) {
+    assert(have.has(action), `"ActivityAction" has the value ${action}`)
+  }
+  let castError: string | null = null
+  try {
+    await prisma.$queryRaw`SELECT 'NUTRIENTS_CONVERTED'::"ActivityAction"`
+  } catch (err) {
+    castError = err instanceof Error ? err.message : String(err)
+  }
+  assert(castError === null, `'NUTRIENTS_CONVERTED' casts to "ActivityAction" (read: ${castError ?? 'ok'})`)
+}
+
 async function assertReferenceModels(): Promise<void> {
   console.log('add_reference_models:')
 
@@ -5209,6 +5243,9 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${REFERENCE_MODELS_MIGRATION}...`)
   await assertReferenceModels()
+
+  // add_reference_activity (catalog templates plan PR N1c-1).
+  await assertReferenceActivity()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

@@ -24,7 +24,8 @@ import { makeGql } from '../utils/cloud'
 // way Postgres joins it.
 //
 // Tests 1 to 4 write no household row of the new tables. Tests 5 and 6 (plan
-// PR N1c-1, task N1c.7) use the writers; see their own table below.
+// PR N1c-1, task N1c.7) use the writers, and tests 7 and 8 (plan PR N1c-2) the
+// merges, the tag conversion and the imports; see their own tables below.
 //
 // No browser: no web document selects these fields yet (plan PR N2). Cloud
 // only: it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
@@ -393,4 +394,263 @@ test('user can add an own nutrient, link it to an own effect, give it to an item
       .flatMap((n) => n.effects)
       .filter((l) => l.effectRef === createEffect.ref),
   ).toEqual([])
+})
+
+// ── The merges, the conversion and the imports (plan PR N1c-2, task N1c.7) ──
+//
+//   | Test | What it proves on real SQL |
+//   |------|----------------------------|
+//   | 7    | `convertTagsToNutrients` on two tags in ONE interactive transaction: the `ItemTag` reads, `ItemNutrient.createMany` with `skipDuplicates`, the household version of "Keep my name", the tag deletes (their `ItemTag` rows by ON DELETE CASCADE), the `NUTRIENTS_CONVERTED` row; a second run finds only the work that is left. Then `mergeTags` (`ItemTag.createMany` with `skipDuplicates`) |
+//   | 8    | `bulkCreateNutrientData` writes the five models in one transaction (an own parent LATER in the file resolves), `bulkUpsertNutrientData` replaces by id and by key, and `mergeNutrients` moves the item links and deletes the merged row |
+
+const CREATE_TAG_TYPE = `mutation ($name: String!) { createTagType(name: $name, color: "blue") { id } }`
+const CREATE_TAG = `mutation ($name: String!, $typeId: String!) { createTag(name: $name, typeId: $typeId) { id } }`
+const ITEM_TAGS = `query ($id: ID!) { item(id: $id) { id tagIds nutrients { nutrientRef level } } }`
+const TAGS = `query { tags { id } }`
+
+test('user can turn two composition tags into nutrients, and merge tags', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+  const { createTagType } = await gql<{ createTagType: { id: string } }>(
+    CREATE_TAG_TYPE,
+    { name: 'composition' },
+  )
+  const tag = async (name: string) =>
+    (
+      await gql<{ createTag: { id: string } }>(CREATE_TAG, {
+        name,
+        typeId: createTagType.id,
+      })
+    ).createTag.id
+  const vitE = await tag('Tocopherols (Vitamin E)')
+  const vitC = await tag('Ascorbic Acid (Vitamin C)')
+  const keep = await tag('Refined Carbs')
+  const item = async (name: string, tagIds: string[]) =>
+    (
+      await gql<{ createItem: { id: string } }>(CREATE_ITEM, {
+        input: { name, tagIds },
+      })
+    ).createItem.id
+  const oil = await item('Olive oil', [vitE, keep])
+  const kiwi = await item('Kiwi', [vitC, vitE])
+
+  // When the user converts vitamin E, and vitamin C keeping their own name
+  const CONVERT = `mutation ($input: TagConversionInput!) {
+    convertTagsToNutrients(input: $input) { converted created deleted skipped }
+  }`
+  const rows = [
+    { tagId: vitE, action: 'convert', nutrientRef: 'b:vitamin-e' },
+    {
+      tagId: vitC,
+      action: 'convert',
+      nutrientRef: 'b:vitamin-c',
+      names: [{ lang: 'en', value: 'Ascorbic Acid (Vitamin C)' }],
+    },
+    { tagId: keep, action: 'keep' },
+  ]
+  const first = await gql<{ convertTagsToNutrients: unknown }>(CONVERT, {
+    input: { rows },
+  })
+  expect(first.convertTagsToNutrients).toEqual({
+    converted: 2,
+    created: 0,
+    deleted: 2,
+    skipped: [],
+  })
+
+  // Then the items have the nutrients and lost the two tags; the kept tag stays
+  const read = async (id: string) =>
+    (
+      await gql<{
+        item: {
+          tagIds: string[]
+          nutrients: { nutrientRef: string; level: string }[]
+        }
+      }>(ITEM_TAGS, {
+        id,
+      })
+    ).item
+  const oilAfter = await read(oil)
+  expect(oilAfter.tagIds).toEqual([keep])
+  expect(oilAfter.nutrients.map((n) => `${n.nutrientRef}:${n.level}`)).toEqual([
+    'b:vitamin-e:contains',
+  ])
+  const kiwiAfter = await read(kiwi)
+  expect(kiwiAfter.tagIds).toEqual([])
+  expect(kiwiAfter.nutrients.map((n) => n.nutrientRef).sort()).toEqual([
+    'b:vitamin-c',
+    'b:vitamin-e',
+  ])
+  // And vitamin C shows the kept name, as a household version
+  const { nutrients } = await gql<{
+    nutrients: { ref: string; origin: string; names: unknown[] }[]
+  }>(NUTRIENTS)
+  expect(nutrients.find((n) => n.ref === 'b:vitamin-c')).toMatchObject({
+    origin: 'household',
+    names: [{ lang: 'en', value: 'Ascorbic Acid (Vitamin C)' }],
+  })
+  const { householdActivity } = await gql<{
+    householdActivity: { action: string }[]
+  }>(ACTIVITY)
+  expect(
+    householdActivity.filter((a) => a.action === 'NUTRIENTS_CONVERTED'),
+  ).toHaveLength(1)
+
+  // When the same rows are sent again, only the kept tag is left: nothing more
+  const again = await gql<{ convertTagsToNutrients: unknown }>(CONVERT, {
+    input: { rows },
+  })
+  expect(again.convertTagsToNutrients).toEqual({
+    converted: 0,
+    created: 0,
+    deleted: 0,
+    skipped: [vitE, vitC],
+  })
+
+  // When the user merges a new tag into the kept one
+  const other = await tag('Refined carbohydrates')
+  await gql(
+    `mutation ($id: ID!, $input: UpdateItemInput!) { updateItem(id: $id, input: $input) { id } }`,
+    {
+      id: kiwi,
+      input: { tagIds: [other] },
+    },
+  )
+  const MERGE = `mutation ($from: [ID!]!, $into: ID!) { mergeTags(fromIds: $from, intoId: $into) { id } }`
+  expect(await gql(MERGE, { from: [other], into: keep })).toEqual({
+    mergeTags: { id: keep },
+  })
+  expect((await read(kiwi)).tagIds).toEqual([keep])
+  const { tags } = await gql<{ tags: { id: string }[] }>(TAGS)
+  expect(tags.map((t) => t.id)).toEqual([keep])
+})
+
+test('user can restore and replace nutrient data from a backup, and merge nutrients', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+  const { createItem } = await gql<{ createItem: { id: string } }>(
+    CREATE_ITEM,
+    { input: { name: 'Oats' } },
+  )
+  const en = (value: string) => [{ lang: 'en', value }]
+  const COUNTS =
+    'referenceOverrides effects nutrients nutrientEffects itemNutrients skipped unknownKeys'
+  const input = {
+    referenceOverrides: [
+      {
+        id: 'e2e-ov-iron',
+        kind: 'nutrient',
+        key: 'iron',
+        names: en('Our iron'),
+      },
+    ],
+    effects: [{ id: 'e2e-eff-calm', names: en('Calm') }],
+    nutrients: [
+      {
+        id: 'e2e-nut-child',
+        names: en('Child'),
+        parentRef: 'h:e2e-nut-parent',
+      },
+      {
+        id: 'e2e-nut-parent',
+        names: en('Parent'),
+        parentRef: 'b:carbohydrates',
+      },
+    ],
+    nutrientEffects: [
+      {
+        id: 'e2e-ne-1',
+        nutrientRef: 'h:e2e-nut-child',
+        effectRef: 'h:e2e-eff-calm',
+        direction: 'lowers',
+      },
+    ],
+    itemNutrients: [
+      {
+        itemId: createItem.id,
+        nutrientRef: 'h:e2e-nut-child',
+        amount: 2,
+        unit: 'g',
+        basis: '100g',
+      },
+      { itemId: createItem.id, nutrientRef: 'b:future-key' },
+    ],
+  }
+
+  // When the backup is restored with "skip", twice
+  const CREATE = `mutation ($input: NutrientDataInput!) { bulkCreateNutrientData(input: $input) { ${COUNTS} } }`
+  const made = await gql<{ bulkCreateNutrientData: unknown }>(CREATE, { input })
+  expect(made.bulkCreateNutrientData).toEqual({
+    referenceOverrides: 1,
+    effects: 1,
+    nutrients: 2,
+    nutrientEffects: 1,
+    itemNutrients: 1,
+    skipped: 1,
+    unknownKeys: 1,
+  })
+  const skipped = await gql<{ bulkCreateNutrientData: { skipped: number } }>(
+    CREATE,
+    { input },
+  )
+  expect(skipped.bulkCreateNutrientData.skipped).toBe(7)
+
+  // Then the rows read back, the parent resolved from later in the file
+  const { nutrients } = await gql<{
+    nutrients: { ref: string; origin: string; parentRef: string | null }[]
+  }>(NUTRIENTS)
+  expect(nutrients.find((n) => n.ref === 'h:e2e-nut-child')?.parentRef).toBe(
+    'h:e2e-nut-parent',
+  )
+  expect(nutrients.find((n) => n.ref === 'h:e2e-nut-parent')?.parentRef).toBe(
+    'b:carbohydrates',
+  )
+  expect(nutrients.find((n) => n.ref === 'b:iron')?.origin).toBe('household')
+
+  // When it is restored with "replace", the item row is replaced
+  const UPSERT = `mutation ($input: NutrientDataInput!) { bulkUpsertNutrientData(input: $input) { ${COUNTS} } }`
+  const replaced = await gql<{
+    bulkUpsertNutrientData: { itemNutrients: number; nutrients: number }
+  }>(UPSERT, {
+    input: {
+      ...input,
+      itemNutrients: [
+        {
+          itemId: createItem.id,
+          nutrientRef: 'h:e2e-nut-child',
+          level: 'high',
+        },
+      ],
+    },
+  })
+  expect(replaced.bulkUpsertNutrientData).toMatchObject({
+    itemNutrients: 1,
+    nutrients: 2,
+  })
+
+  // When the child is merged into its parent
+  const MERGE = `mutation ($from: [ID!]!, $into: ID!) {
+    mergeNutrients(fromIds: $from, intoRef: $into) { nutrient { ref effects { effectRef } } keptLinks { ref } }
+  }`
+  const merged = await gql<{
+    mergeNutrients: {
+      nutrient: { ref: string; effects: { effectRef: string }[] }
+    }
+  }>(MERGE, { from: ['e2e-nut-child'], into: 'h:e2e-nut-parent' })
+  // Then the parent has the item and the own effect link; the child is gone
+  expect(
+    merged.mergeNutrients.nutrient.effects.map((l) => l.effectRef),
+  ).toEqual(['h:e2e-eff-calm'])
+  const { item } = await gql<{
+    item: { nutrients: { nutrientRef: string; level: string }[] }
+  }>(ITEM_NUTRIENTS, {
+    id: createItem.id,
+  })
+  expect(item.nutrients.map((n) => `${n.nutrientRef}:${n.level}`)).toEqual([
+    'h:e2e-nut-parent:high',
+  ])
+  const after = await gql<{ nutrients: { ref: string }[] }>(NUTRIENTS)
+  expect(after.nutrients.map((n) => n.ref)).not.toContain('h:e2e-nut-child')
 })

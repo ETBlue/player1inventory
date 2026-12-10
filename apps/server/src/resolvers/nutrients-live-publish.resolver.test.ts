@@ -6,8 +6,9 @@ import type { Context } from '../context.js'
 import { type ChangeEvent, liveEvents } from '../lib/liveEvents.js'
 import type { ReferenceWorld } from '../test/referenceWorld.js'
 
-// The live events of the 12 nutrient and effect writes (catalog templates
-// plan PR N1c-1, task N1c.6). `live-publish.guard.test.ts` lists them in
+// The live events of the 17 nutrient and effect writes (catalog templates
+// plan PR N1c-1, task N1c.6: 12 fields; PR N1c-2: the merges, the tag
+// conversion and the two nutrient imports). `live-publish.guard.test.ts` lists them in
 // `publishes`, but it cannot see a resolver call `publishHouseholdChange`.
 // This file does, for each field:
 //
@@ -69,7 +70,14 @@ async function seed() {
   ] as never
   r.nutrients.state.rows = [
     { id: 'nut_1', householdId: 'hh_1', names: { en: 'Mine' }, description: null, parentKey: null, parentId: null, limits: {}, links: [] },
+    { id: 'nut_2', householdId: 'hh_1', names: { en: 'Other' }, description: null, parentKey: null, parentId: null, limits: {}, links: [] },
   ] as never
+  // PR N1c-2: two tags, one on item_1
+  r.tags.state.rows = [
+    { id: 'tag_1', householdId: 'hh_1', name: 'A', names: { en: 'A' }, description: null, typeId: 'tt_1', parentId: null },
+    { id: 'tag_2', householdId: 'hh_1', name: 'B', names: { en: 'B' }, description: null, typeId: 'tt_1', parentId: null },
+  ] as never
+  await reference.client.itemTag.createMany({ data: [{ itemId: 'item_1', tagId: 'tag_1' }] })
   r.effects.state.rows = [{ id: 'eff_1', householdId: 'hh_1', names: { en: 'Calm' }, description: null, links: [] }] as never
   await reference.client.referenceOverride.create({
     data: { householdId: 'hh_1', kind: 'effect', key: 'sleep', data: {}, baseRev: 0, updatedById: MGR },
@@ -104,7 +112,14 @@ afterEach(() => unsubscribe())
 const names = [{ lang: 'en', value: 'New' }]
 
 /** Each field, a call that changes something, and (when there is one) a call that changes nothing. */
-const CASES: { field: string; query: string; vars: Record<string, unknown>; noChange?: Record<string, unknown> }[] = [
+const CASES: {
+  field: string
+  query: string
+  vars: Record<string, unknown>
+  noChange?: Record<string, unknown>
+  // The answer of the no-change call is an object, not `false`.
+  noChangeAnswersObject?: boolean
+}[] = [
   {
     field: 'setReferenceOverride',
     query: `mutation M($input: ReferenceOverrideInput!) { setReferenceOverride(input: $input) { key } }`,
@@ -170,11 +185,47 @@ const CASES: { field: string; query: string; vars: Record<string, unknown>; noCh
     query: `mutation M($itemId: ID!, $nutrients: [ItemNutrientInput!]!) { setItemNutrients(itemId: $itemId, nutrients: $nutrients) { id } }`,
     vars: { itemId: 'item_1', nutrients: [{ nutrientRef: 'b:iron' }] },
   },
+  // ── PR N1c-2 ──
+  {
+    field: 'mergeTags',
+    query: `mutation M($from: [ID!]!, $into: ID!) { mergeTags(fromIds: $from, intoId: $into) { id } }`,
+    vars: { from: ['tag_1'], into: 'tag_2' },
+    noChange: { from: ['tag_2'], into: 'tag_2' },
+    noChangeAnswersObject: true,
+  },
+  {
+    field: 'mergeNutrients',
+    query: `mutation M($from: [ID!]!, $into: ID!) { mergeNutrients(fromIds: $from, intoRef: $into) { nutrient { ref } } }`,
+    vars: { from: ['nut_1'], into: 'h:nut_2' },
+    noChange: { from: ['nut_2'], into: 'h:nut_2' },
+    noChangeAnswersObject: true,
+  },
+  {
+    field: 'convertTagsToNutrients',
+    query: `mutation M($input: TagConversionInput!) { convertTagsToNutrients(input: $input) { converted } }`,
+    vars: { input: { rows: [{ tagId: 'tag_1', action: 'convert', nutrientRef: 'b:iron' }] } },
+    noChange: { input: { rows: [{ tagId: 'tag_1', action: 'keep' }] } },
+    noChangeAnswersObject: true,
+  },
+  {
+    field: 'bulkCreateNutrientData',
+    query: `mutation M($input: NutrientDataInput!) { bulkCreateNutrientData(input: $input) { effects } }`,
+    vars: { input: { effects: [{ id: 'eff_new', names }] } },
+    noChange: { input: { effects: [{ id: 'eff_1', names }] } },
+    noChangeAnswersObject: true,
+  },
+  {
+    field: 'bulkUpsertNutrientData',
+    query: `mutation M($input: NutrientDataInput!) { bulkUpsertNutrientData(input: $input) { effects } }`,
+    vars: { input: { effects: [{ id: 'eff_1', names }] } },
+    noChange: { input: {} },
+    noChangeAnswersObject: true,
+  },
 ]
 
 describe('nutrient and effect writes publish CATALOG after the commit', () => {
-  it('covers the 12 fields of plan PR N1c-1', () => {
-    expect(CASES).toHaveLength(12)
+  it('covers the 17 fields of plan PRs N1c-1 and N1c-2', () => {
+    expect(CASES).toHaveLength(17)
   })
 
   for (const c of CASES) {
@@ -200,7 +251,7 @@ describe('nutrient and effect writes publish CATALOG after the commit', () => {
       it(`${c.field}: nothing when it changed nothing`, async () => {
         const res = await run(c.query, noChange)
         expect(res.errors).toBeUndefined()
-        expect(Object.values(res.data ?? {})).toEqual([false])
+        if (!c.noChangeAnswersObject) expect(Object.values(res.data ?? {})).toEqual([false])
         expect(seen).toEqual([])
       })
     }

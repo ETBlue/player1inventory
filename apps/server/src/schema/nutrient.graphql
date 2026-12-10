@@ -357,3 +357,162 @@ extend type Mutation {
   # Replaces the item's whole list, `declined` rows included. At most 100.
   setItemNutrients(itemId: ID!, nutrients: [ItemNutrientInput!]!): Item!
 }
+
+# ── Merges, the tag conversion and the imports (plan PR N1c-2) ──
+
+# The answer of `mergeNutrients`.
+type MergeNutrientsResult {
+  # The nutrient the others were merged into.
+  nutrient: Nutrient!
+  # The links of `into` that won over a link of a `from` nutrient to the same
+  # effect (design 10.7: the `into` link wins). The `from` link is deleted.
+  keptLinks: [NutrientEffect!]!
+}
+
+# What to do with one tag in `convertTagsToNutrients` (design 10.8).
+enum TagConversionAction {
+  # Its items get a link to `nutrientRef`; then the tag is deleted.
+  convert
+  # A new own nutrient with `names`; its items get a link to it; then the tag
+  # is deleted.
+  own
+  # Nothing changes.
+  keep
+  # The tag is deleted. Only for a tag with no items: a tag with items is
+  # skipped.
+  delete
+}
+
+input TagConversionRow {
+  tagId: ID!
+  action: TagConversionAction!
+  # `convert`: 'b:<key>' or an own 'h:<id>'. Other actions: must be absent.
+  nutrientRef: ID
+  # `convert` to a built-in nutrient with "Keep my name": the names shown for
+  # it in this household (a household version with only the names replaced).
+  # `own`: the new row's names (required). Other actions: must be absent.
+  names: [LocalizedNameInput!]
+}
+
+input TagConversionInput {
+  # At most 200 (BAD_USER_INPUT, reason TOO_MANY_IDS). One row per tag
+  # (else BAD_USER_INPUT, reason DUPLICATE_TAG).
+  rows: [TagConversionRow!]!
+}
+
+type TagConversionResult {
+  # Tags turned into nutrient links (`convert` and `own`).
+  converted: Int!
+  # Own nutrients made (`own`).
+  created: Int!
+  # Tags deleted (`convert`, `own` and `delete`).
+  deleted: Int!
+  # The tag ids that were skipped: deleted in the meantime, or `delete` for a
+  # tag that has items.
+  skipped: [ID!]!
+}
+
+# ── The nutrient imports (backups, design 10.14) ──
+#
+# A backup row of each of the five household models. The rules are those of
+# every import (root CLAUDE.md, *Authorization*): an attached id or key that
+# does not resolve is SKIPPED, not refused; a broken link is DROPPED; a
+# refused name or a text over 1000 code points refuses the whole call. A
+# built-in key this server does not know (a file from a newer app) is
+# skipped and counted in `unknownKeys`.
+
+input ReferenceOverrideImportInput {
+  id: ID!
+  kind: ReferenceKind!
+  key: String!
+  names: [LocalizedNameInput!]
+  description: String
+  links: [LinkInput!]
+  direction: EffectDirection
+  hidden: Boolean
+  # The built-in rev the version was made or kept against. Absent, or above
+  # the rev of this server: the rev of this server.
+  baseRev: Int
+}
+
+input NutrientImportInput {
+  id: ID!
+  names: [LocalizedNameInput!]!
+  description: String
+  # 'b:<key>' or 'h:<id>', also a row of the same call. Not resolved: no parent.
+  parentRef: ID
+  links: [LinkInput!]
+}
+
+input EffectImportInput {
+  id: ID!
+  names: [LocalizedNameInput!]!
+  description: String
+  links: [LinkInput!]
+}
+
+input NutrientEffectImportInput {
+  id: ID!
+  nutrientRef: ID!
+  effectRef: ID!
+  direction: EffectDirection!
+  description: String
+  links: [LinkInput!]
+}
+
+# One nutrient of an item. There is no id: the row is found by its item and
+# nutrient. A unit, basis or amount that is not valid is dropped (null).
+input ItemNutrientImportInput {
+  itemId: ID!
+  nutrientRef: ID!
+  level: NutrientLevel
+  amount: Float
+  unit: String
+  basis: String
+  links: [LinkInput!]
+}
+
+# Every list is optional. Written in this order, in ONE transaction.
+input NutrientDataInput {
+  referenceOverrides: [ReferenceOverrideImportInput!]
+  effects: [EffectImportInput!]
+  nutrients: [NutrientImportInput!]
+  nutrientEffects: [NutrientEffectImportInput!]
+  itemNutrients: [ItemNutrientImportInput!]
+}
+
+# The rows written per model, and the rows skipped.
+type NutrientImportResult {
+  referenceOverrides: Int!
+  effects: Int!
+  nutrients: Int!
+  nutrientEffects: Int!
+  itemNutrients: Int!
+  # Every row not written: a taken id or key on create, an end or an item
+  # that does not resolve, an unknown built-in key.
+  skipped: Int!
+  # Of `skipped`: rows with a built-in key this server does not know.
+  unknownKeys: Int!
+}
+
+extend type Mutation {
+  # Merge own nutrients into one, own or built-in ('b:<key>' or 'h:<id>').
+  # A built-in nutrient cannot be merged away, so `fromIds` are own ids. In
+  # ONE transaction: item links move to `intoRef` (an item that already has
+  # `intoRef` keeps its own row); own effect links move to `intoRef` unless
+  # `intoRef` already has a link to that effect (then that link wins, and is
+  # listed in `keptLinks`); own children move under `intoRef`; the `from`
+  # rows are deleted. At most 200 ids (TOO_MANY_IDS). `intoRef` under one of
+  # the `from` rows is BAD_USER_INPUT, reason PARENT_CYCLE.
+  mergeNutrients(fromIds: [ID!]!, intoRef: ID!): MergeNutrientsResult!
+  # Turn composition tags into nutrients (design 10.8), in ONE transaction.
+  # Records one NUTRIENTS_CONVERTED activity row when something changed.
+  convertTagsToNutrients(input: TagConversionInput!): TagConversionResult!
+
+  # The two nutrient imports: 24 import mutations become 26. Household role
+  # `manager` first, like every import. Create (strategy `skip`) skips a row
+  # whose id or key is taken; upsert (strategy `replace`) replaces it. An id
+  # another household holds is FORBIDDEN for the whole call.
+  bulkCreateNutrientData(input: NutrientDataInput!): NutrientImportResult!
+  bulkUpsertNutrientData(input: NutrientDataInput!): NutrientImportResult!
+}
