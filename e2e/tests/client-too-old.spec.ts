@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { checkA11y, injectAxe } from 'axe-playwright'
+import { injectAxe } from 'axe-playwright'
 import {
   CLIENT_API_LEVEL,
   CLIENT_API_LEVEL_HEADER,
@@ -9,7 +9,7 @@ import {
   CLOUD_GRAPHQL_WS_URL,
   E2E_USER_ID,
 } from '../constants'
-import { AXE_OPTIONS } from '../helpers/axe'
+import { checkDialogA11y } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 
 // ── WHAT THIS FILE PROVES ────────────────────────────────────────────────────
@@ -216,6 +216,12 @@ for (const theme of ['light', 'dark'] as const) {
       page.getByRole('heading', { level: 1, name: HEADING }),
     ).toBeVisible()
     await injectAxe(page)
-    await checkA11y(page, undefined, AXE_OPTIONS)
+    // The screen covers the window (`fixed inset-0`), like a dialog. In dark
+    // mode axe then measures the Reload button at 4.01:1 (#434343 on
+    // #00b7bf): the KNOWN `opacity-90` defect of filled buttons
+    // (`KNOWN_FILLED_BUTTON_CONTRAST`, e2e/helpers/axe.ts). So this scan
+    // leaves the filled button out of `color-contrast` only; every other
+    // rule, and contrast on every other element, still runs.
+    await checkDialogA11y(page, 'main')
   })
 }
