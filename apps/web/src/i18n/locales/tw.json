@@ -1359,6 +1359,12 @@
     "offlineNeverSynced": "目前沒有資料可顯示，請連線後再讀取。",
     "writeBlocked": "目前離線中，暫時無法儲存變更。"
   },
+  "clientTooOld": {
+    "title": "應用程式有新版本了",
+    "description": "目前的版本太舊，無法和伺服器一起使用。請重新載入以更新。",
+    "reload": "重新載入",
+    "reloading": "重新載入中…"
+  },
   "householdChanged": {
     "notice": "你目前在 {{household}}。這個頁面還停留在 {{oldHousehold}}，所以重新載入了。如果你剛才在儲存變更，那筆變更沒有儲存。",
     "noticeNoOldName": "你目前在 {{household}}。這個頁面還停留在另一個家庭，所以重新載入了。如果你剛才在儲存變更，那筆變更沒有儲存。",
