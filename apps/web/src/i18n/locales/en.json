@@ -1487,8 +1487,10 @@
   "notes": {
     "button": "Notes",
     "buttonNew": "Notes, new",
+    "buttonEmpty": "Notes, empty",
     "buttonFor": "Notes for {{name}}",
     "buttonForNew": "Notes for {{name}}, new",
+    "buttonForEmpty": "Notes for {{name}}, empty",
     "heading": "Notes",
     "location": "Note for <location>{{location}}</location>",
     "vendor": "Note for <name>{{vendor}}</name> at <location>{{location}}</location>",

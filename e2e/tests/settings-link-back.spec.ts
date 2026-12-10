@@ -437,7 +437,7 @@ function cookingGear(page: Page) {
 
 /**
  * The page's notes button in the top bar (`NotesButton`, `notes.button`):
- * "Notes", or "Notes, new". A Cooking recipe card's button is "Notes for
+ * "Notes", "Notes, new" or "Notes, empty". A Cooking recipe card's button is "Notes for
  * {name}", so it does not match.
  */
 function notesButton(page: Page) {

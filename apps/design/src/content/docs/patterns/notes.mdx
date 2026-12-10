@@ -19,9 +19,18 @@ settings link stays the last control of the row.
 | a location viewer | only when a note applies to the page |
 
 - Its name is **Notes**, or **Notes, new** when a shown note changed since this device
-  last opened it. On a Cooking recipe card it is a small button named
-  **Notes for (recipe name)**.
-- **The dot** is a small filled circle on the icon's corner. It is hidden from screen
+  last opened it, or **Notes, empty** when no note shows in its panel. On a Cooking
+  recipe card it is a small button named **Notes for (recipe name)** (and **Notes for
+  (recipe name), empty**).
+- **Empty and filled look different** (since 2026-12-10). With no note in its panel the
+  icon is an **outline** sticky note; with at least one note it is a **filled** sticky
+  note (`fill-current`: the same colour as the outline, never a new one). The difference
+  is the shape, not a colour, and the name says it too ("empty"). The top bar button
+  counts every note its panel shows (the location note, plus the vendor, shelf or recipe
+  note of the page); a recipe card button counts that recipe's note. Only notes of the
+  active location count.
+- **The dot** is a small filled circle on the button's corner, separate from the
+  filled icon: it says "new", the fill says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
 - `aria-expanded` says whether the panel is open; `aria-controls` names it while it is.
@@ -79,7 +88,10 @@ main area (a list item) pushes the content down.**
 A group card (Pantry group views) or a cart card (Shopping list) whose place has a note
 **at this location** shows a small note icon. A screen reader hears "Has a note": on a
 group card in the card's description, after the counts; on a cart card in its name. The
-"none" cards (No vendor, Unsorted, Not added to recipe) get it too.
+"none" cards (No vendor, Unsorted, Not added to recipe) get it too. The mark is the
+**filled** sticky note, the same as a notes button with a note. A card with no note shows
+no mark at all: the mark is not a button, so an outline mark on every card would only add
+noise.
 
 ## The checkout confirm
 

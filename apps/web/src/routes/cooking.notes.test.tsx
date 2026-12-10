@@ -93,8 +93,40 @@ describe('Cooking notes', APP_TEST_TIMEOUT, () => {
       null,
     )
     await setLocationNote(HOME, { kind: 'location' }, 'Kitchen note', null)
-    return { curry }
+    return { curry, rice }
   }
+
+  it('user sees a filled note icon on a recipe card with a note, and an outline "empty" one on a card without', async () => {
+    // Given Curry has a note at Home, and Soup has a note only at Cabin
+    const { rice } = await seed()
+    const soup = await createRecipe({
+      name: 'Soup',
+      items: [{ itemId: rice.id, defaultAmount: 1 }],
+    })
+    const cabin = (await db.locations.toArray()).find((l) => l.name === 'Cabin')
+    if (!cabin) throw new Error('no Cabin')
+    await setLocationNote(
+      cabin.id,
+      { kind: 'recipe', id: soup.id },
+      'Cabin soup note',
+      null,
+    )
+    renderCooking()
+
+    // Then the Curry button is filled, and its name has no "empty"
+    const curry = await screen.findByRole(
+      'button',
+      { name: /^Notes for Curry(, new)?$/ },
+      APP_LOAD_WAIT,
+    )
+    expect(curry).toHaveAttribute('data-note-state', 'filled')
+    // And the Soup button is an outline: a note of another location does
+    // not fill it (T17)
+    const soupButton = screen.getByRole('button', {
+      name: 'Notes for Soup, empty',
+    })
+    expect(soupButton).toHaveAttribute('data-note-state', 'empty')
+  })
 
   it('user sees the recipe note on the Cooking recipe card, without expanding the items', async () => {
     await seed()

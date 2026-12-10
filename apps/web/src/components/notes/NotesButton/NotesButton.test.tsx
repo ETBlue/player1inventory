@@ -34,7 +34,45 @@ describe('NotesButton', () => {
 
   it('location participant sees the button with no note, to add the first one', () => {
     renderButton({ canEdit: true, hasNote: false })
-    expect(screen.getByRole('button', { name: 'Notes' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Notes, empty' }),
+    ).toBeInTheDocument()
+  })
+
+  // Empty and filled look different by SHAPE, not by colour alone (owner
+  // request 2026-12-10): an outline icon when no note shows in the panel,
+  // a filled icon when one does. The name says it too.
+  it('user sees an outline icon and "empty" in the name when there is no note', () => {
+    renderButton({ canEdit: true, hasNote: false })
+    const button = screen.getByRole('button', { name: 'Notes, empty' })
+    expect(button).toHaveAttribute('data-note-state', 'empty')
+    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
+  })
+
+  it('user sees a filled icon and no "empty" in the name when there is a note', () => {
+    renderButton({ canEdit: true, hasNote: true })
+    const button = screen.getByRole('button', { name: 'Notes' })
+    expect(button).toHaveAttribute('data-note-state', 'filled')
+    expect(button.querySelector('svg')).toHaveClass('fill-current')
+  })
+
+  it('user sees "empty" in the name of a recipe card button with no note', () => {
+    render(
+      <NotesButton
+        canEdit
+        hasNote={false}
+        isNew={false}
+        expanded={false}
+        controlsId="panel"
+        onClick={vi.fn()}
+        size="sm"
+        placeName="Curry"
+      />,
+    )
+    const button = screen.getByRole('button', {
+      name: 'Notes for Curry, empty',
+    })
+    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
   })
 
   it('names the panel in aria-controls only while it is open', () => {
