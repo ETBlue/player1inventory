@@ -38,6 +38,11 @@
     "asc": "升冪",
     "desc": "降冪",
     "search": "搜尋",
+    "searchNoMatch": {
+      "title": "沒有符合「{{query}}」的結果",
+      "description": "請檢查拼字，或清除搜尋。",
+      "clear": "清除搜尋條件"
+    },
     "tags": "標籤",
     "relations": "關聯",
     "filters": "篩選條件",
@@ -238,10 +243,6 @@
     "emptyFiltered": {
       "title": "沒有符合篩選條件的品項",
       "description": "可以調整或清除篩選條件"
-    },
-    "emptySearch": {
-      "title": "沒有符合的品項",
-      "description": "可以試試其他關鍵字"
     },
     "shelfCard": {
       "items_one": "{{count}} 項",
@@ -1140,7 +1141,12 @@
       "label": "語言",
       "description": "選擇您偏好的語言",
       "auto": "自動偵測",
+      "autoShort": "自動",
       "autoDetected": "自動偵測：{{language}}",
+      "nativeNames": {
+        "en": "English",
+        "tw": "正體中文"
+      },
       "languages": {
         "en": "English",
         "tw": "正體中文"
@@ -1359,6 +1365,12 @@
     "offlineNeverSynced": "目前沒有資料可顯示，請連線後再讀取。",
     "writeBlocked": "目前離線中，暫時無法儲存變更。"
   },
+  "clientTooOld": {
+    "title": "應用程式有新版本了",
+    "description": "目前的版本太舊，無法和伺服器一起使用。請重新載入以更新。",
+    "reload": "重新載入",
+    "reloading": "重新載入中…"
+  },
   "householdChanged": {
     "notice": "你目前在 {{household}}。這個頁面還停留在 {{oldHousehold}}，所以重新載入了。如果你剛才在儲存變更，那筆變更沒有儲存。",
     "noticeNoOldName": "你目前在 {{household}}。這個頁面還停留在另一個家庭，所以重新載入了。如果你剛才在儲存變更，那筆變更沒有儲存。",
@@ -1399,7 +1411,12 @@
     "createNew": "建立新家庭",
     "loading": "正在載入家庭…",
     "loadError": "無法載入你的家庭。",
-    "switchError": "無法切換家庭，請再試一次。"
+    "switchError": "無法切換家庭，請再試一次。",
+    "dialogTitle": "切換家庭",
+    "dialogDescription": "選一個家庭，再按「切換」。頁面會在那個家庭重新載入。",
+    "listLabel": "你的家庭",
+    "current": "目前",
+    "switch": "切換"
   },
   "createHouseholdDialog": {
     "title": "建立新家庭",
@@ -1450,6 +1467,16 @@
       "hint": "切換到其他購物車",
       "search": "搜尋購物車",
       "list": "購物車"
+    },
+    "location": {
+      "hint": "切換到其他據點",
+      "search": "搜尋據點",
+      "list": "據點"
+    },
+    "settingsPage": {
+      "hint": "切換到其他設定頁面",
+      "search": "搜尋設定頁面",
+      "list": "設定頁面"
     },
     "empty": "沒有符合的項目",
     "current": "（目前）"

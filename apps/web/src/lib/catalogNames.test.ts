@@ -18,6 +18,7 @@ import {
   namesInclude,
   namesWithLegacyName,
   normaliseNames,
+  searchText,
   toNamePairs,
 } from '@/types'
 
@@ -188,6 +189,31 @@ describe('namesInclude', () => {
     expect(namesInclude({}, '')).toBe(true)
     expect(namesInclude(undefined, '')).toBe(true)
   })
+
+  it('ignores spaces at the ends of the query, so "milk " still finds Milk', () => {
+    expect(namesInclude(both, 'milk ')).toBe(true)
+    expect(namesInclude(both, '  牛奶　')).toBe(true)
+    // A blank query is an empty one
+    expect(namesInclude(both, '   ')).toBe(true)
+    // Spaces inside the query still count
+    expect(namesInclude(both, 'whole  milk')).toBe(false)
+  })
+
+  it('treats full-width and half-width letters and digits as the same', () => {
+    // A Zhuyin keyboard in full-width mode types ｍｉｌｋ and ２
+    expect(namesInclude(both, 'ｍｉｌｋ')).toBe(true)
+    expect(namesInclude(both, 'ＷＨＯＬＥ')).toBe(true)
+    expect(namesInclude({ en: 'Item 2' }, 'item ２')).toBe(true)
+    // And the other way round: a stored full-width name
+    expect(namesInclude({ en: 'ＯＫ Mart' }, 'ok')).toBe(true)
+  })
+})
+
+describe('searchText', () => {
+  it('folds width and case, and trims', () => {
+    expect(searchText(' ＭＩＬＫ ')).toBe('milk')
+    expect(searchText('牛奶')).toBe('牛奶')
+  })
 })
 
 describe('namesEqual', () => {
@@ -197,6 +223,14 @@ describe('namesEqual', () => {
     expect(namesEqual(both, 'milk')).toBe(true)
     expect(namesEqual(both, '  MILK ')).toBe(true)
     expect(namesEqual(both, '牛奶')).toBe(true)
+  })
+
+  it('folds width the same way as the search (searchText)', () => {
+    // A full-width query, with a trailing space, equals the half-width name
+    expect(namesEqual(both, 'ｍｉｌｋ ')).toBe(true)
+    expect(namesEqual({ en: 'Ｍｉｌｋ ２' }, 'milk 2')).toBe(true)
+    // A stored name with spaces at its ends still equals the trimmed text
+    expect(namesEqual({ en: ' Milk ' }, 'milk')).toBe(true)
   })
 
   it('does not match part of a name', () => {

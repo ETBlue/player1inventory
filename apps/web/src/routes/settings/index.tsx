@@ -1,17 +1,5 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
-import {
-  ChefHat,
-  History,
-  Home,
-  MapPin,
-  Settings2,
-  ShelvingUnit,
-  SlidersHorizontal,
-  Store,
-  Tags,
-  User,
-  Users,
-} from 'lucide-react'
+import { Home, Settings2, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
 import { AccountLabel, AccountPanel } from '@/components/settings/AccountPanel'
@@ -28,6 +16,7 @@ import {
 import { useDataMode } from '@/hooks/useDataMode'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { usePermissions } from '@/hooks/usePermissions'
+import { visibleHouseholdSettingsPages } from '@/lib/householdSettingsPages'
 
 export const Route = createFileRoute('/settings/')({
   component: Settings,
@@ -47,6 +36,7 @@ function SettingsAccordion() {
   const { t } = useTranslation()
   const { mode } = useDataMode()
   const { canReadActivity } = usePermissions()
+  const pages = visibleHouseholdSettingsPages({ mode, canReadActivity })
   // No Back button: on mobile `/settings` is one of the four bottom bar tab
   // pages, like Pantry, Shopping and Cooking, so the bottom bar is the way out
   // (owner request, 2026-12-05). From 2026-11-23 to then it was full-screen
@@ -80,62 +70,20 @@ function SettingsAccordion() {
               </span>
             </AccordionTrigger>
             <AccordionContent className="p-0 space-y-px">
-              <SettingsNavCard
-                icon={SlidersHorizontal}
-                label={t('settings.household.general.label')}
-                description={t('settings.household.general.description')}
-                to="/settings/household"
-              />
-              {/* Second, as the design numbers it. Cloud only: local mode
-                  has no members (households H5b task G.9). */}
-              {mode === 'cloud' && (
+              {/* The household pages, from the one list the household
+                  sidebar and the title switcher use too
+                  (`lib/householdSettingsPages.ts`): Members is second and
+                  cloud only (households H5b task G.9); Activity is last,
+                  cloud only, for `canReadActivity` (H6 task J.6). */}
+              {pages.map((page) => (
                 <SettingsNavCard
-                  icon={Users}
-                  label={t('settings.household.members.title')}
-                  description={t('settings.household.members.description')}
-                  to="/settings/household/members"
+                  key={page.to}
+                  icon={page.icon}
+                  label={t(page.labelKey)}
+                  description={t(page.descriptionKey)}
+                  to={page.to}
                 />
-              )}
-              <SettingsNavCard
-                icon={MapPin}
-                label={t('settings.locations.label')}
-                description={t('settings.locations.description')}
-                to="/settings/household/locations"
-              />
-              <SettingsNavCard
-                icon={ShelvingUnit}
-                label={t('settings.shelves.label')}
-                description={t('settings.shelves.description')}
-                to="/settings/household/shelves"
-              />
-              <SettingsNavCard
-                icon={Store}
-                label={t('settings.vendors.label')}
-                description={t('settings.vendors.description')}
-                to="/settings/household/vendors"
-              />
-              <SettingsNavCard
-                icon={ChefHat}
-                label={t('settings.recipes.label')}
-                description={t('settings.recipes.description')}
-                to="/settings/household/recipes"
-              />
-              <SettingsNavCard
-                icon={Tags}
-                label={t('settings.tags.label')}
-                description={t('settings.tags.description')}
-                to="/settings/household/tags"
-              />
-              {/* Eighth, after Tags. Owner and managers in cloud only:
-                  local mode has no log (households H6 task J.6). */}
-              {mode === 'cloud' && canReadActivity && (
-                <SettingsNavCard
-                  icon={History}
-                  label={t('settings.household.activity.title')}
-                  description={t('settings.household.activity.description')}
-                  to="/settings/household/activity"
-                />
-              )}
+              ))}
               {/* Ninth, **Switch to…** (households H7 task L.4). It opens
                   the dropdown, not a page. Cloud only, every role: it
                   renders nothing in local mode. */}

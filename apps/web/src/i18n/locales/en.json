@@ -38,6 +38,11 @@
     "asc": "Asc",
     "desc": "Desc",
     "search": "Search",
+    "searchNoMatch": {
+      "title": "Nothing matches “{{query}}”",
+      "description": "Check the spelling, or clear the search.",
+      "clear": "Clear the search"
+    },
     "tags": "Tags",
     "relations": "Relations",
     "filters": "Filters",
@@ -238,10 +243,6 @@
     "emptyFiltered": {
       "title": "No items match the current filters",
       "description": "Try adjusting or clearing your filters"
-    },
-    "emptySearch": {
-      "title": "No matching items",
-      "description": "Try a different search term"
     },
     "shelfCard": {
       "items_one": "{{count}} item",
@@ -1140,7 +1141,12 @@
       "label": "Language",
       "description": "Choose your preferred language",
       "auto": "Auto (Browser)",
+      "autoShort": "Auto",
       "autoDetected": "Auto-detected: {{language}}",
+      "nativeNames": {
+        "en": "English",
+        "tw": "正體中文"
+      },
       "languages": {
         "en": "English",
         "tw": "Taiwanese Mandarin"
@@ -1359,6 +1365,12 @@
     "offlineNeverSynced": "Showing no data. Connect to load your items.",
     "writeBlocked": "You are offline. Changes cannot be saved right now."
   },
+  "clientTooOld": {
+    "title": "A new version of the app is ready",
+    "description": "This version of the app is too old to work with the server. Reload to update it.",
+    "reload": "Reload",
+    "reloading": "Reloading…"
+  },
   "householdChanged": {
     "notice": "You are now in {{household}}. This page still showed {{oldHousehold}}, so it was reloaded. If you were saving a change, it was not saved.",
     "noticeNoOldName": "You are now in {{household}}. This page still showed another household, so it was reloaded. If you were saving a change, it was not saved.",
@@ -1399,7 +1411,12 @@
     "createNew": "Create new",
     "loading": "Loading households…",
     "loadError": "Could not load your households.",
-    "switchError": "Could not switch the household. Try again."
+    "switchError": "Could not switch the household. Try again.",
+    "dialogTitle": "Switch household",
+    "dialogDescription": "Choose a household, then press Switch. The page loads again in that household.",
+    "listLabel": "Your households",
+    "current": "Current",
+    "switch": "Switch"
   },
   "createHouseholdDialog": {
     "title": "Create a new household",
@@ -1450,6 +1467,16 @@
       "hint": "Switch to another cart",
       "search": "Search carts",
       "list": "Carts"
+    },
+    "location": {
+      "hint": "Switch to another location",
+      "search": "Search locations",
+      "list": "Locations"
+    },
+    "settingsPage": {
+      "hint": "Switch to another settings page",
+      "search": "Search settings pages",
+      "list": "Settings pages"
     },
     "empty": "No match",
     "current": "(current)"

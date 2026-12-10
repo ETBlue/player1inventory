@@ -20,6 +20,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
+import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { ShelfFilterPicksDialog } from '@/components/shelf/ShelfFilterPicksDialog'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems } from '@/hooks'
@@ -140,6 +141,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
 
   const {
     search,
+    setSearch,
     isTagsVisible,
     filterState,
     selectedVendorIds,
@@ -856,35 +858,50 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
               `hideFiltersToggle={true}` on both pages and narrow by search
               only, so they need no filter branch — two keys each, not
               three. */}
-          {!hasTail && displayedInShelfItems.length === 0 && (
-            <div className="text-center py-12 text-foreground-muted">
-              {sortedInShelfItems.length > 0 ? (
-                <>
-                  <p className="font-medium">
-                    {t('pantry.detail.noMatch.title')}
-                  </p>
-                  <p className="text-sm mt-1">
-                    {isUnsorted
-                      ? trimmedSearch
-                        ? t('pantry.detail.noMatch.shelfUnsorted')
-                        : t('pantry.detail.noMatch.shelfUnsortedFilters')
-                      : t('pantry.detail.noMatch.shelf')}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-medium">{t('pantry.detail.noItems')}</p>
-                  <p className="text-sm mt-1">
-                    {isUnsorted
-                      ? t('pantry.detail.shelf.allAssigned')
-                      : shelf?.type === 'filter'
-                        ? t('pantry.detail.shelf.noFilterMatch')
-                        : t('pantry.detail.shelf.searchToAdd')}
-                  </p>
-                </>
-              )}
-            </div>
-          )}
+          {!hasTail &&
+            displayedInShelfItems.length === 0 &&
+            (sortedInShelfItems.length > 0 && trimmedSearch ? (
+              // A search that finds nothing names the query and offers to
+              // clear it (design guide *Patterns › Search*, *When nothing
+              // matches*). The second line is mode-aware on `isUnsorted`.
+              <SearchNoMatch
+                query={search}
+                searchLabel={t('itemListToolbar.searchPlaceholder')}
+                onClear={() => setSearch('')}
+                description={
+                  isUnsorted
+                    ? t('pantry.detail.noMatch.shelfUnsorted')
+                    : t('pantry.detail.noMatch.shelf')
+                }
+              />
+            ) : (
+              <div className="text-center py-12 text-foreground-muted">
+                {sortedInShelfItems.length > 0 ? (
+                  // Only the `unsorted` page can get here with no search:
+                  // its filters emptied the list. A filter keeps its own
+                  // message.
+                  <>
+                    <p className="font-medium">
+                      {t('pantry.detail.noMatch.title')}
+                    </p>
+                    <p className="text-sm mt-1">
+                      {t('pantry.detail.noMatch.shelfUnsortedFilters')}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-medium">{t('pantry.detail.noItems')}</p>
+                    <p className="text-sm mt-1">
+                      {isUnsorted
+                        ? t('pantry.detail.shelf.allAssigned')
+                        : shelf?.type === 'filter'
+                          ? t('pantry.detail.shelf.noFilterMatch')
+                          : t('pantry.detail.shelf.searchToAdd')}
+                    </p>
+                  </>
+                )}
+              </div>
+            ))}
         </div>
       </div>
       {bulk.dialogOpen && (

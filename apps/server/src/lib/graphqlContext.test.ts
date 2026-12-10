@@ -163,6 +163,61 @@ describe('createGraphQLContext — no user', () => {
   })
 })
 
+// The client version check (design
+// docs/global/pwa/2026-12-10-client-version-check-design.md, D4). It runs in
+// both branches, BEFORE the caller is identified: a too-old request costs no
+// Clerk call and no `User` row write.
+describe.each(BRANCHES)('createGraphQLContext — client level, $name', (branch) => {
+  it('refuses a level below the minimum with CLIENT_TOO_OLD, before it identifies the caller', async () => {
+    const d = { ...branch.deps(), minClientApiLevel: 2, noteClientLevel: vi.fn() }
+    const build = createGraphQLContext(d)({
+      req: { headers: { ...branch.headers, 'x-client-api-level': '1' } },
+    })
+
+    await expect(build).rejects.toMatchObject({
+      extensions: { code: 'CLIENT_TOO_OLD', http: { status: 200 } },
+    })
+    expect(d.ensureUser).not.toHaveBeenCalled()
+    expect(d.clerkUserId).not.toHaveBeenCalled()
+    expect(d.noteClientLevel).toHaveBeenCalledWith('http', 1, true)
+  })
+
+  it('accepts a level at the minimum', async () => {
+    const d = { ...branch.deps(), minClientApiLevel: 2, noteClientLevel: vi.fn() }
+    const ctx = await createGraphQLContext(d)({
+      req: { headers: { ...branch.headers, 'x-client-api-level': '2' } },
+    })
+
+    expect(ctx.userId).toBe(branch.userId)
+    expect(d.noteClientLevel).toHaveBeenCalledWith('http', 2, false)
+  })
+
+  it('accepts a level above the minimum', async () => {
+    const d = { ...branch.deps(), minClientApiLevel: 2 }
+    const ctx = await createGraphQLContext(d)({
+      req: { headers: { ...branch.headers, 'x-client-api-level': '3' } },
+    })
+
+    expect(ctx.userId).toBe(branch.userId)
+  })
+
+  it('counts a request with no header as level 0', async () => {
+    const d = { ...branch.deps(), minClientApiLevel: 1, noteClientLevel: vi.fn() }
+    const build = createGraphQLContext(d)({ req: { headers: { ...branch.headers } } })
+
+    await expect(build).rejects.toMatchObject({ extensions: { code: 'CLIENT_TOO_OLD' } })
+    expect(d.noteClientLevel).toHaveBeenCalledWith('http', 0, true)
+  })
+
+  it('with no minimum given it refuses nothing: no header passes', async () => {
+    const ctx = await createGraphQLContext(branch.deps())({
+      req: { headers: { ...branch.headers } },
+    })
+
+    expect(ctx.userId).toBe(branch.userId)
+  })
+})
+
 describe('appLanguageFrom', () => {
   it.each([
     ['en', 'en'],

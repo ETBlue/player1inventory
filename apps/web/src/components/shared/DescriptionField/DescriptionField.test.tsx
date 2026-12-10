@@ -90,3 +90,98 @@ describe('DescriptionField', () => {
     expect(descriptionTooLong('a'.repeat(1001))).toBe(true)
   })
 })
+
+describe('DescriptionField: Ctrl+Enter or ⌘+Enter saves', () => {
+  function InForm({
+    onSubmit,
+    saveDisabled = false,
+    readOnly,
+  }: {
+    onSubmit: () => void
+    saveDisabled?: boolean
+    readOnly?: boolean
+  }) {
+    const [value, setValue] = useState('')
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSubmit()
+        }}
+      >
+        <DescriptionField
+          id="desc"
+          value={value}
+          onChange={setValue}
+          readOnly={readOnly}
+        />
+        <button type="submit" disabled={saveDisabled}>
+          Save
+        </button>
+      </form>
+    )
+  }
+
+  it('user can save the form with Ctrl+Enter or ⌘+Enter in the description', async () => {
+    // Given a form with a description and a Save
+    const onSubmit = vi.fn()
+    render(<InForm onSubmit={onSubmit} />)
+    const field = screen.getByLabelText('Description')
+    await userEvent.type(field, 'Fresh milk')
+
+    // When they press Ctrl+Enter, then ⌘+Enter
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+
+    // Then the form is submitted each time, and no new line is added
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(field).toHaveValue('Fresh milk')
+  })
+
+  it('user can add a new line with Enter, which does not save', async () => {
+    const onSubmit = vi.fn()
+    render(<InForm onSubmit={onSubmit} />)
+    const field = screen.getByLabelText('Description')
+    await userEvent.type(field, 'a{Enter}b')
+    expect(field).toHaveValue('a\nb')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('does nothing while the Save is off', async () => {
+    const onSubmit = vi.fn()
+    render(<InForm onSubmit={onSubmit} saveDisabled />)
+    await userEvent.type(screen.getByLabelText('Description'), 'x')
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('a read-only description does not save and names no shortcut', async () => {
+    const onSubmit = vi.fn()
+    render(<InForm onSubmit={onSubmit} readOnly />)
+    const field = screen.getByLabelText('Description')
+    expect(field).not.toHaveAttribute('aria-keyshortcuts')
+    field.focus()
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('calls onSubmitShortcut when the page gives one (no form around it)', async () => {
+    const onSubmitShortcut = vi.fn()
+    render(
+      <DescriptionField
+        id="desc"
+        value=""
+        onChange={() => {}}
+        onSubmitShortcut={onSubmitShortcut}
+      />,
+    )
+    const field = screen.getByLabelText('Description')
+    expect(field).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Control+Enter Meta+Enter',
+    )
+    field.focus()
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(onSubmitShortcut).toHaveBeenCalledTimes(1)
+  })
+})

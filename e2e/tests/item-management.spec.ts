@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../constants'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { AddItemDialog } from '../pages/AddItemDialog'
 import { ItemPage } from '../pages/ItemPage'
 import { PantryPage } from '../pages/PantryPage'
 import { SettingsPage } from '../pages/SettingsPage'
@@ -85,6 +86,36 @@ test('user can create an item', async ({ page }) => {
   // And the item appears in the pantry list
   await pantry.navigateTo()
   await expect(pantry.getItemCard('Test Milk')).toBeVisible()
+})
+
+test('user who types an item name in full width is offered the item, not Create', async ({
+  page,
+}) => {
+  const pantry = new PantryPage(page)
+  const item = new ItemPage(page)
+  const addItem = new AddItemDialog(page)
+
+  // Given an item Milk
+  await pantry.navigateTo()
+  await pantry.clickAddItem()
+  await item.fillName('Milk')
+  await item.save()
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Milk')).toBeVisible()
+
+  // When the person opens Add Item and types the name in full width, with a
+  // space at the end (a Zhuyin keyboard in full-width mode)
+  await pantry.clickAddItem()
+  await addItem.getNameInput().fill('ｍｉｌｋ ')
+
+  // Then Milk is listed and no Create is offered (design guide, Patterns ›
+  // Search: the exact match folds width like the search)
+  await expect(
+    addItem.getDialog().getByRole('option', { name: /Milk/ }),
+  ).toBeVisible()
+  await expect(
+    addItem.getDialog().getByRole('option', { name: /^Create/ }),
+  ).toHaveCount(0)
 })
 
 test('user can view item details after navigating from pantry', async ({

@@ -1,5 +1,10 @@
 import type { APIRequestContext } from '@playwright/test'
-import { CLOUD_GRAPHQL_URL, E2E_USER_ID } from '../constants'
+import {
+  CLIENT_API_LEVEL,
+  CLIENT_API_LEVEL_HEADER,
+  CLOUD_GRAPHQL_URL,
+  E2E_USER_ID,
+} from '../constants'
 
 /**
  * Returns a typed GraphQL request helper for cloud seeding.
@@ -14,6 +19,10 @@ import { CLOUD_GRAPHQL_URL, E2E_USER_ID } from '../constants'
  * every user of the spec in ONE list to `cleanupCloudData(request, [...])` in
  * `beforeEach` (E2E speed plan, tasks S.3 and S.4). The default call deletes
  * only `E2E_USER_ID`'s rows.
+ *
+ * It sends the web's `CLIENT_API_LEVEL` too: the cloud E2E server refuses a
+ * request below level 1 with `CLIENT_TOO_OLD` (`E2E_MIN_CLIENT_API_LEVEL` in
+ * `playwright.config.ts`).
  */
 export function makeGql(
   request: APIRequestContext,
@@ -26,6 +35,7 @@ export function makeGql(
     const res = await request.post(CLOUD_GRAPHQL_URL, {
       headers: {
         'x-e2e-user-id': userId,
+        [CLIENT_API_LEVEL_HEADER]: String(CLIENT_API_LEVEL),
         'Content-Type': 'application/json',
       },
       data: { query, variables },

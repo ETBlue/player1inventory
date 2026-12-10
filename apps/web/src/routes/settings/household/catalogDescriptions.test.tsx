@@ -159,6 +159,35 @@ describe.each(PAGES)(
       await waitFor(() => expect(saveButton()).toBeDisabled())
     })
 
+    // The top bar Save is outside the form (a portal with the `form`
+    // attribute), so this also checks that Ctrl+Enter finds it there.
+    it(`user can save a ${page.what} description with Ctrl+Enter in the field`, async () => {
+      renderAt(await page.make())
+      const field = await descriptionField()
+
+      const user = userEvent.setup()
+      await user.type(field, 'Top shelf')
+      await user.keyboard('{Control>}{Enter}{/Control}')
+
+      await waitFor(async () => expect(await page.stored()).toBe('Top shelf'))
+      await waitFor(() => expect(saveButton()).toBeDisabled())
+    })
+
+    it(`user who presses Ctrl+Enter in a too long ${page.what} description saves nothing`, async () => {
+      renderAt(await page.make())
+      const field = await descriptionField()
+      const update = vi.spyOn(page.table(), 'update')
+
+      const user = userEvent.setup()
+      await user.click(field)
+      await user.paste('a'.repeat(1001))
+      expect(saveButton()).toBeDisabled()
+      await user.keyboard('{Control>}{Enter}{/Control}')
+
+      expect(update).not.toHaveBeenCalled()
+      update.mockRestore()
+    })
+
     it(`user can clear a description on the ${page.what} Info page`, async () => {
       renderAt(await page.make('Old text'))
       const field = await descriptionField()

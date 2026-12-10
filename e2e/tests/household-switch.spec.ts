@@ -32,7 +32,8 @@ import { makeGql } from '../utils/cloud'
 //
 // | Test | What                                                              |
 // |------|-------------------------------------------------------------------|
-// | 1    | PAT switches from A to B in Switch to… on /settings/household;    |
+// | 1    | PAT picks B in the Switch to… dialog (a pick alone switches       |
+// |      | nothing) and presses Switch on /settings/household;              |
 // |      | the page loads that settings page again; the saved cache copy and |
 // |      | the stored active location of A are gone after the reload; the    |
 // |      | cart page shows B's row, not A's; A's cart row is still in A       |
@@ -44,8 +45,9 @@ import { makeGql } from '../utils/cloud'
 // |      | tab reloads into B and shows the one-time message                 |
 // | 4    | owner decision O22-A: PAT copies offline data into B, where PAT   |
 // |      | is a manager, from a page that showed A; the items land in B only |
-// | 5, 6 | axe (WCAG AA), light and dark: the open Switch to… menu and the   |
-// |      | Create new dialog                                                 |
+// | 5, 6 | axe (WCAG AA), light and dark: the open Switch to… dialog (with   |
+// |      | Switch off and on), Cancel switches nothing, and the Create new   |
+// |      | dialog                                                            |
 //
 // | Person | Household role                 | Notes                            |
 // |--------|--------------------------------|----------------------------------|
@@ -406,7 +408,7 @@ test.describe('household switch', () => {
       .toBe(seed.homeA)
     await seedSavedCacheCopy(page, PAT, 'Old Milk')
 
-    // When PAT chooses B in Switch to…
+    // When PAT picks B in the Switch to… dialog and presses Switch
     const switcher = new HouseholdSwitcher(page)
     await switcher.navigateTo()
     await expect(householdHeading(page, seed.a.name)).toBeVisible()
@@ -421,8 +423,19 @@ test.describe('household switch', () => {
       'aria-checked',
       'false',
     )
-    await markDocument(page)
+    // A pick alone switches nothing: Switch turns on, PAT still acts in A
+    await expect(switcher.switchButton()).toBeDisabled()
     await switcher.row(seed.b.name).click()
+    await expect(switcher.row(seed.b.name)).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect(switcher.switchButton()).toBeEnabled()
+    expect((await myHouseholds(seed.pat)).find((h) => h.isActive)?.id).toBe(
+      seed.a.id,
+    )
+    await markDocument(page)
+    await switcher.switchButton().click()
 
     // Then the page loads again, in B, and it is the same settings page
     // (owner request 2026-11-23: a switch on a settings page stays there; it
@@ -494,6 +507,7 @@ test.describe('household switch', () => {
     // One household is still a list: A, then Create new
     await expect(switcher.row(a.name)).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Escape')
+    await expect(switcher.dialog()).toHaveCount(0)
     await markDocument(page)
     await switcher.createNew('Pat Second Home')
 
@@ -691,10 +705,10 @@ test.describe('household switch', () => {
   })
 
   /**
-   * The open Switch to… menu and the Create new dialog, scanned with the
+   * The open Switch to… dialog and the Create new dialog, scanned with the
    * rules of `a11y.spec.ts` (`e2e/helpers/axe.ts`). That file runs in
    * `local` and `pwa` only, where the switcher renders nothing, so the scans
-   * live here. PAT is in two households, so the menu lists two rows.
+   * live here. PAT is in two households, so the dialog lists two rows.
    */
   async function scanSwitcher(
     browser: Browser,
@@ -712,12 +726,11 @@ test.describe('household switch', () => {
     await expect(householdHeading(page, seed.a.name)).toBeVisible()
     await expectTheme(page, dark)
 
-    // The page with the menu closed (the trigger), then the open menu ALONE,
-    // with both households. The whole page is not scanned with the menu
-    // open: Radix's modal portal marks the rest of the app `aria-hidden`,
-    // which trips `aria-hidden-focus` on the app root `.h-dvh` for every
-    // dropdown in the app (location-switcher.spec.ts; measured here too on
-    // 2026-11-21, 1 node, in light and dark).
+    // The page with the dialog closed (the trigger), then the open switch
+    // dialog ALONE, with both households, first as it opens and then with
+    // B picked (Switch on). A dialog is scanned alone, with
+    // `checkDialogA11y`: its filled main button fails contrast at rest
+    // (`e2e/CLAUDE.md`, the known filled-button defect).
     await injectAxe(page)
     await checkA11y(page, undefined, {
       ...AXE_OPTIONS,
@@ -726,9 +739,31 @@ test.describe('household switch', () => {
     })
     await switcher.open()
     await expect(switcher.row(seed.b.name)).toBeVisible()
-    await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
-    await page.keyboard.press('Escape')
-    await expect(switcher.menu()).toHaveCount(0)
+    // Focus starts on the checked row, the current household
+    await expect(switcher.row(seed.a.name)).toBeFocused()
+    await checkDialogA11y(page, '[role="dialog"]')
+    // A pick only: nothing switches yet. (A click, not the arrow key: Radix
+    // checks a radio on an arrow key only while the key is still down when
+    // the focus moves, after a `setTimeout`. Playwright's `press` releases it
+    // first, so the focus moved and the row stayed unchecked. Measured
+    // 2026-12-10.)
+    await switcher.row(seed.b.name).click()
+    await expect(switcher.row(seed.b.name)).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect(switcher.switchButton()).toBeEnabled()
+    await checkDialogA11y(page, '[role="dialog"]')
+    // Cancel: nothing switched, and focus is back on the trigger
+    await switcher
+      .dialog()
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .click()
+    await expect(switcher.dialog()).toHaveCount(0)
+    await expect(switcher.trigger()).toBeFocused()
+    expect((await myHouseholds(seed.pat)).find((h) => h.isActive)?.id).toBe(
+      seed.a.id,
+    )
 
     // The Create new dialog. Cancel, so nothing is created
     await switcher.openCreateDialog()

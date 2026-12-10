@@ -1,6 +1,11 @@
 import { type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import {
+  isComposingKey,
+  isSubmitShortcut,
+  SUBMIT_KEYSHORTCUTS,
+} from '@/lib/submitShortcut'
 import { TEXT_MAX_LENGTH, textLength } from '@/types'
 
 /** The counter speaks from this many characters on (notes design 10.7). */
@@ -25,6 +30,8 @@ export interface NoteEditorProps {
  * The text field of one note (notes design 10.2): a `<textarea>` named by a
  * screen-reader-only label (no visible label, no placeholder)
  * with `maxLength` 1000, a counter, Cancel and Save. Escape is Cancel.
+ * Ctrl+Enter or ⌘+Enter is Save; Enter alone is a new line (design guide,
+ * *Patterns › Forms*, *Enter submits the form*).
  *
  * Buttons follow the dialog button rule: Cancel (the way out) on the left
  * with `neutral-outline`, Save on the right, filled, never full width.
@@ -70,15 +77,20 @@ export function NoteEditor({
         rows={4}
         aria-describedby={error ? `${countId} ${errorId}` : countId}
         aria-invalid={error ? true : undefined}
+        aria-keyshortcuts={SUBMIT_KEYSHORTCUTS}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
+          // Ctrl+Enter or ⌘+Enter is Save. `isSubmitShortcut` is false
+          // while an IME composes, so that Enter stays the IME's
+          if (isSubmitShortcut(e)) {
+            e.preventDefault()
+            void save()
+            return
+          }
           // An Escape while an IME composes only cancels the composition.
           // It is not Cancel, and it must not reach the panel, which would
           // close and drop the draft (Safari: keyCode 229)
-          if (
-            e.key === 'Escape' &&
-            (e.nativeEvent.isComposing || e.keyCode === 229)
-          ) {
+          if (e.key === 'Escape' && isComposingKey(e)) {
             e.stopPropagation()
             return
           }

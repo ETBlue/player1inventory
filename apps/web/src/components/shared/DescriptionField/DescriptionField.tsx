@@ -1,6 +1,11 @@
 import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
+import {
+  isSubmitShortcut,
+  SUBMIT_KEYSHORTCUTS,
+  submitFormLikeEnter,
+} from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 import { normalizeText, TEXT_MAX_LENGTH, textLength } from '@/types'
 
@@ -34,6 +39,13 @@ interface DescriptionFieldProps {
   readOnlyHint?: boolean
   /** Called with `false` while the text is over the limit, else `true`. */
   onValidityChange?: ((valid: boolean) => void) | undefined
+  /**
+   * What Ctrl+Enter or ⌘+Enter does. Left out, the field submits the
+   * `<form>` around it through that form's submit button, so a disabled
+   * Save means the key does nothing. A page whose description is not in its
+   * form (the location page) passes its own Save here.
+   */
+  onSubmitShortcut?: (() => void) | undefined
   className?: string
 }
 
@@ -46,6 +58,9 @@ interface DescriptionFieldProps {
  *
  * The text is shown as written: no `capitalize` (the Name Display Convention
  * is for names only).
+ *
+ * Ctrl+Enter or ⌘+Enter saves, the same as the page's Save; Enter alone is a
+ * new line (design guide, *Patterns › Forms*, *Enter submits the form*).
  */
 export function DescriptionField({
   id,
@@ -54,6 +69,7 @@ export function DescriptionField({
   readOnly = false,
   readOnlyHint = true,
   onValidityChange,
+  onSubmitShortcut,
   className,
 }: DescriptionFieldProps) {
   const { t } = useTranslation()
@@ -88,6 +104,14 @@ export function DescriptionField({
         rows={3}
         aria-invalid={tooLong ? true : undefined}
         aria-describedby={describedBy || undefined}
+        aria-keyshortcuts={readOnly ? undefined : SUBMIT_KEYSHORTCUTS}
+        onKeyDown={(e) => {
+          // `isSubmitShortcut` is false while an IME composes
+          if (readOnly || !isSubmitShortcut(e)) return
+          e.preventDefault()
+          if (onSubmitShortcut) onSubmitShortcut()
+          else submitFormLikeEnter(e.currentTarget.form)
+        }}
         className={cn(
           `flex min-h-16 w-full px-2 py-1
           placeholder:text-accessory-emphasized

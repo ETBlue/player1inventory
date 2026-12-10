@@ -37,6 +37,8 @@ const ENSURE_USER_DEP = 'ensureUser: (userId) => ensureUserOrLog(userId, USER_SO
 const CONTEXT = 'context: createGraphQLContext({'
 const WS_SERVER = 'attachWsServer(httpServer, schema, {'
 const E2E_DEP = 'e2eTestMode: E2E_TEST_MODE,'
+const MIN_LEVEL_DEP = 'minClientApiLevel: MIN_CLIENT_LEVEL,'
+const LEVEL_LOG_DEP = 'noteClientLevel: clientLevelLog.note,'
 const E2E_SOURCE = "const USER_SOURCE: UserSource = E2E_TEST_MODE\n  ? { kind: 'e2e' }"
 
 function countOf(text: string, needle: string): number {
@@ -58,6 +60,15 @@ describe('the GraphQL context in index.ts', () => {
 
   it('passes the real E2E_TEST_MODE to HTTP and to the socket', () => {
     expect(countOf(INDEX, E2E_DEP)).toBe(2)
+  })
+
+  it('passes the same client level minimum and level log to HTTP and to the socket', () => {
+    // The client version check (design
+    // docs/global/pwa/2026-12-10-client-version-check-design.md). Without the
+    // dep, the check falls back to MIN_CLIENT_API_LEVEL and ignores
+    // E2E_MIN_CLIENT_API_LEVEL.
+    expect(countOf(INDEX, MIN_LEVEL_DEP)).toBe(2)
+    expect(countOf(INDEX, LEVEL_LOG_DEP)).toBe(2)
   })
 
   it('never calls ensureUser directly, because it can throw', () => {

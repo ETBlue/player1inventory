@@ -10,6 +10,7 @@ import {
 import { EmptyState } from '@/components/shared/EmptyState'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
+import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { useItems, useTagTypes, useUpdateItem } from '@/hooks'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -61,6 +62,7 @@ function VendorItemsTab() {
 
   const {
     search,
+    setSearch,
     filterState,
     setFilterState,
     selectedVendorIds,
@@ -328,6 +330,15 @@ function VendorItemsTab() {
             {t('settings.tags.items.emptyFiltered')}
           </p>
         )}
+      {filteredItems.length === 0 && search.trim() && (
+        // A search that finds nothing says so and names the query (design
+        // guide *Patterns › Search*, *When nothing matches*)
+        <SearchNoMatch
+          query={search}
+          searchLabel={t('itemListToolbar.searchPlaceholder')}
+          onClear={() => setSearch('')}
+        />
+      )}
       <NewItemDialog
         {...addItemDialog.dialogProps}
         // No navigation: the new item shows in this list, checked

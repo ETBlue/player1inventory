@@ -5,7 +5,9 @@
 //   (decision 10). So "milk" in a TW app finds 牛奶. The row still shows its
 //   shown name only, with no hint (decision D4).
 // - Exact match (`rowNameEquals`) is true when the text equals ANY name of a
-//   row. A screen hides **Create** then.
+//   row. A screen hides **Create** then. Both compare through `searchText`
+//   (NFKC, trim, lower case), so a text the search finds is never offered
+//   as a new name: ｍｉｌｋ equals Milk.
 // - Sort (`compareRowsByName`) compares the SHOWN names with the collator of
 //   the app language (`compareNames`, decision D12). The collator gives 0 for
 //   "Milk" and "milk", "Item 01" and "Item 1", "café" and "cafe", so a tie
@@ -66,16 +68,17 @@ export function shownName(row: NamedRow, language: Language): string {
 }
 
 /**
- * `true` when any name of the row contains `query`, ignoring case. An empty
- * query matches every row.
+ * `true` when any name of the row contains `query`, compared through
+ * `searchText`. An empty query matches every row.
  */
 export function rowNameIncludes(row: NamedRow, query: string): boolean {
   return namesInclude(rowNames(row), query)
 }
 
 /**
- * `true` when any name of the row equals `text`, ignoring case and spaces at
- * the ends. A blank `text` matches nothing.
+ * `true` when any name of the row equals `text`, compared through
+ * `searchText` (case, width and spaces at the ends do not count). A blank
+ * `text` matches nothing.
  */
 export function rowNameEquals(row: NamedRow, text: string): boolean {
   return namesEqual(rowNames(row), text)

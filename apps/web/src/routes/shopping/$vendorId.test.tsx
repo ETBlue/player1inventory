@@ -795,6 +795,47 @@ describe('Vendor cart page', () => {
     })
   })
 
+  describe('a search that finds nothing (search gaps)', () => {
+    it('user sees the search named, not the filter message, and can clear it', async () => {
+      // Given Milk in the Costco cart, and a search no item anywhere matches
+      const vendor = await createVendor('Costco')
+      await createItem({
+        name: 'Milk',
+        tagIds: [],
+        vendorIds: [vendor.id],
+        targetUnit: 'package',
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 0,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+      })
+      const router = renderVendorCart(vendor.id, 'pizza')
+
+      // Then the page says the search found nothing and names the query,
+      // and does not talk about filters the person never set
+      expect(
+        await screen.findByText('Nothing matches “pizza”'),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('No items match the current filters'),
+      ).not.toBeInTheDocument()
+
+      // When the user presses Clear the search
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear the search' }),
+      )
+
+      // Then the search is gone and Milk is listed again
+      await waitFor(() =>
+        expect(router.state.location.search).not.toHaveProperty('q'),
+      )
+      expect(
+        await screen.findByRole('heading', { name: 'Milk' }),
+      ).toBeInTheDocument()
+    })
+  })
+
   describe('search tail (unified item search)', () => {
     // THE FIXTURE IS THE TEST. Every case below needs an item stocked ONLY at
     // a second location — with one location, "stocked here" and "exists"

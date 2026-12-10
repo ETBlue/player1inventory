@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { CLOUD_GRAPHQL_URL, E2E_SECOND_USER_ID } from '../constants'
+import {
+  CLIENT_API_LEVEL,
+  CLIENT_API_LEVEL_HEADER,
+  CLOUD_GRAPHQL_URL,
+  E2E_SECOND_USER_ID,
+} from '../constants'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import {
   addHouseholdMember,
@@ -377,6 +382,9 @@ test('user token is refused when missing, unknown or revoked, and never works on
   const graphql = await request.post(CLOUD_GRAPHQL_URL, {
     headers: {
       Authorization: `Bearer ${plainToken}`,
+      // The web's level, so the client version check lets the request in and
+      // the answer is about the token (see the comment below).
+      [CLIENT_API_LEVEL_HEADER]: String(CLIENT_API_LEVEL),
       'Content-Type': 'application/json',
     },
     data: { query: HOUSEHOLD },

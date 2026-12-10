@@ -68,3 +68,14 @@ export function homeLocationName(baseURL: string | undefined): string {
     ? CLOUD_HOME_LOCATION_NAME
     : LOCAL_HOME_LOCATION_NAME
 }
+
+// The client version check (design
+// docs/global/pwa/2026-12-10-client-version-check-design.md). `e2e/` has no
+// `@p1i/types` dependency, so it reads the one shared file by path. That file
+// imports nothing, so this pulls in no other package code.
+export {
+  CLIENT_API_LEVEL,
+  CLIENT_API_LEVEL_HEADER,
+  CLIENT_API_LEVEL_PARAM,
+  CLIENT_TOO_OLD,
+} from '../packages/types/src/clientApiLevel'

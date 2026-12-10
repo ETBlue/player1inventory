@@ -181,6 +181,32 @@ describe('BulkEditDialog', () => {
     })
   })
 
+  it('user can press Enter in a field to Update, and the confirm opens', async () => {
+    // Given a changed Refill
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({ items: DIFFERENT })
+    await user.type(refillField(), '4')
+
+    // When they press Enter in the field
+    await user.keyboard('{Enter}')
+
+    // Then Update runs: the confirm opens, and nothing is saved yet
+    const confirm = await screen.findByRole('alertdialog')
+    expect(onSave).not.toHaveBeenCalled()
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+  })
+
+  it('user who presses Enter while nothing changed gets no confirm', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items: DIFFERENT })
+    expect(updateButton()).toBeDisabled()
+    await user.click(refillField())
+    await user.keyboard('{Enter}')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
   it('user can put a changed field back to "not changed" with Reset', async () => {
     const user = userEvent.setup()
     renderDialog({ items: DIFFERENT })

@@ -28,6 +28,59 @@ as a toast. A toast is for a save that the server or the database refused.
 </Button>
 ```
 
+## Enter submits the form
+
+**The keyboard can submit every form and every dialog that has one main
+action** (Save, Create, Add, Update). The person does not need to reach for the
+button. (Owner request 2026-12-10.)
+
+| Field | Enter | Ctrl+Enter (Windows, Linux) or ⌘+Enter (macOS) |
+|---|---|---|
+| a one-line field (`input`: a name, a number, a search, a URL) | submits | submits too |
+| a text area (`textarea`: a note, a description) | adds a new line | submits |
+
+- **A submit does exactly what a press on the main button does.** It runs the
+  same save, and it follows [When Save can be pressed](#when-save-can-be-pressed):
+  while Save is off (nothing changed, a field has an error, over 1000
+  characters, a save is running), the key does nothing.
+- **A key pressed while an input method composes belongs to the input
+  method.** The Enter that picks Zhuyin or Pinyin characters never submits
+  ([A key during an input method composition](/accessibility/keyboard-navigation/#a-key-during-an-input-method-composition)).
+- **No hint text is shown.** A text area that submits names its keys for a
+  screen reader with `aria-keyshortcuts="Control+Enter Meta+Enter"`.
+- **Where Save lives does not matter.** Save in the top bar, in a dialog footer
+  or at the end of the form: the key presses that Save.
+
+These fields keep their own Enter, and do not submit the form:
+
+| Field | What Enter does there |
+|---|---|
+| a list's search field (Pantry, a cart, the Settings Items tabs, Cooking) | opens Add Item or New recipe when **Create** shows; otherwise nothing |
+| a field with a suggestion list (units, template names, the entity switcher) | picks the highlighted row. With no row highlighted, Enter submits as usual |
+| the Add Item name field | picks the highlighted match, or creates |
+| a filter search (the onboarding pickers) | nothing: it only filters the list |
+
+These dialogs are not submitted by Enter from a field:
+
+| Dialog | Why |
+|---|---|
+| a confirm step: the quick edit and bulk edit confirms, the converted amounts dialog of the item Info tab, the shelf "Add to shelf" picks, "Copy local data?" | the person agrees to a change that reaches more than this form. They press the button on purpose. When a confirm opens, its Cancel has the focus |
+| a delete confirm | the same. The one exception is a confirm that asks the person to type a name (Clear household, Remove all items): Enter in that field confirms, but only when the name is typed exactly |
+
+In code:
+
+| Case | Use |
+|---|---|
+| a `<form>` with a `type="submit"` button (also one outside the form, tied by the `form` attribute: `TopBarSaveButton`, `DialogSaveButton`) | nothing more: the browser submits on Enter in an `input`, and not while the submit button is disabled |
+| a text area | `DescriptionField` and `NoteEditor` do it. Elsewhere: `isSubmitShortcut(event)`, then `submitFormLikeEnter(textarea.form)` |
+| a dialog with no `<form>` | `onKeyDown={pressOnEnter(buttonRef)}` on the dialog body (`DialogMain`), with a ref on the main button |
+
+All three are in `apps/web/src/lib/submitShortcut.ts`. `pressOnEnter` presses
+the button the way a pointer does: the field loses the focus first, so its
+`onBlur` settles a typed number, and then the button is clicked. A field that
+uses Enter for itself calls `preventDefault`, and `pressOnEnter` leaves that
+key alone.
+
 ## The unsaved changes dialog
 
 When the user leaves a form that has edits (a tab, Back, or another location's
@@ -72,7 +125,7 @@ renamed a location in a dialog.)
 | Order | Save is the last action of row 1. Only a settings button comes after it: [The settings button is always the right-most control](/patterns/list-toolbars/#the-settings-button-is-always-the-right-most-control). Tabs are never in row 1: they are row 2 ([Detail Page Top Bar](/patterns/detail-page-top-bar/)). Until 2026-12-07 the settings detail pages had their tab links in row 1, after Save |
 | Look | the filled primary button, a `Check` icon. On a phone the icon only, named "Save"; from `lg` up the icon and the text ([Top bar actions on a phone](/components/button/#top-bar-actions-on-a-phone)) |
 | Off (disabled) | the rule of [When Save can be pressed](#when-save-can-be-pressed): nothing changed, a field has an error, or a save runs (then it spins). "Nothing changed" compares what would be SAVED: a name is trimmed first, so typing a space after it is no change |
-| Enter | Enter in a field saves, the same as Save |
+| Enter | Enter in a one-line field saves, the same as Save. In the Description, Ctrl+Enter or ⌘+Enter saves ([Enter submits the form](#enter-submits-the-form)) |
 | No right to change | no Save. Every field shows read only, the empty ones too ([Read only, never hidden](/patterns/permissions/#read-only-never-hidden)). Until 2026-12-09 the location page showed no field, only the name in the title |
 | After a Save | the page stays, and Save is off again until the next change |
 | Leave with unsaved changes | Back, a tab or another page of the same kind opens [the unsaved changes dialog](#the-unsaved-changes-dialog). Its Save runs the same save |
@@ -232,6 +285,26 @@ reader must see which one before they change a field.
   })}
 </SectionHeading>
 ```
+
+## A choice of 2 or 3 options
+
+A choice between **2 or 3 common options** is a group of buttons, side by side,
+not a dropdown (owner request, 2026-12-10). The person sees every option and
+picks one with one press. **More options go in a dropdown.**
+
+| Rule | How |
+|---|---|
+| One group | a `role="group"` named by the setting ("Language"), the buttons joined in one row, each `flex-1` |
+| The chosen one | filled (`neutral`), the others `neutral-outline`, and `aria-pressed="true"` on the chosen one, so a screen reader hears it too |
+| A press | sets the value at once. No Save |
+| Many options | the common ones stay buttons, and the rest go in one "More…" dropdown after the buttons |
+
+Examples: the **Theme** buttons (Light, System, Dark) and the **Language**
+buttons in Settings › Preferences. The language buttons are Auto, English and
+正體中文. Each language is named in its own language, so a person who cannot read
+the app's language can still find theirs. When the app gets a third language,
+EN and TW stay buttons, and the new language goes in a **More languages**
+dropdown after them (`LanguageCard.tsx`).
 
 ## A description field
 

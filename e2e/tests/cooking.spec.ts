@@ -309,6 +309,86 @@ test('user sees Cancel and Done as named icons on a phone', async ({
   }
 })
 
+test('user can type a recipe search, and Back leaves Cooking in one press', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Pantry, then Cooking with the search row open (design guide,
+  // Patterns › Search: a search in the URL replaces the history entry)
+  const cooking = new CookingPage(page)
+  await seedDatabase(page, request, baseURL)
+  await page.goto('/')
+  await cooking.navigateTo()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle search' }).click()
+
+  // When the person types three letters, one key at a time
+  await page
+    .getByRole('textbox', { name: 'Search recipes or items...' })
+    .pressSequentially('pan')
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('pan')
+
+  // Then one Back goes to the Pantry, not to "pa"
+  await page.goBack()
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+})
+
+test('user sees a full-width search marked in the recipe name', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given Cooking with the search row open (design guide, Patterns › Search:
+  // width and spaces at the ends do not count, for the mark too)
+  const cooking = new CookingPage(page)
+  await seedDatabase(page, request, baseURL)
+  await page.goto('/')
+  await cooking.navigateTo()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle search' }).click()
+
+  // When the person types a full-width query with a space at the end
+  await page
+    .getByRole('textbox', { name: 'Search recipes or items...' })
+    .fill('ｐａｎ ')
+
+  // Then the half-width "Pan" of the name is marked
+  await expect(page.locator('mark')).toHaveText('Pan')
+})
+
+test('user sees what a recipe search found nothing for, and can clear it', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given Cooking with the search row open
+  const cooking = new CookingPage(page)
+  await seedDatabase(page, request, baseURL)
+  await page.goto('/')
+  await cooking.navigateTo()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle search' }).click()
+  const search = page.getByRole('textbox', {
+    name: 'Search recipes or items...',
+  })
+
+  // When the person searches for a name no recipe or item has
+  await search.fill('pizza')
+
+  // Then the page names the search that found nothing
+  await expect(page.getByText('Nothing matches “pizza”')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toHaveCount(0)
+
+  // When they press Clear the search
+  await page.getByRole('button', { name: 'Clear the search' }).click()
+
+  // Then the recipe is back, the field is empty and has the focus
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await expect(search).toHaveValue('')
+  await expect(search).toBeFocused()
+})
+
 test('user sees one line above the recipe search row, and never two lines together', async ({
   page,
   request,

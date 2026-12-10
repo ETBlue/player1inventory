@@ -7,14 +7,17 @@ function escapeRegExp(s: string): string {
 }
 
 /**
- * **Switch to…**, the **Create new** dialog and the one-time "household
- * changed" message (households H7 tasks L.3 and L.4).
+ * **Switch to…**, its dialog, the **Create new** dialog and the one-time
+ * "household changed" message (households H7 tasks L.3 and L.4). Switch to…
+ * opens a dialog since 2026-12-10 (a menu before).
  *
  * | Part | Where in apps/web/src | Found by |
  * |---|---|---|
  * | the trigger | `components/household/HouseholdSwitcher/HouseholdSwitcher.tsx`, the last item of the desktop household sidebar | button "Switch to…" (`householdSwitcher.trigger`) |
- * | one row per household | the same file | `menuitemradio`, named "{household} {role}", `aria-checked` on the current one |
- * | Create new | the same file | `menuitem` "Create new" (`householdSwitcher.createNew`) |
+ * | the switch dialog | the same file | `dialog` "Switch household" (`householdSwitcher.dialogTitle`) |
+ * | one row per household | the same file | `radio`, named "{household} {role}", plus " Current" on the current one, which starts checked (`aria-checked`) |
+ * | Switch | the same file | button "Switch" (`householdSwitcher.switch`), off while the current household is picked |
+ * | Create new | the same file | button "Create new" (`householdSwitcher.createNew`) |
  * | the dialog | `components/household/CreateHouseholdDialog/CreateHouseholdDialog.tsx` | `dialog` "Create a new household" (`createHouseholdDialog.title`) |
  * | the message after a stale tab reloads | `components/global/HouseholdChangedNotice/HouseholdChangedNotice.tsx` | an `<output>` (role `status`) holding both household names |
  *
@@ -45,34 +48,42 @@ export class HouseholdSwitcher {
     })
   }
 
-  /** The open menu. Radix names it by its trigger. */
-  menu(): Locator {
-    return this.page.getByRole('menu', { name: 'Switch to…' })
+  /** The open switch dialog. */
+  dialog(): Locator {
+    return this.page.getByRole('dialog', { name: 'Switch household' })
   }
 
   /**
-   * The row of one household. Its accessible name is the household name as
-   * stored, a space, then the person's role there ("The Lin home Owner").
+   * The row of one household: a radio button. Its accessible name is the
+   * household name as stored, a space, then the person's role there ("The
+   * Lin home Owner"), and " Current" on the household the person acts in.
    */
   row(householdName: string): Locator {
-    return this.menu().getByRole('menuitemradio', {
+    return this.dialog().getByRole('radio', {
       name: new RegExp(`^${escapeRegExp(householdName)} `),
     })
   }
 
+  /** The dialog's main action. A pick alone switches nothing. */
+  switchButton(): Locator {
+    return this.dialog().getByRole('button', { name: 'Switch', exact: true })
+  }
+
   async open() {
     await this.trigger().click()
-    await this.menu().waitFor()
+    await this.dialog().waitFor()
   }
 
   /**
-   * Open the menu and choose another household. The page then loads the
-   * same settings page again (a row page: its section's list), since
-   * 2026-11-23 (`pageAfterSwitch` in apps/web/src/hooks/useMyHouseholds.ts).
+   * Open the dialog, pick another household and press Switch. The page then
+   * loads the same settings page again (a row page: its section's list),
+   * since 2026-11-23 (`pageAfterSwitch` in
+   * apps/web/src/hooks/useMyHouseholds.ts).
    */
   async switchTo(householdName: string) {
     await this.open()
     await this.row(householdName).click()
+    await this.switchButton().click()
   }
 
   createDialog(): Locator {
@@ -81,8 +92,8 @@ export class HouseholdSwitcher {
 
   async openCreateDialog() {
     await this.open()
-    await this.menu()
-      .getByRole('menuitem', { name: 'Create new', exact: true })
+    await this.dialog()
+      .getByRole('button', { name: 'Create new', exact: true })
       .click()
     await this.createDialog().waitFor()
   }

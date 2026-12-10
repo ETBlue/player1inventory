@@ -63,7 +63,7 @@ describe('HouseholdSidebar — Switch to…', () => {
     const lastLink = elementAt(links, links.length - 1)
 
     const switcher = within(nav).getByRole('button', { name: /Switch to…/ })
-    expect(switcher).toHaveAttribute('aria-haspopup', 'menu')
+    expect(switcher).toHaveAttribute('aria-haspopup', 'dialog')
     expect(
       lastLink.compareDocumentPosition(switcher) &
         Node.DOCUMENT_POSITION_FOLLOWING,

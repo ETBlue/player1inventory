@@ -2,6 +2,7 @@ import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog'
 import type { VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 import { buttonVariants } from '@/components/ui/button'
+import { ignoreEscapeWhileComposing } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 
 const AlertDialog = AlertDialogPrimitive.Root
@@ -29,7 +30,7 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
+>(({ className, onEscapeKeyDown, ...props }, ref) => (
   <AlertDialogPortal>
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
@@ -42,6 +43,9 @@ const AlertDialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      // An Escape that ends an IME composition is the IME's: the layer stays
+      // open (Radix hears Escape before the focused field does)
+      onEscapeKeyDown={ignoreEscapeWhileComposing(onEscapeKeyDown)}
     />
   </AlertDialogPortal>
 ))

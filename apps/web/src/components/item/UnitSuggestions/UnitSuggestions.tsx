@@ -27,6 +27,7 @@ import {
   useSuggestionCombobox,
 } from '@/components/shared/SuggestionList'
 import { type TemplateUnit, templateUnits } from '@/data/units'
+import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { nameFieldText, withNameFieldText } from '@/lib/nameField'
 import {
@@ -87,7 +88,9 @@ export function useUnitSuggestions({
   const language = useAppLanguage()
 
   const text = nameFieldText(value, language)
-  const rows = useMemo(() => matchUnits(text), [text])
+  // The list waits while an IME composes (design guide *Patterns › Search*)
+  const { committed, compositionProps } = useCommittedText(text)
+  const rows = useMemo(() => matchUnits(committed), [committed])
 
   const combobox = useSuggestionCombobox<TemplateUnit>({
     rows,
@@ -115,7 +118,7 @@ export function useUnitSuggestions({
 
   return {
     onChange: handleChange,
-    inputProps: combobox.inputProps,
+    inputProps: { ...combobox.inputProps, ...compositionProps },
     suggestions: combobox.suggestions,
   }
 }

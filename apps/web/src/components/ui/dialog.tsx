@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ignoreEscapeWhileComposing } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 
 const Dialog = DialogPrimitive.Root
@@ -34,7 +35,7 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onEscapeKeyDown, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -46,6 +47,9 @@ const DialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      // An Escape that ends an IME composition is the IME's: the layer stays
+      // open (Radix hears Escape before the focused field does)
+      onEscapeKeyDown={ignoreEscapeWhileComposing(onEscapeKeyDown)}
     >
       {children}
     </DialogPrimitive.Content>

@@ -250,7 +250,7 @@ describe('Pantry index stories smoke tests', () => {
 
   it('VendorDetailViewSearchNoMatch shows the no-match message, not the empty-group one', async () => {
     render(<VendorDetailViewSearchNoMatch />)
-    expect(await screen.findByText('No matching items')).toBeInTheDocument()
+    expect(await screen.findByText(/^Nothing matches “/)).toBeInTheDocument()
     expect(
       screen.getByText(
         'No item matching your search is assigned to this vendor',

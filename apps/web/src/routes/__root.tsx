@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { HouseholdChangeGuard } from '@/apollo/HouseholdChangeGuard'
+import { ClientTooOldGate } from '@/components/global/ClientTooOldScreen'
 import { HouseholdChangedNotice } from '@/components/global/HouseholdChangedNotice'
 import { Layout } from '@/components/global/Layout'
 import { OfflineBanner } from '@/components/global/OfflineBanner'
@@ -70,7 +71,8 @@ function RootComponent() {
   useNavigationTracker()
   // Sync language preference on app load
   useLanguage()
-  // Ask the user to reload when a new version is ready. Never auto-reloads.
+  // Ask the user to reload when a new version is ready, and look for one
+  // every hour and when the page comes back. Never reloads by itself.
   useServiceWorkerUpdate()
 
   const navigate = useNavigate()
@@ -112,14 +114,18 @@ function RootComponent() {
   }, [allLoaded, isEmpty, pathname, navigate, offline, mode])
 
   return (
-    <ActiveLocationProvider>
-      {/*
+    // When the server refuses this web as too old (`CLIENT_TOO_OLD`), the
+    // whole page becomes the "new version" screen (client version check,
+    // docs/global/pwa/2026-12-10-client-version-check-design.md, D8).
+    <ClientTooOldGate>
+      <ActiveLocationProvider>
+        {/*
         CloudAuthGuard stays gated off in E2E test mode: it calls useAuth(),
         which needs ClerkProvider context the E2E cloud tree does not render,
         and it would send the run to /sign-in.
       */}
-      {mode === 'cloud' && !isE2ETestMode && <CloudAuthGuard />}
-      {/*
+        {mode === 'cloud' && !isE2ETestMode && <CloudAuthGuard />}
+        {/*
         PostLoginMigrationDialog mounts in E2E test mode as well. It is the only
         mount site of usePostLoginMigration, so without this the whole
         sign-in-then-copy path — including the destructive `clear` strategy —
@@ -130,47 +136,48 @@ function RootComponent() {
         records why mounting a destructive path in every cloud spec is
         contained.
       */}
-      {mode === 'cloud' && (
-        <PostLoginMigrationDialog paused={isCopyPromptPausedPath(pathname)} />
-      )}
-      {/*
+        {mode === 'cloud' && (
+          <PostLoginMigrationDialog paused={isCopyPromptPausedPath(pathname)} />
+        )}
+        {/*
         HouseholdChangeGuard mounts in E2E test mode too, beside the dialog
         above: it calls no Clerk hook. When the server answers a different
         household (a join, a leave, a removal), it clears the cache and
         reloads (households H5b, decision T23).
       */}
-      {mode === 'cloud' && <HouseholdChangeGuard />}
-      <Layout>
-        {mode === 'cloud' && <OfflineBanner />}
-        {/*
+        {mode === 'cloud' && <HouseholdChangeGuard />}
+        <Layout>
+          {mode === 'cloud' && <OfflineBanner />}
+          {/*
           The one-time message after this tab was moved to another household
           because the server refused it with HOUSEHOLD_CHANGED (households H7
           task L.3, owner decision O51-A). It shows nothing on every other
           load.
         */}
-        {mode === 'cloud' && <HouseholdChangedNotice />}
-        {/*
+          {mode === 'cloud' && <HouseholdChangedNotice />}
+          {/*
           Asks the person to become the owner of a household: an owner's
           transfer offer, or a hand-over after the owner's account was
           deleted (households H6b, task K.6). Outside `NoHouseholdGate`, like
           the offline banner: an offer may be for the person's OTHER
           household. It shows nothing when there is no open offer.
         */}
-        {mode === 'cloud' && <OwnershipOfferBanner />}
-        {/*
+          {mode === 'cloud' && <OwnershipOfferBanner />}
+          {/*
           In cloud mode, a person in NO household (after a leave or a
           removal) sees the no-household screen instead of the page
           (households H5b, task G.8). Not on `/join/…`, `/sign-in` or
           `/sign-up`. The
           gate does nothing in local mode.
         */}
-        <NoHouseholdGate>
-          <Outlet />
-        </NoHouseholdGate>
-      </Layout>
-      <Toaster />
-      {/* <TanStackRouterDevtools /> */}
-    </ActiveLocationProvider>
+          <NoHouseholdGate>
+            <Outlet />
+          </NoHouseholdGate>
+        </Layout>
+        <Toaster />
+        {/* <TanStackRouterDevtools /> */}
+      </ActiveLocationProvider>
+    </ClientTooOldGate>
   )
 }
 

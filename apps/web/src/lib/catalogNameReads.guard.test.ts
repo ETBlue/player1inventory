@@ -169,9 +169,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
   'routes/items/$id/stock.tsx': { name: 10, reason: 'location names' },
   'routes/settings/household/locations/$id.tsx': {
-    name: 5,
+    name: 6,
     reason:
-      'location name (the heading, the name field, the danger zone, the no-access line)',
+      'location name (the heading, the name field, the danger zone, the no-access line, the title switcher rows)',
   },
   'routes/settings/household/locations/index.tsx': {
     name: 1,

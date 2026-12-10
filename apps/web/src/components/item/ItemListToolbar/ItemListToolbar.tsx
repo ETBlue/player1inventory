@@ -7,13 +7,13 @@ import {
   ListChevronsUpDown,
   Plus,
   Search,
-  X,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
 import { FilterStatus } from '@/components/shared/FilterStatus'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import {
@@ -166,25 +165,14 @@ export function ItemListToolbar({
     onSortChange(sortBy, sortDirection === 'asc' ? 'desc' : 'asc')
   }
 
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // A key that comes while the IME composes belongs to the IME: Enter picks
-    // the characters and Escape cancels them. Neither may open Add Item or
-    // clear the search. Safari sends keyCode 229 and no isComposing for the
-    // Enter that ends the composition (the same guard as `NewItemDialog` and
-    // `SuggestionList`; item create audit, 2026-12-09).
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return
-    if (e.key === 'Enter') {
-      const createOrSearch = onCreateFromSearch ?? onSearchSubmit
-      if (createOrSearch && !hasExactMatch && search.trim()) {
-        createOrSearch(search.trim())
-      }
-    }
-    if (e.key === 'Escape') {
-      // Esc with text clears the search, and marks the key as used, so Select
-      // mode stays on. With no text the key is left for Select mode, which
-      // ends on an unused Escape (bulk edit polish, BP11).
-      if (search !== '') e.preventDefault()
-      setSearch('')
+  // Enter in the search opens Add Item (or the page's own search action)
+  // when there is text with no exact match. `SearchInput` never calls it
+  // while an IME composes, and its Escape clears the text first and marks
+  // the key as used, so Select mode stays (bulk edit polish, BP11).
+  const handleSearchEnter = () => {
+    const createOrSearch = onCreateFromSearch ?? onSearchSubmit
+    if (createOrSearch && !hasExactMatch && search.trim()) {
+      createOrSearch(search.trim())
     }
   }
 
@@ -354,38 +342,24 @@ export function ItemListToolbar({
           <SubrowLine />
 
           <div className="flex items-center gap-2 px-3">
-            <Input
-              placeholder={t('itemListToolbar.searchPlaceholder')}
+            <SearchInput
+              label={t('itemListToolbar.searchPlaceholder')}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              className="border-none shadow-none bg-transparent h-auto py-2 text-sm"
+              onValueChange={setSearch}
+              onEnter={handleSearchEnter}
               autoFocus
             />
-            {search && (
-              <>
-                <Button
-                  size="icon"
-                  variant="neutral-ghost"
-                  className="h-6 w-6 shrink-0"
-                  onClick={() => setSearch('')}
-                  aria-label={t('itemListToolbar.clearSearch')}
-                >
-                  <X />
-                </Button>
-                {onCreateFromSearch && !hasExactMatch && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => onCreateFromSearch(search.trim())}
-                    aria-label={t('itemListToolbar.createItem')}
-                    icon={<Plus />}
-                    isLoading={!!isCreating}
-                  >
-                    {t('itemListToolbar.create')}
-                  </Button>
-                )}
-              </>
+            {search && onCreateFromSearch && !hasExactMatch && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => onCreateFromSearch(search.trim())}
+                aria-label={t('itemListToolbar.createItem')}
+                icon={<Plus />}
+                isLoading={!!isCreating}
+              >
+                {t('itemListToolbar.create')}
+              </Button>
             )}
           </div>
           {search.trim() &&

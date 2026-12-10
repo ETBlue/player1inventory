@@ -1758,8 +1758,8 @@ type NamedEntity = { id: string; name: string; names?: LocalizedNames }
 type IdOnlyEntity = { id: string }
 
 // Catalog names (plan task W.5): a row is a name conflict when ANY of its
-// names equals ANY name of an existing row, ignoring case and the spaces at
-// the ends (`namesEqual`). So a file row 牛奶 conflicts with a stored
+// names equals ANY name of an existing row, ignoring case, width and the
+// spaces at the ends (`namesEqual`, through `searchText`). So a file row 牛奶 conflicts with a stored
 // { en: 'Milk', tw: '牛奶' }. A row with no map is read from its `name`.
 function namesOfEntity(entity: NamedEntity): LocalizedNames {
   return backupNamesOf(entity as unknown as Record<string, unknown>)

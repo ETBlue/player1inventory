@@ -3,6 +3,7 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -62,7 +63,9 @@ function VendorSettings() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1>{t('settings.vendors.label')}</h1>
+          <h1>
+            <HouseholdPageTitle current="/settings/household/vendors" />
+          </h1>
         </div>
         {canEditCatalog && (
           <Button

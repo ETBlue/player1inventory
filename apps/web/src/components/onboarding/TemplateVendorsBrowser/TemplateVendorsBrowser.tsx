@@ -1,10 +1,10 @@
 import { ArrowLeft, Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { templateVendors } from '@/data/template'
 import { convertDetectedLanguage } from '@/lib/language'
 import { namesInclude } from '@/types'
@@ -119,26 +119,14 @@ export function TemplateVendorsBrowser({
 
       {/* Row 2: Search input + Select All */}
       <Toolbar className="bg-transparent border-none">
-        <Input
-          placeholder={t('onboarding.vendorsBrowser.searchPlaceholder')}
+        {/* Escape clears the text, × clears, and an IME key is the IME's
+            (`SearchInput`, design guide *Patterns › Search*) */}
+        <SearchInput
+          label={t('onboarding.vendorsBrowser.searchPlaceholder')}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setSearch('')
-          }}
-          className="flex-1 border-none shadow-none bg-transparent h-auto py-2 text-sm -my-2"
+          onValueChange={setSearch}
+          className="flex-1 -my-2"
         />
-        {search && (
-          <Button
-            size="icon"
-            variant="neutral-ghost"
-            className="h-6 w-6 shrink-0"
-            onClick={() => setSearch('')}
-            aria-label={t('itemListToolbar.clearSearch')}
-          >
-            <X />
-          </Button>
-        )}
         <Button
           type="button"
           variant="neutral-outline"

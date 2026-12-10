@@ -2,9 +2,12 @@ import type { Server as HttpServer } from 'node:http'
 import type { GraphQLSchema } from 'graphql'
 import { CloseCode, type Context as WsContext } from 'graphql-ws'
 import { useServer } from 'graphql-ws/lib/use/ws'
+import { CLIENT_API_LEVEL_PARAM, CLOSE_CLIENT_TOO_OLD as SHARED_CLOSE_CLIENT_TOO_OLD } from '@p1i/types'
 import { WebSocketServer } from 'ws'
 import { GRAPHQL_PATH } from '../constants.js'
 import { type AppLanguage, appLanguageFrom, type Context, clientIdFrom } from '../context.js'
+import { clientApiLevelFrom, isClientTooOld, MIN_CLIENT_API_LEVEL } from './clientApiLevel.js'
+import type { ClientLevelVia } from './clientLevelLog.js'
 import { identifyCaller } from './graphqlContext.js'
 import { classifyTokenCheckError, loggableReason } from './tokenCheckError.js'
 
@@ -22,6 +25,8 @@ import { classifyTokenCheckError, loggableReason } from './tokenCheckError.js'
 // | `e2eUserId`     | E2E mode only        | the user id. IGNORED outside E2E mode  |
 // | `clientId`      | always               | the tab id (`clientIdFrom`). Required  |
 // | `language`      | optional             | `en` or `tw`, like `x-app-language`    |
+// | `clientApiLevel`| always (since the    | the web's `CLIENT_API_LEVEL`. Missing  |
+// |                 | client version check)| counts as 0                            |
 //
 // ── CLOSE CODES ──
 //
@@ -32,6 +37,9 @@ import { classifyTokenCheckError, loggableReason } from './tokenCheckError.js'
 // | `1013` | the token check failed for another reason:    | retries, with a wait  |
 // |        | Clerk or the network could not be reached     |                       |
 // | `1001` | the socket is 60 minutes old                  | retries, with a wait  |
+// | `4426` | the client level is below the minimum         | retries, unless the   |
+// |        | (`lib/clientApiLevel.ts`)                     | web's `shouldRetry`   |
+// |        |                                               | names it (it does)    |
 //
 // Why 1013 (Try Again Later) when Clerk cannot be reached: without
 // `CLERK_JWT_KEY`, `verifyToken` fetches Clerk's JWKS over the network. If
@@ -76,6 +84,13 @@ export const CLOSE_MAX_AGE = 1001
 export const CLOSE_TRY_AGAIN = 1013
 
 /**
+ * Close code for a socket whose client level is too old (the client version
+ * check, design docs/global/pwa/2026-12-10-client-version-check-design.md).
+ * The web shows its Reload screen on it.
+ */
+export const CLOSE_CLIENT_TOO_OLD = SHARED_CLOSE_CLIENT_TOO_OLD
+
+/**
  * What the socket server needs from the outside. `index.ts` passes the real
  * ones; a test passes its own. Like `GraphQLContextDeps`.
  */
@@ -94,6 +109,10 @@ export interface WsServerDeps {
   ensureUser: (userId: string) => Promise<void>
   /** For tests. Default `SOCKET_MAX_AGE_MS`. */
   maxAgeMs?: number
+  /** The lowest client level accepted. Default `MIN_CLIENT_API_LEVEL`. */
+  minClientApiLevel?: number
+  /** Count the socket in the level log. `index.ts` passes `clientLevelLog.note`. */
+  noteClientLevel?: (via: ClientLevelVia, level: number, refused: boolean) => void
 }
 
 /** What `onConnect` keeps for one socket. */
@@ -131,6 +150,7 @@ function bearerToken(value: unknown): string | null {
  */
 export function createWsHandlers(deps: WsServerDeps) {
   const maxAgeMs = deps.maxAgeMs ?? SOCKET_MAX_AGE_MS
+  const minLevel = deps.minClientApiLevel ?? MIN_CLIENT_API_LEVEL
   // Keyed by the `extra` object, which graphql-ws makes once per socket.
   const sockets = new WeakMap<SocketExtra, SocketState>()
 
@@ -147,6 +167,13 @@ export function createWsHandlers(deps: WsServerDeps) {
   return {
     onConnect: async (ctx: Ctx): Promise<boolean> => {
       const params = ctx.connectionParams ?? {}
+
+      // The client version check first, like the HTTP context: a too-old
+      // socket costs no token check.
+      const level = clientApiLevelFrom(params[CLIENT_API_LEVEL_PARAM])
+      const tooOld = isClientTooOld(level, minLevel)
+      deps.noteClientLevel?.('ws', level, tooOld)
+      if (tooOld) return refuse(ctx, 'Client too old', CLOSE_CLIENT_TOO_OLD)
 
       // A socket must have a tab id, so the server can skip the tab that made
       // a change. Unlike HTTP, where a missing id is allowed.

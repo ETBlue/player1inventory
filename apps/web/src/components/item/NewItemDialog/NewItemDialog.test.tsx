@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -573,6 +579,88 @@ describe('NewItemDialog - search and exact match by every name (D.4)', () => {
   })
 })
 
+describe('NewItemDialog - a full-width name finds the item (search gaps)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    locationsGate.hang = false
+    await createItem({ name: 'Milk', names: { en: 'Milk' }, tagIds: [] })
+    await createItem({ name: 'Eggs', names: { en: 'Eggs' }, tagIds: [] })
+  })
+
+  it('user who types a full-width name with a trailing space is not offered Create', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('option', { name: /Eggs/ })
+    const box = screen.getByRole('combobox', {
+      name: i18n.t('common.nameLabel'),
+    })
+
+    // When the user types part of the name, Create is offered (a control:
+    // it proves the check below can see the option)
+    await user.type(box, 'ｍｉｌ')
+    expect(
+      await screen.findByRole('option', { name: /Create "ｍｉｌ"/ }),
+    ).toBeInTheDocument()
+
+    // When the user types the whole name in full width, with a space
+    await user.type(box, 'ｋ ')
+
+    // Then Milk is listed and Create is not offered
+    await screen.findByRole('option', { name: /Milk/ })
+    expect(
+      screen.queryByRole('option', { name: /Create/ }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('NewItemDialog - the list waits while an IME composes (search gaps)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    locationsGate.hang = false
+    await createItem({
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      tagIds: [],
+    })
+    await createItem({ name: 'Eggs', names: { en: 'Eggs' }, tagIds: [] })
+  })
+
+  it('user sees the matches stay while an IME composes, and filter on the picked characters', async () => {
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('option', { name: /Eggs/ })
+    const box = screen.getByRole('combobox', {
+      name: i18n.t('common.nameLabel'),
+    })
+
+    // When Zhuyin composes ㄋㄧㄡ (no item has it)
+    fireEvent.compositionStart(box)
+    fireEvent.change(box, { target: { value: 'ㄋㄧㄡ' } })
+
+    // Then the field shows it, and the list does not empty out under it:
+    // both items stay, and no Create row for the half-composed text
+    expect(box).toHaveValue('ㄋㄧㄡ')
+    expect(screen.getByRole('option', { name: /Milk/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Eggs/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('option', { name: /Create/ }),
+    ).not.toBeInTheDocument()
+
+    // When the person picks 牛
+    fireEvent.change(box, { target: { value: '牛' } })
+    fireEvent.compositionEnd(box)
+
+    // Then the list filters on it: Milk (牛奶) stays, Eggs goes
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('option', { name: /Eggs/ }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('option', { name: /Milk/ })).toBeInTheDocument()
+  })
+})
+
 // Template fill form task F.9 (design B2, T14, T15, T21, T27): Add Item has
 // three sections, Item info, Stock Settings and Tags. Create sends their
 // values, `consumable` too.
@@ -649,6 +737,39 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     expect(
       screen.getByRole('switch', { name: /track in measurement/i }),
     ).not.toBeChecked()
+  })
+
+  it('user can press Enter in a Stock Settings field to create the item', async () => {
+    // Given a typed name and a typed consume amount
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /name/i }),
+      'Rice',
+    )
+    const consume = screen.getByLabelText(/^amount per consume/i)
+    await user.clear(consume)
+    await user.type(consume, '2')
+
+    // When they press Enter in the consume amount field
+    await user.keyboard('{Enter}')
+
+    // Then the item is created, the same as Create, with that amount
+    await vi.waitFor(async () => {
+      const items = await db.items.toArray()
+      expect(items).toHaveLength(1)
+      expect(items[0]?.consumeAmount).toBe(2)
+    })
+  })
+
+  it('user who presses Enter in a Stock Settings field with no name creates nothing', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('combobox', { name: /name/i })
+    await user.click(screen.getByLabelText(/^amount per consume/i))
+    await user.keyboard('{Enter}')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(await db.items.count()).toBe(0)
   })
 
   it('the Tags section is left out when the household has no tag type', async () => {

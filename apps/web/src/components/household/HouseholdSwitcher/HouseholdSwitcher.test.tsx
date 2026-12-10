@@ -65,154 +65,236 @@ afterEach(() => {
   localStorage.removeItem('data-mode')
 })
 
-async function openMenu() {
+async function openDialog() {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: /Switch to…/ }))
-  const menu = await screen.findByRole('menu', { name: /Switch to…/ })
-  return { user, menu }
+  const dialog = await screen.findByRole('dialog', { name: 'Switch household' })
+  return { user, dialog }
 }
 
 describe('HouseholdSwitcher', () => {
   it('user sees every household with its name as stored and their role', async () => {
     render(<HouseholdSwitcher />)
-    const { menu } = await openMenu()
+    const { dialog } = await openDialog()
 
-    const rows = within(menu).getAllByRole('menuitemradio')
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'the Lin home Owner',
-      'chen flat Member',
-    ])
+    expect(
+      within(dialog)
+        .getAllByRole('radio')
+        .map(
+          (row) => dialog.querySelector(`label[for="${row.id}"]`)?.textContent,
+        ),
+    ).toEqual(['the Lin home Owner Current', 'chen flat Member'])
     // As stored: no ancestor of a name capitalizes it
     for (const name of ['the Lin home', 'chen flat']) {
-      expect(within(menu).getByText(name).closest('.capitalize')).toBeNull()
+      expect(within(dialog).getByText(name).closest('.capitalize')).toBeNull()
     }
   })
 
-  it('user sees the current household checked, for screen readers too', async () => {
+  it('user sees the current household checked and marked Current, and focus on it', async () => {
     render(<HouseholdSwitcher />)
-    const { menu } = await openMenu()
+    const { dialog } = await openDialog()
 
+    const lin = within(dialog).getByRole('radio', { name: /the Lin home/ })
+    expect(lin).toBeChecked()
+    expect(lin).toHaveAccessibleName('the Lin home Owner Current')
     expect(
-      within(menu).getByRole('menuitemradio', { name: /the Lin home/ }),
-    ).toHaveAttribute('aria-checked', 'true')
-    expect(
-      within(menu).getByRole('menuitemradio', { name: /chen flat/ }),
-    ).toHaveAttribute('aria-checked', 'false')
+      within(dialog).getByRole('radio', { name: /chen flat/ }),
+    ).not.toBeChecked()
+    await waitFor(() => expect(lin).toHaveFocus())
   })
 
-  it('user can switch to another household', async () => {
+  it('user can switch to another household by picking it and pressing Switch', async () => {
     render(<HouseholdSwitcher />)
-    const { user, menu } = await openMenu()
+    const { user, dialog } = await openDialog()
 
-    await user.click(
-      within(menu).getByRole('menuitemradio', { name: /chen flat/ }),
-    )
+    // Switch is off while the current household is picked
+    const switchButton = within(dialog).getByRole('button', { name: 'Switch' })
+    expect(switchButton).toBeDisabled()
 
+    await user.click(within(dialog).getByRole('radio', { name: /chen flat/ }))
+    // A pick alone switches nothing
+    expect(hooks.switchTo).not.toHaveBeenCalled()
+    expect(switchButton).toBeEnabled()
+
+    await user.click(switchButton)
     expect(hooks.switchTo).toHaveBeenCalledTimes(1)
     expect(hooks.switchTo).toHaveBeenCalledWith('hh-chen')
   })
 
-  it('choosing the current household does nothing', async () => {
+  it('user can switch with the keyboard: arrow to a row, then Enter', async () => {
     render(<HouseholdSwitcher />)
-    const { user, menu } = await openMenu()
+    const { user, dialog } = await openDialog()
+    const lin = within(dialog).getByRole('radio', { name: /the Lin home/ })
+    await waitFor(() => expect(lin).toHaveFocus())
 
-    await user.click(
-      within(menu).getByRole('menuitemradio', { name: /the Lin home/ }),
-    )
+    // Enter on the current household does nothing: Switch is off
+    await user.keyboard('{Enter}')
+    expect(hooks.switchTo).not.toHaveBeenCalled()
+
+    // The arrow key moves the focus to the next row, and Space picks it.
+    // (Radix also picks a row when the focus moves while an arrow key is
+    // still down; user-event releases the key first.) A pick switches
+    // nothing
+    await user.keyboard('{ArrowDown}[Space]')
+    expect(
+      within(dialog).getByRole('radio', { name: /chen flat/ }),
+    ).toBeChecked()
+    expect(hooks.switchTo).not.toHaveBeenCalled()
+
+    // Enter presses Switch
+    await user.keyboard('{Enter}')
+    expect(hooks.switchTo).toHaveBeenCalledTimes(1)
+    expect(hooks.switchTo).toHaveBeenCalledWith('hh-chen')
+  })
+
+  it('user does not switch by opening the dialog or tapping a row', async () => {
+    render(<HouseholdSwitcher />)
+    const { user, dialog } = await openDialog()
+
+    await user.click(within(dialog).getByRole('radio', { name: /chen flat/ }))
+    await user.keyboard('{ArrowUp}')
 
     expect(hooks.switchTo).not.toHaveBeenCalled()
-    // The menu closed, as for any plain choice
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
   })
 
-  it('user sees every row disabled while a switch runs', async () => {
+  it('user can close the dialog with Cancel, and nothing changes', async () => {
+    render(<HouseholdSwitcher />)
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByRole('radio', { name: /chen flat/ }))
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(hooks.switchTo).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Switch to…/ })).toHaveFocus()
+  })
+
+  it('user sees the current household picked again when the dialog opens again', async () => {
+    render(<HouseholdSwitcher />)
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByRole('radio', { name: /chen flat/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    const again = await openDialog()
+
+    expect(
+      within(again.dialog).getByRole('radio', { name: /the Lin home/ }),
+    ).toBeChecked()
+  })
+
+  it('user sees every row and button off while a switch runs', async () => {
     hooks.switchPending = true
     render(<HouseholdSwitcher />)
-    const { menu } = await openMenu()
+    const { dialog } = await openDialog()
 
-    for (const row of within(menu).getAllByRole('menuitemradio')) {
-      expect(row).toHaveAttribute('aria-disabled', 'true')
+    for (const row of within(dialog).getAllByRole('radio')) {
+      expect(row).toBeDisabled()
     }
     expect(
-      within(menu).getByRole('menuitem', { name: 'Create new' }),
-    ).toHaveAttribute('aria-disabled', 'true')
+      within(dialog).getByRole('button', { name: 'Create new' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: /Switch/ }),
+    ).toBeDisabled()
   })
 
-  it('user sees a toast when the switch fails', async () => {
+  it('user sees a toast when the switch fails, and the dialog stays open', async () => {
     hooks.switchTo.mockRejectedValueOnce(new Error('server down'))
     render(<HouseholdSwitcher />)
-    const { user, menu } = await openMenu()
+    const { user, dialog } = await openDialog()
 
-    await user.click(
-      within(menu).getByRole('menuitemradio', { name: /chen flat/ }),
-    )
+    await user.click(within(dialog).getByRole('radio', { name: /chen flat/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Switch' }))
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
         'Could not switch the household. Try again.',
       ),
     )
+    expect(
+      screen.getByRole('dialog', { name: 'Switch household' }),
+    ).toBeVisible()
   })
 
   it('one household is still a list: that household and Create new', async () => {
     hooks.households = [LIN]
     render(<HouseholdSwitcher />)
-    const { menu } = await openMenu()
+    const { dialog } = await openDialog()
 
-    expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(1)
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(1)
     expect(
-      within(menu).getByRole('menuitem', { name: 'Create new' }),
+      within(dialog).getByRole('button', { name: 'Create new' }),
     ).toBeInTheDocument()
   })
 
   it('user can open the create dialog from Create new', async () => {
     render(<HouseholdSwitcher />)
-    const { user, menu } = await openMenu()
+    const { user, dialog } = await openDialog()
 
-    await user.click(within(menu).getByRole('menuitem', { name: 'Create new' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create new' }))
 
-    const dialog = await screen.findByRole('dialog', {
+    const create = await screen.findByRole('dialog', {
       name: 'Create a new household',
     })
+    expect(
+      screen.queryByRole('dialog', { name: 'Switch household' }),
+    ).toBeNull()
     // Focus goes into the dialog, on the name field
     await waitFor(() =>
-      expect(within(dialog).getByLabelText('Household name')).toHaveFocus(),
+      expect(within(create).getByLabelText('Household name')).toHaveFocus(),
     )
   })
 
-  it('user gets focus back on Switch to… when the dialog closes', async () => {
+  it('user gets focus back on Switch to… when the create dialog closes', async () => {
     render(<HouseholdSwitcher />)
-    const { user, menu } = await openMenu()
-    await user.click(within(menu).getByRole('menuitem', { name: 'Create new' }))
-    const dialog = await screen.findByRole('dialog')
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByRole('button', { name: 'Create new' }))
+    const create = await screen.findByRole('dialog', {
+      name: 'Create a new household',
+    })
 
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await user.click(within(create).getByRole('button', { name: 'Cancel' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('button', { name: /Switch to…/ })).toHaveFocus()
   })
 
-  it('user sees a loading row while the list loads', async () => {
+  it('user sees a loading line while the list loads', async () => {
     hooks.households = undefined
     hooks.isLoading = true
     render(<HouseholdSwitcher />)
-    const { menu } = await openMenu()
+    const { dialog } = await openDialog()
 
-    expect(within(menu).getByText('Loading households…')).toBeInTheDocument()
+    expect(within(dialog).getByText('Loading households…')).toBeInTheDocument()
     expect(
-      within(menu).getByRole('menuitem', { name: 'Create new' }),
-    ).toBeInTheDocument()
+      within(dialog).getByRole('button', { name: 'Create new' }),
+    ).toBeEnabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Switch' }),
+    ).toBeDisabled()
   })
 
-  it('user sees an error row when the list cannot be read', async () => {
+  it('user sees an error line when the list cannot be read', async () => {
     hooks.households = undefined
     hooks.isError = true
     render(<HouseholdSwitcher />)
-    const { menu } = await openMenu()
+    const { dialog } = await openDialog()
 
     expect(
-      within(menu).getByText('Could not load your households.'),
+      within(dialog).getByText('Could not load your households.'),
     ).toBeInTheDocument()
+  })
+
+  it('the trigger says it opens a dialog', () => {
+    render(<HouseholdSwitcher />)
+    expect(screen.getByRole('button', { name: /Switch to…/ })).toHaveAttribute(
+      'aria-haspopup',
+      'dialog',
+    )
   })
 
   it('the card variant names its button with the visible title first', () => {

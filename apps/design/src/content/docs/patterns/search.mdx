@@ -1,0 +1,89 @@
+---
+title: Search
+description: One set of rules for every search field, and how a search field treats an input method (IME).
+---
+
+**Every search field behaves the same way.** The person learns it once: what
+they type finds a name in any language, Escape clears the text first, and a key
+pressed while an input method composes belongs to the input method. (Owner
+request 2026-12-10.)
+
+## The rules
+
+| What | Rule |
+|---|---|
+| name | the field has an accessible name, and the same text is its placeholder: "Search items...", "Search recipes or items...", "Search shelves" |
+| what it finds | a row whose name contains the text, in ANY language of the row. "milk" finds 牛奶 in a TW app, and 牛奶 finds Milk in an EN app. The row still shows its own shown name |
+| case and width | do not count. "MILK" finds Milk. A full-width query (ｍｉｌｋ, ２, typed by a Zhuyin keyboard in full-width mode) finds the half-width name, and the other way round |
+| spaces | spaces at the ends of the query do not count ("milk " finds Milk). Spaces inside it do |
+| "this name already exists" | compared the same way as the search: case, width and spaces at the ends do not count. So ｍｉｌｋ finds Milk, and **Create** is not offered for it (Add Item, Cooking, the search Create of every item list) |
+| the mark | where a page marks the match in a name (Cooking), it marks what the search found, in the name's own characters: ｍｉｌｋ marks "Milk" in "Iced Milk Tea" |
+| when the list changes | after each key, with no delay. But NOT while an input method composes: the list waits for the picked characters, so it never empties out under half-composed symbols (ㄋㄧㄡ). This holds for every list that follows a text field: the search fields, the Add Item matches, the template name suggestions and the unit suggestions. The field itself shows every key |
+| Escape, with text | clears the text. The field keeps the focus, and a search row stays open. A dialog, a popover or Select mode around the field stays too |
+| Escape, with no text | is left to the page: a popover or dialog closes, Select mode ends |
+| Enter | the field's own action, when it has one: open Add Item or New recipe while **Create** shows, or pick the highlighted row. A plain filter does nothing. See [Forms › Enter submits the form](/patterns/forms/#enter-submits-the-form) |
+| a key during a composition | belongs to the input method. Its Enter picks the characters and its Escape cancels them. Neither one runs the action, clears the text or closes anything. See [Keyboard Navigation](/accessibility/keyboard-navigation/#a-key-during-an-input-method-composition) |
+| the × button | shows while there is text, named "Clear search" (清除搜尋). It clears the text and puts the focus back in the field |
+| history | a search kept in the URL (`?q=`) REPLACES the history entry while the person types. Back leaves the page; it does not walk back one letter at a time |
+
+## When nothing matches
+
+A search that finds nothing says so, names the query, and offers to clear it.
+A filter that finds nothing keeps its own filter message. The two never mix:
+a page that ignores its filters while a search runs (every item list) shows
+the search message whenever a search runs.
+
+| Part | Rule |
+|---|---|
+| first line | "Nothing matches “&#123;query&#125;”" (沒有符合「&#123;query&#125;」的結果). The query trimmed, as typed (a full-width query stays full width) |
+| second line | what the page searched, when it says more than the general hint: "No item matching your search is assigned to this vendor". Else "Check the spelling, or clear the search." (請檢查拼字，或清除搜尋。) |
+| button | **Clear the search** (清除搜尋條件). It empties the search and puts the focus back in the search field, because the message and its button go away |
+| not shown | while the search tail lists items found elsewhere (the item lists): the tail already answers the search |
+
+The onboarding pickers keep an empty list with no message (owner decision
+2026-12-10): a person setting up the app picks from a short template list.
+
+**Why these rules.** Before 2026-12-10 the fields had grown apart. The table
+below shows what was most common, and that became the rule:
+
+| Question | Most fields did | The odd ones, now changed |
+|---|---|---|
+| Escape with text | cleared the text (Pantry, Cooking, onboarding) | the entity switcher closed its popover and dropped the text |
+| × button | yes (4 of 5) | the entity switcher had none |
+| Escape during a composition | ignored (Pantry, Cooking) | the onboarding pickers cleared the text; a dialog or popover around a field closed |
+| trimming the query | trimmed (the search tail, Cooking, onboarding, the switcher) | the Pantry list, a cart and the Settings Items tabs did not, so "milk " found nothing in the list while the tail under it found Milk |
+| history | replaced (Pantry, `?q=`) | Cooking added one history entry per letter |
+
+## Where the search fields are
+
+| Field | Label (EN / TW) | Kept in the URL | Focus when it opens | No match |
+|---|---|---|---|---|
+| Pantry list, the shelf, vendor and recipe views, a cart, the four Settings Items tabs (`ItemListToolbar`) | "Search items..." / 搜尋品項... | `?q=`, survives Back | yes, when the search row opens | "Nothing matches “&#123;query&#125;”" and **Clear the search** (*When nothing matches*). The search tail instead, when other items match |
+| Cooking (`CookingControlBar`) | "Search recipes or items..." / 搜尋食譜或材料... | `?q=`, survives Back | yes, when the search row opens | "Nothing matches “&#123;query&#125;”" and **Clear the search**; **Create** shows in the search row |
+| the onboarding items picker | "Search items..." / 搜尋品項... | no | yes, when the search row opens | the list is empty |
+| the onboarding vendors picker | "Search vendors..." / 搜尋供應商... | no | no (always shown) | the list is empty |
+| the title switchers (`EntitySwitcher`: a shelf, vendor, recipe, tag, cart, the location page, the household settings pages on a phone) | "Search shelves" / 搜尋貨架 (and vendors, recipes, tags, carts, "Search locations" / 搜尋據點, "Search settings pages" / 搜尋設定頁面) | no; empty each time it opens | yes, when the popover opens | "No match" / 沒有符合的項目 |
+
+The **Add Item** name field ("Search or create an item" / 搜尋或建立品項) also
+searches, but it is a name field first: its text becomes the new item's name.
+So it follows the name field rules: Escape closes the dialog (not while an
+input method composes), and there is no × button. Its list of matches follows
+the search rules: it waits while an input method composes, and an exact match
+(width folded) shows the item instead of **Create**.
+
+## In code
+
+| Need | Use |
+|---|---|
+| a search field | `SearchInput` (`apps/web/src/components/shared/SearchInput`). Give it `label`, `value` (the committed text, often the URL), `onValueChange`, and `onEnter` when Enter has an action. It holds its own draft while an input method composes, and calls `onValueChange` only with committed text. Pass `inputProps` for a combobox (the entity switcher passes `useSuggestionCombobox`'s) |
+| matching a name | `rowNameIncludes(row, query)` or `namesInclude(names, query)`. Both compare through `searchText` (`@p1i/types`: NFKC, trim, lower case). Never a private `toLowerCase().includes()` |
+| "does this name exist?" | `rowNameEquals(row, text)` or `namesEqual(names, text)`, through `searchText` too (since 2026-12-10) |
+| a list under a field that is not a `SearchInput` | `useCommittedText(text)` (`apps/web/src/hooks`): filter on its `committed`, and spread its `compositionProps` on the input |
+| marking the match | `searchMatchRange(text, query)` (`apps/web/src/lib`): `[start, end)` in the ORIGINAL text. NFKC can change a text's length (㍿ is 株式会社), so never use an index into the folded text |
+| a search that found nothing | `SearchNoMatch` (`apps/web/src/components/shared/SearchNoMatch`): `query`, `onClear`, `searchLabel` (to put the focus back), optional `description` |
+| a search kept in the URL | write it with `replace: true` (`useUrlSearchAndFilters` does) |
+
+`SearchInput` takes Escape in a `window` listener in the capture phase. A Radix
+dialog or popover listens on the `document` in the capture phase, so the field
+runs first and can keep the layer open while it clears its text. This is the
+same way the suggestion lists close before their dialog (`SuggestionList`).

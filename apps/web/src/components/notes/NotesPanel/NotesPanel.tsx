@@ -11,6 +11,7 @@ import { NoteCard } from '@/components/notes/NoteCard'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import type { PlaceNote } from '@/hooks/useLocationNotes'
 import { inertAfter } from '@/lib/inertAfter'
+import { isComposingKey } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 
 export interface NotesPanelEntry {
@@ -132,7 +133,8 @@ export function NotesPanel({
       )}
       style={overlay && room !== undefined ? { maxHeight: room } : undefined}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !e.defaultPrevented) {
+        // The IME's Escape only cancels its composition (`isComposingKey`)
+        if (e.key === 'Escape' && !e.defaultPrevented && !isComposingKey(e)) {
           e.preventDefault()
           close()
         }

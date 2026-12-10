@@ -1,5 +1,13 @@
 import type { IncomingHttpHeaders } from 'node:http'
+import { CLIENT_API_LEVEL_HEADER } from '@p1i/types'
 import { appLanguageFrom, type Context, clientIdFrom, householdIdFrom } from '../context.js'
+import {
+  clientApiLevelFrom,
+  clientTooOldError,
+  isClientTooOld,
+  MIN_CLIENT_API_LEVEL,
+} from './clientApiLevel.js'
+import type { ClientLevelVia } from './clientLevelLog.js'
 
 /**
  * What the GraphQL context function needs from the outside. `index.ts` passes
@@ -17,6 +25,14 @@ export interface GraphQLContextDeps {
    * request (plan P11).
    */
   ensureUser: (userId: string) => Promise<void>
+  /**
+   * The lowest client level this server accepts (`lib/clientApiLevel.ts`).
+   * `index.ts` passes `minClientApiLevel(...)`. Default
+   * `MIN_CLIENT_API_LEVEL`.
+   */
+  minClientApiLevel?: number
+  /** Count the request in the level log. `index.ts` passes `clientLevelLog.note`. */
+  noteClientLevel?: (via: ClientLevelVia, level: number, refused: boolean) => void
 }
 
 /**
@@ -60,11 +76,26 @@ export async function identifyCaller(input: {
  * decision T66). `graphqlContext.test.ts` checks all three, in E2E mode and
  * in Clerk mode.
  *
+ * Before all of that it checks the client level (`x-client-api-level`) and
+ * throws `CLIENT_TOO_OLD` when it is below the minimum.
+ *
  * Every request gets a new, empty `requestCache`, so a value worked out for
  * one request is never seen by another.
  */
 export function createGraphQLContext(deps: GraphQLContextDeps) {
+  const min = deps.minClientApiLevel ?? MIN_CLIENT_API_LEVEL
   return async ({ req }: { req: { headers: IncomingHttpHeaders } }): Promise<Context> => {
+    // The client version check comes FIRST (design
+    // docs/global/pwa/2026-12-10-client-version-check-design.md, D4). Apollo
+    // builds the context before it parses and validates the query, so an old
+    // bundle that selects a removed field gets `CLIENT_TOO_OLD`, not a
+    // validation error. And a refused request costs no Clerk call and no
+    // `User` row write.
+    const level = clientApiLevelFrom(req.headers[CLIENT_API_LEVEL_HEADER])
+    const tooOld = isClientTooOld(level, min)
+    deps.noteClientLevel?.('http', level, tooOld)
+    if (tooOld) throw clientTooOldError()
+
     const userId = await identifyCaller({
       e2eTestMode: deps.e2eTestMode,
       e2eUserId: req.headers['x-e2e-user-id'],

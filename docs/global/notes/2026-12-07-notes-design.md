@@ -2,10 +2,9 @@
 
 Date: 2026-12-07, rewritten 2026-12-08 for the owner's new model, and updated the same day
 after the owner's review (round 3: Q1–Q6 answered, the item description gets its own
-`description` field, the "none" groups get notes). Status: ✅ Built (all 8 PRs).
-Releases 1 and 2 are deployed (#565, #585). Release 3 (PR 8, drop `Item.note`) was built
-on 2026-12-10, without the 7-day quiet log wait (owner decision 2026-12-10); it is in a PR
-into `develop`, not deployed. (Until 2026-12-10 this line said: 🔲 Pending (design approved;
+`description` field, the "none" groups get notes). Status: ✅ Deployed (all 8 PRs).
+Releases 1, 2 and 3 are deployed (#565, #585, #591). Release 3 (PR 8, drop `Item.note`) was
+built and deployed on 2026-12-10, without the 7-day quiet log wait (owner decision 2026-12-10). (Until 2026-12-10 this line said: 🔲 Pending (design approved;
 plan written, no code yet).) Branch: `feature/notes`, on `develop` at `1d52e20b`.
 Brainstorming log: [`2026-12-07-brainstorming-notes.md`](2026-12-07-brainstorming-notes.md)
 (round 1, the review, round 2 with the new model, round 3 with the review of it; the
@@ -916,4 +915,4 @@ None. All answered on 2026-12-08 (brainstorming log, round 3):
 | G5 | Shelf and recipe notes, and recipe, shelf, tag and tag type descriptions, are not in the MCP: no tool reads them |
 | G6 | An imported note keeps its time, but the author becomes the person who imports |
 | G7 | ~~A delete confirm can miss a note at a location the web has not loaded; the delete still removes it~~ **Closed 2026-12-09**: the confirm asks the server (`notesDeletedWith`), see 10.6. Left: while the count loads, and against an old server during a deploy, the confirm still uses the cache answer |
-| G8 | ~~Until release 3, `Item.note` still exists as a mirror, and every item writer writes two columns~~ **Closed by notes PR 8 (2026-12-10)**: the GraphQL field, the `note` item inputs and the `note` column are gone (migration `20261213000000_drop_item_note`). Not deployed yet. The 7-day quiet log wait was skipped by owner decision 2026-12-10 |
+| G8 | ~~Until release 3, `Item.note` still exists as a mirror, and every item writer writes two columns~~ **Closed by notes PR 8 (2026-12-10)**: the GraphQL field, the `note` item inputs and the `note` column are gone (migration `20261213000000_drop_item_note`). Deployed 2026-12-10 in release #591. The 7-day quiet log wait was skipped by owner decision 2026-12-10 |
