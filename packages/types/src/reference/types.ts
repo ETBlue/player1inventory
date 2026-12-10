@@ -6,6 +6,8 @@
 // reviewed PR with sources. A household can make its OWN version of a row (an
 // override) and restore the built-in value at any time (`effective.ts`).
 
+import type { Link } from '../links'
+
 /** A text in both app languages. */
 export interface LocalizedText {
   en: string
@@ -13,16 +15,13 @@ export interface LocalizedText {
 }
 
 /**
- * One source link. The same shape as the `Link` of the links rules (design
- * section 5.1, `packages/types/src/links.ts`, plan PR L1). It has its own
- * name here so this PR and PR L1 can merge in either order; the two types are
- * the same structure, so one can be passed where the other is asked.
+ * One source link: the `Link` of the links rules (design section 5.1,
+ * `packages/types/src/links.ts`, plan PR L1). Plan PR N1a gave it its own
+ * structure so N1a and L1 could merge in either order; since plan PR N1b it
+ * is the same type, so there is one link type in the package.
  * `kind` is left out in the built-in data: a reader gets it from the host.
  */
-export interface ReferenceLink {
-  url: string
-  kind?: string
-}
+export type ReferenceLink = Link
 
 /** The three kinds of reference rows (Prisma enum `ReferenceKind`, PR N1b). */
 export type ReferenceKind = 'nutrient' | 'effect' | 'nutrientEffect'
