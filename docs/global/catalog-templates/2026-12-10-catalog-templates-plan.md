@@ -51,6 +51,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
+| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch; owner answers Q30 to Q41 | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
@@ -72,7 +73,7 @@ grows past its target is split at a task boundary, and the PR says so.
 | 2 | G | N1a to N1d (server early, owner answer Q19; deployed in release #611 with A and D) | as above. Adds models, fields and optional arguments only |
 | 3 | B | L2, L2b, L1b | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
 | 3b | B2 | L2c | needs L1b ACTIVE: a web that selects or sends `title` fails GraphQL validation on a server without it |
-| 4 | C | T1a, T1b, T2, T3 | web only. T1b ships only the batches the owner has reviewed |
+| 4 | C | T1a, T1b, T2, T3 (and T4 if it is ready) | web only. T1b ships only the batches the owner has reviewed. T4 needs T2 and the T1b emergency batch; it may go in a later web release instead |
 | 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
 | 6 | E | M2 | needs D ACTIVE |
 | 7 | F | L3 | at least one release after B (deployed bundles before B still select `wikidataUrl`) |
@@ -636,6 +637,12 @@ Design 6.2 to 6.4.
   leading emoji → red.
 - [ ] **T1a.6 First content batch.** The stores of design 6.6.1 with their links (official
   domains only), and one item area (produce). Owner review before merge (Q28).
+- [ ] **T1a.7 Emergency fields** (added 2026-12-10, addendum section 4.7). `TemplateItem`
+  gains `consumable`, `expirationMode`, `expirationThreshold` and `emergency` (packs,
+  per-person amounts, care group, sources), and `emergencySources`. Content tests: every
+  `emergency` entry has a source; an amount never rests only on `kuma-news`. Mutations: drop a
+  source → red; an amount sourced only from `kuma-news` → red. No rows yet: they come in the
+  T1b emergency batch.
 - E2E: `e2e/tests/onboarding.spec.ts` (local), `e2e/tests/catalog-names.spec.ts` (local).
 - Gate: as `pnpm gate` picks (web; full if `packages/**` changed).
 
@@ -645,6 +652,19 @@ Data only, in batches by area (design 6.1: about 400 to 600 items). Each batch: 
 units, tags, `shopping`, item links, and the nutrient amounts with their TFDA or FDC source
 (design 10.3). The content test of T1a.4 must pass. Owner review per batch (Q28). The
 plan's content task writes the batch; the code PRs do not wait for it.
+
+**The emergency batch** (added 2026-12-10, addendum section 3): 98 rows in 10 groups (88 new,
+10 linked to today's rows), the "Emergency supplies 防災用品" tag branch (Q37), and the
+ownership check of any new outdoor or hardware store (Q40). Each row names its sources
+(`emergencySources`). Wait for the owner's answers to Q30 to Q41 before it merges.
+
+## PR T4 — emergency packs (release C or a later web release)
+
+Addendum [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md),
+sections 4.3 to 4.5 and 5.1 (tasks T4.1 to T4.4 are listed there). Web only, both modes, no
+server change: the location comes from the existing `createLocation` (local and cloud).
+Gate: full (i18n changes). E2E: `e2e/tests/catalog-templates.spec.ts` (local, cloud),
+`e2e/tests/a11y.spec.ts` (local).
 
 ## PR T2 — "Add from template", onboarding (release C)
 
@@ -918,7 +938,9 @@ Design 10.11, 10.12.
 
 ## Questions for the owner (new with this plan)
 
-Both answered by the owner on 2026-12-10: Q28 yes, Q29 yes. No open question is left.
+Both answered by the owner on 2026-12-10: Q28 yes, Q29 yes. Since the emergency supplies
+request (2026-12-10), Q30 to Q41 are open: see the addendum, section 6. They block only the
+T1b emergency batch and T4.
 
 | # | Question | Recommendation | Owner answer |
 |---|---|---|---|
