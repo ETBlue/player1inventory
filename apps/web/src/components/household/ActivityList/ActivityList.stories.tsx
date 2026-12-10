@@ -10,7 +10,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** One row of each of the 19 actions, newest first. */
+/** One row of each of the 22 actions, newest first. */
 export const EveryAction: Story = {
   args: { entries: everyActivityAction() },
 }

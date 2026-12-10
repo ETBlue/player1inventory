@@ -811,7 +811,10 @@
         "ownershipDeclined": "{{actor}} declined to become the owner",
         "ownershipAccepted": "{{actor}} became the owner",
         "handoverStarted": "{{actor}}'s account was deleted. The household needs a new owner",
-        "accountDeleted": "{{actor}}'s account was deleted"
+        "accountDeleted": "{{actor}}'s account was deleted",
+        "referenceOverridden": "{{actor}} saved a household version of a built-in nutrient or effect",
+        "referenceRestored": "{{actor}} restored a built-in nutrient or effect",
+        "nutrientsConverted": "{{actor}} turned tags into nutrients"
       },
       "danger": {
         "title": "Danger zone",

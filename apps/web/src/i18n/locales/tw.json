@@ -811,7 +811,10 @@
         "ownershipDeclined": "{{actor}} 拒絕成為擁有者",
         "ownershipAccepted": "{{actor}} 成為了擁有者",
         "handoverStarted": "{{actor}} 的帳號已刪除，家庭需要新的擁有者",
-        "accountDeleted": "{{actor}} 的帳號已刪除"
+        "accountDeleted": "{{actor}} 的帳號已刪除",
+        "referenceOverridden": "{{actor}} 儲存了內建成分或功效的家庭版本",
+        "referenceRestored": "{{actor}} 還原了內建成分或功效",
+        "nutrientsConverted": "{{actor}} 把標籤轉成了成分"
       },
       "danger": {
         "title": "危險區域",

@@ -34,6 +34,10 @@ const KEY_BY_ACTION: Record<ActivityAction, string> = {
   OWNERSHIP_ACCEPTED: 'ownershipAccepted',
   HANDOVER_STARTED: 'handoverStarted',
   ACCOUNT_DELETED: 'accountDeleted',
+  // Catalog templates plan PR N1c (design 10.2.3, 10.8).
+  REFERENCE_OVERRIDDEN: 'referenceOverridden',
+  REFERENCE_RESTORED: 'referenceRestored',
+  NUTRIENTS_CONVERTED: 'nutrientsConverted',
 }
 
 const LOCATION_ROLES = new Set(['organizer', 'participant', 'viewer'])
