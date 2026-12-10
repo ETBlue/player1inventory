@@ -557,6 +557,31 @@ than trusting a number here — it said **four** when there were seven.
   the test database**: the agent that wrote it may not run `migrate reset`.
   `pnpm --filter server e2e:db:migrate` applied it to the local E2E database (real
   Postgres, the backfill and the guard included).
+  **Twenty-five** entries since catalog templates plan PR N1b, task N1b.1 (2026-12-10,
+  `20261215000000_add_reference_models`, in the `last` group too: three enums, five new,
+  empty tables that name only `"Household"` and `"Item"`, and four hand-written CHECK
+  constraints; no seed step). So the fourth `migrate deploy` now applies seventeen
+  migrations. The `CREATE` statements equal `prisma migrate diff --from-schema-datamodel
+  <the schema before> --to-schema-datamodel prisma/schema.prisma --script` (no database).
+  **Two things are new here.** (1) The first CHECK constraints of the schema
+  (`"Nutrient_one_parent"`, `"NutrientEffect_one_nutrient"`, `"NutrientEffect_one_effect"`,
+  `"ItemNutrient_one_nutrient"`). Prisma has no syntax for a CHECK and does not read one,
+  so `migrate diff` never shows them and `schema.prisma` names them in comments only.
+  (2) "One link per nutrient and effect" WITHOUT `NULLS NOT DISTINCT`: one plain unique
+  index per end shape (four on `"NutrientEffect"`, two on `"ItemNutrient"`). With the
+  CHECKs, only the index of a row's own shape has both its end columns set, so together
+  they equal one `NULLS NOT DISTINCT` index, and Prisma reads them (the design asked for
+  `NULLS NOT DISTINCT`; it works on Neon's Postgres 17.12, but Prisma 6 cannot say it).
+  No P2022 trap: the tables are new, and the two back-relations add no column.
+  `assertReferenceModels` runs last after the deploy: the five tables, a `23514` for each
+  CHECK, a `23505` for a second link in each of the four shapes, for a second item link
+  (built-in and own) and for a second household version, and the cascades (an own nutrient
+  takes only its links; the household the rest). `assertHouseholdLock`'s copy of
+  `deleteHouseholdData` gained the five deletes. **Not yet run against the test
+  database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
+  e2e:db:migrate` applied it to the local E2E database, and the same CHECKs and unique
+  keys were tried there by hand with `psql` inside a rolled-back transaction (each refused
+  as above; two links of different nutrients were accepted).
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

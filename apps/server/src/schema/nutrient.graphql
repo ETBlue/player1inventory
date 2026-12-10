@@ -1,0 +1,242 @@
+# Nutrients and effects (catalog templates design 2026-12-10, sections 10.2,
+# 10.7 and 10.11). The READS only (plan PR N1b); the writes come in plan PR
+# N1c.
+#
+# Three kinds of rows are merged into one answer by `effectiveReference`
+# (packages/types/src/reference/effective.ts):
+#
+# | Row | `origin` | Where it lives |
+# |---|---|---|
+# | built-in, as shipped | `builtIn` | code, packages/types/src/reference/ |
+# | built-in, with a household version | `household` | the version's fields over the built-in row |
+# | the household's own row | `own` | the `Nutrient`, `Effect`, `NutrientEffect` tables |
+#
+# A `ref` is `b:<key>` for a built-in row and `h:<id>` for an own row
+# (`refOf` / `parseRef` in packages/types/src/reference/types.ts).
+
+# `household`: a household version of a built-in row is in force.
+enum ReferenceOrigin {
+  builtIn
+  household
+  own
+}
+
+enum EffectDirection {
+  lowers
+  raises
+}
+
+# The strength of a nutrient -> effect link, strongest first. An own link and
+# a household version of a built-in link are always `household` (design
+# 10.2.2): the app has not reviewed the household's source.
+enum EvidenceLevel {
+  authorised
+  review
+  mixed
+  household
+}
+
+# `declined`: a refused template suggestion. It never counts in the effect
+# filter.
+enum NutrientLevel {
+  contains
+  high
+  declined
+}
+
+# A text of a reference row. A built-in text has one entry per app language
+# (`lang` is `en` or `tw`). A text a household wrote has ONE entry with no
+# `lang`: a household's description has no language (design 10.5). An empty
+# list means no text.
+type ReferenceText {
+  lang: String
+  value: String!
+}
+
+# The standard ids of a nutrient (design 10.3.3). Lists: some nutrients have
+# two INFOODS tagnames.
+type NutrientIds {
+  infoods: [String!]!
+  fdc: [Int!]!
+}
+
+# One limit of a nutrient (design 10.3.5). `type` is `amount` (a number per
+# 100 g, 100 mL or 100 kcal) or `text` (a rule that is not one number; then
+# `text` holds it).
+type NutrientLimit {
+  type: String!
+  unit: String
+  measure: String
+  per100g: Float
+  per100mL: Float
+  per100kcal: Float
+  kcalRule: String
+  text: [ReferenceText!]!
+  source: String
+  # No law sets this level; it is a proposal.
+  proposal: Boolean!
+}
+
+type NutrientLimits {
+  contains: NutrientLimit
+  high: NutrientLimit
+}
+
+# A built-in row the app no longer lists (design 10.2.1). Its key stays.
+type Retired {
+  since: String!
+  reason: [ReferenceText!]!
+  links: [Link!]!
+}
+
+# The built-in value of a row that has a household version (design 10.2.5).
+type NutrientValue {
+  rev: Int!
+  names: [LocalizedName!]!
+  description: [ReferenceText!]!
+  limits: NutrientLimits!
+  links: [Link!]!
+}
+
+type EffectValue {
+  rev: Int!
+  names: [LocalizedName!]!
+  description: [ReferenceText!]!
+  links: [Link!]!
+}
+
+type NutrientEffectValue {
+  rev: Int!
+  direction: EffectDirection!
+  evidence: EvidenceLevel!
+  description: [ReferenceText!]!
+  links: [Link!]!
+}
+
+type Nutrient {
+  ref: ID!
+  origin: ReferenceOrigin!
+  names: [LocalizedName!]!
+  description: [ReferenceText!]!
+  # The parent's ref, or null for a top-level nutrient.
+  parentRef: ID
+  standardIds: NutrientIds!
+  limits: NutrientLimits!
+  links: [Link!]!
+  # Built-in rows only.
+  retired: Retired
+  # Set when `origin` is `household`.
+  builtIn: NutrientValue
+  # The built-in row changed since the household version was made or kept.
+  builtInChangedSince: Boolean!
+  # The links whose nutrient is this one: hidden and retired links too, each
+  # marked.
+  effects: [NutrientEffect!]!
+}
+
+type Effect {
+  ref: ID!
+  origin: ReferenceOrigin!
+  names: [LocalizedName!]!
+  description: [ReferenceText!]!
+  links: [Link!]!
+  retired: Retired
+  builtIn: EffectValue
+  builtInChangedSince: Boolean!
+}
+
+type NutrientEffect {
+  ref: ID!
+  origin: ReferenceOrigin!
+  nutrientRef: ID!
+  effectRef: ID!
+  direction: EffectDirection!
+  evidence: EvidenceLevel!
+  # A household version hides this built-in link.
+  hidden: Boolean!
+  # The link, or the built-in nutrient or effect at one of its ends, is
+  # retired. A hidden or retired link never counts in the effect filter.
+  retired: Boolean!
+  links: [Link!]!
+  description: [ReferenceText!]!
+  builtIn: NutrientEffectValue
+  builtInChangedSince: Boolean!
+}
+
+# One nutrient of an item (`ItemNutrient`).
+type ItemNutrient {
+  nutrientRef: ID!
+  level: NutrientLevel!
+  # Per 100 g or 100 mL as sold; null when not known.
+  amount: Float
+  unit: String
+  basis: String
+  links: [Link!]!
+}
+
+extend type Item {
+  # The item's nutrients. Read only through an item the caller may read.
+  nutrients: [ItemNutrient!]!
+}
+
+# One choice of the effect filter (design 10.11): an effect and a direction.
+input EffectPick {
+  effectRef: ID!
+  direction: EffectDirection!
+  # Count only links at this level or stronger, in BOTH directions. Absent:
+  # every level.
+  minEvidence: EvidenceLevel
+}
+
+# A link that counts for an item, and the item's nutrients that reach it (the
+# nutrient itself, or a child of it).
+type ItemEffectLink {
+  link: NutrientEffect!
+  viaRefs: [ID!]!
+}
+
+# How one pick sorted one item: the item's lowering and raising links for the
+# picked effect.
+type ItemEffectPickMatch {
+  effectRef: ID!
+  direction: EffectDirection!
+  lowers: [ItemEffectLink!]!
+  raises: [ItemEffectLink!]!
+}
+
+type ItemEffectMatch {
+  item: Item!
+  # The strongest level among the links in the picked direction.
+  strongestEvidence: EvidenceLevel!
+  matches: [ItemEffectPickMatch!]!
+  # The item's stock row at `locationId`. Null when no location was asked, or
+  # the item is not stocked there.
+  stock: ItemStock
+}
+
+type EvidenceCount {
+  level: EvidenceLevel!
+  count: Int!
+}
+
+type ItemsByEffectResult {
+  # The items that go only the picked way.
+  main: [ItemEffectMatch!]!
+  # The items that go both ways for a pick (design 10.11.2).
+  bothWays: [ItemEffectMatch!]!
+  # `main` counted per strongest level, strongest first.
+  mainCountsByLevel: [EvidenceCount!]!
+  hiddenCount: Int!
+}
+
+extend type Query {
+  # Household role `member`. Built-in rows, household versions and own rows,
+  # merged: built-in rows first, in the order of the data.
+  nutrients: [Nutrient!]!
+  effects: [Effect!]!
+  # REFERENCE_VERSION of the server's built-in data.
+  referenceVersion: Int!
+  # Household role `member`. With `locationId`, also location role `viewer`
+  # there (else FORBIDDEN), and each item's stock row at it.
+  itemsByEffect(picks: [EffectPick!]!, locationId: ID): ItemsByEffectResult!
+}

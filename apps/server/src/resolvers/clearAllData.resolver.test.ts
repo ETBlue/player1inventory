@@ -28,7 +28,7 @@ import { makeStock } from '../test/stockFake.js'
 
 const shared = vi.hoisted(() => ({
   events: [] as string[],
-  /** The twelve models this file only records. */
+  /** The seventeen models this file only records (twelve until catalog templates PR N1b). */
   RECORDED: [
     'inventoryLog',
     'cartItem',
@@ -37,11 +37,16 @@ const shared = vi.hoisted(() => ({
     'recipe',
     'itemTag',
     'itemVendor',
+    'itemNutrient',
     'item',
     'tag',
     'tagType',
     'vendor',
     'shelf',
+    'nutrientEffect',
+    'referenceOverride',
+    'nutrient',
+    'effect',
   ] as const,
 }))
 const { events } = shared
@@ -149,7 +154,7 @@ async function run(
 const CLEAR = 'mutation { clearAllData }'
 const LOCATIONS = 'query { locations { id name } }'
 
-/** The 15 deletes, in the order `clearAllData` runs them. */
+/** The 20 deletes, in the order `clearAllData` runs them. */
 const DELETE_ORDER = [
   'inventoryLog',
   'locationNote',
@@ -159,12 +164,17 @@ const DELETE_ORDER = [
   'recipe',
   'itemTag',
   'itemVendor',
+  'itemNutrient',
   'itemStock',
   'item',
   'tag',
   'tagType',
   'vendor',
   'shelf',
+  'nutrientEffect',
+  'referenceOverride',
+  'nutrient',
+  'effect',
   'location',
 ] as const
 
@@ -248,11 +258,16 @@ describe('clearAllData clears the household', () => {
       recipe: { where: { householdId: 'hh-1' } },
       itemTag: { where: { item: { householdId: 'hh-1' } } },
       itemVendor: { where: { item: { householdId: 'hh-1' } } },
+      itemNutrient: { where: { item: { householdId: 'hh-1' } } },
       item: { where: { householdId: 'hh-1' } },
       tag: { where: { householdId: 'hh-1' } },
       tagType: { where: { householdId: 'hh-1' } },
       vendor: { where: { householdId: 'hh-1' } },
       shelf: { where: { householdId: 'hh-1' } },
+      nutrientEffect: { where: { householdId: 'hh-1' } },
+      referenceOverride: { where: { householdId: 'hh-1' } },
+      nutrient: { where: { householdId: 'hh-1' } },
+      effect: { where: { householdId: 'hh-1' } },
     }
     for (const model of shared.RECORDED) {
       expect(recorded[model]?.deleteMany.mock.calls, model).toStrictEqual([[expected[model]]])

@@ -22,7 +22,9 @@ import { makeGql } from '../utils/cloud'
 // task J.1 added `householdActivities`, 21 since households H6b task K.1
 // added `ownershipOffers`, 22 since households H7b task M.1 added
 // `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`, 24 since
-// notes plan PR 2 added `locationNotes`). The seed
+// notes plan PR 2 added `locationNotes`, 29 since catalog templates plan PR
+// N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
+// `nutrients` and `effects`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -453,7 +455,26 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // THIS IS THE ASSERTION THAT CATCHES A WRONG `where` CLAUSE. A filter that
     // matches nothing still answers 200 and still satisfies the source-text
     // guard in `purge-coverage.test.ts`; it reports 0 here.
-    const zero = CLEANUP_MODEL_KEYS.filter((key) => deleted[key] < 1)
+    //
+    // The five reference keys of catalog templates plan PR N1b are left out
+    // of this check: that PR adds the tables and the reads, and no GraphQL
+    // mutation writes a row yet, so this spec cannot seed one. Their deletes
+    // are proved on real SQL by `scripts/verify-migration.ts`
+    // (`assertReferenceModels`) and by the unit tests. Plan PR N1c adds the
+    // writers, and MUST seed one row of each and empty this list.
+    const NOT_SEEDABLE_UNTIL_N1C: readonly string[] = [
+      'itemNutrients',
+      'nutrientEffects',
+      'referenceOverrides',
+      'nutrients',
+      'effects',
+    ]
+    const zero = CLEANUP_MODEL_KEYS.filter(
+      (key) => !NOT_SEEDABLE_UNTIL_N1C.includes(key) && deleted[key] < 1,
+    )
+    // The five keys are still answered, as numbers: the route deletes them.
+    for (const key of NOT_SEEDABLE_UNTIL_N1C)
+      expect(typeof deleted[key as keyof typeof deleted]).toBe('number')
     expect(
       zero,
       `models that deleted nothing: ${JSON.stringify(deleted)}`,

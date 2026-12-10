@@ -61,6 +61,12 @@ vi.mock('../lib/prisma.js', async () => {
     'tagType',
     'vendor',
     'shelf',
+    // The reference models (catalog templates plan PR N1b)
+    'itemNutrient',
+    'nutrientEffect',
+    'referenceOverride',
+    'nutrient',
+    'effect',
   ]) {
     recorders[model] = { deleteMany: vi.fn(async () => ({ count: 0 })) }
   }

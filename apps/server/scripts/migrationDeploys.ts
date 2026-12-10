@@ -100,6 +100,9 @@ export const MIGRATION_DEPLOYS = [
     // add_links (catalog templates plan PR L1, task L1.2) needs one seed step:
     // seedItemLinks writes items with a "wikidataUrl" (a URL, a blank, none)
     // before this deploy, for its one backfill UPDATE of "Item"."links".
+    // add_reference_models (catalog templates plan PR N1b, task N1b.1) needs
+    // no seed step: three enums and five new, empty tables that name only
+    // "Household" and "Item", plus four CHECK constraints.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -121,6 +124,7 @@ export const MIGRATION_DEPLOYS = [
       '20261212000000_add_location_notes',
       '20261213000000_drop_item_note',
       '20261214000000_add_links',
+      '20261215000000_add_reference_models',
     ],
   },
 ] as const

@@ -18,6 +18,7 @@ import { activityResolvers } from './activity.resolver.js'
 import { ownershipResolvers } from './ownership.resolver.js'
 import { accessTokenResolvers } from './accessToken.resolver.js'
 import { locationNoteResolvers } from './locationNote.resolver.js'
+import { nutrientResolvers } from './nutrient.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -39,6 +40,8 @@ const resolversObject: Resolvers = {
     ...ownershipResolvers.Query,
     ...accessTokenResolvers.Query,
     ...locationNoteResolvers.Query,
+    // The nutrient and effect reads (catalog templates plan PR N1b).
+    ...nutrientResolvers.Query,
   },
   // Every root mutation field forgets the role caches before and after it
   // runs (lib/mutationRoleCache.ts), so no resolver has to remember to.
@@ -63,7 +66,8 @@ const resolversObject: Resolvers = {
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps
   // only `Mutation`) does not touch them.
-  Item: itemResolvers.Item,
+  // `Item.nutrients` since catalog templates plan PR N1b.
+  Item: { ...itemResolvers.Item, ...nutrientResolvers.Item },
   TagType: tagResolvers.TagType,
   Tag: tagResolvers.Tag,
   Vendor: vendorResolvers.Vendor,

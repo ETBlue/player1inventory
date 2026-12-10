@@ -1541,6 +1541,28 @@ describe('householdFake: household.deleteMany and the "is it empty" where (house
     )
   })
 
+  it.each([
+    'referenceOverrides',
+    'nutrients',
+    'effects',
+    'nutrientEffects',
+  ] as const)('a %s row keeps a household; contents with no such key throw (catalog templates PR N1b)', async (key) => {
+    const where = { [key]: { none: {} } }
+    // With one row of THEIRS, only OURS is empty
+    const withRow = withContents({ ...emptyContents(), [key]: [{ householdId: THEIRS }] })
+    expect((await withRow.client.household.findMany({ where })).map((h) => h.id)).toEqual([OURS])
+    // With no row, both match
+    const noRow = withContents({ ...emptyContents(), [key]: [] })
+    expect((await noRow.client.household.findMany({ where })).map((h) => h.id).sort()).toEqual(
+      [OURS, THEIRS].sort(),
+    )
+    // Contents that do not model the key throw, rather than read "no row"
+    const unmodelled = withContents(emptyContents())
+    await expect(unmodelled.client.household.findMany({ where })).rejects.toBeInstanceOf(
+      HouseholdFakeUnsupportedError,
+    )
+  })
+
   it('an "is it empty" key on a fake built with no contents throws, even on an EMPTY store', async () => {
     const fake = createHouseholdFake({ locations: () => [] })
     await expect(

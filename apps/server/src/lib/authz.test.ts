@@ -29,6 +29,11 @@ const { state, client } = vi.hoisted(() => {
     carts: [] as ScopedRow[],
     inventoryLogs: [] as ScopedRow[],
     cartItems: [] as { id: string; cartId: string; userId: string }[],
+    // The four household reference models (catalog templates plan PR N1b).
+    nutrients: [] as ScopedRow[],
+    effects: [] as ScopedRow[],
+    nutrientEffects: [] as ScopedRow[],
+    referenceOverrides: [] as ScopedRow[],
     // Counts every read the stores serve, so "refused before any lookup" can
     // be asserted as a fact rather than inferred from the error message.
     lookups: 0,
@@ -145,6 +150,10 @@ const { state, client } = vi.hoisted(() => {
     // refuses a `userId` filter.
     inventoryLog: store(() => state.inventoryLogs, 'locationId'),
     cartItem,
+    nutrient: store(() => state.nutrients, 'householdId'),
+    effect: store(() => state.effects, 'householdId'),
+    nutrientEffect: store(() => state.nutrientEffects, 'householdId'),
+    referenceOverride: store(() => state.referenceOverrides, 'householdId'),
   }
   return { state, client }
 })
@@ -174,6 +183,7 @@ const {
   requireLocationRole,
   requireLocationInHousehold,
   requireOwnRowOrUnclaimed,
+  requireReferenceKeys,
 } = await import('./authz.js')
 
 const world = (prisma as unknown as { $world: HouseholdWorld }).$world
@@ -688,6 +698,14 @@ describe('locationIdsWithRole', () => {
 // `userId` refuses it, and a check by household lets it through. With only
 // the caller's own rows, the two checks give the same answer.
 function seedCatalog() {
+  // One own row of each reference model in the caller's household and one in
+  // another household (catalog templates plan PR N1b).
+  for (const key of ['nutrients', 'effects', 'nutrientEffects', 'referenceOverrides'] as const) {
+    state[key] = [
+      { id: `${key}-mine`, householdId: 'hh-1' },
+      { id: `${key}-theirs`, householdId: 'hh-2' },
+    ]
+  }
   state.tags = [
     { id: 'tag-mine', householdId: 'hh-1', userId: 'caller' },
     { id: 'tag-others', householdId: 'hh-1', userId: 'other' },
@@ -1460,5 +1478,63 @@ describe('requireLocationItems', () => {
     await expect(requireLocationItems(caller, 'loc-1', [])).resolves.toBeUndefined()
     expect(spy).not.toHaveBeenCalled()
     expect(state.lookups).toBe(0)
+  })
+})
+
+// ── Catalog templates plan PR N1b, task N1b.4 ──
+
+describe('the reference models in the catalog guards (catalog templates PR N1b)', () => {
+  beforeEach(() => {
+    seed({ callerHouseholdRole: 'manager' })
+    seedCatalog()
+  })
+
+  it.each(['nutrient', 'effect'] as const)(
+    'requireCatalogIds(%s): own passes, another household is FORBIDDEN, a missing id BAD_USER_INPUT',
+    async (model) => {
+      const key = model === 'nutrient' ? 'nutrients' : 'effects'
+      await expect(requireCatalogIds(caller, 'hh-1', model, [`${key}-mine`])).resolves.toBeUndefined()
+      expect(await codeOf(requireCatalogIds(caller, 'hh-1', model, [`${key}-theirs`]))).toBe('FORBIDDEN')
+      expect(await codeOf(requireCatalogIds(caller, 'hh-1', model, [`${key}-gone`]))).toBe('BAD_USER_INPUT')
+    },
+  )
+
+  it.each([
+    ['nutrient', 'nutrients'],
+    ['effect', 'effects'],
+    ['nutrientEffect', 'nutrientEffects'],
+    ['referenceOverride', 'referenceOverrides'],
+  ] as const)('requireOwnRowOrUnclaimed(%s): own, FORBIDDEN, unclaimed', async (model, key) => {
+    await expect(requireOwnRowOrUnclaimed(caller, model, `${key}-mine`, 'hh-1')).resolves.toBe('own')
+    expect(await codeOf(requireOwnRowOrUnclaimed(caller, model, `${key}-theirs`, 'hh-1'))).toBe('FORBIDDEN')
+    await expect(requireOwnRowOrUnclaimed(caller, model, `${key}-free`, 'hh-1')).resolves.toBe('unclaimed')
+  })
+})
+
+describe('requireReferenceKeys (catalog templates PR N1b)', () => {
+  it('passes built-in keys of the right kind, retired keys included', () => {
+    expect(() => requireReferenceKeys('nutrient', ['vitamin-c', 'omega-3'])).not.toThrow()
+    expect(() => requireReferenceKeys('effect', ['inflammation'])).not.toThrow()
+    expect(() => requireReferenceKeys('nutrient', [])).not.toThrow()
+  })
+
+  it('refuses an unknown key, or a key of another kind, with BAD_USER_INPUT and REFERENCE_KEY_UNKNOWN', () => {
+    for (const [kind, key] of [
+      ['nutrient', 'not-a-nutrient'],
+      // A real effect key is not a nutrient key
+      ['nutrient', 'inflammation'],
+      ['effect', 'vitamin-c'],
+      ['nutrientEffect', 'vitamin-c'],
+    ] as const) {
+      let error: unknown
+      try {
+        requireReferenceKeys(kind, kind === 'nutrient' ? ['vitamin-c', key] : [key])
+      } catch (e) {
+        error = e
+      }
+      expect(error, `${kind} ${key}`).toBeInstanceOf(GraphQLError)
+      expect((error as GraphQLError).extensions.code).toBe('BAD_USER_INPUT')
+      expect((error as GraphQLError).extensions.reason).toBe('REFERENCE_KEY_UNKNOWN')
+    }
   })
 })

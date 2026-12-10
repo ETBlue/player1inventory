@@ -159,10 +159,15 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
   `manager`. Exception: marking a recipe as cooked needs only `member`.
 - Every id a catalog write ATTACHES goes through `requireCatalogIds(ctx, householdId, model,
   ids)`: another household's id is `FORBIDDEN`, a missing id is `BAD_USER_INPUT` (shelf
-  arrays use `{ missing: 'allow' }`).
+  arrays use `{ missing: 'allow' }`). Its models: the six catalog models, plus the own
+  `nutrient` and `effect` rows (catalog templates plan PR N1b).
+- A BUILT-IN nutrient, effect or link is code, not a row (`packages/types/src/reference/`).
+  A write that names one by its key checks it with `requireReferenceKeys(kind, keys)`
+  (`BAD_USER_INPUT`, reason `REFERENCE_KEY_UNKNOWN`; a retired key passes).
 - `requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)` decides ownership for the
-  nine models an import writes by id (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
-  `InventoryLog`, `Cart`, `CartItem`, `Shelf`): `'own'`, throws `FORBIDDEN`, or
+  thirteen models an import writes by id (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
+  `InventoryLog`, `Cart`, `CartItem`, `Shelf`, and since catalog templates plan PR N1b
+  `Nutrient`, `Effect`, `NutrientEffect`, `ReferenceOverride`): `'own'`, throws `FORBIDDEN`, or
   `'unclaimed'`. When the scope changes, its body changes and no call site moves. Unlike
   `requireLocationRole`, it CAN tell a free id from a stranger's id; do not copy
   `requireLocationRole`'s reason onto it.
@@ -199,7 +204,10 @@ An access token is one person's key, not household data: MCP plan PR 2a.) A text
 person wrote counts as data too: since notes plan PR 1 the `where` asks
 `description: null` on the household and on every location, and since notes PR 2
 `notes: { none: {} }` on every location (`LocationNote`). `deleteHouseholdData` and the
-`/e2e/cleanup` SQL delete `LocationNote` rows too (24 cleanup deletes).
+`/e2e/cleanup` SQL delete `LocationNote` rows too. Since catalog templates plan PR N1b the
+`where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
+`{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
+`ItemNutrient` (29 cleanup deletes).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -295,6 +303,18 @@ All six PRs are deployed (the last ones in release #476).
   A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
   links of the STORED list, so it must read that list first (`readStoredItemNames`,
   `storedItemLinksOf`). Migration `20261214000000_add_links`.
+- **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The
+  BUILT-IN rows are code in `@p1i/types` (`packages/types/src/reference/`), never database
+  rows. A household adds four tables (`ReferenceOverride`, own `Nutrient`, `Effect`,
+  `NutrientEffect`) and `ItemNutrient` on items (migration
+  `20261215000000_add_reference_models`, with hand-written CHECKs: each end is EXACTLY one of
+  a built-in key and an own id). Every read merges them with ONE pure function,
+  `effectiveReference`, through `householdReference(householdId)`
+  (`apps/server/src/lib/reference.ts`); `itemsByEffect` sorts with `effectGroupsOf`. A ref
+  is `b:<key>` or `h:<id>` (`refOf` / `parseRef`). The reads (`nutrients`, `effects`,
+  `referenceVersion`, `itemsByEffect`, `Item.nutrients`, `schema/nutrient.graphql`) ask
+  `member`; `itemsByEffect(locationId)` also asks `viewer` there. Tests use
+  `src/test/referenceFake.ts` for the three link and version models. No writer yet (PR N1c).
 
 ## Notes (cloud)
 

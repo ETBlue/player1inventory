@@ -1,6 +1,12 @@
 import { GraphQLError } from 'graphql'
 import type { HouseholdRole, LocationRole, Prisma } from '@prisma/client'
-import { LOCATION_ROLE_RANK, type LocationRoleName, parseCartId } from '@p1i/types'
+import {
+  BUILT_IN_REFERENCE,
+  LOCATION_ROLE_RANK,
+  type LocationRoleName,
+  parseCartId,
+  type ReferenceKind,
+} from '@p1i/types'
 import { type Context, requireAuth } from '../context.js'
 import { ensureHousehold } from './household.js'
 import { prisma } from './prisma.js'
@@ -487,13 +493,33 @@ export async function requireCatalogRole(ctx: Context, role: HouseholdRole): Pro
 }
 
 /**
- * The six catalog models. Their rows belong to a household (H3a, task 3.7),
- * not to an account and not to a location.
+ * The catalog models whose ids a write may ATTACH (`requireCatalogIds`). Their
+ * rows belong to a household (H3a, task 3.7), not to an account and not to a
+ * location. Six until catalog templates plan PR N1b added the household's
+ * own `nutrient` and `effect` rows (design 10.6).
  */
-export type CatalogModel = 'item' | 'tag' | 'tagType' | 'vendor' | 'recipe' | 'shelf'
+export type CatalogModel =
+  | 'item'
+  | 'tag'
+  | 'tagType'
+  | 'vendor'
+  | 'recipe'
+  | 'shelf'
+  | 'nutrient'
+  | 'effect'
 
 /**
- * The nine models an import writes by the id in the file. `requireLocationRole`
+ * Every model scoped by its own `householdId` column: the catalog models, plus
+ * the two reference models no write attaches by id (an own nutrient -> effect
+ * link and a household version of a built-in row; catalog templates plan PR
+ * N1b). An import writes all of them by id.
+ */
+export type HouseholdScopedModel = CatalogModel | 'nutrientEffect' | 'referenceOverride'
+
+/**
+ * The thirteen models an import writes by the id in the file (nine until
+ * catalog templates plan PR N1b added `Nutrient`, `Effect`, `NutrientEffect`
+ * and `ReferenceOverride`). `requireLocationRole`
  * alone cannot decide these, because an import must tell a free id from a
  * taken one, and `requireLocationRole` refuses both the same way. (Until H4
  * this said "the
@@ -515,7 +541,7 @@ export type CatalogModel = 'item' | 'tag' | 'tagType' | 'vendor' | 'recipe' | 's
  * Every call site therefore needs its own test, and deleting a guard must turn
  * a named test red.
  */
-export type OwnedModel = CatalogModel | 'inventoryLog' | 'cart' | 'cartItem'
+export type OwnedModel = HouseholdScopedModel | 'inventoryLog' | 'cart' | 'cartItem'
 
 /** The reads the guards need on a catalog model: by id, by id and household. */
 interface CatalogDelegate {
@@ -533,7 +559,7 @@ interface CatalogDelegate {
   }): Promise<{ id: string }[]>
 }
 
-function isCatalogModel(model: OwnedModel): model is CatalogModel {
+function isHouseholdScoped(model: OwnedModel): model is HouseholdScopedModel {
   return model !== 'inventoryLog' && model !== 'cart' && model !== 'cartItem'
 }
 
@@ -553,7 +579,7 @@ function isCatalogModel(model: OwnedModel): model is CatalogModel {
 // type-level assignability check. Nor can it catch a swap between two models
 // in the same table. So a wrong model literal at a call site still compiles,
 // and per-call-site tests are what catch it.
-function catalogDelegate(model: CatalogModel): CatalogDelegate {
+function catalogDelegate(model: HouseholdScopedModel): CatalogDelegate {
   const delegates = {
     item: prisma.item,
     tag: prisma.tag,
@@ -561,7 +587,11 @@ function catalogDelegate(model: CatalogModel): CatalogDelegate {
     vendor: prisma.vendor,
     recipe: prisma.recipe,
     shelf: prisma.shelf,
-  } satisfies Record<CatalogModel, CatalogDelegate>
+    nutrient: prisma.nutrient,
+    effect: prisma.effect,
+    nutrientEffect: prisma.nutrientEffect,
+    referenceOverride: prisma.referenceOverride,
+  } satisfies Record<HouseholdScopedModel, CatalogDelegate>
   return delegates[model]
 }
 
@@ -595,7 +625,7 @@ function catalogDelegate(model: CatalogModel): CatalogDelegate {
  *
  * | Model | The row is "own" when |
  * |---|---|
- * | the six catalog models | it is in the target household |
+ * | the eight catalog models, `NutrientEffect`, `ReferenceOverride` | it is in the target household |
  * | `InventoryLog` | its location is in `writable` |
  * | `CartItem` | its cart's location is in `writable` |
  * | `Cart` | see below |
@@ -658,7 +688,7 @@ export async function requireOwnRowOrUnclaimed(
   // The AUTHORIZATION decision, SCOPED IN SQL. Never a comparison of a fetched
   // row's `householdId` or `locationId` against the caller's.
   let own: { id: string } | null
-  if (isCatalogModel(model)) {
+  if (isHouseholdScoped(model)) {
     own = await catalogDelegate(model).findFirst({
       where: { id, householdId: targetHouseholdId },
       select: { id: true },
@@ -809,6 +839,8 @@ const CATALOG_LABEL: Record<CatalogModel, string> = {
   vendor: 'vendor',
   recipe: 'recipe',
   shelf: 'shelf',
+  nutrient: 'nutrient',
+  effect: 'effect',
 }
 
 /**
@@ -875,5 +907,36 @@ export async function requireCatalogIds(
   if (options.missing === 'allow') return
   throw new GraphQLError(`No ${CATALOG_LABEL[model]} matches one of the ids given`, {
     extensions: { code: 'BAD_USER_INPUT' },
+  })
+}
+
+/** Every built-in key of each reference kind, retired keys included. */
+const BUILT_IN_KEYS: Record<ReferenceKind, ReadonlySet<string>> = {
+  nutrient: new Set(BUILT_IN_REFERENCE.nutrients.map((row) => row.key)),
+  effect: new Set(BUILT_IN_REFERENCE.effects.map((row) => row.key)),
+  nutrientEffect: new Set(BUILT_IN_REFERENCE.nutrientEffects.map((row) => row.key)),
+}
+
+/**
+ * Refuse unless every key in `keys` names a built-in row of `kind` (catalog
+ * templates design 10.6, plan PR N1b). The built-in rows are code, not
+ * database rows, so a write that points at one by its key (an item link, an
+ * own link, a household version) checks it here, not with a foreign key.
+ *
+ * | A key is | Result |
+ * |---|---|
+ * | a built-in key of `kind`, retired or not | passes |
+ * | anything else, a key of another kind too | `BAD_USER_INPUT`, `extensions.reason` `REFERENCE_KEY_UNKNOWN` |
+ *
+ * A retired key passes: a retired row stays in the data, and the rows that
+ * point to it still read (design 10.2.1). It is not a role check: the
+ * mutation checks the role first. No caller yet: plan PR N1c's writers use it.
+ */
+export function requireReferenceKeys(kind: ReferenceKind, keys: readonly string[]): void {
+  const known = BUILT_IN_KEYS[kind]
+  const unknown = keys.filter((key) => !known.has(key))
+  if (unknown.length === 0) return
+  throw new GraphQLError(`No built-in ${kind} has the key ${JSON.stringify(unknown[0])}`, {
+    extensions: { code: 'BAD_USER_INPUT', reason: 'REFERENCE_KEY_UNKNOWN' },
   })
 }
