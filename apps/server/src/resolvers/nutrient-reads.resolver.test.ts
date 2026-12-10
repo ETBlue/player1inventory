@@ -400,4 +400,26 @@ describe('Item.nutrients (catalog templates PR N1b)', () => {
       ],
     })
   })
+
+  it('reads the nutrients of every item of a list in ONE query (catalog templates PR N1d)', async () => {
+    // A request cache, as every HTTP request and every MCP tool call has.
+    const spy = vi.spyOn(reference.client.itemNutrient, 'findMany')
+    const res = await server.executeOperation(
+      { query: `query { items { id nutrients { nutrientRef level } } }` },
+      { contextValue: { userId: USER, requestCache: {} } },
+    )
+    if (res.body.kind !== 'single') throw new Error('expected a single result')
+    expect(res.body.singleResult.errors).toBeUndefined()
+    const items = res.body.singleResult.data?.items as { id: string; nutrients: { nutrientRef: string; level: string }[] }[]
+    // Each item still gets its own rows; the declined row is kept (the MCP drops it).
+    expect(Object.fromEntries(items.map((i) => [i.id, i.nutrients.map((n) => `${n.nutrientRef} ${n.level}`)]))).toEqual({
+      item_salmon: ['b:epa-dha high'],
+      item_mix: ['b:epa-dha contains', 'h:nut_h contains'],
+      item_rice: [],
+      item_declined: ['b:epa-dha declined'],
+    })
+    const reads = spy.mock.calls.filter(([args]) => (args as { where?: { itemId?: unknown } })?.where?.itemId !== undefined)
+    expect(reads).toHaveLength(1)
+    spy.mockRestore()
+  })
 })

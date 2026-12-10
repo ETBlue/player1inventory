@@ -1,5 +1,5 @@
 import { GraphQLError } from 'graphql'
-import type { LocationRole } from '@prisma/client'
+import type { LocationRole, NutrientLevel, Prisma } from '@prisma/client'
 
 /**
  * The app languages the server knows. The web client sends its current
@@ -124,6 +124,25 @@ export interface RequestCache {
    * inside one request.
    */
   accountNames?: AccountNameCache
+  /**
+   * The `Item.nutrients` batch still collecting item ids (catalog templates
+   * plan PR N1d). Set by `itemNutrientRowsOf` (lib/itemNutrientBatch.ts), so
+   * a list of N items reads `ItemNutrient` once. Undefined once it is sent;
+   * no answer is kept after its batch.
+   */
+  itemNutrientBatch?: { ids: Set<string>; read: Promise<Map<string, ItemNutrientRow[]>> }
+}
+
+/** One `ItemNutrient` row, as `Item.nutrients` reads it. */
+export interface ItemNutrientRow {
+  itemId: string
+  nutrientKey: string | null
+  nutrientId: string | null
+  level: NutrientLevel
+  amount: number | null
+  unit: string | null
+  basis: string | null
+  links: Prisma.JsonValue
 }
 
 /** See `RequestCache.accountNames`. */
