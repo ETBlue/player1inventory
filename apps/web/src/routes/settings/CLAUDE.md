@@ -402,6 +402,9 @@ line `DescriptionLine` (`components/CLAUDE.md`).
 - A failed save puts the description back as an unsaved change on every page (the tag type
   dialog since the review: `onSave` returns `mutateAsync`'s promise).
 - Over 1000 characters (the cleaned text) Save is off and the field says why.
+- Ctrl+Enter or ⌘+Enter in the field runs the page's Save (since 2026-12-10; Enter alone is a
+  new line). A disabled Save means nothing happens. Tests: `catalogDescriptions.test.tsx`,
+  `locations/$id.test.tsx`.
 - **List lines** (D7): Locations (row and drag overlay), Vendors, Recipes, Shelves
   (`SortableShelfRow`), the tag type heading in Settings › Tags (tags are badges and show
   none), and the four Items tabs (`ItemCard showDescription`). Pantry, Shopping and Cooking show

@@ -14,6 +14,17 @@ title: Keyboard Navigation
 In code, a handler that uses Esc calls `event.preventDefault()`. A page-level Esc handler checks `event.defaultPrevented` first, and ignores an Escape with `event.isComposing` (it ends an input method composition). See [List Toolbars](/patterns/list-toolbars/#esc).
 
 
+## Enter submits a form
+
+| Where | Key | What happens |
+|---|---|---|
+| a one-line field in a form or a dialog with one main action | Enter, or Ctrl+Enter / ⌘+Enter | the main action (Save, Create, Add, Update), only while its button can be pressed |
+| a text area (a note, a description) | Enter | a new line |
+| a text area (a note, a description) | Ctrl+Enter / ⌘+Enter | the main action |
+
+The full rule, the fields that keep their own Enter and the dialogs left out are in
+[Forms › Enter submits the form](/patterns/forms/#enter-submits-the-form).
+
 ## A key during an input method composition
 
 **An Enter or an Esc pressed while an input method (IME, for example Zhuyin or Pinyin)
@@ -26,7 +37,8 @@ them. Neither one may save, create, confirm, clear a field or close a panel.
 | a create dialog's name field (New recipe, Add shelf, New vendor, New tag) | does not create | — |
 | a typed-name confirm (Clear household) | does not confirm, even when the field already holds the name | — |
 | the cart amount field, the import "New location" name | does not save | — |
-| the note editor | — | is not Cancel, and does not close the notes panel |
+| the note editor, a description | Ctrl+Enter does not save | is not Cancel, and does not close the notes panel (the note editor) |
+| the quick edit, bulk edit and Add Item fields | does not press Update or Create | — |
 
 In code, the handler returns first when `event.nativeEvent.isComposing` is true or
 `event.keyCode` is `229` (Safari sends 229 and no `isComposing` for the Enter that ends the
