@@ -219,4 +219,4 @@ Esc goes to the innermost thing first:
 
 After Esc or Cancel the focus goes to the Select toggle in row 2.
 
-In code: `usePantryBulkEdit` listens for `keydown` on `document` while the mode is on. It ends the mode only when `event.defaultPrevented` is false. Radix dialogs and menus, and the search field when it clears text, call `preventDefault` on the Escape they use. An Escape that ends an input method composition (`isComposing`) is ignored.
+In code: `usePantryBulkEdit` listens for `keydown` on `document` while the mode is on. It ends the mode only when `event.defaultPrevented` is false. Radix dialogs and menus, and the search field when it clears text, call `preventDefault` on the Escape they use. An Escape that ends an input method composition (`isComposingKey`: `isComposing`, or Safari's `keyCode` 229) is ignored.
