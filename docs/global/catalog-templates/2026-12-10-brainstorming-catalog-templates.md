@@ -29,8 +29,13 @@ what the owner chose.
 | 9 | How should store links work? | **"Pick your stores"**: "Add from template" asks which stores the household uses, then links items by kind (food to the chosen supermarkets, personal care to the chosen drug stores, ready meals to the chosen convenience stores), plus a few fixed links where it really matters (for example Costco bulk items). | As answered. |
 | 10 | Is "Add from template" cloud only too? | "Add from template" (no AI) works in **both modes** (the template ships in the app); AI parts are cloud only. | As answered. |
 | 11 | Which composition tags? | **Read the owner's existing tags AND propose a list.** | The main session read the owner's dev database (read only). The list is below. The design proposes a list that keeps these tags and adds a few. |
+| 12 | (after reading the first list) | "For the composition list, can you find data from some other trustworthy sources and replace my hand-made tags with them?" | The design's section 6.4 now holds 34 tags with standard names (FAO INFOODS tagnames, FDC nutrient ids, TFDA terms) and an inclusion rule per tag, from the TFDA claims rule, EU Regulation 1924/2006, Codex CXS 243-2003 and EFSA, or marked as a proposal. Section 6.4.5 maps each hand-made tag; section 6.4.6 adds a replace step that changes nothing until a manager confirms. |
 
 ## The owner's tags, as read on 2026-12-10
+
+> **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
+> mapping in the design (section 6.4.5) is only a default. The replace step (section 6.4.6)
+> reads the household's own tags when it runs, in the mode and household it runs in.
 
 Names as stored. `‼️` marks things the owner wants to limit. None of the `composition` tags
 have a TW name yet.
@@ -106,3 +111,14 @@ only if the app ever stores amounts per item (grams per 100 g), and nobody asked
 | Name suggestions from the template, "in the forms while typing", are new | They exist since catalog names PR 6 and the template fill form (`lib/templateSuggestions.ts`, `TemplateSuggestions`). Only the bulk page is new |
 | Approval writes the activity log "through the normal writers" | A single catalog name edit records no activity today. Only imports record one (`IMPORT`). The design adds one row per approve call (`NAMES_FILLED`) |
 | `suggest_names` can be an MCP tool like the others | The read tools run GraphQL queries through `runQuery`. The household pin holds only for a query (`lib/mcp/context.ts`), so `suggest_names` calls a server function instead of a GraphQL mutation |
+
+## Composition tags from sources (answer 12)
+
+| Finding | Source | Effect on the design |
+|---|---|---|
+| Taiwan allows "source of" and "high" claims for only 23 nutrients. DHA and oleic acid are not among them | TFDA claims Q&A, A4.2, A5.13, A5.17 | This is why an olive oil label never says "omega-9". Fatty acid tags use the EU rules instead |
+| Taiwan's "source of" level (表四) gives absolute numbers per 100 g and per 100 mL, for example fibre 3 g, vitamin C 15 mg, calcium 180 mg | TFDA claims rule, draft tables (2023) and Q&A (2024-09-26) | The rules of the 23 nutrients. The final text must be checked in the plan |
+| A probiotic needs a named strain with a shown benefit; a fermented food is not one by itself | ISAPP 2014 and 2021 | The tag is "Live cultures", with the Codex count for yoghurt (10^7 cfu/g) |
+| No legal level exists for polyphenols, lycopene, lutein, glucosinolates, biogenic amines or caffeine | none found | Rules for these are proposals, marked in the table |
+| The owner's `‼️` marks and the two carbohydrate judgment tags are not facts | – | Kept by default: the mark stays in the name; the two judgment tags move to a personal tag type. Nothing is deleted without the owner's choice |
+

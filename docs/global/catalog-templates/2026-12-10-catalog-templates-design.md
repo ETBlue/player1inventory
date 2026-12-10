@@ -199,52 +199,259 @@ adds new rows and keeps the old ones.
   or 蕃茄 as Taiwan shops write it).
 - Sources for the list: the category pages of Taiwan supermarket chains, the TFDA food
   composition database, USDA FoodData Central, Wikidata, Phenol-Explorer and FooDB.
-- **No guesses.** A composition tag on an item needs a source URL in `sources` that shows
-  the compound for that food. A test fails on a composition tag without one.
+- **No guesses.** Section 6.4.3 gives each composition tag its rule. A composition tag on an
+  item needs a source URL in `sources` that shows the compound for that food. A test fails on a composition tag without one.
 - The owner reviews the list before it ships. The plan has a content task that writes the
   list, and a review step; the code tasks do not wait for it.
 
 ### 6.4 Composition tags
 
-**Composition is a tag type, not a new entity.** A tag holds a fact at the compound level:
-"contains oleic acid (omega-9)". It does not hold a health claim ("anti-inflammatory") and
-it does not hold the owner's judgment (the `‼️` mark). The AI agent reads the tags and the
-source links, reasons, and cites the source. A new entity is needed only if the app ever
-stores amounts per item.
+**Composition is a tag type, not a new entity.** A tag holds a fact at the compound or
+nutrient level: "contains oleic acid (omega-9)". It does not hold a health claim
+("anti-inflammatory"), and it does not hold a person's judgment (the owner's `‼️` mark). The
+AI agent reads the tags and the source links, reasons, and cites the source. A new entity is
+needed only if the app ever stores amounts per item.
 
-The proposed tag tree. It keeps every tag the owner has today (left column), and adds a few
-(marked *new*). TW names are proposals for the owner to check.
+> **Caution.** The tags say what is in a food. They are not health advice. Whether a food is
+> good for one person depends on the amount, the whole diet and the person's health. That
+> question belongs to a doctor or a dietitian.
 
-| Parent | Tag | TW | Main sources |
+The list below replaces the hand-made list of the first version of this design (the owner
+asked for tags from trustworthy sources, 2026-12-10). Every tag has a standard name, a
+written inclusion rule, and the source of that rule. Section 6.4.5 maps the owner's own tags
+to this list.
+
+#### 6.4.1 Why the label does not show it
+
+The owner asked why olive oil's label does not say "omega-9". In Taiwan a package may make a
+"high" or "source of" claim for only 23 nutrients: protein, dietary fibre, 13 vitamins,
+choline (膽素) and 7 minerals ([TFDA claims Q&A][tw-faq], answers A4.2 and A5.13). DHA is not one of them
+(A5.13). An imported "high-oleic" sunflower oil may not say "high-oleic" on the package; it
+may only use the name of CNS 14768 and list the oleic acid amount in the nutrition table
+(A5.17). So a label can never tell the owner about oleic acid. A food composition database
+can: the TFDA database lists 72,903 mg of 油酸(18:1) per 100 g of olive oil
+([TFDA olive oil][tfda-oo]).
+
+#### 6.4.2 The rule order
+
+1. **The 23 claimable nutrients: Taiwan's "source of" level.** The TFDA claims rule
+   ([包裝食品營養宣稱應遵行事項][tw-ann], amended 2024-02-19) sets two levels. Table 4
+   (表四) is "來源 / 供給 / 含 / 含有" (source of). Table 3 (表三) is "高 / 多 / 富含"
+   (high), twice table 4. A tag uses the table 4 level. The numbers below come from the
+   general population columns of the draft tables ([TFDA draft][tw-draft]); the plan must
+   check them against the final text (open question Q2).
+2. **Fatty acids: the EU rules.** Taiwan allows no claim for them (6.4.1). The EU
+   Regulation (EC) No 1924/2006 annex has fixed conditions for omega-3 and for
+   monounsaturated and polyunsaturated fat ([EU nutrition claims][eu-claims]).
+3. **Everything else: a proposal.** No law sets a level for polyphenols, carotenoids other
+   than vitamin A, glucosinolates, biogenic amines or caffeine. The rules for them are
+   proposals based on a database, and are marked *proposal*.
+
+**The basis is the food as sold**, per 100 g (solid or semi-solid) or 100 mL (liquid), like
+the claims rules. Brown rice is tagged as raw rice, not cooked rice (6.4.4).
+
+**Which data source.** For a Taiwan food, the TFDA food composition database
+([TFDA database][tfda-db]) when it has the component. Else USDA FoodData Central
+([FDC][fdc]). For compound classes, the class database named in the table. The template
+stores the URL it used in the item's `sources` entry (section 6.2).
+
+#### 6.4.3 The tag list
+
+34 tags: 8 groups and 26 tags under them. TW names use the TFDA database term where one
+exists (shown in brackets); "no TFDA term" means the TFDA database does not list that
+component, and the TW name is the common term, for the owner to check. "Group" means the
+template puts no item on that tag directly: it only holds child tags.
+
+Standard ids: the INFOODS tagname ([FAO INFOODS, parts 1 to 5][infoods-p2]) and the FDC
+nutrient id (the `nutrient.id` of the FDC API, for example 1079 for fibre). Ids marked † are
+from the newer INFOODS list (after 2010); they were read in a third-party copy of that list
+([infoods/tagnames][infoods-gh]) because the FAO tagnames page returned 404 on 2026-12-10.
+The plan must check them.
+
+| Tag (EN) | TW | Definition | Standard id | Inclusion rule (per 100 g solid / 100 mL liquid, as sold) | Rule source | Data source |
+|---|---|---|---|---|---|---|
+| **Fatty acids** | 脂肪酸 | group | – | group | – | – |
+| › Omega-3 fatty acids | Omega-3 脂肪酸 | the n-3 polyunsaturated fatty acids | INFOODS `FAPUN3` | the ALA rule OR the EPA and DHA rule below (the EU "source of omega-3") | [EU claims][eu-claims] | [TFDA][tfda-db], [FDC][fdc] |
+| › › ALA (alpha-linolenic acid) | α-次亞麻油酸 (TFDA: 次亞麻油酸(18:3), all 18:3) | the plant omega-3, 18:3 n-3 | `F18D3CN3`; FDC 1404 | at least 0.3 g ALA per 100 g AND per 100 kcal | [EU claims][eu-claims] | [FDC][fdc] (1404 is n-3 only; TFDA's 18:3 also counts n-6 isomers) |
+| › › EPA and DHA | EPA 與 DHA (TFDA: 廿碳五烯酸(20:5), 廿二碳六烯酸(22:6)) | the marine omega-3, 20:5 n-3 and 22:6 n-3 | `F20D5N3`, `F22D6N3`; FDC 1278, 1272 | at least 40 mg of EPA + DHA per 100 g AND per 100 kcal | [EU claims][eu-claims] | [TFDA][tfda-db], [FDC][fdc] |
+| › Omega-6 fatty acids | Omega-6 脂肪酸 (TFDA: 亞麻油酸(18:2)) | the n-6 polyunsaturated fatty acids, mainly linoleic acid | `FAPUN6`, `F18D2CN6`; FDC 1316 | *proposal*: n-6 fatty acids are at least 45% of the fatty acids AND give more than 20% of the energy (the EU "high polyunsaturated fat" condition, applied to n-6). No omega-6 claim rule found in TW, EU or Codex | by analogy with [EU claims][eu-claims] | [TFDA][tfda-db], [FDC][fdc] |
+| › Omega-9 (oleic acid) | Omega-9（油酸）(TFDA: 油酸(18:1)) | oleic acid, 18:1 cis n-9, the main monounsaturated fatty acid | `F18D1CN9`; FDC 1268 (all 18:1), 1315 (18:1 cis) | *proposal*: 18:1 is at least 45% of the fatty acids AND gives more than 20% of the energy (the EU "high monounsaturated fat" condition, applied to 18:1) | by analogy with [EU claims][eu-claims] | [TFDA][tfda-db], [FDC][fdc] |
+| **Protein** | 蛋白質 | protein (also a tag: an item gets it when the rule holds) | `PROCNT`; FDC 1003 | at least 6 g per 100 g, or 3 g per 100 mL | [TW table 4][tw-draft] | [TFDA][tfda-db] (粗蛋白), [FDC][fdc] |
+| › Animal protein | 動物性蛋白質 | protein from meat, fish, eggs or milk | `PROTAN`† | the Protein rule holds AND the food is of animal origin | by what the food is | as Protein |
+| › Plant protein | 植物性蛋白質 | protein from plants (beans, grains, nuts) | `PROTPL`† | the Protein rule holds AND the food is of plant origin | by what the food is | as Protein |
+| **Carbohydrates** | 碳水化合物 | group | – | group | – | – |
+| › Dietary fibre | 膳食纖維 (TFDA) | carbohydrates of 3 or more sugar units, and lignin, that the small intestine does not digest (the TW legal definition) | `FIBTG`; FDC 1079 | at least 3 g per 100 g, or 1.5 g per 100 mL | [TW table 4][tw-draft]; the same 3 g as the EU "source of fibre" ([EU claims][eu-claims]) | [TFDA][tfda-db], [FDC][fdc] |
+| **Vitamins** | 維生素 | group | – | group | – | – |
+| › Vitamin A | 維生素A (TFDA: 視網醇當量(RE)) | retinol and the carotenoids the body turns into it | `VITA`; FDC 1106 (RAE) | at least 105 µg RE per 100 g, or 52.5 µg RE per 100 mL | [TW table 4][tw-draft] | [TFDA][tfda-db] (RE); FDC gives RAE, a smaller number for plant foods |
+| › Vitamin C | 維生素C (TFDA) | ascorbic acid | `VITC`; FDC 1162 | at least 15 mg per 100 g, or 7.5 mg per 100 mL | [TW table 4][tw-draft]; 15 mg also in [TW Q&A A5.24][tw-faq] | [TFDA][tfda-db], [FDC][fdc] |
+| › Vitamin E | 維生素E (TFDA: α-維生素E當量(α-TE)) | the tocopherols, counted as alpha-tocopherol | `VITE`, `TOCPHA`; FDC 1109 | at least 1.95 mg α-TE per 100 g, or 0.98 mg per 100 mL | [TW table 4][tw-draft] | [TFDA][tfda-db], [FDC][fdc] |
+| **Minerals** | 礦物質 | group | – | group | – | – |
+| › Calcium | 鈣 (TFDA) | calcium | `CA`; FDC 1087 | at least 180 mg per 100 g, or 90 mg per 100 mL | [TW table 4][tw-draft] | [TFDA][tfda-db], [FDC][fdc] |
+| › Iron | 鐵 (TFDA) | iron, haem and non-haem | `FE`; FDC 1089 | at least 2.25 mg per 100 g, or 1.13 mg per 100 mL | [TW table 4][tw-draft] | [TFDA][tfda-db], [FDC][fdc] |
+| **Carotenoids** | 類胡蘿蔔素 | group | `CARTOID`† | group | – | – |
+| › Beta-carotene | β-胡蘿蔔素 (TFDA) | the main provitamin A carotenoid | `CARTB`; FDC 1107 | at least 630 µg per 100 g, or 315 µg per 100 mL. Derived: the vitamin A level (105 µg RE) × 6, because 1 µg RE = 6 µg β-carotene (note 1 of the TW tables) | [TW table 4][tw-draft] | [TFDA][tfda-db], [FDC][fdc] |
+| › Lycopene | 茄紅素 (no TFDA term) | the red carotenoid of tomato | `LYCPN`; FDC 1122 | *proposal*: in the top quarter of FDC SR Legacy foods for lycopene. No legal level found; the plan computes the cut-off from FDC | no source found | [FDC][fdc] |
+| › Lutein and zeaxanthin | 葉黃素與玉米黃素 (no TFDA term) | two yellow carotenoids, reported together by FDC | `LZEA`†; FDC 1123 | *proposal*: as Lycopene | no source found | [FDC][fdc] |
+| **Polyphenols** | 多酚 (no TFDA term) | plant compounds with several phenol rings (also a tag) | `POLYPH`† | *proposal*: at least 10 mg of total polyphenols per 100 g or 100 mL. 10 mg/100 mL is the lowest value in the 100 richest of 452 foods in Phenol-Explorer ([Pérez-Jiménez 2010][pj2010]), so about the top 22% | [Pérez-Jiménez 2010][pj2010] | [Phenol-Explorer][pe] |
+| › Flavonoids | 類黃酮 (no TFDA term) | the largest polyphenol class | `FLVND`† | *proposal*: at least 10 mg of flavonoids per 100 g or 100 mL (the same bound) | as Polyphenols | [USDA flavonoid database][usda-flav], [Phenol-Explorer][pe] |
+| › › Catechins | 兒茶素 (no TFDA term) | the flavan-3-ols of tea and cocoa | `CATEC`† | *proposal*: at least 10 mg of catechins per 100 g or 100 mL | as Polyphenols | [USDA flavonoid database][usda-flav] |
+| › › Isoflavones | 異黃酮 (no TFDA term) | the flavonoids of soy | `ISOFLVON`† | *proposal*: at least 10 mg per 100 g or 100 mL | as Polyphenols | [USDA isoflavone and flavonoid data][usda-flav] |
+| › Phenolic acids | 酚酸 (no TFDA term) | for example the chlorogenic acids of coffee | `TPHAC`† | *proposal*: at least 10 mg per 100 g or 100 mL | as Polyphenols | [Phenol-Explorer][pe] |
+| › Lignans | 木酚素 (no TFDA term) | for example the lignans of flaxseed and sesame | `LIGNANS`† | *proposal*: at least 10 mg per 100 g or 100 mL | as Polyphenols | [Phenol-Explorer][pe] |
+| › Olive oil polyphenols | 橄欖油多酚 (no TFDA term) | hydroxytyrosol and its derivatives | no tagname found | at least 5 mg of hydroxytyrosol and its derivatives per 20 g of olive oil (25 mg per 100 g), the condition of the EU health claim. **Only a bottle whose label or lab sheet states it.** The template never sets it on generic "olive oil" | [EU Reg. 432/2012][eu-432], explained in [PMC6471533][pmc-hyt] | the bottle's own data |
+| **Glucosinolates** | 硫代葡萄糖苷 (no TFDA term) | the sulfur compounds of cabbage-family vegetables | no tagname found | *proposal*: the vegetable is in the USDA glucosinolate database (about 20 vegetables, 389 food descriptions). The lowest total in a review of 42 items was 20 mg per 100 g (Pe-tsai Chinese cabbage), so every listed vegetable has a real amount | no legal level found | [USDA glucosinolate database][usda-gsl], [McNaughton and Marks 2003][gsl-2003] |
+| **Biogenic amines** | 生物胺 (no TFDA term) | amines that microbes make in fermented or stored food (also a tag) | – | *proposal*: the food is in a category that EFSA ranks for histamine or tyramine (the two children) | [EFSA 2011][efsa-ba] | [EFSA 2011][efsa-ba] |
+| › Histamine | 組織胺 (no TFDA term) | the amine of fish and aged foods | `HISTN` | *proposal*: dried anchovies, fish sauce, fermented vegetables, cheese, other fish and fish products, fermented sausages (EFSA's histamine ranking, by mean content) | [EFSA 2011][efsa-ba] | [EFSA 2011][efsa-ba] |
+| › Tyramine | 酪胺 (no TFDA term) | the amine of aged cheese and cured meat | `TYRA`† | *proposal*: fermented sausages, fish sauce, cheese, fermented fish (EFSA's tyramine ranking; the list was cut off in the text read, so the plan reads the full opinion) | [EFSA 2011][efsa-ba] | [EFSA 2011][efsa-ba] |
+| **Live cultures** | 活菌 (no TFDA term) | living lactic acid bacteria or yeasts in the food when it is sold | no tagname found | the food type has a minimum count in Codex: yoghurt and other fermented milks at least 10^7 cfu/g of the starter culture ([Codex CXS 243-2003][codex-243]), AND the product is not heat-treated after fermentation | [Codex CXS 243-2003][codex-243] | the food type; the item's label |
+| **Caffeine** | 咖啡因 (no TFDA term) | caffeine | `CAFFN`; FDC 1057 | *proposal*: any amount above 0 in the data source. No "source of" level exists. For reference, the EU asks for a "High caffeine content" warning above 150 mg/L in a drink (tea and coffee drinks named as such are exempt) | [EU Reg. 1169/2011 annex III][eu-1169-3] (reference only) | [FDC][fdc] |
+
+**Not "probiotics".** The tag is "Live cultures", not "Probiotics". A probiotic is "live
+microorganisms that, when administered in adequate amounts, confer a health benefit on the
+host" ([ISAPP 2014][isapp-2014]). That needs a named strain with a shown benefit. A fermented
+food may have no live microbes when it is eaten (bread is baked), and is not a probiotic by
+itself ([ISAPP 2021][isapp-2021]). The TFDA Q&A says the same for names: "乳酸菌" is not a
+nutrient, and the product must really contain it (A2.1, [TW Q&A][tw-faq]).
+
+**Each tag's description holds its definition and rule**, in both languages, with the rule
+source URL. Tags have a description since notes PR 1, and the MCP `list_tags` tool returns
+it (section 9.5). So an agent reads the rule without a web search.
+
+#### 6.4.4 Example check
+
+Numbers per 100 g, from the sources named. "Yes" means the rule above holds.
+
+| Food | Data | Tags the rules give | Tags they do not give, and why |
 |---|---|---|---|
-| Fatty acids 脂肪酸 | Omega-3 | Omega-3 脂肪酸 | FoodData Central (18:3, 20:5, 22:6) |
-| | Omega-6 | Omega-6 脂肪酸 | FoodData Central (18:2, 20:4) |
-| | Omega-9 | Omega-9 脂肪酸 | FoodData Central (18:1, oleic acid) |
-| Proteins 蛋白質 | Animal proteins | 動物性蛋白質 | FoodData Central, TFDA |
-| | Plant-based proteins | 植物性蛋白質 | FoodData Central, TFDA |
-| Carbohydrates 碳水化合物 | Whole-food plant carbohydrates | 全食物植物性碳水 | FoodData Central |
-| | Refined carbs | 精製碳水 | FoodData Central (the food itself: white rice, white flour, sugar) |
-| | Dietary fiber (*new*) | 膳食纖維 | FoodData Central, TFDA |
-| Natural antioxidants 天然抗氧化物 | Tocopherols (Vitamin E) | 維生素 E | FoodData Central |
-| | Ascorbic acid (Vitamin C) | 維生素 C | FoodData Central, TFDA |
-| | Carotenoids | 類胡蘿蔔素 | FoodData Central |
-| | Polyphenols & flavonoids | 多酚與類黃酮 | Phenol-Explorer, FooDB |
-| (top level) | Biogenic amines | 生物胺 | FooDB, published reviews (aged cheese, fermented foods) |
-| (top level) | Live cultures (*new*) | 活性益生菌 | the food type (yogurt, kimchi, natto); Wikidata |
-| (top level) | Caffeine (*new*) | 咖啡因 | FoodData Central |
+| Olive oil | [FDC 171413][fdc-oo]: fat 100 g, fatty acids 97.29 g (SFA 13.808, MUFA 72.961, PUFA 10.523), 18:1 71.269 g, 18:2 9.762 g, 18:3 0.761 g, vitamin E 14.35 mg, 884 kcal. [TFDA 橄欖油][tfda-oo]: 油酸(18:1) 72,903 mg of 99,954 mg fatty acids, α-TE 17.11 mg. Extra virgin: total polyphenols 551.42 mg/kg = 55.1 mg/100 g; refined: 19.8 mg/100 g ([Nutrients 2017, table 1][nut-2017], adapted from Phenol-Explorer) | Omega-9: 18:1 is 73.3% of the fatty acids and 72.6% of the energy (FDC); 72.9% of the fatty acids (TFDA). Vitamin E: 14.35 mg ≥ 1.95. Polyphenols (*proposal*): 55.1 mg ≥ 10 | Omega-3: 18:3 is 0.086 g per 100 kcal, under 0.3. Omega-6: 18:2 is 10.0% of the fatty acids, under 45%. Olive oil polyphenols: only a bottle that states it. **Note:** refined olive oil (19.8 mg) also passes the 10 mg polyphenol proposal; the method of the review table is not stated |
+| Atlantic salmon, raw | [FDC 175167][fdc-salmon] (farmed): EPA 0.862 g + DHA 1.104 g = 1,966 mg; 208 kcal; protein 20.42 g; vitamin E 3.55 mg. [TFDA 大西洋鮭魚生魚片][tfda-salmon]: EPA 975 mg + DHA 1,311 mg = 2,286 mg; 222 kcal; protein 19.6 g; α-TE 2.33 mg | Omega-3, EPA and DHA: 945 mg per 100 kcal ≥ 40 (FDC). Protein, Animal protein. Vitamin E | Omega-9: MUFA is 35.2% of the fatty acids (FDC), under 45% |
+| Carrot, raw | [FDC 170393][fdc-carrot]: β-carotene 8,285 µg, vitamin A 835 µg RAE, fibre 2.8 g, lutein + zeaxanthin 256 µg. [TFDA 胡蘿蔔][tfda-carrot]: RE 1,120 µg, β-carotene 5,402 µg, fibre 2.7 g | Vitamin A: 1,120 µg RE ≥ 105. Beta-carotene: 5,402 µg ≥ 630 | Dietary fibre: 2.7 g (TFDA) and 2.8 g (FDC), under 3. Lutein and zeaxanthin: waits for the cut-off of the proposal |
+| Brown rice | Raw: [FDC 169703][fdc-rice-raw] fibre 3.6 g, protein 7.54 g; [TFDA 糙稉米(台稉71號)][tfda-rice] fibre 3.5 g, protein 9.0 g. Cooked: [FDC 169704][fdc-rice-cooked] fibre 1.6 g | As sold (raw): Dietary fibre, Protein, Plant protein | Cooked rice would get no fibre tag (1.6 g). This is why the basis is "as sold" |
+| Oats | [FDC 169705][fdc-oats]: fibre 10.6 g, protein 16.89 g, iron 4.72 mg. [TFDA 燕麥片][tfda-oats] (quick-cook): fibre 4.7 g, protein 12.3 g, iron 2.3 mg | Dietary fibre, Protein, Plant protein, Iron (both sources) | – . **Note:** the two databases differ (fibre 10.6 g against 4.7 g). Both pass. The template cites the one it used |
+| Yoghurt, plain whole milk | [FDC 171284][fdc-yogurt]: protein 3.47 g, calcium 121 mg. [TFDA 全脂凝態發酵乳][tfda-yogurt]: calcium 103 mg, protein 3.1 g | Live cultures, when not heat-treated after fermentation ([Codex][codex-243]: at least 10^7 cfu/g) | Calcium: 121 mg is under the TW 180 mg. (The EU level, 15% of 800 mg = 120 mg per 100 g, [EU Reg. 1169/2011 annex XIII][eu-1169-13], would pass it. The TW rule decides.) Protein: 3.47 g, under 6 |
+| Aged cheese (cheddar) | [FDC 173414][fdc-cheddar]: protein 22.87 g, calcium 710 mg | Protein, Animal protein, Calcium. Biogenic amines, Histamine, Tyramine (*proposal*: cheese is in both EFSA rankings) | – |
+| Green tea, brewed | [FDC 171917][fdc-tea]: caffeine 12 mg. [USDA flavonoid database, release 3, NDB 99070][usda-flav-r3]: EGCG 64.15, EGC 22.27, ECG 16.39, EC 7.36, catechin 3.28, gallocatechin 1.54 mg = 115 mg catechins | Caffeine (12 mg > 0). Polyphenols, Flavonoids, Catechins (*proposal*: 115 mg ≥ 10) | – . 12 mg per 100 g is 120 mg/L, under the EU warning level of 150 mg/L |
 
-**Inclusion rule, proposal (open question Q2).** An item gets a composition tag when a
-source shows a real amount:
+**The owner's two questions, answered by these tags.**
 
-- A compound with a daily reference value (vitamins, fiber, protein): at least 15% of the
-  Taiwan daily reference value per 100 g (or 7.5% per 100 mL for a drink). This is the
-  same level as a "source of" claim.
-- A fatty acid: the fatty acid is at least 20% of the total fat, AND the food has at least
-  3 g of fat per 100 g.
-- A compound with no reference value (polyphenols, carotenoids, biogenic amines): the food
-  is among the top quarter of foods for that compound in Phenol-Explorer, FooDB or
-  FoodData Central, or a review names it as a main source.
-- The food itself (refined carbs, live cultures): by what the food is.
+| Question | What the agent reads |
+|---|---|
+| "Is there an anti-inflammatory compound like omega-9 in olive oil, even when the label does not say so?" | The item has "Omega-9 (oleic acid)" and "Polyphenols", with the TFDA and FDC links. The agent cites them, says why the label cannot say it (6.4.1), and says that a health effect is a separate question |
+| "What is good for my digestive health among my low-stock goods?" | The low-stock items with "Dietary fibre" or "Live cultures". The agent says these are facts about content, not a medical answer |
+
+#### 6.4.5 The owner's tags, mapped
+
+The owner's 17 `composition` tags were read from the DEVELOPMENT database on 2026-12-10
+(brainstorming log). Production may differ. So this table is the DEFAULT of the replace
+step (6.4.6); the step reads the real tags when it runs.
+
+| Owner's tag | Action | New tag | Reason |
+|---|---|---|---|
+| Natural antioxidants | drop as a tag; its children move to Vitamins, Carotenoids and Polyphenols | – | "antioxidant" says what a compound does, not what it is. Its children are kept |
+| fatty acids | rename | Fatty acids 脂肪酸 (group) | same idea |
+| proteins | rename | Protein 蛋白質 | same idea, now with a rule |
+| Carbohydrates | rename | Carbohydrates 碳水化合物 (group) | same idea; as a fact on an item it says nothing, since nearly every food has carbohydrates |
+| ‼️biogenic amines | rename, keep the mark | Biogenic amines 生物胺 | a fact. The mark is the owner's judgment (see below) |
+| Omega-3 | keep | Omega-3 fatty acids | now with children ALA and EPA and DHA |
+| Omega-9 | rename | Omega-9 (oleic acid) | names the compound |
+| ‼️Animal proteins | rename, keep the mark | Animal protein | a fact; the mark is judgment |
+| polyphenols & Flavonoids | merge into | Polyphenols (the template then adds Flavonoids where the data shows it) | flavonoids are one class of polyphenols, so one tag for both is not precise |
+| ‼️Omega-6 | rename, keep the mark | Omega-6 fatty acids | a fact; the mark is judgment |
+| Plant-based Proteins | rename | Plant protein | same idea |
+| Tocopherols (Vitamin E) | rename | Vitamin E | the TFDA and label term |
+| Ascorbic Acid (Vitamin C) | rename | Vitamin C | the TFDA and label term |
+| Carotenoids | keep | Carotenoids (group) | now with children |
+| Whole-Food Plant Carbohydrates | move to a personal tag type | – (Dietary fibre is the nearest fact) | a judgment about how a food is made, not a component |
+| ‼️Refined Carbs | move to a personal tag type | – (no component fact replaces it) | a judgment, not a component |
+| TEST | ignore | – | a test row |
+
+**Where the owner's judgment lives.** Nothing is deleted silently. Three options, the
+person picks in the preview:
+
+| Option | How | Default for |
+|---|---|---|
+| Keep the mark in the name | "‼️Omega-6 fatty acids". The match rule ignores a leading emoji (section 6.5), so the template still matches it | the three `‼️` fact tags |
+| A personal tag type | A new type, for example "My food choices / 我的飲食選擇", with tags such as "Limit / 少吃" or the owner's own tags. The template never creates, fills or changes a tag of this type | "Whole-Food Plant Carbohydrates", "‼️Refined Carbs" |
+| The tag's description | "I want to limit this." in the household tag's description. The agent reads it through `list_tags` | – (offered) |
+
+#### 6.4.6 Adopt the template composition tags (the replace step)
+
+Phase 1, both modes, web only. A section of the "Add from template" page (section 7),
+"Composition tags: use the template list".
+
+1. **Read the household's own tags at run time.** Local: Dexie. Cloud: the `tags` and
+   `tagTypes` queries. The composition type is found by the match rule (`composition` or
+   `成分`); if none matches, the person picks the type, or a new one is made.
+2. **Build the mapping.** The template keeps a fixed alias table,
+   `COMPOSITION_ALIASES` (template tag key → match keys, for example `vitamin-e`:
+   `tocopherols (vitamin e)`, `vitamin e`, `維生素e`). Each household tag gets one action:
+   rename, merge into, keep, move to a personal type, or delete (offered only for a tag with
+   no items). A tag with no alias match defaults to "keep".
+3. **Preview.** One row per household tag: its names, its item count, the action, the new
+   EN and TW names, the new parent. The person can change each action. Template tags with no
+   household match are listed as "new". **Nothing is written before Confirm.**
+4. **Write, in this order**, so a stop halfway loses no item link:
+   1. create the missing template tags (parents first);
+   2. rename: update the household tag's names, parent and description. This changes a
+      name a person wrote, so it happens only for the rows the person left on "rename";
+   3. merge: for every item with the old tag, set `tagIds` to the list without the old tag
+      and with the new one (no duplicate); only then delete the old tag;
+   4. move to a personal type: create the type if needed, then change the tag's type.
+5. **Run it again** and it finds only the work that is left. A test runs it twice.
+
+| Mode | Writes |
+|---|---|
+| Local | `db/operations.ts`: `createTagType`, `createTag`, `updateTag` (names, parent, type, description), `updateItem` (`tagIds`), `deleteTag` (it also removes the tag from every item) |
+| Cloud | Existing mutations only, no server change: `bulkCreateTags` for the new tags (ids made on the client, one `IMPORT` activity row); `updateTag` (`names`, `parentId`, `typeId`, `description`) per renamed or moved tag; `updateItem(id, { tagIds })` per item of a merged tag; `deleteTag` per merged tag. `bulkUpdateItems` has no `tagIds` field, and `bulkUpsertItems` replaces the whole item row, so neither is used for the links |
+
+- Roles (cloud): household `owner` or `manager`. Every mutation above asks `manager`
+  (catalog writes; the import asks `manager` too). A `member` does not see the section.
+  Local: always.
+- Live updates: each mutation already publishes `CATALOG`.
+- **Not one transaction in cloud.** A failure halfway leaves both the old and the new tag on
+  the items of a merge; a second run finishes the work. A later `mergeTags(fromIds, intoId)`
+  mutation could do it in one transaction (open question Q13).
+
+Sources for section 6.4 (all read on 2026-12-10):
+
+[tw-ann]: https://www.fda.gov.tw/tc/newsContent.aspx?id=30378
+[tw-draft]: https://mohw.gov.tw/dl-84849-c1658e5a-3ef5-4deb-a70b-b1bf83714fe8.html
+[tw-faq]: https://www.fds.taichung.gov.tw/media/1219041/包裝食品營養宣稱應遵行事項問答集-113926修正.pdf
+[eu-claims]: https://food.ec.europa.eu/food-safety/labelling-and-nutrition/nutrition-and-health-claims/nutrition-claims_en
+[eu-1169-13]: https://www.legislation.gov.uk/eur/2011/1169/annex/XIII
+[eu-1169-3]: https://www.legislation.gov.uk/eur/2011/1169/annex/III
+[eu-432]: https://eur-lex.europa.eu/eli/reg/2012/432/oj
+[pmc-hyt]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6471533/
+[codex-243]: https://www.fao.org/input/download/standards/400/CXS_243e.pdf
+[isapp-2014]: https://pubmed.ncbi.nlm.nih.gov/24912386/
+[isapp-2021]: https://doi.org/10.1038/s41575-020-00390-5
+[efsa-ba]: https://www.efsa.europa.eu/en/efsajournal/pub/2393
+[infoods-p2]: https://www.fao.org/fileadmin/templates/food_composition/documents/upload/PART2.TXT
+[infoods-gh]: https://github.com/infoods/tagnames
+[tfda-db]: https://consumer.fda.gov.tw/Food/TFND.aspx?nodeID=178
+[tfda-oo]: https://consumer.fda.gov.tw/Food/tfndDetail.aspx?nodeID=178&f=0&id=1467
+[tfda-salmon]: https://consumer.fda.gov.tw/Food/tfndDetail.aspx?nodeID=178&f=0&id=1250
+[tfda-carrot]: https://consumer.fda.gov.tw/Food/tfndDetail.aspx?nodeID=178&f=0&id=440
+[tfda-rice]: https://consumer.fda.gov.tw/Food/tfndDetail.aspx?nodeID=178&f=0&id=349
+[tfda-oats]: https://consumer.fda.gov.tw/Food/tfndDetail.aspx?nodeID=178&f=0&id=48
+[tfda-yogurt]: https://consumer.fda.gov.tw/Food/tfndDetail.aspx?nodeID=178&f=0&id=1381
+[fdc]: https://fdc.nal.usda.gov/
+[fdc-oo]: https://fdc.nal.usda.gov/food-details/171413/nutrients
+[fdc-salmon]: https://fdc.nal.usda.gov/food-details/175167/nutrients
+[fdc-carrot]: https://fdc.nal.usda.gov/food-details/170393/nutrients
+[fdc-rice-raw]: https://fdc.nal.usda.gov/food-details/169703/nutrients
+[fdc-rice-cooked]: https://fdc.nal.usda.gov/food-details/169704/nutrients
+[fdc-oats]: https://fdc.nal.usda.gov/food-details/169705/nutrients
+[fdc-yogurt]: https://fdc.nal.usda.gov/food-details/171284/nutrients
+[fdc-cheddar]: https://fdc.nal.usda.gov/food-details/173414/nutrients
+[fdc-tea]: https://fdc.nal.usda.gov/food-details/171917/nutrients
+[usda-flav]: https://www.ars.usda.gov/nutrientdata/flav
+[usda-flav-r3]: https://ars.usda.gov/arsuserfiles/80400525/data/flav/flav_r03.pdf
+[usda-gsl]: https://www.ars.usda.gov/ARSUserFiles/80400535/Data/Glucosinolates/GLUCOSINOLATE_DATABASE_RELEASE_1_DOCUMENTATION.pdf
+[gsl-2003]: https://www.cambridge.org/core/product/4BD7F733AEE2CFC89DD28CD66AFAF22C
+[pe]: http://phenol-explorer.eu/
+[pj2010]: https://doi.org/10.1038/ejcn.2010.221
+[nut-2017]: https://pmc.ncbi.nlm.nih.gov/articles/PMC5691704/table/nutrients-09-01087-t001
 
 ### 6.5 Matching existing rows
 
@@ -256,8 +463,8 @@ source shows a real amount:
 3. Lower-case.
 
 A household row matches a template row when the key of ANY of its names equals the key of
-ANY template name of the same kind (item, tag, tag type, vendor). So "‼️Refined Carbs"
-matches the template tag "Refined carbs", and "household" matches "Household 家庭日用".
+ANY template name of the same kind (item, tag, tag type, vendor). So "‼️Omega-6"
+matches the template tag "Omega-6 fatty acids" through its alias "omega-6" (section 6.4.6), and "household" matches "Household 家庭日用".
 
 | Case | What happens |
 |---|---|
@@ -289,6 +496,10 @@ Nothing is created twice. A test runs "Add from template" twice and counts rows.
 4. **Preview.** Counts and lists: items new, tags matched / new (with their type),
    vendors matched / new, store links per item kind. Nothing is written before this step.
 5. **Add.** A progress bar, then a summary with links to the new rows.
+
+The same page has the section "Composition tags: use the template list" (section 6.4.6).
+It is separate from the item steps: a household can adopt the composition tags without
+adding any item.
 
 ### 7.3 Writes
 
@@ -535,7 +746,7 @@ suggestions.
 |---|---|---|
 | A | S1 server (sourceUrls column, field, mirror) | adds a field and optional inputs only |
 | B | S2 web (Dexie v25, form, backups) | needs A live on Railway |
-| C | T1 template v2 data and format; T2 "Add from template" + onboarding fix (#347); T3 "Missing names" page with template proposals | web only; T1 content after the owner's review |
+| C | T1 template v2 data and format; T2 "Add from template" + onboarding fix (#347); T3 "Missing names" page with template proposals; T4 adopt the template composition tags (section 6.4.6) | web only; T1 content after the owner's review |
 | D | M1 server: `NameSuggestion`, `nameSuggestions`, `applyNames`, `rejectNameSuggestions`, MCP tools and instructions | adds a model and fields only; the MCP changes are live at once |
 | E | M2 web: the review list in the page, live refetch, the token card text, the guide | needs D live |
 | F | S3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | at least one release after B |
@@ -552,6 +763,8 @@ suggestions.
 | A wrong composition tag reads as health advice | every tag needs a source (a test); the tags hold facts, not claims; the instructions tell the agent to cite the source |
 | Template size grows the bundle | split by area, loaded with `import()`; measure before and after |
 | Duplicate tags or vendors from "Add from template" | one match rule; a test runs the flow twice |
+| The replace step loses item links or the owner's own tags | nothing is written before Confirm; links move before the old tag is deleted; judgment tags are kept by default (section 6.4.5); a test runs it twice |
+| A composition rule that is a proposal reads as a legal fact | the table marks every proposal; each tag's description names the rule and its source |
 | Five imports for one "Add" make five activity rows and five events | acceptable now; a single mutation later if it is noisy |
 | An old bundle writes only `wikidataUrl` and drops the other links | the mirror rule replaces only the Wikidata entries |
 
@@ -566,19 +779,22 @@ suggestions.
 | `createNameSuggestions` skips `requireCatalogIds` | the test with another household's tag id (needs a fixture of TWO households) |
 | `createNameSuggestions` writes another model | the throwing-client test |
 | `suggest_names` forgets `publishHouseholdChange` | its live-publish test |
-| the match rule does not strip a leading emoji | "‼️Refined Carbs" matches "Refined carbs" |
+| the match rule does not strip a leading emoji | "‼️Omega-6" matches the alias "omega-6" |
 | "Add from template" does not check matches | running it twice creates no second row |
 | the S1 mirror writes the first URL, not the first Wikidata URL | a list with a FoodData Central link first |
 | an old-bundle write with only `wikidataUrl` replaces the whole list | a list with two kinds of link, then a `wikidataUrl`-only write |
 | a composition tag without a source | the template content test |
 | Dexie v25 does not copy `wikidataUrl` | the upgrade test with a v24 database |
+| the replace step deletes the old tag before it moves the item links | a merge test that stops after the delete call and counts the item's links |
+| the replace step writes before Confirm | a test that opens the preview, cancels, and finds the tags unchanged |
+| the composition rule uses cooked values (or per serving), not "as sold" per 100 g | the template content test with raw brown rice (fibre 3.6 g) |
 
 ### 13.2 E2E
 
 | Spec | Projects | What |
 |---|---|---|
 | `item-management.spec.ts` (update) | local, cloud | add and remove source links; read back from the backend |
-| `catalog-templates.spec.ts` (new) | local, cloud | add from template into a household with an existing "‼️Refined Carbs" tag and one vendor; check the preview; check no duplicates; read back |
+| `catalog-templates.spec.ts` (new) | local, cloud | add from template into a household with an existing "‼️Omega-6" tag and one vendor; check the preview; check no duplicates; read back. Adopt the composition tags: a household with "Tocopherols (Vitamin E)" on one item and "polyphenols & Flavonoids" on another; check the rename and the merge, and read the item links back |
 | `onboarding.spec.ts` (update) | local, cloud (joins the list after #347) | cloud onboarding reaches the server, with a backend read-back |
 | `missing-names.spec.ts` (new) | local, cloud | approve a template proposal; a member sees it read only (cloud) |
 | `mcp-suggestions.spec.ts` (new) | cloud | `suggest_names` through `/mcp` with a token, then approve in the page, live update in a second tab |
@@ -598,8 +814,8 @@ suggestions.
 | # | Question | The design's default |
 |---|---|---|
 | Q1 | Is `sourceUrls` (a plain list of URLs, the kind read from the host) the right rename of `wikidataUrl`? | yes, section 5.1 |
-| Q2 | The inclusion rule for a composition tag (15% of the daily value per 100 g; a fatty acid at least 20% of the fat; top quarter for compounds without a reference value) | section 6.4 |
-| Q3 | The composition tag tree: keep all of yours, add Dietary fiber, Live cultures and Caffeine? Any others (Calcium, Iron, Added sugar)? | section 6.4 |
+| Q2 | The inclusion rules (section 6.4.3). The TW "source of" level (表四) for the 23 claimable nutrients; the EU 1924/2006 rules for omega-3; the EU "high monounsaturated / polyunsaturated fat" conditions applied to 18:1 and to n-6 (a proposal); 10 mg per 100 g for polyphenol classes (a proposal); the EFSA categories for biogenic amines (a proposal); the top quarter of FDC for lycopene and lutein (a proposal, cut-off not computed yet). The TW numbers were read in the 2023 draft tables; the plan checks them against the final 2024-02-19 text. Also: one level only ("source of"), or a second tag for "high"? | the cited rules; one level |
+| Q3 | The tag list of section 6.4.3 (34 tags, 8 groups) and the mapping of your tags in 6.4.5. Add or remove any? ("Added sugar" is left out: Taiwan allows only "low" or "no" claims for sugar, so there is no "source of" rule) | section 6.4.3 |
 | Q4 | The store list and kinds (section 6.1). Keep 義美 (a food maker, not a store)? Add or remove stores? | section 6.1 |
 | Q5 | "Add from template": stock the new items at one location (the active one), or add them to the catalog only? | one location, the active one |
 | Q6 | Rejected suggestions: keep them 30 days so the same text is not sent again? | yes |
@@ -607,11 +823,19 @@ suggestions.
 | Q8 | Should tags (for example "Omega-9") have source links too, not only items? | not now; a tag has a description |
 | Q9 | The approve log: one activity row per approve click (`NAMES_FILLED`, with a count)? | yes |
 | Q10 | Should `suggest_names` refuse a TW text with no Chinese character (for example "Milk" as TW)? Vendor names like IKEA are the same in both | refuse only when it equals the other language's name, except vendors |
+| Q11 | The replace step: rename your matching tags to the template names by default, or keep your names and only add parents and descriptions? | rename, row by row in the preview |
+| Q12 | Your `‼️` marks: keep them in the name, move them to a personal tag type ("Limit / 少吃"), or into the tag description? | keep them in the name |
+| Q13 | Add a server mutation `mergeTags(fromIds, intoId)` so a cloud merge is one transaction? | not now; the replace step uses existing mutations and can be run again |
 
 ## 15. Known gaps
 
 - The template content cannot be checked by code beyond "every composition tag has a
   source". The owner's review is the real check.
+- Several composition rules are proposals, not law (section 6.4.3). The lycopene and lutein
+  cut-offs are not computed yet. EFSA's tyramine list was read cut off.
+- Phenol-Explorer (`phenol-explorer.eu`) could not be read directly on 2026-12-10: its TLS
+  certificate does not name that host. Its numbers here come from a review table and the
+  paper abstract. The plan must read the site, or use the USDA flavonoid database.
 - The composition tags say "contains"; they never say "how much". An agent cannot rank two
   foods by amount from the tags alone. It can follow the source links.
 - The MCP rate limit and the live event bus are per process (root `CLAUDE.md`). Nothing
