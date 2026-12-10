@@ -8,6 +8,8 @@ import {
   findNote,
   type HouseholdRow,
   type ItemQueryRow,
+  type ItemTagsAndLinks,
+  tagsAndLinks,
   type LocationRow,
   type NoteAnswer,
   type NoteQueryRow,
@@ -61,7 +63,7 @@ export interface GetCartsInput {
   vendorId?: string
 }
 
-export interface CartLine extends CartRowOrigin {
+export interface CartLine extends CartRowOrigin, ItemTagsAndLinks {
   itemId: string
   names: LocalizedNames
   /** The item's description, or null. */
@@ -114,6 +116,7 @@ export function shapeCarts(data: CartsData, input: GetCartsInput): GetCartsAnswe
         itemId: row.itemId,
         names: namesMap(item?.names),
         description: item?.description ?? null,
+        ...tagsAndLinks(item),
         quantity: row.quantity,
         unit: namesMap(item?.packageUnitNames),
         packageSize: item ? packageSize(item) : null,

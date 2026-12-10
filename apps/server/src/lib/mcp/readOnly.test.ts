@@ -39,6 +39,7 @@ vi.mock('../prisma.js', async () => {
   const { createCartFake } = await import('../../test/cartFake.js')
   const { householdMemberRow, householdRow, locationMemberRow } = await import('../../test/householdRows.js')
   const { makeStock } = await import('../../test/stockFake.js')
+  const { createNameSuggestionFake } = await import('../../test/nameSuggestionFake.js')
 
   const T = new Date('2026-11-01T00:00:00.000Z')
   const world = createHouseholdWorld()
@@ -81,12 +82,57 @@ vi.mock('../prisma.js', async () => {
         consumeAmount: 1,
         consumable: true,
         expirationMode: 'disabled',
+        // Catalog templates plan PR M1: item answers carry tags and links.
+        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
         createdAt: T,
         updatedAt: T,
       },
     ],
-    relations: (row) => ({ tags: [], vendors: itemVendors.filter((r) => r.itemId === row.id) }),
+    relations: (row) => ({
+      tags: row.id === 'milk' ? [{ itemId: 'milk', tagId: 't_dairy' }] : [],
+      vendors: itemVendors.filter((r) => r.itemId === row.id),
+    }),
   })
+  // The tag tools (catalog templates plan PR M1): one tag type, one tag with
+  // an EN name only, and a pending TW suggestion for it.
+  const tagType = createOwnedRowFake<Row>({
+    model: 'TagType',
+    scope: 'householdId',
+    rows: [{ id: 'tt_food', householdId: 'hh_a', name: 'Food', names: { en: 'Food', tw: '食物' }, color: 'blue' }],
+  })
+  const tag = createOwnedRowFake<Row>({
+    model: 'Tag',
+    scope: 'householdId',
+    rows: [{ id: 't_dairy', householdId: 'hh_a', name: 'Dairy', names: { en: 'Dairy' }, typeId: 'tt_food', parentId: null }],
+  })
+  const nutrientRows = createOwnedRowFake<Row>({ model: 'Nutrient', scope: 'householdId', rows: [] })
+  const effectRows = createOwnedRowFake<Row>({ model: 'Effect', scope: 'householdId', rows: [] })
+  const nameSuggestions = createNameSuggestionFake([
+    {
+      id: 'ns_1',
+      householdId: 'hh_a',
+      itemId: null,
+      tagId: 't_dairy',
+      tagTypeId: null,
+      vendorId: null,
+      recipeId: null,
+      shelfId: null,
+      nutrientId: null,
+      effectId: null,
+      field: 'names',
+      lang: 'tw',
+      text: '乳製品',
+      source: 'mcp',
+      suggestedById: 'user_mia',
+      state: 'pending',
+      rejectedAt: null,
+      createdAt: T,
+      updatedAt: T,
+    },
+  ])
+  // Reads with `orderBy` or `include`, which ownedRowFake refuses: an empty
+  // list is enough for these documents.
+  const emptyList = { findMany: async () => [] }
   const vendor = createOwnedRowFake<Row>({
     model: 'Vendor',
     scope: 'householdId',
@@ -113,6 +159,15 @@ vi.mock('../prisma.js', async () => {
     vendor: vendor.client,
     cart: carts.client.cart,
     cartItem: carts.client.cartItem,
+    tagType: tagType.client,
+    tag: tag.client,
+    recipe: emptyList,
+    shelf: emptyList,
+    nutrient: nutrientRows.client,
+    effect: effectRows.client,
+    referenceOverride: emptyList,
+    nutrientEffect: emptyList,
+    nameSuggestion: nameSuggestions.client,
   }
 
   // Every model: its reads pass, its writes throw. Every write method on the
@@ -160,10 +215,11 @@ afterEach(() => {
 describe('every MCP document', () => {
   it('holds query operations only', () => {
     const all = Object.entries(documents)
-    // Six documents on 2026-12-07, seven since notes PR 4; the count only
-    // proves the loop ran. The new notes document must be among them.
-    expect(all.length).toBeGreaterThanOrEqual(7)
-    expect(all.map(([name]) => name)).toContain('LOCATION_NOTES')
+    // Six documents on 2026-12-07, seven since notes PR 4, nine since catalog
+    // templates plan PR M1; the count only proves the loop ran. The new
+    // documents must be among them.
+    expect(all.length).toBeGreaterThanOrEqual(9)
+    expect(all.map(([name]) => name)).toEqual(expect.arrayContaining(['LOCATION_NOTES', 'TAGS', 'CATALOG_NAMES']))
     for (const [name, document] of all) {
       const operations = document.definitions.filter((d) => d.kind === Kind.OPERATION_DEFINITION)
       expect(operations.length, name).toBeGreaterThan(0)
@@ -208,8 +264,35 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
       { vendorId: 'v_costco' },
       (r: Record<string, unknown>) => {
         expect(JSON.stringify(r.inThisCart)).toContain('"itemId":"milk"')
+        // Tags and links (catalog templates plan PR M1), through the real
+        // `Item.tagIds` and `Item.links` resolvers.
+        expect(JSON.stringify(r.inThisCart)).toContain('"tagIds":["t_dairy"]')
+        expect(JSON.stringify(r.inThisCart)).toContain('"links":[{"url":"https://www.wikidata.org/wiki/Q8495","kind":"wikidata"}]')
         expect(r.locationNote).toMatchObject({ text: 'Fridge is broken' })
         expect(r.cartNote).toMatchObject({ text: 'Use the member card' })
+      },
+    ],
+    [
+      'list_tags',
+      {},
+      (r: Record<string, unknown>) => {
+        expect(r.tags).toEqual([
+          { id: 't_dairy', names: { en: 'Dairy' }, description: null, typeId: 'tt_food', parentId: null },
+        ])
+        expect(r.tagTypes).toEqual([{ id: 'tt_food', names: { en: 'Food', tw: '食物' }, description: null }])
+      },
+    ],
+    [
+      'list_missing_names',
+      {},
+      (r: Record<string, unknown>) => {
+        // Through the real `nameSuggestions` resolver: the pending mark.
+        // Milk's package unit has an EN name only, so its TW name is missing.
+        expect(r.missing).toEqual([
+          { kind: 'item', targetId: 'milk', field: 'packageUnitNames', lang: 'tw', names: { en: 'bottle' }, pending: false },
+          { kind: 'tag', targetId: 't_dairy', field: 'names', lang: 'tw', names: { en: 'Dairy' }, pending: true },
+        ])
+        expect(r.nextCursor).toBeNull()
       },
     ],
   ])('%s answers and writes nothing', async (name, args, check) => {

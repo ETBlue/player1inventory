@@ -178,6 +178,24 @@ export interface ItemQueryRow extends UnitFields {
   description?: string | null
   vendorIds: string[] | null
   consumeAmount: number
+  /** Optional for small test fixtures; the query selects both (catalog templates plan PR M1). */
+  tagIds?: string[] | null
+  links?: { url: string; kind: string | null }[] | null
+}
+
+/** An item's tags and links in a tool answer (catalog templates design 9.5). */
+export interface ItemTagsAndLinks {
+  tagIds: string[]
+  /** Each link with its kind (`wikidata`, `fdc`, ...), or null when the host is not known. */
+  links: { url: string; kind: string | null }[]
+}
+
+/** The tags and links of an item row; empty lists for a missing item. */
+export function tagsAndLinks(item: Pick<ItemQueryRow, 'tagIds' | 'links'> | undefined): ItemTagsAndLinks {
+  return {
+    tagIds: item?.tagIds ?? [],
+    links: (item?.links ?? []).map((link) => ({ url: link.url, kind: link.kind ?? null })),
+  }
 }
 
 /** One cart row as `documents.ts` selects it. */

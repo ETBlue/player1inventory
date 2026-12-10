@@ -71,7 +71,11 @@ function data(): ShoppingData {
       { id: 'pxmart', names: [{ lang: 'tw', value: '全聯' }] },
     ],
     items: [
-      item('milk', ['costco']),
+      // Tags and links since catalog templates plan PR M1 (design 9.5).
+      item('milk', ['costco'], {
+        tagIds: ['tag_dairy'],
+        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
+      }),
       item('eggs', []),
       item('flour', ['costco'], {
         targetUnit: 'measurement',
@@ -141,6 +145,8 @@ describe('get_shopping_needs, without vendorId', () => {
       itemId: 'milk',
       names: { en: 'Milk' },
       description: null,
+      tagIds: ['tag_dairy'],
+      links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
       status: 'below_refill',
       onHand: 0,
       refillThreshold: 1,
