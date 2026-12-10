@@ -325,6 +325,26 @@ for the people at one location, written where they act.
 | In a list | `DescriptionLine`: a muted second line under the name (`text-sm text-foreground-muted truncate`), one line, line breaks as spaces; nothing for a row with none. Locations, Vendors, Recipes, Shelves, the tag type heading in Tags, and the four Settings Items tabs (`ItemCard`'s `showDescription`) |
 | Casing | as written: no `capitalize`, also next to a capitalized name |
 
+## A links field
+
+Since catalog templates plan PR L2 (design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1), an item and a
+vendor have **Links**: a list of web addresses, in order. The field is `LinksField`
+(`components/shared/LinksField`).
+
+| Rule | What |
+|---|---|
+| Where | the Info tab of an item and of a vendor, under the description. Never in a create dialog ([A create dialog is a quick action](#a-create-dialog-is-a-quick-action)) |
+| A row | the address, a **Remove** icon button, and "Open {name}" with an external-link icon once the address is valid. It opens in a new tab |
+| The kind of an item link | read from the address: "Wikidata", "FoodData Central", "PubMed", else the host name. Nobody types a kind |
+| The kind of a vendor link | three buttons above the address, Website, Online shop, Store list ([A choice of 2 or 3 options](#a-choice-of-2-or-3-options)). A new row starts as Website |
+| Errors | under the address: not an `https://` address, or the same address twice. Save is off until it is fixed ([When Save can be pressed](#when-save-can-be-pressed)). An empty row is not an error: Save drops it |
+| A kind this app does not know | listed under **Other links**, with a line that says it is kept. It can be opened and removed, not edited. A save keeps it as it is |
+| At most 10 | **Add link** is off at 10, with a line that says so |
+| Focus | **Add link** puts the focus in the new address; after **Remove** the focus goes to **Add link** |
+| Read only | the addresses can be read, selected and opened; no Add, no Remove, the kind buttons off |
+| Saving | the page's own Save, sent only when the list changed |
+
 ## A create dialog is a quick action
 
 **A create dialog leaves out descriptions, but keeps the fundamental settings of the
