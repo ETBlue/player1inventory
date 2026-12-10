@@ -30,6 +30,7 @@ import {
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -340,7 +341,9 @@ export function ShelfSettingsPage() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1>{t('settings.shelves.label')}</h1>
+            <h1>
+              <HouseholdPageTitle current="/settings/household/shelves" />
+            </h1>
           </div>
           {canEditCatalog && (
             <Button
