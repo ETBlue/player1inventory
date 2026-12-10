@@ -175,10 +175,16 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     expect(rows).toMatchObject([
       { locationId: HOME, targetKey: 'location', text: 'Fridge is full' },
     ])
-    // And the button is filled now, and its name drops "empty"
-    expect(screen.getByRole('button', { name: 'Notes' })).toHaveAttribute(
-      'data-note-state',
-      'filled',
+    // And the button is filled now, and its name drops "empty" (queried
+    // again on each try: the notes query reads again after the save, and on
+    // a busy machine the button can still say "Notes, empty" for a moment)
+    await waitFor(
+      () =>
+        expect(screen.getByRole('button', { name: 'Notes' })).toHaveAttribute(
+          'data-note-state',
+          'filled',
+        ),
+      APP_LOAD_WAIT,
     )
   })
 
