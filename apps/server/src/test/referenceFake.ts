@@ -42,6 +42,15 @@
 //     `id`. `updatedAt` is set to now on a table that has the column
 //     (`@updatedAt`).
 //
+// ── ADDED FOR THE MERGES, THE CONVERSION AND THE IMPORTS (plan PR N1c-2) ──
+//
+//   - `createMany` on every table: one INSERT, so a taken key throws P2002
+//     and none of the batch is kept; with `skipDuplicates` that row is
+//     skipped instead.
+//   - an `ItemTag` table (`itemTag`): the primary key `(itemId, tagId)`, no
+//     `id` column, `findMany`, `createMany` (with `skipDuplicates`) and
+//     `deleteMany`. `forgetTags` and `forgetItems` are its cascades.
+//
 // ── WHAT IT DOES NOT MODEL ──
 //
 //   - `update`, `orderBy` and `include`: no code calls them. Each throws, so
@@ -305,6 +314,29 @@ function createTable<Row extends { id: string }>(
       refuseUnknownOptions(spec.model, 'create', args, ['data', 'select'])
       return applySelect(insert(args.data), args.select)
     },
+    // Plan PR N1c-2 (the tag conversion and the imports). Without
+    // `skipDuplicates` a taken key throws P2002 and NOTHING of the batch is
+    // kept, as one INSERT in Postgres. With it, a row that breaks a unique key
+    // (or the id) is skipped. A CHECK still throws.
+    createMany: async (args: { data: Data[]; skipDuplicates?: boolean }) => {
+      refuseUnknownOptions(spec.model, 'createMany', args, ['data', 'skipDuplicates'])
+      const before = [...state.rows]
+      let count = 0
+      try {
+        for (const data of args.data) {
+          try {
+            insert(data)
+            count += 1
+          } catch (err) {
+            if (!(args.skipDuplicates && err instanceof ReferenceUniqueError)) throw err
+          }
+        }
+      } catch (err) {
+        state.rows = before
+        throw err
+      }
+      return { count }
+    },
     deleteMany: async (args: { where?: Where } = {}) => {
       refuseUnknownOptions(spec.model, 'deleteMany', args, ['where'])
       const gone = new Set(selectRows(args.where))
@@ -486,16 +518,25 @@ export function createReferenceFake(options: ReferenceFakeOptions = {}) {
     },
   )
 
+  const itemTag = createItemTagTable()
+
   return {
     client: {
       referenceOverride: referenceOverride.client,
       nutrientEffect: nutrientEffect.client,
       itemNutrient: itemNutrient.client,
+      itemTag: itemTag.client,
     },
     state: {
       referenceOverrides: referenceOverride.state,
       nutrientEffects: nutrientEffect.state,
       itemNutrients: itemNutrient.state,
+      itemTags: itemTag.state,
+    },
+    /** ON DELETE CASCADE from `Tag`: its item links. */
+    forgetTags(ids: Iterable<string>) {
+      const gone = new Set(ids)
+      itemTag.state.rows = itemTag.state.rows.filter((r) => !gone.has(r.tagId))
     },
     /** ON DELETE CASCADE from `Household`: its versions and own links. */
     forgetHouseholds(ids: Iterable<string>) {
@@ -514,12 +555,78 @@ export function createReferenceFake(options: ReferenceFakeOptions = {}) {
       const gone = new Set(ids)
       nutrientEffect.forget((r) => r.effectId !== null && gone.has(r.effectId))
     },
-    /** ON DELETE CASCADE from `Item`: its item links. */
+    /** ON DELETE CASCADE from `Item`: its item links and its tag links. */
     forgetItems(ids: Iterable<string>) {
       const gone = new Set(ids)
       itemNutrient.forget((r) => gone.has(r.itemId))
+      itemTag.state.rows = itemTag.state.rows.filter((r) => !gone.has(r.itemId))
     },
   }
 }
 
 export type ReferenceFake = ReturnType<typeof createReferenceFake>
+
+export interface ItemTagRow {
+  itemId: string
+  tagId: string
+}
+
+/**
+ * `ItemTag` (plan PR N1c-2: `mergeTags` and `convertTagsToNutrients` move
+ * and delete tag links). Its primary key is `(itemId, tagId)` and it has NO
+ * `id` column, so it is not a `createTable` table: a write or a `select`
+ * that names `id` throws, as Prisma refuses an unknown field.
+ */
+function createItemTagTable() {
+  const state: { rows: ItemTagRow[] } = { rows: [] }
+  const SPEC: WhereSpec = { itemId: 'in', tagId: 'in' }
+  const COLUMNS = ['itemId', 'tagId']
+  const pick = (where: Where | undefined) => {
+    checkWhere('referenceFake(ItemTag)', where, SPEC)
+    return state.rows.filter((row) =>
+      Object.entries(where ?? {}).every(
+        ([key, filter]) => filter === undefined || matchesValue((row as unknown as Where)[key], filter),
+      ),
+    )
+  }
+  const shape = (row: ItemTagRow, select: Select): Record<string, unknown> => {
+    if (select === undefined) return { ...row }
+    const out: Record<string, unknown> = {}
+    for (const [key, on] of Object.entries(select)) {
+      if (!COLUMNS.includes(key)) throw new ReferenceFakeUnsupportedError(`select.${key} on ItemTag (it is not a column)`)
+      if (on === true) out[key] = (row as unknown as Record<string, unknown>)[key]
+    }
+    return out
+  }
+  const client = {
+    findMany: async (args: { where?: Where; select?: Select } = {}) => {
+      refuseUnknownOptions('ItemTag', 'findMany', args, ['where', 'select'])
+      return pick(args.where).map((row) => shape(row, args.select))
+    },
+    createMany: async (args: { data: Data[]; skipDuplicates?: boolean }) => {
+      refuseUnknownOptions('ItemTag', 'createMany', args, ['data', 'skipDuplicates'])
+      const added: ItemTagRow[] = []
+      for (const data of args.data) {
+        for (const key of Object.keys(data)) {
+          if (!COLUMNS.includes(key)) throw new ReferenceFakeUnsupportedError(`the column '${key}' in ItemTag.createMany`)
+        }
+        const row = { itemId: str(data, 'itemId', 'ItemTag'), tagId: str(data, 'tagId', 'ItemTag') }
+        const taken = [...state.rows, ...added].some((r) => r.itemId === row.itemId && r.tagId === row.tagId)
+        if (taken) {
+          if (args.skipDuplicates) continue
+          throw new ReferenceUniqueError('ItemTag', `itemId,tagId=${row.itemId},${row.tagId}`)
+        }
+        added.push(row)
+      }
+      state.rows.push(...added)
+      return { count: added.length }
+    },
+    deleteMany: async (args: { where?: Where } = {}) => {
+      refuseUnknownOptions('ItemTag', 'deleteMany', args, ['where'])
+      const gone = new Set(pick(args.where))
+      state.rows = state.rows.filter((row) => !gone.has(row))
+      return { count: gone.size }
+    },
+  }
+  return { state, client }
+}
