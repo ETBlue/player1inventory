@@ -2,7 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 // The notes button and panel of a location page (notes plan PR 7).
 // apps/web/src/components/notes/: NotesButton (aria-label "Notes",
-// "Notes, new", "Notes for {name}"), NotesPanel (a region named "Notes" or
+// "Notes, new", "Notes, empty", "Notes for {name}"; `data-note-state` is
+// `empty` or `filled`), NotesPanel (a region named "Notes" or
 // "Notes for {name}"), NoteCard (an <article> named by its h3 heading),
 // NoteEditor (a <textarea> labelled "Add a note" / "Edit note", the label
 // for screen readers only). The panel has no heading row and no close
@@ -10,16 +11,16 @@ import { expect, type Locator, type Page } from '@playwright/test'
 export class NotesPanel {
   constructor(readonly page: Page) {}
 
-  /** The page's notes button (the location note's button), new or not. */
+  /** The page's notes button (the location note's button), new, empty or not. */
   button(): Locator {
-    // NotesButton.tsx: aria-label notes.button / notes.buttonNew
-    return this.page.getByRole('button', { name: /^Notes(, new)?$/ })
+    // NotesButton.tsx: aria-label notes.button / notes.buttonNew / notes.buttonEmpty
+    return this.page.getByRole('button', { name: /^Notes(, new|, empty)?$/ })
   }
 
   /** A recipe card's notes button: "Notes for {name}". */
   recipeButton(name: string): Locator {
     return this.page.getByRole('button', {
-      name: new RegExp(`^Notes for ${name}(, new)?$`),
+      name: new RegExp(`^Notes for ${name}(, new|, empty)?$`),
     })
   }
 
@@ -33,7 +34,9 @@ export class NotesPanel {
     await button.click()
     const name = (await button.getAttribute('aria-label')) ?? 'Notes'
     const region = this.region(
-      name.startsWith('Notes for ') ? name.replace(/, new$/, '') : 'Notes',
+      name.startsWith('Notes for ')
+        ? name.replace(/, (new|empty)$/, '')
+        : 'Notes',
     )
     await expect(region).toBeVisible()
     return region
