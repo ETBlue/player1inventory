@@ -1140,7 +1140,12 @@
       "label": "Language",
       "description": "Choose your preferred language",
       "auto": "Auto (Browser)",
+      "autoShort": "Auto",
       "autoDetected": "Auto-detected: {{language}}",
+      "nativeNames": {
+        "en": "English",
+        "tw": "正體中文"
+      },
       "languages": {
         "en": "English",
         "tw": "Taiwanese Mandarin"
@@ -1405,7 +1410,12 @@
     "createNew": "Create new",
     "loading": "Loading households…",
     "loadError": "Could not load your households.",
-    "switchError": "Could not switch the household. Try again."
+    "switchError": "Could not switch the household. Try again.",
+    "dialogTitle": "Switch household",
+    "dialogDescription": "Choose a household, then press Switch. The page loads again in that household.",
+    "listLabel": "Your households",
+    "current": "Current",
+    "switch": "Switch"
   },
   "createHouseholdDialog": {
     "title": "Create a new household",

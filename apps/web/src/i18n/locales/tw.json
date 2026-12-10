@@ -1140,7 +1140,12 @@
       "label": "語言",
       "description": "選擇您偏好的語言",
       "auto": "自動偵測",
+      "autoShort": "自動",
       "autoDetected": "自動偵測：{{language}}",
+      "nativeNames": {
+        "en": "English",
+        "tw": "正體中文"
+      },
       "languages": {
         "en": "English",
         "tw": "正體中文"
@@ -1405,7 +1410,12 @@
     "createNew": "建立新家庭",
     "loading": "正在載入家庭…",
     "loadError": "無法載入你的家庭。",
-    "switchError": "無法切換家庭，請再試一次。"
+    "switchError": "無法切換家庭，請再試一次。",
+    "dialogTitle": "切換家庭",
+    "dialogDescription": "選一個家庭，再按「切換」。頁面會在那個家庭重新載入。",
+    "listLabel": "你的家庭",
+    "current": "目前",
+    "switch": "切換"
   },
   "createHouseholdDialog": {
     "title": "建立新家庭",

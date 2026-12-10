@@ -11,7 +11,8 @@ import {
 } from '@/generated/graphql'
 import { HouseholdSwitcher } from '.'
 
-// The REAL switcher (households H7 task L.4). It reads `data-mode` from
+// The REAL switcher (households H7 task L.4; a dialog since 2026-12-10). It
+// reads `data-mode` from
 // localStorage, so the meta sets cloud mode in `beforeEach`. `myHouseholds`
 // and `setActiveHousehold` are answered by `MockedProvider`. No story lets a
 // switch or a create finish: both end in a page load. What happens then is
@@ -61,9 +62,10 @@ function withMocks(mocks: Mocks) {
   ]
 }
 
-async function openMenu() {
+async function openDialog() {
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: /Switch to…/ }))
+  await screen.findByRole('dialog', { name: 'Switch household' })
   return user
 }
 
@@ -83,26 +85,35 @@ type Story = StoryObj<typeof HouseholdSwitcher>
 export const OneHousehold: Story = {
   decorators: withMocks([listMock([lin])]),
   play: async () => {
-    await openMenu()
-    await screen.findByRole('menuitemradio', { name: /the Lin home/ })
+    await openDialog()
+    await screen.findByRole('radio', { name: /the Lin home/ })
   },
 }
 
-/** Two households. The current one is checked. */
+/** Two households. The current one is checked, and Switch is off. */
 export const TwoHouseholds: Story = {
   decorators: withMocks([listMock([lin, chen])]),
   play: async () => {
-    await openMenu()
-    await screen.findByRole('menuitemradio', { name: /Chen flat/ })
+    await openDialog()
+    await screen.findByRole('radio', { name: /Chen flat/ })
   },
 }
 
-/** A long name wraps inside the menu instead of widening it. */
+/** Another household is picked: Switch is on. Nothing is switched yet. */
+export const OtherPicked: Story = {
+  decorators: withMocks([listMock([lin, chen])]),
+  play: async () => {
+    const user = await openDialog()
+    await user.click(await screen.findByRole('radio', { name: /Chen flat/ }))
+  },
+}
+
+/** A long name wraps inside the dialog instead of widening it. */
 export const LongName: Story = {
   decorators: withMocks([listMock([lin, long])]),
   play: async () => {
-    await openMenu()
-    await screen.findByRole('menuitemradio', { name: /Roosevelt Road/ })
+    await openDialog()
+    await screen.findByRole('radio', { name: /Roosevelt Road/ })
   },
 }
 
@@ -116,7 +127,7 @@ export const Loading: Story = {
     },
   ]),
   play: async () => {
-    await openMenu()
+    await openDialog()
     await screen.findByText('Loading households…')
   },
 }
@@ -130,12 +141,12 @@ export const LoadError: Story = {
     },
   ]),
   play: async () => {
-    await openMenu()
+    await openDialog()
     await screen.findByText('Could not load your households.')
   },
 }
 
-/** A switch is running: every row is disabled, the chosen one spins. */
+/** A switch is running: every row is off, and Switch spins. */
 export const Switching: Story = {
   decorators: withMocks([
     listMock([lin, chen]),
@@ -159,10 +170,9 @@ export const Switching: Story = {
     },
   ]),
   play: async () => {
-    const user = await openMenu()
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: /Chen flat/ }),
-    )
+    const user = await openDialog()
+    await user.click(await screen.findByRole('radio', { name: /Chen flat/ }))
+    await user.click(screen.getByRole('button', { name: 'Switch' }))
   },
 }
 
@@ -170,15 +180,13 @@ export const Switching: Story = {
 export const CreateDialogOpen: Story = {
   decorators: withMocks([listMock([lin, chen])]),
   play: async () => {
-    const user = await openMenu()
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Create new' }),
-    )
+    const user = await openDialog()
+    await user.click(await screen.findByRole('button', { name: 'Create new' }))
     await screen.findByRole('dialog', { name: 'Create a new household' })
   },
 }
 
-/** The mobile /settings accordion's card, closed. */
+/** The mobile /settings accordion's card, closed. A tap opens the dialog. */
 export const Card: Story = {
   args: { variant: 'card' },
   decorators: [
