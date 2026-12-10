@@ -8,6 +8,7 @@ import { InviteDialog } from '@/components/household/InviteDialog'
 import { InviteList } from '@/components/household/InviteList'
 import { inviteLink } from '@/components/household/inviteLink'
 import { MemberList, type MemberRow } from '@/components/household/MemberList'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import {
   SectionHeading,
@@ -230,7 +231,7 @@ export function MembersPage() {
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 ref={titleRef} tabIndex={-1} className="outline-none">
-            {t('settings.household.members.title')}
+            <HouseholdPageTitle current="/settings/household/members" />
           </h1>
         </div>
         {canManageMembers && (

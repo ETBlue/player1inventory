@@ -7,6 +7,7 @@ import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -147,7 +148,9 @@ export function LocationSettingsPage() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1 className="flex-1">{t('settings.locations.title')}</h1>
+            <h1 className="flex-1">
+              <HouseholdPageTitle current="/settings/household/locations" />
+            </h1>
             <Button
               size="icon"
               className="lg:w-auto lg:px-3"

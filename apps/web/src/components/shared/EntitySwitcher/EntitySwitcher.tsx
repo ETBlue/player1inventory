@@ -12,8 +12,19 @@ import {
 import { cn } from '@/lib/utils'
 import { type LocalizedNames, namesInclude, type TagColor } from '@/types'
 
-/** The kind of entity. It picks the texts (hint, search label, list label). */
-export type EntitySwitcherKind = 'shelf' | 'vendor' | 'recipe' | 'tag' | 'cart'
+/**
+ * The kind of row. It picks the texts (hint, search label, list label).
+ * `location` (the Settings location page) and `settingsPage` (the household
+ * settings pages, `HouseholdPageTitle`) since 2026-12-10.
+ */
+export type EntitySwitcherKind =
+  | 'shelf'
+  | 'vendor'
+  | 'recipe'
+  | 'tag'
+  | 'cart'
+  | 'location'
+  | 'settingsPage'
 
 export interface EntitySwitcherEntry {
   id: string

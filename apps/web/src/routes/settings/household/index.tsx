@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ExportCard } from '@/components/settings/ExportCard'
 import { HouseholdDangerZone } from '@/components/settings/HouseholdDangerZone'
 import { HouseholdNameCard } from '@/components/settings/HouseholdNameCard'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { ImportCard } from '@/components/settings/ImportCard'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,7 @@ function HouseholdConfig() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="lg:px-3 min-w-0 truncate">
-          {t('settings.household.general.label')}
+          <HouseholdPageTitle current="/settings/household" />
         </h1>
         <span className="h-8" />
       </Toolbar>

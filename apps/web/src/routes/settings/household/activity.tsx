@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityList } from '@/components/household/ActivityList'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
@@ -125,7 +126,7 @@ export function ActivityPage() {
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 ref={titleRef} tabIndex={-1} className="outline-none">
-            {t('settings.household.activity.title')}
+            <HouseholdPageTitle current="/settings/household/activity" />
           </h1>
         </div>
       </Toolbar>

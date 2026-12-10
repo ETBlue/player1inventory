@@ -14,6 +14,7 @@ import {
   DescriptionField,
   descriptionTooLong,
 } from '@/components/shared/DescriptionField'
+import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
@@ -30,6 +31,7 @@ import {
   useRemoveLocationRole,
   useSetLocationRole,
 } from '@/hooks/useLocationPeople'
+import { useLocationSort } from '@/hooks/useLocationSort'
 import {
   useHouseholdLocations,
   useLocations,
@@ -77,8 +79,11 @@ const ROLES: readonly LocationRole[] = ['organizer', 'participant', 'viewer']
 function LocationPeopleRoute() {
   const { mode } = useDataMode()
   const { id } = Route.useParams()
-  if (mode !== 'cloud') return <LocalLocationPage locationId={id} />
-  return <LocationPeoplePage locationId={id} />
+  // `key`: a switch from the title keeps this route mounted. Without a key,
+  // the typed name, the saved name and the people's pending state of one
+  // location would carry over to the next one.
+  if (mode !== 'cloud') return <LocalLocationPage key={id} locationId={id} />
+  return <LocationPeoplePage key={id} locationId={id} />
 }
 
 /**
@@ -214,6 +219,19 @@ function LocationPageFrame({
 
   const guard = useDetailLeaveGuard({ isDirty, goBack })
 
+  // The title switcher (owner request 2026-12-10; design guide *Patterns ›
+  // Entity Switcher*): the location pages this person can open, in the order
+  // of Settings › Locations (`useLocationSort().sorted`). The same rows the
+  // list shows as links (`canOpenLocationPage`): an owner or manager gets
+  // every location, "No access" rows too (owner decision O24-A); anyone else
+  // only the locations where they hold a role. Local mode: every location.
+  const { data: householdLocations } = useHouseholdLocations()
+  const { sorted } = useLocationSort()
+  const { canOpenLocationPage } = usePermissions()
+  const switchable = sorted(householdLocations ?? []).filter((location) =>
+    canOpenLocationPage(location.id),
+  )
+
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       <Toolbar>
@@ -232,9 +250,34 @@ function LocationPageFrame({
             {t('settings.locations.people.back')}
           </span>
         </Button>
-        {/* As stored: no `capitalize` (Name Display Convention). */}
+        {/* As stored: no `capitalize` (Name Display Convention). A switcher
+            only while the page knows the name and the location is one of
+            the switcher's rows; else plain text (the no-access screen). */}
         <h1 className="min-w-0 flex-1 truncate">
-          {baseName ?? title ?? t('settings.locations.people.unnamed')}
+          {baseName !== undefined &&
+          switchable.some((location) => location.id === locationId) ? (
+            <EntitySwitcher
+              kind="location"
+              currentId={locationId}
+              currentLabel={baseName}
+              groups={[
+                {
+                  id: 'all',
+                  entries: switchable.map((location) => ({
+                    id: location.id,
+                    label:
+                      location.id === locationId ? baseName : location.name,
+                  })),
+                },
+              ]}
+              onSelect={(nextId) =>
+                guard.switchTo(`/settings/household/locations/${nextId}`)
+              }
+              nameClassName="normal-case"
+            />
+          ) : (
+            (baseName ?? title ?? t('settings.locations.people.unnamed'))
+          )}
         </h1>
         {editable && (
           <TopBarSaveButton

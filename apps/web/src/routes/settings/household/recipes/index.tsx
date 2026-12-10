@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
 import { RecipeCard } from '@/components/recipe/RecipeCard'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -49,7 +50,9 @@ function RecipeSettings() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1>{t('settings.recipes.label')}</h1>
+          <h1>
+            <HouseholdPageTitle current="/settings/household/recipes" />
+          </h1>
         </div>
         {canEditCatalog && (
           <Button

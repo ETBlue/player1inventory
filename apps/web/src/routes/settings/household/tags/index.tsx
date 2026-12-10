@@ -27,6 +27,7 @@ import { ArrowLeft, Eye, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
@@ -585,7 +586,9 @@ export function TagSettings() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1 className="">{t('settings.tags.label')}</h1>
+          <h1 className="">
+            <HouseholdPageTitle current="/settings/household/tags" />
+          </h1>
           <div className="flex-1" />
           {canEditCatalog && (
             <Button
