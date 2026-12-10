@@ -17,6 +17,7 @@ import {
 import { namesVar, withNewNames } from '@/lib/catalogNameInput'
 import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeVendor } from '@/lib/deserialization'
+import { linksVar } from '@/lib/linkInput'
 import { type LocalizedNames, mirrorName, type Vendor } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useCloudLocationId } from './useCloudLocationId'
@@ -170,6 +171,8 @@ export function useUpdateVendor() {
       ...(updates.name !== undefined && { name: updates.name }),
       ...namesVar(newNames),
       ...descriptionVar(updates),
+      // Only when the update names a list (catalog templates plan PR L2)
+      ...linksVar(updates),
     })
     return {
       mutate: (

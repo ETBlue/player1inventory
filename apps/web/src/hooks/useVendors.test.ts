@@ -208,6 +208,75 @@ describe('useUpdateVendor (cloud mode)', () => {
       variables: { id: 'v-1', description: 'Bulk store' },
     })
   })
+
+  it('user can save vendor links in cloud mode (catalog templates plan PR L2)', async () => {
+    // Given cloud mode and Apollo mutation resolves
+    localStorage.setItem('data-mode', 'cloud')
+    mockCloudUpdateVendor.mockResolvedValue({
+      data: {
+        updateVendor: {
+          id: 'v-1',
+          name: 'Costco',
+          links: [
+            {
+              __typename: 'Link',
+              url: 'https://www.costco.com.tw/',
+              kind: 'website',
+            },
+          ],
+        },
+      },
+    })
+    mockUseGetVendorsQuery.mockReturnValue({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    })
+
+    // When the update names the links
+    const { result } = renderHook(() => useUpdateVendor(), {
+      wrapper: createWrapper(),
+    })
+    const updated = await result.current.mutateAsync({
+      id: 'v-1',
+      updates: {
+        links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+      },
+    })
+
+    // Then the links go with the update
+    expect(mockCloudUpdateVendor).toHaveBeenCalledWith({
+      variables: {
+        id: 'v-1',
+        links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+      },
+    })
+    // And the answer reads them back without `__typename`
+    expect(updated?.links).toEqual([
+      { url: 'https://www.costco.com.tw/', kind: 'website' },
+    ])
+  })
+
+  it('a rename sends no links, so the stored links stay', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    mockCloudUpdateVendor.mockResolvedValue({
+      data: { updateVendor: { id: 'v-1', name: 'Costco TW' } },
+    })
+    mockUseGetVendorsQuery.mockReturnValue({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    })
+    const { result } = renderHook(() => useUpdateVendor(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      id: 'v-1',
+      updates: { name: 'Costco TW' },
+    })
+    const variables = callArgs(mockCloudUpdateVendor.mock)[0].variables
+    expect(Object.keys(variables)).not.toContain('links')
+  })
 })
 
 // ─── useDeleteVendor ──────────────────────────────────────────────────────────

@@ -1,3 +1,7 @@
+# Links (catalog templates plan PR L2): every item selection reads `links`,
+# never the old `wikidataUrl`. `wikidataUrl` is only the server's mirror for
+# bundles from before release B, and plan PR L3 removes it from GraphQL.
+#
 # Catalog names (plan task W.4). Every selection of `name`, `packageUnit` or
 # `measurementUnit` of a catalog row also selects its map (`names`,
 # `packageUnitNames`, `measurementUnitNames`) as `{ lang value }` pairs, here
@@ -13,7 +17,10 @@ query GetItem($id: ID!) {
       lang
       value
     }
-    wikidataUrl
+    links {
+      url
+      kind
+    }
     description
     tagIds
     vendorIds
@@ -47,7 +54,10 @@ query GetItems {
       lang
       value
     }
-    wikidataUrl
+    links {
+      url
+      kind
+    }
     description
     tagIds
     vendorIds
@@ -73,7 +83,7 @@ query GetItems {
   }
 }
 
-# `wikidataUrl` and `description` are absent here on purpose, unlike in `GetItem`,
+# `links` and `description` are absent here on purpose, unlike in `GetItem`,
 # `GetItems` and `UpdateItem`. `toCreateItemInput` (hooks/useItems.ts) never
 # sends them, because no create call site supplies them — the two fields are
 # only ever typed on the Info tab of an item that already exists. So the
@@ -107,7 +117,10 @@ mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
       lang
       value
     }
-    wikidataUrl
+    links {
+      url
+      kind
+    }
     description
     tagIds
     vendorIds
@@ -170,7 +183,10 @@ mutation BulkUpdateItems($input: BulkUpdateItemsInput!) {
       lang
       value
     }
-    wikidataUrl
+    links {
+      url
+      kind
+    }
     description
     tagIds
     vendorIds
