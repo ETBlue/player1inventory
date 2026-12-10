@@ -2045,9 +2045,22 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 
 ## 15. Open questions for the owner
 
-| # | Question | Answer or default |
+Each has a recommendation. The design follows the recommendation until the owner answers.
+
+| # | Question | Recommendation |
 |---|---|---|
-| Q1 | Is `sourceUrls` the right rename of `wikidataUrl`? | **Answered:** "yes your proposal is great". Then changed for Q4: one link shape `{ url, kind? }` for every entity (section 5.1 explains why). The owner should confirm the change |
+| Q22 | Under "Inflammatory markers ↓", an item that has a lowering AND a raising nutrient: hide it by default, with a line "3 items are hidden because they also raise inflammatory markers. Show them"? (section 10.11.1) | **Yes.** It follows your rule (raising items are hidden), but the person still sees how many were hidden and can show them. The app never weighs the two sides with a count |
+| Q23 | A cloud household `member` (not an owner or manager) can reach onboarding when the household's catalog is empty. The bulk imports ask `manager`, so "Add from template" would fail. What should they see? (section 7.3.1) | Skip the template steps for them. Show "Only a household owner or manager can add items from the template." and a "Continue" button that ends onboarding |
+| Q24 | IKEA Taiwan is run by DFI Retail Group, which is itself Hong Kong based (Jardine Matheson group). Your example judges IKEA by IKEA's global headquarters, so IKEA is in. Is that right, also with a Hong Kong franchisee? (section 6.6.0) | **In**, as your example says. The rule's part 2 then reads: "judge a brand run from Hong Kong for Asia by the brand's global headquarters" |
+| Q25 | 楓康's only online ordering link is its Shopee shop. Leave its online-shop link empty? (section 6.6.0) | **Empty.** The store stays in the template; only the Shopee link is left out, under your rule for Shopee |
+| Q26 | Should recipes get links too (a recipe source page, a video), with the same link shape? (section 5.1.1) | **Yes, later**, in its own small design. Kinds `source` and `video`. Not part of these phases |
+| Q27 | A household version of a built-in nutrient or effect may replace its NAMES too? This is needed for the tag conversion's "Keep my name" (your answer Q11). (section 10.2.2) | **Yes, names only as the household's display names.** The built-in names stay in the data, and the MCP gives both |
+
+### 15.1 Answered questions
+
+| # | Question | Answer |
+|---|---|---|
+| Q1 | Is `sourceUrls` the right rename of `wikidataUrl`? Then (third round): should the link shape be more general, not limited to stores? | **Answered.** First "yes your proposal is great", then changed for Q4 to `{ url, kind? }`. Third round: yes, one general shape for every entity with links, with one kind list per entity (`LINK_KINDS`), section 5.1.1 |
 | Q2 | The rules that decide when an item gets a nutrient (official levels per 100 g as sold; yoghurt 121 mg calcium misses Taiwan's 180 mg; one level or also "high in") | **Answered:** "Can we provide the raw value and the cited limit as a suggestion, and let the user choose to accept the limit or not? The 'high in' level could also be a suggestion." → the template stores raw amounts and limits; the app suggests "contains" and "high in"; the person accepts or declines (section 10.3.5) |
 | Q3 | The list of 34 | **Answered:** "the tag list looks good". It is the initial nutrient list |
 | Q4 | The store list | **Answered:** add each store's online shop and store list; add more bakeries; leave out stores with PRC funding (Shopee). See Q17 |
@@ -2060,14 +2073,14 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | Q11 | Rename matching tags by default | **Answered:** yes, with a per-row choice and a "for all" toggle (section 10.8) |
 | Q12 | Where the `‼️` marks go | **Answered:** the effect filter replaces them; no personal tag type (section 10.1) |
 | Q13 | A `mergeTags` mutation | **Answered:** "yes, performance matters!" → `mergeTags`, `mergeNutrients`, `convertTagsToNutrients`, each one transaction |
-| Q14 | Vendor link kinds: are `website`, `online-shop` and `store-list` enough? Add `app` or a delivery page? | the three kinds |
-| Q15 | In onboarding, is the stock box on by default? | on in onboarding, off in "Add from template" |
-| Q16 | What may a household change in the template nutrients and effects: names, links, directions, evidence levels? May it delete a template link? | everything; a changed template row says so; a deleted one is not offered again |
-| Q17 | The store list (section 6.6): the kept stores, the left-out stores and the "owner decides" rows | section 6.6 |
-| Q18 | The effect list and its links (section 10.4), including the links with mixed evidence | section 10.4 |
-| Q19 | Ship the phase 3 server (release G) early, in parallel with phase 1? | no: the order of section 12 |
-| Q20 | How a raising nutrient shows under "Inflammation ↓": a second badge "↑" on the card (default), or hide such items by default? | a badge; an option hides them |
-| Q21 | Do links with `mixed` evidence count in the effect filter? | yes, with the evidence level shown in the badge popover |
+| Q14 | Vendor link kinds: are `website`, `online-shop` and `store-list` enough? | **Answered:** three are enough for now. A kind can be added later, safe for old bundles: an unknown kind shows as a plain link (section 5.1.2) |
+| Q15 | In onboarding, is the stock box on by default? Does the person already have an active location? | **Answered** from the code (section 7.3.1): local always ("My Home"); cloud usually (the first location, after the list loads), not always. The box is on by default in onboarding when an active location exists and the person may write stock there; hidden otherwise; off in "Add from template" |
+| Q16 | What may a household change in the nutrient and effect data? | **Answered:** built-in data is evidence based and never changed by a user. A household may make its own version (an override) for newer science, and restore the built-in value at any time (section 10.2) |
+| Q17 | The store list, and whether a Hong Kong owner counts | **Answered:** Hong Kong after 1997 counts as China; a company run from Hong Kong for Asia is judged by its global headquarters (IKEA). Result per store in section 6.6.0: Watsons and city'super out, IKEA and 85度C in. Chain bakeries added (section 6.5) |
+| Q18 | Is there an official name for "Inflammation markers" against "Inflammation"? | **Answered** with research (section 10.4.3): no food law names it. Recommended EN "Inflammatory markers", TW 「發炎指標」 |
+| Q19 | Ship the phase 3 server (release G) early, in parallel with phase 1? | **Answered:** yes (section 12) |
+| Q20 | How a raising nutrient shows under "Inflammation ↓" | **Answered:** raising items are hidden. Exact rule in section 10.11.1; the "both ways" case is Q22 |
+| Q21 | Do links with `mixed` evidence count in the effect filter? | **Answered:** yes, and the UI shows the evidence coverage: the level on each badge, a count per level, and a "minimum evidence" choice (section 10.11.2) |
 
 ## 16. Known gaps
 
