@@ -281,6 +281,20 @@ All six PRs are deployed (the last ones in release #476).
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.
+- **Links** (catalog templates plan PR L1, design
+  `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1 to 5.3):
+  `links` on `Item` and `Vendor`, a JSON list of `{ url, kind? }`. The rules and the kind
+  lists are in `@p1i/types` (`packages/types/src/links.ts`: `LINK_KINDS`, `linkKindOf`,
+  `linkLabel`, `checkLinks`). Every writer spreads `linksForWrite({ links }, { entity })`
+  (`apps/server/src/lib/links.ts`) next to `namesForWrite`: absent or `null` keeps, `[]`
+  clears, a broken link is `BAD_USER_INPUT` (`LINK_URL_INVALID`, `LINKS_TOO_MANY`,
+  `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
+  link needs a kind. **The item mirror:** `Item.wikidataUrl` stays for old bundles until
+  plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
+  mirror together (the first link whose kind, given or read from the host, is `wikidata`).
+  A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
+  links of the STORED list, so it must read that list first (`readStoredItemNames`,
+  `storedItemLinksOf`). Migration `20261214000000_add_links`.
 
 ## Notes (cloud)
 

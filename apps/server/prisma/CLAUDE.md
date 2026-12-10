@@ -537,6 +537,26 @@ than trusting a number here — it said **four** when there were seven.
   wrote it may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to
   the local E2E database (which every worktree shares: a worktree on an older `develop`
   gets `P2022` on `Item` reads in cloud E2E until it rebases).
+  **Twenty-four** entries since catalog templates plan PR L1, task L1.2 (2026-12-10,
+  `20261214000000_add_links`, in the `last` group too: `"links" JSONB NOT NULL DEFAULT
+  '[]'` on `"Item"` and `"Vendor"`, ONE backfill `UPDATE` that copies a non-blank
+  `"Item"."wikidataUrl"` (trimmed) as the item's one link `[{ "url": … }]`, and a guard
+  that fails when an item with a non-blank `"wikidataUrl"` still has `'[]'`). It is the
+  *constant default PLUS backfill PLUS guard* shape above: the `'[]'` default looks the
+  same as "no link", so it could hide a missed row. So the fourth `migrate deploy` now
+  applies sixteen migrations. The two `ALTER TABLE` lines equal `prisma migrate diff
+  --from-schema-datamodel <the schema before> --to-schema-datamodel prisma/schema.prisma
+  --script` (run with no database). No P2022 trap: every Prisma read of `Item` and
+  `Vendor` before the last deploy already has a `select` (added for `names`), and the
+  seed items are raw SQL. `seedItemLinks` writes four items (a URL, a URL with white
+  space around it, a blank, NULL) before the deploy; `assertItemLinks` runs seventh after
+  it: both columns `jsonb`, `NOT NULL`, default `'[]'`; none on `"ItemStock"`; the four
+  items; every `"Item"` row's list follows its `"wikidataUrl"`; every `"Vendor"` reads
+  `'[]'`; a `NULL` is refused with `23502`. The URL is NOT checked for `https` in SQL (an
+  old web form took `http://`); a later write runs `linksForWrite`. **Not yet run against
+  the test database**: the agent that wrote it may not run `migrate reset`.
+  `pnpm --filter server e2e:db:migrate` applied it to the local E2E database (real
+  Postgres, the backfill and the guard included).
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
