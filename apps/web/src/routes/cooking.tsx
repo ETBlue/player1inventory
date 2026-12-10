@@ -20,6 +20,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
+import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1001,6 +1002,20 @@ function CookingPage() {
               </Button>
             )}
           </div>
+        ) : displayRecipes.length === 0 && lowerQuery ? (
+          // A search that finds nothing says so and names the query (design
+          // guide *Patterns › Search*, *When nothing matches*)
+          <SearchNoMatch
+            query={q}
+            searchLabel={t('cookingControlBar.searchPlaceholder')}
+            onClear={() =>
+              navigate({
+                to: '/cooking',
+                replace: true,
+                search: { sort, dir, q: '', expanded },
+              })
+            }
+          />
         ) : (
           <div className="space-y-px mb-4">
             {stockedRecipes.map(renderRecipeCard)}

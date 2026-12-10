@@ -1399,6 +1399,38 @@ describe('Use (Cooking) Page', () => {
       expect(mark).toHaveClass('text-foreground-emphasized')
     })
 
+    it('user sees what a search found nothing for, and can clear it', async () => {
+      // Given one recipe, and a search for a name no recipe or item has
+      await createRecipe({ name: 'Pasta Dinner' })
+      const router = renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      const search = screen.getByRole('textbox', { name: /search recipes/i })
+      await userEvent.type(search, 'pizza ')
+
+      // Then the page says the search found nothing, and names the query
+      expect(
+        await screen.findByText('Nothing matches “pizza”'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Pasta Dinner')).not.toBeInTheDocument()
+
+      // When the user presses Clear the search
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear the search' }),
+      )
+
+      // Then the search is empty, the recipe is back, and the focus is in
+      // the search field
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ q: '' }),
+      )
+      expect(await screen.findByText('Pasta Dinner')).toBeInTheDocument()
+      expect(search).toHaveValue('')
+      expect(search).toHaveFocus()
+    })
+
     it('user sees a full-width search with a trailing space marked in the name', async () => {
       // Given a recipe whose name has the match in the middle
       await createRecipe({ name: 'Iced Milk Tea' })

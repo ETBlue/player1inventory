@@ -30,6 +30,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
+import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { CartAmountDialog } from '@/components/shopping/CartAmountDialog'
 import {
   AlertDialog,
@@ -242,6 +243,7 @@ function VendorCart() {
   )
   const {
     search,
+    setSearch,
     filterState,
     selectedRecipeIds,
     consumableFilter,
@@ -768,6 +770,15 @@ function VendorCart() {
             <EmptyState
               title={t('shopping.empty.title')}
               description={t('shopping.empty.description')}
+            />
+          ) : search.trim() ? (
+            // A search that finds nothing says so and names the query; the
+            // filter message is only for filters (design guide *Patterns ›
+            // Search*, *When nothing matches*)
+            <SearchNoMatch
+              query={search}
+              searchLabel={t('itemListToolbar.searchPlaceholder')}
+              onClear={() => setSearch('')}
             />
           ) : (
             <EmptyState

@@ -16,6 +16,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
+import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { Button } from '@/components/ui/button'
 import { useItems, useQuickUpdateSave, useStockedItems } from '@/hooks'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
@@ -80,7 +81,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const sortBy: SortField = localSortBy
   const sortDirection: SortDirection = localSortDirection
 
-  const { search, isTagsVisible } = useUrlSearchAndFilters()
+  const { search, setSearch, isTagsVisible } = useUrlSearchAndFilters()
 
   const [pendingItemIds, setPendingItemIds] = useState<Set<string>>(new Set())
   const { canEditHere } = useActiveLocationRights()
@@ -498,48 +499,37 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
               "No items are assigned to this recipe" while items ARE assigned
               and merely do not match the query. Same arrangement as
               `routes/shopping/$vendorId.tsx`. */}
-          {!hasTail && displayedItems.length === 0 && (
-            <div className="text-center py-12 text-foreground-muted">
-              {sortedItems.length > 0 ? (
-                <>
-                  <p className="font-medium">
-                    {t('pantry.detail.noMatch.title')}
-                  </p>
-                  {/* Mode-aware on `isUnsorted`, the same way the
-                      empty-group branch just below is. This component renders
-                      two pages: a real recipe, which lists the items assigned
-                      to it, and the `unsorted` ("Not added to recipe") page,
-                      which lists the items assigned to NO recipe. On the
-                      `unsorted` page "is assigned to this recipe" would be a
-                      false statement about every row, so that case gets its
-                      own key. Do not collapse this branch.
-
-                      There is no filter case to name here, unlike
-                      `ShelfDetailView`: this view passes
-                      `hideFiltersToggle={true}` on both pages, and the
-                      `displayedItems` memo returns `sortedItems` unchanged
-                      when there is no search text — so an empty displayed
-                      list with no search implies an empty source list, which
-                      takes the empty-group branch below instead. Two keys,
-                      not three. */}
-                  <p className="text-sm mt-1">
-                    {isUnsorted
-                      ? t('pantry.detail.noMatch.recipeUnsorted')
-                      : t('pantry.detail.noMatch.recipe')}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-medium">{t('pantry.detail.noItems')}</p>
-                  <p className="text-sm mt-1">
-                    {isUnsorted
-                      ? t('pantry.detail.recipe.allAssigned')
-                      : t('pantry.detail.recipe.noneAssigned')}
-                  </p>
-                </>
-              )}
-            </div>
-          )}
+          {!hasTail &&
+            displayedItems.length === 0 &&
+            (sortedItems.length > 0 ? (
+              // A search that finds nothing names the query and offers to
+              // clear it (design guide *Patterns › Search*, *When nothing
+              // matches*). The second line stays mode-aware on
+              // `isUnsorted`: on the `unsorted` page "is assigned to this
+              // recipe" would be false about every row. This view has no
+              // filter case (`hideFiltersToggle` on both pages), so a
+              // non-empty source list with an empty displayed list means a
+              // search is running.
+              <SearchNoMatch
+                query={search}
+                searchLabel={t('itemListToolbar.searchPlaceholder')}
+                onClear={() => setSearch('')}
+                description={
+                  isUnsorted
+                    ? t('pantry.detail.noMatch.recipeUnsorted')
+                    : t('pantry.detail.noMatch.recipe')
+                }
+              />
+            ) : (
+              <div className="text-center py-12 text-foreground-muted">
+                <p className="font-medium">{t('pantry.detail.noItems')}</p>
+                <p className="text-sm mt-1">
+                  {isUnsorted
+                    ? t('pantry.detail.recipe.allAssigned')
+                    : t('pantry.detail.recipe.noneAssigned')}
+                </p>
+              </div>
+            ))}
         </div>
       </div>
       {bulk.dialogOpen && (

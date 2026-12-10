@@ -16,6 +16,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
+import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems } from '@/hooks'
@@ -98,6 +99,7 @@ export function PantryListView() {
 
   const {
     search,
+    setSearch,
     filterState,
     setFilterState,
     isTagsVisible,
@@ -408,39 +410,24 @@ export function PantryListView() {
               </Button>
             )}
           </div>
+        ) : sortedItems.length === 0 && !hasTail && search.trim() ? (
+          // A search that finds nothing names the query and offers to clear
+          // it (design guide *Patterns › Search*, *When nothing matches*).
+          // It must be the SAME condition the displayed list is built from
+          // (`search.trim() ? searchedItems : filteredItems`): a live search
+          // ignores every filter, so only the search can have emptied the
+          // list. With no search, only the filters can have.
+          <SearchNoMatch
+            query={search}
+            searchLabel={t('itemListToolbar.searchPlaceholder')}
+            onClear={() => setSearch('')}
+          />
         ) : sortedItems.length === 0 && !hasTail ? (
           <div className="text-center py-12 text-foreground-muted">
-            {/* `search.trim()` picks the wording, and it has to be the SAME
-                condition the displayed list is built from — line 131 above
-                reads `search.trim() ? searchedItems : filteredItems`, so a
-                live search makes the list ignore every tag / vendor /
-                recipe filter. While a search runs, the only thing that can
-                have emptied the list is the search itself, even when
-                filters are also set; with no search, the only thing that
-                can have emptied it is the filters. Showing the filter
-                wording in both cases told a user who had applied no filter
-                to adjust filters they never set.
-
-                This page has only these two cases, where
-                `ShelfDetailView` has three: the wording there also depends
-                on which page the component is rendering (a real shelf, or
-                the `unsorted` page), and this component renders one page
-                only. */}
-            {search.trim() ? (
-              <>
-                <p>{t('pantry.emptySearch.title')}</p>
-                <p className="text-sm mt-1">
-                  {t('pantry.emptySearch.description')}
-                </p>
-              </>
-            ) : (
-              <>
-                <p>{t('pantry.emptyFiltered.title')}</p>
-                <p className="text-sm mt-1">
-                  {t('pantry.emptyFiltered.description')}
-                </p>
-              </>
-            )}
+            <p>{t('pantry.emptyFiltered.title')}</p>
+            <p className="text-sm mt-1">
+              {t('pantry.emptyFiltered.description')}
+            </p>
           </div>
         ) : (
           <div className="bg-background-base flex flex-col gap-px mb-4">
