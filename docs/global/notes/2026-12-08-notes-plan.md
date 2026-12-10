@@ -43,7 +43,7 @@ Branch of the design and this plan: `feature/notes`, on `develop` at `1d52e20b`.
 | 2 web | 5 web data | `feature/notes-5-web-data` | after release 1 is ACTIVE on Railway | release 1 deployed | ~800 | ✅ merged (#568, `1c46a378`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); Dexie **v24** |
 | 2 | 6 descriptions UI | `feature/notes-6-descriptions-ui` | after PR 5 | PR 5 | ~700 | ✅ merged (#569, `24f853f2`), deployed 2026-12-10 in release #585 (merge `33ac59c6`); no migration, no server change |
 | 2 | 7 notes UI | `feature/notes-7-notes-ui` | after PR 5 (6 and 7 may swap) | PR 5 | ~800 | ✅ merged (#570), deployed 2026-12-10 in release #585 (merge `33ac59c6`), with the follow-ups #572–#574, #577, #579–#584, #586; about 2400 lines with tests, stories and docs, over the target: not split, because the pages, the components and the checkout share one hook |
-| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed (the 7-day quiet log wait was skipped by owner decision 2026-12-10) | release 2 | ~200 | ✅ built 2026-12-10, PR #589 open into `develop`, not merged, not deployed; migration `20261213000000_drop_item_note`; `verify:migration` owed to the main session |
+| 3 server + web | 8 drop `Item.note` | `chore/notes-8-drop-item-note` | after release 2 is deployed (the 7-day quiet log wait was skipped by owner decision 2026-12-10) | release 2 | ~200 | ✅ merged (#589, E2E fix #590), deployed 2026-12-10 in release #591 (merge `9d169eda`); migration `20261213000000_drop_item_note`; `verify:migration` passed (446 checks) |
 
 **Deploy order (server first, root `CLAUDE.md`, *Workflow*):**
 
@@ -558,6 +558,8 @@ shows no `item-note-use` line for 7 days (T23). Write the dates in the PR.
 **Owner decision 2026-12-10: the 7-day wait is skipped.** The owner skipped the 7-day wait on 2026-12-10: "I'm sure no one is using item note on production". Release 2 was
 deployed on 2026-12-10 (#585, merge `33ac59c6`). PR 8 was built the same day and goes to
 `develop` only; the owner decides when it goes to `main`.
+
+**Done 2026-12-10:** `verify:migration` on the TEST database passed (owner consent; 446 checks, 0 failed; `"Item"."note"` gone, its text kept in `description`). Release #591 (merge `9d169eda`). The gate: run 1 failed 1 out-of-date cloud E2E test in `descriptions.spec.ts` (it still sent `updateItem(note:)`; fixed in #590, bug doc `docs/global/bugs/2026-12-10-bug-release3-e2e-old-note.md`); run 2 passed every step, except that `cloud-neon` could not start (the E2E server could not connect to Neon); re-run alone, 48 passed. The owner reloaded the app on every device before the release. Railway production deploy: success. Cloudflare Pages (web, design guide, Storybook): success.
 
 **Task 8.1 — the schema and the writers** ✅
 
