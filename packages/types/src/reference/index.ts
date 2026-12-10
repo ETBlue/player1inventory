@@ -5,6 +5,7 @@
 // would crowd the package's one namespace. Import it by path inside the
 // package.
 export * from './aliases'
+export * from './effective'
 export * from './effects'
 export * from './nutrientEffects'
 export * from './nutrients'
