@@ -65,9 +65,10 @@ export function useServiceWorkerUpdate(): void {
  * Calls `registration.update()` every hour and when the page becomes
  * visible. Returns a function that stops both.
  */
-export function startUpdateChecks(
-  registration: Pick<ServiceWorkerRegistration, 'update' | 'installing'>,
-): () => void {
+export function startUpdateChecks(registration: {
+  readonly installing: ServiceWorker | null
+  update: () => Promise<unknown>
+}): () => void {
   let lastCheck = Date.now()
 
   function check() {

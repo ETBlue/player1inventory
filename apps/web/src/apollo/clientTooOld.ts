@@ -80,7 +80,7 @@ export function reportClientTooOld(): void {
 
 /** What `reloadToNewVersion` uses. A test passes its own. */
 export interface ReloadDeps {
-  serviceWorker?: Pick<ServiceWorkerContainer, 'getRegistration'>
+  serviceWorker?: Pick<ServiceWorkerContainer, 'getRegistration'> | undefined
   reload: () => void
   waitMs?: number
 }
