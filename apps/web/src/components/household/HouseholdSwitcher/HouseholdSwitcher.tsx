@@ -50,6 +50,7 @@ interface HouseholdSwitcherProps {
  * |---|---|
  * | **Switch** | `useSwitchHousehold().switchTo(id)`: `setActiveHousehold`, then a page load into that household (it clears the active location and the saved cache copy) |
  * | **Create new** | closes this dialog, then opens `CreateHouseholdDialog` |
+ * | Enter on a row | the same as **Switch**, only while Switch is on |
  * | **Cancel**, Escape, × | closes it; nothing changes |
  *
  * **While a switch runs** Switch spins, every row, Create new and Cancel are
@@ -211,6 +212,15 @@ function CloudHouseholdSwitcher({ variant }: { variant: 'sidebar' | 'card' }) {
                 aria-label={t('householdSwitcher.listLabel')}
                 value={selectedId}
                 onValueChange={setPickedId}
+                // Enter on a row presses Switch, like Enter in a form field
+                // (design guide, *Patterns › Forms*, *Enter submits the
+                // form*). Only while Switch can be pressed.
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing)
+                    return
+                  event.preventDefault()
+                  void confirmSwitch()
+                }}
                 disabled={isPending}
                 className="gap-2"
               >

@@ -121,6 +121,31 @@ describe('HouseholdSwitcher', () => {
     expect(hooks.switchTo).toHaveBeenCalledWith('hh-chen')
   })
 
+  it('user can switch with the keyboard: arrow to a row, then Enter', async () => {
+    render(<HouseholdSwitcher />)
+    const { user, dialog } = await openDialog()
+    const lin = within(dialog).getByRole('radio', { name: /the Lin home/ })
+    await waitFor(() => expect(lin).toHaveFocus())
+
+    // Enter on the current household does nothing: Switch is off
+    await user.keyboard('{Enter}')
+    expect(hooks.switchTo).not.toHaveBeenCalled()
+
+    // The arrow key moves to the next row, and Space picks it. (In a
+    // browser the arrow key picks it too; jsdom does not run Radix's
+    // check-on-focus.) A pick switches nothing
+    await user.keyboard('{ArrowDown}[Space]')
+    expect(
+      within(dialog).getByRole('radio', { name: /chen flat/ }),
+    ).toBeChecked()
+    expect(hooks.switchTo).not.toHaveBeenCalled()
+
+    // Enter presses Switch
+    await user.keyboard('{Enter}')
+    expect(hooks.switchTo).toHaveBeenCalledTimes(1)
+    expect(hooks.switchTo).toHaveBeenCalledWith('hh-chen')
+  })
+
   it('user does not switch by opening the dialog or tapping a row', async () => {
     render(<HouseholdSwitcher />)
     const { user, dialog } = await openDialog()

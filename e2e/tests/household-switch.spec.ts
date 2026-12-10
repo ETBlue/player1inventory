@@ -742,7 +742,12 @@ test.describe('household switch', () => {
     // Focus starts on the checked row, the current household
     await expect(switcher.row(seed.a.name)).toBeFocused()
     await checkDialogA11y(page, '[role="dialog"]')
-    await switcher.row(seed.b.name).click()
+    // The arrow key moves the pick to B (a pick only: nothing switches)
+    await page.keyboard.press('ArrowDown')
+    await expect(switcher.row(seed.b.name)).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
     await expect(switcher.switchButton()).toBeEnabled()
     await checkDialogA11y(page, '[role="dialog"]')
     // Cancel: nothing switched, and focus is back on the trigger
