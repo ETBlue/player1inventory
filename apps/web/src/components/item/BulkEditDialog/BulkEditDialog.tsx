@@ -69,6 +69,7 @@ import {
   planRewritesMore,
   type StockSettingsValues,
 } from '@/lib/itemSettingsChange'
+import { pressOnEnter } from '@/lib/submitShortcut'
 import type { ExpirationMode, LocalizedNames, RecipeItem } from '@/types'
 import { isConsumable } from '@/types'
 
@@ -656,7 +657,13 @@ export function BulkEditDialog({
             <DialogTitle>{t('pantry.bulkEdit.title', { count })}</DialogTitle>
           </DialogHeader>
 
-          <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-6">
+          {/* Enter in a field presses Update (design guide, *Patterns ›
+            Forms*, *Enter submits the form*). Update opens the confirm;
+            Enter never applies the confirm itself. */}
+          <DialogMain
+            className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-6"
+            onKeyDown={pressOnEnter(updateButtonRef)}
+          >
             <section className="space-y-3">
               {/* The first heading of the dialog: no line above it */}
               <SectionHeading lineAbove={false}>

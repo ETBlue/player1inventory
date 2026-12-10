@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, RefObject } from 'react'
 
 /**
  * Enter submits a form (design guide, *Patterns › Forms*, *Enter submits
@@ -14,9 +14,9 @@ import type { KeyboardEvent } from 'react'
  * IME's and never submits.
  *
  * A real `<form>` with a `type="submit"` button already submits on Enter in
- * an `input`. These helpers cover the rest: a textarea
- * (`submitOnModEnter`, `submitFormLikeEnter`) and a dialog with no `<form>`
- * (`submitOnEnter` on its body).
+ * an `input`. These helpers cover the rest: a textarea (`isSubmitShortcut`,
+ * `submitFormLikeEnter`) and a dialog with no `<form>` (`pressOnEnter` on
+ * its body).
  */
 
 /** The value of `aria-keyshortcuts` on a textarea that submits. */
@@ -98,36 +98,24 @@ export function submitFormLikeEnter(form: HTMLFormElement | null): boolean {
 }
 
 /**
- * The `onKeyDown` of a textarea: Ctrl+Enter or ⌘+Enter calls `submit`.
- * Enter alone and Shift+Enter stay a new line. With `disabled` (the primary
- * button is off) the key does nothing.
- */
-export function submitOnModEnter(
-  submit: () => void,
-  { disabled = false }: { disabled?: boolean | undefined } = {},
-) {
-  return (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!isSubmitShortcut(e)) return
-    e.preventDefault()
-    if (disabled) return
-    submit()
-  }
-}
-
-/**
  * The `onKeyDown` of a dialog body that has no `<form>` (the quick edit
- * dialog, bulk edit, Add Item). The key bubbles up from the field:
+ * dialog, bulk edit, Add Item). It presses `buttonRef`, the dialog's
+ * primary button, the way a pointer does. The key bubbles up from the field:
  *
- * - Enter in a single-line field that is not read only calls `submit`.
- * - Ctrl+Enter or ⌘+Enter in a textarea calls `submit`.
+ * - Enter in a single-line field that is not read only presses it.
+ * - Ctrl+Enter or ⌘+Enter in a textarea presses it.
  * - A key a field used for itself (`preventDefault`, for example a
  *   suggestion list that picks a row) is left alone.
- * - Nothing happens while an IME composes or while `disabled` is true.
+ * - Nothing happens while an IME composes.
+ *
+ * A pointer press first takes the focus from the field, so the field's
+ * `onBlur` settles its value (a number field rounds and clamps there). So
+ * this does the same: the field loses the focus, and one task later, after
+ * React has drawn the settled value, the button gets the focus and is
+ * clicked. A button that is off then (nothing changed, an error, a save
+ * running) is not clicked, and the focus goes back to the field.
  */
-export function submitOnEnter(
-  submit: () => void,
-  { disabled = false }: { disabled?: boolean | undefined } = {},
-) {
+export function pressOnEnter(buttonRef: RefObject<HTMLButtonElement | null>) {
   return (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Enter' || e.defaultPrevented || isComposingKey(e)) return
     const target = e.target
@@ -139,7 +127,16 @@ export function submitOnEnter(
       isSubmitShortcut(e)
     if (!fromInput && !fromTextarea) return
     e.preventDefault()
-    if (disabled) return
-    submit()
+    if (!buttonRef.current || buttonRef.current.disabled) return
+    target.blur()
+    setTimeout(() => {
+      const button = buttonRef.current
+      if (!button || button.disabled) {
+        if (target.isConnected) target.focus()
+        return
+      }
+      button.focus()
+      button.click()
+    }, 0)
   }
 }

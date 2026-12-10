@@ -1,11 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   isComposingKey,
   isSubmitShortcut,
+  pressOnEnter,
   submitFormLikeEnter,
-  submitOnEnter,
-  submitOnModEnter,
 } from './submitShortcut'
 
 // A React keyboard event is not needed for the pure checks: they read only
@@ -117,152 +117,134 @@ describe('submitFormLikeEnter', () => {
   })
 })
 
-describe('submitOnModEnter (a textarea)', () => {
-  function Note({
-    onSubmit,
-    disabled,
-  }: {
-    onSubmit: () => void
-    disabled?: boolean
-  }) {
-    return (
-      <textarea
-        aria-label="note"
-        onKeyDown={submitOnModEnter(onSubmit, { disabled })}
-      />
-    )
-  }
-
-  it('user can submit with Ctrl+Enter or ⌘+Enter', () => {
-    const onSubmit = vi.fn()
-    render(<Note onSubmit={onSubmit} />)
-    const field = screen.getByLabelText('note')
-    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true })
-    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
-    expect(onSubmit).toHaveBeenCalledTimes(2)
-  })
-
-  it('a plain Enter or Shift+Enter is a new line, not a submit', () => {
-    const onSubmit = vi.fn()
-    render(<Note onSubmit={onSubmit} />)
-    const field = screen.getByLabelText('note')
-    // fireEvent returns false when the default action was stopped
-    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(true)
-    expect(fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })).toBe(
-      true,
-    )
-    expect(onSubmit).not.toHaveBeenCalled()
-  })
-
-  it('an Enter while an IME composes does nothing', () => {
-    const onSubmit = vi.fn()
-    render(<Note onSubmit={onSubmit} />)
-    const field = screen.getByLabelText('note')
-    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true, isComposing: true })
-    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, keyCode: 229 })
-    expect(onSubmit).not.toHaveBeenCalled()
-  })
-
-  it('does nothing while the Save is disabled', () => {
-    const onSubmit = vi.fn()
-    render(<Note onSubmit={onSubmit} disabled />)
-    fireEvent.keyDown(screen.getByLabelText('note'), {
-      key: 'Enter',
-      ctrlKey: true,
-    })
-    expect(onSubmit).not.toHaveBeenCalled()
-  })
-})
-
-describe('submitOnEnter (a dialog body)', () => {
+describe('pressOnEnter (a dialog body with no form)', () => {
   function Body({
-    onSubmit,
-    disabled,
-    pickOnEnter,
+    onPress,
+    disabled = false,
+    pickOnEnter = false,
   }: {
-    onSubmit: () => void
+    onPress: (value: string) => void
     disabled?: boolean
     pickOnEnter?: boolean
   }) {
+    const button = useRef<HTMLButtonElement>(null)
+    // The field settles its text on blur, like the quick edit number fields
+    const [value, setValue] = useState('')
     return (
-      // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the handler only reads Enter that bubbles up from the fields inside
-      // biome-ignore lint/a11y/noStaticElementInteractions: the same handler; the fields inside are the controls
-      <div onKeyDown={submitOnEnter(onSubmit, { disabled })}>
-        <input aria-label="name" />
-        <input aria-label="amount" type="number" />
-        <input aria-label="read only" readOnly />
-        <input aria-label="check" type="checkbox" />
-        <textarea aria-label="text" />
-        <button type="button">Other</button>
-        <input
-          aria-label="combo"
-          onKeyDown={(e) => {
-            // A field with its own Enter (a suggestion pick) stops it
-            if (pickOnEnter && e.key === 'Enter') e.preventDefault()
-          }}
-        />
-      </div>
+      <>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the handler only reads Enter that bubbles up from the fields inside */}
+        {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: the same handler; the fields inside are the controls */}
+        <div onKeyDown={pressOnEnter(button)}>
+          <input
+            aria-label="name"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onBlur={() => setValue((v) => v.trim())}
+          />
+          <input aria-label="amount" type="number" />
+          <input aria-label="read only" readOnly />
+          <input aria-label="check" type="checkbox" />
+          <textarea aria-label="text" />
+          <button type="button">Other</button>
+          <input
+            aria-label="combo"
+            onKeyDown={(e) => {
+              // A field with its own Enter (a suggestion pick) stops it
+              if (pickOnEnter && e.key === 'Enter') e.preventDefault()
+            }}
+          />
+        </div>
+        <button
+          ref={button}
+          type="button"
+          disabled={disabled}
+          onClick={() => onPress(value)}
+        >
+          Save
+        </button>
+      </>
     )
   }
 
-  it('user can submit with Enter in a single-line field', () => {
-    const onSubmit = vi.fn()
-    render(<Body onSubmit={onSubmit} />)
-    fireEvent.keyDown(screen.getByLabelText('name'), { key: 'Enter' })
-    fireEvent.keyDown(screen.getByLabelText('amount'), { key: 'Enter' })
+  it('user can submit with Enter in a single-line field, with the value its blur settled', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} />)
+    const name = screen.getByLabelText('name')
+    name.focus()
+    fireEvent.change(name, { target: { value: ' Milk ' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await waitFor(() => expect(onPress).toHaveBeenCalledTimes(1))
+    // The blur trimmed the text before the button was pressed
+    expect(onPress).toHaveBeenCalledWith('Milk')
+    // And the focus is on the button, as after a pointer press
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
+  })
+
+  it('Ctrl+Enter in a single-line field and Enter in a number field submit too', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} />)
     fireEvent.keyDown(screen.getByLabelText('name'), {
       key: 'Enter',
       ctrlKey: true,
     })
-    expect(onSubmit).toHaveBeenCalledTimes(3)
+    fireEvent.keyDown(screen.getByLabelText('amount'), { key: 'Enter' })
+    await waitFor(() => expect(onPress).toHaveBeenCalledTimes(2))
   })
 
-  it('a textarea submits only with Ctrl or ⌘', () => {
-    const onSubmit = vi.fn()
-    render(<Body onSubmit={onSubmit} />)
+  it('a textarea submits only with Ctrl or ⌘', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} />)
     const text = screen.getByLabelText('text')
-    fireEvent.keyDown(text, { key: 'Enter' })
-    expect(onSubmit).not.toHaveBeenCalled()
+    // fireEvent returns false when the default action was stopped
+    expect(fireEvent.keyDown(text, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(text, { key: 'Enter', shiftKey: true })).toBe(true)
     fireEvent.keyDown(text, { key: 'Enter', metaKey: true })
-    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onPress).toHaveBeenCalledTimes(1))
   })
 
-  it('does not submit from a button, a checkbox or a read-only field', () => {
-    const onSubmit = vi.fn()
-    render(<Body onSubmit={onSubmit} />)
+  it('does not submit from a button, a checkbox or a read-only field', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} />)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Other' }), {
       key: 'Enter',
     })
     fireEvent.keyDown(screen.getByLabelText('check'), { key: 'Enter' })
     fireEvent.keyDown(screen.getByLabelText('read only'), { key: 'Enter' })
-    expect(onSubmit).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onPress).not.toHaveBeenCalled()
   })
 
-  it('leaves an Enter that a field used for itself', () => {
-    const onSubmit = vi.fn()
-    render(<Body onSubmit={onSubmit} pickOnEnter />)
+  it('leaves an Enter that a field used for itself', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} pickOnEnter />)
     fireEvent.keyDown(screen.getByLabelText('combo'), { key: 'Enter' })
-    expect(onSubmit).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onPress).not.toHaveBeenCalled()
   })
 
-  it('an Enter while an IME composes does nothing', () => {
-    const onSubmit = vi.fn()
-    render(<Body onSubmit={onSubmit} />)
-    fireEvent.keyDown(screen.getByLabelText('name'), {
+  it('an Enter while an IME composes does nothing', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} />)
+    const name = screen.getByLabelText('name')
+    fireEvent.keyDown(name, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 229 })
+    fireEvent.keyDown(screen.getByLabelText('text'), {
       key: 'Enter',
+      ctrlKey: true,
       isComposing: true,
     })
-    fireEvent.keyDown(screen.getByLabelText('name'), {
-      key: 'Enter',
-      keyCode: 229,
-    })
-    expect(onSubmit).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onPress).not.toHaveBeenCalled()
   })
 
-  it('does nothing while the primary button is disabled', () => {
-    const onSubmit = vi.fn()
-    render(<Body onSubmit={onSubmit} disabled />)
-    fireEvent.keyDown(screen.getByLabelText('name'), { key: 'Enter' })
-    expect(onSubmit).not.toHaveBeenCalled()
+  it('does nothing while the primary button is off, and the field keeps the focus', async () => {
+    const onPress = vi.fn()
+    render(<Body onPress={onPress} disabled />)
+    const name = screen.getByLabelText('name')
+    name.focus()
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onPress).not.toHaveBeenCalled()
+    expect(name).toHaveFocus()
   })
 })
