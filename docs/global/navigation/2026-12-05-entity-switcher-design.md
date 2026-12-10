@@ -171,3 +171,24 @@ Built on `feature/entity-switcher`, from `develop` at `7a05f8e3`. Not merged, no
 | 7 | the cart page state reset | built (`key={vendorId}`), but no test pins it | listed as a known gap |
 | 8 | the hint is a `hidden` span named by `aria-describedby` | the hint is the button's `title` | a `hidden` span inside the button is still part of the `h1`'s text content, so E2E `toHaveText` on the shelf view's `h1` read "Fruit ShelfSwitch to another shelf" (`shelves.spec.ts:256`). A portal to the body fixed that but broke the unmount of whole-app tests (`locationViewer.test.tsx`, "The node to be removed is not a child of this node") |
 | 9 | a Radix `Popover` with a `cmdk` list (`components/ui/command.tsx`) | the search box and the list are built on `useSuggestionCombobox` (`components/shared/SuggestionList`); `cmdk` and `command.tsx` are removed | owner decision (2026-12-05): "use SuggestionList and drop cmdk". One combobox in the app instead of two; its keys and its IME handling are already tested (and used by the unit and template lists); one new library instead of two. `SuggestionList` got four optional options (`alwaysOpen`, `initialActiveIndex`, `groupLabel`, `listClassName`); its two older users leave them out and behave as before |
+
+---
+
+## Follow-up 2026-12-10: every page with a Back button in its top bar
+
+Owner requests, 2026-12-10:
+
+- "Settings > location page: add a dropdown switcher to the top bar, like the Settings > shelf page."
+- "Settings > General / Members / …: add a dropdown switcher to the top bar page title too."
+- "Add to the design guide: for pages with a Back button in the top bar, the user should be able to quickly switch to same-level pages by clicking the page title in the top bar."
+
+What was built (branch `feature/title-switchers`):
+
+| Page | Rows | Order |
+|---|---|---|
+| Settings › a location | the location pages the person can open (`canOpenLocationPage`): owner or manager every location, "No access" too; a member only where they hold a role | Settings › Locations, in the person's Sort by |
+| Settings › General, Members, Locations, Shelves, Vendors, Recipes, Tags, Activity, on a phone | the household sidebar's pages, with its rules (no Members or Activity in local mode; Activity only with `canReadActivity`) | the sidebar's order |
+
+- The sidebar, the mobile `/settings` accordion and the title switcher read ONE list, `HOUSEHOLD_SETTINGS_PAGES` (`apps/web/src/lib/householdSettingsPages.ts`).
+- On desktop the household settings pages have no Back in their top bar, so their title stays plain text.
+- Left out, with the reason in the design guide (*Patterns › Entity Switcher*, *Pages with a Back button and no switcher*): the item page (no one list of the same level; an owner question), the onboarding steps, the join page, and the desktop user panel (its Back is in the sidebar, not a top bar).

@@ -132,7 +132,7 @@ the top bar*.
 
 | Part | What |
 |---|---|
-| top bar | Back (`settings.locations.people.back`), the stored name as the `h1` (no `capitalize`), and **Save** (`TopBarSaveButton` with no slot, `components/shared/`) |
+| top bar | Back (`settings.locations.people.back`), the stored name as the `h1` (no `capitalize`), and **Save** (`TopBarSaveButton` with no slot, `components/shared/`). Since 2026-12-10 the name is an `EntitySwitcher` (`kind="location"`, see *The title switcher* below) |
 | the field | `LocationNameField` (`components/location/LocationNameField`), the first block of the page: label `common.nameLabel`, placeholder `settings.locations.namePlaceholder`. It is the only input of its `<form>`, so Enter saves |
 | Save off | while the TRIMMED name equals the stored name, while the field is empty (it shows `validation.required` under it, named by `aria-describedby`), and while a save runs (a spinner) |
 | Save | `useUpdateLocation().mutateAsync({ id, updates: { name: trimmed } })`. Then the page stays. The heading shows the new name at once (`savedName`, kept until the list read again holds it). A failure: `showSaveError` (the usual toast; none offline), and the field keeps what was typed |
@@ -252,3 +252,22 @@ there was one). The Locations list shows it as a muted line under the name (and 
 the drag overlay). Tests: `$id.test.tsx` (*description (local mode)*), `$id.cloud.test.tsx`
 (*description (cloud)*: the organizer sends it with the name, a rename alone sends none, a
 participant reads it), `$id.stories.test.tsx` (`ParticipantView`).
+
+### The title switcher (since 2026-12-10)
+
+Owner request 2026-12-10: "Settings > location page: add a dropdown switcher to the top
+bar, like the Settings > shelf page." The rule is in the design guide, *Patterns › Entity
+Switcher*.
+
+| Part | What |
+|---|---|
+| rows | the location pages the person can open from Settings › Locations: `useHouseholdLocations()` sorted by `useLocationSort().sorted`, kept where `usePermissions().canOpenLocationPage(id)`. A household owner or manager gets every location, "No access" ones too (O24-A); a household `member` only the locations where they hold a role. Local mode: every location |
+| names | as stored (`normal-case`). The current row shows the page's own name (`savedName` after a save) |
+| plain title | while the name is not known, and when the location is not one of the rows (the no-access screen) |
+| a pick | `useDetailLeaveGuard().switchTo`: with an unsaved name or description the **Unsaved changes** dialog asks first; the switch replaces the history entry, so Back still goes to the list |
+| state | `LocationPeopleRoute` keys `LocalLocationPage` and `LocationPeoplePage` by the id, so the typed name, the saved name and the people's pending state start clean on the next location |
+
+Tests: `titleSwitcher.test.tsx` (local: order, the check mark, the switch and Back, the
+unsaved dialog and the clean field), `$id.cloud.test.tsx` (*title switcher*: an owner with
+No access sees every location, a member only theirs, the no-access screen has no switcher).
+E2E: `e2e/tests/entity-switcher.spec.ts` (local and cloud, with axe scans light and dark).
