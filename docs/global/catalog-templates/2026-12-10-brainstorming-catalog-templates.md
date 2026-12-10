@@ -162,6 +162,55 @@ links), Q27 (names in a household version).
 | A separate section also in grouped lists | It would pull items out of their shelf or vendor group |
 | A collapsed section, closed by default | Too close to hidden |
 
+## Fifth request: emergency supplies (防災物資) (2026-12-10)
+
+**The request** (owner's words): "feature request related to the catalog template: there's
+another scenario when preparing for EDC / bail out bag or home emergency supplies in case a
+natural disaster (typhoon, lost of power, flood, fire... etc.) or a war occurs. would you
+search on the internet for the 防災物資 recommendation for Taiwanese? I remember our
+government has provided a website, and other 民防 related organizations like 黑熊學院 also
+provide some checklist. it would be great to have those 防災物資 in our template"
+
+Design: [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md).
+
+**What the research found** (2026-12-10):
+
+| Source | Found |
+|---|---|
+| 國防部全民防衛動員署, 《臺灣全民安全指引》, https://prepare.mnd.gov.tw | Two official checklists, on the web and in a printable PDF: 日常居家儲備 (household, at least 7 days, water at least 3 L per person per day) and 緊急避難包 (per person, at least 1 to 3 days, water 2 × 600 mL). Check every 6 months. The zh page says keep disaster supplies apart from daily ones; the English guide says "rolling stockpile" |
+| 內政部消防署 | The 「緊急避難包必需品」 text and poster, read on a 新北市林口區公所 copy: 3 days of food, 3 L of water per person, 5 groups plus shoes, check at least every 6 months. Not found on nfa.gov.tw itself |
+| 黑熊學院 (Kuma Academy) | No free checklist found (its site gave no text to a fetch). Only a paid kit, 「防災必BEAR盒 LIGHT版」, NT$1,380, 11 items, read through a news report (NOWnews, 2025-06-17) |
+| 壯闊台灣 (Forward Alliance) | No list found |
+| Ready.gov (foreign) | Basic kit and additional items; 1 gallon per person per day |
+| 農林水産省 (Japan, foreign) | The stock guide (2019-03) exists; its chapters gave HTTP 403, so not used |
+
+A news report (TVBS, 2025-11-28) said "2 L per person per day" for the guide; the guide's own
+page says 3 L. The addendum uses 3 L.
+
+**Result:** 98 rows in 10 groups (88 new, 10 already in the template), each with its sources,
+packs, sourced amounts, whether it expires and whether it is food.
+
+**Recommendations, for the owner (Q30 to Q41 in the addendum, section 6):**
+
+| Topic | Recommendation |
+|---|---|
+| Where the stock lives | A go bag is always its own Location. The home stockpile asks: a new location (default) or the active location |
+| How it is added | A "pack" step in Settings › Add from template: it creates the location, ticks the pack's rows, computes targets for the number of people (and days), and stocks every row at the new location |
+| Targets | Computed once from sourced amounts (water); 1 package per person for food rows with no sourced amount; tools 1 per bag, not consumable |
+| Expiry | `expirationMode: 'date'` and a 90-day warning on rows that expire; the person types the printed date per location |
+| Tags | A new category branch "Emergency supplies 防災用品" with 6 child tags for the non-food groups |
+| Plan | New format fields in T1a (task T1a.7), the rows as a T1b "emergency" batch, the pack flow as a new PR T4 after T2. No server change |
+
+**Rejected options:**
+
+| Option | Why rejected |
+|---|---|
+| Tags only, stock at the active location | A tag belongs to the item, not the place: the bag's water and the kitchen's water would be one stock row with one date |
+| One bag location for the whole household | The sources say one bag per person, carried by its owner |
+| Live scaling of targets by household size | The app has no household size. Cloud members are not all the people, and local mode has no members |
+| A new `shopping` kind for emergency goods | Today's kinds (`food`, `personal-care`, `household`) already cover every row |
+| Kuma's kit items as amounts | A news report about a product is not a recommendation with amounts |
+
 ## The owner's tags, as read on 2026-12-10
 
 > **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
