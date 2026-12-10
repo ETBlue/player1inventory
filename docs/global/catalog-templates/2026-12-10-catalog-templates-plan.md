@@ -38,7 +38,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
 | A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | 🔲 |
-| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | PR open |
+| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | PR open (#603) |
 | G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | 🔲 |
 | G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
