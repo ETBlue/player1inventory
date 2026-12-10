@@ -1,11 +1,18 @@
 import type { InMemoryCache } from '@apollo/client'
 import { gql } from '@apollo/client'
+import {
+  CLIENT_API_LEVEL,
+  CLIENT_API_LEVEL_HEADER,
+  CLOSE_CLIENT_TOO_OLD,
+} from '@p1i/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import {
   createApolloClient,
   createApolloClientForE2E,
+  onSocketClosed,
   resolveToken,
+  shouldRetrySocket,
 } from './client'
 import { CLIENT_ID } from './clientId'
 import { createCache } from './cloudCache'
@@ -19,6 +26,11 @@ import {
 // question "does the link call it" matters, so it is a spy. The rest of the
 // module (the shown household id) stays real.
 const recoverMock = vi.hoisted(() => vi.fn(async () => {}))
+// The screen and the reload are tested in `clientTooOld.test.ts`. Here only
+// "does the link call it" matters.
+const reportTooOldMock = vi.hoisted(() => vi.fn())
+vi.mock('./clientTooOld', () => ({ reportClientTooOld: reportTooOldMock }))
+
 vi.mock('./householdGuard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./householdGuard')>()
   return { ...actual, recoverFromHouseholdChange: recoverMock }
@@ -953,5 +965,131 @@ describe('both Apollo clients start the recovery on HOUSEHOLD_CHANGED (household
     } finally {
       await client.clearStore()
     }
+  })
+})
+
+describe('both Apollo clients send the client API level (client version check)', () => {
+  const LEVEL_PROBE = gql`
+    query LevelProbe {
+      levelProbe
+    }
+  `
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['production', () => createApolloClient(async () => null)],
+    ['e2e', () => createApolloClientForE2E('e2e-user')],
+  ])('%s client sends x-client-api-level on every HTTP request', async (_name, makeClient) => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ data: { levelProbe: 'ok' } }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    setOnLine(true)
+    const client = makeClient()
+    try {
+      await client.query({ query: LEVEL_PROBE, fetchPolicy: 'network-only' })
+      const call = (
+        fetchMock.mock.calls as unknown as [string, RequestInit][]
+      )[0]
+      expect(new Headers(call?.[1].headers).get(CLIENT_API_LEVEL_HEADER)).toBe(
+        String(CLIENT_API_LEVEL),
+      )
+    } finally {
+      await client.clearStore()
+    }
+  })
+})
+
+describe('both Apollo clients show the new-version screen on CLIENT_TOO_OLD', () => {
+  const REFUSED_PROBE = gql`
+    query TooOldProbe {
+      tooOldProbe
+    }
+  `
+
+  function refusingFetch(code: string) {
+    return vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: null,
+            errors: [{ message: 'too old', extensions: { code } }],
+          }),
+          { headers: { 'content-type': 'application/json' } },
+        ),
+    )
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    reportTooOldMock.mockClear()
+  })
+
+  it.each([
+    ['production', () => createApolloClient(async () => null)],
+    ['e2e', () => createApolloClientForE2E('e2e-user')],
+  ])('%s client reports a CLIENT_TOO_OLD answer, and the error still reaches the caller', async (_name, makeClient) => {
+    vi.stubGlobal('fetch', refusingFetch('CLIENT_TOO_OLD'))
+    setOnLine(true)
+    const client = makeClient()
+    try {
+      await expect(
+        client.query({ query: REFUSED_PROBE, fetchPolicy: 'network-only' }),
+      ).rejects.toThrow('too old')
+      expect(reportTooOldMock).toHaveBeenCalledTimes(1)
+    } finally {
+      await client.clearStore()
+    }
+  })
+
+  it('does not report FORBIDDEN', async () => {
+    vi.stubGlobal('fetch', refusingFetch('FORBIDDEN'))
+    setOnLine(true)
+    const client = createApolloClient(async () => null)
+    try {
+      await expect(
+        client.query({ query: REFUSED_PROBE, fetchPolicy: 'network-only' }),
+      ).rejects.toThrow('too old')
+      expect(reportTooOldMock).not.toHaveBeenCalled()
+    } finally {
+      await client.clearStore()
+    }
+  })
+})
+
+describe('the live socket and CLIENT_TOO_OLD (close code 4426)', () => {
+  afterEach(() => {
+    reportTooOldMock.mockClear()
+  })
+
+  it('does not retry a socket the server closed as too old', () => {
+    expect(
+      shouldRetrySocket({
+        code: CLOSE_CLIENT_TOO_OLD,
+        reason: 'Client too old',
+      }),
+    ).toBe(false)
+  })
+
+  it('still retries other close events, like the graphql-ws default', () => {
+    expect(shouldRetrySocket({ code: 1006, reason: '' })).toBe(true)
+    expect(shouldRetrySocket({ code: 1013, reason: 'Try again' })).toBe(true)
+  })
+
+  it('does not retry an error that is not a close event, like the default', () => {
+    expect(shouldRetrySocket(new Error('boom'))).toBe(false)
+  })
+
+  it('reports the screen only for close code 4426', () => {
+    onSocketClosed({ code: 1006, reason: '' })
+    expect(reportTooOldMock).not.toHaveBeenCalled()
+    onSocketClosed({ code: CLOSE_CLIENT_TOO_OLD, reason: 'Client too old' })
+    expect(reportTooOldMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -216,6 +216,24 @@ field or an input field, check by hand which deployed web bundle still uses it, 
 the deploy order. Dropping a field a deployed bundle still selects fails GraphQL
 validation for the whole query, so remove the web selections in an earlier release.
 
+**The client API level** (design `docs/global/pwa/2026-12-10-client-version-check-design.md`).
+The web sends `CLIENT_API_LEVEL` (`packages/types/src/clientApiLevel.ts`) on every `/graphql`
+request (header `x-client-api-level`) and socket (`connectionParams.clientApiLevel`). No
+header counts as level 0. The server refuses a level below `MIN_CLIENT_API_LEVEL`
+(`apps/server/src/lib/clientApiLevel.ts`, now `0`) with the code `CLIENT_TOO_OLD` (socket:
+close code `4426`), BEFORE it validates the query, and the web shows a full-page "Reload"
+screen. `/mcp` is not checked.
+
+- **Bump `CLIENT_API_LEVEL` by hand** in a PR that removes or changes a field, argument or
+  input field that a deployed web bundle uses.
+- **Raise `MIN_CLIENT_API_LEVEL` only in a LATER release** than the one that ships the web
+  with the new level. Before you raise it, read the hourly `client-api-level via=… level=…
+  requests=… refused=…` log lines (`lib/clientLevelLog.ts`) and check the old levels are gone.
+- Cloud E2E runs with the minimum at `1` (`E2E_MIN_CLIENT_API_LEVEL`, read only in E2E mode),
+  so a request in `e2e/` must send the level too (`makeGql` does).
+- The server's `cors()` has no fixed list of allowed headers (`lib/cors.ts`), so a new web
+  header passes the preflight of an old server. `cors.preflight.test.ts` checks it.
+
 **The `User` row (households H2).** Two writers: the Clerk webhook (`POST /webhooks/clerk`,
 `lib/clerkWebhook.ts`, Svix check with `CLERK_WEBHOOK_SIGNING_SECRET`) and the request-path
 safety net `ensureUserOrLog` (`lib/userRow.ts`).

@@ -83,8 +83,16 @@ const CLOUD_API_SERVER = {
   // throws rather than fall back to another database. `e2e/global-setup.ts`
   // asks `GET /e2e/database` which one the server really uses, and stops the
   // run when it is not the expected one or is behind the migrations.
+  //
+  // `E2E_MIN_CLIENT_API_LEVEL=1` (read only with `E2E_TEST_MODE=true`) makes
+  // this server refuse a request or socket below `CLIENT_API_LEVEL` 1 with
+  // `CLIENT_TOO_OLD` (design
+  // docs/global/pwa/2026-12-10-client-version-check-design.md, D5). So every
+  // cloud spec also proves that the web and `makeGql` send the level.
+  // Production starts at minimum 0.
   command: [
     'E2E_TEST_MODE=true',
+    'E2E_MIN_CLIENT_API_LEVEL=1',
     `E2E_DATABASE=${E2E_DATABASE}`,
     `PORT=${CLOUD_SERVER_PORT}`,
     `CLIENT_ORIGIN=${CLOUD_WEB_URL}`,
@@ -225,6 +233,10 @@ const CLOUD_SPECS = [
   // Location notes on Pantry, Shopping and Cooking, notes plan PR 7
   // (2026-12-09). Runs in local too; its dot and viewer tests are cloud only.
   '**/notes.spec.ts',
+  // The client version check (2026-12-10): the server refuses a level below
+  // E2E_MIN_CLIENT_API_LEVEL, and the page shows the new-version screen.
+  // Cloud only: local mode sends no GraphQL request.
+  '**/client-too-old.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
@@ -343,6 +355,7 @@ export default defineConfig({
         '**/access-tokens-api.spec.ts',
         '**/mcp-shopping-api.spec.ts',
         '**/account-tokens.spec.ts',
+        '**/client-too-old.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL_WEB_URL },
     },

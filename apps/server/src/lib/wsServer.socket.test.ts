@@ -236,6 +236,20 @@ describe('the WebSocket endpoint, with a real socket', () => {
     expect(verifyClerkToken).toHaveBeenCalledTimes(1)
   })
 
+  it('a socket below the minimum client level is closed with 4426 (client version check)', async () => {
+    const { url } = await start({ minClientApiLevel: 2 })
+    const c = client(
+      url,
+      { e2eUserId: 'user-a', clientId: 'tab-a', clientApiLevel: 1 },
+      // The web names 4426 in `shouldRetry`, so it does not retry.
+      { shouldRetry: (e: unknown) => (e as { code?: number }).code !== 4426 },
+    )
+    const sub = collect(c)
+
+    await vi.waitFor(() => expect(sub.errors).toHaveLength(1), { timeout: 3000 })
+    expect((sub.errors[0] as { code: number }).code).toBe(4426)
+  })
+
   it('after the age limit the graphql-ws client reconnects and subscribes again', async () => {
     const { url } = await start({ maxAgeMs: 300 })
     const closeCodes: number[] = []

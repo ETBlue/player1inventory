@@ -431,3 +431,6 @@ export * from './longText'
 // `parseNoteTarget`, `noteTargetOfCart` and `noteTargetOfGroup`, and the
 // local `LocationNote` row.
 export * from './notes'
+
+// The client version check: the level the web sends and the codes of a refusal.
+export * from './clientApiLevel'
