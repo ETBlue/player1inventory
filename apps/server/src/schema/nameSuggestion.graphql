@@ -1,0 +1,88 @@
+# Name suggestions (catalog templates design 2026-12-10, section 9; plan PR
+# M1). An AI agent sends them through the MCP tool `suggest_names`
+# (lib/nameSuggestions.ts); a household owner or manager reviews them here.
+# Only an EMPTY language is ever filled; the existing language never changes.
+
+# The kind of catalog row a name belongs to. `nutrient` and `effect` are the
+# household's OWN rows (a built-in nutrient or effect has both names in code).
+enum CatalogKind {
+  item
+  tag
+  tagType
+  vendor
+  recipe
+  shelf
+  nutrient
+  effect
+}
+
+# The name map a suggestion fills. The two unit maps are on items only.
+enum NameField {
+  names
+  packageUnitNames
+  measurementUnitNames
+}
+
+enum NameSuggestionState {
+  pending
+  rejected
+}
+
+type NameSuggestion {
+  id: ID!
+  kind: CatalogKind!
+  # The id of the item, tag, ... it is for.
+  targetId: ID!
+  field: NameField!
+  # A NAME_LANGUAGES code: en or tw.
+  lang: String!
+  text: String!
+  # mcp (an access token), or api (later).
+  source: String!
+  state: NameSuggestionState!
+  # The person whose token sent it. Null when the account row is gone.
+  suggestedBy: PersonRef
+  # ISO 8601.
+  createdAt: String!
+  # When it was rejected, ISO 8601. Null while pending.
+  rejectedAt: String
+}
+
+input NameFillInput {
+  kind: CatalogKind!
+  targetId: ID!
+  field: NameField!
+  lang: String!
+  text: String!
+  # Set when the fill comes from a stored suggestion.
+  suggestionId: ID
+}
+
+type ApplyNamesResult {
+  # How many empty languages were filled.
+  filled: Int!
+  # The fills not written, because the row is gone or the language was
+  # filled in the meantime: the `suggestionId` of each, else its `targetId`.
+  skipped: [ID!]!
+}
+
+extend type Query {
+  # Household role `member`. Rejected rows older than 30 days are never
+  # returned. A pending row whose language is filled now is hidden.
+  nameSuggestions(state: NameSuggestionState = pending): [NameSuggestion!]!
+}
+
+extend type Mutation {
+  # Household role `manager`. Fills EMPTY languages only, at most 500 per call
+  # (BAD_USER_INPUT, reason TOO_MANY_FILLS), in one transaction, and deletes
+  # the suggestion of each target, field and language it fills or skips.
+  # Records NAMES_FILLED with the count. Publishes CATALOG.
+  applyNames(fills: [NameFillInput!]!): ApplyNamesResult!
+  # Household role `manager`. Marks pending suggestions rejected; answers how
+  # many. Publishes CATALOG.
+  rejectNameSuggestions(ids: [ID!]!): Int!
+  # Household role `manager`. Makes rejected suggestions pending again; answers
+  # how many. A row whose language was filled in the meantime is deleted
+  # instead. Publishes CATALOG.
+  restoreNameSuggestions(ids: [ID!]!): Int!
+}

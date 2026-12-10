@@ -241,6 +241,14 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   convertTagsToNutrients: { kinds: ['CATALOG'] },
   bulkCreateNutrientData: { kinds: ['CATALOG'] },
   bulkUpsertNutrientData: { kinds: ['CATALOG'] },
+
+  // ── Name suggestions (catalog templates plan PR M1) ──
+  // Household-level CATALOG, after the commit; nothing when nothing changed.
+  // Tested in names-live-publish.resolver.test.ts. The MCP writer
+  // `suggest_names` is not a Mutation field; nameSuggestions.test.ts checks it.
+  applyNames: { kinds: ['CATALOG'] },
+  rejectNameSuggestions: { kinds: ['CATALOG'] },
+  restoreNameSuggestions: { kinds: ['CATALOG'] },
 }
 
 /**
