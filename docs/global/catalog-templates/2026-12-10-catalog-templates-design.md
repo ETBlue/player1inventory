@@ -28,7 +28,7 @@ food and health questions with a source.
 | household owner (new or existing household) | to add common Taiwan items and stores from a template, already linked to stores and nutrients | skip hours of typing and linking |
 | household owner | each store to carry its website, its online shop and its store list | let my AI agent check a product, find the nearest store, or compare buying online and in a store, without a web search |
 | household owner | each item to list its nutrients (成分), with the source that shows them | ask an AI agent "what is good for my digestion among the low-stock goods?" and get an answer that cites a source |
-| household owner with a health condition | to filter my items by an effect (功效), for example "Inflammation ↓", and see which items may raise it | choose what to cook, eat and buy for my own health |
+| household owner with a health condition | to filter my items by an effect (功效), for example "Inflammatory markers ↓", see how strong the evidence is, and know which items were hidden because they may raise it | choose what to cook, eat and buy for my own health |
 | household owner | to ask my AI agent for a shopping list based on one or more effects | shop for my own food choices in one step |
 | local mode user | the template, the "Missing names" page, nutrients and effects offline | use them without an account |
 | app coder (also an AI agent) | one review list that every kind of suggestion goes through, and one link shape for every entity | add the later routes (AI item creation, API key) without new tables or new fields |
@@ -65,7 +65,7 @@ food and health questions with a source.
 | 0 | Links: `Item.wikidataUrl` becomes `Item.links`; `Vendor.links` is new (section 5) | both | yes: columns, fields, inputs; later the drop |
 | 1 | Template v2 content (names, stores with links, items with store rules), "Add from template" with the stock checkbox, the "Missing names" page with template proposals (sections 6 to 8) | both | no (it uses the phase 0 fields and the existing bulk imports) |
 | 2 | MCP: tags and links in answers, `list_tags`, `list_missing_names`, `suggest_names`; the review list and the "Rejected" filter in the page (section 9) | cloud | yes |
-| 3 | Nutrients and effects: the four models, the template list, the tag conversion, the Settings pages, the item tab, the toolbar filter, the MCP tools (section 10) | both (the MCP part cloud) | yes |
+| 3 | Nutrients and effects: the built-in data, household versions and own rows, the tag conversion, the Settings pages, the item tab, the toolbar filter, the MCP tools (section 10) | both (the MCP part cloud) | yes |
 | later | AI-assisted item creation; the API-key route (section 11) | cloud | yes, own designs |
 
 **Why this order.**
@@ -867,8 +867,8 @@ item at once.
 | A new field on `Tag` (links, direction) | every tag would get fields only nutrient tags use; the filter and the MCP would need to know which tags are nutrients |
 
 **The `‼️` marks** (owner answer Q12). The owner's marks meant "this may raise
-inflammation". The effect filter now does this job for everyone, with a source: "Inflammation
-↓" lists what lowers it and marks what raises it. So no personal "My food choices" tag type
+inflammation". The effect filter now does this job for everyone, with a source:
+"Inflammatory markers ↓" lists what lowers them and hides what raises them (section 10.11). So no personal "My food choices" tag type
 is needed for the marks. The product reason, in short: the owner lives with a gut condition
 and looks for foods that lower inflammation; another person may look for another effect. The
 design does not store anything about a person's health.
@@ -1744,8 +1744,8 @@ A new tab `/items/$id/nutrients`, after Tags.
   `SuggestionList`). Each source is a link field with the rules of section 5.2. Save goes
   through `setItemNutrients` (one call for the whole list, including declined rows).
 - **Declined**: the declined suggestions, with Restore (folded by default).
-- **Effects (derived)**: one line per effect, for example "Inflammation ↓ (Omega-3 fatty
-  acids, Polyphenols)" and "Inflammation ↑ (Omega-6 fatty acids)". Each line shows the
+- **Effects (derived)**: one line per effect, for example "Inflammatory markers ↓ (EPA and
+  DHA, Polyphenols)" and "Food intolerance reactions ↑ (Histamine)". Each line shows the
   evidence level and opens the link's sources. Nothing here is editable: it is computed.
 - The caution line (section 10.12).
 
@@ -1945,8 +1945,8 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | D | M1 server: `NameSuggestion`, `nameSuggestions`, `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`, MCP `list_tags`, `list_missing_names`, `suggest_names`, the instructions | adds a model and fields only; the MCP changes are live at once |
 | E | M2 web: the review list, Waiting and Rejected, live refetch, the token card text, the guide | needs D live |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | at least one release after B |
-| G | N1 server: the four models, the GraphQL, the merges, `convertTagsToNutrients`, the two imports, the MCP tools and instructions | adds models and fields only. Can ship as early as after A (Q19) |
-| H | N2 web data and Settings pages (Dexie version, hooks, Nutrients and Effects pages, the item tab, backups, the template nutrients in "Add from template"); N3 the conversion step; N4 the effect filter | needs G live. N2 to N4 can be one release or three |
+| G | N1 server: the built-in data in `packages/types`, the five household models, the GraphQL, household versions and restore, the merges, `convertTagsToNutrients`, the two imports, the MCP tools and instructions | adds models and fields only. **Ships early, right after A, in parallel with C** (owner answer Q19) |
+| H | N2 web data and Settings pages (Dexie version, hooks, Nutrients and Effects pages, the item tab, backups, the nutrient suggestions in "Add from template"); N3 the conversion step; N4 the effect filter | needs G live, and C for the suggestions in "Add from template". N2 to N4 can be one release or three |
 | later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | after the level log shows the old levels gone |
 
 ## 13. Risks
@@ -1963,9 +1963,13 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | A store link points to a fake or unofficial page | only the brand's own domain or its official page; checked by hand; the owner reviews the list |
 | A store's ownership changes after the list is written | the list names its sources and the date read (2026-12-10); the review before each template release checks them again |
 | Template size grows the bundle | split by area, loaded with `import()`; measure before and after |
-| Duplicate tags, vendors or nutrients from "Add from template" | one match rule and `templateKey`; a test runs the flow twice |
+| Duplicate tags or vendors from "Add from template" | one match rule; a test runs the flow twice. Nutrients are not copied any more (built in) |
 | The conversion loses item links or the owner's own tags | nothing is written before Confirm; one transaction (cloud) or one Dexie transaction (local); judgment tags are kept by default; a test runs it twice |
-| Nutrient rows make a household look non-empty | they are household data on purpose (`emptyHouseholdWhere`); no automatic copy when a household is made |
+| Nutrient rows make a household look non-empty | only own rows and household versions are household data (`emptyHouseholdWhere`); built-in rows are not in the database |
+| A household version hides a newer built-in fact | the "built-in value changed" mark, both values side by side, and the MCP field `builtInChangedSince` (section 10.2.4) |
+| A user changes evidence-based data | built-in rows are code; a household version is always marked and always shows the evidence level `household` |
+| A built-in key is removed and item links dangle | keys are never removed; a frozen list of every shipped key in a test; withdrawn rows are retired, not deleted |
+| The effect filter hides an item the person needed to see | the hidden count and "Show them" under the filter (section 10.11.1) |
 | Five imports for one "Add" make five activity rows and five events | acceptable now; a single mutation later if it is noisy |
 | An old bundle writes only `wikidataUrl` and drops the other links | the mirror rule replaces only the Wikidata entries |
 
@@ -2003,8 +2007,17 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | `effectsOfItem` drops the group rule | an item linked to "EPA and DHA" must get the effects of "Omega-3 fatty acids" |
 | `effectsOfItem` applies the rule downwards | an item linked to "Polyphenols" must NOT get the effects of "Catechins" |
 | the effect filter ignores the direction | a fixture with one item that lowers and one that raises; "↓" keeps only the first |
-| "Hide items that also go the other way" does nothing | a fixture with an item that both lowers and raises |
-| `emptyHouseholdWhere` misses nutrients | the join test with a household that holds only one nutrient |
+| "E ↓" keeps an item that also raises E | a fixture with an item that both lowers and raises; it must be hidden, and counted in the hidden line |
+| "Show them" (`includeBothWays`) does nothing | the same fixture; the item must come back with both badges |
+| the filter ignores `minEvidence` | a fixture with one `mixed` and one `authorised` link; "authorised only" keeps one item |
+| the strongest-level count uses the weakest level | an item with a `review` and a `mixed` link counts under `review` |
+| `effectiveReference` ignores a household version | a fixture whose household version hides a built-in link; the filter must not count it |
+| restore keeps the household version | restore, then read; the built-in value is back |
+| `builtInChangedSince` compares the wrong rev | a fixture with `baseRev` 1 and built-in `rev` 2 must be flagged; `rev` 1 must not |
+| a write lets a `member` make a household version | the `member` refusal test of `setReferenceOverride` |
+| a built-in key is removed from the data | the frozen key list test |
+| an old bundle drops a link kind it does not know | the phase 0 test with the kind `"future-kind"` (section 5.1.2) |
+| `emptyHouseholdWhere` misses household versions | the join test with a household that holds only one `ReferenceOverride` row |
 | the composition rule uses cooked values (or per serving), not "as sold" per 100 g | the template content test with raw brown rice (fibre 3.6 g) |
 
 ### 14.2 E2E
@@ -2017,7 +2030,7 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | `onboarding.spec.ts` (update) | local, cloud (joins the list after #347) | cloud onboarding reaches the server, with a backend read-back |
 | `missing-names.spec.ts` (new) | local, cloud | approve a template proposal in both directions; a member sees it read only (cloud) |
 | `mcp-suggestions.spec.ts` (new) | cloud | `suggest_names` through `/mcp` with a token, then reject, see it under Rejected, Restore, approve; live update in a second tab |
-| `nutrients.spec.ts` (new) | local, cloud | convert composition tags ("Tocopherols (Vitamin E)" on one item, "polyphenols & Flavonoids" on another) with one "Keep my name" row; read the item links back; filter Pantry by "Inflammation ↓" and see the "↑" mark on a mixed item |
+| `nutrients.spec.ts` (new) | local, cloud | convert composition tags ("Tocopherols (Vitamin E)" on one item, "polyphenols & Flavonoids" on another) with one "Keep my name" row; read the item links back; filter Pantry by "Inflammatory markers ↓", see a "both ways" item hidden and counted, then "Show them"; make a household version and restore it |
 | `a11y.spec.ts` | local, pwa | the new pages (template, names, nutrients, effects, the item Nutrients tab), light and dark, 390 px |
 
 ### 14.3 i18n and a11y
@@ -2076,6 +2089,14 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 - The MCP rate limit and the live event bus are per process (root `CLAUDE.md`). Nothing
   here changes that.
 - Template items stay generic. A household that buys one brand must edit the item.
+- Several bakeries have no official URL found (樂田麵包, 起士公爵), and several store lists and
+  online shops are "not verified" (section 6.6.1). Yamazaki's site shows a browser check page
+  to a script, so its pages were not read.
+- The 85度C shareholder numbers have no known date, and the current list was not checked.
+- The FDA's wording on inflammation was not checked (section 10.4.3).
+- A household version is never replaced on its own. A household that never opens Settings
+  keeps an old version even after the built-in value changed. The mark and the MCP field
+  make it visible, but nothing forces a choice.
 
 ## 17. Sources
 
