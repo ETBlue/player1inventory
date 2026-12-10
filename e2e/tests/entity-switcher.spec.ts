@@ -479,6 +479,12 @@ test.describe('household settings pages on a phone', () => {
     await page.goto('/settings')
     await page.getByRole('link', { name: /^Tags/ }).click()
     await expect(switcher(page, 'Tags')).toBeVisible()
+    // The whole name shows, not "T…": its text is not cut off
+    const clipped = await switcher(page, 'Tags')
+      .locator('span')
+      .first()
+      .evaluate((el) => el.scrollWidth > el.clientWidth)
+    expect(clipped).toBe(false)
 
     // When the user opens the title: the household sidebar's pages, in its
     // order. Members and Activity are cloud only

@@ -57,6 +57,10 @@ export function HouseholdPageTitle({
         },
       ]}
       onSelect={(to) => navigate({ to, replace: true })}
+      // The page names are short. These h1s do not take the free space of
+      // the top bar, and with the switcher's `max-w-full` a phone showed
+      // "T…" for "Tags" (measured in Chromium at 390 px). So no width limit
+      className="max-w-none"
     />
   )
 }
